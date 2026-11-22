@@ -2,6 +2,7 @@
 // Un file che non supera la validazione non tocca mai i dati esistenti.
 import { STATI } from './workout.js';
 import { TIPI_EVENTO, STATI_EVENTO } from './eventi.js';
+import { VERSIONE_APP } from './versione.js';
 
 export const APP_ID = 'palestra-ultimate';
 // Formato 2: aggiunge attività sportive (events) e test atletici (tests). I file del formato 1
@@ -10,7 +11,7 @@ export const FORMATO = 2;
 export const STORES = ['exercises', 'programs', 'programVersions', 'workouts', 'profileHistory', 'kv', 'events', 'tests'];
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function buildBackup(dump, now, appVersion = '0.2.0') {
+export function buildBackup(dump, now, appVersion = VERSIONE_APP) {
   const data = {};
   for (const s of STORES) data[s] = dump[s] || [];
   return { app: APP_ID, formato: FORMATO, exportedAt: now, appVersion, data };

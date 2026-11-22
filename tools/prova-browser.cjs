@@ -192,7 +192,15 @@ async function controlloLayout(page, nome) {
   await vai('esercizi/back_squat');
   await page.waitForSelector('text=Cerca su YouTube');
   await shot('20-esercizio');
-  await vai('profilo'); await shot('21-profilo');
+  await vai('profilo');
+  await page.waitForSelector('.cell:has-text("Versione")');
+  const ver = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8').match(/"version": "([^"]+)"/)[1];
+  assert.ok(await page.locator(`.cell:has-text("Versione") .v:text-is("${ver}")`).count(), `Profilo mostra la versione ${ver}`);
+  await page.waitForFunction(() => {
+    const c = [...document.querySelectorAll('.cell')].find((x) => x.textContent.includes('Identificativo'));
+    return /^[0-9a-f]{12}$|non disponibile/.test(c?.querySelector('.num')?.textContent || '');
+  });
+  await shot('21-profilo');
   await vai('profilo/dati'); await shot('22-profilo-dati');
   await vai('profilo/impostazioni'); await shot('23-impostazioni');
 

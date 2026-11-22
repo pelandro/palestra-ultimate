@@ -72,3 +72,11 @@ test('wrangler.toml pubblica la cartella public come risorse statiche (un Worker
   assert.match(w, /^\[assets\]\s*\ndirectory\s*=\s*"\.\/public"/m, 'serve [assets] directory = "./public"');
   assert.ok(!/^\s*pages_build_output_dir/m.test(w), 'pages_build_output_dir fa fallire il deploy come Worker');
 });
+
+test('la versione è la stessa in versione.js, package.json e cronologia', async () => {
+  const { VERSIONE_APP } = await import(path.join(root, 'js/core/versione.js'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, '..', 'package.json'), 'utf8'));
+  assert.equal(pkg.version, VERSIONE_APP, 'package.json e js/core/versione.js devono avere lo stesso numero');
+  const log = fs.readFileSync(path.join(root, '..', 'docs', 'CHANGELOG.md'), 'utf8');
+  assert.match(log.split('\n').find((r) => r.startsWith('## ')), new RegExp(`^## ${VERSIONE_APP.replace(/\./g, '\\.')}$`), 'la prima voce della cronologia deve essere la versione corrente');
+});

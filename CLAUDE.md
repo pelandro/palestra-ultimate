@@ -27,6 +27,10 @@ Sito statico in `public/`, **senza build e senza dipendenze a runtime** (moduli 
 - `sw.js`: una cache per versione (`palestra-<impronta>`), installata tutta insieme; la nuova versione si attiva solo con «Aggiorna» o alla chiusura dell'app, mai a metà seduta. `_headers` e `wrangler.toml`: Cloudflare. Dopo ogni modifica a `wrangler.toml` provare con `npx wrangler deploy --dry-run`.
 - `docs/kit/`: documenti di partenza. **Leggili prima di toccare programmazione, catalogo o parte AI**: `01_base_scientifica_metodologica.md` (metodo), `02_specifiche_app_palestra.md` (requisiti), `03_prompt_claude_code.md` (ruolo e fasi).
 
+## Versione
+
+Il numero di versione sta in `public/js/core/versione.js` (mostrato in Profilo → Informazioni), in `package.json` e come prima voce di `docs/CHANGELOG.md`: **a ogni pull request che cambia l'app si aumentano tutti e tre** (un test verifica che coincidano). Dopo ogni modifica in `public/` lanciare anche `npm run precache`.
+
 ## Regole Git
 
 1. Un ramo per aggiornamento (`agg/<nome-breve>`), dall'ultima `main`. Niente commit su `main`.

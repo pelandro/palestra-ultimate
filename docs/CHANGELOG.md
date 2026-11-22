@@ -1,5 +1,9 @@
 # Cronologia delle modifiche
 
+## 0.2.1
+
+- Profilo → Informazioni: versione dell'app, identificativo dei file in uso, formato dei dati e pulsante «Controlla aggiornamenti».
+
 ## 0.2.0
 
 - Restyling completo ispirato alle app Salute e Fitness: titoli grandi con barra traslucida, liste raggruppate, controlli iOS, anelli e grafici interattivi, tema scuro e chiaro con contrasti verificati.
