@@ -4,11 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
 // Legge public/_headers (stesso formato di Cloudflare Pages) per provare in locale anche la CSP.
-function leggiHeaders() {
+function leggiHeaders(root) {
   const out = [];
   let cur = null;
   const f = path.join(root, '_headers');
@@ -22,8 +22,9 @@ function leggiHeaders() {
   return out;
 }
 
-export function creaServer() {
-  const regole = leggiHeaders();
+// `root`: cartella da servire (per le prove di aggiornamento si può servire una versione precedente).
+export function creaServer(root = PUBLIC) {
+  const regole = leggiHeaders(root);
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     // Cloudflare Pages reindirizza /index.html a /: lo si riproduce per provare l'avvio offline com'è davvero.

@@ -1,0 +1,140 @@
+// Suggerimenti sulla programmazione: SOLO proposte, con il perché e il grado di incertezza.
+// Nessuna modifica automatica: ogni azione richiede un tocco e una conferma dell'utente.
+// Non si usano regole rigide («niente palestra X giorni prima»): si invita a valutare.
+import { addDays, daysBetween, formatDate } from './dates.js';
+import { eventTitle, isActive } from './eventi.js';
+import { isCounted, countedSets } from './calc.js';
+import { trendsFor } from './tendenze.js';
+
+const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
+
+export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [] }) {
+  const out = [];
+  const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
+  const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
+
+  // 1. Sedute di palestra a ridosso di una gara: un solo suggerimento per gara
+  for (const g of gare) {
+    const dg = daysBetween(today, g.date);
+    if (dg < 0 || dg > 3) continue;
+    const vicine = future.filter((o) => o.date >= addDays(g.date, -2) && o.date <= (g.endDate || g.date));
+    if (!vicine.length) continue;
+    const elenco = vicine.map((o) => `«${o.sessionName}» il ${formatDate(o.date)}`).join(' e ');
+    const o = vicine[0];
+    out.push({
+      id: `gara:${g.id}:${vicine.map((x) => x.key).join(',')}`,
+      level: 'attenzione',
+      title: `${eventTitle(g)} ${giorni(dg)}`,
+      text: `Hai in programma ${elenco}. Valuta se mantenere, alleggerire o spostare ${vicine.length > 1 ? 'queste sedute' : 'la seduta'}: dipende da quanto sono impegnative e da come ti senti.`,
+      why: 'Le fonti raccolte suggeriscono di gestire il carico prima delle gare, ma non indicano una regola valida per tutti.',
+      uncertainty: 'alta',
+      actions: vicine.length > 1
+        ? [{ label: 'Vedi nel calendario', kind: 'nav', href: `#/calendario/settimana/${o.date}` }, { label: `Sposta ${formatDate(o.date)}`, kind: 'occ-move', occ: o }]
+        : [{ label: 'Apri la seduta', kind: 'occ-open', occ: o }, { label: 'Sposta', kind: 'occ-move', occ: o }, { label: 'Segna saltata', kind: 'occ-skip', occ: o }],
+    });
+  }
+
+  // 2. Rientro dopo un torneo impegnativo
+  for (const t of events.filter((e) => isActive(e) && e.type === 'torneo')) {
+    const fine = t.endDate || t.date;
+    const dopo = daysBetween(fine, today);
+    if (dopo < 0 || dopo > 3) continue;
+    const prossima = future.find((o) => o.date > fine && daysBetween(fine, o.date) <= 4);
+    if (!prossima) continue;
+    out.push({
+      id: `rientro:${t.id}:${prossima.key}`,
+      level: 'info',
+      title: `Rientro dopo «${eventTitle(t)}»`,
+      text: `La prossima seduta è «${prossima.sessionName}» il ${formatDate(prossima.date)}. Valuta un rientro graduale, tenendo conto di quante partite hai giocato e di come ti senti.`,
+      why: 'Dopo tornei con più partite le fonti indicano di considerare il recupero prima di riprendere i carichi. Quanto recupero serve dipende da te e dal torneo.',
+      uncertainty: 'alta',
+      actions: [{ label: 'Apri la seduta', kind: 'occ-open', occ: prossima }, { label: 'Sposta', kind: 'occ-move', occ: prossima }],
+    });
+  }
+
+  // 3. Sedute passate senza esito o saltate: niente recupero automatico
+  const da = addDays(today, -14);
+  const recenti = plan.filter((o) => o.date >= da && o.date < today);
+  const senzaEsito = recenti.filter((o) => o.status === 'non_registrata');
+  const saltate = recenti.filter((o) => o.status === 'saltata');
+  if (senzaEsito.length) {
+    out.push({
+      // id legato all'ultima seduta senza esito: chiuso, ricompare solo se se ne aggiunge una nuova
+      id: `esito:${senzaEsito[senzaEsito.length - 1].key}`,
+      level: 'info',
+      title: senzaEsito.length === 1 ? 'Una seduta senza esito' : `${senzaEsito.length} sedute senza esito`,
+      text: 'Nel calendario puoi segnarle come svolte (registrandole) o saltate. Non vanno recuperate: l\'app propone semplicemente la prossima.',
+      why: 'La costanza si calcola sul lavoro realmente svolto: una seduta senza esito non viene contata né come fatta né come saltata.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Apri il calendario', kind: 'nav', href: `#/calendario/giorno/${senzaEsito[0].date}` }],
+    });
+  }
+  if (saltate.length >= 1 && saltate.length + senzaEsito.length >= 3) {
+    out.push({
+      id: `saltate:${today.slice(0, 7)}:${saltate.length + senzaEsito.length}`,
+      level: 'info',
+      title: 'Diverse sedute non svolte nelle ultime 2 settimane',
+      text: 'Non serve recuperarle tutte. Se capita spesso, valuta di ridurre i giorni previsti o di cambiarli: quali sono i motivi? Puoi annotarli quando segni una seduta come saltata.',
+      why: 'Accumulare le sedute arretrate aumenta il carico senza criterio. Il motivo (impegni, stanchezza, dolore, altro) cambia la scelta giusta, e l\'app non lo presume.',
+      uncertainty: 'media',
+      actions: [],
+    });
+  }
+
+  // 4. Sforzo percepito alto nelle ultime sedute
+  const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt)).slice(0, 3);
+  const rpe = ultime.flatMap((w) => w.entries.flatMap((e) => countedSets(e).map((s) => s.rpe).filter((v) => v > 0)));
+  if (ultime.length === 3 && rpe.length >= 6) {
+    const media = rpe.reduce((a, b) => a + b, 0) / rpe.length;
+    if (media >= 9) {
+      out.push({
+        id: `rpe:${ultime[0].id}`,
+        level: 'attenzione',
+        title: 'Sforzo percepito molto alto',
+        text: `Nelle ultime 3 sedute l'RPE medio delle serie è ${String(Math.round(media * 10) / 10).replace('.', ',')}. Valuta di non aumentare i carichi nelle prossime sedute, o di ridurre una variabile.`,
+        why: 'Le fonti suggeriscono di evitare il cedimento sistematico quando la priorità è la qualità esplosiva.',
+        uncertainty: 'media',
+        actions: [],
+      });
+    }
+  }
+
+  // 5. Andamento stabile da diverse sedute (non è per forza un problema)
+  const stabili = trendsFor(workouts, exercises, addDays(today, -56), today).filter((t) => t.kind === 'stabile' && t.sessions >= 5).slice(0, 2);
+  for (const t of stabili) {
+    out.push({
+      id: `stabile:${t.exercise.id}:${t.sessions}`,
+      level: 'info',
+      title: `${t.exercise.name}: andamento stabile`,
+      text: `Il ${t.label} è rimasto simile nelle ultime ${t.sessions} sedute. In stagione può essere normale; se il tuo obiettivo è progredire, valuta di cambiare una sola variabile alla volta.`,
+      why: 'Cambiare più variabili insieme rende difficile capire che cosa funziona.',
+      uncertainty: 'alta',
+      actions: [{ label: 'Vedi andamento', kind: 'nav', href: `#/progressi/esercizio/${t.exercise.id}` }],
+    });
+  }
+
+  if (!scheduleSet) {
+    out.push({
+      id: 'giorni-scheda',
+      level: 'info',
+      title: 'Scegli i giorni della scheda',
+      text: 'Indicando in quali giorni fai ogni seduta, il calendario mostra le sedute previste e puoi vedere la tua costanza.',
+      why: 'Senza giorni previsti l\'app conta solo le sedute svolte, senza un obiettivo.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Imposta i giorni', kind: 'nav', href: '#/schede' }],
+    });
+  }
+  if (profileEmpty) {
+    out.push({
+      id: 'profilo-vuoto',
+      level: 'info',
+      title: 'Profilo ancora vuoto',
+      text: 'Per proporre una programmazione personale servono i tuoi dati: esperienza, disponibilità, attrezzatura, obiettivi.',
+      why: 'Senza dati la programmazione sarebbe generica: l\'app non inventa valori.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Compila il profilo', kind: 'nav', href: '#/profilo/dati' }],
+    });
+  }
+  const skip = new Set(dismissed);
+  return out.filter((s) => !skip.has(s.id));
+}

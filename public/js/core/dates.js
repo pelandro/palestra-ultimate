@@ -34,9 +34,11 @@ const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 've
 export const nomeMese = (i) => MESI[i];
 export const nomeGiorno = (i) => GIORNI[i];
 
-export function formatDate(s, { weekday = false } = {}) {
+// Come iOS: l'anno si mostra solo se diverso da quello in corso (o se richiesto).
+export function formatDate(s, { weekday = false, year = 'auto' } = {}) {
   const d = parseDate(s);
-  const base = `${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}`;
+  const showYear = year === true || (year === 'auto' && d.getFullYear() !== new Date().getFullYear());
+  const base = `${d.getDate()} ${MESI[d.getMonth()]}${showYear ? ` ${d.getFullYear()}` : ''}`;
   return weekday ? `${GIORNI[d.getDay()]} ${base}` : base;
 }
 
@@ -48,3 +50,18 @@ export function formatShort(s) {
 export function daysBetween(a, b) {
   return Math.round((parseDate(b) - parseDate(a)) / 86400000);
 }
+
+// Giorno della settimana all'italiana: 1 = lunedì … 7 = domenica.
+export function isoWeekday(s) {
+  return ((parseDate(s).getDay() + 6) % 7) + 1;
+}
+
+export function eachDay(from, to, max = 800) {
+  const out = [];
+  for (let d = from, i = 0; d <= to && i < max; d = addDays(d, 1), i++) out.push(d);
+  return out;
+}
+
+export const GIORNI_BREVI = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+export const GIORNI_NOMI = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+export const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);

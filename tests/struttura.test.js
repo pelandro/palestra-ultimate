@@ -4,15 +4,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { elencoFile } from '../tools/precache.js';
+import { elencoFile, impronta, RIGA_VERSIONE } from '../tools/precache.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const jsFiles = elencoFile().filter((f) => f.endsWith('.js'));
 
-test('precache.json è aggiornato (lancia: npm run precache)', () => {
+test('precache.json e impronta di sw.js aggiornati (lancia: npm run precache)', () => {
   const salvato = JSON.parse(read('precache.json'));
   assert.deepEqual(salvato, elencoFile());
+  const riga = read('sw.js').match(RIGA_VERSIONE)?.[0];
+  assert.equal(riga, `const VERSIONE = '${impronta()}';`, 'l\'impronta in sw.js non corrisponde ai file: lancia npm run precache');
 });
 
 test('manifest: icone presenti e campi essenziali', () => {

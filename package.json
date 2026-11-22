@@ -1,6 +1,6 @@
 {
   "name": "palestra-ultimate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "App personale (PWA) per gli allenamenti in palestra per l'Ultimate Frisbee",
@@ -9,7 +9,8 @@
     "test": "node --test tests/*.test.js",
     "icone": "node tools/icone.cjs",
     "test:browser": "node tools/prova-browser.cjs",
-    "precache": "node tools/precache.js"
+    "precache": "node tools/precache.js",
+    "test:aggiornamento": "node tools/prova-aggiornamento.cjs"
   },
   "engines": {
     "node": ">=18"

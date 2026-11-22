@@ -3,7 +3,11 @@
 import { uid, nowIso } from '../core/ids.js';
 import { CATALOGO, mergeExercises } from '../core/catalog.js';
 import { emptyProfile, diffProfile, PROFILE_KEYS } from '../core/profile.js';
-import { buildBackup, validateBackup } from '../core/backup.js';
+import { buildBackup, validateBackup, migrateBackup } from '../core/backup.js';
+import { newEvent, normalizeEvent, validateEvent } from '../core/eventi.js';
+import { newTestResult, validateTestResult, allTestTypes } from '../core/testAtletici.js';
+import { emptyWorkout, finishWorkout } from '../core/workout.js';
+import { dateStr, addDays } from '../core/dates.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
@@ -11,6 +15,10 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   effort: 'rpe', // rpe | rir
   lastBackupAt: null,
   backupReminderDays: 14,
+  restDefaultSec: 90, // recupero quando la scheda non lo indica
+  restAuto: true, // il timer di recupero parte da solo dopo «Fatta»
+  restSound: true,
+  dismissedHints: [], // suggerimenti chiusi dall'utente
 };
 
 export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
@@ -98,7 +106,7 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     },
     async createProgram({ name, goal = '', sessions = [], origin = 'manuale', note = '' }) {
       const at = now();
-      const program = { id: newId('prg'), name: name.trim(), goal: goal.trim(), createdAt: at, updatedAt: at, archived: false, isCurrent: false, activeVersionId: null };
+      const program = { id: newId('prg'), name: name.trim(), goal: goal.trim(), createdAt: at, updatedAt: at, archived: false, isCurrent: false, activeVersionId: null, planPeriods: [] };
       const version = { id: newId('ver'), programId: program.id, number: 1, createdAt: at, note, origin, sessions };
       program.activeVersionId = version.id;
       await backend.put('programs', program);
@@ -119,22 +127,39 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         version = { ...prog.active, sessions, note: note || prog.active.note, updatedAt: at };
       }
       await backend.put('programVersions', version);
+      // Se la scheda attuale riceve per la prima volta dei giorni previsti, da oggi le sedute sono programmate.
+      let planPeriods = prog.planPeriods || [];
+      if (prog.isCurrent && !planPeriods.some((x) => !x.end) && sessions.some((x) => x.weekdays?.length)) planPeriods = [...planPeriods, { start: dateStr(), end: null }];
       await backend.put('programs', {
         ...stripProgram(prog),
-        name: (name ?? prog.name).trim(), goal: (goal ?? prog.goal).trim(), activeVersionId: version.id, updatedAt: at,
+        name: (name ?? prog.name).trim(), goal: (goal ?? prog.goal).trim(), activeVersionId: version.id, updatedAt: at, planPeriods,
       });
       return version;
     },
-    async setCurrentProgram(id) {
+    // La scheda attuale ha un periodo aperto; cambiando scheda il periodo della precedente si chiude
+    // ieri. I periodi servono a calcolare le sedute previste nel passato senza riscrivere la storia.
+    async setCurrentProgram(id, today = dateStr()) {
       const all = await backend.getAll('programs');
       for (const p of all) {
         const want = p.id === id;
-        if (!!p.isCurrent !== want) await backend.put('programs', { ...p, isCurrent: want, updatedAt: now() });
+        let periods = [...(p.planPeriods || [])];
+        const open = periods.find((x) => !x.end);
+        if (!want && open) periods = closePeriod(periods, today);
+        if (want && !open) periods.push({ start: today, end: null });
+        if (!!p.isCurrent !== want || JSON.stringify(periods) !== JSON.stringify(p.planPeriods || [])) {
+          await backend.put('programs', { ...p, isCurrent: want, planPeriods: periods, updatedAt: now() });
+        }
       }
+    },
+    async listProgramsFull() {
+      const [ps, vs] = await Promise.all([backend.getAll('programs'), backend.getAll('programVersions')]);
+      return ps.map((p) => ({ ...p, versions: vs.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number) }));
     },
     async archiveProgram(id, archived = true) {
       const p = await backend.get('programs', id);
-      if (p) await backend.put('programs', { ...p, archived, isCurrent: archived ? false : p.isCurrent, updatedAt: now() });
+      if (!p) return;
+      const planPeriods = archived ? closePeriod(p.planPeriods || [], dateStr()) : p.planPeriods || [];
+      await backend.put('programs', { ...p, archived, planPeriods, isCurrent: archived ? false : p.isCurrent, updatedAt: now() });
     },
     async getVersion(id) { return backend.get('programVersions', id); },
 
@@ -151,12 +176,114 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     async inProgress() {
       return (await this.listWorkouts()).find((w) => w.status === 'in_corso') || null;
     },
+    // Una seduta prevista segnata come saltata o spostata diventa un record nello storico:
+    // si può sempre annullare (stato «annullata») e la seduta prevista torna senza esito.
+    async skipOccurrence(occ, reason = '') {
+      const at = now();
+      const w = { ...emptyWorkout({ date: occ.date, name: occ.sessionName, source: { programId: occ.programId, versionId: occ.versionId, sessionId: occ.sessionId, programName: occ.programName || '' } }, at), skipReason: reason.trim(), plannedDate: occ.planned || occ.date };
+      return this.saveWorkout({ ...finishWorkout(w, 'saltata', at), durationMin: null, startedAt: at });
+    },
+    async moveOccurrence(occ, toDate) {
+      const at = now();
+      // lo spostamento parte sempre dal giorno previsto originale (anche se la seduta era già stata spostata)
+      const orig = occ.planned || occ.movedFrom || occ.date;
+      const w = { ...emptyWorkout({ date: orig, name: occ.sessionName, source: { programId: occ.programId, versionId: occ.versionId, sessionId: occ.sessionId, programName: occ.programName || '' } }, at), movedTo: toDate, plannedDate: orig };
+      return this.saveWorkout({ ...finishWorkout(w, 'spostata', at), durationMin: null });
+    },
+    async cancelWorkout(id) {
+      const w = await backend.get('workouts', id);
+      if (!w || w.status === 'annullata') return w;
+      return this.saveWorkout({ ...w, prevStatus: w.status, status: 'annullata', endedAt: w.endedAt || now() });
+    },
+    async restoreWorkout(id) {
+      const w = await backend.get('workouts', id);
+      if (!w || w.status !== 'annullata') return w;
+      const back = w.prevStatus && w.prevStatus !== 'in_corso' ? w.prevStatus : (w.entries || []).some((e) => e.sets?.some((x) => x.done && !x.deletedAt)) ? 'parziale' : 'saltata';
+      return this.saveWorkout({ ...w, status: back, prevStatus: null });
+    },
+    // Riaprire una seduta chiusa: mai due sedute in corso insieme.
+    async reopenWorkout(id) {
+      const running = await this.inProgress();
+      if (running && running.id !== id) throw new Error('C\'è già una seduta in corso');
+      const w = await backend.get('workouts', id);
+      if (!w || !['completata', 'parziale', 'saltata'].includes(w.status)) return w;
+      return this.saveWorkout({ ...w, prevStatus: w.status, status: 'in_corso', endedAt: null, resumedAt: now() });
+    },
+    async setWorkoutDate(id, date) {
+      const w = await backend.get('workouts', id);
+      return w ? this.saveWorkout({ ...w, date }) : null;
+    },
+
+    // ---- Attività sportive (tornei, partite, allenamenti di Ultimate…)
+    async listEvents({ withDeleted = false } = {}) {
+      const all = await backend.getAll('events');
+      return all.filter((e) => withDeleted || !e.deletedAt).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+    },
+    async getEvent(id) { return backend.get('events', id); },
+    async saveEvent(fields) {
+      const at = now();
+      const cur = fields.id ? await backend.get('events', fields.id) : null;
+      const rec = normalizeEvent(cur ? { ...cur, ...fields, updatedAt: at } : newEvent(fields, at));
+      const errors = validateEvent(rec);
+      if (errors.length) { const e = new Error(errors[0]); e.errors = errors; throw e; }
+      await backend.put('events', rec);
+      return rec;
+    },
+    async deleteEvent(id) {
+      const e = await backend.get('events', id);
+      if (e) await backend.put('events', { ...e, deletedAt: now(), updatedAt: now() });
+    },
+    async restoreEvent(id) {
+      const e = await backend.get('events', id);
+      if (e) await backend.put('events', { ...e, deletedAt: null, updatedAt: now() });
+    },
+
+    // ---- Test atletici
+    async testTypes() {
+      const d = await kvGet('testTypes', { id: 'testTypes', items: [] });
+      return allTestTypes(d.items);
+    },
+    async saveCustomTestType({ label, unit, better, dec = 1, sided = false }) {
+      const d = await kvGet('testTypes', { id: 'testTypes', items: [] });
+      const item = { id: newId('ct'), label: label.trim(), breve: label.trim(), unit: unit.trim(), better, dec, sided };
+      await backend.put('kv', { ...d, items: [...d.items, item], updatedAt: now() });
+      return item;
+    },
+    async listTests({ withDeleted = false } = {}) {
+      const all = await backend.getAll('tests');
+      return all.filter((t) => withDeleted || !t.deletedAt).sort((a, b) => b.date.localeCompare(a.date));
+    },
+    async saveTest(fields) {
+      const at = now();
+      const cur = fields.id ? await backend.get('tests', fields.id) : null;
+      const rec = cur ? { ...cur, ...fields, updatedAt: at } : newTestResult(fields, at);
+      const errors = validateTestResult(rec, await this.testTypes());
+      if (errors.length) { const e = new Error(errors[0]); e.errors = errors; throw e; }
+      await backend.put('tests', rec);
+      return rec;
+    },
+    async deleteTest(id) {
+      const t = await backend.get('tests', id);
+      if (t) await backend.put('tests', { ...t, deletedAt: now(), updatedAt: now() });
+    },
+    async restoreTest(id) {
+      const t = await backend.get('tests', id);
+      if (t) await backend.put('tests', { ...t, deletedAt: null, updatedAt: now() });
+    },
+
+    // ---- Suggerimenti chiusi
+    async dismissHint(id) {
+      const s = await this.getSettings();
+      const list = [...new Set([...(s.dismissedHints || []), id])].slice(-200);
+      return this.saveSettings({ dismissedHints: list });
+    },
 
     // ---- Backup
     async exportBackup() {
       return buildBackup(await backend.dump(), now());
     },
-    async importBackup(obj) {
+    async importBackup(raw) {
+      const obj = migrateBackup(raw);
       const check = validateBackup(obj);
       if (!check.ok) return check;
       await backend.replaceAll(obj.data);
@@ -169,6 +296,13 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       return (await backend.getAll('workouts')).length + (await backend.getAll('programs')).length > 0;
     },
   };
+}
+
+function closePeriod(periods, today) {
+  const ieri = addDays(today, -1);
+  return periods
+    .map((x) => (x.end ? x : { ...x, end: ieri }))
+    .filter((x) => x.start <= x.end);
 }
 
 function stripProgram(p) {

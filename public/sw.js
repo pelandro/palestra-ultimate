@@ -1,42 +1,49 @@
 // Service worker: l'app funziona anche senza rete.
-// Strategia «rete prima, cache come ripiego» con un breve tempo massimo: online si ha sempre
-// l'ultima versione (nessuna cache da svecchiare a mano), offline si usa l'ultima copia salvata.
-const CACHE = 'palestra-ultimate-shell';
-const ATTESA_RETE_MS = 3000;
+// Ogni versione ha una cache propria («palestra-<impronta>»), riempita tutta insieme all'installazione:
+// se un file manca, l'installazione fallisce e resta la versione precedente, intera.
+// I file dell'app si servono dalla cache della versione attiva (sempre coerenti tra loro); la nuova
+// versione si attiva solo quando l'utente tocca «Aggiorna» o chiude l'app, mai a metà seduta.
+// L'impronta la scrive `npm run precache`.
+const VERSIONE = '5723f5bf4034';
+const CACHE = `palestra-${VERSIONE}`;
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    (async () => {
-      const cache = await caches.open(CACHE);
-      const res = await fetch('./precache.json', { cache: 'no-store' });
-      const files = await res.json();
-      for (const f of files) {
-        const r = await fetch(new Request(f, { cache: 'reload' }));
-        if (!r.ok) throw new Error(`precache: ${f} ${r.status}`);
-        await cache.put(f, pulita(r));
-      }
-      await self.skipWaiting();
-    })(),
-  );
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
-});
-
-// Una risposta che è passata da un reindirizzamento non può essere usata per una navigazione:
-// si ricostruisce «pulita» prima di salvarla o restituirla.
+// Una risposta passata da un reindirizzamento non può servire una navigazione: la si ricostruisce.
 function pulita(res) {
   if (!res.redirected) return res;
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
-function conTimeout(promise, ms) {
-  return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('timeout')), ms);
-    promise.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
-  });
-}
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const files = await (await fetch('./precache.json', { cache: 'no-store' })).json();
+      const cache = await caches.open(CACHE);
+      try {
+        for (const f of files) {
+          const r = await fetch(new Request(f, { cache: 'reload' }));
+          if (!r.ok) throw new Error(`precache: ${f} ${r.status}`);
+          await cache.put(f, pulita(r));
+        }
+      } catch (e) {
+        await caches.delete(CACHE);
+        throw e;
+      }
+    })(),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'aggiorna') self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const k of await caches.keys()) if (k !== CACHE && (k.startsWith('palestra-') || k === 'palestra-ultimate-shell')) await caches.delete(k);
+      await self.clients.claim();
+    })(),
+  );
+});
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -45,14 +52,13 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
+      const key = req.mode === 'navigate' ? './' : req;
+      const hit = await cache.match(key, { ignoreSearch: true });
+      if (hit) return hit;
       try {
-        const res = await conTimeout(fetch(req), ATTESA_RETE_MS);
-        if (res.ok && !res.redirected) cache.put(req, res.clone());
-        return res;
+        return await fetch(req);
       } catch {
-        const hit = (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' && (await cache.match('./')));
-        if (hit) return hit;
-        return new Response('Offline', { status: 503, statusText: 'Offline' });
+        return (await cache.match('./')) || new Response('Offline', { status: 503, statusText: 'Offline' });
       }
     })(),
   );

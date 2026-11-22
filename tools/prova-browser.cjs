@@ -1,5 +1,5 @@
-// Prova completa nel browser (Playwright): flusso reale su schermo da telefono.
-// Uso: npm run test:browser  — salva gli screenshot nella cartella indicata da SHOTS (predefinita: ./prova-schermate).
+// Prova completa nel browser (Playwright) su schermo da telefono, con i flussi reali dell'app.
+// Uso: npm run test:browser — screenshot nella cartella indicata da SHOTS (predefinita: ./prova-schermate).
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -9,20 +9,26 @@ const SHOTS = process.env.SHOTS || path.join(__dirname, '..', 'prova-schermate')
 fs.mkdirSync(SHOTS, { recursive: true });
 const problemi = [];
 const nota = (m) => { problemi.push(m); console.log('  ! ' + m); };
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const giorno = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
 
 async function controlloLayout(page, nome) {
   const r = await page.evaluate(() => {
-    const out = { overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, piccoli: [] };
+    const out = { overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 || document.getElementById('view').scrollWidth > document.getElementById('view').clientWidth + 1, piccoli: [], tagliati: [] };
     const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('.sr'); };
-    for (const el of document.querySelectorAll('button, a.btn, a.item, a.tab, input:not([type=file]):not([type=checkbox]), select, textarea, .chip')) {
+    for (const el of document.querySelectorAll('button, a.btn, a.cell, a.tab, a.chip, a.back, a.navbtn, a.iconbtn, input:not([type=file]):not([type=checkbox]), select, textarea')) {
       if (!vis(el)) continue;
       const b = el.getBoundingClientRect();
-      if (b.height < 40 || b.width < 36) out.piccoli.push(`${el.tagName.toLowerCase()}.${el.className.toString().split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 24)}" ${Math.round(b.width)}x${Math.round(b.height)}`);
+      if (b.height < 40 || b.width < 36) out.piccoli.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 22)}" ${Math.round(b.width)}x${Math.round(b.height)}`);
+    }
+    for (const el of document.querySelectorAll('.btn, .cell .t, .chip, .tab span')) {
+      if (vis(el) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && getComputedStyle(el).textOverflow !== 'ellipsis') out.tagliati.push((el.textContent || '').trim().slice(0, 30));
     }
     return out;
   });
-  if (r.overflow) nota(`${nome}: scroll orizzontale`);
+  if (r.overflow) nota(`${nome}: scorrimento orizzontale`);
   if (r.piccoli.length) nota(`${nome}: controlli piccoli: ${[...new Set(r.piccoli)].slice(0, 6).join(' | ')}`);
+  if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
 }
 
 (async () => {
@@ -36,38 +42,42 @@ async function controlloLayout(page, nome) {
   const errori = [];
   page.on('pageerror', (e) => errori.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errori.push('console: ' + m.text()); });
-  const shot = async (nome) => { await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, nome + '.png') }); await controlloLayout(page, nome); };
+  const shot = async (nome) => { await page.waitForTimeout(300); await page.screenshot({ path: path.join(SHOTS, nome + '.png') }); await controlloLayout(page, nome); };
   const btn = (name, o = {}) => page.getByRole('button', { name, ...o }).first();
+  const sheet = () => page.locator('.sheet');
+  const vai = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(250); };
 
   console.log('1. Primo avvio');
   await page.goto(base);
-  await page.waitForSelector('text=Comincia da qui');
+  await page.waitForSelector('text=Benvenuto');
   await shot('01-oggi-vuoto');
 
-  console.log('2. Crea una scheda');
-  await page.goto(base + '#/schede/nuova');
+  console.log('2. Scheda con giorni previsti');
+  await vai('schede/nuova');
   await page.getByLabel('Nome della scheda').fill('Prova forza');
   for (const [cerca, nome] of [['goblet', 'Goblet squat'], ['plank laterale', 'Plank laterale']]) {
-    await page.getByRole('button', { name: 'Aggiungi esercizio' }).first().click();
+    await btn('Aggiungi esercizio').click();
     await page.getByLabel('Cerca esercizio').fill(cerca);
-    await page.locator('.sheet button.item', { hasText: nome }).first().click();
-    await page.waitForSelector(`.sheet h2:text("${nome}")`);
+    await sheet().locator('button.cell', { hasText: nome }).first().click();
+    await page.waitForSelector(`.sheet .sheet-bar .ttl:text("${nome}")`);
     if (nome === 'Goblet squat') await shot('02-prescrizione');
-    await btn('Fatto').click();
+    await sheet().getByRole('button', { name: 'Fine' }).click();
   }
+  for (const g of ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica']) await page.getByRole('button', { name: g, exact: true }).click();
   await shot('03-editor-scheda');
   await btn('Salva scheda').click();
   await page.waitForSelector('text=Scheda attuale');
   await shot('04-scheda-dettaglio');
 
-  console.log('3. Registra una seduta');
-  await page.goto(base + '#/oggi');
-  await page.waitForSelector('text=Prossima seduta');
+  console.log('3. Seduta prevista oggi: inserimento rapido, timer, chiusura');
+  await vai('oggi');
+  await page.waitForSelector('text=In programma oggi');
   await shot('05-oggi-con-scheda');
-  await btn('Inizia seduta').click();
+  await page.locator('.cell', { hasText: 'Seduta A' }).first().click();
+  await sheet().locator('button.cell', { hasText: 'Inizia la seduta' }).click();
   await page.waitForSelector('.panel');
   await shot('06-seduta-serie-attiva');
-  // come un utente vero: scrive il carico e passa subito alle ripetizioni (senza Tab), poi tocca «Fatta» senza altro
+  // come un utente vero: scrive il carico e passa alle ripetizioni (senza Tab), poi tocca «Fatta»
   await page.getByLabel('carico (kg)').fill('20');
   await page.getByLabel('ripetizioni (ripetizioni)').click();
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'ripetizioni (ripetizioni)', 'il fuoco deve restare sul campo toccato');
@@ -76,8 +86,16 @@ async function controlloLayout(page, nome) {
   await page.getByLabel('carico (kg)').fill('20');
   await btn('Fatta', { exact: true }).click();
   await page.waitForSelector('.setrow.done');
-  assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» deve essere salvato');
-  // la serie successiva è precompilata? serve 1 solo tocco per copiare
+  assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» va salvato');
+  // timer di recupero partito da solo
+  await page.waitForSelector('.restpill');
+  const t1 = await page.locator('.restpill .time').textContent();
+  await btn('Aggiungi 15 secondi').click();
+  const t2 = await page.locator('.restpill .time').textContent();
+  const sec = (t) => { const [m, s] = t.split(':').map(Number); return m * 60 + s; };
+  assert.ok(sec(t2) > sec(t1), `+15 s deve allungare il recupero (${t1} → ${t2})`);
+  await shot('07-timer-recupero');
+  await btn('Chiudi il timer').click();
   await btn('Copia precedente', { exact: true }).click();
   assert.equal(await page.getByLabel('carico (kg)').inputValue(), '20', 'Copia precedente deve riportare 20 kg');
   await btn('Fatta', { exact: true }).click();
@@ -85,38 +103,153 @@ async function controlloLayout(page, nome) {
   await btn('Aumenta carico').click();
   assert.equal(await page.getByLabel('carico (kg)').inputValue(), '25', 'Stepper +2,5 da 22,5');
   await btn('Fatta', { exact: true }).click();
-  await shot('07-seduta-primo-esercizio-fatto');
-  // seconda scheda: plank laterale (durata)
   await page.getByLabel('durata (secondi)').fill('30'); await page.getByLabel('durata (secondi)').press('Tab');
   await btn('Dx', { exact: true }).click();
   await btn('Fatta', { exact: true }).click();
   await shot('08-seduta-unilaterale');
-  await btn('Termina seduta').click();
-  await page.waitForSelector('.sheet h2:text("Termina seduta")');
+  await page.locator('.sessionbar').getByRole('button', { name: 'Termina' }).click();
+  await page.waitForSelector('.sheet .ttl:text("Termina seduta")');
+  await sheet().getByRole('group', { name: /Sforzo della seduta/ }).getByRole('button', { name: '7', exact: true }).click();
   await shot('09-termina-seduta');
-  await page.locator('.sheet button.btn.primary', { hasText: 'Salva' }).click();
-  await page.waitForSelector('text=serie svolte');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('text=Serie svolte');
+  assert.match(await page.locator('.sessionbar .status').textContent(), /Parziale/, 'Con 4 serie su 6 lo stato suggerito è parziale');
+  assert.equal(await page.locator('.restpill').count(), 0, 'nessun timer a seduta chiusa');
   await shot('10-seduta-conclusa');
-  const badgeStato = await page.locator('.sessionbar .badge').textContent();
-  assert.match(badgeStato, /Parziale/, 'Con 4 serie su 6 lo stato suggerito è parziale');
 
-  console.log('4. Storico, progressi, calendario');
-  await page.goto(base + '#/progressi'); await page.waitForSelector('text=seduta svolta'); await shot('11-progressi');
-  await page.goto(base + '#/progressi/storico'); await page.waitForSelector('text=Prova forza'.replace('Prova forza', 'Parziale')); await shot('12-storico');
-  await page.goto(base + '#/progressi/esercizio/goblet_squat'); await page.waitForSelector('text=Carico massimo sollevato'); await shot('13-progressi-esercizio');
-  assert.ok(await page.locator('text=Massimale stimato').count(), 'la stima è etichettata');
-  assert.ok(await page.locator('text=Servono almeno 3 sedute').count(), 'con una sola seduta niente trend');
-  await page.goto(base + '#/calendario'); await page.waitForSelector('.cal'); await shot('14-calendario');
-  await page.goto(base + '#/esercizi'); await page.waitForSelector('text=59 esercizi'); await shot('15-esercizi');
-  await page.goto(base + '#/esercizi/back_squat'); await page.waitForSelector('text=Cerca su YouTube'); await shot('16-esercizio-dettaglio');
-  await page.goto(base + '#/profilo'); await shot('17-profilo');
-  await page.goto(base + '#/profilo/dati'); await shot('18-profilo-dati');
-  await page.goto(base + '#/oggi'); await shot('19-oggi-dopo-seduta');
+  console.log('4. Torneo e suggerimento motivato');
+  await vai(`attivita/nuova?tipo=torneo&data=${giorno(2)}`);
+  await page.locator('label.field', { hasText: 'Nome' }).locator('input').fill('Coppa di prova');
+  await page.locator('label.field', { hasText: 'Al (facoltativo)' }).locator('input').fill(giorno(3));
+  await page.locator('label.field', { hasText: 'Partite previste' }).locator('input').fill('6');
+  await shot('11-nuovo-torneo');
+  await btn('Aggiungi attività').click();
+  await page.waitForSelector('h1:text("Coppa di prova")');
+  await shot('12-torneo');
+  await vai('oggi');
+  await page.waitForSelector('text=Coppa di prova tra 2 giorni');
+  const testo = await page.locator('.hint', { hasText: 'Coppa di prova' }).textContent();
+  assert.match(testo, /Valuta/, 'il suggerimento invita a valutare');
+  assert.ok(!/vietat|niente palestra|non fare/i.test(testo), 'niente regole rigide');
+  await page.locator('.hint', { hasText: 'Coppa di prova' }).getByRole('button', { name: 'Perché?' }).click();
+  await page.waitForSelector('text=Incertezza: alta');
+  await shot('13-oggi-suggerimento');
 
-  console.log('5. Backup, azzeramento e ripristino');
-  await page.goto(base + '#/profilo/backup'); await page.waitForSelector('text=1 sedute');
+  console.log('5. Allenamento di Ultimate svolto con carico');
+  await vai(`attivita/nuova?tipo=ultimate&data=${giorno(0)}`);
+  await btn('Aggiungi attività').click();
+  await page.waitForSelector('text=Com\'è andata?');
+  await btn('Svolta').click();
+  await sheet().locator('label.field', { hasText: 'Durata' }).locator('input').fill('90');
+  await sheet().getByRole('group', { name: /Sforzo/ }).getByRole('button', { name: '7', exact: true }).click();
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('text=Carico registrato');
+  assert.ok(await page.locator('.mid', { hasText: '630' }).count(), 'carico 90 × 7 = 630');
+
+  console.log('6. Seduta prevista domani: saltata, poi annullato l\'esito');
+  await vai(`calendario/giorno/${giorno(1)}`);
+  await page.locator('.cell', { hasText: 'Seduta A' }).first().click();
+  await sheet().locator('button.cell', { hasText: 'Segna come saltata' }).click();
+  await sheet().getByRole('button', { name: 'Impegni' }).click();
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('.cell .status.saltata');
+  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForSelector('.cell .status.programmata');
+  console.log('   saltata e ripristinata con «Annulla»');
+
+  console.log('7. Calendario mese e settimana');
+  await vai('calendario');
+  await page.waitForSelector('.cal');
+  await shot('14-calendario');
+  await vai('calendario/settimana/' + giorno(0));
+  await page.waitForSelector('.week');
+  await shot('15-calendario-settimana');
+
+  console.log('8. Test atletici');
+  await vai('progressi/test');
+  await btn('Registra un risultato').click();
+  await sheet().locator('label.field', { hasText: 'Risultato' }).locator('input').fill('40,5');
+  await sheet().locator('label.field', { hasText: 'Protocollo' }).locator('input').fill('mani sui fianchi, 3 prove');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForTimeout(500);
+  await page.waitForSelector('text=I tuoi test');
+  assert.match(await page.locator('.cell', { hasText: 'CMJ' }).first().textContent(), /40,5 cm/);
+  await shot('16-test');
+
+  console.log('9. Progressi e storico');
+  await vai('progressi');
+  await page.waitForSelector('text=Costanza');
+  await shot('17-progressi');
+  await vai('progressi/esercizio/goblet_squat');
+  await page.waitForSelector('text=Carico massimo');
+  assert.ok(await page.locator('text=Massimale stimato').count(), 'la stima e1RM è etichettata');
+  assert.ok(await page.locator('text=Servono almeno 3 sedute').count(), 'con una sola seduta niente andamento');
+  await shot('18-progressi-esercizio');
+  await vai('progressi/storico');
+  await page.waitForSelector('.cell:has-text("Allenamento di Ultimate")');
+  assert.equal(await page.locator('.cell:has-text("Coppa di prova")').count(), 0, 'lo storico non mostra le gare future');
+  await shot('19-storico');
+  await vai('esercizi/back_squat');
+  await page.waitForSelector('text=Cerca su YouTube');
+  await shot('20-esercizio');
+  await vai('profilo'); await shot('21-profilo');
+  await vai('profilo/dati'); await shot('22-profilo-dati');
+  await vai('profilo/impostazioni'); await shot('23-impostazioni');
+
+  console.log('9b. Modifica, cancellazione e recupero');
+  // attività eliminata e recuperata con «Annulla»
+  await vai(`calendario/giorno/${giorno(2)}`);
+  await page.locator('a.cell', { hasText: 'Coppa di prova' }).first().click();
+  await page.waitForSelector('h1:text("Coppa di prova")');
+  await page.locator('.cell', { hasText: 'Elimina' }).click();
+  await sheet().getByRole('button', { name: 'Elimina' }).click();
+  await page.waitForSelector('.toast');
+  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForSelector('h1:text("Coppa di prova")');
+  assert.equal(await page.locator('text=Questa attività è stata eliminata').count(), 0, 'attività recuperata');
+  // risultato di un test eliminato e recuperato
+  await vai('progressi/test');
+  await page.locator('a.cell', { hasText: 'CMJ' }).first().click();
+  await page.waitForSelector('text=Risultati');
+  await page.locator('.cell', { hasText: '40,5 cm' }).last().click();
+  await sheet().locator('button.cell', { hasText: 'Elimina' }).click();
+  await sheet().getByRole('button', { name: 'Elimina' }).click();
+  await page.waitForSelector('.toast');
+  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await vai('progressi/test');
+  await page.waitForSelector('text=I tuoi test');
+  // seduta annullata e ripristinata, cambio data, riapertura rifiutata con un'altra in corso
+  await vai('progressi/storico');
+  await page.locator('a.cell[href^="#/seduta/"]:has(.status.parziale)').first().click();
+  await page.waitForSelector('.sessionbar .status.parziale');
+  const urlSeduta = page.url();
+  await btn('Annulla questa seduta').click();
+  await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
+  await page.waitForSelector('.sessionbar .status.annullata');
+  await btn('Ripristina la seduta').click();
+  await page.waitForSelector('.sessionbar .status.parziale');
+  await page.locator('.cell', { hasText: 'Cambia data' }).click();
+  await sheet().locator('input[type=date]').fill(giorno(-1));
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  await page.waitForSelector('.toast:has-text("Data aggiornata")');
+  await vai('oggi');
+  await page.locator('button.card', { hasText: 'Seduta libera' }).click();
+  await page.waitForSelector('.sessionbar .status, .sessionbar button:has-text("Termina")');
+  const urlLibera = page.url();
+  await page.goto(urlSeduta); await page.waitForTimeout(300);
+  await page.locator('.cell', { hasText: 'Riapri per continuare' }).click();
+  await page.waitForSelector('.toast:has-text("già una seduta in corso")');
+  assert.ok(await page.locator('.sessionbar .status.parziale').count(), 'la seduta resta chiusa');
+  await page.goto(urlLibera); await page.waitForTimeout(300);
+  await btn('Annulla questa seduta').click();
+  await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
+  await page.waitForSelector('.sessionbar .status.annullata');
+  console.log('   eliminazioni annullabili, ripristino, cambio data e riapertura protetta: ok');
+
+  console.log('10. Backup, azzeramento e ripristino');
+  await vai('profilo/backup');
+  await page.waitForSelector('text=Esporta backup completo');
   const lastBackup = () => page.evaluate(() => new Promise((res) => { const r = indexedDB.open('palestra-ultimate'); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('settings'); g.onsuccess = () => { r.result.close(); res(g.result?.lastBackupAt ?? null); }; }; }));
-  // condivisione che fallisce (il gesto dell'utente è scaduto): il backup NON va segnato come fatto
   await page.evaluate(() => { navigator.canShare = () => true; navigator.share = () => Promise.reject(Object.assign(new Error('gesto scaduto'), { name: 'NotAllowedError' })); });
   await btn('Esporta backup completo').click();
   await page.waitForSelector('.sheet h2:text("Non sono riuscito a salvare il file")');
@@ -129,54 +262,57 @@ async function controlloLayout(page, nome) {
   const [dl] = await Promise.all([page.waitForEvent('download'), btn('Esporta backup completo').click()]);
   const file = path.join(SHOTS, 'backup-prova.json');
   await dl.saveAs(file);
-  await page.waitForSelector('text=Backup scaricato'); // l'app finisce di segnare il backup prima che io azzeri l'archivio
+  await page.waitForSelector('text=Backup scaricato');
   const dati = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(dati.app, 'palestra-ultimate'); assert.equal(dati.data.workouts.length, 1);
+  assert.equal(dati.formato, 2);
+  assert.equal(dati.data.workouts.filter((w) => w.status !== 'annullata').length >= 1, true);
+  assert.equal(dati.data.events.length, 2);
+  assert.equal(dati.data.tests.length, 1);
   await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
-  await page.waitForTimeout(1000); // l'app si ricarica da sola quando l'archivio cambia sotto di lei
-  await page.goto(base + '#/oggi'); await page.reload(); await page.waitForSelector('text=Comincia da qui');
-  await page.goto(base + '#/profilo/backup');
+  await page.waitForTimeout(1000);
+  await vai('oggi'); await page.reload(); await page.waitForSelector('text=Benvenuto');
+  await vai('profilo/backup');
   await page.setInputFiles('input[type=file]', file);
-  await page.waitForSelector('.sheet h2:text("Ripristinare questo backup?")'); await shot('20-ripristino');
+  await page.waitForSelector('.sheet h2:text("Ripristinare questo backup?")');
+  await shot('24-ripristino');
   await btn('Sostituisci').click();
-  await page.goto(base + '#/progressi/storico'); await page.waitForSelector('text=Parziale');
-  await page.reload(); await page.waitForSelector('text=Parziale');
+  await vai('progressi/storico'); await page.waitForSelector('.cell:has-text("Allenamento di Ultimate")');
+  await page.reload(); await page.waitForSelector('.cell .status.parziale');
   console.log('   dati ripristinati e persistenti dopo il ricaricamento');
-  // file non valido: nessuna modifica
   fs.writeFileSync(path.join(SHOTS, 'rotto.json'), '{"app":"altro"}');
-  await page.goto(base + '#/profilo/backup');
+  await vai('profilo/backup');
   await page.setInputFiles('input[type=file]', path.join(SHOTS, 'rotto.json'));
   await page.waitForSelector('.sheet h2:text("Backup non valido")');
-  await page.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click();
+  await sheet().getByRole('button', { name: 'Chiudi' }).click();
 
-  console.log('6. Tema chiaro e schermo piccolo');
-  await page.goto(base + '#/profilo/impostazioni'); await btn('Chiaro').click();
-  await page.goto(base + '#/oggi'); await shot('21-oggi-chiaro');
-  await page.goto(base + '#/progressi'); await shot('22-progressi-chiaro');
+  console.log('11. Tema chiaro e dimensioni di schermo');
+  await vai('profilo/impostazioni'); await btn('Chiaro').click();
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test']) { await vai(r); await shot(`25-chiaro-${r.replace('/', '-')}`); }
+  await vai('profilo/impostazioni'); await btn('Scuro').click();
+  for (const [w, hgt, nome] of [[375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
+    await page.setViewportSize({ width: w, height: hgt });
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
+  }
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto(base + '#/profilo/impostazioni'); await btn('Scuro').click();
-  await page.goto(base + '#/oggi'); await shot('23-oggi-375');
-  await page.goto(base + '#/progressi/storico'); await page.locator('a.item').first().click(); await page.waitForSelector('.sessionbar'); await shot('24-seduta-375');
-  await page.setViewportSize({ width: 1024, height: 768 }); await page.goto(base + '#/oggi'); await shot('25-oggi-tablet');
+  await vai('progressi/storico'); await page.locator('a.cell[href^="#/seduta/"]').first().click(); await page.waitForSelector('.sessionbar'); await shot('27-seduta-375');
 
-  console.log('7. Service worker e uso offline');
-  const sw = await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); return !!reg; });
+  console.log('12. Uso offline');
+  const sw = await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()));
   if (!sw) nota('service worker non registrato'); else {
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1200);
     await ctx.setOffline(true);
     await page.reload({ timeout: 15000 });
-    await page.waitForSelector('#view *', { timeout: 15000 });
-    console.log('   app caricata anche offline');
-    await page.goto(base + 'index.html', { timeout: 15000 }); // avvio dall'icona: start_url + reindirizzamento di Cloudflare
-    await page.waitForSelector('#view *', { timeout: 15000 });
-    console.log('   avvio offline da /index.html riuscito');
+    await page.waitForSelector('.page', { timeout: 15000 });
+    await page.goto(base + 'index.html', { timeout: 15000 });
+    await page.waitForSelector('.page', { timeout: 15000 });
+    console.log('   app caricata offline, anche da /index.html');
     await ctx.setOffline(false);
   }
 
   await browser.close(); server.close();
   if (errori.length) { console.log('\nERRORI NELLA CONSOLE:'); [...new Set(errori)].forEach((e) => console.log(' - ' + e)); }
-  console.log(problemi.length ? `\nSegnalazioni layout (${problemi.length}):` : '\nNessuna segnalazione di layout.');
+  console.log(problemi.length ? `\nSegnalazioni (${problemi.length}):` : '\nNessuna segnalazione di impaginazione.');
   problemi.forEach((p) => console.log(' - ' + p));
-  process.exit(errori.length ? 1 : 0);
+  process.exit(errori.length || problemi.length ? 1 : 0);
 })().catch((e) => { console.error('\nPROVA FALLITA:', e.message); process.exit(1); });

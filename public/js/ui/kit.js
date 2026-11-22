@@ -1,57 +1,87 @@
+// Componenti dell'interfaccia, ispirati ai controlli di iOS. I testi dell'utente passano sempre da
+// textContent (h); l'unico HTML statico è quello delle icone.
 import { h, append, clear } from './dom.js';
 
-// Icone a tratto: percorsi statici, mai dati dell'utente.
+// Icone a tratto (24×24): percorsi statici, mai dati dell'utente.
 const ICONE = {
-  oggi: '<path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><circle cx="12" cy="12" r="4"/>',
+  oggi: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><circle cx="12" cy="12" r="1.6"/>',
   calendario: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  schede: '<path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>',
-  progressi: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  profilo: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+  schede: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
+  progressi: '<path d="M5 20v-7M10 20V5M15 20v-10M20 20V8"/>',
+  profilo: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
   indietro: '<path d="M15 5l-7 7 7 7"/>',
   avanti: '<path d="M9 5l7 7-7 7"/>',
   piu: '<path d="M12 5v14M5 12h14"/>',
-  menu: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  menu: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
   spunta: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  chiudi: '<path d="M6 6l12 12M18 6L6 18"/>',
-  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  chiudi: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   video: '<rect x="3" y="5.5" width="18" height="13" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z"/>',
-  su: '<path d="M6 14l6-6 6 6"/>',
-  giu: '<path d="M6 10l6 6 6-6"/>',
-  cestino: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
-  matita: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
-  scarica: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
-  carica: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
-  copia: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
+  su: '<path d="M6 14.5l6-6 6 6"/>',
+  giu: '<path d="M6 9.5l6 6 6-6"/>',
+  cestino: '<path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
+  matita: '<path d="M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/>',
+  scarica: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+  carica: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>',
+  copia: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
   scambia: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
-  salta: '<path d="M5 5l9 7-9 7zM17 5v14"/>',
-  attrezzo: '<path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>',
+  salta: '<path d="M5 5.5l9 6.5-9 6.5zM17.5 5.5v13"/>',
+  disco: '<ellipse cx="12" cy="12.5" rx="9" ry="4.8"/><ellipse cx="12" cy="11.3" rx="4.8" ry="2"/>',
+  trofeo: '<path d="M8 4h8v4.5a4 4 0 0 1-8 0z"/><path d="M8 6H5.2a3 3 0 0 0 2.9 4M16 6h2.8a3 3 0 0 1-2.9 4M12 12.5v3.5M8.5 20.5h7M9.5 16h5v4.5h-5z"/>',
+  partita: '<path d="M5.5 21V3.5M5.5 4h12l-2.5 4.5 2.5 4.5h-12"/>',
+  luna: '<path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1z"/>',
+  cronometro: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.5 2M9.5 2.5h5M12 2.5V6M18.5 6.5l1.3-1.3"/>',
+  stella: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
+  lampadina: '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2v.5h5V16c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
+  attenzione: '<path d="M12 3.8l9 15.7H3z"/><path d="M12 10v4.3M12 17.2v.1"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
+  regola: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  archivio: '<rect x="3" y="4" width="18" height="4.5" rx="1.5"/><path d="M4.5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8.5M10 12.5h4"/>',
+  fiamma: '<path d="M12 21c3.9 0 6.8-2.6 6.8-6.3 0-3.2-2.3-5.3-3.8-7.2-.4 2-1.5 3.2-2.9 3.4.5-2.9-.9-5.8-3.9-7.4.3 3.2-2.9 5.5-2.9 9.2C5.3 18.4 8.1 21 12 21z"/>',
+  tendenza: '<path d="M3.5 17l5.5-5.5 4 4 7.5-7.5M15 8h5.5v5.5"/>',
+  medaglia: '<circle cx="12" cy="15" r="5.2"/><path d="M8.6 3h6.8l-2.2 7.2M10.8 10.2L8.6 3M12 13v4"/>',
+  sposta: '<path d="M4.5 12h15M13.5 6l6 6-6 6"/>',
+  ripristina: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  suono: '<path d="M4 9.5v5h3.5l5 4v-13l-5 4zM16 8.8a4.6 4.6 0 0 1 0 6.4M18.6 6.3a8.2 8.2 0 0 1 0 11.4"/>',
+  luogo: '<path d="M12 21s-7-6.1-7-11.4a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.6" r="2.4"/>',
+  orologio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.3 2"/>',
+  lista: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6v.1M4.5 12v.1M4.5 18v.1"/>',
+  cerca: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  anelli: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/>',
+  cuore: '<path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.6-7.5 10-7.5 10z"/>',
+  esci: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l4-4-4-4M14 12H4"/>',
 };
 
 export function icon(name, cls = '') {
   const span = document.createElement('span');
-  span.style.display = 'contents';
   span.innerHTML = `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONE[name] || ''}</svg>`;
   return span.firstChild;
 }
 
+export function tile(name, tint = 't-gray', lg = false) {
+  return h('span', { class: `tile ${tint}${lg ? ' lg' : ''}`, 'aria-hidden': 'true' }, icon(name));
+}
+
 const layer = () => document.getElementById('layer');
 
-// ---- Avvisi brevi
+// ---- Avvisi brevi, con azione facoltativa (per esempio «Annulla» dopo una cancellazione)
 let toastTimer;
-export function toast(msg) {
+export function toast(msg, { action, duration = 3200 } = {}) {
   const L = layer();
   L.querySelectorAll('.toast').forEach((t) => t.remove());
-  const t = h('div', { class: 'toast', role: 'status' }, msg);
+  const t = h('div', { class: 'toast', role: 'status' }, h('span', null, msg),
+    action ? h('button', { onClick: () => { t.remove(); action.fn(); } }, action.label) : null);
   L.append(t);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), 2600);
+  toastTimer = setTimeout(() => t.remove(), action ? Math.max(duration, 5000) : duration);
 }
 
 // ---- Pannello a comparsa dal basso. `build(close)` restituisce il contenuto.
-export function openSheet(build, { onClose } = {}) {
+export function openSheet(build, { onClose, label } = {}) {
   const L = layer();
   const scrim = h('div', { class: 'scrim' });
-  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'grab' }));
+  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab' }));
   const previous = document.activeElement;
   let closed = false;
   const close = (result) => {
@@ -60,7 +90,7 @@ export function openSheet(build, { onClose } = {}) {
     scrim.remove();
     sheet.remove();
     document.removeEventListener('keydown', onKey);
-    previous?.focus?.();
+    previous?.focus?.({ preventScroll: true });
     onClose?.(result);
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
@@ -68,8 +98,17 @@ export function openSheet(build, { onClose } = {}) {
   scrim.addEventListener('click', () => close());
   append(sheet, [build(close)]);
   L.append(scrim, sheet);
-  sheet.querySelector('input,textarea,select,button')?.focus?.({ preventScroll: true });
+  const first = sheet.querySelector('[autofocus]') || sheet.querySelector('button, a, input, select, textarea');
+  first?.focus?.({ preventScroll: true });
   return close;
+}
+
+// Intestazione dei pannelli-modulo: Annulla · titolo · Fine (come iOS).
+export function sheetBar(title, { onCancel, onDone, doneLabel = 'Fine', cancelLabel = 'Annulla' } = {}) {
+  return h('div', { class: 'sheet-bar' },
+    onCancel ? h('button', { class: 'navbtn', style: 'justify-self:start', onClick: onCancel }, cancelLabel) : h('span'),
+    h('div', { class: 'ttl' }, title),
+    onDone ? h('button', { class: 'navbtn strong r', onClick: onDone }, doneLabel) : h('span'));
 }
 
 // ---- Conferma con pannello proprio (mai le finestre del browser). Restituisce una Promise<boolean>.
@@ -79,39 +118,124 @@ export function askConfirm({ title, text = '', ok = 'Conferma', cancel = 'Annull
     openSheet(
       (close) => h('div', null,
         h('h2', null, title),
-        text && h('p', { class: 'muted', style: 'margin-bottom:16px' }, text),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn ghost grow', onClick: () => { decided = true; resolve(false); close(); } }, cancel),
-          h('button', { class: `btn grow ${danger ? 'danger' : 'primary'}`, onClick: () => { decided = true; resolve(true); close(); } }, ok),
-        ),
-      ),
-      { onClose: () => { if (!decided) resolve(false); } },
+        text && h('p', { class: 'muted', style: 'margin-bottom:18px;line-height:1.4' }, text),
+        h('div', { class: 'stack' },
+          h('button', { class: `btn block ${danger ? 'danger' : 'primary'}`, onClick: () => { decided = true; resolve(true); close(); } }, ok),
+          h('button', { class: 'btn block gray', onClick: () => { decided = true; resolve(false); close(); } }, cancel))),
+      { onClose: () => { if (!decided) resolve(false); }, label: title },
     );
   });
 }
 
-// ---- Stati vuoti, caricamento, intestazione di schermata
+// Scelta tra più azioni (foglio azioni di iOS). options: [{label, value, danger}]
+export function chooseAction(title, options, text = '') {
+  return new Promise((resolve) => {
+    let decided = false;
+    openSheet((close) => h('div', null,
+      h('h2', null, title),
+      text ? h('p', { class: 'muted', style: 'margin-bottom:14px' }, text) : null,
+      h('div', { class: 'list' }, options.map((o) => h('button', { class: `cell${o.danger ? ' danger' : ' accent'}`, onClick: () => { decided = true; resolve(o.value); close(); } },
+        o.icon ? icon(o.icon, '') : null, h('span', { class: 't grow' }, o.label)))),
+      h('button', { class: 'btn block gray', style: 'margin-top:12px', onClick: () => close() }, 'Annulla')),
+    { onClose: () => { if (!decided) resolve(null); }, label: title });
+  });
+}
+
+let lastIO = null;
+// ---- Pagina: barra di navigazione traslucida + titolo grande che si compatta scorrendo.
+export function page({ title, sub, eyebrow, back, actions = [], large = true }, ...children) {
+  const nav = h('header', { class: `nav${large ? '' : ' solid'}` },
+    h('div', { class: 'left' }, back ? backLink(back) : null),
+    h('div', { class: 'ctitle', 'aria-hidden': large ? 'true' : null }, title),
+    h('div', { class: 'right' }, actions));
+  const big = large ? h('div', { class: 'largetitle' }, eyebrow ? h('div', { class: 'eyebrow-date' }, eyebrow) : null, h('h1', null, title), sub ? h('div', { class: 'sub' }, sub) : null) : null;
+  const root = h('div', { class: 'page' }, nav, big, children);
+  if (big && 'IntersectionObserver' in globalThis) {
+    lastIO?.disconnect();
+    requestAnimationFrame(() => {
+      const io = new IntersectionObserver(([e]) => nav.classList.toggle('compact', !e.isIntersecting), { root: document.getElementById('view'), rootMargin: '-60px 0px 0px 0px' });
+      io.observe(big.querySelector('h1'));
+      lastIO = io;
+    });
+  }
+  return root;
+}
+
+function backLink({ href, label = 'Indietro', onClick }) {
+  const a = h(onClick ? 'button' : 'a', { class: 'back', href: onClick ? null : href, 'aria-label': `Indietro: ${label}`, onClick }, icon('indietro'), h('span', null, label));
+  return a;
+}
+
+export function navButton(content, { href, onClick, label, strong } = {}) {
+  return h(href ? 'a' : 'button', { class: `navbtn${strong ? ' strong' : ''}`, href, onClick, 'aria-label': label || null }, ICONE[content] ? icon(content) : content);
+}
+
+// ---- Sezioni, liste, celle
+export function section(title, { action, id } = {}, ...children) {
+  return h('section', { class: 'sec', id }, title ? h('div', { class: 'sec-head' }, h('h2', null, title), action || null) : null, children);
+}
+
+export function list(...cells) {
+  return h('div', { class: 'list' }, cells);
+}
+
+export function cell({ icon: ic, tint = 't-gray', title, sub, value, href, onClick, chevron, cls = '', right, bold, label, tileLg }) {
+  const tag = href ? 'a' : onClick ? 'button' : 'div';
+  const showChev = chevron ?? !!(href || onClick);
+  return h(tag, { class: `cell${ic ? ' has-ico' : ''} ${cls}`, href, onClick, 'aria-label': label || null },
+    ic ? tile(ic, tint, tileLg) : null,
+    h('div', { class: 'grow' }, h('div', { class: `t${bold ? ' b' : ''}` }, title), sub ? h('div', { class: 's' }, sub) : null),
+    value != null && value !== '' ? h('span', { class: 'v' }, value) : null,
+    right || null,
+    showChev ? icon('avanti', 'chev') : null);
+}
+
+export const groupH = (t) => h('div', { class: 'group-h' }, t);
+export const groupF = (t) => h('div', { class: 'group-f' }, t);
+
+// Controllo segmentato. items: [[valore, etichetta]]
+export function segmented(items, current, onChange, label) {
+  const box = h('div', { class: 'segmented', role: 'group', 'aria-label': label });
+  const draw = (cur) => box.replaceChildren(...items.map(([v, l]) => h('button', { 'aria-pressed': String(v === cur), onClick: () => { draw(v); onChange(v); } }, l)));
+  draw(current);
+  return box;
+}
+
+export function segLinks(items) {
+  return h('nav', { class: 'segmented', 'aria-label': 'Sezioni' }, items.map(([href, l, cur]) => h('a', { href, 'aria-current': cur ? 'page' : null }, l)));
+}
+
+export function switchEl(checked, onChange, label) {
+  const input = h('input', { type: 'checkbox', role: 'switch', checked, 'aria-label': label, onChange: (e) => onChange(e.target.checked) });
+  return h('span', { class: 'switch' }, input, h('span'));
+}
+
+const STATO_LABEL = {
+  completata: 'Completata', parziale: 'Parziale', saltata: 'Saltata', in_corso: 'In corso', annullata: 'Annullata', spostata: 'Spostata',
+  programmata: 'In programma', non_registrata: 'Senza esito',
+  programmato: 'In programma', svolto: 'Svolto', saltato: 'Saltato', annullato: 'Annullato',
+};
+export const statoLabel = (s) => STATO_LABEL[s] || s;
+
+export function badge(status, text) {
+  return h('span', { class: `status ${status}` }, h('i', { 'aria-hidden': 'true' }), text || statoLabel(status));
+}
+
+// ---- Stati vuoti e caricamento
 export function empty(iconName, title, text, ...actions) {
-  return h('div', { class: 'card empty' }, icon(iconName, 'icon'), h('h2', null, title), h('p', null, text), actions.length ? h('div', { class: 'stack', style: 'margin-top:16px' }, actions) : null);
+  return h('div', { class: 'card empty' }, h('div', { class: 'ebadge' }, icon(iconName)), h('h2', null, title), h('p', null, text),
+    actions.length ? h('div', { class: 'stack', style: 'margin-top:18px' }, actions) : null);
 }
 
 export function skeleton(n = 3) {
-  const w = h('div', { 'aria-busy': 'true', 'aria-label': 'Caricamento' });
+  const w = h('div', { class: 'page', 'aria-busy': 'true', 'aria-label': 'Caricamento' }, h('div', { style: 'height:calc(var(--sat) + 70px)' }));
   for (let i = 0; i < n; i++) w.append(h('div', { class: 'skeleton' }));
   return w;
 }
 
-export function topBar(title, { back, sub, actions = [] } = {}) {
-  return h('header', { class: 'top' },
-    back ? h('button', { class: 'back', 'aria-label': 'Indietro', onClick: () => (typeof back === 'function' ? back() : history.length > 1 ? history.back() : (location.hash = back)) }, icon('indietro')) : null,
-    h('div', { class: 'grow' }, h('h1', null, title), sub ? h('div', { class: 'sub' }, sub) : null),
-    actions,
-  );
-}
-
-export function badge(status) {
-  const labels = { completata: 'Completata', parziale: 'Parziale', saltata: 'Saltata', in_corso: 'In corso', annullata: 'Annullata', spostata: 'Spostata', programmata: 'Programmata' };
-  return h('span', { class: `badge ${status}` }, labels[status] || status);
+export function notice(kind, text, ...rest) {
+  const ic = { warn: 'attenzione', danger: 'attenzione', info: 'info' }[kind] || 'info';
+  return h('div', { class: `notice ${kind}`, role: kind === 'danger' ? 'alert' : null }, icon(ic), h('div', { class: 'grow' }, text, rest));
 }
 
 export { h, append, clear };
