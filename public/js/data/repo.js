@@ -180,12 +180,14 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     // si può sempre annullare (stato «annullata») e la seduta prevista torna senza esito.
     async skipOccurrence(occ, reason = '') {
       const at = now();
-      const w = { ...emptyWorkout({ date: occ.date, name: occ.sessionName, source: { programId: occ.programId, versionId: occ.versionId, sessionId: occ.sessionId, programName: occ.programName || '' } }, at), skipReason: reason.trim() };
+      const w = { ...emptyWorkout({ date: occ.date, name: occ.sessionName, source: { programId: occ.programId, versionId: occ.versionId, sessionId: occ.sessionId, programName: occ.programName || '' } }, at), skipReason: reason.trim(), plannedDate: occ.planned || occ.date };
       return this.saveWorkout({ ...finishWorkout(w, 'saltata', at), durationMin: null, startedAt: at });
     },
     async moveOccurrence(occ, toDate) {
       const at = now();
-      const w = { ...emptyWorkout({ date: occ.date, name: occ.sessionName, source: { programId: occ.programId, versionId: occ.versionId, sessionId: occ.sessionId, programName: occ.programName || '' } }, at), movedTo: toDate };
+      // lo spostamento parte sempre dal giorno previsto originale (anche se la seduta era già stata spostata)
+      const orig = occ.planned || occ.movedFrom || occ.date;
+      const w = { ...emptyWorkout({ date: orig, name: occ.sessionName, source: { programId: occ.programId, versionId: occ.versionId, sessionId: occ.sessionId, programName: occ.programName || '' } }, at), movedTo: toDate, plannedDate: orig };
       return this.saveWorkout({ ...finishWorkout(w, 'spostata', at), durationMin: null });
     },
     async cancelWorkout(id) {
@@ -205,7 +207,7 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       if (running && running.id !== id) throw new Error('C\'è già una seduta in corso');
       const w = await backend.get('workouts', id);
       if (!w || !['completata', 'parziale', 'saltata'].includes(w.status)) return w;
-      return this.saveWorkout({ ...w, prevStatus: w.status, status: 'in_corso', endedAt: null });
+      return this.saveWorkout({ ...w, prevStatus: w.status, status: 'in_corso', endedAt: null, resumedAt: now() });
     },
     async setWorkoutDate(id, date) {
       const w = await backend.get('workouts', id);

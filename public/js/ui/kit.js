@@ -141,6 +141,7 @@ export function chooseAction(title, options, text = '') {
   });
 }
 
+let lastIO = null;
 // ---- Pagina: barra di navigazione traslucida + titolo grande che si compatta scorrendo.
 export function page({ title, sub, eyebrow, back, actions = [], large = true }, ...children) {
   const nav = h('header', { class: `nav${large ? '' : ' solid'}` },
@@ -150,9 +151,11 @@ export function page({ title, sub, eyebrow, back, actions = [], large = true }, 
   const big = large ? h('div', { class: 'largetitle' }, eyebrow ? h('div', { class: 'eyebrow-date' }, eyebrow) : null, h('h1', null, title), sub ? h('div', { class: 'sub' }, sub) : null) : null;
   const root = h('div', { class: 'page' }, nav, big, children);
   if (big && 'IntersectionObserver' in globalThis) {
+    lastIO?.disconnect();
     requestAnimationFrame(() => {
       const io = new IntersectionObserver(([e]) => nav.classList.toggle('compact', !e.isIntersecting), { root: document.getElementById('view'), rootMargin: '-60px 0px 0px 0px' });
       io.observe(big.querySelector('h1'));
+      lastIO = io;
     });
   }
   return root;

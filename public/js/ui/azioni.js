@@ -33,8 +33,8 @@ export function dayAgenda(data, plan, date) {
   }
   for (const w of data.workouts) {
     if (w.date !== date || refs.has(w.id) || w.status === 'annullata') continue;
-    // i record «spostata» compaiono già come seduta prevista nel giorno d'origine
-    if (w.status === 'spostata' && plan.items.some((o) => o.recordId === w.id)) continue;
+    // i record «spostata» sono rappresentati dalla seduta prevista (nel giorno d'origine e in quello nuovo)
+    if (w.status === 'spostata') continue;
     items.push({ kind: 'workout', w, sort: '2' });
   }
   for (const e of eventsOn(data.events, date)) items.push({ kind: 'event', e, sort: `0${e.time || ''}` });
@@ -65,7 +65,18 @@ export async function openOccurrence(ctx, occ) {
       { label: 'Falla oggi (la sposto a oggi)', value: 'oggi', icon: 'play' },
       { label: 'Sposta a un altro giorno', value: 'sposta', icon: 'sposta' },
     ]);
-    if (v === 'oggi') return conControlloSeduta(ctx, async () => { await repo.moveOccurrence(occ, today); const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today }); go(`#/seduta/${w.id}`); });
+    if (v === 'oggi') {
+      // se oggi è già prevista la stessa seduta, si fa quella (niente spostamenti inutili)
+      const data = await loadData(repo);
+      const oggi = planFor(data, today, today, today).items.find((o) => o.programId === occ.programId && o.sessionId === occ.sessionId && ['programmata', 'non_registrata'].includes(o.status));
+      if (oggi) return startAt(ctx, oggi, today);
+      return conControlloSeduta(ctx, async () => {
+        if (occ.moveRecordId) await repo.cancelWorkout(occ.moveRecordId);
+        await repo.moveOccurrence(occ, today);
+        const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today });
+        go(`#/seduta/${w.id}`);
+      });
+    }
     if (v === 'sposta') return moveOccurrence(ctx, occ);
     return null;
   }
@@ -113,6 +124,8 @@ export function moveOccurrence(ctx, occ) {
       const err = h('p', { class: 'foot', style: 'color:var(--danger);min-height:18px' });
       const save = async () => {
         if (!input.value || input.value === occ.date) { err.textContent = 'Scegli un giorno diverso.'; return; }
+        // una seduta già spostata si sposta di nuovo partendo dal giorno originale
+        if (occ.moveRecordId) await ctx.repo.cancelWorkout(occ.moveRecordId);
         const rec = await ctx.repo.moveOccurrence(occ, input.value);
         close();
         undoToast(`Spostata a ${formatDate(input.value)}`, async () => { await ctx.repo.cancelWorkout(rec.id); ctx.render(); });

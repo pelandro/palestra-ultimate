@@ -148,7 +148,8 @@ export async function storico(ctx, params) {
   const [workouts, events] = await Promise.all([repo.listWorkouts(), repo.listEvents()]);
   const root = page({ title: 'Progressi' }, progressiTabs('s'));
   const items = [
-    ...workouts.map((w) => ({ date: w.date, sort: w.date + (w.startedAt || ''), kind: 'gym', w })),
+    // storico = ciò che è successo: niente registrazioni future e niente salti/spostamenti annullati (senza contenuto)
+    ...workouts.filter((w) => (w.date <= dateStr() || isCounted(w)) && !(w.status === 'annullata' && !(w.entries || []).length)).map((w) => ({ date: w.date, sort: w.date + (w.startedAt || ''), kind: 'gym', w })),
     ...events.filter((e) => e.date <= dateStr() || e.status !== 'programmato').map((e) => ({ date: e.date, sort: e.date + (e.time || ''), kind: e.type, e })),
   ].sort((a, b) => b.sort.localeCompare(a.sort));
   if (!items.length) { root.append(empty('lista', 'Storico vuoto', 'Le sedute e le attività che registri compariranno qui.')); return root; }

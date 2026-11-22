@@ -109,7 +109,8 @@ export async function view(ctx, { id }) {
     const planned = Math.max(sum.planned, sum.sets);
     const pct = planned ? Math.min(100, Math.round((sum.sets / planned) * 100)) : 0;
     const elapsed = h('span', { class: 'num' });
-    const upd = () => { elapsed.textContent = live() ? clock(Date.now() - Date.parse(w.startedAt)) : w.durationMin ? `${w.durationMin} min` : '—'; };
+    // dopo una riapertura il tempo riparte dalla ripresa
+    const upd = () => { elapsed.textContent = live() ? clock(Date.now() - Date.parse(w.resumedAt || w.startedAt)) : w.durationMin ? `${w.durationMin} min` : '—'; };
     upd();
     clearInterval(tick);
     if (live()) tick = setInterval(upd, 1000);

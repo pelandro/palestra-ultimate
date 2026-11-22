@@ -41,25 +41,38 @@ export function occurrences(programs, from, to) {
 }
 
 const okDone = (w) => ['completata', 'parziale', 'in_corso'].includes(w.status);
+const origKey = (programId, sessionId, planned) => `${programId}|${sessionId}|${planned}`;
 
-// Abbina ogni seduta prevista all'esito registrato. Ogni seduta svolta vale per una sola prevista.
+// Abbina ogni seduta prevista all'esito registrato. I record «saltata» e «spostata» ricordano il
+// giorno previsto originale (`plannedDate`): così una seduta spostata in un giorno in cui ce n'è già
+// una uguale resta distinta (chiave propria), e saltarne una non tocca l'altra.
+// Ordine: spostamenti (vale l'ultimo), salti, poi sedute svolte; ogni seduta svolta vale per una sola prevista.
 export function resolvePlan(occs, workouts, today) {
   const live = workouts.filter((w) => w.status !== 'annullata' && w.source?.programId);
   const moved = new Map();
   const skipped = new Map();
+  const recency = (w) => w.updatedAt || w.createdAt || '';
   for (const w of live) {
-    const k = `${w.source.programId}|${w.source.sessionId}|${w.date}`;
-    if (w.status === 'spostata' && w.movedTo) moved.set(k, w);
+    const k = origKey(w.source.programId, w.source.sessionId, w.plannedDate || w.date);
+    if (w.status === 'spostata' && w.movedTo) {
+      const prev = moved.get(k);
+      if (!prev || recency(w) >= recency(prev)) moved.set(k, w);
+    }
     if (w.status === 'saltata') skipped.set(k, w);
   }
-  // le sedute spostate compaiono anche nel nuovo giorno
   const all = [];
   for (const o of occs) {
     const m = moved.get(o.key);
     if (m) {
       all.push({ ...o, status: 'spostata', movedTo: m.movedTo, recordId: m.id });
-      all.push({ ...o, key: `${o.programId}|${o.sessionId}|${m.movedTo}`, date: m.movedTo, movedFrom: o.date });
+      all.push({ ...o, key: `${o.key}|da:${o.date}`, date: m.movedTo, movedFrom: o.date, moveRecordId: m.id });
     } else all.push({ ...o });
+  }
+  // i salti valgono prima delle sedute svolte: una seduta saltata non «prende» un allenamento fatto
+  for (const o of all) {
+    if (o.status) continue;
+    const sk = skipped.get(origKey(o.programId, o.sessionId, o.planned || o.date));
+    if (sk && sk.date === o.date) { o.status = 'saltata'; o.recordId = sk.id; o.reason = sk.skipReason || sk.note || ''; }
   }
   const used = new Set();
   const done = live.filter(okDone);
@@ -72,14 +85,9 @@ export function resolvePlan(occs, workouts, today) {
       if (w) { used.add(w.id); o.status = w.status; o.workoutId = w.id; }
     }
   }
-  for (const o of all) {
-    if (o.status) continue;
-    const sk = skipped.get(o.key);
-    if (sk) { o.status = 'saltata'; o.recordId = sk.id; o.reason = sk.skipReason || sk.note || ''; continue; }
-    o.status = o.date < today ? 'non_registrata' : 'programmata';
-  }
+  for (const o of all) if (!o.status) o.status = o.date < today ? 'non_registrata' : 'programmata';
   const extra = done.filter((w) => !used.has(w.id));
-  return { items: all.sort((a, b) => a.date.localeCompare(b.date)), extra };
+  return { items: all.sort((x, y) => x.date.localeCompare(y.date)), extra };
 }
 
 // Costanza in un periodo: previste fino a oggi (le spostate contano nel nuovo giorno).

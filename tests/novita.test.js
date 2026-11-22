@@ -223,3 +223,50 @@ test('compatibilità: un backup del formato 1 (app v0.1) si importa senza perder
   const progs = await r.listProgramsFull();
   assert.deepEqual(occurrences(progs, '2026-10-01', '2026-12-31'), []);
 });
+
+// Seduta unica ripetuta in più giorni (caso comune): spostamenti e salti non devono confondersi.
+const progAW = () => ({ id: 'p', name: 'Uno', planPeriods: [{ start: '2026-10-05', end: null }], versions: [{ id: 'v1', number: 1, createdAt: '2026-10-01T00:00:00Z', sessions: [{ id: 'a', name: 'A', weekdays: [1, 3] }] }] });
+
+test('pianificazione: spostare su un giorno già occupato tiene separate le due sedute', () => {
+  const occ = occurrences([progAW()], '2026-10-05', '2026-10-07'); // lun 5 e mer 7
+  const mv = wk('m1', '2026-10-05', 'spostata', 'a', { movedTo: '2026-10-07', plannedDate: '2026-10-05' });
+  // salto SOLO la seduta spostata (prevista lunedì, ora mercoledì)
+  const sk = wk('s1', '2026-10-07', 'saltata', 'a', { plannedDate: '2026-10-05' });
+  const { items } = resolvePlan(occ, [mv, sk], '2026-10-10');
+  const mer = items.filter((o) => o.date === '2026-10-07');
+  assert.equal(mer.length, 2);
+  assert.equal(new Set(mer.map((o) => o.key)).size, 2, 'chiavi distinte');
+  assert.deepEqual(mer.map((o) => o.status).sort(), ['non_registrata', 'saltata']);
+  assert.equal(mer.find((o) => o.status === 'saltata').movedFrom, '2026-10-05');
+});
+
+test('pianificazione: saltare la seduta già prevista non tocca quella spostata', () => {
+  const occ = occurrences([progAW()], '2026-10-05', '2026-10-07');
+  const mv = wk('m1', '2026-10-05', 'spostata', 'a', { movedTo: '2026-10-07', plannedDate: '2026-10-05' });
+  const sk = wk('s1', '2026-10-07', 'saltata', 'a', { plannedDate: '2026-10-07' });
+  const { items } = resolvePlan(occ, [mv, sk], '2026-10-10');
+  const mer = items.filter((o) => o.date === '2026-10-07');
+  assert.equal(mer.find((o) => !o.movedFrom).status, 'saltata');
+  assert.equal(mer.find((o) => o.movedFrom).status, 'non_registrata');
+});
+
+test('pianificazione: spostare di nuovo vale l\'ultimo spostamento, senza righe orfane', () => {
+  const occ = occurrences([progAW()], '2026-10-05', '2026-10-12');
+  const mv1 = wk('m1', '2026-10-05', 'spostata', 'a', { movedTo: '2026-10-06', plannedDate: '2026-10-05', updatedAt: '2026-10-04T10:00:00Z' });
+  const mv2 = wk('m2', '2026-10-05', 'spostata', 'a', { movedTo: '2026-10-09', plannedDate: '2026-10-05', updatedAt: '2026-10-04T11:00:00Z' });
+  const { items } = resolvePlan(occ, [mv1, mv2], '2026-10-12');
+  assert.equal(items.filter((o) => o.movedFrom === '2026-10-05').length, 1);
+  assert.equal(items.find((o) => o.movedFrom === '2026-10-05').date, '2026-10-09');
+  assert.equal(items.find((o) => o.date === '2026-10-05').recordId, 'm2');
+});
+
+test('pianificazione: una seduta svolta non viene «presa» da una saltata nello stesso giorno', () => {
+  const occ = occurrences([progAW()], '2026-10-05', '2026-10-07');
+  const mv = wk('m1', '2026-10-05', 'spostata', 'a', { movedTo: '2026-10-07', plannedDate: '2026-10-05' });
+  const sk = wk('s1', '2026-10-07', 'saltata', 'a', { plannedDate: '2026-10-07' });
+  const done = wk('d1', '2026-10-07', 'completata', 'a');
+  const { items } = resolvePlan(occ, [mv, sk, done], '2026-10-10');
+  const mer = items.filter((o) => o.date === '2026-10-07');
+  assert.equal(mer.find((o) => !o.movedFrom).status, 'saltata');
+  assert.equal(mer.find((o) => o.movedFrom).status, 'completata');
+});

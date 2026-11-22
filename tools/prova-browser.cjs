@@ -196,6 +196,56 @@ async function controlloLayout(page, nome) {
   await vai('profilo/dati'); await shot('22-profilo-dati');
   await vai('profilo/impostazioni'); await shot('23-impostazioni');
 
+  console.log('9b. Modifica, cancellazione e recupero');
+  // attività eliminata e recuperata con «Annulla»
+  await vai(`calendario/giorno/${giorno(2)}`);
+  await page.locator('a.cell', { hasText: 'Coppa di prova' }).first().click();
+  await page.waitForSelector('h1:text("Coppa di prova")');
+  await page.locator('.cell', { hasText: 'Elimina' }).click();
+  await sheet().getByRole('button', { name: 'Elimina' }).click();
+  await page.waitForSelector('.toast');
+  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForSelector('h1:text("Coppa di prova")');
+  assert.equal(await page.locator('text=Questa attività è stata eliminata').count(), 0, 'attività recuperata');
+  // risultato di un test eliminato e recuperato
+  await vai('progressi/test');
+  await page.locator('a.cell', { hasText: 'CMJ' }).first().click();
+  await page.waitForSelector('text=Risultati');
+  await page.locator('.cell', { hasText: '40,5 cm' }).last().click();
+  await sheet().locator('button.cell', { hasText: 'Elimina' }).click();
+  await sheet().getByRole('button', { name: 'Elimina' }).click();
+  await page.waitForSelector('.toast');
+  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await vai('progressi/test');
+  await page.waitForSelector('text=I tuoi test');
+  // seduta annullata e ripristinata, cambio data, riapertura rifiutata con un'altra in corso
+  await vai('progressi/storico');
+  await page.locator('a.cell[href^="#/seduta/"]:has(.status.parziale)').first().click();
+  await page.waitForSelector('.sessionbar .status.parziale');
+  const urlSeduta = page.url();
+  await btn('Annulla questa seduta').click();
+  await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
+  await page.waitForSelector('.sessionbar .status.annullata');
+  await btn('Ripristina la seduta').click();
+  await page.waitForSelector('.sessionbar .status.parziale');
+  await page.locator('.cell', { hasText: 'Cambia data' }).click();
+  await sheet().locator('input[type=date]').fill(giorno(-1));
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  await page.waitForSelector('.toast:has-text("Data aggiornata")');
+  await vai('oggi');
+  await page.locator('button.card', { hasText: 'Seduta libera' }).click();
+  await page.waitForSelector('.sessionbar .status, .sessionbar button:has-text("Termina")');
+  const urlLibera = page.url();
+  await page.goto(urlSeduta); await page.waitForTimeout(300);
+  await page.locator('.cell', { hasText: 'Riapri per continuare' }).click();
+  await page.waitForSelector('.toast:has-text("già una seduta in corso")');
+  assert.ok(await page.locator('.sessionbar .status.parziale').count(), 'la seduta resta chiusa');
+  await page.goto(urlLibera); await page.waitForTimeout(300);
+  await btn('Annulla questa seduta').click();
+  await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
+  await page.waitForSelector('.sessionbar .status.annullata');
+  console.log('   eliminazioni annullabili, ripristino, cambio data e riapertura protetta: ok');
+
   console.log('10. Backup, azzeramento e ripristino');
   await vai('profilo/backup');
   await page.waitForSelector('text=Esporta backup completo');

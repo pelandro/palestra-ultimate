@@ -59,7 +59,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   const saltate = recenti.filter((o) => o.status === 'saltata');
   if (senzaEsito.length) {
     out.push({
-      id: `esito:${senzaEsito.map((o) => o.key).join(',')}`,
+      // id legato all'ultima seduta senza esito: chiuso, ricompare solo se se ne aggiunge una nuova
+      id: `esito:${senzaEsito[senzaEsito.length - 1].key}`,
       level: 'info',
       title: senzaEsito.length === 1 ? 'Una seduta senza esito' : `${senzaEsito.length} sedute senza esito`,
       text: 'Nel calendario puoi segnarle come svolte (registrandole) o saltate. Non vanno recuperate: l\'app propone semplicemente la prossima.',
