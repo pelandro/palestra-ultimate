@@ -107,7 +107,7 @@ h1, h2, h3, p { margin: 0; }
 .btn.danger { background: none; border-color: var(--danger); color: var(--danger); }
 .btn.block { display: flex; width: 100%; }
 .btn.big { min-height: 58px; font-size: 18px; }
-.btn.small { min-height: 40px; padding: 0 14px; font-size: 15px; }
+.btn.small { min-height: 44px; padding: 0 14px; font-size: 15px; }
 .btn[disabled] { opacity: 0.45; pointer-events: none; }
 .btn svg { width: 20px; height: 20px; }
 .iconbtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--surface-2); border: 0; cursor: pointer; color: var(--text); }
@@ -148,7 +148,7 @@ a.card, button.card { display: block; width: 100%; text-align: left; color: inhe
 .seg [aria-current='true'], .seg [aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; font-size: 15px; cursor: pointer; }
+.chip { flex: none; min-height: 44px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; font-size: 15px; cursor: pointer; }
 .chip[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 
 /* ---- Moduli */
@@ -173,7 +173,7 @@ textarea { min-height: 88px; resize: vertical; }
 .entry.skipped { opacity: 0.6; }
 .entry-head { display: flex; align-items: flex-start; gap: 8px; }
 .entry-head h2 { font-size: 20px; line-height: 1.2; }
-.namebtn { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; font-weight: 800; color: var(--text); }
+.namebtn { background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; text-align: left; cursor: pointer; font: inherit; font-weight: 800; color: var(--text); }
 .plan { color: var(--muted); font-size: 14px; margin-top: 4px; }
 .last { font-size: 14px; margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
 .last b { color: var(--text); }
@@ -197,6 +197,7 @@ textarea { min-height: 88px; resize: vertical; }
 .rpe { display: flex; gap: 6px; margin-bottom: 12px; }
 .rpe button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 800; cursor: pointer; }
 .rpe button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.rpe.grid5 { display: grid; grid-template-columns: repeat(5, 1fr); }
 .rpe .lbl { align-self: center; font-size: 12px; font-weight: 700; color: var(--muted); width: 38px; text-transform: uppercase; }
 .rest { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--accent); }
 .saved { font-size: 13px; font-weight: 700; color: var(--ok); }

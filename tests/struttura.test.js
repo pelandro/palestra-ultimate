@@ -60,3 +60,7 @@ test('nessuna chiave o indirizzo privato nei file dell\'app', () => {
 test('i file di sorgente finiscono con un a capo', () => {
   for (const f of elencoFile().filter((x) => /\.(js|css|html)$/.test(x))) assert.ok(read(f).endsWith('\n'), f);
 });
+
+test('ogni modulo si carica senza errori di sintassi', async () => {
+  for (const f of jsFiles.filter((x) => x !== 'js/main.js' && x !== 'sw.js')) await import(path.join(root, f));
+});

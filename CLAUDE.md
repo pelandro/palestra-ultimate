@@ -1,0 +1,49 @@
+# Palestra Ultimate — istruzioni per Claude Code
+
+App personale (PWA, mobile-first, pensata per iPhone) per pianificare, registrare e monitorare gli allenamenti in palestra per l'Ultimate Frisbee. In italiano. Sistema ibrido: l'app gestisce diario, dati e statistiche; Claude ragiona sulla programmazione e propone schede, che l'utente approva.
+Rispondi sempre in italiano, in modo semplice ma completo. Non sei un medico né un fisioterapista: niente diagnosi.
+
+## Comandi
+
+| Comando | A cosa serve |
+|---|---|
+| `npm test` | Test su calcoli, dati, backup, schede e controlli statici (pochi secondi, solo Node) |
+| `npm start` | Server locale su <http://localhost:8080> (`node tools/serve.js [porta]`) |
+| `npm run precache` | Rigenera `public/precache.json` dopo aver aggiunto o tolto file in `public/` (un test lo verifica) |
+| `npm run test:browser` | Prova completa in Chromium su schermo da telefono (serve Playwright; non gira in CI). Salva gli screenshot in `prova-schermate/` o dove indica `SHOTS` |
+| `npm run icone` | Rigenera le icone PNG |
+
+## Com'è fatto
+
+Sito statico in `public/`, **senza build e senza dipendenze a runtime** (moduli ES nativi). Cloudflare Pages pubblica la cartella così com'è (`docs/DISTRIBUZIONE.md`).
+
+- `js/core/`: logica pura (calcoli, modello seduta, catalogo, schede, profilo, backup). **Non usa `document`, `window`, `localStorage`** (un test lo verifica), così si prova da Node.
+- `js/data/`: archivio (`backends.js`: IndexedDB e memoria), `repo.js` (unico punto che legge e scrive), `sessione.js`.
+- `js/ui/`: schermate e componenti. Si costruisce il DOM con `h()`; **mai innerHTML sui dati** (un test lo verifica).
+- `sw.js`: rete prima, cache come ripiego (offline). `_headers` e `wrangler.toml`: Cloudflare.
+- `docs/kit/`: documenti di partenza. **Leggili prima di toccare programmazione, catalogo o parte AI**: `01_base_scientifica_metodologica.md` (metodo), `02_specifiche_app_palestra.md` (requisiti), `03_prompt_claude_code.md` (ruolo e fasi).
+
+## Regole Git
+
+1. Un ramo per aggiornamento (`agg/<nome-breve>`), dall'ultima `main`. Niente commit su `main`.
+2. `main` cambia solo con pull request; si unisce quando la verifica di GitHub è verde e **solo quando l'utente lo chiede**.
+3. Prima di integrare: `git fetch origin` e `git merge origin/main` (merge, non rebase). Mai force push.
+4. Repository **privato ma da trattare come pubblico**: niente chiavi API, niente dati personali dell'utente, niente backup o allenamenti reali, nemmeno nei messaggi dei commit o negli screenshot.
+
+## Regole che valgono sempre
+
+- **Storico intoccabile**: le sedute non si cancellano (si «annullano»), le serie tolte restano con `deletedAt`, correggere una serie già fatta aggiunge una `revisions`. Le schede già usate non si sovrascrivono: nasce una nuova versione. La prescrizione viene copiata nella seduta (la scheda può cambiare, lo storico no).
+- **Conta solo il lavoro svolto**: una seduta `saltata`, `annullata` o `in_corso` non è mai lavoro svolto; una `parziale` conta solo per le serie fatte. Non recuperare automaticamente le sedute saltate.
+- **Dati**: ogni record ha ID stabile e timestamp. Gli ID del catalogo non si cambiano mai. Un cambio di formato dei dati o del backup aumenta `FORMATO` in `core/backup.js` con la conversione dei file vecchi; un nuovo store si aggiunge a `STORES` e al `onupgradeneeded`. Il backup (JSON aperto) deve restare importabile.
+- **Profilo atleta**: parte vuoto. Non inventare valori, non generare una scheda personale definitiva senza i dati dell'utente. Se mancano dati, si chiede.
+- **Scienza**: forza, potenza, pliometria multidirezionale, lavoro unilaterale, decelerazione, core e prevenzione sono capacità complementari. Non attribuire alle fonti ciò che non dicono; non promettere che il lavoro rotazionale migliori il lancio; la palestra non sostituisce il campo. Evidenze dirette sull'Ultimate ≠ evidenze da altri sport. Con dolore o infortuni: nessuna diagnosi né riabilitazione.
+- **e1RM** sempre etichettato come stima e calcolato solo fino a 10 ripetizioni; separato dai massimali misurati. Nessun andamento con meno di 3 misurazioni in giorni diversi.
+- **Video**: un link entra nel catalogo solo se verificato (titolo, canale e descrizione corrispondono all'esercizio) e porta `verifiedAt`. Mai link inventati o presi a memoria. Senza link curato l'app mostra la ricerca YouTube di ripiego. Solo `https`.
+- **AI**: ogni proposta è un JSON validato (`validateProgramDraft`), con razionale, assunzioni, incertezze e dati mancanti; non si attiva senza approvazione dell'utente e non modifica lo storico. **Nessuna chiave API nel client o nel repository**; le chiamate dirette passano da un backend sicuro. L'abbonamento Claude Pro non include le chiamate API.
+- **Interfaccia**: bersagli di tocco ≥ 44 px, testi ≥ 16 px nei campi (niente zoom su iPhone), margini sicuri `--sal/--sar/--sat/--sab`, nessuna `confirm()`/`alert()` (si usa `askConfirm`), contrasto sufficiente in tema scuro e chiaro, stati vuoti curati. Verificare sempre a 375×667 e 390×844 con `npm run test:browser`.
+- **Testi**: italiano semplice. Nessuna scritta che prometta risultati.
+
+## Stato e prossimi passi
+
+Fatto (v0.1): navigazione, catalogo (59 esercizi), schede (crea, importa, versioni), seduta con inserimento rapido, storico, progressi di base, calendario delle sedute, profilo vuoto, backup/ripristino, offline.
+Da fare: eventi sportivi (tornei, partite, allenamenti, riposi, test) e stati «spostata»/«programmata»; test atletici nel tempo e riepiloghi mensili; link video curati; integrazione AI manuale (payload JSON versionato → proposta validata → approvazione).

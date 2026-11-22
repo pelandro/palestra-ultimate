@@ -42,7 +42,8 @@ export async function idbBackend(idb = globalThis.indexedDB) {
     open.onerror = () => rej(open.error);
     open.onblocked = () => rej(new Error('Archivio bloccato da un\'altra scheda dell\'app'));
   });
-  db.onversionchange = () => db.close();
+  // Se un'altra scheda aggiorna o cancella l'archivio, si richiude e si ricarica per non lavorare su una connessione morta.
+  db.onversionchange = () => { db.close(); globalThis.location?.reload?.(); };
   const store = (name, mode = 'readonly') => db.transaction(name, mode).objectStore(name);
   return {
     kind: 'indexeddb',

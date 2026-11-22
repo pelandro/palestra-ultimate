@@ -60,7 +60,7 @@ export async function detail(ctx, { id }) {
       h('div', { class: 'row' }, h('h2', { class: 'grow' }, s.name), !prog.archived ? h('button', { class: 'btn primary small', onClick: async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); } }, icon('play'), 'Inizia') : null),
       h('div', { class: 'stack', style: 'margin-top:10px' }, s.exercises.length ? s.exercises.map((pe) => {
         const ex = exMap.get(pe.exerciseId);
-        return h('button', { class: 'row', style: 'justify-content:space-between;width:100%;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;color:inherit', onClick: () => ex && showExercise(ex) },
+        return h('button', { class: 'row', style: 'justify-content:space-between;width:100%;background:none;border:0;padding:4px 0;min-height:44px;text-align:left;cursor:pointer;color:inherit', onClick: () => ex && showExercise(ex) },
           h('span', { class: 'grow' }, ex?.name || pe.exerciseId), h('span', { class: 'muted small num' }, describePlan(pe, ex?.measure)));
       }) : h('p', { class: 'muted' }, 'Nessun esercizio.'))));
   }
@@ -110,9 +110,9 @@ export async function editor(ctx, params) {
         return h('div', { class: 'item', style: 'cursor:default;padding:8px 8px 8px 16px' },
           h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;cursor:pointer;padding:6px 0', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 'muted small num' }, describePlan(pe, ex?.measure))),
-          h('button', { class: 'iconbtn', style: 'width:38px;height:38px', 'aria-label': 'Sposta su', onClick: () => move(s.exercises, ei, -1) }, icon('su')),
-          h('button', { class: 'iconbtn', style: 'width:38px;height:38px', 'aria-label': 'Sposta giù', onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
-          h('button', { class: 'iconbtn', style: 'width:38px;height:38px', 'aria-label': `Togli ${ex?.name}`, onClick: () => { s.exercises.splice(ei, 1); touch(); draw(); } }, icon('chiudi')));
+          h('button', { class: 'iconbtn', 'aria-label': 'Sposta su', onClick: () => move(s.exercises, ei, -1) }, icon('su')),
+          h('button', { class: 'iconbtn', 'aria-label': 'Sposta giù', onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
+          h('button', { class: 'iconbtn', 'aria-label': `Togli ${ex?.name}`, onClick: () => { s.exercises.splice(ei, 1); touch(); draw(); } }, icon('chiudi')));
       })),
       h('button', { class: 'btn block', style: 'margin-top:10px', onClick: async () => {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });

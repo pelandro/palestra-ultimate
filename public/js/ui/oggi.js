@@ -30,8 +30,8 @@ export async function view(ctx) {
   const [programs, workouts] = await Promise.all([repo.listPrograms(), repo.listWorkouts()]);
   const current = programs.find((p) => p.isCurrent) || programs[0] || null;
   const running = workouts.find((w) => w.status === 'in_corso') || null;
-  const nameMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e.name]));
-  const nameOf = (pe) => nameMap.get(pe.exerciseId) || pe.exerciseId;
+  const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
+  const nameOf = (pe) => exMap.get(pe.exerciseId)?.name || pe.exerciseId;
   const root = h('div', null, topBar('Oggi', { sub: formatDate(dateStr(), { weekday: true }) }));
   (await backupNotices(ctx, workouts.length + programs.length > 0)).forEach((n) => root.append(n));
 
@@ -61,7 +61,7 @@ export async function view(ctx) {
         h('div', { class: 'card hero' },
           h('div', { class: 'muted small' }, prog.name),
           h('h2', { style: 'margin:2px 0 8px' }, next.name),
-          h('div', { class: 'stack' }, next.exercises.slice(0, 6).map((pe) => h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', null, nameOf(pe)), h('span', { class: 'muted small num' }, describePlan(pe))))),
+          h('div', { class: 'stack' }, next.exercises.slice(0, 6).map((pe) => h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', null, nameOf(pe)), h('span', { class: 'muted small num' }, describePlan(pe, exMap.get(pe.exerciseId)?.measure))))),
           next.exercises.length > 6 ? h('p', { class: 'muted small', style: 'margin-top:6px' }, `e altri ${next.exercises.length - 6}…`) : null,
           h('button', { class: 'btn primary big block', style: 'margin-top:14px', onClick: () => start(prog.id, version.id, next.id) }, icon('play'), 'Inizia seduta')));
       const others = version.sessions.filter((s) => s.id !== next.id);

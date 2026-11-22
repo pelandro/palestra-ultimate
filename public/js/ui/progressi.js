@@ -41,7 +41,7 @@ export async function riepilogo(ctx) {
     const skipped = inRange.filter((w) => w.status === 'saltata').length;
     replace(chips, ...[[4, '4 settimane'], [8, '8 settimane'], [26, '6 mesi']].map(([n, l]) => h('button', { class: 'chip', 'aria-pressed': String(range === n), onClick: () => { range = n; draw(); } }, l)));
     replace(box,
-      h('div', { class: 'stats' }, statTile(String(counted.length), 'sedute svolte'), statTile(String(tot.sets), 'serie'), statTile(tot.vol >= 1000 ? `${kgFmt(Math.round(tot.vol / 100) / 10)} t` : `${Math.round(tot.vol)}`, tot.vol >= 1000 ? 'volume' : 'volume (kg)')),
+      h('div', { class: 'stats' }, statTile(String(counted.length), counted.length === 1 ? 'seduta svolta' : 'sedute svolte'), statTile(String(tot.sets), 'serie'), statTile(tot.vol >= 1000 ? `${kgFmt(Math.round(tot.vol / 100) / 10)} t` : `${Math.round(tot.vol)}`, tot.vol >= 1000 ? 'volume' : 'volume (kg)')),
       h('div', { class: 'eyebrow' }, 'Sedute per settimana'),
       h('div', { class: 'card' }, weekBars(full) || h('p', { class: 'muted' }, 'Nessuna seduta in questo periodo.'),
         h('div', { class: 'legend' }, h('span', null, h('span', { class: 'badge completata' }, 'Completate')), h('span', null, h('span', { class: 'badge parziale' }, 'Parziali')), h('span', null, h('span', { class: 'badge saltata' }, 'Saltate')))),
@@ -89,7 +89,7 @@ export async function elencoEsercizi(ctx) {
     replace(chips, h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Tutti'),
       ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k)).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
     replace(box, ...rows.filter((r) => !cat || r.e.categoria === cat).sort((a, b) => b.hist.length - a.hist.length).map(({ e, hist }) => h('a', { class: 'item', href: `#/progressi/esercizio/${e.id}` },
-      h('div', { class: 'grow' }, h('div', { class: 't' }, e.name), h('div', { class: 'muted small' }, `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'} · ultima ${formatDate(hist[hist.length - 1].date)}`)), icon('avanti', 'chev')));
+      h('div', { class: 'grow' }, h('div', { class: 't' }, e.name), h('div', { class: 'muted small' }, `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'} · ultima ${formatDate(hist[hist.length - 1].date)}`)), icon('avanti', 'chev'))));
   };
   draw();
   root.append(chips, box);
@@ -102,7 +102,7 @@ export async function esercizio(ctx, { id }) {
   if (!ex) return h('div', null, topBar('Esercizio non trovato', { back: '#/progressi/esercizi' }));
   const hist = exerciseHistory(workouts, id);
   const rec = personalRecords(workouts, id);
-  const root = h('div', null, topBar(ex.name, { back: '#/progressi/esercizi', sub: `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'} registrate` }));
+  const root = h('div', null, topBar(ex.name, { back: '#/progressi/esercizi', sub: `${hist.length} ${hist.length === 1 ? 'seduta registrata' : 'sedute registrate'}` }));
   if (!hist.length) return (root.append(empty('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio.')), root);
   const kg = ex.measure === 'kg_reps' || ex.measure === 'kg_time';
 

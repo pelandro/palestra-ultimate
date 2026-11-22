@@ -19,7 +19,8 @@ export async function view(ctx, { id }) {
   const settings = app.settings;
   const rpeMode = settings.effort === 'rir' ? 'rir' : 'rpe';
   const step = Number(settings.weightStep) || 2.5;
-  let active = firstUndone();
+  // nelle sedute già chiuse nessuna serie è aperta: si apre solo toccandola
+  let active = w.status === 'in_corso' ? firstUndone() : null;
   let tick = null;
 
   const root = h('div');
@@ -179,8 +180,8 @@ export async function view(ctx, { id }) {
     const el = h('div', { class: 'panel' });
     el.append(h('div', { class: 'head' }, h('span', null, `Serie ${i + 1} di ${total}`),
       h('span', { class: 'row' },
-        unilateral ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', style: 'min-height:36px;padding:0 12px', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
-        h('button', { class: 'iconbtn', style: 'width:36px;height:36px', 'aria-label': 'Togli questa serie', onClick: async () => {
+        unilateral ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', style: 'padding:0 14px', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
+        h('button', { class: 'iconbtn', 'aria-label': 'Togli questa serie', onClick: async () => {
           if (s.done && !(await askConfirm({ title: 'Togliere la serie?', text: 'La serie svolta verrà tolta dai conteggi, ma resta nello storico delle correzioni.', ok: 'Togli', danger: true }))) return;
           mutateEntry(e.id, (x) => removeSet(x, s.id, nowIso()));
           active = active === s.id ? firstUndone() : active;
@@ -298,8 +299,8 @@ export async function view(ctx, { id }) {
       const noteIn = h('textarea', { placeholder: 'Come è andata, motivo se non l\'hai fatta, sensazioni…', 'aria-label': 'Note sulla seduta' }, w.note || '');
       const drawOpts = () => wrap.replaceChildren(...opts.map(([k, t, d]) => h('button', { class: `card`, style: `text-align:left;width:100%;cursor:pointer;margin:0;${status === k ? 'border:2px solid var(--accent)' : ''}`, 'aria-pressed': String(status === k), onClick: () => { status = k; drawOpts(); } }, h('div', { class: 'row' }, badge(k), status === k && k === suggested && w.status === 'in_corso' ? h('span', { class: 'muted small' }, 'suggerito') : null), h('div', { class: 'muted small', style: 'margin-top:4px' }, d))));
       drawOpts();
-      const rpeRow = h('div', { class: 'rpe', role: 'group', 'aria-label': 'Sforzo della seduta' });
-      const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { style: 'min-height:40px', 'aria-pressed': String(srpe === v), onClick: () => { srpe = srpe === v ? null : v; drawR(); } }, String(v))));
+      const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo della seduta' });
+      const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(srpe === v), onClick: () => { srpe = srpe === v ? null : v; drawR(); } }, String(v))));
       drawR();
       return h('div', null, h('h2', null, w.status === 'in_corso' ? 'Termina seduta' : 'Stato della seduta'), wrap,
         h('div', { class: 'eyebrow' }, 'Quanto è stata dura? (facoltativo)'), rpeRow,
