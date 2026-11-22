@@ -56,24 +56,30 @@ export async function dati(ctx) {
   const save = async () => {
     const res = await repo.saveProfile(draft);
     toast(res.changes.length ? 'Profilo salvato' : 'Nessuna modifica');
-    if (res.changes.length) ctx.render();
+    if (res.changes.length) ctx.go('#/profilo');
   };
   const root = page({ title: 'Dati atleta', back: { href: '#/profilo', label: 'Profilo' }, actions: [navButton('Salva', { onClick: save, strong: true })] });
   if (isProfileEmpty(profile)) root.append(notice('info', 'Nessun campo è obbligatorio e nessun valore viene inventato: compila quello che vuoi, quando vuoi.'));
+  // Etichette brevi: sulla stessa riga del campo (come Impostazioni di iOS). Etichette lunghe: sopra il campo.
+  const LUNGA = 24;
   for (const g of PROFILE_FIELDS) {
     const cells = [];
     for (const f of g.items) {
+      const lunga = f.label.length > LUNGA;
+      const unita = f.unit ? ` (${f.unit})` : '';
       if (f.type === 'equipment') {
         cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label),
           h('div', { class: 'checks', style: 'padding:6px 0' }, Object.entries(ATTREZZI).map(([k, v]) => h('label', null, h('input', { type: 'checkbox', checked: draft.attrezzatura.includes(k), onChange: (e) => { draft.attrezzatura = e.target.checked ? [...draft.attrezzatura, k] : draft.attrezzatura.filter((x) => x !== k); } }), v)))));
       } else if (f.type === 'select') {
-        cells.push(h('div', { class: 'formcell' }, h('label', null, f.label), h('select', { 'aria-label': f.label, onChange: (e) => { draft[f.key] = e.target.value; } }, f.options.map((o) => h('option', { value: o, selected: draft[f.key] === o }, o || '—')))));
+        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), h('select', { 'aria-label': f.label, onChange: (e) => { draft[f.key] = e.target.value; } }, f.options.map((o) => h('option', { value: o, selected: draft[f.key] === o }, o || 'Non indicato')))));
       } else if (f.type === 'textarea') {
         cells.push(h('div', { class: 'formcell col' }, h('label', null, f.label), h('textarea', { 'aria-label': f.label, placeholder: f.hint || '', onInput: (e) => { draft[f.key] = e.target.value; } }, draft[f.key] || '')));
       } else if (f.type === 'number') {
-        cells.push(h('div', { class: 'formcell' }, h('label', null, f.label), h('input', { type: 'text', inputmode: 'decimal', value: draft[f.key] ?? '', placeholder: f.unit || '—', 'aria-label': f.label, onInput: (e) => { const v = parseFloat(e.target.value.replace(',', '.')); draft[f.key] = Number.isFinite(v) ? v : ''; } }), f.unit ? h('span', { class: 'muted' }, f.unit) : null));
+        // l'unità sta accanto al valore (o nell'etichetta se è lunga): il segnaposto è solo un trattino
+        const input = h('input', { type: 'text', inputmode: 'decimal', value: draft[f.key] ?? '', placeholder: '—', 'aria-label': f.label + unita, onInput: (e) => { const v = parseFloat(e.target.value.replace(',', '.')); draft[f.key] = Number.isFinite(v) ? v : ''; } });
+        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, lunga ? f.label + unita : f.label), input, !lunga && f.unit ? h('span', { class: 'unit' }, f.unit) : null));
       } else {
-        cells.push(h('div', { class: 'formcell' }, h('label', null, f.label), h('input', { type: 'text', value: draft[f.key] || '', placeholder: f.hint ? 'facoltativo' : '—', 'aria-label': f.label, onInput: (e) => { draft[f.key] = e.target.value; } })));
+        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), h('input', { type: 'text', value: draft[f.key] || '', placeholder: 'facoltativo', 'aria-label': f.label, onInput: (e) => { draft[f.key] = e.target.value; } })));
       }
     }
     root.append(groupH(g.group), h('div', { class: 'list' }, cells));

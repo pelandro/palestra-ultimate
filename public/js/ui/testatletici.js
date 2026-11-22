@@ -51,7 +51,7 @@ export async function openTestForm(ctx, opts = {}) {
         t.needsExercise ? h('div', { class: 'grid2' },
           h('div', { class: 'field' }, h('span', null, 'Esercizio'), h('button', { class: 'btn gray block', style: 'justify-content:flex-start', onClick: async () => { const ex = await pickExercise(repo, { title: 'Esercizio della prova' }); if (ex) { exMap.set(ex.id, ex); d.exerciseId = ex.id; d.protocol = ''; draw(); } } }, d.exerciseId ? exMap.get(d.exerciseId)?.name : 'Scegli…')),
           h('label', { class: 'field' }, h('span', null, 'Ripetizioni'), h('input', { type: 'text', inputmode: 'numeric', value: d.reps ?? '', placeholder: '1', onInput: (e) => { const v = parseInt(e.target.value, 10); d.reps = Number.isFinite(v) ? v : null; } }))) : null,
-        h('label', { class: 'field' }, h('span', null, 'Protocollo (come l\'hai misurato)'), h('input', { type: 'text', value: d.protocol, placeholder: 'Per esempio: fotocellule, 3 prove, la migliore', onInput: (e) => { d.protocol = e.target.value; } }),
+        h('label', { class: 'field' }, h('span', null, 'Protocollo (come l\'hai misurato)'), h('input', { type: 'text', value: d.protocol, placeholder: 'Per esempio: fotocellule, 3 prove', onInput: (e) => { d.protocol = e.target.value; } }),
           h('small', null, t.hint || 'Si confrontano bene solo risultati misurati nello stesso modo.')),
         h('label', { class: 'field' }, h('span', null, 'Note'), h('input', { type: 'text', value: d.note, placeholder: 'Condizioni, superficie, sensazioni', onInput: (e) => { d.note = e.target.value; } })));
     };

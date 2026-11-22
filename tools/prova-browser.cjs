@@ -31,6 +31,30 @@ async function controlloLayout(page, nome) {
   if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
 }
 
+// Controlli sui moduli: etichette su una riga, campi allineati, frecce dei menu, nessun segnaposto doppio,
+// caselle di spunta di dimensione normale, nessun contorno del browser sui campi.
+async function controlloModuli(page, nome) {
+  const r = await page.evaluate(() => {
+    const out = { vanno_a_capo: [], allineamento: [], senzaFreccia: 0, doppioni: 0, caselle: [], contorno: [] };
+    for (const l of document.querySelectorAll('.formcell:not(.col) > label')) if (l.getBoundingClientRect().height > 28) out.vanno_a_capo.push(l.textContent);
+    for (const g of document.querySelectorAll('.grid2, .row')) {
+      const campi = [...g.children].filter((c) => c.classList.contains('field')).map((c) => c.querySelector('input,select,textarea')).filter(Boolean);
+      if (campi.length > 1 && new Set(campi.map((c) => Math.round(c.getBoundingClientRect().top))).size > 1) out.allineamento.push(campi.map((c) => c.getAttribute('aria-label') || c.placeholder || c.tagName).join('/'));
+    }
+    for (const s of document.querySelectorAll('select')) if (getComputedStyle(s).backgroundImage === 'none') out.senzaFreccia += 1;
+    for (const i of document.querySelectorAll('.formcell input')) if (i.type !== 'checkbox' && i.placeholder && [...i.parentElement.querySelectorAll('.unit')].some((u) => u.textContent.trim() === i.placeholder)) out.doppioni += 1;
+    for (const c of document.querySelectorAll('input[type=checkbox]')) { const b = c.getBoundingClientRect(); if (b.width > 26 || b.height > 26) out.caselle.push(`${Math.round(b.width)}x${Math.round(b.height)}`); }
+    for (const i of document.querySelectorAll('input:not([type=checkbox]), textarea, select')) { i.focus(); if (getComputedStyle(i).outlineStyle !== 'none') out.contorno.push(i.getAttribute('aria-label') || i.tagName); i.blur(); }
+    return out;
+  });
+  if (r.vanno_a_capo.length) nota(`${nome}: etichette a capo: ${r.vanno_a_capo.join(' | ')}`);
+  if (r.allineamento.length) nota(`${nome}: campi non allineati: ${r.allineamento.slice(0, 3).join(' | ')}`);
+  if (r.senzaFreccia) nota(`${nome}: ${r.senzaFreccia} menu senza freccia`);
+  if (r.doppioni) nota(`${nome}: segnaposto uguale all'unità`);
+  if (r.caselle.length) nota(`${nome}: caselle di spunta fuori misura ${r.caselle[0]}`);
+  if (r.contorno.length) nota(`${nome}: contorno del browser sui campi: ${[...new Set(r.contorno)].slice(0, 3).join(', ')}`);
+}
+
 (async () => {
   const { creaServer } = await import('./serve.js');
   const server = creaServer();
@@ -201,7 +225,13 @@ async function controlloLayout(page, nome) {
     return /^[0-9a-f]{12}$|non disponibile/.test(c?.querySelector('.num')?.textContent || '');
   });
   await shot('21-profilo');
-  await vai('profilo/dati'); await shot('22-profilo-dati');
+  await vai('profilo/dati'); await shot('22-profilo-dati'); await controlloModuli(page, '22-profilo-dati');
+  // un valore con unità: niente segnaposto doppio e il salvataggio riporta al Profilo
+  await page.getByLabel(/Età/).fill('19');
+  await page.getByRole('button', { name: 'Salva', exact: true }).first().click();
+  await page.waitForSelector('h1:text("Profilo")');
+  await vai('profilo/dati');
+  assert.equal(await page.getByLabel(/Età/).inputValue(), '19', 'il valore del profilo è stato salvato');
   await vai('profilo/impostazioni'); await shot('23-impostazioni');
 
   console.log('9b. Modifica, cancellazione e recupero');
@@ -300,7 +330,17 @@ async function controlloLayout(page, nome) {
   for (const [w, hgt, nome] of [[375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
     for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
+    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
+  // menu e campi dentro i pannelli (prescrizione di un esercizio)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await vai('schede/nuova');
+  await btn('Aggiungi esercizio').click();
+  await page.getByLabel('Cerca esercizio').fill('goblet');
+  await sheet().locator('button.cell', { hasText: 'Goblet squat' }).first().click();
+  await page.waitForSelector('.sheet .ttl:text("Goblet squat")');
+  await controlloModuli(page, '28-pannello-prescrizione');
+  await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.setViewportSize({ width: 375, height: 667 });
   await vai('progressi/storico'); await page.locator('a.cell[href^="#/seduta/"]').first().click(); await page.waitForSelector('.sessionbar'); await shot('27-seduta-375');
 

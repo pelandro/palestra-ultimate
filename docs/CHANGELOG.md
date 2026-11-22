@@ -1,5 +1,12 @@
 # Cronologia delle modifiche
 
+## 0.2.2
+
+- Moduli rifiniti dopo le prove su iPhone: etichette su una riga (quelle lunghe passano sopra il campo), unità di misura accanto al valore senza segnaposto doppi, frecce dei menu a tendina sempre visibili, contorno sottile del colore d'accento al posto del rettangolo del browser, caselle di spunta di dimensione normale, campi a due colonne allineati.
+- Nessuna fascia nera sotto la barra in basso: lo sfondo oltre la pagina ha il colore della barra.
+- Spazio extra nello scorrimento perché i campi non finiscano sotto la tastiera.
+- Il salvataggio dei dati atleta riporta al Profilo.
+
 ## 0.2.1
 
 - Profilo → Informazioni: versione dell'app, identificativo dei file in uso, formato dei dati e pulsante «Controlla aggiornamenti».
