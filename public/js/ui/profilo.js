@@ -7,6 +7,8 @@ import { formatDate, dateStr, daysBetween } from '../core/dates.js';
 import { groupSeries } from '../core/testAtletici.js';
 import { applyTheme } from './tema.js';
 import { isInstalled } from './oggi.js';
+import { VERSIONE_APP } from '../core/versione.js';
+import { FORMATO } from '../core/backup.js';
 
 const initials = (name) => (name || '').trim().split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
@@ -32,8 +34,16 @@ export async function hub(ctx) {
     h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'In arrivo')),
     h('p', { class: 'small' }, 'L\'app preparerà un riepilogo dei tuoi dati da incollare in Claude e importerà la proposta solo dopo il controllo e la tua approvazione.'),
     h('p', { class: 'foot', style: 'margin-top:6px' }, 'Intanto i suggerimenti in Oggi si basano sulle regole del metodo e sui tuoi dati, e non cambiano mai la scheda da soli.')));
-  root.append(groupH('Informazioni'), h('div', { class: 'card foot' }, 'Palestra Ultimate · versione 0.2. I dati restano su questo dispositivo. Le indicazioni dell\'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.',
-    app.persisted === false && !isInstalled() ? h('p', { style: 'margin-top:8px' }, 'Archiviazione non ancora protetta: aggiungi l\'app alla schermata Home e fai backup regolari.') : null));
+  // Identificativo dei file in uso: lo comunica il service worker attivo (se c'è).
+  const build = h('span', { class: 'num' }, '…');
+  chiediBuild().then((b) => { build.textContent = b || 'non disponibile'; });
+  root.append(groupH('Informazioni'), list(
+    cell({ icon: 'info', tint: 't-info', title: 'Versione', value: VERSIONE_APP }),
+    cell({ icon: 'lista', tint: 't-gray', title: 'Identificativo dei file', right: build }),
+    cell({ icon: 'archivio', tint: 't-gray', title: 'Formato dei dati', value: String(FORMATO) }),
+    cell({ icon: 'carica', tint: 't-gym', title: 'Controlla aggiornamenti', cls: 'accent', chevron: false, onClick: () => controllaAggiornamenti() })),
+  groupF('Palestra Ultimate. I dati restano su questo dispositivo. Le indicazioni dell\'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.'));
+  if (app.persisted === false && !isInstalled()) root.append(groupF('Archiviazione non ancora protetta: aggiungi l\'app alla schermata Home e fai backup regolari.'));
   return root;
 }
 
@@ -184,4 +194,27 @@ async function restore(file, ctx, fileAttuali) {
         if (res.ok) { toast('Backup ripristinato'); ctx.app.settings = await repo.getSettings(); applyTheme(ctx.app.settings.theme); ctx.render(); } else toast('Ripristino non riuscito');
       } }, 'Sostituisci'),
       h('button', { class: 'btn plain block', onClick: () => close() }, 'Annulla'))));
+}
+
+// Chiede al service worker attivo l'impronta dei file in uso.
+function chiediBuild() {
+  const sw = navigator.serviceWorker?.controller;
+  if (!sw) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const ch = new MessageChannel();
+    const t = setTimeout(() => resolve(null), 1500);
+    ch.port1.onmessage = (e) => { clearTimeout(t); resolve(e.data); };
+    sw.postMessage('versione', [ch.port2]);
+  });
+}
+
+async function controllaAggiornamenti() {
+  const reg = await navigator.serviceWorker?.getRegistration?.();
+  if (!reg) { toast('Aggiornamenti automatici non disponibili qui'); return; }
+  toast('Controllo…');
+  try { await reg.update(); } catch { toast('Non riesco a controllare: sei connesso a internet?'); return; }
+  // la nuova versione, se c'è, si scarica in background e compare l'avviso «Aggiornamento disponibile»
+  await new Promise((r) => setTimeout(r, 2500));
+  if (reg.waiting || reg.installing) toast('Aggiornamento trovato: tocca «Aggiorna» nell\'avviso in alto');
+  else toast('Hai già l\'ultima versione');
 }

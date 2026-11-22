@@ -4,7 +4,7 @@
 // I file dell'app si servono dalla cache della versione attiva (sempre coerenti tra loro); la nuova
 // versione si attiva solo quando l'utente tocca «Aggiorna» o chiude l'app, mai a metà seduta.
 // L'impronta la scrive `npm run precache`.
-const VERSIONE = '5723f5bf4034';
+const VERSIONE = '75cf49d371e0';
 const CACHE = `palestra-${VERSIONE}`;
 
 // Una risposta passata da un reindirizzamento non può servire una navigazione: la si ricostruisce.
@@ -34,6 +34,8 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'aggiorna') self.skipWaiting();
+  // la pagina chiede quale versione dei file sta usando (mostrata in Profilo)
+  if (event.data === 'versione') event.ports[0]?.postMessage(VERSIONE);
 });
 
 self.addEventListener('activate', (event) => {
