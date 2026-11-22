@@ -81,16 +81,37 @@ export async function impostazioni(ctx) {
 }
 
 // ---- Salvataggio file: su iPhone la condivisione è l'unico modo affidabile dall'app installata.
-async function saveFile(name, text, type) {
-  const file = new File([text], name, { type });
+// Il file va costruito PRIMA del tocco: la condivisione deve partire subito dal gesto dell'utente.
+// Restituisce 'condiviso', 'scaricato' (solo dove la condivisione non esiste), 'annullato' o 'errore'.
+async function saveFile(file) {
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); return 'condiviso'; } catch (e) { if (e.name === 'AbortError') return 'annullato'; }
+    try { await navigator.share({ files: [file], title: file.name }); return 'condiviso'; } catch (e) { return e.name === 'AbortError' ? 'annullato' : 'errore'; }
   }
+  scarica(file);
+  return 'scaricato';
+}
+
+function scarica(file) {
   const url = URL.createObjectURL(file);
-  const a = h('a', { href: url, download: name, style: 'display:none' });
+  const a = h('a', { href: url, download: file.name, style: 'display:none' });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return 'scaricato';
+}
+
+// Salva e, solo se il file è davvero uscito, segna il backup come fatto.
+async function esportaFile(file, ctx, { segna = true } = {}) {
+  const r = await saveFile(file);
+  if (r === 'condiviso' || r === 'scaricato') {
+    if (segna) { await ctx.repo.markBackupDone(); toast(r === 'condiviso' ? 'Backup salvato' : 'Backup scaricato: controlla la cartella Download'); ctx.render(); }
+    else toast('File pronto');
+  } else if (r === 'errore') {
+    openSheet((close) => h('div', null, h('h2', null, 'Non sono riuscito a salvare il file'),
+      h('p', { class: 'muted' }, 'Il telefono non ha aperto la finestra di condivisione. Riprova con il pulsante qui sotto. Il backup NON è stato segnato come fatto.'),
+      h('div', { class: 'stack', style: 'margin-top:14px' },
+        h('button', { class: 'btn primary block', onClick: async () => { const r2 = await saveFile(file); if (r2 === 'condiviso' || r2 === 'scaricato') { close(); if (segna) { await ctx.repo.markBackupDone(); toast('Backup salvato'); ctx.render(); } } } }, icon('scarica'), 'Condividi il file'),
+        h('button', { class: 'btn ghost block', onClick: () => { scarica(file); } }, 'Scarica invece'),
+        h('button', { class: 'btn ghost block', onClick: () => close() }, 'Chiudi'))));
+  }
 }
 
 export async function backup(ctx) {
@@ -105,18 +126,15 @@ export async function backup(ctx) {
     h('p', { class: 'muted small', style: 'margin-top:4px' }, days === null ? 'Non hai ancora fatto nessun backup.' : `Ultimo backup: ${formatDate(settings.lastBackupAt.slice(0, 10))}${days ? ` (${days} giorni fa)` : ' (oggi)'}.`),
     h('p', { class: 'muted small', style: 'margin-top:8px' }, 'I dati sono salvati solo su questo dispositivo. Il backup è un file che puoi conservare dove vuoi (File, iCloud Drive, e-mail).')));
   if (app.warn) root.append(h('div', { class: 'notice danger', style: 'margin-top:10px' }, app.warn));
+  // File costruiti all'apertura della schermata (i dati non cambiano mentre la si guarda): i pulsanti partono subito.
+  const backupJson = JSON.stringify(await repo.exportBackup(), null, 2);
+  const fileBackup = new File([backupJson], `palestra-ultimate-${dateStr()}.json`, { type: 'application/json' });
+  const fileCsv = new File([setsToCsv(workouts)], `palestra-ultimate-serie-${dateStr()}.csv`, { type: 'text/csv' });
   root.append(h('div', { class: 'stack', style: 'margin-top:12px' },
-    h('button', { class: 'btn primary big block', onClick: async () => {
-      const data = await repo.exportBackup();
-      const r = await saveFile(`palestra-ultimate-${dateStr()}.json`, JSON.stringify(data, null, 2), 'application/json');
-      if (r !== 'annullato') { await repo.markBackupDone(); toast('Backup pronto: controlla di averlo salvato'); ctx.render(); }
-    } }, icon('scarica'), 'Esporta backup completo'),
-    h('button', { class: 'btn block', onClick: async () => {
-      const r = await saveFile(`palestra-ultimate-serie-${dateStr()}.csv`, setsToCsv(await repo.listWorkouts()), 'text/csv');
-      if (r !== 'annullato') toast('File CSV pronto');
-    } }, icon('scarica'), 'Esporta serie in CSV (per fogli di calcolo)'),
+    h('button', { class: 'btn primary big block', onClick: () => esportaFile(fileBackup, ctx) }, icon('scarica'), 'Esporta backup completo'),
+    h('button', { class: 'btn block', onClick: () => esportaFile(fileCsv, ctx, { segna: false }) }, icon('scarica'), 'Esporta serie in CSV (per fogli di calcolo)'),
     h('label', { class: 'btn ghost block', style: 'cursor:pointer' }, icon('carica'), 'Ripristina da backup',
-      h('input', { type: 'file', accept: '.json,application/json', class: 'sr', 'aria-label': 'Scegli il file di backup', onChange: (e) => restore(e.target.files[0], ctx) }))));
+      h('input', { type: 'file', accept: '.json,application/json', class: 'sr', 'aria-label': 'Scegli il file di backup', onChange: (e) => restore(e.target.files[0], ctx, fileBackup) }))));
   root.append(h('div', { class: 'eyebrow' }, 'Conservazione dei dati'),
     h('div', { class: 'card small' },
       h('p', null, `Archivio: ${repo.backend.kind === 'indexeddb' ? 'IndexedDB del dispositivo' : 'temporaneo (non permanente)'}.`),
@@ -124,7 +142,7 @@ export async function backup(ctx) {
   return root;
 }
 
-async function restore(file, ctx) {
+async function restore(file, ctx, fileAttuali) {
   if (!file) return;
   const { repo } = ctx;
   let obj;
@@ -139,7 +157,7 @@ async function restore(file, ctx) {
     h('p', null, `Contiene ${c.workouts || 0} sedute e ${c.programs || 0} schede${obj.exportedAt ? `, esportate il ${formatDate(obj.exportedAt.slice(0, 10))}` : ''}.`),
     h('div', { class: 'notice danger', style: 'margin-top:12px' }, 'I dati attuali di questo dispositivo verranno SOSTITUITI da quelli del backup.'),
     h('div', { class: 'stack', style: 'margin-top:12px' },
-      h('button', { class: 'btn block', onClick: async () => { await saveFile(`palestra-ultimate-prima-del-ripristino-${dateStr()}.json`, JSON.stringify(await repo.exportBackup(), null, 2), 'application/json'); } }, icon('scarica'), 'Esporta prima i dati attuali'),
+      h('button', { class: 'btn block', onClick: () => esportaFile(new File([fileAttuali], `palestra-ultimate-prima-del-ripristino-${dateStr()}.json`, { type: 'application/json' }), ctx, { segna: false }) }, icon('scarica'), 'Esporta prima i dati attuali'),
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost grow', onClick: () => close() }, 'Annulla'),
         h('button', { class: 'btn danger grow', onClick: async () => {

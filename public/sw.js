@@ -10,7 +10,11 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE);
       const res = await fetch('./precache.json', { cache: 'no-store' });
       const files = await res.json();
-      await cache.addAll(files.map((f) => new Request(f, { cache: 'reload' })));
+      for (const f of files) {
+        const r = await fetch(new Request(f, { cache: 'reload' }));
+        if (!r.ok) throw new Error(`precache: ${f} ${r.status}`);
+        await cache.put(f, pulita(r));
+      }
       await self.skipWaiting();
     })(),
   );
@@ -19,6 +23,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
+
+// Una risposta che è passata da un reindirizzamento non può essere usata per una navigazione:
+// si ricostruisce «pulita» prima di salvarla o restituirla.
+function pulita(res) {
+  if (!res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
 
 function conTimeout(promise, ms) {
   return new Promise((resolve, reject) => {
@@ -36,10 +47,10 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(CACHE);
       try {
         const res = await conTimeout(fetch(req), ATTESA_RETE_MS);
-        if (res.ok) cache.put(req, res.clone());
+        if (res.ok && !res.redirected) cache.put(req, res.clone());
         return res;
       } catch {
-        const hit = (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' && (await cache.match('./index.html')));
+        const hit = (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' && (await cache.match('./')));
         if (hit) return hit;
         return new Response('Offline', { status: 503, statusText: 'Offline' });
       }

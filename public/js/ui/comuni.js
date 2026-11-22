@@ -110,3 +110,15 @@ export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], ex
 export function statTile(value, label) {
   return h('div', { class: 'stat' }, h('b', null, value), h('span', null, label));
 }
+
+// Evita di aprire una seconda seduta mentre ce n'è già una in corso: propone di riprendere quella.
+export async function conControlloSeduta(ctx, avvia) {
+  const running = await ctx.repo.inProgress();
+  if (!running) return avvia();
+  return openSheet((close) => h('div', null, h('h2', null, 'Hai già una seduta in corso'),
+    h('p', { class: 'muted' }, `«${running.name}» del ${formatDate(running.date)} non è ancora chiusa.`),
+    h('div', { class: 'stack', style: 'margin-top:14px' },
+      h('button', { class: 'btn primary block', onClick: () => { close(); ctx.go(`#/seduta/${running.id}`); } }, 'Riprendi quella'),
+      h('button', { class: 'btn block', onClick: () => { close(); avvia(); } }, 'Inizia una nuova (l\'altra resta aperta)'),
+      h('button', { class: 'btn ghost block', onClick: () => close() }, 'Annulla'))));
+}

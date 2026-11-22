@@ -3,7 +3,7 @@ import { h, icon, badge, empty, topBar, toast, openSheet, askConfirm } from './k
 import { replace } from './dom.js';
 import { emptySession, newPrescription, describePlan, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
-import { pickExercise, showExercise } from './comuni.js';
+import { pickExercise, showExercise, conControlloSeduta } from './comuni.js';
 import { formatDate } from '../core/dates.js';
 
 export function schedeTabs(active) {
@@ -57,7 +57,7 @@ export async function detail(ctx, { id }) {
   if (v.note) root.append(h('div', { class: 'notice' }, v.note));
   for (const s of v.sessions) {
     root.append(h('div', { class: 'card' },
-      h('div', { class: 'row' }, h('h2', { class: 'grow' }, s.name), !prog.archived ? h('button', { class: 'btn primary small', onClick: async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); } }, icon('play'), 'Inizia') : null),
+      h('div', { class: 'row' }, h('h2', { class: 'grow' }, s.name), !prog.archived ? h('button', { class: 'btn primary small', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia') : null),
       h('div', { class: 'stack', style: 'margin-top:10px' }, s.exercises.length ? s.exercises.map((pe) => {
         const ex = exMap.get(pe.exerciseId);
         return h('button', { class: 'row', style: 'justify-content:space-between;width:100%;background:none;border:0;padding:4px 0;min-height:44px;text-align:left;cursor:pointer;color:inherit', onClick: () => ex && showExercise(ex) },

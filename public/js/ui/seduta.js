@@ -154,9 +154,11 @@ export async function view(ctx, { id }) {
     const reps = e.measure === 'kg_reps' || e.measure === 'reps';
     const time = e.measure === 'time' || e.measure === 'kg_time';
     const total = visibleSets(e).length;
-    const upd = (patch) => {
+    // `quiet`: i campi di testo salvano senza ridisegnare il pannello. Altrimenti, se scrivi un valore e
+    // tocchi subito «Fatta», il campo perde il fuoco, il pannello viene ricostruito e il tocco va perso.
+    const upd = (patch, { quiet = false } = {}) => {
       mutateEntry(e.id, (x) => updateSet(x, s.id, patch, nowIso()));
-      redrawEntry(e.id);
+      if (!quiet) redrawEntry(e.id);
       drawBar();
     };
     const cur = () => w.entries.find((x) => x.id === e.id).sets.find((x) => x.id === s.id);
@@ -164,7 +166,7 @@ export async function view(ctx, { id }) {
       const input = h('input', { type: 'text', inputmode: dec ? 'decimal' : 'numeric', value: cur()[key] ?? '', 'aria-label': `${label} (${unit})`, placeholder: '—',
         onChange: (ev) => {
           const v = parseFloat(String(ev.target.value).replace(',', '.'));
-          upd({ [key]: Number.isFinite(v) && v >= min ? v : null });
+          upd({ [key]: Number.isFinite(v) && v >= min ? v : null }, { quiet: true });
         } });
       const bump = (d) => {
         const base = Number(cur()[key]) || 0;
@@ -195,7 +197,7 @@ export async function view(ctx, { id }) {
     el.append(h('div', { class: 'rpe', role: 'group', 'aria-label': rpeMode === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)' },
       h('span', { class: 'lbl' }, rpeMode.toUpperCase()),
       opts.map((v) => h('button', { 'aria-pressed': String(s[key] === v && s[key] != null), onClick: () => upd({ [key]: s[key] === v ? null : v }) }, String(v)))));
-    const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', value: s.note || '', 'aria-label': 'Nota sulla serie', onChange: (ev) => upd({ note: ev.target.value.trim() }) });
+    const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', value: s.note || '', 'aria-label': 'Nota sulla serie', onChange: (ev) => upd({ note: ev.target.value.trim() }, { quiet: true }) });
     el.append(h('div', { class: 'row', style: 'margin-bottom:12px' }, h('div', { class: 'grow' }, note),
       h('button', { class: 'chip', 'aria-pressed': String(!!s.flag), onClick: () => upd({ flag: !s.flag }) }, 'Disagio')));
     const actions = h('div', { class: 'row' });

@@ -4,6 +4,7 @@ import { replace } from './dom.js';
 import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey } from '../core/dates.js';
 import { startFree } from '../data/sessione.js';
 import { workoutSummary, isCounted } from '../core/calc.js';
+import { conControlloSeduta } from './comuni.js';
 
 export async function view(ctx, params) {
   const { repo, go } = ctx;
@@ -38,7 +39,7 @@ export async function view(ctx, params) {
       h('div', { class: 'eyebrow' }, formatDate(selected, { weekday: true })),
       ws.length ? h('div', { class: 'list' }, ws.map((w) => { const s = workoutSummary(w); return h('a', { class: 'item', href: `#/seduta/${w.id}` }, h('div', { class: 'grow' }, h('div', { class: 't' }, w.name), h('div', { class: 'muted small' }, isCounted(w) ? `${s.sets} serie svolte` : 'Nessun lavoro registrato')), badge(w.status)); }))
         : h('div', { class: 'card muted' }, selected > today ? 'Niente in programma per questo giorno.' : 'Nessuna seduta registrata.'),
-      h('button', { class: 'btn block', style: 'margin-top:10px', onClick: async () => { const w = await startFree(repo, { date: selected }); go(`#/seduta/${w.id}`); } }, icon('piu'), selected > today ? 'Prepara una seduta' : 'Registra una seduta'));
+      h('button', { class: 'btn block', style: 'margin-top:10px', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFree(repo, { date: selected }); go(`#/seduta/${w.id}`); }) }, icon('piu'), selected > today ? 'Prepara una seduta' : 'Registra una seduta'));
   }
   draw();
   return h('div', null,

@@ -67,11 +67,16 @@ async function controlloLayout(page, nome) {
   await btn('Inizia seduta').click();
   await page.waitForSelector('.panel');
   await shot('06-seduta-serie-attiva');
-  await page.getByLabel('carico (kg)').fill('20'); await page.getByLabel('carico (kg)').press('Tab');
-  await page.getByLabel('ripetizioni (ripetizioni)').fill('8'); await page.getByLabel('ripetizioni (ripetizioni)').press('Tab');
+  // come un utente vero: scrive il carico e passa subito alle ripetizioni (senza Tab), poi tocca «Fatta» senza altro
+  await page.getByLabel('carico (kg)').fill('20');
+  await page.getByLabel('ripetizioni (ripetizioni)').click();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'ripetizioni (ripetizioni)', 'il fuoco deve restare sul campo toccato');
+  await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
   await btn('7', { exact: true }).click();
+  await page.getByLabel('carico (kg)').fill('20');
   await btn('Fatta', { exact: true }).click();
   await page.waitForSelector('.setrow.done');
+  assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» deve essere salvato');
   // la serie successiva è precompilata? serve 1 solo tocco per copiare
   await btn('Copia precedente', { exact: true }).click();
   assert.equal(await page.getByLabel('carico (kg)').inputValue(), '20', 'Copia precedente deve riportare 20 kg');
@@ -110,9 +115,21 @@ async function controlloLayout(page, nome) {
 
   console.log('5. Backup, azzeramento e ripristino');
   await page.goto(base + '#/profilo/backup'); await page.waitForSelector('text=1 sedute');
+  const lastBackup = () => page.evaluate(() => new Promise((res) => { const r = indexedDB.open('palestra-ultimate'); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('settings'); g.onsuccess = () => { r.result.close(); res(g.result?.lastBackupAt ?? null); }; }; }));
+  // condivisione che fallisce (il gesto dell'utente è scaduto): il backup NON va segnato come fatto
+  await page.evaluate(() => { navigator.canShare = () => true; navigator.share = () => Promise.reject(Object.assign(new Error('gesto scaduto'), { name: 'NotAllowedError' })); });
+  await btn('Esporta backup completo').click();
+  await page.waitForSelector('.sheet h2:text("Non sono riuscito a salvare il file")');
+  assert.equal(await lastBackup(), null, 'backup segnato come fatto senza un file salvato');
+  await page.evaluate(() => { navigator.share = () => Promise.resolve(); });
+  await btn('Condividi il file').click();
+  await page.waitForFunction(() => !document.querySelector('.sheet'));
+  assert.ok(await lastBackup(), 'dopo la condivisione riuscita il backup va segnato');
+  await page.evaluate(() => { navigator.canShare = undefined; navigator.share = undefined; });
   const [dl] = await Promise.all([page.waitForEvent('download'), btn('Esporta backup completo').click()]);
   const file = path.join(SHOTS, 'backup-prova.json');
   await dl.saveAs(file);
+  await page.waitForSelector('text=Backup scaricato'); // l'app finisce di segnare il backup prima che io azzeri l'archivio
   const dati = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(dati.app, 'palestra-ultimate'); assert.equal(dati.data.workouts.length, 1);
   await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
@@ -151,6 +168,9 @@ async function controlloLayout(page, nome) {
     await page.reload({ timeout: 15000 });
     await page.waitForSelector('#view *', { timeout: 15000 });
     console.log('   app caricata anche offline');
+    await page.goto(base + 'index.html', { timeout: 15000 }); // avvio dall'icona: start_url + reindirizzamento di Cloudflare
+    await page.waitForSelector('#view *', { timeout: 15000 });
+    console.log('   avvio offline da /index.html riuscito');
     await ctx.setOffline(false);
   }
 

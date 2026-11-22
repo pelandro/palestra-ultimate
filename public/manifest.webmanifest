@@ -3,7 +3,7 @@
   "short_name": "Palestra",
   "description": "Diario e schede di palestra per l'Ultimate Frisbee",
   "lang": "it",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

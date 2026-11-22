@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const ESCLUDI = new Set(['precache.json', '_headers', 'sw.js']);
+// index.html non c'è: Cloudflare Pages lo reindirizza a «/», e le risposte reindirizzate non valgono per le navigazioni.
+const ESCLUDI = new Set(['precache.json', '_headers', 'sw.js', 'index.html']);
 
 export function elencoFile() {
   const out = [];
