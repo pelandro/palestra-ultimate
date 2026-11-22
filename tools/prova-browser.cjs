@@ -96,7 +96,7 @@ async function controlloLayout(page, nome) {
   assert.match(badgeStato, /Parziale/, 'Con 4 serie su 6 lo stato suggerito è parziale');
 
   console.log('4. Storico, progressi, calendario');
-  await page.goto(base + '#/progressi'); await page.waitForSelector('text=sedute svolte'); await shot('11-progressi');
+  await page.goto(base + '#/progressi'); await page.waitForSelector('text=seduta svolta'); await shot('11-progressi');
   await page.goto(base + '#/progressi/storico'); await page.waitForSelector('text=Prova forza'.replace('Prova forza', 'Parziale')); await shot('12-storico');
   await page.goto(base + '#/progressi/esercizio/goblet_squat'); await page.waitForSelector('text=Carico massimo sollevato'); await shot('13-progressi-esercizio');
   assert.ok(await page.locator('text=Massimale stimato').count(), 'la stima è etichettata');
