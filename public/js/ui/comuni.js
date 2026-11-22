@@ -6,7 +6,7 @@ import { formatDate } from '../core/dates.js';
 
 export function setText(s, measure) {
   const side = s.side ? `${s.side === 'dx' ? 'Dx' : 'Sx'} · ` : '';
-  const kg = s.load > 0 ? `${kgFmt(s.load)} kg` : '— kg';
+  const kg = s.load > 0 ? `${kgFmt(s.load)} kg${s.autoBodyweight ? ' (corpo)' : ''}` : '— kg';
   const dur = `${s.durationSec ?? '—'} s`;
   if (measure === 'kg_reps') return `${side}${kg} × ${s.reps ?? '—'}`;
   if (measure === 'reps') return `${side}${s.reps ?? '—'} rip`;

@@ -44,7 +44,7 @@ async function controlloModuli(page, nome) {
     }
     for (const s of document.querySelectorAll('select')) if (getComputedStyle(s).backgroundImage === 'none') out.senzaFreccia += 1;
     for (const i of document.querySelectorAll('.formcell input')) if (i.type !== 'checkbox' && i.placeholder && [...i.parentElement.querySelectorAll('.unit')].some((u) => u.textContent.trim() === i.placeholder)) out.doppioni += 1;
-    for (const c of document.querySelectorAll('input[type=checkbox]')) { const b = c.getBoundingClientRect(); if (b.width > 26 || b.height > 26) out.caselle.push(`${Math.round(b.width)}x${Math.round(b.height)}`); }
+    for (const c of document.querySelectorAll('input[type=checkbox]:not([role=switch])')) { const b = c.getBoundingClientRect(); if (b.width > 26 || b.height > 26) out.caselle.push(`${Math.round(b.width)}x${Math.round(b.height)}`); }
     for (const i of document.querySelectorAll('input:not([type=checkbox]), textarea, select')) { i.focus(); if (getComputedStyle(i).outlineStyle !== 'none') out.contorno.push(i.getAttribute('aria-label') || i.tagName); i.blur(); }
     return out;
   });
@@ -213,6 +213,33 @@ async function controlloModuli(page, nome) {
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForSelector('.cell:has-text("Rip. massime")');
   assert.match(await page.locator('.cell', { hasText: 'Rip. massime' }).first().textContent(), /12 rip/);
+  // peso corporeo automatico: trazioni senza carico indicato = peso del profilo
+  await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js');
+    const { createRepo } = await import('/js/data/repo.js');
+    await createRepo(await openBackend()).saveProfile({ pesoKg: 76 });
+  });
+  await vai('oggi');
+  await page.locator('button.card', { hasText: 'Seduta libera' }).click();
+  await page.waitForSelector('.sessionbar');
+  await btn('Aggiungi esercizio').click();
+  await page.getByLabel('Cerca esercizio').fill('trazioni');
+  await page.locator('.sheet button.cell', { hasText: 'Trazioni alla sbarra' }).first().click();
+  await page.waitForSelector('.panel');
+  await page.waitForSelector('text=Se lasci vuoto vale il tuo peso corporeo (76 kg)');
+  await page.getByLabel('ripetizioni (ripetizioni)').fill('12');
+  await btn('Fatta', { exact: true }).click();
+  await page.waitForSelector('.setrow.done');
+  assert.match(await page.locator('.setrow.done').first().textContent(), /76 kg \(corpo\) × 12/, 'peso corporeo inserito in automatico');
+  // con una zavorra, il carico scritto vale così com'è
+  await page.locator('.setrow', { hasText: 'da fare' }).first().click();
+  await page.getByLabel('carico (kg)').fill('86');
+  await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
+  await btn('Fatta', { exact: true }).click();
+  assert.match(await page.locator('.setrow.done').nth(1).textContent(), /86 kg × 8/);
+  await page.locator('.sessionbar').getByRole('button', { name: 'Termina' }).click();
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('text=Serie svolte');
   // serie a corpo libero con 12 ripetizioni in una seduta: compare tra i record
   await page.evaluate(async () => {
     const { openBackend } = await import('/js/data/backends.js');
@@ -229,7 +256,7 @@ async function controlloModuli(page, nome) {
   await page.waitForSelector('text=Più ripetizioni');
   assert.ok(await page.locator('.card:has-text("Più ripetizioni") .mid:text-is("12")').count(), 'record di 12 ripetizioni visibile');
   assert.ok(await page.locator('text=Ripetizioni a corpo libero').count(), 'grafico delle ripetizioni a corpo libero');
-  assert.equal(await page.locator('text=Carico più alto per seduta').count(), 0, 'nessuna scheda di carico per un esercizio solo a corpo libero');
+  assert.ok(await page.locator('text=Carico più alto per seduta').count(), 'con una zavorra registrata (86 kg) compaiono le schede di carico');
   await shot('18b-trazioni');
   assert.ok(await page.evaluate(() => getComputedStyle(document.body).touchAction === 'manipulation'), 'doppio tocco senza zoom');
 

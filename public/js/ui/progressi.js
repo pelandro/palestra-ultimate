@@ -242,7 +242,8 @@ export async function esercizio(ctx, { id, query }) {
     const P = (arr, f) => arr.filter((p) => f(p)).map((p) => ({ date: p.date, label: formatShort(p.date), y: f(p), detail: p.sets.map((s) => setText(s, ex.measure)).slice(0, 4).join(' · ') }));
     const cards = [];
     // le schede con carico compaiono solo se almeno una serie ha un carico (altrimenti, a corpo libero, restano le ripetizioni)
-    const conCarico = hist.some((p) => p.topLoad);
+    // (il peso corporeo inserito in automatico non è un carico scelto: da solo non genera schede di carico)
+    const conCarico = hist.some((p) => p.sets.some((s) => s.load > 0 && !s.autoBodyweight));
     if (kg && conCarico) {
       cards.push(card('Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg'));
       cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie con carico fino a 10 ripetizioni: non è un massimale testato.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)'));
