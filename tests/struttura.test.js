@@ -64,3 +64,9 @@ test('i file di sorgente finiscono con un a capo', () => {
 test('ogni modulo si carica senza errori di sintassi', async () => {
   for (const f of jsFiles.filter((x) => x !== 'js/main.js' && x !== 'sw.js')) await import(path.join(root, f));
 });
+
+test('wrangler.toml pubblica la cartella public come risorse statiche (un Worker, non Pages)', () => {
+  const w = fs.readFileSync(path.join(root, '..', 'wrangler.toml'), 'utf8');
+  assert.match(w, /^\[assets\]\s*\ndirectory\s*=\s*"\.\/public"/m, 'serve [assets] directory = "./public"');
+  assert.ok(!/^\s*pages_build_output_dir/m.test(w), 'pages_build_output_dir fa fallire il deploy come Worker');
+});

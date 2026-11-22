@@ -1,4 +1,7 @@
-# Configurazione per Cloudflare Pages (nessun passaggio di build: si pubblica la cartella public).
+# Cloudflare: si pubblica la cartella «public» così com'è, come sito statico (nessun passaggio di build).
+# Vale sia per «Workers Builds» (comando di deploy: npx wrangler deploy) sia per un'anteprima locale.
 name = "palestra-ultimate"
 compatibility_date = "2026-01-01"
-pages_build_output_dir = "./public"
+
+[assets]
+directory = "./public"
