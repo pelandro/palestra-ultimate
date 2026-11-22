@@ -27,7 +27,7 @@ Da quel momento ogni modifica unita in `main` viene pubblicata da sola. Se un de
 
 - **I dati restano sul telefono** (IndexedDB). Cloudflare ospita solo il codice: chi apre l'indirizzo vede un'app vuota, non i tuoi allenamenti.
 - L'indirizzo `.workers.dev` però è pubblico. Se vuoi limitarlo a te, in Cloudflare puoi attivare **Zero Trust → Access** sul progetto (gratuito fino a 50 utenti).
-- Quando pubblichi un aggiornamento, l'app lo scarica alla prima apertura con rete e lo usa dall'apertura successiva.
+- Quando pubblichi un aggiornamento, l'app lo scarica in background e mostra «Aggiornamento disponibile»: si attiva toccando «Aggiorna» o alla successiva apertura dell'app, mai a metà seduta. I dati non vengono toccati.
 - `_headers` imposta le regole di sicurezza (CSP) e impedisce di tenere in cache `index.html` e `sw.js`.
 - Se cambi dominio, i dati non si spostano da soli: esporta il backup e ripristinalo sul nuovo indirizzo.
 

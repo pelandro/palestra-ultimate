@@ -123,7 +123,7 @@ export async function settimana(ctx, { data: d0 }) {
     const items = dayAgenda(data, plan, d);
     days.push(h('div', { class: `wday${d === today ? ' today' : ''}` },
       h('div', { class: 'wd' }, h('b', null, GIORNI_NOMI[isoWeekday(d) - 1]), h('span', null, formatDate(d)),
-        h('span', { style: 'margin-left:auto' }, h('a', { class: 'btn sm plain', style: 'min-height:32px', href: `#/calendario/giorno/${d}`, 'aria-label': `Apri ${formatDate(d, { weekday: true })}` }, 'Apri'))),
+        h('span', { style: 'margin-left:auto' }, h('a', { class: 'btn sm plain', style: 'min-height:40px;margin:-8px -8px -8px 0', href: `#/calendario/giorno/${d}`, 'aria-label': `Apri ${formatDate(d, { weekday: true })}` }, 'Apri'))),
       items.length ? items.map((it) => agendaCell(ctx, it)) : h('p', { class: 'foot' }, d > today ? 'Niente in programma' : 'Riposo o nessuna registrazione')));
   }
   const fmtRange = `${formatDate(ws).replace(/ \d{4}$/, '')} – ${formatDate(we)}`;

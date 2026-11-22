@@ -67,7 +67,8 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
   svg.append(sel);
   points.forEach((p, i) => {
     const cx = L + step * i + step / 2;
-    if (p.planned) svg.append(el('rect', { class: 'bar-planned', x: cx - bw / 2, y: y(p.planned), width: bw, height: Math.max(1, H - B - y(p.planned)), rx: Math.min(6, bw / 2) }));
+    // il previsto è un contorno attorno alla barra svolta
+    if (p.planned) svg.append(el('rect', { class: 'bar-planned', x: cx - bw / 2 - 2.5, y: y(p.planned) - 2.5, width: bw + 5, height: Math.max(1, H - B - y(p.planned) + 2.5), rx: Math.min(7, bw / 2 + 2) }));
     let acc = 0;
     for (const s of p.segments) {
       if (!s.v) continue;

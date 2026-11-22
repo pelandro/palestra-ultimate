@@ -74,6 +74,7 @@ export function go(hash) {
 function renderTabs(active, visible) {
   const bar = document.getElementById('tabbar');
   bar.classList.toggle('hidden', !visible);
+  document.body.classList.toggle('no-tabs', !visible);
   clear(bar).append(h('div', { class: 'in' }, TABS.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === active ? 'page' : null }, icon(t.icon), h('span', null, t.label)))));
 }
 

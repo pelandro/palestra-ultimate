@@ -101,10 +101,10 @@ export async function riepilogo(ctx, params) {
     cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('anelli'), h('span', null, 'Costanza')),
       adh.planned ? h('div', null,
         h('div', { class: 'big' }, `${adh.pct}`, h('small', null, '%')),
-        h('p', { class: 'muted small', style: 'margin:2px 0 10px' }, `${adh.completed + adh.partial} sedute svolte su ${adh.planned} previste fino a oggi`),
+        h('p', { class: 'muted small', style: 'margin:2px 0 10px' }, `${adh.completed + adh.partial} ${adh.completed + adh.partial === 1 ? 'seduta svolta' : 'sedute svolte'} su ${adh.planned} ${adh.planned === 1 ? 'prevista' : 'previste'} fino a oggi`),
         h('div', { class: 'meter', role: 'img', 'aria-label': `Costanza ${adh.pct}%` }, h('i', { style: `width:${adh.pct}%` })),
-        h('div', { class: 'legend' }, badge('completata', `${adh.completed} completate`), badge('parziale', `${adh.partial} parziali`), badge('saltata', `${adh.skipped} saltate`), adh.missing ? badge('non_registrata', `${adh.missing} senza esito`) : null),
-        plan.extra.filter(isCounted).length ? h('p', { class: 'foot', style: 'margin-top:8px' }, `Più ${plan.extra.filter(isCounted).length} sedute fuori programma.`) : null)
+        h('div', { class: 'legend' }, badge('completata', `${adh.completed} ${adh.completed === 1 ? 'completata' : 'completate'}`), badge('parziale', `${adh.partial} ${adh.partial === 1 ? 'parziale' : 'parziali'}`), badge('saltata', `${adh.skipped} ${adh.skipped === 1 ? 'saltata' : 'saltate'}`), adh.missing ? badge('non_registrata', `${adh.missing} senza esito`) : null),
+        plan.extra.filter(isCounted).length ? h('p', { class: 'foot', style: 'margin-top:8px' }, `Più ${plan.extra.filter(isCounted).length} ${plan.extra.filter(isCounted).length === 1 ? 'seduta' : 'sedute'} fuori programma.`) : null)
         : h('p', { class: 'muted small' }, 'Nessuna seduta prevista nel periodo. Scegli i giorni nella scheda attuale per confrontare previste e svolte.')));
 
     // 3. Volume

@@ -4,24 +4,24 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 
 > Le schede e le indicazioni dell'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.
 
-## Cosa fa (versione 0.1)
+## Cosa fa (versione 0.2)
 
-- **Oggi**: riprendi la seduta, avvia la prossima della scheda attuale o registra una seduta libera.
-- **Seduta**: inserimento rapido di serie, ripetizioni, kg, durata, RPE/RIR e note; ultimo carico sempre visibile; «Copia precedente»; sostituisci o salta un esercizio; salvataggio a ogni tocco.
-- **Schede**: crea, modifica (con versioni), importa da testo JSON, imposta la scheda attuale.
-- **Esercizi**: catalogo di 59 esercizi curati, ricerca, esercizi personali, link ai video, note personali.
-- **Calendario**: sedute completate, parziali e saltate per giorno.
-- **Progressi**: sedute per settimana, storico, andamento per esercizio, record misurati e massimale **stimato** (e1RM) tenuti separati; niente trend con meno di 3 misurazioni.
-- **Profilo**: dati atleta (vuoti finché non li compili, con storico delle modifiche), impostazioni, **backup e ripristino** in JSON, esportazione CSV.
-
-Nel prossimo aggiornamento: tornei e altri eventi sportivi, test atletici, integrazione con Claude (manuale: l'app prepara un riepilogo da incollare in Claude e importa la proposta solo dopo il controllo e la tua approvazione).
+- **Oggi**: anelli della settimana (sedute svolte rispetto alle previste, attività di Ultimate), programma del giorno, suggerimenti motivati (mai applicati da soli), prossimi 7 giorni, azioni rapide.
+- **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; «Copia»; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riepilogo con i record misurati; riapertura, cambio data, ripristino.
+- **Calendario**: vista mese e settimana, dettaglio del giorno. Palestra, Ultimate, partite, tornei di più giorni, riposi e test, con sedute previste, svolte, parziali, saltate o spostate.
+- **Attività**: allenamenti di Ultimate, partite e tornei (date, partite previste, importanza) con registrazione del carico effettivo (durata × RPE).
+- **Schede**: creazione, modifica con versioni, giorni della settimana per ogni seduta, importazione da testo JSON.
+- **Progressi**: periodi Settimana/Mese/6 mesi/Anno; costanza (previste contro svolte), volume, carico registrato, tendenze per esercizio, record misurati, massimale stimato sempre etichettato.
+- **Test atletici**: CMJ, squat jump, salto in lungo (anche su una gamba), sprint 10/20 m, 505, pro-agility, prove di forza e test personalizzati, con storico e confronto solo tra risultati omogenei.
+- **Profilo**: dati atleta (vuoti finché non li compili), impostazioni (tema, RPE/RIR, timer), **backup e ripristino** in JSON, esportazione CSV.
 
 ## Avvio, test, pubblicazione
 
 ```bash
 npm start            # app su http://localhost:8080
 npm test             # test (solo Node, nessuna dipendenza)
-npm run test:browser # prova completa nel browser a dimensione telefono (serve Playwright)
+npm run test:browser # prova completa nel browser a più dimensioni di schermo (serve Playwright)
+npm run test:aggiornamento # verifica che l'aggiornamento da main non perda dati
 ```
 
 Pubblicazione su Cloudflare e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md`](docs/DISTRIBUZIONE.md).

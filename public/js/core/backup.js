@@ -10,7 +10,7 @@ export const FORMATO = 2;
 export const STORES = ['exercises', 'programs', 'programVersions', 'workouts', 'profileHistory', 'kv', 'events', 'tests'];
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function buildBackup(dump, now, appVersion = '0.1.0') {
+export function buildBackup(dump, now, appVersion = '0.2.0') {
   const data = {};
   for (const s of STORES) data[s] = dump[s] || [];
   return { app: APP_ID, formato: FORMATO, exportedAt: now, appVersion, data };

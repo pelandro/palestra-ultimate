@@ -73,7 +73,7 @@ export async function view(ctx, { id }) {
   // ---- salvataggio automatico (in coda: l'ordine delle scritture è quello dei tocchi)
   let chain = Promise.resolve();
   let state = { text: 'Salvato', cls: 'ok' };
-  const savedEl = h('button', { class: 'saved ok', style: 'background:none;border:0;min-height:32px;padding:0', 'aria-live': 'polite' });
+  const savedEl = h('button', { class: 'saved ok', style: 'background:none;border:0;min-height:40px;padding:0', 'aria-live': 'polite' });
   const showSaved = () => { savedEl.replaceChildren(state.cls === 'ok' ? icon('spunta') : '', state.text); savedEl.className = `saved ${state.cls}`; savedEl.querySelector('svg')?.setAttribute('style', 'width:14px;height:14px'); };
   function persist() {
     const snapshot = w;
@@ -278,10 +278,10 @@ export async function view(ctx, { id }) {
       h('button', { class: 'chip', 'aria-pressed': String(!!s.flag), onClick: () => upd({ flag: !s.flag }) }, 'Disagio')));
     const actions = h('div', { class: 'row' });
     if (prevSet && !s.done) {
-      actions.append(h('button', { class: 'btn gray', onClick: () => {
+      actions.append(h('button', { class: 'btn gray', 'aria-label': 'Copia precedente', title: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', onClick: () => {
         upd({ load: prevSet.load ?? null, reps: prevSet.reps ?? null, durationSec: prevSet.durationSec ?? null });
         toast(i > 0 ? 'Valori della serie precedente' : 'Valori dell\'ultima volta');
-      } }, icon('copia'), 'Copia precedente'));
+      } }, icon('copia'), 'Copia'));
     }
     if (s.done) actions.append(h('button', { class: 'btn gray grow', onClick: () => upd({ done: false }) }, 'Segna non fatta'), h('button', { class: 'btn primary grow', onClick: () => setActive(firstUndone(), true) }, 'Ok'));
     else actions.append(h('button', { class: 'btn primary grow', style: 'min-height:56px;font-size:18px', onClick: () => finishSet(e, s) }, icon('spunta'), 'Fatta'));
@@ -380,7 +380,6 @@ export async function view(ctx, { id }) {
         h('div', { class: 'grow' }, badge(k), h('div', { class: 's' }, d), k === suggested && live() ? h('div', { class: 's', style: 'color:var(--accent-text)' }, 'Suggerito in base alle serie svolte') : null),
         status === k ? icon('spunta', 'chev') : null)));
       drawOpts();
-      wrap.querySelectorAll?.('.chev');
       const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo della seduta da 1 a 10' });
       const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(srpe === v), onClick: () => { srpe = srpe === v ? null : v; drawR(); } }, String(v))));
       drawR();

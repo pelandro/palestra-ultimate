@@ -9,18 +9,22 @@ Rispondi sempre in italiano, in modo semplice ma completo. Non sei un medico né
 |---|---|
 | `npm test` | Test su calcoli, dati, backup, schede e controlli statici (pochi secondi, solo Node) |
 | `npm start` | Server locale su <http://localhost:8080> (`node tools/serve.js [porta]`) |
-| `npm run precache` | Rigenera `public/precache.json` dopo aver aggiunto o tolto file in `public/` (un test lo verifica) |
+| `npm run precache` | **Dopo ogni modifica in `public/`**: rigenera `public/precache.json` e l'impronta in `public/sw.js` (un test lo verifica) |
 | `npm run test:browser` | Prova completa in Chromium su schermo da telefono (serve Playwright; non gira in CI). Salva gli screenshot in `prova-schermate/` o dove indica `SHOTS` |
+| `npm run test:aggiornamento` | Prova di aggiornamento reale: la versione di `origin/main` crea dati, poi allo stesso indirizzo si serve il ramo e si controlla che nulla vada perso (serve Playwright e git) |
 | `npm run icone` | Rigenera le icone PNG |
 
 ## Com'è fatto
 
 Sito statico in `public/`, **senza build e senza dipendenze a runtime** (moduli ES nativi). Cloudflare (Workers con risorse statiche, `wrangler.toml` → `[assets]`) pubblica la cartella così com'è (`docs/DISTRIBUZIONE.md`). Non usare `pages_build_output_dir`: il progetto è un Worker e il deploy fallirebbe.
 
-- `js/core/`: logica pura (calcoli, modello seduta, catalogo, schede, profilo, backup). **Non usa `document`, `window`, `localStorage`** (un test lo verifica), così si prova da Node.
+- `js/core/`: logica pura. **Non usa `document`, `window`, `localStorage`** (un test lo verifica), così si prova da Node.
+  - `calc.js` (statistiche, e1RM), `workout.js` (seduta), `catalog.js`, `programs.js` (schede), `profile.js`, `backup.js`
+  - `eventi.js` (tornei, partite, Ultimate, riposi, test), `testAtletici.js`, `pianificazione.js` (sedute previste ed esiti, costanza), `carico.js` (RPE × minuti), `tendenze.js` (tendenze e record), `suggerimenti.js`
 - `js/data/`: archivio (`backends.js`: IndexedDB e memoria), `repo.js` (unico punto che legge e scrive), `sessione.js`.
-- `js/ui/`: schermate e componenti. Si costruisce il DOM con `h()`; **mai innerHTML sui dati** (un test lo verifica).
-- `sw.js`: rete prima, cache come ripiego (offline). `_headers` e `wrangler.toml`: Cloudflare. Dopo ogni modifica a `wrangler.toml` provare con `npx wrangler deploy --dry-run`.
+- `js/ui/`: schermate e componenti. `kit.js` contiene i componenti in stile iOS (pagina con titolo grande, celle, liste, segmenti, interruttori, pannelli, conferme, avvisi con «Annulla»); `chart.js` anelli e grafici SVG; `azioni.js` le azioni sulle sedute previste. Si costruisce il DOM con `h()`; **mai innerHTML sui dati** (un test lo verifica).
+- `css/app.css`: sistema grafico. **Tutti i colori sono token** (`--label`, `--surface`, `--accent`, `--c-gym`…) ridefiniti per il tema chiaro; `tests/contrasto.test.js` verifica il contrasto (≥ 4,5:1) nei due temi.
+- `sw.js`: una cache per versione (`palestra-<impronta>`), installata tutta insieme; la nuova versione si attiva solo con «Aggiorna» o alla chiusura dell'app, mai a metà seduta. `_headers` e `wrangler.toml`: Cloudflare. Dopo ogni modifica a `wrangler.toml` provare con `npx wrangler deploy --dry-run`.
 - `docs/kit/`: documenti di partenza. **Leggili prima di toccare programmazione, catalogo o parte AI**: `01_base_scientifica_metodologica.md` (metodo), `02_specifiche_app_palestra.md` (requisiti), `03_prompt_claude_code.md` (ruolo e fasi).
 
 ## Regole Git
@@ -34,16 +38,19 @@ Sito statico in `public/`, **senza build e senza dipendenze a runtime** (moduli 
 
 - **Storico intoccabile**: le sedute non si cancellano (si «annullano»), le serie tolte restano con `deletedAt`, correggere una serie già fatta aggiunge una `revisions`. Le schede già usate non si sovrascrivono: nasce una nuova versione. La prescrizione viene copiata nella seduta (la scheda può cambiare, lo storico no).
 - **Conta solo il lavoro svolto**: una seduta `saltata`, `annullata` o `in_corso` non è mai lavoro svolto; una `parziale` conta solo per le serie fatte. Non recuperare automaticamente le sedute saltate.
-- **Dati**: ogni record ha ID stabile e timestamp. Gli ID del catalogo non si cambiano mai. Un cambio di formato dei dati o del backup aumenta `FORMATO` in `core/backup.js` con la conversione dei file vecchi; un nuovo store si aggiunge a `STORES` e al `onupgradeneeded`. Il backup (JSON aperto) deve restare importabile.
+- **Dati**: ogni record ha ID stabile e timestamp. Gli ID del catalogo non si cambiano mai. Archivi: `exercises`, `programs`, `programVersions`, `workouts`, `profileHistory`, `kv`, `events`, `tests` (IndexedDB versione 2). Un cambio di formato aumenta `FORMATO` in `core/backup.js` (oggi 2) con la conversione in `migrateBackup`; un nuovo archivio si aggiunge a `STORES` e aumenta `DB_VERSION`. `tests/fixtures/backup-formato1.json` (creato dalla v0.1) deve restare importabile senza perdite; prima di consegnare un cambio dei dati, `npm run test:aggiornamento`.
+- **Programmazione**: le sedute previste si **calcolano** (giorni `weekdays` di ogni seduta della scheda × periodi `planPeriods` in cui la scheda è stata quella attuale), non si salvano. Gli esiti sono record in `workouts`: `completata`/`parziale` (svolta), `saltata` (con `skipReason` facoltativo), `spostata` (con `movedTo`). Annullare uno di questi record riporta la seduta prevista «senza esito». Cambiare scheda attuale chiude il periodo della precedente a ieri.
+- **Carico e suggerimenti**: il carico è solo RPE × minuti registrati (mai stimato) ed è descrittivo, senza soglie né allarmi. I suggerimenti (`core/suggerimenti.js`) sono proposte con «perché» e incertezza, chiudibili, mai applicate da sole; niente regole rigide («valuta…», non «niente palestra X giorni prima»).
+- **Test atletici**: si confrontano solo risultati dello stesso test, lato ed esercizio; protocolli diversi sono segnalati. Il massimale misurato resta separato dall'e1RM stimato.
 - **Profilo atleta**: parte vuoto. Non inventare valori, non generare una scheda personale definitiva senza i dati dell'utente. Se mancano dati, si chiede.
 - **Scienza**: forza, potenza, pliometria multidirezionale, lavoro unilaterale, decelerazione, core e prevenzione sono capacità complementari. Non attribuire alle fonti ciò che non dicono; non promettere che il lavoro rotazionale migliori il lancio; la palestra non sostituisce il campo. Evidenze dirette sull'Ultimate ≠ evidenze da altri sport. Con dolore o infortuni: nessuna diagnosi né riabilitazione.
 - **e1RM** sempre etichettato come stima e calcolato solo fino a 10 ripetizioni; separato dai massimali misurati. Nessun andamento con meno di 3 misurazioni in giorni diversi.
 - **Video**: un link entra nel catalogo solo se verificato (titolo, canale e descrizione corrispondono all'esercizio) e porta `verifiedAt`. Mai link inventati o presi a memoria. Senza link curato l'app mostra la ricerca YouTube di ripiego. Solo `https`.
 - **AI**: ogni proposta è un JSON validato (`validateProgramDraft`), con razionale, assunzioni, incertezze e dati mancanti; non si attiva senza approvazione dell'utente e non modifica lo storico. **Nessuna chiave API nel client o nel repository**; le chiamate dirette passano da un backend sicuro. L'abbonamento Claude Pro non include le chiamate API.
-- **Interfaccia**: bersagli di tocco ≥ 44 px, testi ≥ 16 px nei campi (niente zoom su iPhone), margini sicuri `--sal/--sar/--sat/--sab`, nessuna `confirm()`/`alert()` (si usa `askConfirm`), contrasto sufficiente in tema scuro e chiaro, stati vuoti curati. Verificare sempre a 375×667 e 390×844 con `npm run test:browser`.
+- **Interfaccia**: si usano i componenti di `kit.js` (niente stili inventati nella schermata). Bersagli di tocco ≥ 44 px (≥ 40 px solo per i controlli piccoli con area di tocco estesa), testi ≥ 16 px nei campi (niente zoom su iPhone), margini sicuri `--sal/--sar/--sat/--sab`, nessuna `confirm()`/`alert()` (si usa `askConfirm` o `chooseAction`), stato sempre con colore **e** forma, cancellazioni recuperabili (avviso con «Annulla»), stati vuoti curati, niente dati di esempio nelle schermate. `npm run test:browser` controlla 375×667, 390×844, 430×932, tablet e desktop nei due temi.
 - **Testi**: italiano semplice. Nessuna scritta che prometta risultati.
 
 ## Stato e prossimi passi
 
-Fatto (v0.1): navigazione, catalogo (59 esercizi), schede (crea, importa, versioni), seduta con inserimento rapido, storico, progressi di base, calendario delle sedute, profilo vuoto, backup/ripristino, offline.
-Da fare: eventi sportivi (tornei, partite, allenamenti, riposi, test) e stati «spostata»/«programmata»; test atletici nel tempo e riepiloghi mensili; link video curati; integrazione AI manuale (payload JSON versionato → proposta validata → approvazione).
+Fatto (v0.2): restyling in stile Apple (Salute/Fitness), tema scuro e chiaro; Oggi con anelli della settimana e suggerimenti; calendario mese/settimana/giorno con sedute previste ed esiti; tornei e attività di Ultimate con carico registrato; timer di recupero; riapertura e ripristino delle sedute; progressi per periodo (costanza, volume, carico, tendenze, record); test atletici; backup formato 2; aggiornamento offline per versione.
+Da fare: link video curati e verificati; integrazione AI manuale (payload JSON versionato → proposta validata → approvazione); eventuali promemoria.

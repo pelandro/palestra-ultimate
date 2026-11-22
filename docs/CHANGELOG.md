@@ -1,5 +1,17 @@
 # Cronologia delle modifiche
 
+## 0.2.0
+
+- Restyling completo ispirato alle app Salute e Fitness: titoli grandi con barra traslucida, liste raggruppate, controlli iOS, anelli e grafici interattivi, tema scuro e chiaro con contrasti verificati.
+- Programmazione settimanale: giorni per seduta, sedute previste nel calendario, esiti (completata, parziale, saltata con motivo, spostata), costanza senza recupero automatico degli arretrati.
+- Attività sportive: allenamenti di Ultimate, partite, tornei di più giorni, riposi e test, con carico registrato.
+- Calendario con vista mese, settimana e giorno.
+- Seduta: timer di recupero, tempo trascorso, riepilogo con record, riapertura, cambio data e ripristino.
+- Progressi per periodo: costanza, volume, carico, tendenze, record.
+- Test atletici con storico e confronti omogenei.
+- Suggerimenti motivati sulla programmazione (tornei vicini, rientro, sedute non svolte, sforzo alto, andamento stabile).
+- Dati: archivio versione 2, backup formato 2 (i backup della 0.1 si importano senza perdite); aggiornamenti offline per versione, attivati solo su richiesta.
+
 ## 0.1.0
 
 Prima versione: navigazione, catalogo esercizi, schede con versioni, seduta con inserimento rapido, storico, progressi di base, calendario delle sedute, profilo vuoto, backup e ripristino, uso offline, configurazione per Cloudflare.
