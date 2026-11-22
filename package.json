@@ -7,9 +7,9 @@
   "scripts": {
     "start": "node tools/serve.js",
     "test": "node --test tests/*.test.js",
-    "check": "node tools/check.js",
     "icone": "node tools/icone.cjs",
-    "test:browser": "node tools/prova-browser.cjs"
+    "test:browser": "node tools/prova-browser.cjs",
+    "precache": "node tools/precache.js"
   },
   "engines": {
     "node": ">=18"

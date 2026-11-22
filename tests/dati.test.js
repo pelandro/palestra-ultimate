@@ -112,7 +112,7 @@ test('CSV: una riga per serie, virgolette corrette, serie tolte escluse', () => 
   ] }] };
   const csv = setsToCsv([w]).trim().split('\n');
   assert.equal(csv.length, 2);
-  assert.match(csv[1], /^2026-03-02,"Lower, A",completata,"Back ""squat""",1,,80,5,,7,sì/);
+  assert.match(csv[1], /^2026-03-02,"Lower, A",completata,"Back ""squat""",1,,80,5,,7,,sì/);
 });
 
 test('ricerca esercizi: ignora maiuscole e accenti; link video solo https', () => {
@@ -132,4 +132,75 @@ test('impostazioni predefinite e profilo vuoto senza valori inventati', async ()
   assert.equal(s.effort, 'rpe');
   assert.equal(s.lastBackupAt, null);
   assert.equal(emptyProfile().eta, '');
+});
+
+import { validateProgramDraft, describePlan, nextSessionIndex, prefillSets } from '../public/js/core/programs.js';
+
+const known = new Set(CATALOGO.map((e) => e.id));
+const okDraft = () => ({ name: 'Prova', sessions: [{ name: 'A', exercises: [{ exerciseId: 'back_squat', sets: 3, repsMin: 3, repsMax: 5, rpe: 7 }] }] });
+
+test('scheda importata: valida accettata, errori spiegati, ID nuovi', () => {
+  const r = validateProgramDraft(okDraft(), known);
+  assert.ok(r.ok);
+  assert.match(r.program.sessions[0].exercises[0].id, /^pe_/);
+  const bad = okDraft();
+  bad.sessions[0].exercises.push({ exerciseId: 'inventato', sets: 3, repsMin: 5 });
+  bad.sessions[0].exercises.push({ exerciseId: 'rdl', sets: 0, repsMin: 8, repsMax: 5, rpe: 11 });
+  const r2 = validateProgramDraft(bad, known);
+  assert.equal(r2.ok, false);
+  assert.ok(r2.errors.some((e) => e.includes('sconosciuto')));
+  assert.ok(r2.errors.some((e) => e.includes('serie')));
+  assert.equal(validateProgramDraft('x', known).ok, false);
+  assert.equal(validateProgramDraft({ name: '', sessions: [] }, known).ok, false);
+});
+
+test('descrizione della prescrizione', () => {
+  assert.equal(describePlan({ sets: 3, repsMin: 3, repsMax: 5, rpe: 8, restSec: 150 }), '3 × 3–5 · RPE 8 · rec. 2′30');
+  assert.equal(describePlan({ sets: 3, durationMin: 30, durationMax: 30 }, 'time'), '3 × 30 s');
+  assert.equal(describePlan({ sets: 2, repsMin: 8, repsMax: 8, restSec: 45 }), '2 × 8 · rec. 45″');
+});
+
+test('rotazione delle sedute: segue l\'ultima svolta, ignora le saltate', () => {
+  const v = { sessions: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
+  const w = (id, date, status, sessionId) => ({ id, date, startedAt: date + 'T10', status, source: { programId: 'p', sessionId } });
+  assert.equal(nextSessionIndex(v, [], 'p'), 0);
+  assert.equal(nextSessionIndex(v, [w('1', '2026-03-01', 'completata', 'a')], 'p'), 1);
+  assert.equal(nextSessionIndex(v, [w('1', '2026-03-01', 'completata', 'a'), w('2', '2026-03-03', 'saltata', 'b')], 'p'), 1);
+  assert.equal(nextSessionIndex(v, [w('1', '2026-03-01', 'parziale', 'c')], 'p'), 0);
+});
+
+test('serie precompilate dall\'ultima volta, senza inventare carichi', () => {
+  assert.deepEqual(prefillSets({ sets: 2, repsMin: 5 }, 'kg_reps', null).map((s) => [s.load, s.reps]), [[null, 5], [null, 5]]);
+  const last = { sets: [{ load: 80, reps: 5 }, { load: 85, reps: 4 }] };
+  assert.deepEqual(prefillSets({ sets: 3, repsMin: 5 }, 'kg_reps', last).map((s) => [s.load, s.reps]), [[80, 5], [85, 4], [85, 4]]);
+});
+
+import { startFromProgram, startFree, entryFor } from '../public/js/data/sessione.js';
+
+test('avvio seduta da scheda: serie precompilate dall\'ultima volta, prescrizione copiata', async () => {
+  const r = mk();
+  const { program, version } = await r.createProgram({ name: 'B', sessions: sess('sA') });
+  const w1 = await startFromProgram(r, program.id, version.id, 'sA', { date: '2026-03-02', now: '2026-03-02T10:00:00.000Z' });
+  assert.equal(w1.entries.length, 1);
+  assert.equal(w1.entries[0].sets.length, 3);
+  assert.equal(w1.entries[0].sets[0].load, null); // nessun carico inventato
+  assert.equal(w1.entries[0].sets[0].reps, 3);
+  assert.equal(w1.entries[0].plan.repsMax, 5);
+  // svolgo e chiudo la prima seduta con 82,5 kg
+  const done = { ...w1, status: 'completata', entries: [{ ...w1.entries[0], sets: w1.entries[0].sets.map((s) => ({ ...s, load: 82.5, reps: 5, done: true })) }] };
+  await r.saveWorkout(done);
+  const w2 = await startFromProgram(r, program.id, version.id, 'sA', { date: '2026-03-09', now: '2026-03-09T10:00:00.000Z' });
+  assert.equal(w2.entries[0].sets[0].load, 82.5); // «ultimo carico» precompilato
+  assert.equal(w2.entries[0].sets[0].done, false); // ma non segnato come fatto
+});
+
+test('seduta libera e aggiunta di esercizio', async () => {
+  const r = mk();
+  const w = await startFree(r, { date: '2026-03-02' });
+  assert.equal(w.entries.length, 0);
+  assert.equal(w.status, 'in_corso');
+  const ex = await r.getExercise('goblet_squat');
+  const e = await entryFor(r, ex);
+  assert.equal(e.sets.length, 3);
+  assert.equal(e.plan, null);
 });

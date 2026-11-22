@@ -73,6 +73,12 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       await backend.put('exercises', rec);
       return rec;
     },
+    // Modifica parziale (link video, nota personale): sul catalogo come override, sugli esercizi propri sul posto.
+    async patchExercise(id, patch) {
+      const cur = await backend.get('exercises', id);
+      if (cur?.custom) return backend.put('exercises', { ...cur, ...patch, updatedAt: now() });
+      return this.saveOverride(id, patch);
+    },
     async setArchived(id, archived) {
       const cur = await backend.get('exercises', id);
       if (cur?.custom) return backend.put('exercises', { ...cur, archived, updatedAt: now() });

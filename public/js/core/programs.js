@@ -1,0 +1,116 @@
+// Schede: prescrizioni, descrizione testuale, validazione dell'importazione, seduta successiva.
+import { uid } from './ids.js';
+
+// Valori iniziali del modulo, modificabili: NON sono una prescrizione personale.
+export function newPrescription(exercise) {
+  const time = exercise.measure === 'time' || exercise.measure === 'kg_time';
+  return {
+    id: uid('pe'),
+    exerciseId: exercise.id,
+    sets: 3,
+    repsMin: time ? null : 5,
+    repsMax: time ? null : 8,
+    durationMin: time ? 20 : null,
+    durationMax: time ? 40 : null,
+    rpe: null,
+    restSec: null,
+    intent: '',
+    loadCriterion: '',
+    note: '',
+    progression: '',
+    rationale: '',
+    alternatives: [],
+  };
+}
+
+export function emptySession(order, name = '') {
+  return { id: uid('ses'), name: name || `Seduta ${order + 1}`, order, exercises: [] };
+}
+
+const range = (a, b) => (a != null && b != null && a !== b ? `${a}–${b}` : a ?? b ?? '');
+
+export function describePlan(p, measure = 'kg_reps') {
+  if (!p) return '';
+  const time = measure === 'time' || measure === 'kg_time';
+  const amount = time ? `${range(p.durationMin, p.durationMax)} s` : range(p.repsMin, p.repsMax);
+  const parts = [`${p.sets} × ${amount || '?'}`];
+  if (p.rpe) parts.push(`RPE ${p.rpe}`);
+  if (p.restSec) parts.push(`rec. ${p.restSec >= 60 ? `${Math.floor(p.restSec / 60)}′${p.restSec % 60 ? String(p.restSec % 60).padStart(2, '0') : ''}` : `${p.restSec}″`}`);
+  return parts.join(' · ');
+}
+
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const optInt = (v, min, max) => v == null || v === '' || isInt(v, min, max);
+const optStr = (v) => v == null || typeof v === 'string';
+
+// Valida una scheda proposta (importata a mano oggi, generata dall'AI in futuro).
+// Non importa nulla: restituisce errori oppure una scheda normalizzata con ID nuovi.
+export function validateProgramDraft(obj, knownExerciseIds) {
+  const errors = [];
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, errors: ['Il testo non contiene una scheda.'] };
+  const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+  if (!name) errors.push('Manca il nome della scheda.');
+  if (!optStr(obj.goal)) errors.push('L\'obiettivo deve essere un testo.');
+  if (!Array.isArray(obj.sessions) || !obj.sessions.length) errors.push('Servono una o più sedute.');
+  const sessions = [];
+  (Array.isArray(obj.sessions) ? obj.sessions : []).forEach((s, i) => {
+    const where = `Seduta ${i + 1}`;
+    if (!s || typeof s.name !== 'string' || !s.name.trim()) { errors.push(`${where}: manca il nome.`); return; }
+    if (!Array.isArray(s.exercises) || !s.exercises.length) { errors.push(`${where}: nessun esercizio.`); return; }
+    const exercises = [];
+    s.exercises.forEach((e, j) => {
+      const w = `${where}, esercizio ${j + 1}`;
+      if (!e || typeof e.exerciseId !== 'string') { errors.push(`${w}: manca l'esercizio.`); return; }
+      if (!knownExerciseIds.has(e.exerciseId)) { errors.push(`${w}: esercizio sconosciuto «${e.exerciseId}».`); return; }
+      if (!isInt(e.sets, 1, 20)) errors.push(`${w}: le serie devono essere un numero da 1 a 20.`);
+      const hasReps = e.repsMin != null || e.repsMax != null;
+      const hasDur = e.durationMin != null || e.durationMax != null;
+      if (!hasReps && !hasDur) errors.push(`${w}: mancano ripetizioni o durata.`);
+      if (!optInt(e.repsMin, 1, 100) || !optInt(e.repsMax, 1, 100)) errors.push(`${w}: ripetizioni non valide.`);
+      if (e.repsMin != null && e.repsMax != null && e.repsMin > e.repsMax) errors.push(`${w}: il minimo supera il massimo.`);
+      if (!optInt(e.durationMin, 1, 3600) || !optInt(e.durationMax, 1, 3600)) errors.push(`${w}: durata non valida.`);
+      if (e.rpe != null && !(typeof e.rpe === 'number' && e.rpe >= 1 && e.rpe <= 10)) errors.push(`${w}: RPE da 1 a 10.`);
+      if (!optInt(e.restSec, 0, 1800)) errors.push(`${w}: recupero non valido.`);
+      for (const k of ['intent', 'loadCriterion', 'note', 'progression', 'rationale']) if (!optStr(e[k])) errors.push(`${w}: «${k}» deve essere un testo.`);
+      exercises.push({
+        id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets,
+        repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
+        rpe: e.rpe ?? null, restSec: e.restSec ?? null,
+        intent: e.intent || '', loadCriterion: e.loadCriterion || '', note: e.note || '', progression: e.progression || '', rationale: e.rationale || '',
+        alternatives: Array.isArray(e.alternatives) ? e.alternatives.filter((a) => knownExerciseIds.has(a)) : [],
+      });
+    });
+    sessions.push({ id: uid('ses'), name: s.name.trim(), order: i, exercises });
+  });
+  if (errors.length) return { ok: false, errors: errors.slice(0, 8) };
+  return { ok: true, errors: [], program: { name, goal: (obj.goal || '').trim(), sessions } };
+}
+
+// Seduta successiva nella rotazione: segue l'ultima svolta (completata o parziale) di questa scheda.
+export function nextSessionIndex(version, workouts, programId) {
+  const n = version.sessions.length;
+  if (!n) return -1;
+  const last = [...workouts]
+    .filter((w) => w.source?.programId === programId && ['completata', 'parziale'].includes(w.status))
+    .sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt))[0];
+  if (!last) return 0;
+  const idx = version.sessions.findIndex((s) => s.id === last.source.sessionId);
+  return idx < 0 ? 0 : (idx + 1) % n;
+}
+
+// Valori iniziali delle serie: ricalcati sull'ultima volta (stesso numero di serie), se esiste.
+export function prefillSets(plan, measure, last) {
+  const time = measure === 'time' || measure === 'kg_time';
+  const out = [];
+  const lastSets = last?.sets || [];
+  for (let i = 0; i < (plan?.sets || 0); i++) {
+    const ref = lastSets[Math.min(i, lastSets.length - 1)];
+    out.push({
+      load: ref && ref.load != null ? ref.load : null,
+      reps: time ? null : ref?.reps ?? plan?.repsMin ?? null,
+      durationSec: time ? ref?.durationSec ?? plan?.durationMin ?? null : null,
+      side: null,
+    });
+  }
+  return out;
+}

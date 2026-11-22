@@ -12,6 +12,7 @@ export function newSet(vals, now) {
     reps: null,
     durationSec: null,
     rpe: null,
+    rir: null,
     side: null,
     done: false,
     doneAt: null,
@@ -25,14 +26,14 @@ export function newSet(vals, now) {
   };
 }
 
-const TRACKED = ['load', 'reps', 'durationSec', 'rpe', 'side'];
+const TRACKED = ['load', 'reps', 'durationSec', 'rpe', 'rir', 'side'];
 
 export function updateSet(entry, setId, patch, now) {
   const sets = entry.sets.map((s) => {
     if (s.id !== setId) return s;
     const changed = TRACKED.some((k) => k in patch && patch[k] !== s[k]);
     const revisions = s.done && changed
-      ? [...s.revisions, { at: now, load: s.load, reps: s.reps, durationSec: s.durationSec, rpe: s.rpe, side: s.side }]
+      ? [...s.revisions, { at: now, load: s.load, reps: s.reps, durationSec: s.durationSec, rpe: s.rpe, rir: s.rir, side: s.side }]
       : s.revisions;
     const next = { ...s, ...patch, revisions, updatedAt: now };
     if (patch.done === true && !s.done) next.doneAt = now;
