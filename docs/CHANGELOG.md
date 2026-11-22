@@ -1,5 +1,11 @@
 # Cronologia delle modifiche
 
+## 0.2.4
+
+- Peso corporeo automatico: negli esercizi come le trazioni, se non indichi un carico, vale il tuo peso corporeo (dal Profilo, copiato nella serie: se il peso cambia, lo storico no). Un carico scritto vale sempre così com'è (per una zavorra scrivi il totale). Si può attivare anche sugli esercizi personali.
+- Nei progressi il solo peso corporeo automatico conta come «corpo libero» (record e grafico delle ripetizioni) e come carico reale nel volume; le schede di carico compaiono solo se c'è un carico scritto da te.
+- Il CSV delle serie ha la colonna «peso_corporeo».
+
 ## 0.2.3
 
 - Ripetizioni senza tetto: la «Prova di forza» accetta da 1 a 50 ripetizioni (prima 10). Il limite di 10 resta solo per la **stima** del massimale (e1RM), che oltre quel numero non è affidabile: le serie con più ripetizioni restano registrate e contano in volume e record, e la pagina lo spiega.

@@ -301,3 +301,41 @@ test('trazioni a corpo libero: 12 ripetizioni sono un record, la stima del massi
   assert.equal(stima(40, 12), null);
   assert.equal(stima(40, 10), 53.3);
 });
+
+// Peso corporeo automatico (trazioni): senza carico indicato vale il peso del profilo
+import { autoBodyweightPatch, newEntry as nuovaRiga } from '../public/js/core/workout.js';
+import { CATALOGO as CAT } from '../public/js/core/catalog.js';
+import { isBodyweightSet } from '../public/js/core/calc.js';
+
+test('peso corporeo: le trazioni lo usano se non si indica un carico', () => {
+  const trazioni = CAT.find((e) => e.id === 'pull_up');
+  assert.equal(trazioni.pesoCorporeo, true);
+  assert.equal(CAT.find((e) => e.id === 'back_squat').pesoCorporeo, false);
+  const riga = nuovaRiga(trazioni, null, '2026-10-01T10:00:00Z');
+  assert.equal(riga.usesBodyweight, true);
+  assert.deepEqual(autoBodyweightPatch(riga, { load: null }, 76), { load: 76, autoBodyweight: true });
+  assert.deepEqual(autoBodyweightPatch(riga, { load: 0 }, 76), { load: 76, autoBodyweight: true });
+  assert.deepEqual(autoBodyweightPatch(riga, { load: 86 }, 76), {}, 'un carico scritto vale sempre');
+  assert.deepEqual(autoBodyweightPatch(riga, { load: null }, null), {}, 'senza peso nel profilo non si inventa nulla');
+  assert.deepEqual(autoBodyweightPatch(nuovaRiga(CAT.find((e) => e.id === 'back_squat'), null, 'x'), { load: null }, 76), {}, 'gli altri esercizi non cambiano');
+});
+
+test('peso corporeo automatico: conta come corpo libero per le ripetizioni e come carico vero nel volume', () => {
+  const set = { id: 's', load: 76, reps: 12, done: true, deletedAt: null, autoBodyweight: true };
+  assert.equal(isBodyweightSet(set), true);
+  assert.equal(isBodyweightSet({ ...set, autoBodyweight: false }), false); // 76 scritto a mano è un carico
+  const w = { id: 'a', date: '2026-10-01', status: 'completata', startedAt: 'x', entries: [{ exerciseId: 'pull_up', skipped: false, sets: [set] }] };
+  const h = storia([w], 'pull_up');
+  assert.equal(h[0].bwMaxReps, 12);
+  assert.equal(h[0].volume, 76 * 12);
+  assert.equal(record([w], 'pull_up').maxReps.reps, 12);
+});
+
+test('progressi: il solo peso corporeo automatico non genera schede di carico', async () => {
+  // regola replicata dalla schermata: serve almeno un carico scritto dall'utente
+  const conCarico = (hist) => hist.some((p) => p.sets.some((s) => s.load > 0 && !s.autoBodyweight));
+  const auto = [{ sets: [{ load: 76, autoBodyweight: true }] }];
+  const zavorra = [{ sets: [{ load: 76, autoBodyweight: true }, { load: 86 }] }];
+  assert.equal(conCarico(auto), false);
+  assert.equal(conCarico(zavorra), true);
+});

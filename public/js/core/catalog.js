@@ -83,6 +83,7 @@ function ex(id, name, categoria, pattern, o) {
     equivalents: [],
     caution: '',
     videos: [],
+    pesoCorporeo: false, // se vero e non si indica un carico, il carico è il peso corporeo del profilo
     ...o,
   };
 }
@@ -199,8 +200,8 @@ export const CATALOGO = [
     errors: 'Zona lombare inarcata, spalle verso le orecchie.', stop: STOP_GEN, equivalents: ['landmine_press'],
   }),
   ex('pull_up', 'Trazioni alla sbarra', 'forza', 'pull', {
-    aliases: ['Pull-up'], capacita: 'Tirata verticale', equipment: ['sbarra'], level: 2,
-    instructions: 'Parti da sospensione con le scapole attive e tira il petto verso la sbarra; scendi con controllo. Carico 0 = solo corpo libero.',
+    aliases: ['Pull-up'], capacita: 'Tirata verticale', equipment: ['sbarra'], level: 2, pesoCorporeo: true,
+    instructions: 'Parti da sospensione con le scapole attive e tira il petto verso la sbarra; scendi con controllo. Senza carico indicato vale il tuo peso corporeo.',
     errors: 'Dondolii, discesa incompleta, spalle verso le orecchie.', stop: STOP_GEN, regress: ['lat_pulldown'], equivalents: ['lat_pulldown'],
   }),
   ex('lat_pulldown', 'Lat machine', 'forza', 'pull', {

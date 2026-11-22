@@ -112,7 +112,7 @@ test('CSV: una riga per serie, virgolette corrette, serie tolte escluse', () => 
   ] }] };
   const csv = setsToCsv([w]).trim().split('\n');
   assert.equal(csv.length, 2);
-  assert.match(csv[1], /^2026-03-02,"Lower, A",completata,"Back ""squat""",1,,80,5,,7,,sì/);
+  assert.match(csv[1], /^2026-03-02,"Lower, A",completata,"Back ""squat""",1,,80,,5,,7,,sì/);
 });
 
 test('ricerca esercizi: ignora maiuscole e accenti; link video solo https', () => {

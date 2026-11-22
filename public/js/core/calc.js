@@ -16,6 +16,9 @@ export function e1rm(load, reps) {
   return reps === 1 ? load : round1(load * (1 + reps / 30));
 }
 
+// Serie a corpo libero: senza carico, oppure con il peso corporeo inserito in automatico.
+export const isBodyweightSet = (s) => !(s.load > 0) || !!s.autoBodyweight;
+
 export function setVolume(s) {
   return s.load > 0 && s.reps > 0 ? s.load * s.reps : 0;
 }
@@ -63,7 +66,7 @@ export function exerciseHistory(workouts, exerciseId) {
       const rpes = sets.map((s) => s.rpe).filter((v) => v > 0);
       // ripetizioni nella serie migliore, e (a corpo libero: carico 0 o assente) la serie migliore senza carico
       const maxSetReps = Math.max(0, ...sets.map((s) => s.reps || 0)) || null;
-      const bwMaxReps = Math.max(0, ...sets.filter((s) => !(s.load > 0)).map((s) => s.reps || 0)) || null;
+      const bwMaxReps = Math.max(0, ...sets.filter(isBodyweightSet).map((s) => s.reps || 0)) || null;
       out.push({
         date: w.date,
         workoutId: w.id,
@@ -106,7 +109,7 @@ export function personalRecords(workouts, exerciseId) {
           rec.bestE1rm = { value: est, date: p.date, load: s.load, reps: s.reps };
         }
       }
-      if (!(s.load > 0) && s.reps > 0 && (!rec.maxReps || s.reps > rec.maxReps.reps)) rec.maxReps = { reps: s.reps, date: p.date };
+      if (isBodyweightSet(s) && s.reps > 0 && (!rec.maxReps || s.reps > rec.maxReps.reps)) rec.maxReps = { reps: s.reps, date: p.date };
       if (s.durationSec > 0 && (!rec.maxDuration || s.durationSec > rec.maxDuration.sec)) rec.maxDuration = { sec: s.durationSec, date: p.date };
     }
   }

@@ -1,5 +1,5 @@
 // Catalogo esercizi: elenco, scheda dettagliata con video, esercizi personali.
-import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section } from './kit.js';
+import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section, switchEl } from './kit.js';
 import { replace } from './dom.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, searchExercises, cleanVideoUrl } from '../core/catalog.js';
 import { exerciseHistory } from '../core/calc.js';
@@ -116,6 +116,7 @@ export async function form(ctx, { id }) {
     sel('Cosa registri in ogni serie', 'measure', MISURE),
     h('div', { class: 'grid2' }, sel('Lavoro', 'laterality', { bilaterale: 'Bilaterale', unilaterale: 'Unilaterale (Dx/Sx)' }), sel('Livello tecnico', 'level', LIVELLI, true)),
     h('div', { class: 'field' }, h('span', null, 'Attrezzatura'), eq),
+    h('div', { class: 'list' }, h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Usa il peso corporeo'), h('div', { class: 's' }, 'Se non indichi un carico, vale il tuo peso corporeo (per trazioni, parallele…)')), switchEl(!!d.pesoCorporeo, (v) => { d.pesoCorporeo = v; }, 'Usa il peso corporeo'))),
     txt('Capacità allenata', 'capacita'), txt('Come si esegue', 'instructions', '', true), txt('Errori comuni', 'errors', '', true), txt('Cautele', 'caution', '', true),
     groupF('Le indicazioni sono tue: l\'app non le verifica.'),
     h('button', { class: 'btn primary block', style: 'margin-top:16px', onClick: save }, 'Salva esercizio'));

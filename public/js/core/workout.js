@@ -64,6 +64,7 @@ export function newEntry(exercise, plan, now) {
     exerciseName: exercise.name,
     measure: exercise.measure,
     laterality: exercise.laterality,
+    usesBodyweight: !!exercise.pesoCorporeo, // copia: la seduta non cambia se il catalogo cambia
     plan: plan ? { ...plan } : null,
     skipped: false,
     skipReason: '',
@@ -117,4 +118,12 @@ export function suggestStatus(workout) {
   if (planned && done < planned) return 'parziale';
   const skippedAny = workout.entries.some((e) => e.skipped && !e.replacedFrom && e.skipReason !== 'sostituito');
   return skippedAny ? 'parziale' : 'completata';
+}
+
+// Carico di una serie che si completa: se l'esercizio usa il peso corporeo e non è stato indicato
+// un carico, vale il peso corporeo del profilo (copiato nella serie: se il peso cambia, lo storico no).
+// Un carico scritto dall'utente vale sempre così com'è (è il carico totale, per esempio 86 con 10 kg di zavorra).
+export function autoBodyweightPatch(entry, set, bodyKg) {
+  if (!entry?.usesBodyweight || !(bodyKg > 0) || set.load > 0) return {};
+  return { load: bodyKg, autoBodyweight: true };
 }

@@ -1,7 +1,7 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty } from './kit.js';
 import { replace } from './dom.js';
-import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets } from '../core/workout.js';
+import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { describePlan } from '../core/programs.js';
@@ -55,6 +55,7 @@ export async function view(ctx, { id }) {
   const others = (await repo.listWorkouts()).filter((x) => x.id !== w.id);
   const settings = await repo.getSettings();
   app.settings = settings;
+  const bodyKg = Number((await repo.getProfile()).pesoKg) || null; // peso corporeo del profilo
   const rpeMode = settings.effort === 'rir' ? 'rir' : 'rpe';
   const step = Number(settings.weightStep) || 2.5;
   const live = () => w.status === 'in_corso';
@@ -240,14 +241,15 @@ export async function view(ctx, { id }) {
     };
     const cur = () => w.entries.find((x) => x.id === e.id).sets.find((x) => x.id === s.id);
     const stepper = (label, unit, key, st, min, dec) => {
-      const input = h('input', { type: 'text', inputmode: dec ? 'decimal' : 'numeric', value: cur()[key] ?? '', 'aria-label': `${label} (${unit})`, placeholder: '—',
+      const input = h('input', { type: 'text', inputmode: dec ? 'decimal' : 'numeric', value: cur()[key] ?? '', 'aria-label': `${label} (${unit})`, placeholder: key === 'load' && e.usesBodyweight && bodyKg ? String(bodyKg).replace('.', ',') : '—',
         onChange: (ev) => {
           const v = parseFloat(String(ev.target.value).replace(',', '.'));
-          upd({ [key]: Number.isFinite(v) && v >= min ? v : null }, { quiet: true });
+          upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false } : {}) }, { quiet: true });
         } });
       const bump = (d) => {
         const base = Number(cur()[key]) || 0;
-        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100) });
+        // dal peso corporeo automatico si parte per aggiungere o togliere zavorra
+        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100), ...(key === 'load' ? { autoBodyweight: false } : {}) });
       };
       return h('div', { class: 'stepper' },
         h('button', { 'aria-label': `Diminuisci ${label}`, onClick: () => bump(-st) }, '−'),
@@ -266,7 +268,15 @@ export async function view(ctx, { id }) {
           redrawEntry(e.id); drawBar();
           undoToast('Serie tolta', () => { mutateEntry(e.id, (x) => ({ ...x, sets: x.sets.map((z) => (z.id === s.id ? { ...z, deletedAt: null } : z)) })); redrawEntry(e.id); drawBar(); });
         } }, icon('cestino')))));
-    if (kg) el.append(stepper('carico', 'kg', 'load', step, 0, true));
+    if (kg) {
+      el.append(stepper('carico', 'kg', 'load', step, 0, true));
+      if (e.usesBodyweight) {
+        const nota = !bodyKg ? 'Inserisci il peso corporeo nel Profilo (Dati atleta) per usarlo in automatico.'
+          : s.autoBodyweight ? `Peso corporeo: ${kgFmt(s.load)} kg. Con una zavorra scrivi il carico totale.`
+            : `Se lasci vuoto vale il tuo peso corporeo (${kgFmt(bodyKg)} kg).`;
+        el.append(h('p', { class: 'foot', style: 'margin:-4px 4px 10px' }, nota));
+      }
+    }
     if (reps) el.append(stepper('ripetizioni', 'ripetizioni', 'reps', 1, 0, false));
     if (time) el.append(stepper('durata', 'secondi', 'durationSec', 5, 0, false));
     const key = rpeMode;
@@ -293,7 +303,8 @@ export async function view(ctx, { id }) {
   function finishSet(e, s) {
     unlockAudio();
     const sdNext = e.laterality === 'unilaterale' && s.side ? (s.side === 'dx' ? 'sx' : 'dx') : null;
-    mutateEntry(e.id, (x) => updateSet(x, s.id, { done: true }, nowIso()));
+    // senza carico indicato, per gli esercizi a peso corporeo vale il peso corporeo del profilo
+    mutateEntry(e.id, (x) => updateSet(x, s.id, { done: true, ...autoBodyweightPatch(x, x.sets.find((z) => z.id === s.id), bodyKg) }, nowIso()));
     // la serie successiva propone l'altro lato: sui lavori unilaterali basta un tocco
     if (sdNext) {
       const en = w.entries.find((x) => x.id === e.id);
