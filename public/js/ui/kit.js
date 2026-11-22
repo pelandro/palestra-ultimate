@@ -72,7 +72,7 @@ export function openSheet(build, { onClose } = {}) {
   return close;
 }
 
-// ---- Conferma: mai confirm() del browser. Restituisce una Promise<boolean>.
+// ---- Conferma con pannello proprio (mai le finestre del browser). Restituisce una Promise<boolean>.
 export function askConfirm({ title, text = '', ok = 'Conferma', cancel = 'Annulla', danger = false }) {
   return new Promise((resolve) => {
     let decided = false;
