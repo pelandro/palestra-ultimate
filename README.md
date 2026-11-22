@@ -24,7 +24,7 @@ npm test             # test (solo Node, nessuna dipendenza)
 npm run test:browser # prova completa nel browser a dimensione telefono (serve Playwright)
 ```
 
-Pubblicazione su Cloudflare Pages e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md`](docs/DISTRIBUZIONE.md).
+Pubblicazione su Cloudflare e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md`](docs/DISTRIBUZIONE.md).
 
 ## Privacy e backup
 

@@ -15,12 +15,12 @@ Rispondi sempre in italiano, in modo semplice ma completo. Non sei un medico né
 
 ## Com'è fatto
 
-Sito statico in `public/`, **senza build e senza dipendenze a runtime** (moduli ES nativi). Cloudflare Pages pubblica la cartella così com'è (`docs/DISTRIBUZIONE.md`).
+Sito statico in `public/`, **senza build e senza dipendenze a runtime** (moduli ES nativi). Cloudflare (Workers con risorse statiche, `wrangler.toml` → `[assets]`) pubblica la cartella così com'è (`docs/DISTRIBUZIONE.md`). Non usare `pages_build_output_dir`: il progetto è un Worker e il deploy fallirebbe.
 
 - `js/core/`: logica pura (calcoli, modello seduta, catalogo, schede, profilo, backup). **Non usa `document`, `window`, `localStorage`** (un test lo verifica), così si prova da Node.
 - `js/data/`: archivio (`backends.js`: IndexedDB e memoria), `repo.js` (unico punto che legge e scrive), `sessione.js`.
 - `js/ui/`: schermate e componenti. Si costruisce il DOM con `h()`; **mai innerHTML sui dati** (un test lo verifica).
-- `sw.js`: rete prima, cache come ripiego (offline). `_headers` e `wrangler.toml`: Cloudflare.
+- `sw.js`: rete prima, cache come ripiego (offline). `_headers` e `wrangler.toml`: Cloudflare. Dopo ogni modifica a `wrangler.toml` provare con `npx wrangler deploy --dry-run`.
 - `docs/kit/`: documenti di partenza. **Leggili prima di toccare programmazione, catalogo o parte AI**: `01_base_scientifica_metodologica.md` (metodo), `02_specifiche_app_palestra.md` (requisiti), `03_prompt_claude_code.md` (ruolo e fasi).
 
 ## Regole Git
