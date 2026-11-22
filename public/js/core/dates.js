@@ -1,0 +1,50 @@
+// Date locali in formato AAAA-MM-GG (la palestra si fa nel fuso del telefono).
+const pad = (n) => String(n).padStart(2, '0');
+
+export function dateStr(d = new Date()) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function parseDate(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d, 12, 0, 0);
+}
+
+export function addDays(s, n) {
+  const d = parseDate(s);
+  d.setDate(d.getDate() + n);
+  return dateStr(d);
+}
+
+// Lunedì della settimana che contiene la data (le settimane in Italia partono dal lunedì).
+export function weekStart(s) {
+  const d = parseDate(s);
+  const dow = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - dow);
+  return dateStr(d);
+}
+
+export function monthKey(s) {
+  return s.slice(0, 7);
+}
+
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+
+export const nomeMese = (i) => MESI[i];
+export const nomeGiorno = (i) => GIORNI[i];
+
+export function formatDate(s, { weekday = false } = {}) {
+  const d = parseDate(s);
+  const base = `${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}`;
+  return weekday ? `${GIORNI[d.getDay()]} ${base}` : base;
+}
+
+export function formatShort(s) {
+  const d = parseDate(s);
+  return `${d.getDate()} ${MESI[d.getMonth()].slice(0, 3)}`;
+}
+
+export function daysBetween(a, b) {
+  return Math.round((parseDate(b) - parseDate(a)) / 86400000);
+}

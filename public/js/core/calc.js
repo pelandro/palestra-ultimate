@@ -1,0 +1,135 @@
+// Calcoli ripetibili e senza effetti collaterali: nessun accesso alla pagina né ai dati.
+// Contano solo le serie davvero svolte (done) e non annullate (deletedAt), delle sedute
+// completate o parziali: una seduta saltata o in corso non è mai lavoro svolto.
+import { weekStart } from './dates.js';
+
+export const STATI_CONTATI = ['completata', 'parziale'];
+export const MAX_REP_E1RM = 10; // oltre le 10 ripetizioni la stima è troppo incerta
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+// Stima del massimale (formula di Epley). È una STIMA, mai un massimale misurato.
+export function e1rm(load, reps) {
+  if (!(load > 0) || !Number.isInteger(reps) || reps < 1 || reps > MAX_REP_E1RM) return null;
+  return reps === 1 ? load : round1(load * (1 + reps / 30));
+}
+
+export function setVolume(s) {
+  return s.load > 0 && s.reps > 0 ? s.load * s.reps : 0;
+}
+
+export function countedSets(entry) {
+  if (!entry || entry.skipped) return [];
+  return (entry.sets || []).filter((s) => s.done && !s.deletedAt);
+}
+
+export function isCounted(workout) {
+  return STATI_CONTATI.includes(workout.status);
+}
+
+const byDate = (a, b) => (a.date + (a.startedAt || '')).localeCompare(b.date + (b.startedAt || ''));
+
+export function workoutSummary(workout) {
+  let sets = 0;
+  let volume = 0;
+  let exercises = 0;
+  for (const e of workout.entries || []) {
+    const cs = countedSets(e);
+    if (cs.length) exercises += 1;
+    sets += cs.length;
+    volume += cs.reduce((t, s) => t + setVolume(s), 0);
+  }
+  const planned = (workout.entries || []).reduce((t, e) => t + (e.plan?.sets || 0), 0);
+  return { sets, volume, exercises, planned };
+}
+
+// Un punto per ogni seduta in cui l'esercizio è stato svolto.
+export function exerciseHistory(workouts, exerciseId) {
+  const out = [];
+  for (const w of [...workouts].filter(isCounted).sort(byDate)) {
+    for (const e of w.entries || []) {
+      if (e.exerciseId !== exerciseId) continue;
+      const sets = countedSets(e);
+      if (!sets.length) continue;
+      let top = null;
+      let bestE1 = null;
+      for (const s of sets) {
+        if (s.load > 0 && (!top || s.load > top.load || (s.load === top.load && s.reps > top.reps))) top = s;
+        const est = e1rm(s.load, s.reps);
+        if (est && (!bestE1 || est > bestE1)) bestE1 = est;
+      }
+      const rpes = sets.map((s) => s.rpe).filter((v) => v > 0);
+      out.push({
+        date: w.date,
+        workoutId: w.id,
+        sets,
+        topLoad: top ? top.load : null,
+        topReps: top ? top.reps : null,
+        totalReps: sets.reduce((t, s) => t + (s.reps || 0), 0),
+        maxDuration: Math.max(0, ...sets.map((s) => s.durationSec || 0)) || null,
+        volume: sets.reduce((t, s) => t + setVolume(s), 0),
+        e1rm: bestE1,
+        rpeAvg: rpes.length ? round1(rpes.reduce((a, b) => a + b, 0) / rpes.length) : null,
+      });
+    }
+  }
+  return out;
+}
+
+export function lastPerformance(workouts, exerciseId, excludeWorkoutId = null) {
+  const hist = exerciseHistory(
+    workouts.filter((w) => w.id !== excludeWorkoutId),
+    exerciseId,
+  );
+  return hist.length ? hist[hist.length - 1] : null;
+}
+
+// Record misurati (carico realmente sollevato) separati dalla stima del massimale.
+export function personalRecords(workouts, exerciseId) {
+  const hist = exerciseHistory(workouts, exerciseId);
+  const rec = { maxLoad: null, byReps: {}, bestE1rm: null, maxReps: null, maxDuration: null };
+  for (const p of hist) {
+    for (const s of p.sets) {
+      if (s.load > 0 && s.reps > 0) {
+        if (!rec.maxLoad || s.load > rec.maxLoad.load) rec.maxLoad = { load: s.load, reps: s.reps, date: p.date };
+        const cur = rec.byReps[s.reps];
+        if (!cur || s.load > cur.load) rec.byReps[s.reps] = { load: s.load, date: p.date };
+        const est = e1rm(s.load, s.reps);
+        if (est && (!rec.bestE1rm || est > rec.bestE1rm.value)) {
+          rec.bestE1rm = { value: est, date: p.date, load: s.load, reps: s.reps };
+        }
+      }
+      if (!(s.load > 0) && s.reps > 0 && (!rec.maxReps || s.reps > rec.maxReps.reps)) rec.maxReps = { reps: s.reps, date: p.date };
+      if (s.durationSec > 0 && (!rec.maxDuration || s.durationSec > rec.maxDuration.sec)) rec.maxDuration = { sec: s.durationSec, date: p.date };
+    }
+  }
+  return rec;
+}
+
+// Riepilogo per settimana (lunedì). Le sedute saltate sono contate a parte, mai come svolte.
+export function weeklySummary(workouts) {
+  const map = new Map();
+  for (const w of workouts) {
+    if (!['completata', 'parziale', 'saltata'].includes(w.status)) continue;
+    const key = weekStart(w.date);
+    const row = map.get(key) || { week: key, completed: 0, partial: 0, skipped: 0, sets: 0, volume: 0 };
+    if (w.status === 'completata') row.completed += 1;
+    if (w.status === 'parziale') row.partial += 1;
+    if (w.status === 'saltata') row.skipped += 1;
+    if (isCounted(w)) {
+      const s = workoutSummary(w);
+      row.sets += s.sets;
+      row.volume += s.volume;
+    }
+    map.set(key, row);
+  }
+  return [...map.values()].sort((a, b) => a.week.localeCompare(b.week));
+}
+
+// Con pochi dati non si disegna nessun andamento.
+export function enoughForTrend(points, min = 3) {
+  const dates = new Set(points.map((p) => p.date));
+  return points.length >= min && dates.size >= min;
+}
+
+export const kgFmt = (n) => (Number.isInteger(n) ? String(n) : String(round1(n)).replace('.', ','));

@@ -1,0 +1,466 @@
+// Catalogo esercizi essenziale (nucleo curato, estendibile dall'utente).
+// Gli ID sono stabili: non si cambiano mai, anche se il nome viene corretto.
+// I testi sono indicazioni generali di tecnica, non consigli medici né prescrizioni personali.
+
+export const CATEGORIE = {
+  forza: 'Forza',
+  potenza: 'Potenza',
+  pliometria: 'Pliometria',
+  core: 'Core',
+  prevenzione: 'Prevenzione',
+  mobilita: 'Mobilità',
+  condizionamento: 'Condizionamento',
+};
+
+export const PATTERN = {
+  squat: 'Squat',
+  hinge: 'Hinge (anca)',
+  lunge: 'Affondo',
+  push: 'Spinta',
+  pull: 'Tirata',
+  carry: 'Trasporto',
+  jump: 'Salto',
+  rotation: 'Rotazione',
+  'anti-rotation': 'Anti-rotazione',
+  'anti-extension': 'Anti-estensione',
+  'lateral-core': 'Core laterale',
+  calf: 'Polpaccio',
+  hamstring: 'Ischiocrurali',
+  adductor: 'Adduttori',
+  shoulder: 'Spalla',
+  knee: 'Ginocchio',
+  mobility: 'Mobilità',
+  conditioning: 'Condizionamento',
+};
+
+export const ATTREZZI = {
+  'corpo-libero': 'Corpo libero',
+  bilanciere: 'Bilanciere',
+  rack: 'Rack / supporti',
+  manubri: 'Manubri',
+  kettlebell: 'Kettlebell',
+  'trap-bar': 'Trap bar',
+  panca: 'Panca',
+  box: 'Box / step',
+  banda: 'Elastici',
+  cavo: 'Cavi / macchina',
+  'palla-medica': 'Palla medica',
+  landmine: 'Landmine',
+  sbarra: 'Sbarra trazioni',
+  sled: 'Slittino',
+  ruota: 'Ab wheel',
+  macchina: 'Macchine',
+};
+
+export const LIVELLI = { 1: 'Base', 2: 'Intermedio', 3: 'Avanzato' };
+
+// Tipo di misura: cosa si registra per ogni serie.
+export const MISURE = {
+  kg_reps: 'Carico e ripetizioni',
+  reps: 'Ripetizioni',
+  time: 'Durata',
+  kg_time: 'Carico e durata',
+};
+
+function ex(id, name, categoria, pattern, o) {
+  return {
+    id,
+    name,
+    aliases: [],
+    categoria,
+    pattern,
+    capacita: '',
+    laterality: 'bilaterale',
+    plane: 'sagittale',
+    equipment: ['corpo-libero'],
+    level: 1,
+    measure: 'kg_reps',
+    instructions: '',
+    errors: '',
+    stop: '',
+    regress: [],
+    progress: [],
+    equivalents: [],
+    caution: '',
+    videos: [],
+    ...o,
+  };
+}
+
+const STOP_GEN = 'Se la tecnica si rovina o compare dolore, interrompi la serie.';
+const STOP_LAND = 'Interrompi la serie se calano l\'altezza o la qualità dell\'atterraggio.';
+
+export const CATALOGO = [
+  // ---- Forza arti inferiori
+  ex('back_squat', 'Back squat', 'forza', 'squat', {
+    aliases: ['Squat con bilanciere', 'Squat'], capacita: 'Forza degli arti inferiori', equipment: ['bilanciere', 'rack'], level: 3,
+    instructions: 'Bilanciere sui trapezi, piedi circa alla larghezza delle spalle. Scendi con il busto stabile e le ginocchia in linea con i piedi, poi spingi forte da terra.',
+    errors: 'Ginocchia che cedono verso l\'interno, schiena che si arrotonda in fondo, talloni che si staccano.',
+    stop: STOP_GEN, regress: ['goblet_squat'], progress: ['front_squat'], equivalents: ['front_squat', 'trap_bar_deadlift'],
+  }),
+  ex('front_squat', 'Front squat', 'forza', 'squat', {
+    aliases: ['Squat frontale'], capacita: 'Forza degli arti inferiori', equipment: ['bilanciere', 'rack'], level: 3,
+    instructions: 'Bilanciere appoggiato davanti alle spalle, gomiti alti. Scendi in verticale mantenendo il busto eretto.',
+    errors: 'Gomiti che cadono, busto che si piega in avanti.', stop: STOP_GEN, regress: ['goblet_squat'], equivalents: ['back_squat'],
+    caution: 'Richiede buona mobilità di polsi e spalle: usa un carico leggero finché la posizione è stabile.',
+  }),
+  ex('goblet_squat', 'Goblet squat', 'forza', 'squat', {
+    aliases: ['Squat con kettlebell'], capacita: 'Forza degli arti inferiori', equipment: ['kettlebell', 'manubri'], level: 1,
+    instructions: 'Tieni un peso davanti al petto. Scendi in profondità controllata con il busto alto e risali spingendo sui piedi.',
+    errors: 'Ginocchia verso l\'interno, peso che si stacca dal petto.', stop: STOP_GEN, progress: ['front_squat', 'back_squat'], equivalents: ['front_squat'],
+  }),
+  ex('trap_bar_deadlift', 'Stacco con trap bar', 'forza', 'hinge', {
+    aliases: ['Trap bar deadlift'], capacita: 'Forza di anca e gambe', equipment: ['trap-bar'], level: 2,
+    instructions: 'Dentro la barra, schiena neutra, spingi il pavimento lontano da te fino alla posizione eretta; riporta il peso a terra con controllo.',
+    errors: 'Schiena che si arrotonda, bacino che sale prima delle spalle, strappo iniziale.', stop: STOP_GEN, regress: ['rdl'], equivalents: ['deadlift', 'rdl'],
+  }),
+  ex('deadlift', 'Stacco da terra', 'forza', 'hinge', {
+    aliases: ['Deadlift', 'Stacco'], capacita: 'Forza di anca e gambe', equipment: ['bilanciere'], level: 3,
+    instructions: 'Bilanciere sopra il mesopiede, schiena neutra, tira il peso vicino al corpo fino alla posizione eretta.',
+    errors: 'Schiena arrotondata, bilanciere lontano dalle gambe.', stop: STOP_GEN, regress: ['trap_bar_deadlift', 'rdl'], equivalents: ['trap_bar_deadlift'],
+  }),
+  ex('rdl', 'Stacco rumeno', 'forza', 'hinge', {
+    aliases: ['RDL', 'Romanian deadlift'], capacita: 'Catena posteriore', equipment: ['bilanciere', 'manubri'], level: 2,
+    instructions: 'Ginocchia leggermente flesse, spingi il bacino indietro facendo scendere il peso lungo le gambe, poi risali contraendo i glutei.',
+    errors: 'Schiena che si arrotonda, ginocchia che si piegano troppo (diventa uno squat).', stop: STOP_GEN, progress: ['single_leg_rdl'], equivalents: ['trap_bar_deadlift', 'hip_thrust'],
+  }),
+  ex('hip_thrust', 'Hip thrust', 'forza', 'hinge', {
+    aliases: ['Ponte con carico'], capacita: 'Estensione d\'anca', equipment: ['bilanciere', 'panca'], level: 2,
+    instructions: 'Schiena alta sulla panca, carico sul bacino. Spingi i fianchi in alto fino ad allineare busto e cosce, senza inarcare la zona lombare.',
+    errors: 'Zona lombare iperestesa, piedi troppo vicini o lontani.', stop: STOP_GEN, equivalents: ['rdl'],
+    caution: 'Complemento utile, non sostituisce squat e stacchi.',
+  }),
+  // ---- Unilaterale
+  ex('bulgarian_split_squat', 'Split squat bulgaro', 'forza', 'lunge', {
+    aliases: ['Bulgarian split squat'], capacita: 'Forza su una gamba', laterality: 'unilaterale', equipment: ['manubri', 'panca'], level: 2,
+    instructions: 'Piede posteriore su una panca. Scendi in verticale sulla gamba anteriore e risali spingendo sul piede davanti.',
+    errors: 'Piede anteriore troppo vicino alla panca, ginocchio che cede all\'interno.', stop: STOP_GEN, regress: ['reverse_lunge'], equivalents: ['walking_lunge', 'reverse_lunge'],
+  }),
+  ex('walking_lunge', 'Affondi camminati', 'forza', 'lunge', {
+    aliases: ['Walking lunge'], capacita: 'Forza su una gamba', laterality: 'unilaterale', equipment: ['manubri', 'corpo-libero'], level: 2,
+    instructions: 'Passo lungo in avanti, scendi con il ginocchio posteriore verso terra e spingi per portare avanti l\'altra gamba.',
+    errors: 'Passo troppo corto, busto che cade in avanti.', stop: STOP_GEN, regress: ['reverse_lunge'], equivalents: ['bulgarian_split_squat'],
+  }),
+  ex('reverse_lunge', 'Affondo indietro', 'forza', 'lunge', {
+    aliases: ['Reverse lunge'], capacita: 'Forza su una gamba', laterality: 'unilaterale', equipment: ['manubri', 'corpo-libero'], level: 1,
+    instructions: 'Fai un passo indietro e scendi in verticale, poi torna in piedi spingendo sul piede anteriore.',
+    errors: 'Peso scaricato sulla gamba dietro, ginocchio che cede all\'interno.', stop: STOP_GEN, progress: ['bulgarian_split_squat'], equivalents: ['walking_lunge'],
+  }),
+  ex('lateral_step_up', 'Step-up laterale', 'forza', 'lunge', {
+    capacita: 'Forza nel piano laterale', laterality: 'unilaterale', plane: 'frontale', equipment: ['box', 'manubri'], level: 1,
+    instructions: 'Di fianco al box, appoggia un piede sopra e sali spingendo con quella gamba, poi scendi lentamente.',
+    errors: 'Spinta con la gamba che resta a terra, ginocchio che cede all\'interno.', stop: STOP_GEN, equivalents: ['lateral_lunge'],
+  }),
+  ex('single_leg_rdl', 'Stacco rumeno a una gamba', 'forza', 'hinge', {
+    aliases: ['Single-leg RDL'], capacita: 'Controllo dell\'anca e catena posteriore', laterality: 'unilaterale', equipment: ['manubri', 'kettlebell'], level: 2,
+    instructions: 'In appoggio su una gamba, porta il busto in avanti e l\'altra gamba indietro come un\'asse; risali contraendo i glutei.',
+    errors: 'Bacino che ruota, schiena arrotondata, perdita di equilibrio per fretta.', stop: STOP_GEN, regress: ['rdl'], equivalents: ['rdl'],
+  }),
+  ex('lateral_lunge', 'Affondo laterale', 'forza', 'lunge', {
+    capacita: 'Forza nel piano laterale', laterality: 'unilaterale', plane: 'frontale', equipment: ['manubri', 'corpo-libero'], level: 1,
+    instructions: 'Fai un passo di lato, siedi indietro con il bacino sulla gamba che si piega e tieni dritta l\'altra; spingi per tornare al centro.',
+    errors: 'Piede che si gira verso l\'interno, talloni che si staccano.', stop: STOP_GEN, progress: ['cossack_squat'], equivalents: ['lateral_step_up', 'cossack_squat'],
+  }),
+  ex('cossack_squat', 'Cossack squat', 'forza', 'lunge', {
+    capacita: 'Forza e mobilità nel piano laterale', laterality: 'unilaterale', plane: 'frontale', equipment: ['corpo-libero', 'kettlebell'], level: 2,
+    instructions: 'Gambe larghe, scendi su un lato mantenendo l\'altra gamba tesa, poi risali e cambia lato.',
+    errors: 'Tallone che si stacca, ginocchio che cede.', stop: STOP_GEN, regress: ['lateral_lunge'], equivalents: ['lateral_lunge'],
+  }),
+  ex('standing_calf_raise', 'Calf raise in piedi', 'prevenzione', 'calf', {
+    aliases: ['Sollevamento sulle punte'], capacita: 'Polpaccio e caviglia', equipment: ['manubri', 'macchina', 'corpo-libero'], level: 1,
+    instructions: 'Sali sulle punte con controllo, fermati un istante in alto e scendi lentamente.',
+    errors: 'Rimbalzi, caviglie che cadono verso l\'esterno.', stop: STOP_GEN, progress: ['single_leg_calf_raise'], equivalents: ['single_leg_calf_raise'],
+  }),
+  ex('single_leg_calf_raise', 'Calf raise a una gamba', 'prevenzione', 'calf', {
+    capacita: 'Polpaccio e caviglia', laterality: 'unilaterale', equipment: ['corpo-libero', 'manubri'], level: 1,
+    instructions: 'Su un piede, sali sulle punte con controllo e scendi lentamente; tieniti a un appoggio solo per l\'equilibrio.',
+    errors: 'Rimbalzi, fretta nella discesa.', stop: STOP_GEN, regress: ['standing_calf_raise'], equivalents: ['standing_calf_raise'],
+  }),
+  // ---- Spinta e tirata
+  ex('db_bench_press', 'Panca con manubri', 'forza', 'push', {
+    capacita: 'Spinta orizzontale', equipment: ['manubri', 'panca'], level: 1,
+    instructions: 'Scapole addotte sulla panca, scendi con controllo ai lati del petto e spingi in alto senza far cadere le spalle in avanti.',
+    errors: 'Gomiti troppo larghi, spalle che si sollevano dalla panca.', stop: STOP_GEN, equivalents: ['push_up'],
+  }),
+  ex('push_up', 'Piegamenti sulle braccia', 'forza', 'push', {
+    aliases: ['Push-up', 'Flessioni'], capacita: 'Spinta orizzontale', measure: 'reps', equipment: ['corpo-libero'], level: 1,
+    instructions: 'Corpo in linea retta dalla testa ai talloni; scendi con il petto verso il pavimento e spingi di nuovo in alto.',
+    errors: 'Bacino che cede, gomiti troppo larghi.', stop: STOP_GEN, equivalents: ['db_bench_press'],
+  }),
+  ex('landmine_press', 'Landmine press', 'forza', 'push', {
+    aliases: ['Press landmine in mezzo inginocchio'], capacita: 'Spinta diagonale e stabilità di spalla', laterality: 'unilaterale', equipment: ['landmine', 'bilanciere'], level: 2,
+    instructions: 'In mezzo inginocchio, tieni l\'estremità del bilanciere alla spalla e spingi in avanti e in alto lasciando muovere la scapola.',
+    errors: 'Zona lombare che si inarca, busto che si inclina.', stop: STOP_GEN, equivalents: ['db_shoulder_press'],
+    caution: 'Valuta se è tollerato dalla tua spalla: se non lo è, scegli un\'alternativa.',
+  }),
+  ex('db_shoulder_press', 'Shoulder press con manubri', 'forza', 'push', {
+    capacita: 'Spinta verticale', equipment: ['manubri', 'panca'], level: 1,
+    instructions: 'Seduto con lo schienale, spingi i manubri sopra la testa senza inarcare la schiena.',
+    errors: 'Zona lombare inarcata, spalle verso le orecchie.', stop: STOP_GEN, equivalents: ['landmine_press'],
+  }),
+  ex('pull_up', 'Trazioni alla sbarra', 'forza', 'pull', {
+    aliases: ['Pull-up'], capacita: 'Tirata verticale', equipment: ['sbarra'], level: 2,
+    instructions: 'Parti da sospensione con le scapole attive e tira il petto verso la sbarra; scendi con controllo. Carico 0 = solo corpo libero.',
+    errors: 'Dondolii, discesa incompleta, spalle verso le orecchie.', stop: STOP_GEN, regress: ['lat_pulldown'], equivalents: ['lat_pulldown'],
+  }),
+  ex('lat_pulldown', 'Lat machine', 'forza', 'pull', {
+    aliases: ['Tirate al petto'], capacita: 'Tirata verticale', equipment: ['cavo', 'macchina'], level: 1,
+    instructions: 'Tira la barra verso la parte alta del petto con le spalle basse; torna su con controllo.',
+    errors: 'Busto che si piega all\'indietro, spinta dalle braccia anziché dalla schiena.', stop: STOP_GEN, progress: ['pull_up'], equivalents: ['pull_up'],
+  }),
+  ex('chest_supported_row', 'Rematore con appoggio al petto', 'forza', 'pull', {
+    capacita: 'Tirata orizzontale', equipment: ['manubri', 'panca'], level: 1,
+    instructions: 'Petto sulla panca inclinata, tira i manubri verso i fianchi avvicinando le scapole.',
+    errors: 'Spalle che si alzano, strattoni.', stop: STOP_GEN, equivalents: ['one_arm_db_row'],
+  }),
+  ex('one_arm_db_row', 'Rematore a un braccio', 'forza', 'pull', {
+    aliases: ['Rematore con manubrio'], capacita: 'Tirata orizzontale', laterality: 'unilaterale', equipment: ['manubri', 'panca'], level: 1,
+    instructions: 'Una mano e un ginocchio sulla panca; tira il manubrio verso il fianco con il busto fermo.',
+    errors: 'Busto che ruota, strattoni.', stop: STOP_GEN, equivalents: ['chest_supported_row'],
+  }),
+  ex('face_pull', 'Face pull', 'prevenzione', 'shoulder', {
+    capacita: 'Robustezza della spalla', equipment: ['cavo', 'banda'], level: 1,
+    instructions: 'Tira la corda o l\'elastico verso il viso con i gomiti alti, aprendo le mani ai lati della testa.',
+    errors: 'Carico eccessivo, schiena inarcata.', stop: STOP_GEN, equivalents: ['band_external_rotation', 'prone_ytw'],
+  }),
+  // ---- Pliometria e potenza
+  ex('cmj', 'Salto con contromovimento', 'pliometria', 'jump', {
+    aliases: ['CMJ', 'Countermovement jump'], capacita: 'Potenza verticale', measure: 'reps', level: 1,
+    instructions: 'Scendi velocemente e salta il più in alto possibile; atterra in silenzio con ginocchia in linea con i piedi.',
+    errors: 'Atterraggi rumorosi, ginocchia che cedono all\'interno.', stop: STOP_LAND, progress: ['box_jump'], equivalents: ['squat_jump'],
+    caution: 'Pochi salti di qualità, con recupero completo tra le serie.',
+  }),
+  ex('squat_jump', 'Squat jump', 'pliometria', 'jump', {
+    capacita: 'Potenza verticale', measure: 'reps', level: 1,
+    instructions: 'Parti da fermo in posizione di squat e salta in verticale senza contromovimento.',
+    errors: 'Atterraggio rigido, ginocchia verso l\'interno.', stop: STOP_LAND, equivalents: ['cmj'],
+  }),
+  ex('box_jump', 'Box jump', 'pliometria', 'jump', {
+    capacita: 'Potenza verticale', measure: 'reps', equipment: ['box'], level: 1,
+    instructions: 'Salta sopra il box atterrando con piedi interi e ginocchia morbide, poi scendi a piedi.',
+    errors: 'Box troppo alto, atterraggio sulle punte.', stop: STOP_LAND, equivalents: ['cmj'],
+    caution: 'Un\'altezza maggiore non è automaticamente migliore: scegli quella che atterri con tecnica.',
+  }),
+  ex('broad_jump', 'Salto in lungo da fermo', 'pliometria', 'jump', {
+    aliases: ['Broad jump'], capacita: 'Potenza orizzontale', measure: 'reps', level: 1,
+    instructions: 'Oscilla le braccia, salta in avanti il più lontano possibile e atterra stabile.',
+    errors: 'Atterraggio instabile, ginocchia verso l\'interno.', stop: STOP_LAND, equivalents: ['squat_jump'],
+  }),
+  ex('lateral_bound', 'Balzo laterale con stabilizzazione', 'pliometria', 'jump', {
+    aliases: ['Lateral bound-to-stick'], capacita: 'Potenza e controllo nel piano laterale', laterality: 'unilaterale', plane: 'frontale', measure: 'reps', level: 2,
+    instructions: 'Spingi lateralmente da una gamba, atterra sull\'altra e fermati un secondo in equilibrio.',
+    errors: 'Atterraggio senza fermarsi, ginocchio che cede.', stop: STOP_LAND, regress: ['lateral_lunge'], equivalents: ['single_leg_hop_hold'],
+    caution: 'Introducilo in modo progressivo.',
+  }),
+  ex('single_leg_hop_hold', 'Hop e stabilizzazione a una gamba', 'pliometria', 'jump', {
+    aliases: ['Hop-and-hold'], capacita: 'Controllo dell\'atterraggio', laterality: 'unilaterale', measure: 'reps', level: 2,
+    instructions: 'Salta in avanti su una gamba, atterra e mantieni la posizione per un secondo con ginocchio e busto controllati.',
+    errors: 'Ginocchio verso l\'interno, atterraggio con impatto duro.', stop: STOP_LAND, equivalents: ['lateral_bound'],
+  }),
+  ex('depth_jump', 'Depth jump', 'pliometria', 'jump', {
+    capacita: 'Reattività e potenza', measure: 'reps', equipment: ['box'], level: 3,
+    instructions: 'Scendi dal box, appena atterrato salta subito il più in alto possibile.',
+    errors: 'Box troppo alto, contatto con il suolo troppo lungo.', stop: STOP_LAND,
+    regress: ['box_jump', 'cmj'],
+    caution: 'Esercizio avanzato: da introdurre solo dopo una base di forza e di atterraggio. Un drop più alto non è automaticamente migliore.',
+  }),
+  ex('trap_bar_jump', 'Salto con trap bar', 'potenza', 'jump', {
+    aliases: ['Trap bar jump'], capacita: 'Potenza dell\'anca', equipment: ['trap-bar'], level: 2,
+    instructions: 'Con un carico leggero, salta in verticale con la trap bar tenuta lungo i fianchi; atterra morbido.',
+    errors: 'Carico troppo alto (si perde velocità), atterraggio rigido.', stop: STOP_LAND, equivalents: ['kb_swing', 'squat_jump'],
+  }),
+  ex('kb_swing', 'Kettlebell swing', 'potenza', 'hinge', {
+    capacita: 'Potenza dell\'anca', equipment: ['kettlebell'], level: 1,
+    instructions: 'Spingi il bacino indietro e poi in avanti con uno scatto d\'anca: la kettlebell sale per slancio, non con le braccia.',
+    errors: 'Sollevare con le braccia, schiena arrotondata, squat al posto dell\'hinge.', stop: STOP_GEN, equivalents: ['trap_bar_jump'],
+  }),
+  ex('medball_rotational_throw', 'Lancio rotatorio con palla medica', 'potenza', 'rotation', {
+    aliases: ['Med-ball rotational throw'], capacita: 'Potenza rotazionale', laterality: 'unilaterale', plane: 'trasversale', equipment: ['palla-medica'], level: 1,
+    instructions: 'Ruota da piedi e anche, non solo dalle braccia, e lancia la palla contro un muro; recupera la palla e ripeti.',
+    errors: 'Solo braccia, piedi fermi, palla troppo pesante.', stop: STOP_GEN, equivalents: ['medball_scoop_toss', 'cable_chop'],
+    caution: 'Capacità complementare: non è dimostrato che migliori da sola il lancio del disco.',
+  }),
+  ex('medball_scoop_toss', 'Scoop toss con palla medica', 'potenza', 'rotation', {
+    capacita: 'Potenza rotazionale e dell\'anca', laterality: 'unilaterale', plane: 'trasversale', equipment: ['palla-medica'], level: 1,
+    instructions: 'Dal basso, spingi con le gambe e ruota il busto lanciando la palla in alto e di lato.',
+    errors: 'Solo braccia, schiena inarcata.', stop: STOP_GEN, equivalents: ['medball_rotational_throw'],
+    caution: 'Capacità complementare: non promette un miglior lancio del disco.',
+  }),
+  ex('hang_power_clean', 'Hang power clean', 'potenza', 'hinge', {
+    aliases: ['Girata dalle ginocchia'], capacita: 'Potenza dell\'anca', equipment: ['bilanciere'], level: 3,
+    instructions: 'Dal bilanciere all\'altezza delle ginocchia, estendi con forza anche, ginocchia e caviglie e porta il bilanciere sulle spalle.',
+    errors: 'Tirare con le braccia troppo presto, schiena inarcata.', stop: STOP_GEN, equivalents: ['trap_bar_jump', 'kb_swing'],
+    caution: 'Richiede istruzione tecnica: i derivati olimpici non sono indispensabili.',
+  }),
+  // ---- Core
+  ex('pallof_press', 'Pallof press', 'core', 'anti-rotation', {
+    capacita: 'Anti-rotazione', laterality: 'unilaterale', equipment: ['cavo', 'banda'], level: 1,
+    instructions: 'Di lato rispetto al cavo, spingi le mani davanti al petto e resisti alla rotazione del busto.',
+    errors: 'Busto che ruota, bacino che si sposta.', stop: STOP_GEN, equivalents: ['bird_dog'],
+  }),
+  ex('dead_bug', 'Dead bug', 'core', 'anti-extension', {
+    capacita: 'Anti-estensione', measure: 'reps', level: 1,
+    instructions: 'Supino con la zona lombare a contatto con il pavimento; allunga braccio e gamba opposti senza perdere il contatto.',
+    errors: 'Zona lombare che si stacca, movimenti troppo veloci.', stop: STOP_GEN, progress: ['ab_rollout'], equivalents: ['bird_dog'],
+  }),
+  ex('bird_dog', 'Bird dog', 'core', 'anti-rotation', {
+    capacita: 'Controllo del tronco', measure: 'reps', level: 1,
+    instructions: 'In quadrupedia estendi braccio e gamba opposti tenendo il busto fermo.',
+    errors: 'Bacino che ruota, schiena inarcata.', stop: STOP_GEN, equivalents: ['dead_bug', 'pallof_press'],
+  }),
+  ex('side_plank', 'Plank laterale', 'core', 'lateral-core', {
+    aliases: ['Side plank'], capacita: 'Anti-flessione laterale', laterality: 'unilaterale', plane: 'frontale', measure: 'time', level: 1,
+    instructions: 'Appoggio su un avambraccio, corpo in linea retta; tieni la posizione senza far cedere il bacino.',
+    errors: 'Bacino che cade, spalla che sale.', stop: STOP_GEN, equivalents: ['suitcase_carry'],
+  }),
+  ex('ab_rollout', 'Rollout con ruota', 'core', 'anti-extension', {
+    aliases: ['Ab wheel'], capacita: 'Anti-estensione', measure: 'reps', equipment: ['ruota'], level: 3,
+    instructions: 'In ginocchio, fai scorrere la ruota in avanti restando compatto, poi richiama il busto senza inarcare la zona lombare.',
+    errors: 'Zona lombare che cede, escursione troppo ampia.', stop: STOP_GEN, regress: ['dead_bug'], equivalents: ['dead_bug'],
+  }),
+  ex('suitcase_carry', 'Suitcase carry', 'core', 'carry', {
+    aliases: ['Trasporto con un manubrio'], capacita: 'Anti-flessione laterale', measure: 'kg_time', laterality: 'unilaterale', plane: 'frontale', equipment: ['manubri', 'kettlebell'], level: 1,
+    instructions: 'Cammina eretto con un peso da un solo lato, senza inclinare il busto.',
+    errors: 'Busto inclinato verso il peso, spalla alzata.', stop: STOP_GEN, equivalents: ['side_plank', 'farmer_carry'],
+  }),
+  ex('farmer_carry', 'Farmer carry', 'core', 'carry', {
+    aliases: ['Trasporto con due pesi'], capacita: 'Robustezza del tronco e presa', measure: 'kg_time', equipment: ['manubri', 'kettlebell', 'trap-bar'], level: 1,
+    instructions: 'Cammina eretto tenendo un peso per mano, con spalle basse e passo regolare.',
+    errors: 'Spalle verso le orecchie, passi troppo corti.', stop: STOP_GEN, equivalents: ['suitcase_carry'],
+  }),
+  ex('cable_chop', 'Chop con cavo', 'core', 'rotation', {
+    capacita: 'Rotazione controllata', laterality: 'unilaterale', plane: 'trasversale', equipment: ['cavo', 'banda'], level: 2,
+    instructions: 'Tira il cavo in diagonale dall\'alto verso il basso ruotando il busto e i fianchi insieme.',
+    errors: 'Solo braccia, bacino fermo.', stop: STOP_GEN, equivalents: ['landmine_rotation'],
+  }),
+  ex('landmine_rotation', 'Rotazione con landmine', 'core', 'rotation', {
+    capacita: 'Rotazione controllata', laterality: 'unilaterale', plane: 'trasversale', equipment: ['landmine', 'bilanciere'], level: 2,
+    instructions: 'In piedi, porta l\'estremità del bilanciere da un lato all\'altro ruotando busto e fianchi.',
+    errors: 'Solo braccia, ginocchia bloccate.', stop: STOP_GEN, equivalents: ['cable_chop'],
+  }),
+  ex('hanging_knee_raise', 'Sollevamento ginocchia alla sbarra', 'core', 'anti-extension', {
+    capacita: 'Controllo del tronco', measure: 'reps', equipment: ['sbarra'], level: 2,
+    instructions: 'In sospensione, porta le ginocchia verso il petto senza dondolare e scendi con controllo.',
+    errors: 'Dondolio, slancio dalle gambe.', stop: STOP_GEN, equivalents: ['dead_bug'],
+  }),
+  // ---- Prevenzione
+  ex('nordic_curl', 'Nordic hamstring curl', 'prevenzione', 'hamstring', {
+    aliases: ['Nordic'], capacita: 'Forza eccentrica degli ischiocrurali', measure: 'reps', level: 3,
+    instructions: 'In ginocchio con le caviglie bloccate, scendi in avanti frenando il più a lungo possibile con gli ischiocrurali.',
+    errors: 'Bacino che si piega in avanti, discesa senza controllo.', stop: STOP_GEN, regress: ['leg_curl', 'rdl'], equivalents: ['leg_curl'],
+    caution: 'Da introdurre gradualmente: provoca molto affaticamento muscolare nei primi giorni.',
+  }),
+  ex('leg_curl', 'Leg curl', 'prevenzione', 'hamstring', {
+    capacita: 'Forza degli ischiocrurali', equipment: ['macchina'], level: 1,
+    instructions: 'Piega le ginocchia portando i talloni verso i glutei e torna con controllo.',
+    errors: 'Bacino che si solleva, movimenti troppo veloci.', stop: STOP_GEN, progress: ['nordic_curl'], equivalents: ['nordic_curl', 'rdl'],
+  }),
+  ex('copenhagen_plank', 'Copenhagen plank', 'prevenzione', 'adductor', {
+    capacita: 'Forza degli adduttori', laterality: 'unilaterale', plane: 'frontale', measure: 'time', equipment: ['panca'], level: 2,
+    instructions: 'In plank laterale con la gamba alta appoggiata su una panca; solleva il bacino mantenendo il corpo allineato.',
+    errors: 'Bacino che cade, busto che ruota.', stop: STOP_GEN, regress: ['copenhagen_adduction'], equivalents: ['copenhagen_adduction', 'lateral_lunge'],
+  }),
+  ex('copenhagen_adduction', 'Copenhagen adduction', 'prevenzione', 'adductor', {
+    capacita: 'Forza degli adduttori', laterality: 'unilaterale', plane: 'frontale', measure: 'reps', equipment: ['panca'], level: 2,
+    instructions: 'In plank laterale con la gamba alta su una panca, alza e abbassa la gamba bassa avvicinandola alla panca.',
+    errors: 'Bacino che cade, movimento a scatti.', stop: STOP_GEN, progress: ['copenhagen_plank'], equivalents: ['copenhagen_plank'],
+  }),
+  ex('band_external_rotation', 'Extrarotazione con elastico', 'prevenzione', 'shoulder', {
+    capacita: 'Robustezza della cuffia dei rotatori', laterality: 'unilaterale', measure: 'reps', equipment: ['banda'], level: 1,
+    instructions: 'Gomito al fianco a 90°; ruota l\'avambraccio verso l\'esterno lentamente e torna con controllo.',
+    errors: 'Gomito che si stacca dal fianco, elastico troppo forte.', stop: STOP_GEN, equivalents: ['face_pull', 'prone_ytw'],
+  }),
+  ex('prone_ytw', 'Y-T-W da prono', 'prevenzione', 'shoulder', {
+    aliases: ['Prone Y-T-W'], capacita: 'Controllo scapolare', measure: 'reps', level: 1,
+    instructions: 'A pancia in giù, solleva le braccia disegnando una Y, una T e una W con le scapole attive.',
+    errors: 'Collo teso, schiena inarcata.', stop: STOP_GEN, equivalents: ['face_pull'],
+  }),
+  ex('serratus_wall_slide', 'Serratus wall slide', 'prevenzione', 'shoulder', {
+    capacita: 'Controllo scapolare', measure: 'reps', level: 1,
+    instructions: 'Avambracci contro il muro, fai scivolare le braccia verso l\'alto spingendo il muro lontano da te.',
+    errors: 'Schiena inarcata, spalle verso le orecchie.', stop: STOP_GEN, equivalents: ['pushup_plus'],
+  }),
+  ex('pushup_plus', 'Push-up plus', 'prevenzione', 'shoulder', {
+    capacita: 'Controllo scapolare', measure: 'reps', level: 1,
+    instructions: 'In posizione di piegamento, a braccia tese spingi il pavimento allontanando le scapole.',
+    errors: 'Gomiti che si piegano, schiena che cede.', stop: STOP_GEN, equivalents: ['serratus_wall_slide'],
+  }),
+  ex('step_down_controlled', 'Step-down controllato', 'prevenzione', 'knee', {
+    capacita: 'Controllo del ginocchio in discesa', laterality: 'unilaterale', measure: 'reps', equipment: ['box'], level: 1,
+    instructions: 'Su un box, scendi lentamente con una gamba toccando il suolo con il tallone dell\'altra, poi risali.',
+    errors: 'Ginocchio che cede all\'interno, discesa veloce.', stop: STOP_GEN, equivalents: ['single_leg_hop_hold'],
+  }),
+  // ---- Mobilità
+  ex('hip_9090', '90/90 hip switch', 'mobilita', 'mobility', {
+    capacita: 'Mobilità dell\'anca', measure: 'reps', level: 1,
+    instructions: 'Seduto a terra con le gambe a 90°, ruota le ginocchia da un lato all\'altro mantenendo il busto eretto.',
+    errors: 'Busto che cade, movimento forzato.', stop: 'Fermati se senti dolore o tensione eccessiva.', equivalents: ['deep_squat_hold'],
+  }),
+  ex('deep_squat_hold', 'Squat profondo in tenuta', 'mobilita', 'mobility', {
+    capacita: 'Mobilità di anca e caviglia', measure: 'time', level: 1,
+    instructions: 'Scendi in uno squat profondo e resta in posizione respirando, con i talloni a terra.',
+    errors: 'Talloni che si staccano, schiena arrotondata.', stop: 'Fermati se senti dolore.', equivalents: ['hip_9090'],
+  }),
+  // ---- Condizionamento
+  ex('sled_push', 'Spinta con slittino', 'condizionamento', 'conditioning', {
+    aliases: ['Sled push'], capacita: 'Potenza in accelerazione', measure: 'kg_time', equipment: ['sled'], level: 1,
+    instructions: 'Busto inclinato, braccia tese sul slittino; spingi con passi potenti per la distanza scelta.',
+    errors: 'Busto troppo eretto, passi corti.', stop: STOP_GEN,
+  }),
+];
+
+export const CATALOGO_MAP = new Map(CATALOGO.map((e) => [e.id, e]));
+
+// Il catalogo è una base: l'utente può aggiungere esercizi propri (custom) e modificare
+// link video, note o archiviare quelli del catalogo (override parziali).
+export function mergeExercises(catalogo, docs) {
+  const overrides = new Map();
+  const custom = [];
+  for (const d of docs) {
+    if (d.override) overrides.set(d.id, d);
+    else if (d.custom) custom.push(d);
+  }
+  const base = catalogo.map((e) => {
+    const o = overrides.get(e.id);
+    const merged = o ? { ...e, ...pickOverride(o) } : { ...e };
+    return { ...merged, source: 'catalogo', archived: !!o?.archived };
+  });
+  const mine = custom.map((c) => ({ ...defaultsCustom(), ...c, source: 'personale', archived: !!c.archived }));
+  return [...base, ...mine];
+}
+
+const OVERRIDABLE = ['videos', 'userNote', 'caution'];
+function pickOverride(o) {
+  const out = {};
+  for (const k of OVERRIDABLE) if (k in o) out[k] = o[k];
+  return out;
+}
+
+function defaultsCustom() {
+  return ex('', '', 'forza', 'squat', {});
+}
+
+// URL di ricerca da usare quando non c'è un link curato: sempre valido, ma i risultati
+// li sceglie l'utente (non è una garanzia di aver trovato il video giusto).
+export function videoSearchUrl(exercise) {
+  const q = `${exercise.name} come si esegue`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
+// Accetta solo link https: niente javascript:, data: ecc.
+export function cleanVideoUrl(raw) {
+  try {
+    const u = new URL(String(raw).trim());
+    return u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function searchExercises(list, query) {
+  const q = norm(query);
+  if (!q) return list;
+  return list.filter((e) => [e.name, ...(e.aliases || []), CATEGORIE[e.categoria] || '', PATTERN[e.pattern] || '', e.capacita || ''].some((t) => norm(t).includes(q)));
+}
+
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
