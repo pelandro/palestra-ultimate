@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.2.3
+
+- Ripetizioni senza tetto: la «Prova di forza» accetta da 1 a 50 ripetizioni (prima 10). Il limite di 10 resta solo per la **stima** del massimale (e1RM), che oltre quel numero non è affidabile: le serie con più ripetizioni restano registrate e contano in volume e record, e la pagina lo spiega.
+- Nuovo test «Ripetizioni massime (a corpo libero)», per esempio le trazioni.
+- Esercizi a corpo libero (trazioni, piegamenti…): il record di ripetizioni è sempre visibile e i progressi seguono le ripetizioni della serie migliore; niente schede di carico vuote.
+- Niente zoom al doppio tocco (lo zoom con due dita resta, per l'accessibilità).
+- Il pulsante «indietro» non si tronca più nelle pagine con titolo lungo.
+
 ## 0.2.2
 
 - Moduli rifiniti dopo le prove su iPhone: etichette su una riga (quelle lunghe passano sopra il campo), unità di misura accanto al valore senza segnaposto doppi, frecce dei menu a tendina sempre visibili, contorno sottile del colore d'accento al posto del rettangolo del browser, caselle di spunta di dimensione normale, campi a due colonne allineati.

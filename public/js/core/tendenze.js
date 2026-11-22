@@ -9,7 +9,9 @@ export function metricOf(p, measure) {
   if (p.e1rm) return { v: p.e1rm, label: 'massimale stimato', unit: 'kg' };
   if (p.topLoad) return { v: p.topLoad, label: 'carico massimo', unit: 'kg' };
   if (measure === 'time' || measure === 'kg_time') return p.maxDuration ? { v: p.maxDuration, label: 'durata massima', unit: 's' } : null;
-  return p.totalReps ? { v: p.totalReps, label: 'ripetizioni totali', unit: 'rip' } : null;
+  // senza carico (corpo libero) si segue la serie migliore, non il totale (che dipende da quante serie si fanno)
+  if (p.bwMaxReps) return { v: p.bwMaxReps, label: 'ripetizioni nella serie migliore', unit: 'rip' };
+  return p.maxSetReps ? { v: p.maxSetReps, label: 'ripetizioni nella serie migliore', unit: 'rip' } : null;
 }
 
 export function exerciseTrend(points, measure) {

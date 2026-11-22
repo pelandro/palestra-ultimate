@@ -12,7 +12,8 @@ export const TIPI_TEST = [
   { id: 'sprint_20', label: 'Sprint 20 m', breve: 'Sprint 20 m', unit: 's', better: 'lower', dec: 2 },
   { id: 'cod_505', label: 'Test 505 (cambio di direzione)', breve: '505', unit: 's', better: 'lower', dec: 2, sided: true },
   { id: 'pro_agility', label: 'Pro-agility 5-10-5', breve: 'Pro-agility', unit: 's', better: 'lower', dec: 2 },
-  { id: 'forza', label: 'Prova di forza (massimale misurato)', breve: 'Forza', unit: 'kg', better: 'higher', dec: 1, needsExercise: true },
+  { id: 'forza', label: 'Prova di forza (carico misurato)', breve: 'Forza', unit: 'kg', better: 'higher', dec: 1, needsExercise: true, needsReps: true, hint: 'Il carico più alto sollevato con quel numero di ripetizioni (da 1 a 50).' },
+  { id: 'max_reps', label: 'Ripetizioni massime (a corpo libero)', breve: 'Rip. massime', unit: 'rip', better: 'higher', dec: 0, needsExercise: true, hint: 'Per esempio trazioni o piegamenti: quante ne fai di fila con buona tecnica.' },
 ];
 
 export function allTestTypes(custom = []) {
@@ -44,8 +45,10 @@ export function validateTestResult(r, types) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) err.push('Serve una data.');
   if (!(typeof r.value === 'number' && Number.isFinite(r.value) && r.value > 0)) err.push('Inserisci un risultato maggiore di zero.');
   if (t?.sided && !['dx', 'sx'].includes(r.side)) err.push('Indica il lato (Dx o Sx).');
-  if (t?.needsExercise && !r.exerciseId) err.push('Scegli l\'esercizio della prova di forza.');
-  if (t?.needsExercise && !(Number.isInteger(r.reps) && r.reps >= 1 && r.reps <= 10)) err.push('Indica le ripetizioni (da 1 a 10).');
+  if (t?.needsExercise && !r.exerciseId) err.push('Scegli l\'esercizio della prova.');
+  // Nessun limite basso alle ripetizioni: il tetto di 10 vale solo per la STIMA del massimale (calc.js), non per ciò che si registra.
+  if (t?.needsReps && !(Number.isInteger(r.reps) && r.reps >= 1 && r.reps <= 50)) err.push('Indica le ripetizioni (da 1 a 50).');
+  if (t?.id === 'max_reps' && !Number.isInteger(r.value)) err.push('Indica un numero intero di ripetizioni.');
   return err;
 }
 

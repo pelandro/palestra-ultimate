@@ -21,6 +21,7 @@ async function controlloLayout(page, nome) {
       const b = el.getBoundingClientRect();
       if (b.height < 40 || b.width < 36) out.piccoli.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 22)}" ${Math.round(b.width)}x${Math.round(b.height)}`);
     }
+    for (const el of document.querySelectorAll('.back span')) if (vis(el) && el.scrollWidth > el.clientWidth + 1) out.tagliati.push(`indietro: ${el.textContent}`);
     for (const el of document.querySelectorAll('.btn, .cell .t, .chip, .tab span')) {
       if (vis(el) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && getComputedStyle(el).textOverflow !== 'ellipsis') out.tagliati.push((el.textContent || '').trim().slice(0, 30));
     }
@@ -200,6 +201,38 @@ async function controlloModuli(page, nome) {
   assert.match(await page.locator('.cell', { hasText: 'CMJ' }).first().textContent(), /40,5 cm/);
   await shot('16-test');
 
+  // ripetizioni massime a corpo libero: nessun limite a 10 (trazioni, 12 ripetizioni)
+  await vai('progressi/test');
+  await btn('Registra un risultato').click();
+  await sheet().locator('select').selectOption({ label: 'Ripetizioni massime (a corpo libero)' });
+  await sheet().locator('.field', { hasText: 'Esercizio' }).getByRole('button').click();
+  await page.getByLabel('Cerca esercizio').fill('trazioni');
+  await page.locator('.sheet button.cell', { hasText: 'Trazioni alla sbarra' }).first().click();
+  await page.waitForSelector('.sheet .ttl:text("Nuovo risultato")');
+  await sheet().locator('label.field', { hasText: 'Risultato' }).locator('input').fill('12');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('.cell:has-text("Rip. massime")');
+  assert.match(await page.locator('.cell', { hasText: 'Rip. massime' }).first().textContent(), /12 rip/);
+  // serie a corpo libero con 12 ripetizioni in una seduta: compare tra i record
+  await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js');
+    const { createRepo } = await import('/js/data/repo.js');
+    const W = await import('/js/core/workout.js');
+    const r = createRepo(await openBackend());
+    const now = new Date().toISOString();
+    let w = W.emptyWorkout({ date: new Date().toISOString().slice(0, 10), name: 'Trazioni' }, now);
+    let e = W.newEntry({ id: 'pull_up', name: 'Trazioni alla sbarra', measure: 'kg_reps' }, null, now);
+    e = W.addSet(e, { load: 0, reps: 12, done: true }, now);
+    await r.saveWorkout(W.finishWorkout({ ...w, entries: [e] }, 'completata', now));
+  });
+  await vai('progressi/esercizio/pull_up');
+  await page.waitForSelector('text=Più ripetizioni');
+  assert.ok(await page.locator('.card:has-text("Più ripetizioni") .mid:text-is("12")').count(), 'record di 12 ripetizioni visibile');
+  assert.ok(await page.locator('text=Ripetizioni a corpo libero').count(), 'grafico delle ripetizioni a corpo libero');
+  assert.equal(await page.locator('text=Carico più alto per seduta').count(), 0, 'nessuna scheda di carico per un esercizio solo a corpo libero');
+  await shot('18b-trazioni');
+  assert.ok(await page.evaluate(() => getComputedStyle(document.body).touchAction === 'manipulation'), 'doppio tocco senza zoom');
+
   console.log('9. Progressi e storico');
   await vai('progressi');
   await page.waitForSelector('text=Costanza');
@@ -305,7 +338,7 @@ async function controlloModuli(page, nome) {
   assert.equal(dati.formato, 2);
   assert.equal(dati.data.workouts.filter((w) => w.status !== 'annullata').length >= 1, true);
   assert.equal(dati.data.events.length, 2);
-  assert.equal(dati.data.tests.length, 1);
+  assert.equal(dati.data.tests.length, 2);
   await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await page.waitForTimeout(1000);
   await vai('oggi'); await page.reload(); await page.waitForSelector('text=Benvenuto');

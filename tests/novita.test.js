@@ -270,3 +270,34 @@ test('pianificazione: una seduta svolta non viene «presa» da una saltata nello
   assert.equal(mer.find((o) => !o.movedFrom).status, 'saltata');
   assert.equal(mer.find((o) => o.movedFrom).status, 'completata');
 });
+
+// Ripetizioni: nessun limite alla registrazione (il tetto di 10 vale solo per la stima del massimale)
+import { validateTestResult as valTest, TIPI_TEST as TIPI } from '../public/js/core/testAtletici.js';
+import { exerciseHistory as storia, personalRecords as record, e1rm as stima } from '../public/js/core/calc.js';
+import { metricOf } from '../public/js/core/tendenze.js';
+
+test('test di forza: fino a 50 ripetizioni; ripetizioni massime a corpo libero', () => {
+  const base = { date: '2026-10-05', exerciseId: 'pull_up' };
+  assert.deepEqual(valTest({ ...base, typeId: 'forza', value: 20, reps: 12 }, TIPI), []);
+  assert.deepEqual(valTest({ ...base, typeId: 'forza', value: 20, reps: 30 }, TIPI), []);
+  assert.ok(valTest({ ...base, typeId: 'forza', value: 20, reps: 51 }, TIPI).some((e) => e.includes('1 a 50')));
+  assert.deepEqual(valTest({ ...base, typeId: 'max_reps', value: 12 }, TIPI), []); // 12 trazioni, nessun carico né ripetizioni da indicare
+  assert.ok(valTest({ ...base, typeId: 'max_reps', value: 12.5 }, TIPI).length > 0);
+  assert.ok(valTest({ date: base.date, typeId: 'max_reps', value: 12 }, TIPI).some((e) => e.includes('esercizio')));
+});
+
+test('trazioni a corpo libero: 12 ripetizioni sono un record, la stima del massimale resta limitata a 10', () => {
+  const set = (load, reps) => ({ id: 's' + reps + load, load, reps, done: true, deletedAt: null });
+  const ws = [
+    { id: 'a', date: '2026-10-01', status: 'completata', startedAt: 'x', entries: [{ exerciseId: 'pull_up', skipped: false, sets: [set(0, 9), set(0, 8)] }] },
+    { id: 'b', date: '2026-10-08', status: 'completata', startedAt: 'x', entries: [{ exerciseId: 'pull_up', skipped: false, sets: [set(null, 12), set(0, 10)] }] },
+  ];
+  const h = storia(ws, 'pull_up');
+  assert.deepEqual(h.map((p) => [p.maxSetReps, p.bwMaxReps, p.topLoad, p.e1rm]), [[9, 9, null, null], [12, 12, null, null]]);
+  assert.deepEqual(record(ws, 'pull_up').maxReps, { reps: 12, date: '2026-10-08' });
+  assert.equal(metricOf(h[1], 'kg_reps').v, 12);
+  assert.equal(metricOf(h[1], 'kg_reps').label, 'ripetizioni nella serie migliore');
+  // con carico oltre 10 ripetizioni: registrate e nel volume, ma senza stima del massimale
+  assert.equal(stima(40, 12), null);
+  assert.equal(stima(40, 10), 53.3);
+});

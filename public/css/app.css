@@ -86,7 +86,9 @@
   color-scheme: light;
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* touch-action: manipulation toglie lo zoom al doppio tocco (che sui pulsanti + e − dava fastidio), ma lascia
+   lo zoom con due dita, importante per l'accessibilità. */
 /* Su iPhone, in alcuni casi, l'area visibile è più alta della pagina: lo sfondo oltre la pagina prende il colore
    della barra in basso, così non resta una fascia nera sotto di essa. */
 html { background: var(--bar-solid); }
@@ -139,7 +141,8 @@ svg { flex: none; }
 .nav.solid, .nav.compact { background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-color: var(--sep); }
 .nav .left { display: flex; align-items: center; min-width: 0; }
 .nav .right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.nav .ctitle { font-weight: 600; font-size: 17px; opacity: 0; transition: opacity 0.18s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; text-align: center; }
+/* il titolo compatto sta al centro senza occupare spazio: così il pulsante «indietro» non si tronca */
+.nav .ctitle { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 6px); height: 44px; line-height: 44px; font-weight: 600; font-size: 17px; opacity: 0; pointer-events: none; transition: opacity 0.18s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; text-align: center; }
 .nav.compact .ctitle, .nav.solid .ctitle { opacity: 1; }
 .back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 0; margin-left: -6px;

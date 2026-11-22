@@ -80,3 +80,9 @@ test('la versione è la stessa in versione.js, package.json e cronologia', async
   const log = fs.readFileSync(path.join(root, '..', 'docs', 'CHANGELOG.md'), 'utf8');
   assert.match(log.split('\n').find((r) => r.startsWith('## ')), new RegExp(`^## ${VERSIONE_APP.replace(/\./g, '\\.')}$`), 'la prima voce della cronologia deve essere la versione corrente');
 });
+
+test('niente zoom al doppio tocco, ma lo zoom con due dita resta possibile (accessibilità)', () => {
+  assert.match(read('css/app.css'), /touch-action:\s*manipulation/);
+  const viewport = read('index.html').match(/<meta name="viewport" content="([^"]+)"/)[1];
+  assert.ok(!/user-scalable\s*=\s*no|maximum-scale/i.test(viewport), 'non si deve bloccare lo zoom con due dita');
+});

@@ -223,7 +223,7 @@ export async function esercizio(ctx, { id, query }) {
   if (rec.maxLoad) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, 'Carico massimo')), h('div', { class: 'mid' }, `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`), h('div', { class: 'foot' }, `Misurato · ${formatDate(rec.maxLoad.date)}`)));
   if (rec.bestE1rm) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('tendenza'), h('span', null, 'Massimale stimato')), h('div', { class: 'mid' }, `≈ ${kgFmt(rec.bestE1rm.value)} kg`), h('div', { class: 'foot' }, `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`)));
   if (measured.length) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-test' }, icon('cronometro'), h('span', null, 'Massimale testato')), h('div', { class: 'mid' }, `${kgFmt(measured[0].value)} kg × ${measured[0].reps}`), h('div', { class: 'foot' }, `Prova di forza · ${formatDate(measured[0].date)}`)));
-  if (rec.maxReps && !kg) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('medaglia'), h('span', null, 'Più ripetizioni')), h('div', { class: 'mid' }, String(rec.maxReps.reps)), h('div', { class: 'foot' }, formatDate(rec.maxReps.date))));
+  if (rec.maxReps) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('medaglia'), h('span', null, 'Più ripetizioni')), h('div', { class: 'mid' }, String(rec.maxReps.reps)), h('div', { class: 'foot' }, formatDate(rec.maxReps.date))));
   if (rec.maxDuration) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('cronometro'), h('span', null, 'Durata più lunga')), h('div', { class: 'mid' }, `${rec.maxDuration.sec} s`), h('div', { class: 'foot' }, formatDate(rec.maxDuration.date))));
   root.append(recBox);
 
@@ -241,12 +241,17 @@ export async function esercizio(ctx, { id, query }) {
     };
     const P = (arr, f) => arr.filter((p) => f(p)).map((p) => ({ date: p.date, label: formatShort(p.date), y: f(p), detail: p.sets.map((s) => setText(s, ex.measure)).slice(0, 4).join(' · ') }));
     const cards = [];
-    if (kg) {
+    // le schede con carico compaiono solo se almeno una serie ha un carico (altrimenti, a corpo libero, restano le ripetizioni)
+    const conCarico = hist.some((p) => p.topLoad);
+    if (kg && conCarico) {
       cards.push(card('Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg'));
-      cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', 'Stima (formula di Epley) dalle serie fino a 10 ripetizioni: non è un massimale testato.', 'var(--c-ultimate)'));
+      cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie con carico fino a 10 ripetizioni: non è un massimale testato.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)'));
       cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg'));
-    } else if (ex.measure === 'time') cards.push(card('Durata massima per seduta', 'cronometro', P(hist, (p) => p.maxDuration), 's'));
-    else cards.push(card('Ripetizioni totali per seduta', 'progressi', P(hist, (p) => p.totalReps), 'rip'));
+    }
+    // serie senza carico (per esempio trazioni a corpo libero): si segue il numero di ripetizioni
+    if (kg && hist.some((p) => p.bwMaxReps)) cards.unshift(card('Ripetizioni a corpo libero (serie migliore)', 'progressi', P(hist, (p) => p.bwMaxReps), 'rip'));
+    if (!kg && ex.measure === 'time') cards.push(card('Durata massima per seduta', 'cronometro', P(hist, (p) => p.maxDuration), 's'));
+    else if (!kg) { cards.push(card('Ripetizioni nella serie migliore', 'progressi', P(hist, (p) => p.maxSetReps), 'rip')); cards.push(card('Ripetizioni totali per seduta', 'schede', P(hist, (p) => p.totalReps), 'rip')); }
     const rp = P(hist, (p) => p.rpeAvg);
     if (rp.length) cards.push(card('Sforzo medio delle serie (RPE)', 'fiamma', rp, '', null, 'var(--c-torneo)'));
     replace(charts, h('div', { class: 'grid-wide' }, cards));
