@@ -48,3 +48,18 @@ export function formatShort(s) {
 export function daysBetween(a, b) {
   return Math.round((parseDate(b) - parseDate(a)) / 86400000);
 }
+
+// Giorno della settimana all'italiana: 1 = lunedì … 7 = domenica.
+export function isoWeekday(s) {
+  return ((parseDate(s).getDay() + 6) % 7) + 1;
+}
+
+export function eachDay(from, to, max = 800) {
+  const out = [];
+  for (let d = from, i = 0; d <= to && i < max; d = addDays(d, 1), i++) out.push(d);
+  return out;
+}
+
+export const GIORNI_BREVI = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+export const GIORNI_NOMI = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+export const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);

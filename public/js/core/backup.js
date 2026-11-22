@@ -1,10 +1,13 @@
 // Formato di esportazione aperto (JSON) e validazione prima dell'importazione.
 // Un file che non supera la validazione non tocca mai i dati esistenti.
 import { STATI } from './workout.js';
+import { TIPI_EVENTO, STATI_EVENTO } from './eventi.js';
 
 export const APP_ID = 'palestra-ultimate';
-export const FORMATO = 1;
-export const STORES = ['exercises', 'programs', 'programVersions', 'workouts', 'profileHistory', 'kv'];
+// Formato 2: aggiunge attività sportive (events) e test atletici (tests). I file del formato 1
+// si convertono da soli (migrateBackup) e restano importabili.
+export const FORMATO = 2;
+export const STORES = ['exercises', 'programs', 'programVersions', 'workouts', 'profileHistory', 'kv', 'events', 'tests'];
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function buildBackup(dump, now, appVersion = '0.1.0') {
@@ -14,6 +17,18 @@ export function buildBackup(dump, now, appVersion = '0.1.0') {
 }
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+// Converte un backup di un formato precedente nel formato attuale, senza perdere nulla.
+export function migrateBackup(obj) {
+  if (!obj || typeof obj !== 'object' || !obj.data || typeof obj.data !== 'object') return obj;
+  let out = { ...obj, data: { ...obj.data } };
+  if (out.formato === 1) {
+    out.data.events = out.data.events || [];
+    out.data.tests = out.data.tests || [];
+    out = { ...out, formato: 2, migratedFrom: 1 };
+  }
+  return out;
+}
 
 export function validateBackup(obj) {
   const errors = [];
@@ -44,6 +59,17 @@ export function validateBackup(obj) {
     if (!STATI.includes(w.status)) errors.push(`Seduta ${w.id}: stato non valido.`);
     if (!Array.isArray(w.entries)) errors.push(`Seduta ${w.id}: mancano gli esercizi.`);
     else for (const e of w.entries) if (!isObj(e) || !Array.isArray(e.sets)) errors.push(`Seduta ${w.id}: esercizio non valido.`);
+  }
+  for (const e of obj.data.events || []) {
+    if (!isObj(e)) continue;
+    if (typeof e.date !== 'string' || !DATA_RE.test(e.date)) errors.push(`Attività ${e.id}: data non valida.`);
+    if (!TIPI_EVENTO[e.type]) errors.push(`Attività ${e.id}: tipo non valido.`);
+    if (!STATI_EVENTO[e.status]) errors.push(`Attività ${e.id}: stato non valido.`);
+  }
+  for (const t of obj.data.tests || []) {
+    if (!isObj(t)) continue;
+    if (typeof t.date !== 'string' || !DATA_RE.test(t.date)) errors.push(`Test ${t.id}: data non valida.`);
+    if (typeof t.value !== 'number' || !Number.isFinite(t.value)) errors.push(`Test ${t.id}: risultato non valido.`);
   }
   for (const v of obj.data.programVersions || []) {
     if (isObj(v) && !Array.isArray(v.sessions)) errors.push(`Versione ${v.id}: mancano le sedute.`);

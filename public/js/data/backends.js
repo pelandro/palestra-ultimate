@@ -23,7 +23,8 @@ export function memoryBackend() {
 }
 
 const DB_NAME = 'palestra-ultimate';
-const DB_VERSION = 1;
+// Versione 2: nuovi archivi «events» e «tests». La creazione è generica (onupgradeneeded).
+const DB_VERSION = 2;
 
 function reqP(r) {
   return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -32,9 +33,9 @@ function txP(tx) {
   return new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('Transazione annullata')); });
 }
 
-export async function idbBackend(idb = globalThis.indexedDB) {
-  const db = await new Promise((res, rej) => {
-    const open = idb.open(DB_NAME, DB_VERSION);
+function openDb(idb, version) {
+  return new Promise((res, rej) => {
+    const open = version ? idb.open(DB_NAME, version) : idb.open(DB_NAME);
     open.onupgradeneeded = () => {
       for (const s of STORES) if (!open.result.objectStoreNames.contains(s)) open.result.createObjectStore(s, { keyPath: 'id' });
     };
@@ -42,6 +43,18 @@ export async function idbBackend(idb = globalThis.indexedDB) {
     open.onerror = () => rej(open.error);
     open.onblocked = () => rej(new Error('Archivio bloccato da un\'altra scheda dell\'app'));
   });
+}
+
+export async function idbBackend(idb = globalThis.indexedDB) {
+  let db;
+  try {
+    db = await openDb(idb, DB_VERSION);
+  } catch (e) {
+    // Archivio già aggiornato da una versione più recente dell'app (per esempio una copia in cache
+    // non ancora aggiornata): lo si apre così com'è invece di ripiegare sulla memoria e «perdere» i dati.
+    if (e?.name !== 'VersionError') throw e;
+    db = await openDb(idb, null);
+  }
   // Se un'altra scheda aggiorna o cancella l'archivio, si richiude e si ricarica per non lavorare su una connessione morta.
   db.onversionchange = () => { db.close(); globalThis.location?.reload?.(); };
   const store = (name, mode = 'readonly') => db.transaction(name, mode).objectStore(name);

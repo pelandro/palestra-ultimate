@@ -1,0 +1,101 @@
+// Test atletici: risultati con data, protocollo e lato. Si confrontano solo risultati dello stesso
+// test, dello stesso lato e (se indicato) dello stesso protocollo; il massimale misurato resta
+// separato dalla stima e1RM.
+import { uid } from './ids.js';
+
+export const TIPI_TEST = [
+  { id: 'cmj', label: 'Salto con contromovimento (CMJ)', breve: 'CMJ', unit: 'cm', better: 'higher', dec: 1, hint: 'Per esempio: mani sui fianchi, 3 prove, si registra la migliore.' },
+  { id: 'squat_jump', label: 'Squat jump', breve: 'Squat jump', unit: 'cm', better: 'higher', dec: 1 },
+  { id: 'broad_jump', label: 'Salto in lungo da fermo', breve: 'Lungo da fermo', unit: 'cm', better: 'higher', dec: 0 },
+  { id: 'sl_broad_jump', label: 'Salto in lungo su una gamba', breve: 'Lungo 1 gamba', unit: 'cm', better: 'higher', dec: 0, sided: true },
+  { id: 'sprint_10', label: 'Sprint 10 m', breve: 'Sprint 10 m', unit: 's', better: 'lower', dec: 2, hint: 'Indica come misuri il tempo (fotocellule, video, cronometro): i risultati con metodi diversi non sono confrontabili.' },
+  { id: 'sprint_20', label: 'Sprint 20 m', breve: 'Sprint 20 m', unit: 's', better: 'lower', dec: 2 },
+  { id: 'cod_505', label: 'Test 505 (cambio di direzione)', breve: '505', unit: 's', better: 'lower', dec: 2, sided: true },
+  { id: 'pro_agility', label: 'Pro-agility 5-10-5', breve: 'Pro-agility', unit: 's', better: 'lower', dec: 2 },
+  { id: 'forza', label: 'Prova di forza (massimale misurato)', breve: 'Forza', unit: 'kg', better: 'higher', dec: 1, needsExercise: true },
+];
+
+export function allTestTypes(custom = []) {
+  return [...TIPI_TEST, ...custom.map((c) => ({ dec: 1, ...c, custom: true }))];
+}
+
+export function newTestResult(fields, now) {
+  return {
+    id: uid('tst'),
+    typeId: '',
+    date: '',
+    value: null,
+    side: null,
+    exerciseId: null,
+    reps: null,
+    protocol: '',
+    note: '',
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...fields,
+  };
+}
+
+export function validateTestResult(r, types) {
+  const err = [];
+  const t = types.find((x) => x.id === r.typeId);
+  if (!t) err.push('Scegli il test.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) err.push('Serve una data.');
+  if (!(typeof r.value === 'number' && Number.isFinite(r.value) && r.value > 0)) err.push('Inserisci un risultato maggiore di zero.');
+  if (t?.sided && !['dx', 'sx'].includes(r.side)) err.push('Indica il lato (Dx o Sx).');
+  if (t?.needsExercise && !r.exerciseId) err.push('Scegli l\'esercizio della prova di forza.');
+  if (t?.needsExercise && !(Number.isInteger(r.reps) && r.reps >= 1 && r.reps <= 10)) err.push('Indica le ripetizioni (da 1 a 10).');
+  return err;
+}
+
+// Chiave di confronto: stesso test, stesso esercizio e ripetizioni (forza), stesso lato.
+export function seriesKey(r) {
+  return [r.typeId, r.exerciseId || '', r.reps || '', r.side || ''].join('|');
+}
+
+export function seriesOf(results, key) {
+  return results.filter((r) => !r.deletedAt && seriesKey(r) === key).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+}
+
+export function groupSeries(results) {
+  const map = new Map();
+  for (const r of results) {
+    if (r.deletedAt) continue;
+    const k = seriesKey(r);
+    map.set(k, [...(map.get(k) || []), r]);
+  }
+  for (const [k, v] of map) map.set(k, v.sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)));
+  return map;
+}
+
+const isBetter = (a, b, better) => (better === 'lower' ? a < b : a > b);
+const normProt = (p) => String(p || '').trim().toLowerCase();
+
+export function bestOf(series, better) {
+  let best = null;
+  for (const r of series) if (!best || isBetter(r.value, best.value, better)) best = r;
+  return best;
+}
+
+// Ultimo risultato rispetto al precedente. Se i protocolli sono diversi lo si segnala.
+export function lastChange(series, better) {
+  if (series.length < 2) return null;
+  const last = series[series.length - 1];
+  const prev = series[series.length - 2];
+  const delta = Math.round((last.value - prev.value) * 100) / 100;
+  return {
+    last,
+    prev,
+    delta,
+    improved: delta === 0 ? null : isBetter(last.value, prev.value, better),
+    protocolDiffers: normProt(last.protocol) !== normProt(prev.protocol),
+  };
+}
+
+export function formatTestValue(v, type) {
+  if (v == null) return '—';
+  const d = type?.dec ?? 1;
+  const s = Number(v).toFixed(d).replace('.', ',');
+  return `${s} ${type?.unit || ''}`.trim();
+}
