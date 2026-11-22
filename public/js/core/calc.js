@@ -4,7 +4,9 @@
 import { weekStart } from './dates.js';
 
 export const STATI_CONTATI = ['completata', 'parziale'];
-export const MAX_REP_E1RM = 10; // oltre le 10 ripetizioni la stima è troppo incerta
+// Il tetto vale SOLO per la stima del massimale (oltre le 10 ripetizioni è troppo incerta): le ripetizioni
+// registrate non hanno limiti.
+export const MAX_REP_E1RM = 10;
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -59,6 +61,9 @@ export function exerciseHistory(workouts, exerciseId) {
         if (est && (!bestE1 || est > bestE1)) bestE1 = est;
       }
       const rpes = sets.map((s) => s.rpe).filter((v) => v > 0);
+      // ripetizioni nella serie migliore, e (a corpo libero: carico 0 o assente) la serie migliore senza carico
+      const maxSetReps = Math.max(0, ...sets.map((s) => s.reps || 0)) || null;
+      const bwMaxReps = Math.max(0, ...sets.filter((s) => !(s.load > 0)).map((s) => s.reps || 0)) || null;
       out.push({
         date: w.date,
         workoutId: w.id,
@@ -66,6 +71,8 @@ export function exerciseHistory(workouts, exerciseId) {
         topLoad: top ? top.load : null,
         topReps: top ? top.reps : null,
         totalReps: sets.reduce((t, s) => t + (s.reps || 0), 0),
+        maxSetReps,
+        bwMaxReps,
         maxDuration: Math.max(0, ...sets.map((s) => s.durationSec || 0)) || null,
         volume: sets.reduce((t, s) => t + setVolume(s), 0),
         e1rm: bestE1,

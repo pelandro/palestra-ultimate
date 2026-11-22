@@ -21,6 +21,7 @@ async function controlloLayout(page, nome) {
       const b = el.getBoundingClientRect();
       if (b.height < 40 || b.width < 36) out.piccoli.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 22)}" ${Math.round(b.width)}x${Math.round(b.height)}`);
     }
+    for (const el of document.querySelectorAll('.back span')) if (vis(el) && el.scrollWidth > el.clientWidth + 1) out.tagliati.push(`indietro: ${el.textContent}`);
     for (const el of document.querySelectorAll('.btn, .cell .t, .chip, .tab span')) {
       if (vis(el) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && getComputedStyle(el).textOverflow !== 'ellipsis') out.tagliati.push((el.textContent || '').trim().slice(0, 30));
     }
@@ -29,6 +30,30 @@ async function controlloLayout(page, nome) {
   if (r.overflow) nota(`${nome}: scorrimento orizzontale`);
   if (r.piccoli.length) nota(`${nome}: controlli piccoli: ${[...new Set(r.piccoli)].slice(0, 6).join(' | ')}`);
   if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
+}
+
+// Controlli sui moduli: etichette su una riga, campi allineati, frecce dei menu, nessun segnaposto doppio,
+// caselle di spunta di dimensione normale, nessun contorno del browser sui campi.
+async function controlloModuli(page, nome) {
+  const r = await page.evaluate(() => {
+    const out = { vanno_a_capo: [], allineamento: [], senzaFreccia: 0, doppioni: 0, caselle: [], contorno: [] };
+    for (const l of document.querySelectorAll('.formcell:not(.col) > label')) if (l.getBoundingClientRect().height > 28) out.vanno_a_capo.push(l.textContent);
+    for (const g of document.querySelectorAll('.grid2, .row')) {
+      const campi = [...g.children].filter((c) => c.classList.contains('field')).map((c) => c.querySelector('input,select,textarea')).filter(Boolean);
+      if (campi.length > 1 && new Set(campi.map((c) => Math.round(c.getBoundingClientRect().top))).size > 1) out.allineamento.push(campi.map((c) => c.getAttribute('aria-label') || c.placeholder || c.tagName).join('/'));
+    }
+    for (const s of document.querySelectorAll('select')) if (getComputedStyle(s).backgroundImage === 'none') out.senzaFreccia += 1;
+    for (const i of document.querySelectorAll('.formcell input')) if (i.type !== 'checkbox' && i.placeholder && [...i.parentElement.querySelectorAll('.unit')].some((u) => u.textContent.trim() === i.placeholder)) out.doppioni += 1;
+    for (const c of document.querySelectorAll('input[type=checkbox]')) { const b = c.getBoundingClientRect(); if (b.width > 26 || b.height > 26) out.caselle.push(`${Math.round(b.width)}x${Math.round(b.height)}`); }
+    for (const i of document.querySelectorAll('input:not([type=checkbox]), textarea, select')) { i.focus(); if (getComputedStyle(i).outlineStyle !== 'none') out.contorno.push(i.getAttribute('aria-label') || i.tagName); i.blur(); }
+    return out;
+  });
+  if (r.vanno_a_capo.length) nota(`${nome}: etichette a capo: ${r.vanno_a_capo.join(' | ')}`);
+  if (r.allineamento.length) nota(`${nome}: campi non allineati: ${r.allineamento.slice(0, 3).join(' | ')}`);
+  if (r.senzaFreccia) nota(`${nome}: ${r.senzaFreccia} menu senza freccia`);
+  if (r.doppioni) nota(`${nome}: segnaposto uguale all'unità`);
+  if (r.caselle.length) nota(`${nome}: caselle di spunta fuori misura ${r.caselle[0]}`);
+  if (r.contorno.length) nota(`${nome}: contorno del browser sui campi: ${[...new Set(r.contorno)].slice(0, 3).join(', ')}`);
 }
 
 (async () => {
@@ -176,6 +201,38 @@ async function controlloLayout(page, nome) {
   assert.match(await page.locator('.cell', { hasText: 'CMJ' }).first().textContent(), /40,5 cm/);
   await shot('16-test');
 
+  // ripetizioni massime a corpo libero: nessun limite a 10 (trazioni, 12 ripetizioni)
+  await vai('progressi/test');
+  await btn('Registra un risultato').click();
+  await sheet().locator('select').selectOption({ label: 'Ripetizioni massime (a corpo libero)' });
+  await sheet().locator('.field', { hasText: 'Esercizio' }).getByRole('button').click();
+  await page.getByLabel('Cerca esercizio').fill('trazioni');
+  await page.locator('.sheet button.cell', { hasText: 'Trazioni alla sbarra' }).first().click();
+  await page.waitForSelector('.sheet .ttl:text("Nuovo risultato")');
+  await sheet().locator('label.field', { hasText: 'Risultato' }).locator('input').fill('12');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('.cell:has-text("Rip. massime")');
+  assert.match(await page.locator('.cell', { hasText: 'Rip. massime' }).first().textContent(), /12 rip/);
+  // serie a corpo libero con 12 ripetizioni in una seduta: compare tra i record
+  await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js');
+    const { createRepo } = await import('/js/data/repo.js');
+    const W = await import('/js/core/workout.js');
+    const r = createRepo(await openBackend());
+    const now = new Date().toISOString();
+    let w = W.emptyWorkout({ date: new Date().toISOString().slice(0, 10), name: 'Trazioni' }, now);
+    let e = W.newEntry({ id: 'pull_up', name: 'Trazioni alla sbarra', measure: 'kg_reps' }, null, now);
+    e = W.addSet(e, { load: 0, reps: 12, done: true }, now);
+    await r.saveWorkout(W.finishWorkout({ ...w, entries: [e] }, 'completata', now));
+  });
+  await vai('progressi/esercizio/pull_up');
+  await page.waitForSelector('text=Più ripetizioni');
+  assert.ok(await page.locator('.card:has-text("Più ripetizioni") .mid:text-is("12")').count(), 'record di 12 ripetizioni visibile');
+  assert.ok(await page.locator('text=Ripetizioni a corpo libero').count(), 'grafico delle ripetizioni a corpo libero');
+  assert.equal(await page.locator('text=Carico più alto per seduta').count(), 0, 'nessuna scheda di carico per un esercizio solo a corpo libero');
+  await shot('18b-trazioni');
+  assert.ok(await page.evaluate(() => getComputedStyle(document.body).touchAction === 'manipulation'), 'doppio tocco senza zoom');
+
   console.log('9. Progressi e storico');
   await vai('progressi');
   await page.waitForSelector('text=Costanza');
@@ -201,7 +258,13 @@ async function controlloLayout(page, nome) {
     return /^[0-9a-f]{12}$|non disponibile/.test(c?.querySelector('.num')?.textContent || '');
   });
   await shot('21-profilo');
-  await vai('profilo/dati'); await shot('22-profilo-dati');
+  await vai('profilo/dati'); await shot('22-profilo-dati'); await controlloModuli(page, '22-profilo-dati');
+  // un valore con unità: niente segnaposto doppio e il salvataggio riporta al Profilo
+  await page.getByLabel(/Età/).fill('19');
+  await page.getByRole('button', { name: 'Salva', exact: true }).first().click();
+  await page.waitForSelector('h1:text("Profilo")');
+  await vai('profilo/dati');
+  assert.equal(await page.getByLabel(/Età/).inputValue(), '19', 'il valore del profilo è stato salvato');
   await vai('profilo/impostazioni'); await shot('23-impostazioni');
 
   console.log('9b. Modifica, cancellazione e recupero');
@@ -275,7 +338,7 @@ async function controlloLayout(page, nome) {
   assert.equal(dati.formato, 2);
   assert.equal(dati.data.workouts.filter((w) => w.status !== 'annullata').length >= 1, true);
   assert.equal(dati.data.events.length, 2);
-  assert.equal(dati.data.tests.length, 1);
+  assert.equal(dati.data.tests.length, 2);
   await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await page.waitForTimeout(1000);
   await vai('oggi'); await page.reload(); await page.waitForSelector('text=Benvenuto');
@@ -300,7 +363,17 @@ async function controlloLayout(page, nome) {
   for (const [w, hgt, nome] of [[375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
     for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
+    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
+  // menu e campi dentro i pannelli (prescrizione di un esercizio)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await vai('schede/nuova');
+  await btn('Aggiungi esercizio').click();
+  await page.getByLabel('Cerca esercizio').fill('goblet');
+  await sheet().locator('button.cell', { hasText: 'Goblet squat' }).first().click();
+  await page.waitForSelector('.sheet .ttl:text("Goblet squat")');
+  await controlloModuli(page, '28-pannello-prescrizione');
+  await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.setViewportSize({ width: 375, height: 667 });
   await vai('progressi/storico'); await page.locator('a.cell[href^="#/seduta/"]').first().click(); await page.waitForSelector('.sessionbar'); await shot('27-seduta-375');
 

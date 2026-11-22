@@ -143,7 +143,7 @@ export async function editor(ctx, params) {
       const rpeSel = h('select', { 'aria-label': 'RPE obiettivo', onChange: (e) => { pe.rpe = e.target.value ? Number(e.target.value) : null; touch(); } }, h('option', { value: '' }, 'Nessuno'), [6, 7, 8, 9, 10].map((v) => h('option', { value: String(v), selected: pe.rpe === v }, String(v))));
       const done = () => { if (!(pe.sets >= 1)) pe.sets = 1; close(); redraw(); };
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
-        h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Durata min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Durata max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
+        h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
         txt('Intento / esecuzione', 'intent', 'Per esempio: concentrica esplosiva'),
         txt('Come scegliere il carico', 'loadCriterion', 'Per esempio: 2–3 ripetizioni in riserva'),
