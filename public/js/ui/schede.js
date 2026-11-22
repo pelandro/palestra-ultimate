@@ -1,77 +1,80 @@
-// Schede: elenco, dettaglio, modifica e importazione.
-import { h, icon, badge, empty, topBar, toast, openSheet, askConfirm } from './kit.js';
+// Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
+import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile } from './kit.js';
 import { replace } from './dom.js';
 import { emptySession, newPrescription, describePlan, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
-import { pickExercise, showExercise, conControlloSeduta } from './comuni.js';
-import { formatDate } from '../core/dates.js';
+import { pickExercise, showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
+import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 
-export function schedeTabs(active) {
-  return h('nav', { class: 'seg', 'aria-label': 'Sezioni' },
-    h('a', { href: '#/schede', 'aria-current': String(active === 'schede') }, 'Schede'),
-    h('a', { href: '#/esercizi', 'aria-current': String(active === 'esercizi') }, 'Esercizi'));
-}
+export const schedeTabs = (active) => segLinks([['#/schede', 'Schede', active === 'schede'], ['#/esercizi', 'Esercizi', active === 'esercizi']]);
+const giorniTesto = (wd) => (wd?.length ? [...wd].sort().map((d) => GIORNI_NOMI[d - 1].slice(0, 3)).join(', ') : '');
 
-export async function list(ctx) {
+export async function list_(ctx) {
   const { repo } = ctx;
-  const all = await repo.listPrograms({ withArchived: true });
+  const all = await repo.listProgramsFull();
   const programs = all.filter((p) => !p.archived);
   const archived = all.filter((p) => p.archived);
-  const current = programs.find((p) => p.isCurrent) || programs[0];
-  const root = h('div', null, topBar('Schede'), schedeTabs('schede'));
-  root.append(h('div', { class: 'row', style: 'margin-bottom:12px' },
-    h('a', { class: 'btn primary grow', href: '#/schede/nuova' }, icon('piu'), 'Nuova'),
-    h('a', { class: 'btn grow', href: '#/schede/importa' }, icon('carica'), 'Importa')));
-  if (!programs.length) root.append(empty('schede', 'Nessuna scheda', 'Crea la tua prima scheda o importala da un file di testo. Puoi anche allenarti con una seduta libera dalla schermata Oggi.'));
-  else {
-    const rows = [];
-    for (const p of programs) {
-      const full = await repo.getProgram(p.id);
-      rows.push(h('a', { class: 'item', href: `#/schede/${p.id}` },
-        h('div', { class: 'grow' }, h('div', { class: 't' }, p.name), h('div', { class: 'muted small' }, `${full.active.sessions.length} sedute · versione ${full.active.number}`)),
-        current?.id === p.id ? h('span', { class: 'badge in_corso' }, 'Attuale') : null, icon('avanti', 'chev')));
-    }
-    root.append(h('div', { class: 'list' }, rows));
+  const root = page({ title: 'Schede', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
+  if (!programs.length) {
+    root.append(empty('schede', 'Nessuna scheda', 'Crea la tua prima scheda o importala da un testo. Puoi anche allenarti con una seduta libera dalla schermata Oggi.',
+      h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda'),
+      h('a', { class: 'btn gray block', href: '#/schede/importa' }, icon('carica'), 'Importa')));
+  } else {
+    const cur = programs.find((p) => p.isCurrent);
+    const row = (p) => {
+      const v = p.versions.find((x) => x.id === p.activeVersionId) || p.versions[p.versions.length - 1];
+      const days = [...new Set(v.sessions.flatMap((s) => s.weekdays || []))];
+      return cell({ icon: 'schede', tint: p.id === cur?.id ? 't-accent' : 't-gym', tileLg: true, title: p.name, bold: true,
+        sub: [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti', `versione ${v.number}`].join(' · '),
+        href: `#/schede/${p.id}`, right: p.id === cur?.id ? h('span', { class: 'tag', style: 'color:var(--accent-text);background:var(--accent-soft)' }, 'Attuale') : null });
+    };
+    if (cur) root.append(section('Scheda attuale', {}, list(row(cur))));
+    const others = programs.filter((p) => p.id !== cur?.id);
+    if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(row))));
+    root.append(h('a', { class: 'btn gray block', style: 'margin-top:16px', href: '#/schede/importa' }, icon('carica'), 'Importa una scheda'));
   }
-  if (archived.length) {
-    root.append(h('div', { class: 'eyebrow' }, 'Archiviate'), h('div', { class: 'list' }, archived.map((p) => h('a', { class: 'item', href: `#/schede/${p.id}` }, h('div', { class: 'grow muted' }, p.name), icon('avanti', 'chev')))));
-  }
+  if (archived.length) root.append(groupH('Archiviate'), list(...archived.map((p) => cell({ title: p.name, sub: 'Archiviata', href: `#/schede/${p.id}` }))));
   return root;
 }
+export { list_ as list };
 
 export async function detail(ctx, { id }) {
   const { repo, go } = ctx;
   const prog = await repo.getProgram(id);
-  if (!prog) return h('div', null, topBar('Scheda non trovata', { back: '#/schede' }));
+  if (!prog) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const v = prog.active;
-  const root = h('div', null, topBar(prog.name, { back: '#/schede', sub: prog.goal || `Versione ${v.number}` }));
-  const current = (await repo.listPrograms()).find((p) => p.isCurrent);
-  const isCurrent = current?.id === prog.id;
-  const row = h('div', { class: 'row wrap', style: 'margin-bottom:12px' });
-  if (!prog.archived) {
-    row.append(isCurrent ? h('span', { class: 'badge in_corso' }, 'Scheda attuale') : h('button', { class: 'btn small', onClick: async () => { await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render(); } }, 'Imposta come attuale'),
-      h('a', { class: 'btn small ghost', href: `#/schede/${prog.id}/modifica` }, icon('matita'), 'Modifica'));
-  } else row.append(badge('annullata'), h('button', { class: 'btn small', onClick: async () => { await repo.archiveProgram(prog.id, false); ctx.render(); } }, 'Ripristina'));
-  root.append(row);
-  if (v.note) root.append(h('div', { class: 'notice' }, v.note));
+  const isCurrent = !!prog.isCurrent;
+  const open = (prog.planPeriods || []).find((p) => !p.end);
+  const root = page({ title: prog.name, sub: prog.goal || `Versione ${v.number}`, back: { href: '#/schede', label: 'Schede' }, actions: prog.archived ? [] : [navButton('Modifica', { href: `#/schede/${prog.id}/modifica` })] });
+
+  if (prog.archived) root.append(h('div', { class: 'notice warn' }, icon('archivio'), h('div', { class: 'grow' }, 'Scheda archiviata. Lo storico delle sedute resta intatto.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.archiveProgram(prog.id, false); ctx.render(); } }, 'Ripristina')));
+  else if (isCurrent) {
+    const anyDays = v.sessions.some((s) => s.weekdays?.length);
+    root.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('spunta'), h('span', null, 'Scheda attuale')),
+      h('p', { class: 'small' }, anyDays ? (open ? `Le sedute sono in programma nel calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.')));
+  } else {
+    root.append(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario. Le sedute previste della scheda precedente restano nella storia fino a ieri.'),
+      h('button', { class: 'btn primary block', style: 'margin-top:12px', onClick: async () => { await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render(); } }, 'Imposta come attuale')));
+  }
+  if (v.note) root.append(h('div', { class: 'notice info', style: 'margin-top:10px' }, icon('info'), h('div', null, v.note)));
+
   for (const s of v.sessions) {
-    root.append(h('div', { class: 'card' },
-      h('div', { class: 'row' }, h('h2', { class: 'grow' }, s.name), !prog.archived ? h('button', { class: 'btn primary small', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia') : null),
-      h('div', { class: 'stack', style: 'margin-top:10px' }, s.exercises.length ? s.exercises.map((pe) => {
+    root.append(section(s.name, { action: !prog.archived ? h('button', { onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, 'Inizia') : null },
+      s.weekdays?.length ? h('p', { class: 'foot', style: 'margin:-4px 4px 8px' }, `Giorni: ${s.weekdays.slice().sort().map((d) => GIORNI_NOMI[d - 1]).join(', ')}`) : null,
+      list(...(s.exercises.length ? s.exercises.map((pe) => {
         const ex = exMap.get(pe.exerciseId);
-        return h('button', { class: 'row', style: 'justify-content:space-between;width:100%;background:none;border:0;padding:4px 0;min-height:44px;text-align:left;cursor:pointer;color:inherit', onClick: () => ex && showExercise(ex) },
-          h('span', { class: 'grow' }, ex?.name || pe.exerciseId), h('span', { class: 'muted small num' }, describePlan(pe, ex?.measure)));
-      }) : h('p', { class: 'muted' }, 'Nessun esercizio.'))));
+        return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });
+      }) : [cell({ title: 'Nessun esercizio' })]))));
   }
   if (prog.versions.length > 1) {
-    root.append(h('div', { class: 'eyebrow' }, 'Versioni precedenti'), h('div', { class: 'list' }, [...prog.versions].reverse().map((ver) => h('div', { class: 'item', style: 'cursor:default' }, h('div', { class: 'grow' }, h('div', { class: 't' }, `Versione ${ver.number}${ver.id === v.id ? ' (attiva)' : ''}`), h('div', { class: 'muted small' }, `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ver.origin}`))))),
-      h('p', { class: 'muted small', style: 'margin-top:6px' }, 'Le sedute già registrate restano legate alla versione con cui sono state svolte.'));
+    root.append(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ver.origin}` }))),
+      groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
   }
-  if (!prog.archived) root.append(h('button', { class: 'btn danger block', style: 'margin-top:20px', onClick: async () => {
-    if (!(await askConfirm({ title: 'Archiviare la scheda?', text: 'Non viene cancellata e lo storico delle sedute resta intatto. Potrai ripristinarla.', ok: 'Archivia' }))) return;
+  if (!prog.archived) root.append(h('div', { class: 'sec' }, list(cell({ title: 'Archivia scheda', cls: 'danger', chevron: false, onClick: async () => {
+    if (!(await askConfirm({ title: 'Archiviare la scheda?', text: 'Non viene cancellata e lo storico resta intatto. Le sedute previste si fermano a ieri. Potrai ripristinarla.', ok: 'Archivia', danger: true }))) return;
     await repo.archiveProgram(prog.id); go('#/schede');
-  } }, 'Archivia scheda'));
+  } }))));
   return root;
 }
 
@@ -80,7 +83,7 @@ export async function editor(ctx, params) {
   const { repo, go } = ctx;
   const id = params.id;
   const existing = id ? await repo.getProgram(id) : null;
-  if (id && !existing) return h('div', null, topBar('Scheda non trovata', { back: '#/schede' }));
+  if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', ''));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const draft = existing
     ? { name: existing.name, goal: existing.goal, sessions: JSON.parse(JSON.stringify(existing.active.sessions)) }
@@ -91,30 +94,34 @@ export async function editor(ctx, params) {
   const sessionsBox = h('div');
   const name = h('input', { type: 'text', value: draft.name, placeholder: 'Per esempio: Blocco di forza', 'aria-label': 'Nome della scheda', onInput: (e) => { draft.name = e.target.value; touch(); } });
   const goal = h('input', { type: 'text', value: draft.goal, placeholder: 'Obiettivo (facoltativo)', 'aria-label': 'Obiettivo', onInput: (e) => { draft.goal = e.target.value; touch(); } });
-
   const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); draw(); };
 
   function draw() {
-    draft.sessions.forEach((s, i) => { s.order = i; });
-    replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card' },
+    draft.sessions.forEach((s, i) => { s.order = i; s.weekdays = s.weekdays || []; });
+    replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card', style: 'margin-top:12px' },
       h('div', { class: 'row' },
-        h('div', { class: 'grow' }, h('input', { type: 'text', value: s.name, 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } })),
-        h('button', { class: 'iconbtn', 'aria-label': 'Sposta seduta su', onClick: () => move(draft.sessions, si, -1) }, icon('su')),
-        h('button', { class: 'iconbtn', 'aria-label': 'Sposta seduta giù', onClick: () => move(draft.sessions, si, 1) }, icon('giu')),
-        h('button', { class: 'iconbtn', 'aria-label': 'Elimina seduta', onClick: async () => {
+        h('input', { type: 'text', class: 'grow', value: s.name, style: 'font-weight:700;background:var(--surface-2)', 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } }),
+        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta su', onClick: () => move(draft.sessions, si, -1) }, icon('su')),
+        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta giù', onClick: () => move(draft.sessions, si, 1) }, icon('giu')),
+        h('button', { class: 'iconbtn sm', 'aria-label': 'Elimina seduta', onClick: async () => {
           if (s.exercises.length && !(await askConfirm({ title: `Eliminare «${s.name}»?`, text: 'Le sedute già registrate non cambiano.', ok: 'Elimina', danger: true }))) return;
           draft.sessions.splice(si, 1); touch(); draw();
         } }, icon('cestino'))),
-      h('div', { class: 'list', style: 'margin-top:10px' }, s.exercises.map((pe, ei) => {
-        const ex = exMap.get(pe.exerciseId);
-        return h('div', { class: 'item', style: 'cursor:default;padding:8px 8px 8px 16px' },
-          h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;cursor:pointer;padding:6px 0', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
-            h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 'muted small num' }, describePlan(pe, ex?.measure))),
-          h('button', { class: 'iconbtn', 'aria-label': 'Sposta su', onClick: () => move(s.exercises, ei, -1) }, icon('su')),
-          h('button', { class: 'iconbtn', 'aria-label': 'Sposta giù', onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
-          h('button', { class: 'iconbtn', 'aria-label': `Togli ${ex?.name}`, onClick: () => { s.exercises.splice(ei, 1); touch(); draw(); } }, icon('chiudi')));
+      h('div', { class: 'flabel', style: 'margin-top:14px' }, 'Giorni della settimana'),
+      h('div', { class: 'daypick', role: 'group', 'aria-label': `Giorni di ${s.name}` }, GIORNI_BREVI.map((g, gi) => {
+        const wd = gi + 1;
+        return h('button', { 'aria-pressed': String(s.weekdays.includes(wd)), 'aria-label': GIORNI_NOMI[gi], onClick: () => { s.weekdays = s.weekdays.includes(wd) ? s.weekdays.filter((x) => x !== wd) : [...s.weekdays, wd].sort(); touch(); draw(); } }, g);
       })),
-      h('button', { class: 'btn block', style: 'margin-top:10px', onClick: async () => {
+      h('div', { class: 'list', style: 'margin:12px -16px 0;border-radius:0;border-top:0.5px solid var(--sep);background:transparent' }, s.exercises.map((pe, ei) => {
+        const ex = exMap.get(pe.exerciseId);
+        return h('div', { class: 'cell', style: 'padding-right:8px' },
+          h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:4px 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
+            h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, describePlan(pe, ex?.measure))),
+          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta su', onClick: () => move(s.exercises, ei, -1) }, icon('su')),
+          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta giù', onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
+          h('button', { class: 'iconbtn sm ghost', style: 'color:var(--danger)', 'aria-label': `Togli ${ex?.name}`, onClick: () => { s.exercises.splice(ei, 1); touch(); draw(); } }, icon('chiudi')));
+      })),
+      h('button', { class: 'btn sm plain', style: 'margin-top:8px;padding-left:0', onClick: async () => {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });
         if (!ex) return;
         exMap.set(ex.id, ex);
@@ -122,39 +129,33 @@ export async function editor(ctx, params) {
         s.exercises.push(pe); touch(); draw();
         editPrescription(pe, ex, draw);
       } }, icon('piu'), 'Aggiungi esercizio'))),
-      h('button', { class: 'btn ghost block', style: 'margin-top:10px', onClick: () => { draft.sessions.push(emptySession(draft.sessions.length, `Seduta ${String.fromCharCode(65 + draft.sessions.length)}`)); touch(); draw(); } }, icon('piu'), 'Aggiungi seduta'));
+    h('button', { class: 'btn gray block', style: 'margin-top:12px', onClick: () => { draft.sessions.push(emptySession(draft.sessions.length, `Seduta ${String.fromCharCode(65 + draft.sessions.length)}`)); touch(); draw(); } }, icon('piu'), 'Aggiungi seduta'));
   }
 
   function editPrescription(pe, ex, redraw) {
     const time = ex?.measure === 'time' || ex?.measure === 'kg_time';
     openSheet((close) => {
-      const num = (label, key, opts = {}) => {
-        const input = h('input', { type: 'text', inputmode: 'numeric', value: pe[key] ?? '', 'aria-label': label, placeholder: opts.ph || '', onInput: (e) => { const v = parseInt(e.target.value, 10); pe[key] = Number.isFinite(v) ? v : null; touch(); } });
-        return h('label', { class: 'field grow' }, h('span', null, label), input);
-      };
-      const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label),
-        h(area ? 'textarea' : 'input', { type: 'text', value: pe[key] || '', placeholder: ph, onInput: (e) => { pe[key] = e.target.value; touch(); } }, area ? pe[key] || '' : null));
+      const num = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe[key] ?? '', onInput: (e) => { const v = parseInt(e.target.value, 10); pe[key] = Number.isFinite(v) ? v : null; touch(); } }));
+      const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: pe[key] || '', placeholder: ph, onInput: (e) => { pe[key] = e.target.value; touch(); } }, area ? pe[key] || '' : null));
       const alts = h('div', { class: 'tags' });
-      const drawAlts = () => replace(alts, ...pe.alternatives.map((a, i) => h('button', { class: 'chip', onClick: () => { pe.alternatives.splice(i, 1); touch(); drawAlts(); }, 'aria-label': `Togli alternativa ${exMap.get(a)?.name}` }, `${exMap.get(a)?.name || a} ✕`)));
+      const drawAlts = () => replace(alts, ...pe.alternatives.map((a, i) => h('button', { class: 'chip', onClick: () => { pe.alternatives.splice(i, 1); touch(); drawAlts(); }, 'aria-label': `Togli alternativa ${exMap.get(a)?.name}` }, exMap.get(a)?.name || a, icon('chiudi'))));
       drawAlts();
       const rpeSel = h('select', { 'aria-label': 'RPE obiettivo', onChange: (e) => { pe.rpe = e.target.value ? Number(e.target.value) : null; touch(); } }, h('option', { value: '' }, 'Nessuno'), [6, 7, 8, 9, 10].map((v) => h('option', { value: String(v), selected: pe.rpe === v }, String(v))));
-      return h('div', null, h('h2', null, ex?.name || 'Esercizio'),
-        h('div', { class: 'row' }, num('Serie', 'sets')),
-        time ? h('div', { class: 'row' }, num('Durata min (s)', 'durationMin'), num('Durata max (s)', 'durationMax'))
-          : h('div', { class: 'row' }, num('Rip. min', 'repsMin'), num('Rip. max', 'repsMax')),
+      const done = () => { if (!(pe.sets >= 1)) pe.sets = 1; close(); redraw(); };
+      return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
+        h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Durata min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Durata max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
         txt('Intento / esecuzione', 'intent', 'Per esempio: concentrica esplosiva'),
-        txt('Come scegliere il carico', 'loadCriterion', 'Per esempio: peso con cui restano 2–3 ripetizioni in riserva'),
+        txt('Come scegliere il carico', 'loadCriterion', 'Per esempio: 2–3 ripetizioni in riserva'),
         txt('Progressione', 'progression', 'Quando e come aumentare o ridurre', true),
         txt('Perché questo esercizio', 'rationale', 'Capacità allenata'),
         txt('Note tecniche', 'note', '', true),
-        h('div', { class: 'eyebrow' }, 'Alternative'), alts,
-        h('button', { class: 'btn ghost small', style: 'margin-top:8px', onClick: async () => {
+        h('div', { class: 'flabel' }, 'Alternative'), alts,
+        h('button', { class: 'btn sm plain', style: 'padding-left:4px;margin-top:4px', onClick: async () => {
           const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: ex?.equivalents || [], exclude: [pe.exerciseId, ...pe.alternatives] });
           if (a) { exMap.set(a.id, a); pe.alternatives.push(a.id); touch(); drawAlts(); }
-        } }, icon('piu'), 'Aggiungi alternativa'),
-        h('button', { class: 'btn primary block', style: 'margin-top:16px', onClick: () => { if (!(pe.sets >= 1)) pe.sets = 1; close(); redraw(); } }, 'Fatto'));
-    });
+        } }, icon('piu'), 'Aggiungi alternativa'));
+    }, { label: ex?.name });
   }
 
   async function save() {
@@ -173,18 +174,17 @@ export async function editor(ctx, params) {
       }
     } catch (e) { console.error(e); toast('Non riesco a salvare: riprova'); }
   }
-
   const back = async () => {
-    if (dirty && !(await askConfirm({ title: 'Uscire senza salvare?', text: 'Le modifiche a questa scheda andranno perse.', ok: 'Esci', cancel: 'Resta', danger: true }))) return;
+    if (dirty && !(await askConfirm({ title: 'Uscire senza salvare?', text: 'Le modifiche a questa scheda andranno perse.', ok: 'Esci senza salvare', cancel: 'Resta', danger: true }))) return;
     location.hash = existing ? `#/schede/${existing.id}` : '#/schede';
   };
-  const root = h('div', null,
-    topBar(existing ? 'Modifica scheda' : 'Nuova scheda', { back }),
+  const root = page({ title: existing ? 'Modifica scheda' : 'Nuova scheda', large: false, back: { onClick: back, label: 'Annulla' }, actions: [navButton('Salva', { onClick: save, strong: true })] },
+    h('div', { style: 'height:8px' }),
     h('label', { class: 'field' }, h('span', null, 'Nome'), name),
     h('label', { class: 'field' }, h('span', null, 'Obiettivo'), goal),
-    existing ? h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, 'Se la versione attuale è già stata usata in una seduta, il salvataggio crea una nuova versione: le sedute passate non cambiano.') : null,
+    existing ? groupF('Se la versione attuale è già stata usata in una seduta, salvando nasce una nuova versione: le sedute passate non cambiano.') : null,
     sessionsBox,
-    h('button', { class: 'btn primary big block', style: 'margin-top:16px', onClick: save }, 'Salva scheda'));
+    h('button', { class: 'btn primary block', style: 'margin-top:20px', onClick: save }, 'Salva scheda'));
   draw();
   return root;
 }
@@ -193,7 +193,7 @@ export async function editor(ctx, params) {
 const ESEMPIO = {
   name: 'Esempio di formato',
   goal: 'Esempio: non è una scheda consigliata',
-  sessions: [{ name: 'Seduta A', exercises: [
+  sessions: [{ name: 'Seduta A', weekdays: [1, 4], exercises: [
     { exerciseId: 'goblet_squat', sets: 3, repsMin: 6, repsMax: 8, rpe: 7, restSec: 120, rationale: 'Forza di base degli arti inferiori' },
     { exerciseId: 'side_plank', sets: 2, durationMin: 20, durationMax: 30, note: 'Per lato' },
   ] }],
@@ -203,30 +203,32 @@ export async function importa(ctx) {
   const { repo, go } = ctx;
   const known = new Set((await repo.listExercises({ withArchived: true })).map((e) => e.id));
   let result = null;
-  const ta = h('textarea', { style: 'min-height:200px;font-family:ui-monospace,Menlo,monospace;font-size:14px', placeholder: 'Incolla qui il testo JSON della scheda', 'aria-label': 'Testo della scheda', spellcheck: 'false' });
+  const ta = h('textarea', { style: 'min-height:200px;font-family:ui-monospace,Menlo,monospace;font-size:15px', placeholder: 'Incolla qui il testo JSON della scheda', 'aria-label': 'Testo della scheda', spellcheck: 'false' });
   const out = h('div', { style: 'margin-top:12px' });
   const check = () => {
     result = null;
-    let raw = ta.value.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
-    if (!raw) { replace(out, h('div', { class: 'notice' }, 'Incolla prima il testo della scheda.')); return; }
+    const raw = ta.value.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+    if (!raw) { replace(out, h('div', { class: 'notice warn' }, icon('info'), h('div', null, 'Incolla prima il testo della scheda.'))); return; }
     let obj;
-    try { obj = JSON.parse(raw); } catch { replace(out, h('div', { class: 'notice danger' }, 'Il testo non è un JSON valido. Controlla di averlo copiato per intero.')); return; }
+    try { obj = JSON.parse(raw); } catch { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, 'Il testo non è un JSON valido. Controlla di averlo copiato per intero.'))); return; }
     const r = validateProgramDraft(obj, known);
-    if (!r.ok) { replace(out, h('div', { class: 'notice danger' }, h('b', null, 'Non posso importarla:'), h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.errors.map((e) => h('li', null, e))))); return; }
+    if (!r.ok) { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, h('b', null, 'Non posso importarla:'), h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.errors.map((e) => h('li', null, e)))))); return; }
+    // giorni della settimana facoltativi nel testo
+    r.program.sessions.forEach((s, i) => { const wd = obj.sessions[i]?.weekdays; s.weekdays = Array.isArray(wd) ? wd.filter((x) => Number.isInteger(x) && x >= 1 && x <= 7) : []; });
     result = r.program;
     const nEx = r.program.sessions.reduce((t, s) => t + s.exercises.length, 0);
-    replace(out, h('div', { class: 'card' }, h('h2', null, r.program.name), h('p', { class: 'muted' }, `${r.program.sessions.length} sedute · ${nEx} esercizi`),
-      h('p', { class: 'muted small', style: 'margin-top:6px' }, 'Verrà aggiunta come nuova scheda, senza modificare quelle esistenti.')),
-      h('button', { class: 'btn primary big block', style: 'margin-top:12px', onClick: async () => {
+    replace(out, h('div', { class: 'card' }, h('h3', null, r.program.name), h('p', { class: 'muted', style: 'margin-top:4px' }, `${r.program.sessions.length} sedute · ${nEx} esercizi`),
+      h('p', { class: 'foot', style: 'margin-top:6px' }, 'Verrà aggiunta come nuova scheda, senza modificare quelle esistenti.')),
+      h('button', { class: 'btn primary block', style: 'margin-top:12px', onClick: async () => {
         const { program } = await repo.createProgram({ ...result, origin: 'importata' });
         toast('Scheda importata'); go(`#/schede/${program.id}`);
       } }, 'Importa come nuova scheda'));
   };
-  return h('div', null, topBar('Importa scheda', { back: '#/schede' }),
+  return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Schede' } },
     h('p', { class: 'muted', style: 'margin-bottom:12px' }, 'Incolla il testo di una scheda nel formato dell\'app. Viene controllato prima di essere importato e non sostituisce mai le schede esistenti.'),
     ta,
     h('div', { class: 'row', style: 'margin-top:10px' },
       h('button', { class: 'btn primary grow', onClick: check }, 'Controlla'),
-      h('button', { class: 'btn ghost grow', onClick: () => { ta.value = JSON.stringify(ESEMPIO, null, 2); check(); } }, 'Mostra esempio')),
+      h('button', { class: 'btn gray grow', onClick: () => { ta.value = JSON.stringify(ESEMPIO, null, 2); check(); } }, 'Mostra esempio')),
     out);
 }

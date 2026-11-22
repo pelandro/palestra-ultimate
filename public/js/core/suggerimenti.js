@@ -13,23 +13,25 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
 
-  // 1. Seduta di palestra a ridosso di una gara
+  // 1. Sedute di palestra a ridosso di una gara: un solo suggerimento per gara
   for (const g of gare) {
     const dg = daysBetween(today, g.date);
     if (dg < 0 || dg > 3) continue;
-    for (const o of future) {
-      if (o.date < addDays(g.date, -2) || o.date > (g.endDate || g.date)) continue;
-      const stesso = o.date >= g.date;
-      out.push({
-        id: `gara:${g.id}:${o.key}`,
-        level: 'attenzione',
-        title: `${eventTitle(g)} ${giorni(dg)}`,
-        text: `Hai in programma «${o.sessionName}» ${stesso ? 'nello stesso periodo della gara' : `il ${formatDate(o.date)}`}. Valuta se mantenerla, alleggerirla o spostarla: dipende da quanto è impegnativa e da come ti senti.`,
-        why: 'Le fonti raccolte suggeriscono di gestire il carico prima delle gare, ma non indicano una regola valida per tutti.',
-        uncertainty: 'alta',
-        actions: [{ label: 'Apri la seduta', kind: 'occ-open', occ: o }, { label: 'Sposta', kind: 'occ-move', occ: o }, { label: 'Segna saltata', kind: 'occ-skip', occ: o }],
-      });
-    }
+    const vicine = future.filter((o) => o.date >= addDays(g.date, -2) && o.date <= (g.endDate || g.date));
+    if (!vicine.length) continue;
+    const elenco = vicine.map((o) => `«${o.sessionName}» il ${formatDate(o.date)}`).join(' e ');
+    const o = vicine[0];
+    out.push({
+      id: `gara:${g.id}:${vicine.map((x) => x.key).join(',')}`,
+      level: 'attenzione',
+      title: `${eventTitle(g)} ${giorni(dg)}`,
+      text: `Hai in programma ${elenco}. Valuta se mantenere, alleggerire o spostare ${vicine.length > 1 ? 'queste sedute' : 'la seduta'}: dipende da quanto sono impegnative e da come ti senti.`,
+      why: 'Le fonti raccolte suggeriscono di gestire il carico prima delle gare, ma non indicano una regola valida per tutti.',
+      uncertainty: 'alta',
+      actions: vicine.length > 1
+        ? [{ label: 'Vedi nel calendario', kind: 'nav', href: `#/calendario/settimana/${o.date}` }, { label: `Sposta ${formatDate(o.date)}`, kind: 'occ-move', occ: o }]
+        : [{ label: 'Apri la seduta', kind: 'occ-open', occ: o }, { label: 'Sposta', kind: 'occ-move', occ: o }, { label: 'Segna saltata', kind: 'occ-skip', occ: o }],
+    });
   }
 
   // 2. Rientro dopo un torneo impegnativo
@@ -66,7 +68,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       actions: [{ label: 'Apri il calendario', kind: 'nav', href: `#/calendario/giorno/${senzaEsito[0].date}` }],
     });
   }
-  if (saltate.length + senzaEsito.length >= 3) {
+  if (saltate.length >= 1 && saltate.length + senzaEsito.length >= 3) {
     out.push({
       id: `saltate:${today.slice(0, 7)}:${saltate.length + senzaEsito.length}`,
       level: 'info',

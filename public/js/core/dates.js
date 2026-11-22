@@ -34,9 +34,11 @@ const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 've
 export const nomeMese = (i) => MESI[i];
 export const nomeGiorno = (i) => GIORNI[i];
 
-export function formatDate(s, { weekday = false } = {}) {
+// Come iOS: l'anno si mostra solo se diverso da quello in corso (o se richiesto).
+export function formatDate(s, { weekday = false, year = 'auto' } = {}) {
   const d = parseDate(s);
-  const base = `${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}`;
+  const showYear = year === true || (year === 'auto' && d.getFullYear() !== new Date().getFullYear());
+  const base = `${d.getDate()} ${MESI[d.getMonth()]}${showYear ? ` ${d.getFullYear()}` : ''}`;
   return weekday ? `${GIORNI[d.getDay()]} ${base}` : base;
 }
 

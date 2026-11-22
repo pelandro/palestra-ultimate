@@ -1,134 +1,257 @@
-// Progressi: riepilogo, storico delle sedute e andamento per esercizio.
-// Non si disegnano trend con pochi dati: l'app dice chiaramente quando mancano misurazioni.
-import { h, icon, badge, empty, topBar } from './kit.js';
+// Progressi: solo dati registrati. Nessun andamento con meno di 3 misure; la stima e1RM è sempre
+// etichettata e separata dai massimali misurati; il carico è descrittivo, senza soglie.
+import { h, icon, page, section, list, cell, segLinks, segmented, empty, badge, groupF } from './kit.js';
 import { replace } from './dom.js';
-import { weeklySummary, workoutSummary, exerciseHistory, personalRecords, enoughForTrend, kgFmt, isCounted } from '../core/calc.js';
+import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt } from '../core/calc.js';
+import { trendsFor, recentRecords, exerciseTrend } from '../core/tendenze.js';
+import { adherence } from '../core/pianificazione.js';
+import { workoutLoad } from '../core/carico.js';
+import { eventLoad, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
 import { CATEGORIE } from '../core/catalog.js';
-import { formatDate, addDays, dateStr, weekStart, monthKey, nomeMese, parseDate } from '../core/dates.js';
-import { lineChart, weekBars } from './chart.js';
-import { statTile, setText } from './comuni.js';
+import { formatDate, formatShort, addDays, dateStr, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
+import { barChart, lineChart, sparkline } from './chart.js';
+import { setText, CAT_ICON } from './comuni.js';
+import { loadData, planFor } from './azioni.js';
 
-function tabs(active) {
-  return h('nav', { class: 'seg', 'aria-label': 'Sezioni dei progressi' },
-    [['progressi', 'Riepilogo', '#/progressi'], ['storico', 'Storico', '#/progressi/storico'], ['esercizi', 'Esercizi', '#/progressi/esercizi']]
-      .map(([k, label, href]) => h('a', { href, 'aria-current': String(k === active) }, label)));
+export const progressiTabs = (cur) => segLinks([['#/progressi', 'Riepilogo', cur === 'r'], ['#/progressi/esercizi', 'Esercizi', cur === 'e'], ['#/progressi/test', 'Test', cur === 't'], ['#/progressi/storico', 'Storico', cur === 's']]);
+
+const PERIODI = [['S', 'S'], ['M', 'M'], ['6M', '6M'], ['A', 'A']];
+const NOME_PERIODO = { S: 'questa settimana', M: 'ultimi 30 giorni', '6M': 'ultimi 6 mesi', A: 'ultimo anno' };
+
+function monthEnd(mk) {
+  const [y, m] = mk.split('-').map(Number);
+  return addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`, -1);
 }
 
-export async function riepilogo(ctx) {
+export function buckets(period, today) {
+  const out = [];
+  if (period === 'S' || period === 'M') {
+    const start = period === 'S' ? weekStart(today) : addDays(today, -29);
+    const n = period === 'S' ? 7 : 30;
+    for (let i = 0; i < n; i++) {
+      const d = addDays(start, i);
+      out.push({ from: d, to: d, label: period === 'S' ? GIORNI_BREVI[i] : String(parseDate(d).getDate()), sub: capitalize(formatDate(d, { weekday: true })) });
+    }
+  } else if (period === '6M') {
+    const start = weekStart(addDays(today, -7 * 25));
+    for (let i = 0; i < 26; i++) {
+      const d = addDays(start, i * 7);
+      out.push({ from: d, to: addDays(d, 6), label: formatShort(d), sub: `Settimana del ${formatDate(d)}` });
+    }
+  } else {
+    let mk = monthKey(today);
+    const list = [];
+    for (let i = 0; i < 12; i++) {
+      list.unshift(mk);
+      const [y, m] = mk.split('-').map(Number);
+      mk = `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}`;
+    }
+    for (const k of list) {
+      const m = Number(k.slice(5)) - 1;
+      out.push({ from: `${k}-01`, to: monthEnd(k), label: nomeMese(m)[0].toUpperCase(), sub: `${capitalize(nomeMese(m))} ${k.slice(0, 4)}` });
+    }
+  }
+  return out;
+}
+
+export async function riepilogo(ctx, params) {
   const { repo } = ctx;
-  const workouts = await repo.listWorkouts();
-  const root = h('div', null, topBar('Progressi'), tabs('progressi'));
-  const done = workouts.filter(isCounted);
-  if (!workouts.length) {
-    root.append(empty('progressi', 'Ancora nessun dato', 'Dopo le prime sedute qui compariranno frequenza, volume e andamento dei carichi.', h('a', { class: 'btn primary', href: '#/oggi' }, 'Vai a Oggi')));
+  const today = dateStr();
+  const data = await loadData(repo);
+  const exercises = await repo.listExercises({ withArchived: true });
+  const root = page({ title: 'Progressi' }, progressiTabs('r'));
+  const hasAny = data.workouts.some(isCounted) || data.events.some((e) => e.status === 'svolto');
+  if (!hasAny) {
+    root.append(empty('progressi', 'Ancora nessun dato', 'Dopo le prime sedute qui trovi costanza, volume, carico, tendenze e record. Niente numeri inventati: solo quello che registri.', h('a', { class: 'btn primary block', href: '#/oggi' }, 'Vai a Oggi')));
     return root;
   }
-  let range = 8; // settimane
+  let period = ['S', 'M', '6M', 'A'].includes(params?.query?.get('p')) ? params.query.get('p') : 'M';
   const box = h('div');
-  const chips = h('div', { class: 'chips', style: 'margin-bottom:12px' });
+  root.append(segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo'), box);
+
   function draw() {
-    const from = addDays(weekStart(dateStr()), -(range - 1) * 7);
-    const inRange = workouts.filter((w) => w.date >= from);
-    const weeks = weeklySummary(inRange);
-    // riempie le settimane senza sedute, così il grafico mostra anche i vuoti
-    const full = [];
-    for (let i = 0; i < range; i++) {
-      const k = addDays(from, i * 7);
-      full.push(weeks.find((x) => x.week === k) || { week: k, completed: 0, partial: 0, skipped: 0, sets: 0, volume: 0 });
+    const bs = buckets(period, today);
+    const from = bs[0].from;
+    const to = bs[bs.length - 1].to;
+    const plan = planFor(data, from, to, today);
+    const ws = data.workouts.filter((w) => w.date >= from && w.date <= to);
+    const counted = ws.filter(isCounted);
+    const evs = data.events.filter((e) => isActive(e) && e.status === 'svolto' && e.type !== 'riposo' && eventDays(e).some((d) => d >= from && d <= to));
+    const inB = (b, d) => d >= b.from && d <= b.to;
+
+    // 1. Allenamenti: barre impilate (palestra + attività) e contorno del previsto
+    const pts = bs.map((b) => ({
+      label: b.label, sub: b.sub,
+      segments: [
+        { v: counted.filter((w) => inB(b, w.date)).length, color: 'var(--c-gym)' },
+        { v: evs.filter((e) => inB(b, e.date)).length, color: 'var(--c-ultimate)' },
+      ],
+      planned: plan.items.filter((o) => inB(b, o.date) && o.status !== 'spostata').length,
+      detail: (() => { const g = counted.filter((w) => inB(b, w.date)).length; const e = evs.filter((x) => inB(b, x.date)).length; const p = plan.items.filter((o) => inB(b, o.date) && o.status !== 'spostata').length; return `Palestra ${g}${p ? ` (previste ${p})` : ''} · Attività ${e}`; })(),
+    }));
+    const adh = adherence(plan.items, from, to, today);
+    const sumVol = counted.reduce((a, w) => a + workoutSummary(w).volume, 0);
+
+    const cards = [];
+    cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Allenamenti')),
+      barChart(pts, { summary: { k: capitalize(NOME_PERIODO[period]), v: String(counted.length + evs.length), d: `${counted.length} in palestra · ${evs.length} attività` }, describe: `Allenamenti ${NOME_PERIODO[period]}: ${counted.length} sedute di palestra e ${evs.length} attività` }),
+      h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-ultimate' }, h('i'), 'Ultimate e gare'), plan.items.length ? h('span', { class: 'status programmata' }, h('i'), 'Previste') : null)));
+
+    // 2. Costanza: previste e svolte
+    cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('anelli'), h('span', null, 'Costanza')),
+      adh.planned ? h('div', null,
+        h('div', { class: 'big' }, `${adh.pct}`, h('small', null, '%')),
+        h('p', { class: 'muted small', style: 'margin:2px 0 10px' }, `${adh.completed + adh.partial} sedute svolte su ${adh.planned} previste fino a oggi`),
+        h('div', { class: 'meter', role: 'img', 'aria-label': `Costanza ${adh.pct}%` }, h('i', { style: `width:${adh.pct}%` })),
+        h('div', { class: 'legend' }, badge('completata', `${adh.completed} completate`), badge('parziale', `${adh.partial} parziali`), badge('saltata', `${adh.skipped} saltate`), adh.missing ? badge('non_registrata', `${adh.missing} senza esito`) : null),
+        plan.extra.filter(isCounted).length ? h('p', { class: 'foot', style: 'margin-top:8px' }, `Più ${plan.extra.filter(isCounted).length} sedute fuori programma.`) : null)
+        : h('p', { class: 'muted small' }, 'Nessuna seduta prevista nel periodo. Scegli i giorni nella scheda attuale per confrontare previste e svolte.')));
+
+    // 3. Volume
+    if (sumVol > 0) {
+      const vp = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: Math.round(counted.filter((w) => inB(b, w.date)).reduce((a, w) => a + workoutSummary(w).volume, 0)), color: 'var(--c-gym)' }] }));
+      cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('progressi'), h('span', null, 'Volume (kg sollevati)')),
+        barChart(vp, { unit: 'kg', avg: true, summary: { k: 'Totale', v: kgFmt(Math.round(sumVol)), unit: 'kg', d: 'Carico × ripetizioni delle serie svolte' } })));
     }
-    const counted = inRange.filter(isCounted);
-    const tot = counted.reduce((a, w) => { const s = workoutSummary(w); return { sets: a.sets + s.sets, vol: a.vol + s.volume }; }, { sets: 0, vol: 0 });
-    const skipped = inRange.filter((w) => w.status === 'saltata').length;
-    replace(chips, ...[[4, '4 settimane'], [8, '8 settimane'], [26, '6 mesi']].map(([n, l]) => h('button', { class: 'chip', 'aria-pressed': String(range === n), onClick: () => { range = n; draw(); } }, l)));
-    replace(box,
-      h('div', { class: 'stats' }, statTile(String(counted.length), counted.length === 1 ? 'seduta svolta' : 'sedute svolte'), statTile(String(tot.sets), 'serie'), statTile(tot.vol >= 1000 ? `${kgFmt(Math.round(tot.vol / 100) / 10)} t` : `${Math.round(tot.vol)}`, tot.vol >= 1000 ? 'volume' : 'volume (kg)')),
-      h('div', { class: 'eyebrow' }, 'Sedute per settimana'),
-      h('div', { class: 'card' }, weekBars(full) || h('p', { class: 'muted' }, 'Nessuna seduta in questo periodo.'),
-        h('div', { class: 'legend' }, h('span', null, h('span', { class: 'badge completata' }, 'Completate')), h('span', null, h('span', { class: 'badge parziale' }, 'Parziali')), h('span', null, h('span', { class: 'badge saltata' }, 'Saltate')))),
-      skipped ? h('p', { class: 'muted small', style: 'margin-top:8px' }, `${skipped} ${skipped === 1 ? 'seduta saltata' : 'sedute saltate'} nel periodo: non contano come lavoro svolto.`) : null,
-      done.length < 3 ? h('p', { class: 'muted small', style: 'margin-top:8px' }, 'Con poche sedute i numeri sono ancora indicativi.') : null);
+
+    // 4. Carico registrato (RPE × minuti), descrittivo
+    const gymL = (b) => counted.filter((w) => inB(b, w.date)).map(workoutLoad).filter(Boolean).reduce((a, c) => a + c, 0);
+    const sportL = (b) => evs.reduce((a, e) => { const l = eventLoad(e); if (!l) return a; const days = eventDays(e); return a + Math.round((l / days.length) * days.filter((d) => inB(b, d)).length); }, 0);
+    const loadPts = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: gymL(b), color: 'var(--c-gym)' }, { v: sportL(b), color: 'var(--c-torneo)' }] }));
+    const totLoad = loadPts.reduce((a, p) => a + p.segments[0].v + p.segments[1].v, 0);
+    const missing = counted.filter((w) => !workoutLoad(w)).length + evs.filter((e) => !eventLoad(e)).length;
+    cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('fiamma'), h('span', null, 'Carico registrato')),
+      totLoad ? barChart(loadPts, { unit: 'RPE×min', summary: { k: 'Totale', v: kgFmt(totLoad), unit: 'RPE×min' } }) : h('p', { class: 'muted small' }, 'Ancora nessun carico: inserisci sforzo (RPE) e durata quando chiudi una seduta o registri un\'attività.'),
+      totLoad ? h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare')) : null,
+      missing ? h('p', { class: 'foot', style: 'margin-top:8px' }, `${missing} ${missing === 1 ? 'allenamento senza' : 'allenamenti senza'} sforzo o durata: non sono conteggiati (nessuna stima).`) : null));
+
+    // 5. Tendenze e 6. record
+    const trends = trendsFor(data.workouts, exercises, from, to);
+    const recs = recentRecords(data.workouts, from, to);
+    replace(box, h('div', { class: 'grid-wide' }, cards),
+      section('Tendenze', {}, trends.length ? list(...trends.slice(0, 6).map((t) => {
+        const pts2 = exerciseHistory(data.workouts.filter((w) => w.date >= from && w.date <= to), t.exercise.id);
+        const vals = pts2.map((p) => p.e1rm || p.topLoad || p.maxDuration || p.totalReps).filter(Boolean);
+        return cell({ icon: t.kind === 'miglioramento' ? 'tendenza' : t.kind === 'calo' ? 'giu' : 'regola', tint: t.kind === 'miglioramento' ? 't-gym' : t.kind === 'calo' ? 't-danger' : 't-gray', title: t.exercise.name,
+          sub: `${capitalize(t.label)} · ${t.sessions} sedute`, href: `#/progressi/esercizio/${t.exercise.id}`,
+          right: h('span', { class: 'row', style: 'gap:8px' }, sparkline(vals, t.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)'), h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`)) });
+      })) : h('div', { class: 'card muted small' }, 'Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.'),
+      trends.length ? groupF('Confronto tra le prime e le ultime 2 sedute del periodo. Sotto il 2,5% di variazione l\'andamento è considerato stabile.') : null),
+      recs.length ? section('Record del periodo', {}, list(...recs.slice(0, 6).map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/seduta/${r.workoutId}` }))), groupF('Carico più alto mai sollevato, misurato (non stimato).')) : null);
   }
   draw();
-  root.append(chips, box, h('div', { class: 'eyebrow' }, 'Per esercizio'), h('a', { class: 'btn block', href: '#/progressi/esercizi' }, icon('progressi'), 'Andamento di carichi e ripetizioni'));
   return root;
 }
 
-export async function storico(ctx) {
+export async function storico(ctx, params) {
   const { repo } = ctx;
-  const workouts = await repo.listWorkouts();
-  const root = h('div', null, topBar('Progressi'), tabs('storico'));
-  if (!workouts.length) return (root.append(empty('progressi', 'Storico vuoto', 'Le sedute che registri compariranno qui.')), root);
-  let month = '';
-  let list = null;
-  for (const w of workouts) {
-    const m = monthKey(w.date);
-    if (m !== month) {
-      month = m;
-      const d = parseDate(w.date);
-      root.append(h('div', { class: 'eyebrow' }, `${nomeMese(d.getMonth())} ${d.getFullYear()}`));
-      list = h('div', { class: 'list' });
-      root.append(list);
+  const [workouts, events] = await Promise.all([repo.listWorkouts(), repo.listEvents()]);
+  const root = page({ title: 'Progressi' }, progressiTabs('s'));
+  const items = [
+    ...workouts.map((w) => ({ date: w.date, sort: w.date + (w.startedAt || ''), kind: 'gym', w })),
+    ...events.filter((e) => e.date <= dateStr() || e.status !== 'programmato').map((e) => ({ date: e.date, sort: e.date + (e.time || ''), kind: e.type, e })),
+  ].sort((a, b) => b.sort.localeCompare(a.sort));
+  if (!items.length) { root.append(empty('lista', 'Storico vuoto', 'Le sedute e le attività che registri compariranno qui.')); return root; }
+  let filter = params?.query?.get('f') || 'tutto';
+  const chips = h('div', { class: 'chips' });
+  const box = h('div');
+  const FILTRI = [['tutto', 'Tutto'], ['gym', 'Palestra'], ['ultimate', 'Ultimate'], ['gare', 'Partite e tornei'], ['altro', 'Altro']];
+  const pass = (it) => filter === 'tutto' || (filter === 'gym' && it.kind === 'gym') || (filter === 'ultimate' && it.kind === 'ultimate') || (filter === 'gare' && ['partita', 'torneo'].includes(it.kind)) || (filter === 'altro' && ['riposo', 'test', 'altro'].includes(it.kind));
+  function draw() {
+    replace(chips, ...FILTRI.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(filter === k), onClick: () => { filter = k; draw(); } }, l)));
+    const groups = new Map();
+    for (const it of items.filter(pass)) {
+      const m = monthKey(it.date);
+      groups.set(m, [...(groups.get(m) || []), it]);
     }
-    const s = workoutSummary(w);
-    list.append(h('a', { class: 'item', href: `#/seduta/${w.id}` },
-      h('div', { class: 'grow' }, h('div', { class: 't' }, w.name), h('div', { class: 'muted small' }, `${formatDate(w.date)}${isCounted(w) ? ` · ${s.sets} serie${s.volume ? ` · ${Math.round(s.volume)} kg` : ''}` : ''}`)), badge(w.status)));
+    replace(box, ...(groups.size ? [...groups].map(([m, its]) => {
+      const d = parseDate(`${m}-01`);
+      return section(`${capitalize(nomeMese(d.getMonth()))} ${d.getFullYear()}`, {}, list(...its.map((it) => {
+        if (it.w) {
+          const s = workoutSummary(it.w);
+          return cell({ icon: 'schede', tint: 't-gym', title: it.w.name, sub: `${formatDate(it.date)}${isCounted(it.w) ? ` · ${s.sets} serie${s.volume ? ` · ${kgFmt(Math.round(s.volume))} kg` : ''}` : ''}`, href: `#/seduta/${it.w.id}`, right: badge(it.w.status) });
+        }
+        const t = TIPI_EVENTO[it.e.type];
+        const l = eventLoad(it.e);
+        return cell({ icon: t.icona, tint: `t-${it.e.type}`, title: eventTitle(it.e), sub: [formatDate(it.date), l ? `carico ${kgFmt(l)}` : null].filter(Boolean).join(' · '), href: `#/attivita/${it.e.id}`, right: badge(it.e.status === 'programmato' ? 'non_registrata' : it.e.status, it.e.status === 'programmato' ? 'Da registrare' : null) });
+      })));
+    }) : [h('div', { class: 'card muted', style: 'margin-top:12px' }, 'Niente per questo filtro.')]));
   }
+  draw();
+  root.append(chips, box);
   return root;
 }
 
 export async function elencoEsercizi(ctx) {
   const { repo } = ctx;
   const [workouts, exercises] = await Promise.all([repo.listWorkouts(), repo.listExercises({ withArchived: true })]);
-  const root = h('div', null, topBar('Progressi'), tabs('esercizi'));
+  const root = page({ title: 'Progressi' }, progressiTabs('e'));
   const rows = exercises.map((e) => ({ e, hist: exerciseHistory(workouts, e.id) })).filter((r) => r.hist.length);
-  if (!rows.length) return (root.append(empty('progressi', 'Nessun esercizio svolto', 'Dopo la prima seduta potrai vedere qui carichi, ripetizioni e record di ogni esercizio.')), root);
+  if (!rows.length) { root.append(empty('progressi', 'Nessun esercizio svolto', 'Dopo la prima seduta trovi qui carichi, ripetizioni, record e andamento di ogni esercizio.')); return root; }
   let cat = '';
-  const chips = h('div', { class: 'chips', style: 'margin-bottom:12px' });
-  const box = h('div', { class: 'list' });
+  const chips = h('div', { class: 'chips' });
+  const box = h('div');
   const draw = () => {
     replace(chips, h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Tutti'),
       ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k)).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
-    replace(box, ...rows.filter((r) => !cat || r.e.categoria === cat).sort((a, b) => b.hist.length - a.hist.length).map(({ e, hist }) => h('a', { class: 'item', href: `#/progressi/esercizio/${e.id}` },
-      h('div', { class: 'grow' }, h('div', { class: 't' }, e.name), h('div', { class: 'muted small' }, `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'} · ultima ${formatDate(hist[hist.length - 1].date)}`)), icon('avanti', 'chev'))));
+    replace(box, list(...rows.filter((r) => !cat || r.e.categoria === cat).sort((a, b) => b.hist[b.hist.length - 1].date.localeCompare(a.hist[a.hist.length - 1].date)).map(({ e, hist }) => {
+      const last = hist[hist.length - 1];
+      const tr = exerciseTrend(hist.slice(-8), e.measure);
+      const vals = hist.slice(-8).map((p) => p.e1rm || p.topLoad || p.maxDuration || p.totalReps).filter(Boolean);
+      return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'} · ultima ${formatDate(last.date)}`, href: `#/progressi/esercizio/${e.id}`,
+        right: h('span', { class: 'row', style: 'gap:8px' }, vals.length >= 2 ? sparkline(vals, tr?.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)') : null, tr ? h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}%`) : null) });
+    })));
   };
   draw();
   root.append(chips, box);
   return root;
 }
 
-export async function esercizio(ctx, { id }) {
+export async function esercizio(ctx, { id, query }) {
   const { repo } = ctx;
-  const [workouts, ex] = await Promise.all([repo.listWorkouts(), repo.getExercise(id)]);
-  if (!ex) return h('div', null, topBar('Esercizio non trovato', { back: '#/progressi/esercizi' }));
-  const hist = exerciseHistory(workouts, id);
+  const [workouts, ex, tests] = await Promise.all([repo.listWorkouts(), repo.getExercise(id), repo.listTests()]);
+  if (!ex) return page({ title: 'Esercizio', back: { href: '#/progressi/esercizi', label: 'Progressi' } }, empty('info', 'Esercizio non trovato', ''));
+  const allHist = exerciseHistory(workouts, id);
   const rec = personalRecords(workouts, id);
-  const root = h('div', null, topBar(ex.name, { back: '#/progressi/esercizi', sub: `${hist.length} ${hist.length === 1 ? 'seduta registrata' : 'sedute registrate'}` }));
-  if (!hist.length) return (root.append(empty('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio.')), root);
+  const measured = tests.filter((t) => t.typeId === 'forza' && t.exerciseId === id).sort((a, b) => b.date.localeCompare(a.date));
+  const root = page({ title: ex.name, sub: `${allHist.length} ${allHist.length === 1 ? 'seduta registrata' : 'sedute registrate'}`, back: { href: '#/progressi/esercizi', label: 'Progressi' } });
+  if (!allHist.length && !measured.length) { root.append(empty('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio.')); return root; }
   const kg = ex.measure === 'kg_reps' || ex.measure === 'kg_time';
 
-  // record: misurati (veri) e stima del massimale (calcolata, mai presentata come misura)
-  const recBox = h('div', { class: 'stack' });
-  if (rec.maxLoad) recBox.append(h('div', { class: 'card' }, h('div', { class: 'muted small' }, 'Carico massimo sollevato (misurato)'), h('div', { style: 'font-size:26px;font-weight:800' }, `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`), h('div', { class: 'muted small' }, formatDate(rec.maxLoad.date))));
-  if (rec.bestE1rm) recBox.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'muted small grow' }, 'Massimale stimato (e1RM)'), h('span', { class: 'badge tag' }, 'stima')),
-    h('div', { style: 'font-size:26px;font-weight:800' }, `≈ ${kgFmt(rec.bestE1rm.value)} kg`), h('div', { class: 'muted small' }, `Calcolato da ${kgFmt(rec.bestE1rm.load)} kg × ${rec.bestE1rm.reps} il ${formatDate(rec.bestE1rm.date)}. Non è un massimale testato.`)));
-  if (rec.maxReps && !kg) recBox.append(h('div', { class: 'card' }, h('div', { class: 'muted small' }, 'Più ripetizioni in una serie'), h('div', { style: 'font-size:26px;font-weight:800' }, String(rec.maxReps.reps)), h('div', { class: 'muted small' }, formatDate(rec.maxReps.date))));
-  if (rec.maxDuration) recBox.append(h('div', { class: 'card' }, h('div', { class: 'muted small' }, 'Durata più lunga'), h('div', { style: 'font-size:26px;font-weight:800' }, `${rec.maxDuration.sec} s`), h('div', { class: 'muted small' }, formatDate(rec.maxDuration.date))));
+  const recBox = h('div', { class: 'grid2' });
+  if (rec.maxLoad) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, 'Carico massimo')), h('div', { class: 'mid' }, `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`), h('div', { class: 'foot' }, `Misurato · ${formatDate(rec.maxLoad.date)}`)));
+  if (rec.bestE1rm) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('tendenza'), h('span', null, 'Massimale stimato')), h('div', { class: 'mid' }, `≈ ${kgFmt(rec.bestE1rm.value)} kg`), h('div', { class: 'foot' }, `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`)));
+  if (measured.length) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-test' }, icon('cronometro'), h('span', null, 'Massimale testato')), h('div', { class: 'mid' }, `${kgFmt(measured[0].value)} kg × ${measured[0].reps}`), h('div', { class: 'foot' }, `Prova di forza · ${formatDate(measured[0].date)}`)));
+  if (rec.maxReps && !kg) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('medaglia'), h('span', null, 'Più ripetizioni')), h('div', { class: 'mid' }, String(rec.maxReps.reps)), h('div', { class: 'foot' }, formatDate(rec.maxReps.date))));
+  if (rec.maxDuration) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('cronometro'), h('span', null, 'Durata più lunga')), h('div', { class: 'mid' }, `${rec.maxDuration.sec} s`), h('div', { class: 'foot' }, formatDate(rec.maxDuration.date))));
   root.append(recBox);
 
-  const chart = (title, pts, unit) => {
-    const svg = lineChart(pts, { unit, label: title });
-    return h('div', null, h('div', { class: 'eyebrow' }, title), h('div', { class: 'card' }, svg || h('p', { class: 'muted' }, `Servono almeno 3 sedute in giorni diversi per mostrare un andamento (finora ${new Set(pts.map((p) => p.date)).size}).`)));
-  };
-  if (kg) {
-    root.append(chart('Carico più alto per seduta (kg)', hist.filter((p) => p.topLoad).map((p) => ({ date: p.date, y: p.topLoad })), 'kg'),
-      chart('Massimale stimato (e1RM, stima)', hist.filter((p) => p.e1rm).map((p) => ({ date: p.date, y: p.e1rm })), 'kg'),
-      chart('Volume per seduta (kg)', hist.filter((p) => p.volume).map((p) => ({ date: p.date, y: Math.round(p.volume) })), 'kg'));
-  } else if (ex.measure === 'time') root.append(chart('Durata massima per seduta (s)', hist.filter((p) => p.maxDuration).map((p) => ({ date: p.date, y: p.maxDuration })), 's'));
-  else root.append(chart('Ripetizioni totali per seduta', hist.map((p) => ({ date: p.date, y: p.totalReps })), 'rip'));
-  const rp = hist.filter((p) => p.rpeAvg);
-  if (rp.length) root.append(chart('Sforzo medio (RPE)', rp.map((p) => ({ date: p.date, y: p.rpeAvg })), ''));
+  let range = ['3M', '6M', 'A', 'T'].includes(query?.get('p')) ? query.get('p') : 'T';
+  const charts = h('div');
+  root.append(h('div', { style: 'margin-top:16px' }, segmented([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], range, (v) => { range = v; drawCharts(); }, 'Periodo')), charts);
+  function drawCharts() {
+    const from = range === 'T' ? '0000' : addDays(dateStr(), range === '3M' ? -91 : range === '6M' ? -182 : -365);
+    const hist = allHist.filter((p) => p.date >= from);
+    const card = (title, ic, pts, unit, note, color) => {
+      const c = lineChart(pts, { unit, color, summary: pts.length ? { k: 'Ultimo valore', v: kgFmt(pts[pts.length - 1].y), unit, d: formatDate(pts[pts.length - 1].date) } : null });
+      return h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon(ic), h('span', null, title)),
+        c || h('p', { class: 'muted small' }, `Servono almeno 3 sedute in giorni diversi per mostrare un andamento (nel periodo: ${new Set(pts.map((p) => p.date)).size}).`),
+        note ? h('p', { class: 'foot', style: 'margin-top:8px' }, note) : null);
+    };
+    const P = (arr, f) => arr.filter((p) => f(p)).map((p) => ({ date: p.date, label: formatShort(p.date), y: f(p), detail: p.sets.map((s) => setText(s, ex.measure)).slice(0, 4).join(' · ') }));
+    const cards = [];
+    if (kg) {
+      cards.push(card('Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg'));
+      cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', 'Stima (formula di Epley) dalle serie fino a 10 ripetizioni: non è un massimale testato.', 'var(--c-ultimate)'));
+      cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg'));
+    } else if (ex.measure === 'time') cards.push(card('Durata massima per seduta', 'cronometro', P(hist, (p) => p.maxDuration), 's'));
+    else cards.push(card('Ripetizioni totali per seduta', 'progressi', P(hist, (p) => p.totalReps), 'rip'));
+    const rp = P(hist, (p) => p.rpeAvg);
+    if (rp.length) cards.push(card('Sforzo medio delle serie (RPE)', 'fiamma', rp, '', null, 'var(--c-torneo)'));
+    replace(charts, h('div', { class: 'grid-wide' }, cards));
+  }
+  drawCharts();
 
-  root.append(h('div', { class: 'eyebrow' }, 'Sedute'), h('div', { class: 'list' }, [...hist].reverse().map((p) => h('a', { class: 'item', href: `#/seduta/${p.workoutId}` },
-    h('div', { class: 'grow' }, h('div', { class: 't' }, formatDate(p.date)), h('div', { class: 'muted small num' }, p.sets.map((s) => setText(s, ex.measure)).join('  ·  '))), icon('avanti', 'chev')))));
+  if (allHist.length) root.append(section('Sedute', {}, list(...[...allHist].reverse().map((p) => cell({ title: formatDate(p.date), sub: p.sets.map((s) => setText(s, ex.measure)).join(' · '), href: `#/seduta/${p.workoutId}` })))));
   return root;
 }

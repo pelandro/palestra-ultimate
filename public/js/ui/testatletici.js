@@ -1,0 +1,144 @@
+// Test atletici: registrazione, storico e confronto (solo tra risultati omogenei).
+import { h, icon, page, section, list, cell, empty, openSheet, sheetBar, askConfirm, toast, groupH, groupF, navButton } from './kit.js';
+import { replace } from './dom.js';
+import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue } from '../core/testAtletici.js';
+import { formatDate, formatShort, dateStr } from '../core/dates.js';
+import { lineChart, sparkline } from './chart.js';
+import { progressiTabs } from './progressi.js';
+import { pickExercise, undoToast } from './comuni.js';
+
+const sideLabel = (s) => (s === 'dx' ? 'destra' : s === 'sx' ? 'sinistra' : '');
+
+function seriesTitle(r, type, exMap) {
+  const parts = [type?.breve || type?.label || r.typeId];
+  if (r.exerciseId) parts.push(`${exMap.get(r.exerciseId)?.name || r.exerciseId}${r.reps ? ` × ${r.reps}` : ''}`);
+  if (r.side) parts.push(`gamba ${sideLabel(r.side)}`);
+  return parts.join(' · ');
+}
+
+const deltaEl = (ch, type) => {
+  if (!ch) return null;
+  const cls = ch.improved == null ? 'flat' : ch.improved ? 'up' : 'down';
+  const s = `${ch.delta > 0 ? '+' : ''}${formatTestValue(ch.delta, type).replace(/^-?/, ch.delta < 0 ? '−' : '')}`;
+  return h('span', { class: `delta ${cls}`, title: ch.protocolDiffers ? 'Protocollo diverso dal precedente' : null }, ch.protocolDiffers ? '≠ ' : '', s);
+};
+
+// Modulo di registrazione (anche da altre schermate). opts: {typeId, date, onSaved}
+export async function openTestForm(ctx, opts = {}) {
+  const { repo } = ctx;
+  const types = await repo.testTypes();
+  const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
+  const all = await repo.listTests();
+  const d = { typeId: opts.typeId || types[0].id, date: opts.date || dateStr(), value: null, side: null, exerciseId: null, reps: null, protocol: '', note: '', ...(opts.edit || {}) };
+  openSheet((close) => {
+    const body = h('div');
+    const err = h('div');
+    const draw = () => {
+      const t = types.find((x) => x.id === d.typeId);
+      if (!opts.edit && !d.protocol) {
+        const prev = all.find((r) => seriesKey(r) === seriesKey(d));
+        if (prev) d.protocol = prev.protocol || '';
+      }
+      replace(body,
+        h('label', { class: 'field' }, h('span', null, 'Test'), h('select', { 'aria-label': 'Test', onChange: (e) => {
+          if (e.target.value === '__nuovo') { newType(); return; }
+          d.typeId = e.target.value; d.side = null; d.exerciseId = null; d.reps = null; d.protocol = ''; draw();
+        } }, types.map((x) => h('option', { value: x.id, selected: x.id === d.typeId }, x.label)), h('option', { value: '__nuovo' }, 'Nuovo tipo di test…'))),
+        h('div', { class: 'grid2' },
+          h('label', { class: 'field' }, h('span', null, 'Data'), h('input', { type: 'date', value: d.date, max: dateStr(), onInput: (e) => { d.date = e.target.value; } })),
+          h('label', { class: 'field' }, h('span', null, `Risultato (${t.unit})`), h('input', { type: 'text', inputmode: 'decimal', value: d.value ?? '', placeholder: t.unit, autofocus: true, onInput: (e) => { const v = parseFloat(e.target.value.replace(',', '.')); d.value = Number.isFinite(v) ? v : null; } }))),
+        t.sided ? h('div', null, h('div', { class: 'flabel' }, 'Lato'), h('div', { class: 'chips' }, [['dx', 'Destra'], ['sx', 'Sinistra']].map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(d.side === k), onClick: () => { d.side = k; d.protocol = ''; draw(); } }, l)))) : null,
+        t.needsExercise ? h('div', { class: 'grid2' },
+          h('div', { class: 'field' }, h('span', null, 'Esercizio'), h('button', { class: 'btn gray block', style: 'justify-content:flex-start', onClick: async () => { const ex = await pickExercise(repo, { title: 'Esercizio della prova' }); if (ex) { exMap.set(ex.id, ex); d.exerciseId = ex.id; d.protocol = ''; draw(); } } }, d.exerciseId ? exMap.get(d.exerciseId)?.name : 'Scegli…')),
+          h('label', { class: 'field' }, h('span', null, 'Ripetizioni'), h('input', { type: 'text', inputmode: 'numeric', value: d.reps ?? '', placeholder: '1', onInput: (e) => { const v = parseInt(e.target.value, 10); d.reps = Number.isFinite(v) ? v : null; } }))) : null,
+        h('label', { class: 'field' }, h('span', null, 'Protocollo (come l\'hai misurato)'), h('input', { type: 'text', value: d.protocol, placeholder: 'Per esempio: fotocellule, 3 prove, la migliore', onInput: (e) => { d.protocol = e.target.value; } }),
+          h('small', null, t.hint || 'Si confrontano bene solo risultati misurati nello stesso modo.')),
+        h('label', { class: 'field' }, h('span', null, 'Note'), h('input', { type: 'text', value: d.note, placeholder: 'Condizioni, superficie, sensazioni', onInput: (e) => { d.note = e.target.value; } })));
+    };
+    async function newType() {
+      close();
+      openSheet((c2) => {
+        const n = { label: '', unit: '', better: 'higher', sided: false };
+        const e2 = h('p', { class: 'foot', style: 'color:var(--danger);min-height:18px' });
+        return h('div', null, sheetBar('Nuovo tipo di test', { onCancel: () => c2(), doneLabel: 'Crea', onDone: async () => {
+          if (!n.label.trim() || !n.unit.trim()) { e2.textContent = 'Servono nome e unità.'; return; }
+          const ct = await repo.saveCustomTestType(n);
+          c2(); openTestForm(ctx, { ...opts, typeId: ct.id });
+        } }),
+        h('label', { class: 'field' }, h('span', null, 'Nome'), h('input', { type: 'text', placeholder: 'Per esempio: Yo-yo test', onInput: (e) => { n.label = e.target.value; } })),
+        h('label', { class: 'field' }, h('span', null, 'Unità'), h('input', { type: 'text', placeholder: 'cm, s, m, kg, livello…', onInput: (e) => { n.unit = e.target.value; } })),
+        h('div', { class: 'flabel' }, 'Risultato migliore quando è'),
+        (() => { const c = h('div', { class: 'chips' }); const dr = () => c.replaceChildren(...[['higher', 'Più alto'], ['lower', 'Più basso']].map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(n.better === k), onClick: () => { n.better = k; dr(); } }, l))); dr(); return c; })(),
+        h('div', { class: 'checks', style: 'margin-top:8px' }, h('label', null, h('input', { type: 'checkbox', onChange: (e) => { n.sided = e.target.checked; } }), 'Si misura per lato (Dx/Sx)')), e2);
+      }, { label: 'Nuovo tipo di test' });
+    }
+    draw();
+    const save = async () => {
+      try {
+        const rec = await repo.saveTest({ ...d, protocol: d.protocol.trim(), note: d.note.trim() });
+        close();
+        toast(opts.edit ? 'Risultato aggiornato' : 'Risultato salvato');
+        opts.onSaved?.(rec);
+      } catch (e) { replace(err, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, (e.errors || [e.message]).join(' ')))); }
+    };
+    return h('div', null, sheetBar(opts.edit ? 'Modifica risultato' : 'Nuovo risultato', { onCancel: () => close(), onDone: save, doneLabel: 'Salva' }), err, body);
+  }, { label: 'Registra un test' });
+}
+
+export async function elenco(ctx, params) {
+  const { repo } = ctx;
+  const [tests, types, exercises] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true })]);
+  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  const tmap = new Map(types.map((t) => [t.id, t]));
+  const root = page({ title: 'Progressi', actions: [navButton('piu', { label: 'Registra un risultato', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) })] }, progressiTabs('t'));
+  const groups = groupSeries(tests);
+  root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
+  if (groups.size) {
+    root.append(section('I tuoi test', {}, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
+      const t = tmap.get(s[0].typeId);
+      const last = s[s.length - 1];
+      const ch = lastChange(s, t?.better);
+      return cell({ icon: 'cronometro', tint: 't-test', title: seriesTitle(last, t, exMap), sub: `${formatTestValue(last.value, t)} · ${formatDate(last.date)} · ${s.length} ${s.length === 1 ? 'misura' : 'misure'}`,
+        href: `#/progressi/test/${encodeURIComponent(key)}`, right: h('span', { class: 'row', style: 'gap:8px' }, s.length >= 2 ? sparkline(s.map((r) => r.value), 'var(--c-test)') : null, deltaEl(ch, t)) });
+    })), groupF('La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.')));
+  } else {
+    root.append(h('div', { class: 'card', style: 'margin-top:12px' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
+      h('p', { class: 'foot', style: 'margin-top:6px' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
+  }
+  root.append(section('Test disponibili', {}, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) })))));
+  if (params?.query?.get('nuovo')) requestAnimationFrame(() => openTestForm(ctx, { date: params.query.get('data') || undefined, onSaved: () => { history.replaceState(null, '', '#/progressi/test'); ctx.render(); } }));
+  return root;
+}
+
+export async function serie(ctx, { chiave }) {
+  const { repo } = ctx;
+  const [tests, types, exercises] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true })]);
+  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  const s = seriesOf(tests, chiave);
+  if (!s.length) return page({ title: 'Test', back: { href: '#/progressi/test', label: 'Test' } }, empty('cronometro', 'Nessun risultato', 'Questo test non ha più risultati.'));
+  const t = types.find((x) => x.id === s[0].typeId);
+  const best = bestOf(s, t?.better);
+  const last = s[s.length - 1];
+  const ch = lastChange(s, t?.better);
+  const protocols = new Set(s.map((r) => (r.protocol || '').trim().toLowerCase()));
+  const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Test' },
+    actions: [navButton('piu', { label: 'Nuovo risultato', onClick: () => openTestForm(ctx, { typeId: last.typeId, onSaved: () => ctx.render() }) })] });
+  root.append(h('div', { class: 'grid2' },
+    h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Migliore'), h('div', { class: 'mid' }, formatTestValue(best.value, t)), h('div', { class: 'foot' }, formatDate(best.date))),
+    h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Ultimo'), h('div', { class: 'mid' }, formatTestValue(last.value, t)), h('div', { class: 'foot' }, formatDate(last.date), ' ', deltaEl(ch, t)))));
+  if (protocols.size > 1) root.append(h('div', { class: 'notice warn', style: 'margin-top:10px' }, icon('attenzione'), h('div', null, 'In questa serie ci sono risultati misurati con protocolli diversi: i confronti potrebbero non essere affidabili.')));
+  const pts = s.map((r) => ({ date: r.date, label: formatShort(r.date), y: r.value, detail: r.protocol || '' }));
+  const chart = lineChart(pts, { unit: t?.unit || '', color: 'var(--c-test)', summary: { k: 'Ultimo', v: formatTestValue(last.value, t).replace(` ${t?.unit}`, ''), unit: t?.unit, d: formatDate(last.date) } });
+  root.append(section('Andamento', {}, h('div', { class: 'card' }, chart || h('p', { class: 'muted small' }, `Servono almeno 3 misure in giorni diversi per mostrare un andamento (finora ${new Set(s.map((r) => r.date)).size}).`))));
+  root.append(section('Risultati', {}, list(...[...s].reverse().map((r) => cell({ title: formatTestValue(r.value, t), sub: [formatDate(r.date), r.protocol, r.note].filter(Boolean).join(' · '), onClick: async () => {
+    const { chooseAction } = await import('./kit.js');
+    const v = await chooseAction(`${formatTestValue(r.value, t)} · ${formatDate(r.date)}`, [{ label: 'Modifica', value: 'edit', icon: 'matita' }, { label: 'Elimina', value: 'del', icon: 'cestino', danger: true }]);
+    if (v === 'edit') openTestForm(ctx, { edit: r, onSaved: () => ctx.render() });
+    if (v === 'del' && (await askConfirm({ title: 'Eliminare il risultato?', text: 'Potrai annullare subito dopo.', ok: 'Elimina', danger: true }))) {
+      await repo.deleteTest(r.id);
+      ctx.render();
+      undoToast('Risultato eliminato', async () => { await repo.restoreTest(r.id); ctx.render(); });
+    }
+  } })))));
+  return root;
+}

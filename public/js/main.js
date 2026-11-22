@@ -1,29 +1,36 @@
-// Avvio dell'app: archivio, tema, navigazione.
+// Avvio dell'app: archivio, tema, navigazione, aggiornamenti.
 import { openBackend } from './data/backends.js';
 import { createRepo } from './data/repo.js';
 import { h, clear, icon, skeleton, toast } from './ui/kit.js';
 import * as oggi from './ui/oggi.js';
 import * as calendario from './ui/calendario.js';
+import * as attivita from './ui/attivita.js';
 import * as schede from './ui/schede.js';
 import * as esercizi from './ui/esercizi.js';
 import * as progressi from './ui/progressi.js';
+import * as test from './ui/testatletici.js';
 import * as profilo from './ui/profilo.js';
 import * as seduta from './ui/seduta.js';
 import { applyTheme } from './ui/tema.js';
 
 const TABS = [
-  { id: 'oggi', label: 'Oggi', href: '#/oggi' },
-  { id: 'calendario', label: 'Calendario', href: '#/calendario' },
-  { id: 'schede', label: 'Schede', href: '#/schede' },
-  { id: 'progressi', label: 'Progressi', href: '#/progressi' },
-  { id: 'profilo', label: 'Profilo', href: '#/profilo' },
+  { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
+  { id: 'calendario', label: 'Calendario', href: '#/calendario', icon: 'calendario' },
+  { id: 'schede', label: 'Schede', href: '#/schede', icon: 'schede' },
+  { id: 'progressi', label: 'Progressi', href: '#/progressi', icon: 'progressi' },
+  { id: 'profilo', label: 'Profilo', href: '#/profilo', icon: 'profilo' },
 ];
 
-// [percorso, schermata, tab evidenziata, barra di navigazione visibile]
+// [percorso, schermata, scheda evidenziata, barra in basso visibile]
 const ROUTES = [
   ['oggi', oggi.view, 'oggi', true],
   ['calendario', calendario.view, 'calendario', true],
   ['calendario/:mese', calendario.view, 'calendario', true],
+  ['calendario/settimana/:data', calendario.settimana, 'calendario', true],
+  ['calendario/giorno/:data', calendario.giorno, 'calendario', true],
+  ['attivita/nuova', attivita.form, 'calendario', false],
+  ['attivita/:id', attivita.detail, 'calendario', true],
+  ['attivita/:id/modifica', attivita.form, 'calendario', false],
   ['schede', schede.list, 'schede', true],
   ['schede/nuova', schede.editor, 'schede', false],
   ['schede/importa', schede.importa, 'schede', true],
@@ -37,6 +44,8 @@ const ROUTES = [
   ['progressi/storico', progressi.storico, 'progressi', true],
   ['progressi/esercizi', progressi.elencoEsercizi, 'progressi', true],
   ['progressi/esercizio/:id', progressi.esercizio, 'progressi', true],
+  ['progressi/test', test.elenco, 'progressi', true],
+  ['progressi/test/:chiave', test.serie, 'progressi', true],
   ['seduta/:id', seduta.view, 'oggi', false],
   ['profilo', profilo.hub, 'profilo', true],
   ['profilo/dati', profilo.dati, 'profilo', true],
@@ -65,49 +74,73 @@ export function go(hash) {
 function renderTabs(active, visible) {
   const bar = document.getElementById('tabbar');
   bar.classList.toggle('hidden', !visible);
-  clear(bar);
-  for (const t of TABS) {
-    const a = h('a', { class: 'tab', href: t.href, 'aria-current': t.id === active ? 'page' : null }, icon(t.id), h('span', null, t.label));
-    bar.append(a);
-  }
+  clear(bar).append(h('div', { class: 'in' }, TABS.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === active ? 'page' : null }, icon(t.icon), h('span', null, t.label)))));
 }
 
 let renderId = 0;
 export async function render() {
   const myId = ++renderId;
   const view = document.getElementById('view');
-  const parts = (location.hash.replace(/^#\/?/, '').split('?')[0] || 'oggi').split('/').filter(Boolean);
+  const [path, qs = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const parts = (path || 'oggi').split('/').filter(Boolean);
   let found = null;
   for (const r of ROUTES) {
     const params = match(r[0], parts);
     if (params) { found = { r, params }; break; }
   }
   if (!found) { location.replace('#/oggi'); return; }
+  found.params.query = new URLSearchParams(qs);
   const [, fn, tab, tabs] = found.r;
   app.destroy?.();
   app.destroy = null;
+  document.body.classList.remove('has-rest');
   renderTabs(tab, tabs);
-  const first = !view.dataset.route || view.dataset.route !== parts.join('/');
-  view.dataset.route = parts.join('/');
-  clear(view).append(skeleton(2));
+  const key = parts.join('/');
+  const first = view.dataset.route !== key;
+  view.dataset.route = key;
+  const keep = first ? 0 : view.scrollTop;
+  if (first) clear(view).append(skeleton(2));
   try {
     const out = await fn({ repo: app.repo, app, go, toast, render }, found.params);
     if (myId !== renderId) { out?.destroy?.(); return; }
     clear(view);
-    const node = out?.node || out;
-    view.append(node);
+    view.append(out?.node || out);
     app.destroy = out?.destroy || null;
-    if (first) view.scrollTop = 0;
-    view.focus({ preventScroll: true });
+    view.scrollTop = keep;
+    if (first) view.focus({ preventScroll: true });
   } catch (e) {
     console.error(e);
-    clear(view).append(h('div', { class: 'card empty' },
+    clear(view).append(h('div', { class: 'page' }, h('div', { style: 'height:calc(var(--sat) + 60px)' }), h('div', { class: 'card empty' },
       h('h2', null, 'Qualcosa non ha funzionato'),
       h('p', null, 'I dati salvati non sono stati toccati. Riprova o torna alla schermata Oggi.'),
-      h('div', { class: 'row', style: 'justify-content:center;margin-top:14px' },
-        h('button', { class: 'btn', onClick: render }, 'Riprova'),
-        h('a', { class: 'btn ghost', href: '#/oggi' }, 'Vai a Oggi'))));
+      h('div', { class: 'row', style: 'justify-content:center;margin-top:16px' },
+        h('button', { class: 'btn sm primary', onClick: render }, 'Riprova'),
+        h('a', { class: 'btn sm gray', href: '#/oggi' }, 'Vai a Oggi')))));
   }
+}
+
+// Un aggiornamento dell'app si attiva solo quando l'utente lo chiede (mai a metà seduta).
+function offriAggiornamento(reg) {
+  if (document.querySelector('.banner-update')) return;
+  const b = h('div', { class: 'banner-update', role: 'status' }, icon('carica'), h('span', { class: 'grow' }, 'Aggiornamento disponibile'),
+    h('button', { class: 'btn sm primary', onClick: () => { reg.waiting?.postMessage('aggiorna'); b.remove(); } }, 'Aggiorna'),
+    h('button', { class: 'iconbtn sm', 'aria-label': 'Più tardi', onClick: () => b.remove() }, icon('chiudi')));
+  document.body.append(b);
+}
+
+async function registraSW() {
+  if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === 'localhost')) return;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    const controllava = !!navigator.serviceWorker.controller;
+    if (reg.waiting && controllava) offriAggiornamento(reg);
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw?.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) offriAggiornamento(reg); });
+    });
+    let ricaricato = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (controllava && !ricaricato) { ricaricato = true; location.reload(); } });
+  } catch { /* senza service worker l'app funziona lo stesso, solo non offline */ }
 }
 
 async function boot() {
@@ -119,9 +152,7 @@ async function boot() {
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }
   window.addEventListener('hashchange', render);
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  registraSW();
   await render();
 }
 

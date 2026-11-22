@@ -25,6 +25,8 @@
   "js/data/sessione.js",
   "js/main.js",
   "js/tema-iniziale.js",
+  "js/ui/attivita.js",
+  "js/ui/azioni.js",
   "js/ui/calendario.js",
   "js/ui/chart.js",
   "js/ui/comuni.js",
@@ -37,5 +39,6 @@
   "js/ui/schede.js",
   "js/ui/seduta.js",
   "js/ui/tema.js",
+  "js/ui/testatletici.js",
   "manifest.webmanifest"
 ]
