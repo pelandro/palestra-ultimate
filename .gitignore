@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+*.log
+.wrangler/
+# Provo l'app: schermate e backup di prova non vanno mai in Git (possono contenere dati personali)
+prova-schermate/
+palestra-ultimate-*.json
+palestra-ultimate-*.csv
