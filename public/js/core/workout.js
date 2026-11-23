@@ -8,6 +8,7 @@ export const STATI = ['programmata', 'in_corso', 'completata', 'parziale', 'salt
 export function newSet(vals, now) {
   return {
     id: uid('set'),
+    warmup: false, // serie di riscaldamento: non conta come lavoro (volume, record, stime)
     load: null,
     reps: null,
     durationSec: null,
@@ -74,8 +75,8 @@ export function newEntry(exercise, plan, now) {
   };
 }
 
-// Serie già svolte di una riga (non annullate).
-export const doneSetsOf = (entry) => entry.sets.filter((s) => s.done && !s.deletedAt);
+// Serie di lavoro già svolte di una riga (non annullate, riscaldamento escluso: non è lavoro previsto dalla scheda).
+export const doneSetsOf = (entry) => entry.sets.filter((s) => s.done && !s.deletedAt && !s.warmup);
 
 // Sostituisce l'esercizio mantenendo traccia dell'originale, senza duplicare il lavoro previsto.
 // - Nessuna serie svolta: l'originale resta «sostituito» e il nuovo esercizio eredita la prescrizione intera.
@@ -85,7 +86,7 @@ export const doneSetsOf = (entry) => entry.sets.filter((s) => s.done && !s.delet
 // `remaining` è il numero di serie del nuovo esercizio.
 export function replaceEntry(entry, newExercise, now) {
   const done = doneSetsOf(entry);
-  const visible = entry.sets.filter((s) => !s.deletedAt);
+  const visible = entry.sets.filter((s) => !s.deletedAt && !s.warmup);
   const total = entry.plan?.sets > 0 ? entry.plan.sets : visible.length;
   if (!done.length) {
     const fresh = { ...newEntry(newExercise, entry.plan, now), replacedFrom: entry.exerciseId };
@@ -171,7 +172,7 @@ export function suggestStatus(workout) {
   let done = 0;
   let planned = 0;
   for (const e of workout.entries) {
-    done += e.sets.filter((s) => s.done && !s.deletedAt).length;
+    done += e.sets.filter((s) => s.done && !s.deletedAt && !s.warmup).length;
     planned += e.skipped ? 0 : Math.max(e.plan?.sets || 0, 0);
   }
   if (done === 0) return 'saltata';
@@ -196,10 +197,10 @@ export function propagateLoad(entry, setId) {
   const vis = visibleSets(entry);
   const i = vis.findIndex((x) => x.id === setId);
   const src = vis[i];
-  if (!src || !(src.load > 0) || src.autoBodyweight) return entry;
+  if (!src || src.warmup || !(src.load > 0) || src.autoBodyweight) return entry; // il carico del riscaldamento non si propaga alle serie di lavoro
   // ereditano le serie senza carico e quelle con un carico solo proposto (`autoLoad`: preso dall'ultima volta o da una serie
   // precedente); un carico scritto dall'utente non si tocca mai
-  const ids = new Set(vis.slice(i + 1).filter((x) => !x.done && (!(x.load > 0) || x.autoLoad)).map((x) => x.id));
+  const ids = new Set(vis.slice(i + 1).filter((x) => !x.warmup && !x.done && (!(x.load > 0) || x.autoLoad)).map((x) => x.id));
   if (!ids.size) return entry;
   return { ...entry, sets: entry.sets.map((x) => (ids.has(x.id) ? { ...x, load: src.load, autoLoad: true, autoBodyweight: false } : x)) };
 }
