@@ -14,6 +14,7 @@ export const PARAMETRI = {
   'stima.sedute': { v: 3, fonte: 'scelta', nota: 'La stima è la mediana delle migliori delle ultime 3 sedute: una seduta anomala non la sposta.' },
   'stima.giorniDatata': { v: 84, fonte: 'scelta', nota: 'Una stima più vecchia di 12 settimane è «datata»: vale meno e va rivista.' },
   'prova.giorniValida': { v: 90, fonte: 'scelta', nota: 'Una prova di forza più vecchia di circa 3 mesi è «datata»: si usa con cautela e si invita a ripeterla.' },
+  'riferimento.divergenzaPct': { v: 10, fonte: 'scelta', nota: 'Se la stima dalle sedute e la prova di forza differiscono di almeno il 10% lo si dice: conta la più recente.' },
   'carico.passoKg': { v: 2.5, fonte: 'scelta', nota: 'Salto minimo tra due carichi con bilanciere, trap bar, cavi e macchine.' },
   'carico.passoManubriKg': { v: 2, fonte: 'scelta', nota: 'Salto minimo con manubri e kettlebell.' },
 
@@ -41,6 +42,10 @@ export const PARAMETRI = {
 
   // ---- Prestazione atletica
   'prestazione.minimoMisure': { v: 2, fonte: 'scelta', nota: 'Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test.' },
+  'prestazione.giorniLatiVicini': { v: 14, fonte: 'scelta', nota: 'Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza.' },
+  'prestazione.periodoBreveGiorni': { v: 21, fonte: 'scelta', nota: 'Sotto 21 giorni il periodo è breve: i risultati possono variare per errore di misura o per il giorno.' },
+  'prestazione.giorniDaGara': { v: 2, fonte: 'scelta', nota: 'Un test a non più di 2 giorni da una gara è meno affidabile.' },
+  'prestazione.testVecchioGiorni': { v: 120, fonte: 'scelta', nota: 'Con l\'ultimo test di oltre 120 giorni fa si invita a ripeterli.' },
   'prestazione.cambioMinimoPct': { v: 2.5, fonte: 'scelta', nota: 'Sotto il 2,5% di variazione un risultato è «stabile»: potrebbe essere errore di misura.' },
 };
 

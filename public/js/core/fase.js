@@ -56,6 +56,8 @@ const INDICAZIONI = {
   },
 };
 
+export const indicazioneFase = (fase) => INDICAZIONI[fase]?.testo || '';
+
 export function indicazioneRuolo(fase, ruolo) {
   return INDICAZIONI[fase]?.ruoli?.[ruolo] || null;
 }

@@ -16,8 +16,9 @@ const mediana = (v) => { const s = [...v].sort((a, b) => a - b); const m = s.len
 // ---------------------------------------------------------------- passo dei carichi
 // Salto minimo realistico tra due carichi: dalle impostazioni dell'utente se indicato, altrimenti dall'attrezzo.
 export function passoPer(exercise, settings = {}) {
-  const imp = Number(settings.passoCarico);
-  if (imp > 0) return imp;
+  // il «passo dei kg» scelto dall'utente nelle impostazioni, se diverso dal predefinito, vale per tutti gli attrezzi
+  const imp = Number(settings.weightStep);
+  if (imp > 0 && imp !== p('carico.passoKg')) return imp;
   const eq = exercise?.equipment || [];
   const solo = (q) => eq.length > 0 && eq.every((x) => q.includes(x));
   return solo(['manubri', 'kettlebell']) ? p('carico.passoManubriKg') : p('carico.passoKg');
@@ -127,7 +128,7 @@ export function riferimentoCarico({ workouts, tests = [], exerciseId, today, sid
     Object.assign(out, { fonte: 'stima', e1rm: stima.value, date: stima.date, affidabilita: 'bassa', datato: stima.datata, n: stima.n });
     out.note.push('Stima basata su una sola seduta: serve almeno una seconda seduta per proporre un carico.');
   }
-  if (out.scartoPct != null && Math.abs(out.scartoPct) >= 10) {
+  if (out.scartoPct != null && Math.abs(out.scartoPct) >= p('riferimento.divergenzaPct')) {
     out.note.push(`La stima dalle sedute (${fmt(stima.value)} kg) differisce di ${out.scartoPct > 0 ? '+' : ''}${fmt(out.scartoPct)}% dalla prova (${fmt(prova.e1rm)} kg equivalenti): conta la più recente.`);
   }
   return out;
@@ -174,6 +175,18 @@ export function caricoSuggerito(rif, plan, { passo = p('carico.passoKg') } = {})
     ragione: `${reps} ripetizioni a RPE ${plan.rpe} (circa ${fmt(rir)} in riserva) da un massimale di ${fmt(rif.e1rm)} kg, ${origine}.`,
     grezzo: round1(grezzo),
     origine: rif.fonte,
+  };
+}
+
+// Le tre cose distinte (prova, stima, ultimo usato) più quella che guida i calcoli, in una forma semplice da mostrare e da salvare
+// nella seduta (così resta traccia dei dati su cui si è basata una proposta).
+export function istantanea(rif) {
+  return {
+    ultimo: rif.ultimo ? { kg: rif.ultimo.load, reps: rif.ultimo.reps, rpe: rif.ultimo.rpe, data: rif.ultimo.date } : null,
+    prova: rif.prova ? { kg: rif.prova.kg, reps: rif.prova.reps, data: rif.prova.date, datata: rif.prova.datata, e1rm: rif.prova.e1rm } : null,
+    stima: rif.stima ? { e1rm: rif.stima.value, data: rif.stima.date, sedute: rif.stima.n, affidabilita: rif.stima.affidabilita, datata: rif.stima.datata } : null,
+    riferimento: rif.e1rm != null ? { fonte: rif.fonte, e1rm: rif.e1rm, data: rif.date, affidabilita: rif.affidabilita, datato: rif.datato, note: rif.note } : null,
+    note: rif.note || [],
   };
 }
 

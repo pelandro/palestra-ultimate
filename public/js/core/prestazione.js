@@ -39,7 +39,7 @@ export function pesoAl(pesi, date) {
 }
 
 // Test vicini a una gara (±2 giorni): il confronto è meno affidabile.
-const vicinoAGara = (date, events) => events.some((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && Math.abs(daysBetween(date, e.date)) <= 2);
+const vicinoAGara = (date, events) => events.some((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && Math.abs(daysBetween(date, e.date)) <= p('prestazione.giorniDaGara'));
 
 // Una voce per ogni serie di risultati confrontabili.
 export function confrontoTest({ tests, types, from, to, events = [], pesi = null }) {
@@ -84,7 +84,7 @@ export function differenzaLati(tests, types) {
   for (const t of types.filter((x) => x.sided)) {
     const ultimo = (lato) => [...tests].filter((r) => !r.deletedAt && r.typeId === t.id && r.side === lato).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).pop();
     const dx = ultimo('dx'); const sx = ultimo('sx');
-    if (!dx || !sx || Math.abs(daysBetween(dx.date, sx.date)) > 14) continue;
+    if (!dx || !sx || Math.abs(daysBetween(dx.date, sx.date)) > p('prestazione.giorniLatiVicini')) continue;
     const alto = Math.max(dx.value, sx.value); const basso = Math.min(dx.value, sx.value);
     out.push({ typeId: t.id, label: t.breve || t.label, dx: dx.value, sx: sx.value, unit: t.unit, diffPct: round1(((alto - basso) / alto) * 100), dec: t.dec, date: dx.date > sx.date ? dx.date : sx.date });
   }
@@ -126,7 +126,7 @@ export function lettura(confronti, { costanza = null, periodoGiorni = null } = {
   if (n.peggiorato) parti.push(`${n.peggiorato} peggiorat${n.peggiorato === 1 ? 'o' : 'i'}`);
   let testo = `Su ${confrontabili} test confrontabili: ${parti.join(', ')}.`;
   if (costanza && costanza.previste > 0) testo += ` Nello stesso periodo hai svolto ${costanza.svolte} sedute su ${costanza.previste} previste. Le due cose si affiancano, ma non dimostrano che una abbia causato l'altra.`;
-  if (periodoGiorni != null && periodoGiorni < 21) limiti.push('Il periodo è breve: i risultati possono variare per errore di misura o per il giorno.');
+  if (periodoGiorni != null && periodoGiorni < p('prestazione.periodoBreveGiorni')) limiti.push('Il periodo è breve: i risultati possono variare per errore di misura o per il giorno.');
   return { n, confrontabili, titolo: n.peggiorato > n.migliorato ? 'Alcuni segnali in calo' : n.migliorato ? 'Segnali nel complesso positivi' : 'Andamento stabile', testo, limiti };
 }
 

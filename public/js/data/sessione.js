@@ -3,12 +3,43 @@ import { newEntry, newSet, emptyWorkout } from '../core/workout.js';
 import { lastPerformance, lastWorkingLoad, righePreviste } from '../core/calc.js';
 import { prefillSets } from '../core/programs.js';
 import { dateStr } from '../core/dates.js';
+import { riferimentoCarico, caricoSuggerito, passoPer, istantanea } from '../core/carichi.js';
+import { valutaEsercizio } from '../core/progressione.js';
+import { faseDelGiorno } from '../core/fase.js';
 
 const SERIE_LIBERE = 3;
 
+// Contesto per proporre i carichi: prove di forza, calendario e impostazioni (si legge una volta per seduta).
+export async function contestoCarichi(repo, workouts, date) {
+  const [tests, events, settings] = await Promise.all([repo.listTests(), repo.listEvents(), repo.getSettings()]);
+  return { tests, events, settings, date, fase: faseDelGiorno({ today: date, events, workouts }) };
+}
+
+// Che cosa propone l'app per questo esercizio, con il perché. NON si applica da solo: il carico di partenza resta l'ultimo
+// scritto dall'utente (vuoto la prima volta) e l'utente sceglie se adottare la proposta con un tocco. Si salva nella riga della
+// seduta (`caricoProposto`), così resta traccia di che cosa è stato proposto e su quali dati.
+export function proponiCarico({ exercise, plan, workouts, ctx }) {
+  if (!ctx || exercise.measure !== 'kg_reps') return null;
+  const passo = passoPer(exercise, ctx.settings);
+  const rif = riferimentoCarico({ workouts, tests: ctx.tests, exerciseId: exercise.id, today: ctx.date });
+  const dec = plan ? valutaEsercizio({ pe: { ...plan, exerciseId: exercise.id }, ex: exercise, workouts, fase: ctx.fase, passo }) : null;
+  const formula = plan ? caricoSuggerito(rif, plan, { passo }) : null;
+  const out = {
+    ...istantanea(rif),
+    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, motivo: dec.motivo, dettagli: dec.dettagli } : null,
+    formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
+    formulaNota: formula && !formula.kg ? formula.ragione : null,
+    fase: ctx.fase.fase,
+    passo,
+  };
+  return out.ultimo || out.decisione || out.formula || out.riferimento ? out : null;
+}
+
 // `nSets`: numero di serie da creare (per esempio le serie rimaste dopo una sostituzione); altrimenti quelle della prescrizione.
-async function buildEntry(repo, exercise, plan, workouts, now, nSets = null) {
+async function buildEntry(repo, exercise, plan, workouts, now, nSets = null, ctx = null) {
   const entry = newEntry(exercise, plan, now);
+  const proposto = proponiCarico({ exercise, plan, workouts, ctx });
+  if (proposto) entry.caricoProposto = proposto;
   const last = lastPerformance(workouts, exercise.id);
   const n = nSets > 0 ? nSets : righePreviste(plan, exercise.laterality) || SERIE_LIBERE;
   const fill = prefillSets({ ...(plan || {}), sets: n }, exercise.measure, last);
@@ -30,12 +61,14 @@ export async function startFromProgram(repo, programId, versionId, sessionId, { 
   const program = await repo.getProgram(programId);
   const exercises = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const workouts = await repo.listWorkouts();
+  const ctx = await contestoCarichi(repo, workouts, date);
   const w = { ...emptyWorkout({ date, name: session.name, source: { programId, versionId, sessionId, programName: program?.name || '' } }, now), plannedDate };
   for (const pe of session.exercises) {
     const ex = exercises.get(pe.exerciseId);
     if (!ex) continue;
-    w.entries.push(await buildEntry(repo, ex, pe, workouts, now));
+    w.entries.push(await buildEntry(repo, ex, pe, workouts, now, null, ctx));
   }
+  w.fase = ctx.fase.fase; // la fase del calendario al momento della seduta, per ricordare in che contesto è stata fatta
   return repo.saveWorkout(w);
 }
 
@@ -44,5 +77,6 @@ export async function startFree(repo, { date = dateStr(), now = new Date().toISO
 }
 
 export async function entryFor(repo, exercise, plan = null, now = new Date().toISOString(), nSets = null) {
-  return buildEntry(repo, exercise, plan, await repo.listWorkouts(), now, nSets);
+  const workouts = await repo.listWorkouts();
+  return buildEntry(repo, exercise, plan, workouts, now, nSets, await contestoCarichi(repo, workouts, dateStr()));
 }

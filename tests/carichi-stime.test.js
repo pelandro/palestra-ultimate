@@ -192,7 +192,8 @@ test('arrotondamento e passo per attrezzo', () => {
   assert.equal(passoPer({ equipment: ['bilanciere', 'rack'] }), p('carico.passoKg'));
   assert.equal(passoPer({ equipment: ['manubri', 'kettlebell'] }), p('carico.passoManubriKg'));
   assert.equal(passoPer({ equipment: ['manubri', 'panca'] }), p('carico.passoKg'));
-  assert.equal(passoPer({ equipment: ['bilanciere'] }, { passoCarico: 1.25 }), 1.25);
+  assert.equal(passoPer({ equipment: ['bilanciere'] }, { weightStep: 1.25 }), 1.25);
+  assert.equal(passoPer({ equipment: ['manubri'] }, { weightStep: 2.5 }), p('carico.passoManubriKg'), 'il passo predefinito non cancella la regola dell\'attrezzo');
 });
 
 test('un nuovo risultato di prova aggiorna il carico suggerito (e la stima dalle sedute non cambia)', () => {
