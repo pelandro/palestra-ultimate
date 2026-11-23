@@ -1,6 +1,6 @@
 // Operazioni sulla seduta che uniscono scheda, storico e archivio (nessun accesso alla pagina).
 import { newEntry, newSet, emptyWorkout } from '../core/workout.js';
-import { lastPerformance, lastWorkingLoad } from '../core/calc.js';
+import { lastPerformance, lastWorkingLoad, righePreviste } from '../core/calc.js';
 import { prefillSets } from '../core/programs.js';
 import { dateStr } from '../core/dates.js';
 
@@ -10,8 +10,10 @@ const SERIE_LIBERE = 3;
 async function buildEntry(repo, exercise, plan, workouts, now, nSets = null) {
   const entry = newEntry(exercise, plan, now);
   const last = lastPerformance(workouts, exercise.id);
-  const n = nSets > 0 ? nSets : plan?.sets || SERIE_LIBERE;
+  const n = nSets > 0 ? nSets : righePreviste(plan, exercise.laterality) || SERIE_LIBERE;
   const fill = prefillSets({ ...(plan || {}), sets: n }, exercise.measure, last);
+  // «serie per lato»: le righe alternano Dx e Sx, così in seduta basta toccare «Fatta»
+  if (plan?.perLato && exercise.laterality === 'unilaterale') fill.forEach((v, i) => { v.side = i % 2 === 0 ? 'dx' : 'sx'; });
   // Le serie senza un peso (per esempio la volta scorsa ne erano state svolte meno) prendono l'ultimo peso scritto per
   // questo esercizio: il peso si riconferma, non si ricomincia da vuoto. La prima volta resta vuoto (nessun valore inventato).
   const ultimo = exercise.measure === 'kg_reps' || exercise.measure === 'kg_time' ? lastWorkingLoad(workouts, exercise.id) : null;

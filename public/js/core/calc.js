@@ -62,6 +62,14 @@ export function setVolume(s) {
 
 // Serie di lavoro svolte. Il riscaldamento (`warmup`) è lavoro vero ma non è lo stimolo: non entra mai in volume,
 // record, massimali stimati, carichi riproposti né conteggi di serie fatte.
+// Righe (serie) attese di una prescrizione. Nei lavori unilaterali una riga è UNA serie su UN lato: se la prescrizione è
+// «per lato» (`perLato`, le nuove) le righe sono il doppio; le prescrizioni precedenti contano le righe e restano così.
+export const righePreviste = (plan, laterality) => (plan?.sets > 0 ? plan.sets * (plan.perLato && laterality === 'unilaterale' ? 2 : 1) : 0);
+
+// Serie «per lato» di un lavoro svolto: nei lavori unilaterali ogni lato è allenato per conto suo, quindi due righe
+// (Dx e Sx) sono UNA serie per ciascun lato, non due serie; nei bilaterali una riga è una serie.
+export const serieEquivalenti = (righe, laterality) => (laterality === 'unilaterale' ? righe / 2 : righe);
+
 export function countedSets(entry) {
   if (!entry || entry.skipped) return [];
   return (entry.sets || []).filter((s) => s.done && !s.deletedAt && !s.warmup);
@@ -88,7 +96,7 @@ export function workoutSummary(workout) {
     sets += cs.length;
     volume += cs.reduce((t, s) => t + setVolume(s), 0);
   }
-  const planned = (workout.entries || []).reduce((t, e) => t + (e.plan?.sets || 0), 0);
+  const planned = (workout.entries || []).reduce((t, e) => t + righePreviste(e.plan, e.laterality), 0);
   return { sets, volume, exercises, planned };
 }
 

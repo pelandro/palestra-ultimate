@@ -1,14 +1,14 @@
 // Tutti i numeri che guidano la programmazione adattiva, in UN solo posto e ciascuno con la sua provenienza.
 // Regola: un numero qui o viene dai documenti di partenza (docs/kit/01, con il punto «MB») oppure è dichiarato
-// «scelta applicata» (una scelta prudente dell'app, non una verità scientifica). Nessun altro file del core
+// «scelta applicata» (una scelta prudente dell'app, non una verità scientifica) oppure «regola del progetto» (già in CLAUDE.md). Nessun altro file del core
 // contiene soglie: così è facile vedere che cosa è fondato e che cosa è una convenzione, e cambiarlo.
 // Un test verifica che ogni parametro abbia la provenienza e che sia descritto in docs/PROGRAMMAZIONE.md.
 
-export const FONTI = { documento: 'documento di partenza', scelta: 'scelta applicata' };
+export const FONTI = { documento: 'documento di partenza', scelta: 'scelta applicata', progetto: 'regola del progetto' };
 
 export const PARAMETRI = {
   // ---- Massimali e carichi
-  'stima.maxRep': { v: 10, fonte: 'documento', rif: 'MB11', nota: 'Oltre 10 ripetizioni la stima del massimale è troppo incerta.' },
+  'stima.maxRep': { v: 10, fonte: 'progetto', nota: 'Oltre 10 ripetizioni la stima del massimale è troppo incerta (regola del progetto: il tetto vale solo per la stima, mai per ciò che si registra).' },
   'stima.maxRiserva': { v: 3, fonte: 'scelta', nota: 'Serie con più di 3 ripetizioni in riserva non entrano nella stima: sarebbe una congettura.' },
   'stima.maxRepEffettive': { v: 12, fonte: 'scelta', nota: 'Ripetizioni + riserva oltre 12: la formula non è più ragionevole.' },
   'stima.sedute': { v: 3, fonte: 'scelta', nota: 'La stima è la mediana delle migliori delle ultime 3 sedute: una seduta anomala non la sposta.' },
@@ -24,7 +24,9 @@ export const PARAMETRI = {
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
 
   // ---- Volume
-  'volume.contattiPlioSeduta': { v: 40, fonte: 'documento', rif: 'MB8', nota: 'Oltre circa 40 contatti pliometrici in una seduta la qualità cala: si tengono bassi.' },
+  'volume.contattiPlioSeduta': { v: 40, fonte: 'scelta', nota: 'Oltre circa 40 contatti pliometrici in una seduta si segnala di tenerli bassi (il documento dice poche ripetizioni e qualità prima del volume, MB8, ma non dà un tetto).' },
+  'volume.serieMinPrincipale': { v: 3, fonte: 'documento', rif: 'MB6', nota: 'Per i lavori principali il documento riporta 3–5 serie.' },
+  'volume.serieMaxPrincipale': { v: 5, fonte: 'documento', rif: 'MB6', nota: 'Per i lavori principali il documento riporta 3–5 serie.' },
   'volume.saltoSettimana': { v: 1.5, fonte: 'scelta', nota: 'Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto.' },
   'volume.settimanePrecedenti': { v: 3, fonte: 'scelta', nota: 'Settimane precedenti usate come confronto per il volume.' },
   'volume.similiSeduta': { v: 4, fonte: 'scelta', nota: 'Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile.' },
@@ -33,8 +35,9 @@ export const PARAMETRI = {
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },
   'fase.giorniDopoTorneo': { v: 4, fonte: 'scelta', nota: 'Nei 4 giorni dopo un torneo si valuta il rientro.' },
+  'fase.saltoCarico': { v: 1.5, fonte: 'scelta', nota: 'Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra.' },
   'fase.caricoAltoSedute': { v: 2, fonte: 'scelta', nota: 'Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti.' },
-  'fase.rpeAlto': { v: 9, fonte: 'documento', rif: 'MB6', nota: 'Evitare il cedimento sistematico quando la priorità è la qualità esplosiva.' },
+  'fase.rpeAlto': { v: 9, fonte: 'scelta', nota: 'RPE medio da 9 in su: il documento invita a evitare il cedimento sistematico (MB7) ma non dà una soglia.' },
 
   // ---- Prestazione atletica
   'prestazione.minimoMisure': { v: 2, fonte: 'scelta', nota: 'Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test.' },
@@ -51,5 +54,5 @@ export const p = (chiave) => {
 export function provenienza(chiave) {
   const x = PARAMETRI[chiave];
   if (!x) return '';
-  return x.fonte === 'documento' ? `${FONTI.documento}${x.rif ? ` (${x.rif})` : ''}` : FONTI.scelta;
+  return `${FONTI[x.fonte]}${x.rif ? ` (${x.rif})` : ''}`;
 }

@@ -10,6 +10,7 @@ export function newPrescription(exercise) {
     id: uid('pe'),
     exerciseId: exercise.id,
     sets: p?.sets ?? 3,
+    perLato: exercise.laterality === 'unilaterale', // nei lavori unilaterali le serie sono per lato (vedi righePreviste)
     repsMin: time ? null : p?.repsMin ?? 5,
     repsMax: time ? null : p?.repsMax ?? 8,
     durationMin: time ? p?.durationMin ?? 20 : null,
@@ -35,7 +36,7 @@ export function describePlan(p, measure = 'kg_reps') {
   if (!p) return '';
   const time = measure === 'time' || measure === 'kg_time';
   const amount = time ? `${range(p.durationMin, p.durationMax)} s` : range(p.repsMin, p.repsMax);
-  const parts = [`${p.sets} × ${amount || '?'}`];
+  const parts = [`${p.sets} × ${amount || '?'}${p.perLato ? ' per lato' : ''}`];
   if (p.rpe) parts.push(`RPE ${p.rpe}`);
   if (p.restSec) parts.push(`rec. ${p.restSec >= 60 ? `${Math.floor(p.restSec / 60)}′${p.restSec % 60 ? String(p.restSec % 60).padStart(2, '0') : ''}` : `${p.restSec}″`}`);
   return parts.join(' · ');

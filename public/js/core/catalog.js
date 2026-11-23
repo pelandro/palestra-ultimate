@@ -3,6 +3,7 @@
 // I testi sono indicazioni generali di tecnica, non consigli medici né prescrizioni personali.
 import { VIDEO_CURATI } from './videoCurati.js';
 import { ESERCIZI_GENERALI } from './catalogoGenerale.js';
+import { PROPOSTE_NUCLEO, RUOLI_NUCLEO, ruoloPredefinito } from './catalogoNucleo.js';
 
 export const CATEGORIE = {
   forza: 'Forza',
@@ -114,10 +115,14 @@ function ex(id, name, categoria, pattern, o) {
     gruppo: GRUPPO_PER_ID[id] || GRUPPO_PER_PATTERN[pattern] || 'corpo-intero',
     muscoli: '', // muscoli coinvolti, in parole
     ambito: 'ultimate', // vedi AMBITI
-    proposta: null, // come proporlo: serie, ripetizioni o durata, sforzo, recupero di partenza e dove metterlo (orientativo)
+    ruolo: RUOLI_NUCLEO[id] || ruoloPredefinito(categoria), // ruolo in una scheda: decide quanto la continuità conta (vedi catalogoNucleo.js)
+    proposta: PROPOSTE_NUCLEO[id] || null, // come proporlo: serie (per lato se unilaterale), ripetizioni o durata, sforzo, recupero di partenza e dove metterlo (orientativo)
     ...o,
   };
 }
+
+// Ruolo di un esercizio (anche personalizzato, che non lo ha): quello del catalogo, altrimenti dedotto dalla categoria.
+export const ruoloDi = (exercise) => exercise?.ruolo || ruoloPredefinito(exercise?.categoria);
 
 const STOP_GEN = 'Se la tecnica si rovina o compare dolore, interrompi la serie.';
 const STOP_LAND = 'Interrompi la serie se calano l\'altezza o la qualità dell\'atterraggio.';
@@ -445,6 +450,8 @@ export const CATALOGO = [
 for (const e of CATALOGO) e.videos = (VIDEO_CURATI[e.id] || []).map((v) => ({ ...v }));
 
 CATALOGO.push(...ESERCIZI_GENERALI.map((g) => { const { id, name, categoria, pattern, ...resto } = g; return ex(id, name, categoria, pattern, { ambito: 'generale', ...resto }); }));
+// ogni proposta dice da dove viene: nel nucleo dal documento (o orientativa), negli esercizi generali sempre orientativa
+for (const e of CATALOGO) if (e.proposta && !e.proposta.fonte) e.proposta = { ...e.proposta, fonte: 'orientativo' };
 
 export const CATALOGO_MAP = new Map(CATALOGO.map((e) => [e.id, e]));
 

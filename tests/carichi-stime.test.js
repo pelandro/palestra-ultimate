@@ -222,7 +222,7 @@ test('stimePerSeduta non modifica i dati e ignora sedute saltate o in corso', ()
 
 test('ogni parametro ha una provenienza dichiarata: documento (con riferimento) o scelta applicata', () => {
   for (const [k, x] of Object.entries(PARAMETRI)) {
-    assert.ok(['documento', 'scelta'].includes(x.fonte), `${k}: provenienza mancante`);
+    assert.ok(['documento', 'scelta', 'progetto'].includes(x.fonte), `${k}: provenienza mancante`);
     assert.ok(x.nota && x.nota.length > 10, `${k}: manca la nota`);
     if (x.fonte === 'documento') assert.match(x.rif || '', /^MB\d+$/, `${k}: manca il riferimento al documento`);
     assert.equal(typeof x.v, 'number', k);

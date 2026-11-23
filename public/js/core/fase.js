@@ -1,0 +1,154 @@
+// Fase del calendario: dove ci si trova rispetto a tornei e partite REALI dell'utente, non a blocchi di settimane fissi.
+// Si deduce dalle date degli eventi in calendario e dal carico che l'utente ha registrato (RPE × minuti, giornata per
+// giornata nei tornei). Senza eventi in calendario la fase non si può dedurre e lo si dice.
+// Le indicazioni sono qualitative («valuta di…»): nessuna durata e nessuna percentuale universali, perché il documento di
+// partenza non le dà (MB17, MB18). La fase decide solo se NON è il momento di aumentare i carichi; il resto resta all'utente.
+// Il diario del recupero è solo contesto (regola del progetto: nessuna soglia né consiglio automatico).
+import { addDays, daysBetween, formatDate } from './dates.js';
+import { isActive, eventTitle, eventDays } from './eventi.js';
+import { weeklyLoad } from './carico.js';
+import { isCounted, countedSets } from './calc.js';
+import { p } from './parametri.js';
+
+export const FASI = {
+  lontano: 'Lontano dalle gare',
+  avvicinamento: 'Avvicinamento a una gara',
+  'settimana-gara': 'Settimana di gara',
+  torneo: 'Durante il torneo',
+  'dopo-torneo': 'Dopo il torneo',
+  'senza-calendario': 'Nessuna gara in calendario',
+};
+
+const gara = (e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.priority !== 'C';
+const fine = (e) => e.endDate || e.date;
+
+// Indicazioni per fase: testi qualitativi, con il perché. `ruoli`: che cosa vale per ogni ruolo di esercizio.
+const INDICAZIONI = {
+  lontano: {
+    testo: 'Periodo adatto a costruire: puoi progredire dove le sedute vanno bene, cambiando una variabile alla volta.',
+    perche: 'Lontano dalle gare c\'è più spazio per forza e potenza; il documento descrive prima la base, poi la forza, poi la conversione in potenza (MB17).',
+    ruoli: {},
+  },
+  avvicinamento: {
+    testo: 'Gara vicina: mantieni forza e potenza di qualità, evita di aggiungere volume o esercizi nuovi.',
+    perche: 'Prima della gara il documento indica più enfasi sulla potenza e meno volume massimale (MB17); quanto ridurre dipende da te e dal calendario.',
+    ruoli: { complementare: 'Valuta di ridurre o togliere qualche serie.', mobilita: 'Come sempre.' },
+  },
+  'settimana-gara': {
+    testo: 'Settimana di gara: poche serie di qualità, nessuna novità e niente cedimento. La palestra non deve togliere energie al campo.',
+    perche: 'Con la gara vicina conta arrivare freschi; il documento non indica una regola valida per tutti (MB17, MB18).',
+    ruoli: { principale: 'Mantieni, con poche serie e carichi che non stancano.', potenza: 'Mantieni la qualità: poche ripetizioni, massima intenzione.', complementare: 'Valuta di saltarlo o ridurlo.', prevenzione: 'Mantienilo, è leggero.' },
+  },
+  torneo: {
+    testo: 'Torneo in corso: il carico di gioco è alto. In palestra, se c\'è, solo mantenimento breve; guarda il carico reale di ogni giornata.',
+    perche: 'Durante il torneo il carico viene dalle partite; aggiungere palestra pesante peggiora il recupero tra una giornata e l\'altra (MB17).',
+    ruoli: { principale: 'Solo se serve, molto leggero.', complementare: 'Salta.', prevenzione: 'Mantienilo se non pesa.' },
+  },
+  'dopo-torneo': {
+    testo: 'Dopo il torneo: rientro graduale. Riparti con meno volume e senza aumentare i carichi finché non ti senti recuperato.',
+    perche: 'Dopo molte partite il recupero va considerato prima di riprendere i carichi; quanto serve dipende dal torneo e da come stai (MB18).',
+    ruoli: { principale: 'Riparti leggero e osserva come vanno le serie.', complementare: 'Valuta di rimandarlo.' },
+  },
+  'senza-calendario': {
+    testo: 'Non ci sono gare in calendario: la fase non si può dedurre. Aggiungi tornei e partite per avere indicazioni su avvicinamento e rientro.',
+    perche: 'Senza il calendario l\'app non indovina la stagione: lo dice il documento di partenza, che chiede di conoscere stagione e partite (MB17).',
+    ruoli: {},
+  },
+};
+
+export function indicazioneRuolo(fase, ruolo) {
+  return INDICAZIONI[fase]?.ruoli?.[ruolo] || null;
+}
+
+// Fase in un certo giorno. `events`: tutti gli eventi; `workouts`: per lo sforzo recente; `recovery`: solo contesto.
+export function faseDelGiorno({ today, events = [], workouts = [], recovery = [] }) {
+  const attive = events.filter(isActive);
+  const gare = attive.filter(gara);
+  const motivi = [];
+  let fase = 'lontano';
+  let evento = null;
+  let giorni = null;
+
+  const inCorso = gare.find((e) => e.date <= today && fine(e) >= today && e.status !== 'saltato');
+  const prossime = gare.filter((e) => e.date > today && e.status === 'programmato').sort((a, b) => a.date.localeCompare(b.date));
+  const appenaFinito = gare.filter((e) => fine(e) < today && e.status !== 'saltato' && daysBetween(fine(e), today) <= p('fase.giorniDopoTorneo')).sort((a, b) => fine(b).localeCompare(fine(a)))[0];
+  if (inCorso) { fase = 'torneo'; evento = inCorso; giorni = 0; }
+  else if (prossime[0] && daysBetween(today, prossime[0].date) <= p('fase.giorniSettimanaGara')) { fase = 'settimana-gara'; evento = prossime[0]; giorni = daysBetween(today, prossime[0].date); }
+  else if (appenaFinito) { fase = 'dopo-torneo'; evento = appenaFinito; giorni = daysBetween(fine(appenaFinito), today); }
+  else if (prossime[0] && daysBetween(today, prossime[0].date) <= p('fase.giorniAvvicinamento')) { fase = 'avvicinamento'; evento = prossime[0]; giorni = daysBetween(today, prossime[0].date); }
+  else if (!attive.some((e) => ['torneo', 'partita', 'ultimate'].includes(e.type))) fase = 'senza-calendario';
+
+  // sforzo percepito delle ultime sedute: se molto alto non è il momento di aumentare
+  const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + (b.startedAt || '')).localeCompare(a.date + (a.startedAt || ''))).slice(0, p('fase.caricoAltoSedute'));
+  const rpe = ultime.flatMap((w) => (w.entries || []).flatMap((e) => countedSets(e).map((s) => s.rpe).filter((v) => v > 0)));
+  const rpeMedio = rpe.length >= 4 && ultime.length >= p('fase.caricoAltoSedute') ? Math.round((rpe.reduce((a, b) => a + b, 0) / rpe.length) * 10) / 10 : null;
+  const rpeAlto = rpeMedio != null && rpeMedio >= p('fase.rpeAlto');
+
+  // carico dello sport questa settimana rispetto alle precedenti (solo se registrato dall'utente)
+  const dalle = addDays(today, -28);
+  const settimane = weeklyLoad(workouts, events, dalle, today);
+  const ultima = settimane[settimane.length - 1];
+  const prec = settimane.slice(0, -1).map((w) => w.sport).filter((v) => v > 0);
+  const media = prec.length >= 2 ? prec.reduce((a, b) => a + b, 0) / prec.length : null;
+  const sportAlto = !!(ultima && media && ultima.sport > media * p('fase.saltoCarico'));
+
+  const giornate = giornateDelTorneo(evento, fase);
+  const consenti = !['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(fase) && !rpeAlto && !sportAlto;
+  if (['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(fase)) motivi.push(`${FASI[fase]}${evento ? `: «${eventTitle(evento)}»` : ''}.`);
+  if (rpeAlto) motivi.push(`Sforzo medio molto alto nelle ultime ${ultime.length} sedute (RPE ${String(rpeMedio).replace('.', ',')}).`);
+  if (sportAlto) motivi.push('Il carico dello sport registrato questa settimana è più alto del solito.');
+
+  const ind = INDICAZIONI[fase];
+  const note = [];
+  if (sportAlto) note.push('Il carico dello sport è più alto delle settimane precedenti: valuta di ridurre il volume in palestra questa settimana.');
+  if (rpeAlto) note.push('Lo sforzo percepito è molto alto: non aumentare i carichi, e valuta di ridurre una variabile.');
+  return {
+    fase,
+    etichetta: FASI[fase],
+    evento: evento ? { id: evento.id, titolo: eventTitle(evento), date: evento.date, endDate: evento.endDate || '', tipo: evento.type } : null,
+    giorni,
+    indicazione: ind.testo,
+    perche: ind.perche,
+    note,
+    consentiAumenti: consenti,
+    motivi,
+    giornate,
+    carico: { rpeMedio, sportUltimaSettimana: ultima?.sport ?? null, sportMediaPrecedenti: media != null ? Math.round(media) : null, sportStimato: !!ultima?.sportStimato },
+    datiInsufficienti: fase === 'senza-calendario',
+    recupero: contestoRecupero(recovery, today),
+  };
+}
+
+// Carico reale di ogni giornata di un torneo svolto (o in corso): mai un valore ripartito presentato come reale.
+function giornateDelTorneo(evento, fase) {
+  if (!evento || !['torneo', 'dopo-torneo'].includes(fase)) return [];
+  return eventDays(evento).map((date) => {
+    const r = evento.dailyActual?.[date];
+    const load = r && r.rpe > 0 && r.durationMin > 0 ? Math.round(r.rpe * r.durationMin) : null;
+    return { date, registrata: !!r, load, partite: r?.games ?? null };
+  });
+}
+
+// Il diario del recupero è solo contesto: si riportano le medie dei giorni compilati, senza soglie né giudizi.
+function contestoRecupero(recovery, today) {
+  const da = addDays(today, -6);
+  const rs = recovery.filter((r) => !r.deletedAt && r.date >= da && r.date <= today);
+  return { giorni: rs.length };
+}
+
+// Sedute di palestra con lavoro pesante per le gambe nello stesso giorno di un allenamento di Ultimate (o di una gara):
+// segnalazione informativa, mai una regola.
+export function conflittiCalendario({ occs = [], events = [], exMap, versioni = new Map() }) {
+  const out = [];
+  for (const o of occs) {
+    const sess = versioni.get(o.versionId)?.sessions?.find((s) => s.id === o.sessionId);
+    if (!sess) continue;
+    const pesante = (sess.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex?.gruppo === 'gambe' && ex.categoria === 'forza' && (ex.ruolo === 'principale' || pe.ruolo === 'principale'); });
+    if (!pesante) continue;
+    const stessoGiorno = events.filter((e) => isActive(e) && e.type === 'ultimate' && e.date === o.date);
+    for (const e of stessoGiorno) {
+      out.push({ id: `stesso-giorno:${o.key}:${e.id}`, livello: 'info', date: o.date, testo: `${formatDate(o.date)}: «${o.sessionName}» (lavoro pesante per le gambe) e «${eventTitle(e)}» nello stesso giorno.`, perche: 'Forza pesante e campo nello stesso giorno si sommano: valuta di separarli, di alleggerire la palestra o di spostarla. Dipende da quanto è impegnativo il campo.' });
+    }
+  }
+  return out;
+}

@@ -12,6 +12,9 @@ import { eventDays, isActive } from './eventi.js';
 import { addDays } from './dates.js';
 import { uid } from './ids.js';
 import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
+import { RUOLI } from './catalogoNucleo.js';
+
+const RUOLI_VALIDI = Object.keys(RUOLI);
 
 export const SCHEMA_RICHIESTA = 1;
 export const SCHEMA_RISPOSTA = 1;
@@ -389,8 +392,12 @@ export function validaRisposta(testoIncollato, ctx = {}) {
             if (!Array.isArray(e.basis) || e.basis.length > 4) errors.push(`${w}: «basis» deve essere un elenco di al massimo 4 ID della base metodologica.`);
             else for (const b of e.basis) { if (!BASE_IDS.has(b)) errors.push(`${w}: punto della base sconosciuto «${b}» (ID validi: MB1…MB${BASE.length}).`); else if (!basis.includes(b)) basis.push(b); }
           }
+          const exInfo = ctx.esercizi?.get?.(e.exerciseId);
+          let ruolo = null;
+          if (e.role != null) { if (RUOLI_VALIDI.includes(e.role)) ruolo = e.role; else errors.push(`${w}: «role» deve essere uno tra ${RUOLI_VALIDI.join(', ')}.`); }
           esercizi.push({
             id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets, basis,
+            perLato: exInfo?.laterality === 'unilaterale', ...(ruolo ? { ruolo } : {}),
             repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
             rpe: e.rpe ?? null, restSec: e.restSec ?? null,
             intent: testo(e.intent, LIMITI.testoBreve, `${w}: intent`, errors), loadCriterion: testo(e.loadCriterion, LIMITI.testoBreve, `${w}: loadCriterion`, errors),

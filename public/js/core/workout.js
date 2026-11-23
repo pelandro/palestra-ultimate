@@ -2,6 +2,7 @@
 // Regole: lo storico non si cancella (le serie tolte restano con deletedAt) e
 // correggere una serie già fatta lascia traccia in `revisions`.
 import { uid } from './ids.js';
+import { righePreviste } from './calc.js';
 
 export const STATI = ['programmata', 'in_corso', 'completata', 'parziale', 'saltata', 'spostata', 'annullata'];
 
@@ -87,7 +88,7 @@ export const doneSetsOf = (entry) => entry.sets.filter((s) => s.done && !s.delet
 export function replaceEntry(entry, newExercise, now) {
   const done = doneSetsOf(entry);
   const visible = entry.sets.filter((s) => !s.deletedAt && !s.warmup);
-  const total = entry.plan?.sets > 0 ? entry.plan.sets : visible.length;
+  const total = righePreviste(entry.plan, entry.laterality) || visible.length;
   if (!done.length) {
     const fresh = { ...newEntry(newExercise, entry.plan, now), replacedFrom: entry.exerciseId };
     return { keep: { ...entry, skipped: true, skipReason: 'sostituito' }, fresh, remaining: total || null, bloccata: false };
@@ -173,7 +174,7 @@ export function suggestStatus(workout) {
   let planned = 0;
   for (const e of workout.entries) {
     done += e.sets.filter((s) => s.done && !s.deletedAt && !s.warmup).length;
-    planned += e.skipped ? 0 : Math.max(e.plan?.sets || 0, 0);
+    planned += e.skipped ? 0 : righePreviste(e.plan, e.laterality);
   }
   if (done === 0) return 'saltata';
   if (planned && done < planned) return 'parziale';

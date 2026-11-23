@@ -36,16 +36,17 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
   // Nuova versione di una scheda (o aggiornamento sul posto di una bozza mai usata) senza scrivere nulla: restituisce
   // la versione e la scheda aggiornate, da salvare insieme. Se la versione attiva è già stata usata in una seduta,
   // ne nasce una nuova e la vecchia resta.
-  async function pianificaVersione(programId, { name, goal, sessions, note = '', origin = 'manuale' }) {
+  async function pianificaVersione(programId, { name, goal, sessions, note = '', origin = 'manuale', changeLog = null }) {
     const prog = await repo.getProgram(programId);
     if (!prog) throw new Error('Scheda non trovata');
     const at = now();
     const used = (await backend.getAll('workouts')).some((w) => w.source?.programId === programId && w.source?.versionId === prog.activeVersionId);
     let version;
-    if (used || origin === 'ai') {
-      version = { id: newId('ver'), programId, number: Math.max(0, ...prog.versions.map((v) => v.number)) + 1, createdAt: at, note, origin, sessions };
+    // le proposte dell'AI e le variazioni di progressione nascono sempre come versione nuova: quella precedente non si tocca
+    if (used || origin === 'ai' || origin === 'progressione') {
+      version = { id: newId('ver'), programId, number: Math.max(0, ...prog.versions.map((v) => v.number)) + 1, createdAt: at, note, origin, sessions, ...(changeLog?.length ? { changeLog } : {}) };
     } else {
-      version = { ...prog.active, sessions, note: note || prog.active.note, updatedAt: at };
+      version = { ...prog.active, sessions, note: note || prog.active.note, updatedAt: at, ...(changeLog?.length ? { changeLog: [...(prog.active.changeLog || []), ...changeLog] } : {}) };
     }
     // Se la scheda attuale riceve per la prima volta dei giorni previsti, da oggi le sedute sono programmate.
     let planPeriods = prog.planPeriods || [];

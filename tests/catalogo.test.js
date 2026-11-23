@@ -95,9 +95,59 @@ test('catalogo: la prescrizione di partenza segue «come proporlo» (e resta 3 �
   assert.deepEqual([curl.sets, curl.repsMin, curl.repsMax, curl.restSec], [3, 8, 12, 60]);
   const plank = newPrescription(CATALOGO_MAP.get('plank'));
   assert.deepEqual([plank.sets, plank.repsMin, plank.durationMin, plank.durationMax], [3, null, 20, 45]);
-  const vecchio = newPrescription(CATALOGO_MAP.get('back_squat')); // nessun «come proporlo»: valori di sempre
+  const vecchio = newPrescription({ id: 'mio', measure: 'kg_reps', laterality: 'bilaterale' }); // esercizio personalizzato senza «come proporlo»: valori di sempre
   assert.deepEqual([vecchio.sets, vecchio.repsMin, vecchio.repsMax, vecchio.rpe, vecchio.restSec], [3, 5, 8, null, null]);
+  const squat = newPrescription(CATALOGO_MAP.get('back_squat')); // gli esercizi del nucleo hanno la proposta dal documento
+  assert.deepEqual([squat.sets, squat.repsMin, squat.repsMax, squat.rpe, squat.restSec], [4, 3, 6, 8, 180]);
+  // nei lavori unilaterali le serie sono per lato (e solo le prescrizioni nuove lo dicono: quelle vecchie contano le righe)
+  assert.equal(newPrescription(CATALOGO_MAP.get('bulgarian_split_squat')).perLato, true);
+  assert.equal(newPrescription(CATALOGO_MAP.get('back_squat')).perLato, false);
   // una scheda costruita con le prescrizioni di partenza è valida per l'importazione
   const bozza = { name: 'Schiena e braccia', sessions: [{ name: 'A', exercises: ['barbell_row', 'chin_up', 'seated_cable_row', 'barbell_curl', 'hammer_curl', 'triceps_pushdown', 'plank'].map((id) => { const p = newPrescription(CATALOGO_MAP.get(id)); return { exerciseId: id, sets: p.sets, repsMin: p.repsMin ?? undefined, repsMax: p.repsMax ?? undefined, durationMin: p.durationMin ?? undefined, durationMax: p.durationMax ?? undefined, rpe: p.rpe ?? undefined, restSec: p.restSec ?? undefined }; }) }] };
   assert.deepEqual(validateProgramDraft(bozza, new Set(CATALOGO.map((e) => e.id))).errors || [], []);
+});
+
+// ---- Proposta iniziale e ruolo: uguali per gli esercizi per l'Ultimate e per quelli generali
+test('catalogo: ogni esercizio, del nucleo o generale, ha una proposta iniziale coerente e un ruolo', async () => {
+  const { RUOLI } = await import('../public/js/core/catalogoNucleo.js');
+  for (const e of CATALOGO) {
+    const p = e.proposta;
+    assert.ok(p, `${e.id}: manca la proposta iniziale`);
+    assert.ok(Object.keys(RUOLI).includes(e.ruolo), `${e.id}: ruolo «${e.ruolo}» non valido`);
+    assert.ok(['documento', 'orientativo'].includes(p.fonte), `${e.id}: la proposta deve dire da dove viene`);
+    assert.ok(p.nota.length >= 30, `${e.id}: nota troppo breve`);
+    assert.ok(p.sets >= 1 && p.sets <= 6, `${e.id}: serie`);
+    assert.ok(p.restSec >= 0 && p.restSec <= 300, `${e.id}: recupero`);
+    assert.ok(p.rpe === null || (p.rpe >= 6 && p.rpe <= 10), `${e.id}: RPE`);
+    const tempo = e.measure === 'time' || e.measure === 'kg_time';
+    if (tempo) assert.ok(p.durationMin >= 5 && p.durationMax >= p.durationMin && p.durationMax <= 120, `${e.id}: durata`);
+    else assert.ok(p.repsMin >= 1 && p.repsMax >= p.repsMin && p.repsMax <= 30, `${e.id}: ripetizioni`);
+    // senza sforzo da graduare: mobilità, salti e lanci (massima intenzione, mai a cedimento)
+    if (e.categoria === 'mobilita' || e.categoria === 'pliometria') assert.equal(p.rpe, null, `${e.id}: niente RPE`);
+  }
+});
+
+test('catalogo: le proposte dei salti rispettano le fasce del documento (poche ripetizioni, recuperi lunghi)', () => {
+  for (const e of CATALOGO.filter((x) => x.categoria === 'pliometria')) {
+    const p = e.proposta;
+    assert.ok(p.sets * p.repsMax <= 20, `${e.id}: troppi contatti per una proposta di partenza`);
+    assert.ok(p.restSec >= 90 && p.restSec <= 180, `${e.id}: recupero tra 90 secondi e 3 minuti (MB8)`);
+  }
+  // le forze principali: 3–5 serie da 3–6, recupero lungo
+  for (const id of ['back_squat', 'front_squat', 'trap_bar_deadlift', 'deadlift']) {
+    const p = CATALOGO_MAP.get(id).proposta;
+    assert.ok(p.sets >= 3 && p.sets <= 5 && p.repsMin >= 3 && p.repsMax <= 6 && p.restSec >= 120, id);
+  }
+  assert.equal(CATALOGO_MAP.get('nordic_curl').proposta.sets, 3);
+  assert.equal(CATALOGO_MAP.get('nordic_curl').proposta.repsMin, 4);
+  assert.equal(CATALOGO_MAP.get('nordic_curl').proposta.repsMax, 8);
+});
+
+test('catalogo: i ruoli dicono dove la continuità è la regola', async () => {
+  const { RUOLI_CONTINUI } = await import('../public/js/core/catalogoNucleo.js');
+  assert.deepEqual(RUOLI_CONTINUI, ['principale', 'potenza', 'prevenzione']);
+  for (const id of ['back_squat', 'trap_bar_deadlift', 'bulgarian_split_squat', 'pull_up']) assert.equal(CATALOGO_MAP.get(id).ruolo, 'principale', id);
+  for (const id of ['cmj', 'broad_jump', 'medball_rotational_throw']) assert.equal(CATALOGO_MAP.get(id).ruolo, 'potenza', id);
+  for (const id of ['nordic_curl', 'copenhagen_plank']) assert.equal(CATALOGO_MAP.get(id).ruolo, 'prevenzione', id);
+  assert.equal(CATALOGO_MAP.get('hip_9090').ruolo, 'mobilita');
 });

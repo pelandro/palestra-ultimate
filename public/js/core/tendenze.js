@@ -1,8 +1,9 @@
 // Tendenze e record calcolati solo dai dati registrati. Una tendenza richiede almeno 4 sedute
 // in 3 giorni diversi; con meno dati non si dice nulla.
 import { exerciseHistory, isCounted, countedSets, isWrittenLoad } from './calc.js';
+import { p } from './parametri.js';
 
-export const SOGLIA_PCT = 2.5; // sotto questa variazione si parla di andamento stabile
+export const SOGLIA_PCT = p('prestazione.cambioMinimoPct'); // sotto questa variazione si parla di andamento stabile
 
 // Valore di riferimento di una seduta per un esercizio, sempre con la sua etichetta.
 // (Una sola seduta: per un andamento nel tempo si usa seriesMetric, che non mescola mai metriche diverse.)

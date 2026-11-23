@@ -2,7 +2,7 @@
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
-import { workoutSummary, lastPerformance, kgFmt } from '../core/calc.js';
+import { workoutSummary, lastPerformance, kgFmt, righePreviste } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
@@ -350,7 +350,7 @@ export async function view(ctx, { id }) {
 
   async function substitute(e) {
     const done = visibleSets(e).filter((x) => x.done).length;
-    const total = e.plan?.sets > 0 ? e.plan.sets : visibleSets(e).length;
+    const total = righePreviste(e.plan, e.laterality) || visibleSets(e).length;
     if (done && done >= total) {
       toast('Tutte le serie di questo esercizio sono già svolte: se vuoi continuare, aggiungi un altro esercizio.', { duration: 5200 });
       return;
