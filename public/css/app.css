@@ -92,7 +92,7 @@
 /* Su iPhone, in alcuni casi, l'area visibile è più alta della pagina: lo sfondo oltre la pagina prende il colore
    della barra in basso, così non resta una fascia nera sotto di essa. */
 html { background: var(--bar-solid); }
-html, body { margin: 0; height: 100%; color: var(--label); }
+html, body { margin: 0; height: 100%; overflow: hidden; color: var(--label); }
 body { background: var(--bg); }
 body {
   font: 17px/1.35 var(--font);
@@ -121,12 +121,17 @@ svg { flex: none; }
 :where(svg) { width: 24px; height: 24px; }
 
 /* ---------- Impaginazione */
-#app { display: flex; flex-direction: column; height: 100%; }
+/* L'app occupa sempre tutto lo schermo e il documento non scorre mai (scorre solo #view): così, se iOS sposta la
+   pagina per mostrare un campo con la tastiera, non resta una fascia vuota sotto la barra delle schede. */
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
 #view {
   flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; outline: none;
   padding: 0 calc(var(--sar) + var(--gut)) 32px calc(var(--sal) + var(--gut));
   scroll-padding: 90px 0 150px; /* i campi che si aprono non finiscono sotto la tastiera o la barra */
 }
+/* Nomi e indirizzi lunghi, anche senza spazi, vanno a capo invece di allargare la pagina. Solo sui testi: sui pulsanti
+   spezzerebbe le parole («Ini-zia»). */
+.largetitle h1, .largetitle .sub, .sec-head h2, .card h3, .card-h, .cell .t, .cell .s, .cell .v, .notice > div, .foot, .card p, .sheet h2, .sheet p, .empty p, .empty h2 { overflow-wrap: anywhere; }
 .page { max-width: 760px; margin: 0 auto; animation: enter 0.22s ease-out; }
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .page, .sheet, .scrim, .toast { animation: none !important; } * { transition: none !important; } }
@@ -139,17 +144,18 @@ svg { flex: none; }
   background: transparent; border-bottom: 0.5px solid transparent; transition: background 0.2s, border-color 0.2s;
 }
 .nav.solid, .nav.compact { background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-color: var(--sep); }
-.nav .left { display: flex; align-items: center; min-width: 0; }
-.nav .right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.nav .left { grid-column: 1; display: flex; align-items: center; min-width: 0; }
+/* colonna 3 esplicita: il titolo compatto è assoluto e non occupa una cella, senza questo i pulsanti a destra finivano al centro, sopra il titolo */
+.nav .right { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 /* il titolo compatto sta al centro senza occupare spazio: così il pulsante «indietro» non si tronca */
-.nav .ctitle { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 6px); height: 44px; line-height: 44px; font-weight: 600; font-size: 17px; opacity: 0; pointer-events: none; transition: opacity 0.18s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32%; text-align: center; }
+.nav .ctitle { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 6px); height: 44px; line-height: 44px; font-weight: 600; font-size: 17px; opacity: 0; pointer-events: none; transition: opacity 0.18s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28%; text-align: center; }
 .nav.compact .ctitle, .nav.solid .ctitle { opacity: 1; }
 .back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 0; margin-left: -6px;
   background: none; border: 0; color: var(--accent-text); font-size: 17px; text-decoration: none; max-width: 100%;
 }
 .back svg { width: 26px; height: 26px; stroke-width: 2.4; }
-.back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 24vw; }
+.back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28vw; }
 .navbtn { min-height: 44px; min-width: 44px; padding: 0 6px; display: inline-grid; place-items: center; background: none; border: 0; color: var(--accent-text); font-size: 17px; text-decoration: none; border-radius: 10px; }
 .navbtn.strong { font-weight: 600; }
 .navbtn svg { width: 24px; height: 24px; }
@@ -165,6 +171,7 @@ svg { flex: none; }
 .sec-head a, .sec-head button { font-size: 15px; color: var(--accent-text); text-decoration: none; background: none; border: 0; min-height: 44px; padding: 0 2px; }
 .group-h { font-size: 13px; color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; margin: 22px 16px 7px; }
 .group-f { font-size: 13px; color: var(--label-2); margin: 7px 16px 0; line-height: 1.4; }
+.group-f + .field { margin-top: 16px; }
 .card { background: var(--surface); border-radius: var(--r); padding: 16px; position: relative; }
 .card + .card { margin-top: 10px; }
 .card.tap { display: block; width: 100%; text-align: left; border: 0; color: inherit; text-decoration: none; transition: transform 0.12s, background 0.15s; }
@@ -176,7 +183,8 @@ svg { flex: none; }
 .big { font-family: var(--font-round); font-size: 34px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .big small { font-size: 17px; font-weight: 600; color: var(--label-2); margin-left: 3px; letter-spacing: 0; }
 .mid { font-family: var(--font-round); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.grid2 > *, .row > .field { min-width: 0; } /* sugli schermi stretti i campi (soprattutto le date) non allargano la riga */
 .grid2 > .card + .card { margin-top: 0; }
 
 .list { background: var(--surface); border-radius: var(--r); overflow: hidden; }
@@ -190,7 +198,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .cell .t { font-size: 17px; line-height: 1.25; }
 .cell .t.b { font-weight: 600; }
 .cell .s { font-size: 15px; color: var(--label-2); margin-top: 2px; line-height: 1.3; }
-.cell .v { color: var(--label-2); font-size: 17px; text-align: right; white-space: nowrap; }
+.cell .v { color: var(--label-2); font-size: 17px; text-align: right; max-width: 58%; }
 .cell .chev { width: 14px; height: 14px; color: var(--label-3); stroke-width: 3; }
 .cell.danger .t { color: var(--danger); }
 .cell.accent .t { color: var(--accent-text); }
@@ -297,7 +305,7 @@ input[type='text'], input[type='number'], input[type='search'], input[type='url'
   background: var(--surface); color: var(--label); font-size: 17px; /* ≥16px: niente zoom su iPhone */
   -webkit-appearance: none; appearance: none;
 }
-input[type='date'], input[type='time'] { display: block; text-align: left; }
+input[type='date'], input[type='time'] { display: block; text-align: left; min-width: 0; }
 input::placeholder, textarea::placeholder { color: var(--label-3); }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--label-2) 50%), linear-gradient(135deg, var(--label-2) 50%, transparent 50%); background-position: calc(100% - 20px) 21px, calc(100% - 14px) 21px; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
 textarea { min-height: 96px; resize: vertical; line-height: 1.4; }

@@ -13,6 +13,7 @@ import * as test from './ui/testatletici.js';
 import * as profilo from './ui/profilo.js';
 import * as seduta from './ui/seduta.js';
 import { applyTheme } from './ui/tema.js';
+import { proteggiVista } from './ui/vista.js';
 
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
@@ -148,6 +149,7 @@ async function registraSW() {
 }
 
 async function boot() {
+  proteggiVista();
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';

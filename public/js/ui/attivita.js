@@ -2,7 +2,7 @@
 import { h, icon, page, list, cell, navButton, badge, openSheet, sheetBar, askConfirm, toast, tile, empty, groupH, groupF } from './kit.js';
 import { replace } from './dom.js';
 import { TIPI_EVENTO, eventTitle, eventLoad, eventDays, normalizeEvent, validateEvent } from '../core/eventi.js';
-import { dateStr, formatDate, monthKey, capitalize, daysBetween } from '../core/dates.js';
+import { dateStr, formatDate, monthKey, capitalize, daysBetween, addDays } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { undoToast } from './comuni.js';
 
@@ -20,9 +20,25 @@ export async function form(ctx, params) {
   const field = (label, input, hint) => h('label', { class: 'field' }, h('span', null, label), input, hint ? h('small', null, hint) : null);
   const numInput = (key, ph) => h('input', { type: 'text', inputmode: 'numeric', value: d[key] ?? '', placeholder: ph, onInput: (e) => { const v = parseInt(e.target.value, 10); d[key] = Number.isFinite(v) ? v : null; } });
 
+  // La data di fine non può precedere l'inizio: il selettore di iOS non sempre rispetta `min`, quindi si controlla qui.
+  let endInput = null;
+  const avvisoFine = () => replace(errBox, d.endDate && d.date && d.endDate < d.date ? h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, 'La fine non può precedere l\'inizio.')) : null);
+  function cambiaInizio(v) {
+    const prima = d.date;
+    d.date = v;
+    if (endInput) {
+      endInput.min = v;
+      // se c'era una fine, si sposta insieme all'inizio e la durata dell'evento resta la stessa
+      if (d.endDate && prima && v) { d.endDate = addDays(v, Math.max(0, daysBetween(prima, d.endDate))); endInput.value = d.endDate !== v ? d.endDate : ''; }
+    }
+    avvisoFine();
+  }
+  function cambiaFine(v) { d.endDate = v; avvisoFine(); }
+
   function draw() {
+    endInput = null;
     const t = TIPI_EVENTO[d.type];
-    const types = h('div', { class: 'grid2', role: 'radiogroup', 'aria-label': 'Tipo di attività', style: 'grid-template-columns:repeat(3,1fr);gap:8px' },
+    const types = h('div', { class: 'grid2', role: 'radiogroup', 'aria-label': 'Tipo di attività', style: 'grid-template-columns:repeat(3,minmax(0,1fr));gap:8px' },
       Object.entries(TIPI_EVENTO).map(([k, v]) => h('button', { class: 'card tap', role: 'radio', 'aria-checked': String(d.type === k), style: `padding:12px 8px;text-align:center;${d.type === k ? 'box-shadow:inset 0 0 0 2px var(--accent)' : ''}`, onClick: () => { d.type = k; draw(); } },
         tile(v.icona, `t-${k}`, true), h('div', { style: 'font-size:13px;font-weight:600;margin-top:6px' }, v.breve))));
     replace(body,
@@ -30,8 +46,8 @@ export async function form(ctx, params) {
       groupH('Dettagli'),
       field('Nome (facoltativo)', h('input', { type: 'text', value: d.title, placeholder: d.type === 'torneo' ? 'Per esempio: Campionato regionale' : t.label, onInput: (e) => { d.title = e.target.value; } })),
       h('div', { class: 'grid2' },
-        field(t.piuGiorni ? 'Dal' : 'Giorno', h('input', { type: 'date', value: d.date, onInput: (e) => { d.date = e.target.value; } })),
-        t.piuGiorni ? field('Al (facoltativo)', h('input', { type: 'date', value: d.endDate && d.endDate !== d.date ? d.endDate : '', min: d.date, onInput: (e) => { d.endDate = e.target.value; } })) : field('Ora (facoltativa)', h('input', { type: 'time', value: d.time, onInput: (e) => { d.time = e.target.value; } }))),
+        field(t.piuGiorni ? 'Dal' : 'Giorno', h('input', { type: 'date', value: d.date, onInput: (e) => cambiaInizio(e.target.value) })),
+        t.piuGiorni ? field('Al (facoltativo)', endInput = h('input', { type: 'date', value: d.endDate && d.endDate !== d.date ? d.endDate : '', min: d.date, onInput: (e) => cambiaFine(e.target.value) })) : field('Ora (facoltativa)', h('input', { type: 'time', value: d.time, onInput: (e) => { d.time = e.target.value; } }))),
       d.type !== 'riposo' ? h('div', { class: 'grid2' },
         field('Durata (min)', numInput('plannedMin', d.type === 'torneo' ? 'totale' : 'es. 90')),
         d.type === 'torneo' ? field('Partite previste', numInput('gamesPlanned', 'es. 6')) : field('Luogo (facoltativo)', h('input', { type: 'text', value: d.location, onInput: (e) => { d.location = e.target.value; } }))) : null,

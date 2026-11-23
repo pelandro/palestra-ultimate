@@ -30,6 +30,45 @@ async function controlloLayout(page, nome) {
   if (r.overflow) nota(`${nome}: scorrimento orizzontale`);
   if (r.piccoli.length) nota(`${nome}: controlli piccoli: ${[...new Set(r.piccoli)].slice(0, 6).join(' | ')}`);
   if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
+  await controlloBarre(page, nome);
+  // di nuovo con la pagina scorsa: il titolo compatto compare accanto ai pulsanti
+  try {
+    const scorso = await page.evaluate(() => { const v = document.getElementById('view'); if (v.scrollHeight <= v.clientHeight + 200) return false; v.scrollTop = 300; return true; });
+    if (scorso) { await page.waitForTimeout(350); await controlloBarre(page, nome + ' (scorsa)'); await page.evaluate(() => { document.getElementById('view').scrollTop = 0; }); }
+  } catch (e) { console.log(`  (${nome}: controllo a pagina scorsa saltato: ${e.message.split('\n')[0]})`); }
+}
+
+// Barre e pannelli: i pulsanti e il titolo non si devono sovrapporre (è già successo: «Salva» sopra «Nuova attività»),
+// il pulsante a destra deve stare a destra, il documento non deve scorrere e la barra delle schede deve toccare il fondo.
+async function controlloBarre(page, nome) {
+  const r = await page.evaluate(() => {
+    const out = [];
+    const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+    const incrocia = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    const nom = (el) => (el.getAttribute('aria-label') || el.textContent || el.className || el.tagName).toString().trim().slice(0, 24);
+    const gruppi = [];
+    for (const nav of document.querySelectorAll('.nav')) {
+      const t = nav.querySelector('.ctitle');
+      const voci = [...nav.querySelectorAll('.left > *, .right > *')].filter(vis);
+      if (t && vis(t) && +getComputedStyle(t).opacity > 0.5) voci.push(t);
+      gruppi.push({ voci, contenitore: nav, destra: nav.querySelector('.right'), tipo: 'barra' });
+    }
+    for (const bar of document.querySelectorAll('.sheet-bar')) gruppi.push({ voci: [...bar.children].filter((c) => vis(c) && (c.textContent || '').trim()), contenitore: bar, destra: bar.querySelector('.r'), tipo: 'pannello' });
+    for (const g of gruppi) {
+      const rr = g.voci.map((el) => [el, el.getBoundingClientRect()]);
+      for (let i = 0; i < rr.length; i++) for (let j = i + 1; j < rr.length; j++) if (incrocia(rr[i][1], rr[j][1])) out.push(`${g.tipo}: «${nom(rr[i][0])}» si sovrappone a «${nom(rr[j][0])}»`);
+      if (g.destra && vis(g.destra) && g.destra.children.length) {
+        const c = g.contenitore.getBoundingClientRect(); const d = g.destra.getBoundingClientRect();
+        if (d.right < c.right - 30 || d.left < c.left + c.width / 2 - 1) out.push(`${g.tipo}: i pulsanti a destra non stanno a destra (${Math.round(d.left)}–${Math.round(d.right)} su ${Math.round(c.width)})`);
+      }
+    }
+    const se = document.scrollingElement;
+    if (se.scrollTop !== 0 || se.scrollLeft !== 0) out.push(`il documento è scorso (${se.scrollTop})`);
+    const tb = document.getElementById('tabbar');
+    if (tb && vis(tb) && Math.abs(tb.getBoundingClientRect().bottom - innerHeight) > 1) out.push(`la barra delle schede non tocca il fondo (${Math.round(tb.getBoundingClientRect().bottom)} su ${innerHeight})`);
+    return out;
+  });
+  for (const m of [...new Set(r)].slice(0, 5)) nota(`${nome}: ${m}`);
 }
 
 // Controlli sui moduli: etichette su una riga, campi allineati, frecce dei menu, nessun segnaposto doppio,
@@ -147,6 +186,19 @@ async function controlloModuli(page, nome) {
   await page.locator('label.field', { hasText: 'Nome' }).locator('input').fill('Coppa di prova');
   await page.locator('label.field', { hasText: 'Al (facoltativo)' }).locator('input').fill(giorno(3));
   await page.locator('label.field', { hasText: 'Partite previste' }).locator('input').fill('6');
+  // la fine non può precedere l'inizio: spostando l'inizio, la fine lo segue; una fine anteriore è segnalata subito
+  const dal = page.locator('label.field', { hasText: 'Dal' }).locator('input'); const al = page.locator('label.field', { hasText: 'Al (facoltativo)' }).locator('input');
+  await dal.fill(giorno(10));
+  assert.equal(await al.inputValue(), giorno(11), 'spostando l\'inizio la fine lo segue');
+  assert.equal(await al.getAttribute('min'), giorno(10), 'il minimo della fine segue l\'inizio');
+  await al.fill(giorno(5));
+  assert.equal(await page.locator('.notice.danger').count(), 1, 'una fine prima dell\'inizio va segnalata subito');
+  await dal.fill(giorno(2)); await al.fill(giorno(3));
+  assert.equal(await page.locator('.notice.danger').count(), 0, 'il segnale sparisce quando le date tornano in ordine');
+  // campo a fuoco e poi lasciato: il documento non deve essere scorso e la barra deve restare in fondo
+  await page.locator('label.field', { hasText: 'Note' }).locator('textarea').focus();
+  await page.evaluate(() => window.scrollTo(0, 300)); await page.locator('label.field', { hasText: 'Note' }).locator('textarea').blur(); await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0, 'il documento non deve restare scorso');
   await shot('11-nuovo-torneo');
   await btn('Aggiungi attività').click();
   await page.waitForSelector('h1:text("Coppa di prova")');
@@ -494,6 +546,16 @@ async function controlloModuli(page, nome) {
     for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
+  // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)
+  await page.setViewportSize({ width: 320, height: 568 });
+  const lungo = await page.evaluate(async (g) => {
+    const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+    const r = createRepo(await openBackend());
+    const e = await r.saveEvent({ type: 'ultimate', date: g, title: 'Supercalifragilistichespiralidosoallenamentoconnomesenzaspazi', location: 'Palazzetto "Città di Castelfranco Veneto", via dei Giardini 123', plannedMin: 90 });
+    return e.id;
+  }, giorno(1));
+  for (const r of ['oggi', `attivita/${lungo}`, `attivita/${lungo}/modifica`, 'attivita/nuova']) { await vai(r); await shot(`28-lungo-${r.split('/')[0]}`); }
+  await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).deleteEvent(id); }, lungo);
   // menu e campi dentro i pannelli (prescrizione di un esercizio)
   await page.setViewportSize({ width: 390, height: 844 });
   await vai('schede/nuova');

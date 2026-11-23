@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.3.2
+
+- **Barra in alto**: i pulsanti a destra («Salva», «Modifica», «+») stavano al centro, sopra il titolo (per esempio «Salva» sopra «Nuova attività»). Ora stanno a destra su tutte le schermate.
+- **Fascia nera sotto la barra delle schede** (a volte su iPhone): l'app occupa sempre tutto lo schermo e il documento non può più scorrere; se iOS lo sposta (tastiera, ritorno nell'app) viene riportato a posto. Non riproducibile fuori da un iPhone vero: va verificato sul telefono.
+- **Date di un torneo**: la fine non può precedere l'inizio. Spostando «Dal» la fine si sposta insieme; una fine anteriore è segnalata subito.
+- **Testi lunghi** (nomi o luoghi senza spazi, indirizzi): vanno a capo invece di allargare la pagina; i valori lunghi nelle liste (per esempio il luogo) vanno a capo. Sugli schermi stretti (320 px) le colonne di campi, soprattutto le date, non escono più dallo schermo.
+- Etichetta «indietro» meno tagliata sugli schermi piccoli e spazio sopra «Note» nel modulo delle attività.
+- La prova nel browser ora controlla sovrapposizioni nelle barre (anche con la pagina scorsa), posizione dei pulsanti, documento che scorre, barra delle schede in fondo e testi lunghi su schermo da 320 px.
+
 ## 0.3.1
 
 - **Base metodologica** nella richiesta a Claude: 19 punti ricavati dal documento di partenza (le due ricerche fornite, Consensus e Perplexity), ciascuno con fonte e livello di evidenza (indicazione di coach, sintesi di ricerca, evidenza indiretta, scelta ragionata). Dosaggi riportati come orientativi; dichiarato che non è una verifica indipendente degli studi e che cosa le ricerche non stabiliscono.
