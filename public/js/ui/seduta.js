@@ -1,7 +1,7 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty } from './kit.js';
 import { replace } from './dom.js';
-import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf } from '../core/workout.js';
+import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { describePlan } from '../core/programs.js';
@@ -244,12 +244,12 @@ export async function view(ctx, { id }) {
       const input = h('input', { type: 'text', inputmode: dec ? 'decimal' : 'numeric', value: cur()[key] ?? '', 'aria-label': `${label} (${unit})`, placeholder: key === 'load' && e.usesBodyweight && bodyKg ? String(bodyKg).replace('.', ',') : '—',
         onChange: (ev) => {
           const v = parseFloat(String(ev.target.value).replace(',', '.'));
-          upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false } : {}) }, { quiet: true });
+          upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) }, { quiet: true });
         } });
       const bump = (d) => {
         const base = Number(cur()[key]) || 0;
         // dal peso corporeo automatico si parte per aggiungere o togliere zavorra
-        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100), ...(key === 'load' ? { autoBodyweight: false } : {}) });
+        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100), ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) });
       };
       return h('div', { class: 'stepper' },
         h('button', { 'aria-label': `Diminuisci ${label}`, onClick: () => bump(-st) }, '−'),
@@ -304,7 +304,7 @@ export async function view(ctx, { id }) {
     unlockAudio();
     const sdNext = e.laterality === 'unilaterale' && s.side ? (s.side === 'dx' ? 'sx' : 'dx') : null;
     // senza carico indicato, per gli esercizi a peso corporeo vale il peso corporeo del profilo
-    mutateEntry(e.id, (x) => updateSet(x, s.id, { done: true, ...autoBodyweightPatch(x, x.sets.find((z) => z.id === s.id), bodyKg) }, nowIso()));
+    mutateEntry(e.id, (x) => propagateLoad(updateSet(x, s.id, { done: true, ...autoBodyweightPatch(x, x.sets.find((z) => z.id === s.id), bodyKg) }, nowIso()), s.id));
     // la serie successiva propone l'altro lato: sui lavori unilaterali basta un tocco
     if (sdNext) {
       const en = w.entries.find((x) => x.id === e.id);

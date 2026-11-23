@@ -31,11 +31,56 @@ async function controlloLayout(page, nome) {
   if (r.piccoli.length) nota(`${nome}: controlli piccoli: ${[...new Set(r.piccoli)].slice(0, 6).join(' | ')}`);
   if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
   await controlloBarre(page, nome);
+  await controlloSpazi(page, nome);
   // di nuovo con la pagina scorsa: il titolo compatto compare accanto ai pulsanti
   try {
     const scorso = await page.evaluate(() => { const v = document.getElementById('view'); if (v.scrollHeight <= v.clientHeight + 200) return false; v.scrollTop = 300; return true; });
     if (scorso) { await page.waitForTimeout(350); await controlloBarre(page, nome + ' (scorsa)'); await page.evaluate(() => { document.getElementById('view').scrollTop = 0; }); }
   } catch (e) { console.log(`  (${nome}: controllo a pagina scorsa saltato: ${e.message.split('\n')[0]})`); }
+}
+
+// Spaziature e sovrapposizioni: schede, liste e avvisi uno sotto l'altro devono avere sempre lo stesso respiro (mai
+// attaccati), e nessun pulsante o campo deve coprirne un altro né stargli addosso nella stessa riga.
+async function controlloSpazi(page, nome) {
+  const r = await page.evaluate(() => {
+    const out = [];
+    const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.position !== 'fixed' && !el.closest('.sr, svg, #layer, .restpill, .banner-update'); };
+    const nom = (el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} «${(el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 22)}»`;
+    const BLOCCO = '.card, .list, .notice, .sec, section, .segmented, .chips, .hint, .empty, .btn.block, .stack, .grid2, .grid-wide, .ring-wrap';
+    // 1. blocchi consecutivi nello stesso contenitore
+    for (const parent of document.querySelectorAll('#view .page, #view .sec, #view .stack, #view .card')) {
+      const kids = [...parent.children].filter((c) => vis(c) && c.matches(BLOCCO) && getComputedStyle(c).position !== 'sticky');
+      for (let i = 1; i < kids.length; i++) {
+        const a = kids[i - 1].getBoundingClientRect(); const b = kids[i].getBoundingClientRect();
+        const gap = b.top - a.bottom;
+        if (gap < 6 && b.top >= a.top) out.push(`attaccati (${Math.round(gap)} px): ${nom(kids[i - 1])} e ${nom(kids[i])}`);
+      }
+    }
+    // 2. controlli che si coprono (esclusi i contenitori e i contenuti di uno stesso controllo)
+    const ctl = [...document.querySelectorAll('#view button, #view a[href], #view input:not([type=hidden]):not(.sr), #view select, #view textarea, #tabbar a')].filter((e) => vis(e) && !e.closest('.sr') && e.getAttribute('tabindex') !== '-1' || e.matches('input[type=checkbox]'));
+    const rects = ctl.map((e) => [e, e.getBoundingClientRect()]);
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const [a, ra] = rects[i]; const [b, rb] = rects[j];
+      if (a.contains(b) || b.contains(a)) continue;
+      // barre fisse e barra delle schede: il contenuto scorre sotto di loro, non è una sovrapposizione
+      const fissa = (e) => e.closest('.nav, .sessionbar, #tabbar, .sheet');
+      if (!!fissa(a) !== !!fissa(b)) continue;
+      const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left); const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      if (w > 2 && h > 2) out.push(`si coprono: ${nom(a)} e ${nom(b)}`);
+    }
+    // 3. pulsanti nella stessa riga troppo vicini
+    for (const parent of document.querySelectorAll('#view .row, #view .stack, #view .grid2, #view .acts, #view .chips')) {
+      const kids = [...parent.children].filter((c) => vis(c) && c.matches('.btn, .chip, .iconbtn, button, .card.tap'));
+      for (let i = 1; i < kids.length; i++) {
+        const a = kids[i - 1].getBoundingClientRect(); const b = kids[i].getBoundingClientRect();
+        const stessaRiga = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+        const gapX = b.left - a.right;
+        if (stessaRiga && gapX >= 0 && gapX < 5 && !parent.matches('.segmented')) out.push(`troppo vicini (${Math.round(gapX)} px): ${nom(kids[i - 1])} e ${nom(kids[i])}`);
+      }
+    }
+    return out;
+  });
+  for (const m of [...new Set(r)].slice(0, 6)) nota(`${nome}: ${m}`);
 }
 
 // Barre e pannelli: i pulsanti e il titolo non si devono sovrapporre (è già successo: «Salva» sopra «Nuova attività»),
@@ -640,6 +685,26 @@ async function controlloModuli(page, nome) {
   assert.deepEqual(dopo.slice(0, 2), [{ id: 'back_squat', plan: 1, visibili: 1, fatte: 1 }, { id: 'goblet_squat', plan: 2, visibili: 2, fatte: 0 }], 'la serie svolta resta, il nuovo esercizio ne prevede 2');
   await shot('43-seduta-sostituita');
   await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const W = await import('/js/core/workout.js'); const r = createRepo(await openBackend()); await r.saveWorkout(W.finishWorkout(await r.getWorkout(id), 'annullata', new Date().toISOString())); }, wid);
+
+  // pesi riproposti: l'ultima volta (20 kg al goblet squat) e, nella stessa seduta, la serie dopo riparte dal peso appena usato
+  const wid2 = await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const W = await import('/js/core/workout.js'); const S = await import('/js/data/sessione.js');
+    const r = createRepo(await openBackend());
+    const ex = (await r.listExercises()).find((e) => e.id === 'goblet_squat');
+    const now = new Date().toISOString();
+    const w = { ...W.emptyWorkout({ date: now.slice(0, 10), name: 'Prova pesi' }, now), entries: [await S.entryFor(r, ex, null)] };
+    return (await r.saveWorkout(w)).id;
+  });
+  await vai(`seduta/${wid2}`);
+  await page.waitForSelector('.panel');
+  assert.equal(await page.getByLabel('carico (kg)').inputValue(), '20', 'come default si ripropone il peso dell\'ultima volta');
+  await page.getByLabel('carico (kg)').fill('25');
+  await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
+  await btn('Fatta', { exact: true }).click();
+  await page.waitForSelector('.setrow.done');
+  assert.equal(await page.getByLabel('carico (kg)').inputValue(), '25', 'la serie dopo riparte dal peso appena usato');
+  await shot('43b-pesi-riproposti');
+  await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const W = await import('/js/core/workout.js'); const r = createRepo(await openBackend()); await r.saveWorkout(W.finishWorkout(await r.getWorkout(id), 'annullata', new Date().toISOString())); }, wid2);
 
   // promemoria nel calendario del telefono
   await vai('profilo/promemoria');

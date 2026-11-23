@@ -215,7 +215,7 @@ export async function view(ctx) {
 
   // ---- diario del recupero (facoltativo)
   const rec = hasData ? recoveryToday(ctx, data) : null;
-  if (rec) root.append(rec.classList?.contains('cell') ? list(rec) : rec);
+  if (rec) root.append(section(null, {}, rec.classList?.contains('cell') ? list(rec) : rec)); // dentro una sezione: stesso respiro delle altre
 
   // ---- gare e prove in arrivo
   const arrivo = inArrivo(data, today);
