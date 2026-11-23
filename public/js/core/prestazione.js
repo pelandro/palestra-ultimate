@@ -12,12 +12,23 @@ import { isActive } from './eventi.js';
 import { p } from './parametri.js';
 
 export const CAPACITA = {
-  salto: { label: 'Salto', test: ['cmj', 'squat_jump', 'broad_jump', 'sl_broad_jump'] },
+  salto: { label: 'Salto', test: ['cmj', 'squat_jump', 'broad_jump', 'sl_broad_jump', 'rsi_dj'] },
   velocita: { label: 'Accelerazione e velocità', test: ['sprint_10', 'sprint_20'] },
   direzione: { label: 'Cambio di direzione e agilità', test: ['cod_505', 'pro_agility'] },
   forza: { label: 'Forza', test: ['forza', 'max_reps'] },
 };
 export const capacitaDi = (typeId) => Object.keys(CAPACITA).find((k) => CAPACITA[k].test.includes(typeId)) || 'altro';
+
+// Soglia sotto la quale un cambiamento non si distingue dalla variabilità del test, dalle ricerche (MB26): CMJ dal coefficiente di
+// variazione; sprint 10 e 20 m dalla variazione minima rilevabile con fotocellule (solo se il protocollo lo indica);
+// per gli altri test una soglia di partenza non validata.
+const CON_FOTOCELLULE = /fotocell|photocell|timing gate|cancelletti/i;
+export function sogliaCambio(typeId, protocol = '') {
+  if (typeId === 'cmj') return { pct: p('prestazione.cmjVariabilitaPct'), fonte: 'coefficiente di variazione del CMJ (MB26)' };
+  if (typeId === 'sprint_10' && CON_FOTOCELLULE.test(protocol)) return { assoluta: p('prestazione.mdcSprint10'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
+  if (typeId === 'sprint_20' && CON_FOTOCELLULE.test(protocol)) return { assoluta: p('prestazione.mdcSprint20'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
+  return { pct: p('prestazione.cambioMinimoPct'), fonte: 'soglia di partenza, non validata per questo test' };
+}
 
 const norm = (s) => String(s || '').trim().toLowerCase();
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -60,10 +71,13 @@ export function confrontoTest({ tests, types, from, to, events = [], pesi = null
     const pct = round1((delta / base.value) * 100);
     const protocolloDiverso = norm(ultimo.protocol) !== norm(base.protocol);
     let stato;
+    const soglia = sogliaCambio(t.id, ultimo.protocol);
+    const giorniTra = daysBetween(base.date, ultimo.date);
+    if (giorniTra < p('prestazione.giorniMinimiTest')) note.push(`I due test sono a ${giorniTra} ${giorniTra === 1 ? 'giorno' : 'giorni'} di distanza: la finestra più usata negli studi è di ${p('prestazione.giorniMinimiTest')} giorni.`);
     if (protocolloDiverso) { stato = 'protocollo-diverso'; note.push('I due test hanno protocolli diversi (per esempio un altro metodo di misura): non sono confrontabili.'); }
-    else if (Math.abs(pct) < p('prestazione.cambioMinimoPct')) stato = 'stabile';
+    else if (soglia.assoluta != null ? Math.abs(delta) < soglia.assoluta : Math.abs(pct) < soglia.pct) stato = 'stabile';
     else stato = migliore(ultimo.value, base.value, t.better) ? 'migliorato' : 'peggiorato';
-    const v = { ...voce, stato, ultimo, base, delta, pct, giorni: daysBetween(base.date, ultimo.date), note, migliore: bestOf(serie, t.better) };
+    const v = { ...voce, stato, ultimo, base, delta, pct, giorni: giorniTra, soglia, note, migliore: bestOf(serie, t.better) };
     // forza relativa (carico ÷ peso corporeo): solo per le prove di forza e solo se si conosce il peso
     if (t.id === 'forza' && pesi) {
       const p1 = pesoAl(pesi, ultimo.date); const p0 = pesoAl(pesi, base.date);

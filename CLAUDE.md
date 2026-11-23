@@ -20,14 +20,14 @@ Sito statico in `public/`, **senza build e senza dipendenze a runtime** (moduli 
 
 - `js/core/`: logica pura. **Non usa `document`, `window`, `localStorage`** (un test lo verifica), così si prova da Node.
   - `calc.js` (statistiche, e1RM), `workout.js` (seduta), `catalog.js`, `programs.js` (schede), `profile.js`, `backup.js`
-  - `proposteAI.js` (riepilogo dati, testo della richiesta, validazione della risposta, controlli, confronto), `baseMetodologica.js` (19 punti da `docs/kit/01`, con fonte ed evidenza) e `assistente.js` (interfaccia dei fornitori: oggi solo «manuale»)
+  - `proposteAI.js` (riepilogo dati, testo della richiesta, validazione della risposta, controlli, confronto), `baseMetodologica.js` (31 punti da `docs/kit/01` e `docs/kit/04`, con fonte ed evidenza) e `assistente.js` (interfaccia dei fornitori: oggi solo «manuale»)
   - `parametri.js` (**tutte le soglie** della programmazione, ognuna con la provenienza: documento di partenza, scelta applicata o regola del progetto), `carichi.js` (massimale testato, stimato, ultimo usato; carico suggerito), `volume.js` (serie previste e svolte per gruppo e capacità, controlli), `progressione.js` (sali/resta/scendi/varia/chiedi, continuità, variazioni con registro), `fase.js` (fase rispetto a tornei e partite), `prestazione.js` (confronto dei test per periodo)
   - `eventi.js` (tornei con registrazione per giornata, partite, Ultimate, riposi, test), `recupero.js` (diario del recupero), `promemoria.js` (file .ics), `videoCurati.js` (video verificati), `testAtletici.js`, `pianificazione.js` (sedute previste ed esiti, costanza), `carico.js` (RPE × minuti), `tendenze.js` (tendenze e record), `suggerimenti.js`
 - `js/data/`: archivio (`backends.js`: IndexedDB e memoria), `repo.js` (unico punto che legge e scrive), `sessione.js`.
 - `js/ui/`: schermate e componenti. `kit.js` contiene i componenti in stile iOS (pagina con titolo grande, celle, liste, segmenti, interruttori, pannelli, conferme, avvisi con «Annulla»); `chart.js` anelli e grafici SVG; `azioni.js` le azioni sulle sedute previste. Si costruisce il DOM con `h()`; **mai innerHTML sui dati** (un test lo verifica).
 - `css/app.css`: sistema grafico. **Tutti i colori sono token** (`--label`, `--surface`, `--accent`, `--c-gym`…) ridefiniti per il tema chiaro; `tests/contrasto.test.js` verifica il contrasto (≥ 4,5:1) nei due temi.
 - `sw.js`: una cache per versione (`palestra-<impronta>`), installata tutta insieme; la nuova versione si attiva solo con «Aggiorna» o alla chiusura dell'app, mai a metà seduta. `_headers` e `wrangler.toml`: Cloudflare. Dopo ogni modifica a `wrangler.toml` provare con `npx wrangler deploy --dry-run`.
-- `docs/kit/`: documenti di partenza. **Leggili prima di toccare programmazione, catalogo o parte AI**: `01_base_scientifica_metodologica.md` (metodo), `02_specifiche_app_palestra.md` (requisiti), `03_prompt_claude_code.md` (ruolo e fasi).
+- `docs/kit/`: documenti di partenza. **Leggili prima di toccare programmazione, catalogo o parte AI**: `01_base_scientifica_metodologica.md` (metodo), `02_specifiche_app_palestra.md` (requisiti), `03_prompt_claude_code.md` (ruolo e fasi), `04_ricerche_integrative.md` (volume, autoregolazione, calendario, test, infortuni, tornei: dove le ricerche dicono «non trovato» non si inventa).
 
 ## Versione
 

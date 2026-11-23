@@ -35,9 +35,9 @@ const INDICAZIONI = {
     ruoli: { complementare: 'Valuta di ridurre o togliere qualche serie.', mobilita: 'Come sempre.' },
   },
   'settimana-gara': {
-    testo: 'Settimana di gara: poche serie di qualità, nessuna novità e niente cedimento. La palestra non deve togliere energie al campo.',
-    perche: 'Con la gara vicina conta arrivare freschi; il documento non indica una regola valida per tutti (MB17, MB18).',
-    ruoli: { principale: 'Mantieni, con poche serie e carichi che non stancano.', potenza: 'Mantieni la qualità: poche ripetizioni, massima intenzione.', complementare: 'Valuta di saltarlo o ridurlo.', prevenzione: 'Mantienilo, è leggero.' },
+    testo: 'Settimana di gara: poche serie di qualità, nessuna novità e niente cedimento. Evita forza pesante e salti intensi nelle 48 ore prima della gara. La palestra non deve togliere energie al campo.',
+    perche: 'Con la gara vicina conta arrivare freschi: tra i tecnici la pratica più comune è lasciare 48 ore tra forza o potenza e gara (MB25); non c\'è una regola dimostrata per l\'Ultimate (MB18).',
+    ruoli: { principale: 'Mantieni, con poche serie e carichi che non stancano; non farlo nelle 48 ore prima della gara.', potenza: 'Mantieni la qualità: poche ripetizioni, massima intenzione, non nelle 48 ore prima della gara.', complementare: 'Valuta di saltarlo o ridurlo.', prevenzione: 'Mantienilo, è leggero.' },
   },
   torneo: {
     testo: 'Torneo in corso: il carico di gioco è alto. In palestra, se c\'è, solo mantenimento breve; guarda il carico reale di ogni giornata.',
@@ -46,7 +46,7 @@ const INDICAZIONI = {
   },
   'dopo-torneo': {
     testo: 'Dopo il torneo: rientro graduale. Riparti con meno volume e senza aumentare i carichi finché non ti senti recuperato.',
-    perche: 'Dopo molte partite il recupero va considerato prima di riprendere i carichi; quanto serve dipende dal torneo e da come stai (MB18).',
+    perche: 'Dopo una gara il recupero completo può richiedere più di 72 ore (calcio; MB25) e dopo un torneo di più giorni non c\'è un protocollo stabilito per l\'Ultimate: dipende dal torneo e da come stai (MB18).',
     ruoli: { principale: 'Riparti leggero e osserva come vanno le serie.', complementare: 'Valuta di rimandarlo.' },
   },
   'senza-calendario': {

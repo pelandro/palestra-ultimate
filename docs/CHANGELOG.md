@@ -1,5 +1,20 @@
 # Cronologia delle modifiche
 
+## 0.6.1
+
+Le ricerche integrative (Consensus e Perplexity, due giri di richieste) entrano nella base di conoscenze e correggono alcune soglie. Dati e backup restano compatibili.
+
+- **Nuovo documento di partenza** `docs/kit/04_ricerche_integrative.md`: forza e volume, pliometria, mantenimento in stagione, RPE/RIR e stime del massimale, progressione e stallo, taper e recupero, affidabilità dei test, infortuni e prevenzione, richieste fisiche e tornei dell'Ultimate, sonno e nutrizione, programmi pubblicati. Dove le ricerche hanno scritto «Non trovato» resta una lacuna dichiarata.
+- **Base metodologica da 19 a 31 punti** (MB20–MB31), citabili da Claude nelle schede con la loro fonte e il loro livello di evidenza; un test verifica che ogni punto corrisponda al documento.
+- **Soglie corrette con le fonti**:
+  - serie dei lavori principali: sotto le 2 serie (prima 3) compare la nota «poche serie», perché per la forza 2–3 serie per esercizio bastano e 4–6 non risultano superiori;
+  - contatti pliometrici: la segnalazione parte da 80 a seduta (prima 40); le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori;
+  - **test atletici**: «stabile» non è più un 2,5% uguale per tutti: il CMJ usa il suo coefficiente di variazione (5,8%), lo sprint 10 e 20 m con fotocellule la variazione minima rilevabile (0,044 e 0,057 s); per gli altri test resta una soglia di partenza dichiarata non validata. Due test a meno di 7 giorni si segnalano.
+- **Nuovo test «RSI da drop jump»** per la reattività, con l'avviso che i protocolli di RSI non sono confrontabili; il CMJ ricorda che i tappetini tipo Just Jump danno valori più alti.
+- **Settimana di gara e dopo il torneo**: le indicazioni dicono di evitare forza pesante e salti intensi nelle 48 ore prima della gara (la pratica più comune tra i tecnici, non una regola dimostrata per l'Ultimate) e che dopo una gara il recupero completo può richiedere più di 72 ore.
+- **Carico e rischio di infortuni**: le segnalazioni sul volume o sul carico sportivo molto più alto del solito dicono che non sono indicatori validati del rischio di infortunio (il rapporto acuto/cronico è contestato).
+- **Chiedi a Claude**: la richiesta ricorda che 2–3 serie per esercizio principale possono bastare, che non esiste un volume ottimale dimostrato per atleti di Ultimate e che si evita la forza pesante nelle 48 ore prima di una gara.
+
 ## 0.6.0
 
 Programmazione adattiva: l'app non si limita a registrare, ma propone carichi, progressioni e variazioni **dai dati reali**, con il perché, e lascia sempre l'ultima parola a te. Dati e backup precedenti restano compatibili (archivio versione 4, backup formato 4: i nuovi campi sono tutti facoltativi). Come decide: [`docs/PROGRAMMAZIONE.md`](PROGRAMMAZIONE.md).

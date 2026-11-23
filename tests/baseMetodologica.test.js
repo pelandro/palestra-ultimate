@@ -9,7 +9,8 @@ import { buildSummary, buildRequestText, riassuntoContenuto, validaRisposta } fr
 import { CATALOGO, mergeExercises } from '../public/js/core/catalog.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const doc = fs.readFileSync(path.join(here, '..', 'docs', 'kit', '01_base_scientifica_metodologica.md'), 'utf8').replace(/\s+/g, ' ').toLowerCase();
+const leggi = (f) => fs.readFileSync(path.join(here, '..', 'docs', 'kit', f), 'utf8').replace(/\s+/g, ' ').toLowerCase();
+const docs = { 1: leggi('01_base_scientifica_metodologica.md'), 4: leggi('04_ricerche_integrative.md') };
 const esercizi = mergeExercises(CATALOGO, []);
 const known = new Set(esercizi.map((e) => e.id));
 
@@ -26,7 +27,7 @@ test('base: ID in sequenza e unici, evidenza e fonte sempre dichiarate', () => {
 
 test('base: ogni punto ha frammenti presenti nel documento di partenza (nessuna deriva)', () => {
   for (const b of BASE) for (const r of b.riscontri) {
-    assert.ok(doc.includes(r.replace(/\s+/g, ' ').toLowerCase()), `${b.id}: «${r}» non compare in docs/kit/01`);
+    assert.ok(docs[Number(b.doc || 1)].includes(r.replace(/\s+/g, ' ').toLowerCase()), `${b.id}: «${r}» non compare in docs/kit/0${Number(b.doc || 1)}`);
   }
 });
 

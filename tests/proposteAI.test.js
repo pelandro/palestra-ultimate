@@ -178,7 +178,7 @@ test('controlli dell\'app: giorni, attrezzatura, pliometria, tempo', () => {
   assert.ok(pochiGiorni.some((x) => x.testo.includes('2 giorni diversi') && x.livello === 'attenzione'));
   const senzaAttrezzi = controlliApp(base.proposta, ctxV({ attrezzatura: ['banda'] }));
   assert.ok(senzaAttrezzi.some((x) => x.testo.includes('Goblet squat') && x.testo.includes('attrezzatura')));
-  const plio = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'P', exercises: [{ exerciseId: 'box_jump', sets: 6, repsMin: 8, repsMax: 8, rationale: 'xxxxxx' }] }] })), ctxV());
+  const plio = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'P', exercises: [{ exerciseId: 'box_jump', sets: 10, repsMin: 9, repsMax: 9, rationale: 'xxxxxx' }] }] })), ctxV());
   assert.ok(controlliApp(plio.proposta, ctxV()).some((x) => x.testo.includes('pliometrici')));
   const lunga = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'L', exercises: Array.from({ length: 9 }, () => ({ exerciseId: 'rdl', sets: 4, repsMin: 5, rationale: 'xxxxxx' })) }] })), ctxV({ minutiSeduta: 45 }));
   assert.ok(controlliApp(lunga.proposta, ctxV({ minutiSeduta: 45 })).some((x) => x.testo.includes('45 minuti')));

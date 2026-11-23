@@ -8,7 +8,7 @@ export const FONTI = { documento: 'documento di partenza', scelta: 'scelta appli
 
 export const PARAMETRI = {
   // ---- Massimali e carichi
-  'stima.maxRep': { v: 10, fonte: 'progetto', nota: 'Oltre 10 ripetizioni la stima del massimale è troppo incerta (regola del progetto: il tetto vale solo per la stima, mai per ciò che si registra).' },
+  'stima.maxRep': { v: 10, fonte: 'progetto', nota: 'Oltre 10 ripetizioni la stima del massimale è troppo incerta (regola del progetto: il tetto vale solo per la stima, mai per ciò che si registra). Le formule sono più accurate con 3–6 ripetizioni e peggiorano oltre le 10 (MB23).' },
   'stima.maxRiserva': { v: 3, fonte: 'scelta', nota: 'Serie con più di 3 ripetizioni in riserva non entrano nella stima: sarebbe una congettura.' },
   'stima.maxRepEffettive': { v: 12, fonte: 'scelta', nota: 'Ripetizioni + riserva oltre 12: la formula non è più ragionevole.' },
   'stima.sedute': { v: 3, fonte: 'scelta', nota: 'La stima è la mediana delle migliori delle ultime 3 sedute: una seduta anomala non la sposta.' },
@@ -22,15 +22,15 @@ export const PARAMETRI = {
   // ---- Progressione
   'progressione.sedute': { v: 2, fonte: 'scelta', nota: 'Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola.' },
   'progressione.eccessoRpe': { v: 1, fonte: 'scelta', nota: 'Sforzo oltre l\'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre.' },
-  'stallo.sedute': { v: 4, fonte: 'scelta', nota: 'Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato.' },
+  'stallo.sedute': { v: 4, fonte: 'scelta', nota: 'Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l\'ottava e la dodicesima (MB24).' },
   'saltato.finestra': { v: 3, fonte: 'scelta', nota: 'Finestra delle ultime 3 sedute in cui era previsto l\'esercizio, per contare quante volte è stato saltato.' },
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
 
   // ---- Volume
-  'volume.contattiPlioSeduta': { v: 40, fonte: 'scelta', nota: 'Oltre circa 40 contatti pliometrici in una seduta si segnala di tenerli bassi (il documento dice poche ripetizioni e qualità prima del volume, MB8, ma non dà un tetto).' },
-  'volume.serieMinPrincipale': { v: 3, fonte: 'documento', rif: 'MB6', nota: 'Per i lavori principali il documento riporta 3–5 serie.' },
-  'volume.serieMaxPrincipale': { v: 5, fonte: 'documento', rif: 'MB6', nota: 'Per i lavori principali il documento riporta 3–5 serie.' },
-  'volume.saltoSettimana': { v: 1.5, fonte: 'scelta', nota: 'Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto.' },
+  'volume.contattiPlioSeduta': { v: 80, fonte: 'scelta', nota: 'Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21).' },
+  'volume.serieMinPrincipale': { v: 2, fonte: 'documento', rif: 'MB20', nota: 'Per i lavori principali 2–3 serie per esercizio e per seduta bastano per la forza; sotto le 2 serie lo stimolo può essere scarso.' },
+  'volume.serieMaxPrincipale': { v: 5, fonte: 'documento', rif: 'MB6', nota: 'Per i lavori principali il documento di partenza riporta fino a 5 serie; 4–6 serie non risultano superiori a 2–3 (MB20).' },
+  'volume.saltoSettimana': { v: 1.5, fonte: 'scelta', nota: 'Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28).' },
   'volume.mediaMinimaSalto': { v: 3, fonte: 'scelta', nota: 'Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo.' },
   'volume.settimanePrecedenti': { v: 3, fonte: 'scelta', nota: 'Settimane precedenti usate come confronto per il volume.' },
   'volume.similiSeduta': { v: 4, fonte: 'scelta', nota: 'Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile.' },
@@ -39,7 +39,7 @@ export const PARAMETRI = {
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },
   'fase.giorniDopoTorneo': { v: 4, fonte: 'scelta', nota: 'Nei 4 giorni dopo un torneo si valuta il rientro.' },
-  'fase.saltoCarico': { v: 1.5, fonte: 'scelta', nota: 'Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra.' },
+  'fase.saltoCarico': { v: 1.5, fonte: 'scelta', nota: 'Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28).' },
   'fase.minSerieRpe': { v: 4, fonte: 'scelta', nota: 'Servono almeno 4 serie con RPE registrato nelle ultime sedute per parlare di sforzo medio.' },
   'fase.caricoAltoSedute': { v: 2, fonte: 'scelta', nota: 'Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti.' },
   'fase.rpeAlto': { v: 9, fonte: 'scelta', nota: 'RPE medio da 9 in su: il documento invita a evitare il cedimento sistematico (MB7) ma non dà una soglia.' },
@@ -52,7 +52,11 @@ export const PARAMETRI = {
   'prestazione.periodoBreveGiorni': { v: 21, fonte: 'scelta', nota: 'Sotto 21 giorni il periodo è breve: i risultati possono variare per errore di misura o per il giorno.' },
   'prestazione.giorniDaGara': { v: 2, fonte: 'scelta', nota: 'Un test a non più di 2 giorni da una gara è meno affidabile.' },
   'prestazione.testVecchioGiorni': { v: 120, fonte: 'scelta', nota: 'Con l\'ultimo test di oltre 120 giorni fa si invita a ripeterli.' },
-  'prestazione.cambioMinimoPct': { v: 2.5, fonte: 'scelta', nota: 'Sotto il 2,5% di variazione un risultato è «stabile»: potrebbe essere errore di misura.' },
+  'prestazione.cmjVariabilitaPct': { v: 5.8, fonte: 'documento', rif: 'MB26', nota: 'Per l\'altezza del CMJ il coefficiente di variazione è del 3,8–5,8%: sotto il limite alto una variazione non si distingue dalla variabilità.' },
+  'prestazione.mdcSprint10': { v: 0.044, fonte: 'documento', rif: 'MB26', nota: 'Variazione minima rilevabile (MDC95) dello sprint 0–10 m con fotocellule, in secondi.' },
+  'prestazione.mdcSprint20': { v: 0.057, fonte: 'documento', rif: 'MB26', nota: 'Variazione minima rilevabile (MDC95) dello sprint 0–20 m con fotocellule, in secondi.' },
+  'prestazione.giorniMinimiTest': { v: 7, fonte: 'documento', rif: 'MB26', nota: 'La finestra tra due test dello stesso tipo più usata negli studi è di 7 giorni: più ravvicinati si segnalano.' },
+  'prestazione.cambioMinimoPct': { v: 2.5, fonte: 'scelta', nota: 'Soglia di partenza per i test senza dati di affidabilità (505, pro-agility, squat jump, salto in lungo): sotto il 2,5% un risultato è «stabile», ma non è una soglia validata.' },
 };
 
 export const p = (chiave) => {

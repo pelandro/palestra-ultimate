@@ -126,12 +126,12 @@ test('volume per settimana: le ultime n settimane, dalla più vecchia', () => {
 test('controlli: troppi esercizi simili, salti dopo la forza, contatti, serie fuori fascia, capacità mancanti', () => {
   const versione = { sessions: [{ id: 'a', name: 'Lower', exercises: [
     pe('back_squat', { sets: 7 }), pe('front_squat', { sets: 3 }), pe('goblet_squat', { sets: 3 }), pe('back_squat', { sets: 3 }),
-    pe('box_jump', { sets: 6, repsMax: 8 }),
+    pe('box_jump', { sets: 10, repsMax: 9 }),
   ] }] };
   const c = controlliVolume({ version: versione, exMap });
   const ids = c.map((x) => x.id.split(':')[0]);
   assert.ok(ids.includes('simili'), 'quattro squat');
-  assert.ok(ids.includes('plio'), '48 contatti superano 40');
+  assert.ok(ids.includes('plio'), '90 contatti superano 80');
   assert.ok(ids.includes('ordine'), 'il box jump dopo la forza principale');
   assert.ok(ids.includes('molte'), '7 serie di un principale');
   assert.ok(ids.includes('copertura'), 'mancano unilaterale, core, prevenzione');
