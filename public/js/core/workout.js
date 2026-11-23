@@ -74,12 +74,33 @@ export function newEntry(exercise, plan, now) {
   };
 }
 
-// Sostituisce l'esercizio mantenendo traccia dell'originale. Le serie già fatte restano
-// sull'esercizio originale: si sostituisce solo da qui in avanti, creando una nuova riga.
+// Serie già svolte di una riga (non annullate).
+export const doneSetsOf = (entry) => entry.sets.filter((s) => s.done && !s.deletedAt);
+
+// Sostituisce l'esercizio mantenendo traccia dell'originale, senza duplicare il lavoro previsto.
+// - Nessuna serie svolta: l'originale resta «sostituito» e il nuovo esercizio eredita la prescrizione intera.
+// - Alcune serie svolte: restano sull'esercizio originale (la sua prescrizione scende a quelle svolte) e il nuovo
+//   esercizio prevede solo le serie rimaste. Le serie dell'originale non ancora svolte vengono tolte.
+// - Tutte le serie previste già svolte: non c'è niente da sostituire (`bloccata`), per continuare si aggiunge un esercizio.
+// `remaining` è il numero di serie del nuovo esercizio.
 export function replaceEntry(entry, newExercise, now) {
-  const done = entry.sets.some((s) => s.done && !s.deletedAt);
-  const fresh = { ...newEntry(newExercise, entry.plan, now), replacedFrom: entry.exerciseId };
-  return done ? { keep: entry, fresh } : { keep: { ...entry, skipped: true, skipReason: 'sostituito' }, fresh };
+  const done = doneSetsOf(entry);
+  const visible = entry.sets.filter((s) => !s.deletedAt);
+  const total = entry.plan?.sets > 0 ? entry.plan.sets : visible.length;
+  if (!done.length) {
+    const fresh = { ...newEntry(newExercise, entry.plan, now), replacedFrom: entry.exerciseId };
+    return { keep: { ...entry, skipped: true, skipReason: 'sostituito' }, fresh, remaining: total || null, bloccata: false };
+  }
+  const remaining = total - done.length;
+  if (remaining <= 0) return { keep: entry, fresh: null, remaining: 0, bloccata: true };
+  const keep = {
+    ...entry,
+    plan: entry.plan ? { ...entry.plan, sets: done.length } : null,
+    sets: entry.sets.map((s) => (s.done || s.deletedAt ? s : { ...s, deletedAt: now, updatedAt: now })),
+  };
+  const freshPlan = entry.plan ? { ...entry.plan, sets: remaining } : null;
+  const fresh = { ...newEntry(newExercise, freshPlan, now), replacedFrom: entry.exerciseId };
+  return { keep, fresh, remaining, bloccata: false };
 }
 
 export function emptyWorkout({ date, source = null, name = 'Seduta libera' }, now) {
@@ -93,17 +114,56 @@ export function emptyWorkout({ date, source = null, name = 'Seduta libera' }, no
     status: 'in_corso',
     name,
     source, // {programId, versionId, sessionId} oppure null
+    plannedDate: null, // giorno della seduta prevista a cui corrisponde (resta anche se si cambia la data effettiva)
     entries: [],
     note: '',
     sessionRpe: null,
     durationMin: null,
+    activeMs: 0, // tempo di allenamento già concluso (le pause tra una chiusura e la riapertura non contano)
+    resumedAt: null, // inizio del tratto in corso, se la seduta è stata riaperta
   };
 }
 
-export function finishWorkout(workout, status, now) {
-  const started = Date.parse(workout.startedAt);
-  const mins = Number.isFinite(started) ? Math.max(1, Math.round((Date.parse(now) - started) / 60000)) : null;
-  return { ...workout, status, endedAt: now, updatedAt: now, durationMin: workout.durationMin ?? mins };
+// ---- Durata: conta solo il tempo in cui la seduta è stata aperta.
+// Ogni tratto va da startedAt (o dall'ultima riapertura, resumedAt) alla chiusura; i tratti si sommano in `activeMs`.
+const ms = (iso) => Date.parse(iso);
+
+// Tempo accumulato nei tratti già chiusi. Per le sedute salvate dalle versioni precedenti (senza activeMs)
+// vale la durata registrata, oppure l'intervallo tra inizio e fine.
+export function closedMs(w) {
+  if (Number.isFinite(w.activeMs)) return w.activeMs;
+  if (w.durationMin > 0) return w.durationMin * 60000;
+  if (w.endedAt && w.startedAt && ms(w.endedAt) > ms(w.startedAt)) return ms(w.endedAt) - ms(w.startedAt);
+  return 0;
+}
+
+// Tempo di allenamento totale a un certo istante (`nowMs`): tratti chiusi + tratto in corso.
+export function elapsedMs(w, nowMs) {
+  if (w.status !== 'in_corso') return closedMs(w);
+  const start = ms(w.resumedAt || w.startedAt);
+  return (Number.isFinite(w.activeMs) ? w.activeMs : 0) + (Number.isFinite(start) ? Math.max(0, nowMs - start) : 0);
+}
+
+export const minutesOf = (msTotal) => Math.max(1, Math.round(msTotal / 60000));
+
+// `durationMin` (facoltativo): durata corretta a mano dall'utente; diventa la base per le riaperture successive.
+export function finishWorkout(workout, status, now, { durationMin = null } = {}) {
+  const total = workout.status === 'in_corso' ? elapsedMs(workout, ms(now)) : closedMs(workout);
+  const manual = durationMin > 0 ? Math.round(durationMin) : null;
+  return {
+    ...workout,
+    status,
+    endedAt: now,
+    updatedAt: now,
+    resumedAt: null,
+    activeMs: manual ? manual * 60000 : total,
+    durationMin: manual ?? (total > 0 ? minutesOf(total) : workout.durationMin ?? null),
+  };
+}
+
+// Riapre una seduta chiusa: il tempo già svolto resta, la pausa non conta e un nuovo tratto parte adesso.
+export function reopenedWorkout(workout, now) {
+  return { ...workout, prevStatus: workout.status, status: 'in_corso', endedAt: null, activeMs: closedMs(workout), resumedAt: now };
 }
 
 // Stato suggerito alla chiusura: tutte le serie previste fatte = completata.
@@ -124,6 +184,7 @@ export function suggestStatus(workout) {
 // un carico, vale il peso corporeo del profilo (copiato nella serie: se il peso cambia, lo storico no).
 // Un carico scritto dall'utente vale sempre così com'è (è il carico totale, per esempio 86 con 10 kg di zavorra).
 export function autoBodyweightPatch(entry, set, bodyKg) {
-  if (!entry?.usesBodyweight || !(bodyKg > 0) || set.load > 0) return {};
-  return { load: bodyKg, autoBodyweight: true };
+  if (!entry?.usesBodyweight || !(bodyKg > 0)) return {};
+  if (set.load > 0) return set.autoBodyweight ? {} : { bodyKg }; // carico scritto (totale): si ricorda il peso di quel giorno
+  return { load: bodyKg, autoBodyweight: true, bodyKg };
 }

@@ -73,7 +73,7 @@ export async function openOccurrence(ctx, occ) {
       return conControlloSeduta(ctx, async () => {
         if (occ.moveRecordId) await repo.cancelWorkout(occ.moveRecordId);
         await repo.moveOccurrence(occ, today);
-        const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today });
+        const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today, plannedDate: occ.planned || occ.date });
         go(`#/seduta/${w.id}`);
       });
     }
@@ -85,7 +85,7 @@ export async function openOccurrence(ctx, occ) {
 
 function startAt(ctx, occ, date) {
   return conControlloSeduta(ctx, async () => {
-    const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date });
+    const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date });
     ctx.go(`#/seduta/${w.id}`);
   });
 }

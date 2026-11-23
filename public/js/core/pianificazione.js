@@ -76,6 +76,14 @@ export function resolvePlan(occs, workouts, today) {
   }
   const used = new Set();
   const done = live.filter(okDone);
+  // Prima le sedute svolte che ricordano il giorno previsto (`plannedDate`): cambiare la data effettiva non le fa
+  // diventare «extra» né lascia la seduta prevista senza esito. La seduta prevista resta nel suo giorno
+  // (conta per la costanza di quella settimana) e ricorda quando è stata svolta (`doneOn`).
+  for (const o of all) {
+    if (o.status) continue;
+    const w = done.find((x) => !used.has(x.id) && x.plannedDate && x.source.programId === o.programId && x.source.sessionId === o.sessionId && x.plannedDate === (o.planned || o.date));
+    if (w) { used.add(w.id); o.status = w.status; o.workoutId = w.id; if (w.date !== o.date) o.doneOn = w.date; }
+  }
   const pick = (o, sameSession) => done.find((w) => !used.has(w.id) && w.date === o.date && w.source.programId === o.programId && (!sameSession || w.source.sessionId === o.sessionId));
   // prima gli abbinamenti esatti (stessa seduta), poi qualsiasi seduta della scheda nello stesso giorno
   for (const pass of [true, false]) {

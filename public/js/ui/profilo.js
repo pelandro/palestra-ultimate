@@ -1,6 +1,6 @@
 // Profilo: dati atleta (vuoti finché non li inserisci), test, impostazioni, backup e ripristino.
 import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton } from './kit.js';
-import { PROFILE_FIELDS, isProfileEmpty } from '../core/profile.js';
+import { PROFILE_FIELDS, isProfileEmpty, validaProfilo } from '../core/profile.js';
 import { ATTREZZI } from '../core/catalog.js';
 import { validateBackup, migrateBackup, setsToCsv } from '../core/backup.js';
 import { formatDate, dateStr, daysBetween } from '../core/dates.js';
@@ -51,11 +51,40 @@ export async function dati(ctx) {
   const hist = await repo.profileHistory();
   const draft = { ...profile };
   const labelOf = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items.map((i) => [i.key, i.label])));
-  const save = async () => {
-    const res = await repo.saveProfile(draft);
-    toast(res.changes.length ? 'Profilo salvato' : 'Nessuna modifica');
-    if (res.changes.length) ctx.go('#/profilo');
+  // errori vicino ai campi: testo sotto il campo, aria-invalid e collegamento per i lettori di schermo
+  const errEls = {};
+  const inputEls = {};
+  const showErrors = (errors) => {
+    for (const k of Object.keys(errEls)) {
+      const msg = errors[k] || '';
+      errEls[k].textContent = msg;
+      errEls[k].hidden = !msg;
+      const inp = inputEls[k];
+      if (inp) { if (msg) { inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', `err-${k}`); } else { inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby'); } }
+    }
   };
+  const checkOne = (k) => { const e = validaProfilo(draft).errors[k] || ''; showErrors({ ...currentErrors, [k]: e }); currentErrors[k] = e; };
+  const currentErrors = {};
+  const save = async () => {
+    const check = validaProfilo(draft);
+    if (!check.ok) {
+      Object.assign(currentErrors, Object.fromEntries(Object.keys(errEls).map((k) => [k, check.errors[k] || ''])));
+      showErrors(check.errors);
+      const first = Object.keys(check.errors)[0];
+      (inputEls[first] || errEls[first])?.scrollIntoView?.({ block: 'center' });
+      inputEls[first]?.focus?.({ preventScroll: true });
+      toast(Object.keys(check.errors).length === 1 ? 'Un campo non è valido: controlla il messaggio' : `${Object.keys(check.errors).length} campi non sono validi: controlla i messaggi`);
+      return;
+    }
+    try {
+      const res = await repo.saveProfile(draft);
+      toast(res.changes.length ? 'Profilo salvato' : 'Nessuna modifica');
+      if (res.changes.length) ctx.go('#/profilo');
+    } catch (e) {
+      if (e.errors) { showErrors(e.errors); toast('Controlla i campi evidenziati'); } else toast('Non sono riuscito a salvare. Riprova.');
+    }
+  };
+  const fieldErr = (key) => { const e = h('div', { class: 'ferr', id: `err-${key}`, role: 'alert', hidden: true }); errEls[key] = e; return e; };
   const root = page({ title: 'Dati atleta', back: { href: '#/profilo', label: 'Profilo' }, actions: [navButton('Salva', { onClick: save, strong: true })] });
   if (isProfileEmpty(profile)) root.append(notice('info', 'Nessun campo è obbligatorio e nessun valore viene inventato: compila quello che vuoi, quando vuoi.'));
   // Etichette brevi: sulla stessa riga del campo (come Impostazioni di iOS). Etichette lunghe: sopra il campo.
@@ -71,13 +100,19 @@ export async function dati(ctx) {
       } else if (f.type === 'select') {
         cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), h('select', { 'aria-label': f.label, onChange: (e) => { draft[f.key] = e.target.value; } }, f.options.map((o) => h('option', { value: o, selected: draft[f.key] === o }, o || 'Non indicato')))));
       } else if (f.type === 'textarea') {
-        cells.push(h('div', { class: 'formcell col' }, h('label', null, f.label), h('textarea', { 'aria-label': f.label, placeholder: f.hint || '', onInput: (e) => { draft[f.key] = e.target.value; } }, draft[f.key] || '')));
+        const ta = h('textarea', { 'aria-label': f.label, placeholder: f.hint || '', onInput: (e) => { draft[f.key] = e.target.value; if (currentErrors[f.key]) checkOne(f.key); }, onChange: () => checkOne(f.key) }, draft[f.key] || '');
+        inputEls[f.key] = ta;
+        cells.push(h('div', { class: 'formcell col' }, h('label', null, f.label), ta, fieldErr(f.key)));
       } else if (f.type === 'number') {
         // l'unità sta accanto al valore (o nell'etichetta se è lunga): il segnaposto è solo un trattino
-        const input = h('input', { type: 'text', inputmode: 'decimal', value: draft[f.key] ?? '', placeholder: '—', 'aria-label': f.label + unita, onInput: (e) => { const v = parseFloat(e.target.value.replace(',', '.')); draft[f.key] = Number.isFinite(v) ? v : ''; } });
-        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, lunga ? f.label + unita : f.label), input, !lunga && f.unit ? h('span', { class: 'unit' }, f.unit) : null));
+        // si tiene quello che l'utente scrive (con la virgola o il punto): lo controlla il core, qui e al salvataggio
+        const shown = draft[f.key] === '' || draft[f.key] == null ? '' : String(draft[f.key]).replace('.', ',');
+        draft[f.key] = shown;
+        const input = h('input', { type: 'text', inputmode: f.int ? 'numeric' : 'decimal', value: shown, placeholder: '—', 'aria-label': f.label + unita, autocomplete: 'off', onInput: (e) => { draft[f.key] = e.target.value; if (currentErrors[f.key]) checkOne(f.key); }, onChange: () => checkOne(f.key) });
+        inputEls[f.key] = input;
+        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, lunga ? f.label + unita : f.label), input, !lunga && f.unit ? h('span', { class: 'unit' }, f.unit) : null, fieldErr(f.key)));
       } else {
-        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), h('input', { type: 'text', value: draft[f.key] || '', placeholder: 'facoltativo', 'aria-label': f.label, onInput: (e) => { draft[f.key] = e.target.value; } })));
+        { const inp = h('input', { type: 'text', value: draft[f.key] || '', placeholder: 'facoltativo', 'aria-label': f.label, onInput: (e) => { draft[f.key] = e.target.value; if (currentErrors[f.key]) checkOne(f.key); }, onChange: () => checkOne(f.key) }); inputEls[f.key] = inp; cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), inp, fieldErr(f.key))); }
       }
     }
     root.append(groupH(g.group), h('div', { class: 'list' }, cells));

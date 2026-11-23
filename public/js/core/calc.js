@@ -16,8 +16,17 @@ export function e1rm(load, reps) {
   return reps === 1 ? load : round1(load * (1 + reps / 30));
 }
 
-// Serie a corpo libero: senza carico, oppure con il peso corporeo inserito in automatico.
+// Tre cose diverse, mai mescolate:
+// - peso corporeo automatico (`autoBodyweight`): il carico è una copia del peso del profilo, NON un carico scritto;
+// - corpo libero: senza carico oppure con il peso corporeo automatico (si seguono le ripetizioni);
+// - carico scritto dall'utente: nei normali esercizi è il sovraccarico esterno, in quelli «con peso corporeo»
+//   (trazioni) è il carico totale (corpo + zavorra). Solo i carichi scritti entrano in record, massimali stimati
+//   e confronti di carico.
 export const isBodyweightSet = (s) => !(s.load > 0) || !!s.autoBodyweight;
+export const isWrittenLoad = (s) => s.load > 0 && !s.autoBodyweight;
+// Sovraccarico esterno di una serie «con peso corporeo» (il carico scritto è il totale): totale meno il peso di quel
+// giorno, se registrato. Altrimenti non si può sapere e non si inventa.
+export const addedLoad = (s) => (isWrittenLoad(s) && s.bodyKg > 0 && s.load >= s.bodyKg ? Math.round((s.load - s.bodyKg) * 10) / 10 : null);
 
 export function setVolume(s) {
   return s.load > 0 && s.reps > 0 ? s.load * s.reps : 0;
@@ -59,7 +68,8 @@ export function exerciseHistory(workouts, exerciseId) {
       let top = null;
       let bestE1 = null;
       for (const s of sets) {
-        if (s.load > 0 && (!top || s.load > top.load || (s.load === top.load && s.reps > top.reps))) top = s;
+        if (!isWrittenLoad(s)) continue; // il peso corporeo automatico non è un carico scritto
+        if (!top || s.load > top.load || (s.load === top.load && s.reps > top.reps)) top = s;
         const est = e1rm(s.load, s.reps);
         if (est && (!bestE1 || est > bestE1)) bestE1 = est;
       }
@@ -77,7 +87,10 @@ export function exerciseHistory(workouts, exerciseId) {
         maxSetReps,
         bwMaxReps,
         maxDuration: Math.max(0, ...sets.map((s) => s.durationSec || 0)) || null,
-        volume: sets.reduce((t, s) => t + setVolume(s), 0),
+        volume: sets.reduce((t, s) => t + setVolume(s), 0), // carico totale × ripetizioni (peso corporeo automatico incluso)
+        volumeScritto: sets.reduce((t, s) => t + (isWrittenLoad(s) ? setVolume(s) : 0), 0), // solo carichi scritti
+        usesBodyweight: !!e.usesBodyweight || sets.some((s) => s.autoBodyweight), // il carico scritto è un totale
+        autoBodyweightSets: sets.filter((s) => s.autoBodyweight).length,
         e1rm: bestE1,
         rpeAvg: rpes.length ? round1(rpes.reduce((a, b) => a + b, 0) / rpes.length) : null,
       });
@@ -100,13 +113,13 @@ export function personalRecords(workouts, exerciseId) {
   const rec = { maxLoad: null, byReps: {}, bestE1rm: null, maxReps: null, maxDuration: null };
   for (const p of hist) {
     for (const s of p.sets) {
-      if (s.load > 0 && s.reps > 0) {
-        if (!rec.maxLoad || s.load > rec.maxLoad.load) rec.maxLoad = { load: s.load, reps: s.reps, date: p.date };
+      if (isWrittenLoad(s) && s.reps > 0) {
+        if (!rec.maxLoad || s.load > rec.maxLoad.load) rec.maxLoad = { load: s.load, reps: s.reps, date: p.date, totale: p.usesBodyweight };
         const cur = rec.byReps[s.reps];
         if (!cur || s.load > cur.load) rec.byReps[s.reps] = { load: s.load, date: p.date };
         const est = e1rm(s.load, s.reps);
         if (est && (!rec.bestE1rm || est > rec.bestE1rm.value)) {
-          rec.bestE1rm = { value: est, date: p.date, load: s.load, reps: s.reps };
+          rec.bestE1rm = { value: est, date: p.date, load: s.load, reps: s.reps, totale: p.usesBodyweight };
         }
       }
       if (isBodyweightSet(s) && s.reps > 0 && (!rec.maxReps || s.reps > rec.maxReps.reps)) rec.maxReps = { reps: s.reps, date: p.date };

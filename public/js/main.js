@@ -153,6 +153,7 @@ async function boot() {
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';
+  app.repo.verificaIntegrita().catch(() => { /* il controllo è un aiuto: se fallisce l'app funziona lo stesso */ });
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));

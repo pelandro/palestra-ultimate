@@ -39,7 +39,7 @@ test('storico esercizio: ignora sedute saltate/in corso, serie non fatte e annul
 test('record: carico misurato separato dalla stima', () => {
   const ws = [wk('a', '2026-03-02', 'completata', [ent('x', [set(100, 3), set(90, 8), set(60, 12)])])];
   const r = personalRecords(ws, 'x');
-  assert.deepEqual(r.maxLoad, { load: 100, reps: 3, date: '2026-03-02' });
+  assert.deepEqual(r.maxLoad, { load: 100, reps: 3, date: '2026-03-02', totale: false });
   assert.equal(r.byReps[8].load, 90);
   // la stima migliore (90×8 → 114) non coincide con il massimale misurato (100): sono due cose diverse
   assert.equal(r.bestE1rm.value, 114);

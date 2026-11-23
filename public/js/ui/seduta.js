@@ -1,7 +1,7 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty } from './kit.js';
 import { replace } from './dom.js';
-import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch } from '../core/workout.js';
+import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { describePlan } from '../core/programs.js';
@@ -110,8 +110,8 @@ export async function view(ctx, { id }) {
     const planned = Math.max(sum.planned, sum.sets);
     const pct = planned ? Math.min(100, Math.round((sum.sets / planned) * 100)) : 0;
     const elapsed = h('span', { class: 'num' });
-    // dopo una riapertura il tempo riparte dalla ripresa
-    const upd = () => { elapsed.textContent = live() ? clock(Date.now() - Date.parse(w.resumedAt || w.startedAt)) : w.durationMin ? `${w.durationMin} min` : '—'; };
+    // tempo di allenamento: i tratti già svolti più quello in corso (le pause tra chiusura e riapertura non contano)
+    const upd = () => { elapsed.textContent = live() ? clock(elapsedMs(w, Date.now())) : w.durationMin ? `${w.durationMin} min` : '—'; };
     upd();
     clearInterval(tick);
     if (live()) tick = setInterval(upd, 1000);
@@ -349,13 +349,21 @@ export async function view(ctx, { id }) {
   }
 
   async function substitute(e) {
+    const done = visibleSets(e).filter((x) => x.done).length;
+    const total = e.plan?.sets > 0 ? e.plan.sets : visibleSets(e).length;
+    if (done && done >= total) {
+      toast('Tutte le serie di questo esercizio sono già svolte: se vuoi continuare, aggiungi un altro esercizio.', { duration: 5200 });
+      return;
+    }
     const ex = exMap.get(e.exerciseId);
     const prefer = [...(ex?.equivalents || []), ...(e.plan?.alternatives || [])];
     const pick = await pickExercise(repo, { title: 'Sostituisci con…', prefer, exclude: [e.exerciseId] });
     if (!pick) return;
     exMap.set(pick.id, pick);
-    const fresh0 = await entryFor(repo, pick, e.plan);
-    const { keep, fresh } = replaceEntry(e, pick, nowIso());
+    const { keep, fresh, remaining, bloccata } = replaceEntry(e, pick, nowIso());
+    if (bloccata) return;
+    // le serie del nuovo esercizio sono solo quelle rimaste (con i valori iniziali dell'ultima volta)
+    const fresh0 = await entryFor(repo, pick, fresh.plan, nowIso(), remaining);
     const i = entryIndex(e.id);
     const next = [...w.entries];
     next.splice(i, 1, keep, { ...fresh, sets: fresh0.sets });
@@ -363,7 +371,7 @@ export async function view(ctx, { id }) {
     persist();
     active = firstUndone();
     redrawAll(); drawBar();
-    toast(`Sostituito con ${pick.name}`);
+    toast(done ? `Sostituito con ${pick.name}: ${remaining === 1 ? 'resta 1 serie' : `restano ${remaining} serie`}` : `Sostituito con ${pick.name}`);
   }
 
   async function addExercise() {
@@ -387,7 +395,10 @@ export async function view(ctx, { id }) {
       const opts = [['completata', 'Ho fatto tutto quello che era previsto.'], ['parziale', 'Ho fatto una parte: restano registrate le serie svolte.'], ['saltata', 'Non ho svolto la seduta.']];
       const wrap = h('div', { class: 'list' });
       const noteIn = h('textarea', { placeholder: 'Come è andata, motivo se non l\'hai fatta, sensazioni…', 'aria-label': 'Note sulla seduta' }, w.note || '');
-      const durIn = h('input', { type: 'text', inputmode: 'numeric', value: w.durationMin ?? (live() ? Math.max(1, Math.round((Date.now() - Date.parse(w.startedAt)) / 60000)) : ''), 'aria-label': 'Durata in minuti' });
+      // da chiudere: il tempo realmente trascorso con la seduta aperta; già chiusa: la durata registrata
+      const auto = live() ? minutesOf(elapsedMs(w, Date.now())) : w.durationMin ?? '';
+      const durIn = h('input', { type: 'text', inputmode: 'numeric', value: auto, 'aria-label': 'Durata in minuti' });
+      const durNote = live() && auto >= 180 ? h('p', { class: 'foot', style: 'margin:6px 4px 0' }, 'Il cronometro è rimasto acceso a lungo: controlla che la durata sia quella dell\'allenamento e correggila se serve.') : null;
       const drawOpts = () => wrap.replaceChildren(...opts.map(([k, d]) => h('button', { class: 'cell', 'aria-pressed': String(status === k), onClick: () => { status = k; drawOpts(); } },
         h('div', { class: 'grow' }, badge(k), h('div', { class: 's' }, d), k === suggested && live() ? h('div', { class: 's', style: 'color:var(--accent-text)' }, 'Suggerito in base alle serie svolte') : null),
         status === k ? icon('spunta', 'chev') : null)));
@@ -396,9 +407,10 @@ export async function view(ctx, { id }) {
       const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(srpe === v), onClick: () => { srpe = srpe === v ? null : v; drawR(); } }, String(v))));
       drawR();
       const save = async () => {
-        const dm = parseInt(durIn.value, 10);
-        let nw = live() ? finishWorkout(w, status, nowIso()) : { ...w, status, updatedAt: nowIso() };
-        nw = { ...nw, sessionRpe: srpe, note: noteIn.value.trim(), durationMin: Number.isFinite(dm) && dm > 0 ? dm : nw.durationMin, rest: null };
+        const dm = parseInt(String(durIn.value).replace(/[^\d]/g, ''), 10);
+        const manual = Number.isFinite(dm) && dm > 0 && dm !== auto ? dm : null; // corretta a mano
+        let nw = live() ? finishWorkout(w, status, nowIso(), { durationMin: manual }) : { ...w, status, updatedAt: nowIso(), ...(manual ? { durationMin: manual, activeMs: manual * 60000 } : {}) };
+        nw = { ...nw, sessionRpe: srpe, note: noteIn.value.trim(), rest: null };
         w = nw;
         close();
         await persist();
@@ -409,7 +421,7 @@ export async function view(ctx, { id }) {
       return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: () => close(), onDone: save, doneLabel: 'Salva' }),
         wrap,
         h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE della seduta, facoltativo)'), rpeRow,
-        h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn,
+        h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn, durNote,
         h('p', { class: 'foot', style: 'margin:6px 4px 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.'),
         h('div', { class: 'group-h' }, 'Note'), noteIn);
     }, { label: 'Termina seduta' });
@@ -460,12 +472,14 @@ export async function view(ctx, { id }) {
   function changeDate() {
     openSheet((close) => {
       const input = h('input', { type: 'date', value: w.date, max: dateStr(), 'aria-label': 'Data della seduta' });
+      const legata = w.source?.sessionId ? (w.plannedDate || w.date) : null;
       return h('div', null, sheetBar('Data della seduta', { onCancel: () => close(), onDone: async () => {
         if (!input.value) return;
         await persist();
         await repo.setWorkoutDate(w.id, input.value);
         close(); toast('Data aggiornata'); ctx.render();
-      } }), input);
+      } }), input,
+      legata ? h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `Resta collegata alla seduta prevista del ${formatDate(legata)}: cambiare il giorno non la trasforma in un allenamento in più.`) : null);
     }, { label: 'Data della seduta' });
   }
 

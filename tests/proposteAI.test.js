@@ -227,7 +227,11 @@ test('approvazione: nuova versione senza toccare storico né versioni precedenti
   assert.equal(p.active.sessions[0].id, 'sa', 'la seduta A mantiene la sua identità');
   assert.equal((await r.getProposal(rec.id)).status, 'approvata');
   assert.equal((await r.getProposal(rec.id)).result.versionNumber, 2);
-  await assert.rejects(() => r.approveProposal(rec.id, { modo: 'versione', programId: program.id }), /non può/);
+  // ripetere l'approvazione (doppio tocco, riprova dopo un errore di rete) non crea una terza versione
+  const ancora = await r.approveProposal(rec.id, { modo: 'versione', programId: program.id });
+  assert.equal(ancora.giaApprovata, true);
+  assert.equal(ancora.version.id, res.version.id);
+  assert.equal((await r.getProgram(program.id)).versions.length, 2);
   assert.equal(w.status, 'completata');
 });
 

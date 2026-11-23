@@ -2,11 +2,11 @@
 // Lo storico non si cancella: schede e sedute si archiviano o si versionano.
 import { uid, nowIso } from '../core/ids.js';
 import { CATALOGO, mergeExercises } from '../core/catalog.js';
-import { emptyProfile, diffProfile, PROFILE_KEYS } from '../core/profile.js';
+import { emptyProfile, diffProfile, PROFILE_KEYS, validaProfilo } from '../core/profile.js';
 import { buildBackup, validateBackup, migrateBackup } from '../core/backup.js';
 import { newEvent, normalizeEvent, validateEvent } from '../core/eventi.js';
 import { newTestResult, validateTestResult, allTestTypes } from '../core/testAtletici.js';
-import { emptyWorkout, finishWorkout } from '../core/workout.js';
+import { emptyWorkout, finishWorkout, reopenedWorkout } from '../core/workout.js';
 import { dateStr, addDays } from '../core/dates.js';
 import { sedutePerNuovaVersione } from '../core/proposteAI.js';
 
@@ -24,8 +24,35 @@ export const IMPOSTAZIONI_PREDEFINITE = {
 
 export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
   const kvGet = async (id, fallback) => (await backend.get('kv', id)) || fallback;
+  // Le operazioni che leggono e poi scrivono più record passano una alla volta (un doppio tocco non le duplica).
+  let coda = Promise.resolve();
+  const exclusive = (fn) => { const run = coda.then(fn); coda = run.then(() => {}, () => {}); return run; };
+  // Scrittura atomica di più record (anche di archivi diversi).
+  const batch = (ops) => (ops.length ? backend.batch(ops) : Promise.resolve());
+  const put = (store, obj) => ({ store, put: obj });
 
-  return {
+  // Nuova versione di una scheda (o aggiornamento sul posto di una bozza mai usata) senza scrivere nulla: restituisce
+  // la versione e la scheda aggiornate, da salvare insieme. Se la versione attiva è già stata usata in una seduta,
+  // ne nasce una nuova e la vecchia resta.
+  async function pianificaVersione(programId, { name, goal, sessions, note = '', origin = 'manuale' }) {
+    const prog = await repo.getProgram(programId);
+    if (!prog) throw new Error('Scheda non trovata');
+    const at = now();
+    const used = (await backend.getAll('workouts')).some((w) => w.source?.programId === programId && w.source?.versionId === prog.activeVersionId);
+    let version;
+    if (used || origin === 'ai') {
+      version = { id: newId('ver'), programId, number: Math.max(0, ...prog.versions.map((v) => v.number)) + 1, createdAt: at, note, origin, sessions };
+    } else {
+      version = { ...prog.active, sessions, note: note || prog.active.note, updatedAt: at };
+    }
+    // Se la scheda attuale riceve per la prima volta dei giorni previsti, da oggi le sedute sono programmate.
+    let planPeriods = prog.planPeriods || [];
+    if (prog.isCurrent && !planPeriods.some((x) => !x.end) && sessions.some((x) => x.weekdays?.length)) planPeriods = [...planPeriods, { start: dateStr(), end: null }];
+    const programRec = { ...stripProgram(prog), name: (name ?? prog.name).trim(), goal: (goal ?? prog.goal).trim(), activeVersionId: version.id, updatedAt: at, planPeriods };
+    return { version, programRec };
+  }
+
+  const repo = {
     backend,
 
     // ---- Impostazioni
@@ -45,15 +72,23 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       const d = await kvGet('profile', null);
       return { ...emptyProfile(), ...(d?.fields || {}) };
     },
+    // I dati del profilo si validano qui (nel core): un valore impossibile non viene mai salvato.
+    // L'errore ha `errors`: una voce per ogni campo non valido.
     async saveProfile(fields) {
       const before = await this.getProfile();
-      const after = {};
-      for (const k of PROFILE_KEYS) after[k] = fields[k] ?? before[k];
+      const merged = {};
+      for (const k of PROFILE_KEYS) merged[k] = k in fields ? fields[k] : before[k];
+      const check = validaProfilo(merged);
+      if (!check.ok) {
+        const e = new Error(Object.values(check.errors)[0]);
+        e.errors = check.errors;
+        throw e;
+      }
+      const after = check.fields;
       const changes = diffProfile(before, after);
       if (!changes.length) return { fields: after, changes };
       const at = now();
-      await backend.put('kv', { id: 'profile', fields: after, updatedAt: at });
-      await backend.put('profileHistory', { id: newId('phist'), at, changes });
+      await batch([put('kv', { id: 'profile', fields: after, updatedAt: at }), put('profileHistory', { id: newId('phist'), at, changes })]);
       return { fields: after, changes };
     },
     async profileHistory() {
@@ -105,52 +140,30 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       const versions = (await backend.getAll('programVersions')).filter((v) => v.programId === id).sort((a, b) => a.number - b.number);
       return { ...p, versions, active: versions.find((v) => v.id === p.activeVersionId) || versions[versions.length - 1] || null };
     },
-    async createProgram({ name, goal = '', sessions = [], origin = 'manuale', note = '' }) {
-      const at = now();
-      const program = { id: newId('prg'), name: name.trim(), goal: goal.trim(), createdAt: at, updatedAt: at, archived: false, isCurrent: false, activeVersionId: null, planPeriods: [] };
-      const version = { id: newId('ver'), programId: program.id, number: 1, createdAt: at, note, origin, sessions };
-      program.activeVersionId = version.id;
-      await backend.put('programs', program);
-      await backend.put('programVersions', version);
+    async createProgram(data) {
+      const { program, version } = costruisciScheda(data, now, newId);
+      await batch([put('programs', program), put('programVersions', version)]);
       return { program, version };
     },
     // Se la versione attiva è già stata usata in una seduta, ne nasce una nuova (la vecchia resta);
     // altrimenti si aggiorna sul posto, così le bozze non moltiplicano le versioni.
-    async saveProgramVersion(programId, { name, goal, sessions, note = '', origin = 'manuale' }) {
-      const prog = await this.getProgram(programId);
-      if (!prog) throw new Error('Scheda non trovata');
-      const at = now();
-      const used = (await backend.getAll('workouts')).some((w) => w.source?.programId === programId && w.source?.versionId === prog.activeVersionId);
-      let version;
-      if (used || origin === 'ai') {
-        version = { id: newId('ver'), programId, number: Math.max(...prog.versions.map((v) => v.number)) + 1, createdAt: at, note, origin, sessions };
-      } else {
-        version = { ...prog.active, sessions, note: note || prog.active.note, updatedAt: at };
-      }
-      await backend.put('programVersions', version);
-      // Se la scheda attuale riceve per la prima volta dei giorni previsti, da oggi le sedute sono programmate.
-      let planPeriods = prog.planPeriods || [];
-      if (prog.isCurrent && !planPeriods.some((x) => !x.end) && sessions.some((x) => x.weekdays?.length)) planPeriods = [...planPeriods, { start: dateStr(), end: null }];
-      await backend.put('programs', {
-        ...stripProgram(prog),
-        name: (name ?? prog.name).trim(), goal: (goal ?? prog.goal).trim(), activeVersionId: version.id, updatedAt: at, planPeriods,
+    saveProgramVersion(programId, data) {
+      return exclusive(async () => {
+        const { version, programRec } = await pianificaVersione(programId, data);
+        await batch([put('programVersions', version), put('programs', programRec)]);
+        return version;
       });
-      return version;
     },
-    // La scheda attuale ha un periodo aperto; cambiando scheda il periodo della precedente si chiude
-    // ieri. I periodi servono a calcolare le sedute previste nel passato senza riscrivere la storia.
-    async setCurrentProgram(id, today = dateStr()) {
-      const all = await backend.getAll('programs');
-      for (const p of all) {
-        const want = p.id === id;
-        let periods = [...(p.planPeriods || [])];
-        const open = periods.find((x) => !x.end);
-        if (!want && open) periods = closePeriod(periods, today);
-        if (want && !open) periods.push({ start: today, end: null });
-        if (!!p.isCurrent !== want || JSON.stringify(periods) !== JSON.stringify(p.planPeriods || [])) {
-          await backend.put('programs', { ...p, isCurrent: want, planPeriods: periods, updatedAt: now() });
-        }
-      }
+    // Una nuova versione (e l'eventuale periodo di programmazione) senza scrivere: serve alle operazioni composte.
+    async _pianificaVersione(programId, data) {
+      return pianificaVersione(programId, data);
+    },
+    // Una sola scheda attuale, in un'unica scrittura: o cambiano tutte le schede coinvolte o nessuna.
+    setCurrentProgram(id, today = dateStr()) {
+      return exclusive(async () => {
+        const all = await backend.getAll('programs');
+        await batch(impostaAttuale(all, id, today, now()).map((p) => put('programs', p)));
+      });
     },
     async listProgramsFull() {
       const [ps, vs] = await Promise.all([backend.getAll('programs'), backend.getAll('programVersions')]);
@@ -203,16 +216,22 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       return this.saveWorkout({ ...w, status: back, prevStatus: null });
     },
     // Riaprire una seduta chiusa: mai due sedute in corso insieme.
-    async reopenWorkout(id) {
-      const running = await this.inProgress();
-      if (running && running.id !== id) throw new Error('C\'è già una seduta in corso');
-      const w = await backend.get('workouts', id);
-      if (!w || !['completata', 'parziale', 'saltata'].includes(w.status)) return w;
-      return this.saveWorkout({ ...w, prevStatus: w.status, status: 'in_corso', endedAt: null, resumedAt: now() });
+    reopenWorkout(id) {
+      return exclusive(async () => {
+        const running = await this.inProgress();
+        if (running && running.id !== id) throw new Error('C\'è già una seduta in corso');
+        const w = await backend.get('workouts', id);
+        if (!w || !['completata', 'parziale', 'saltata'].includes(w.status)) return w;
+        return this.saveWorkout(reopenedWorkout(w, now()));
+      });
     },
+    // Cambia il giorno effettivo. Il giorno previsto (`plannedDate`) non cambia: se la seduta veniva da una scheda
+    // e non lo ricordava ancora (sedute salvate dalle versioni precedenti), resta quello di prima della modifica.
     async setWorkoutDate(id, date) {
       const w = await backend.get('workouts', id);
-      return w ? this.saveWorkout({ ...w, date }) : null;
+      if (!w) return null;
+      const plannedDate = w.plannedDate ?? (w.source?.sessionId && !['saltata', 'spostata'].includes(w.status) ? w.date : null);
+      return this.saveWorkout({ ...w, date, plannedDate });
     },
 
     // ---- Attività sportive (tornei, partite, allenamenti di Ultimate…)
@@ -315,25 +334,44 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     },
     // Approvazione: SOLO qui la proposta diventa una scheda. modo 'versione' = nuova versione della scheda
     // indicata (le versioni e le sedute già registrate restano intatte); modo 'nuova' = scheda separata.
-    async approveProposal(id, { modo, programId = null, impostaAttuale = false }) {
-      const p = await backend.get('proposals', id);
-      if (!p || p.status === 'approvata') throw new Error('La proposta non può essere approvata');
-      const prop = p.proposal;
-      let program;
-      let version;
-      if (modo === 'versione') {
-        const cur = await this.getProgram(programId);
-        if (!cur) throw new Error('Scheda non trovata');
-        const sessions = sedutePerNuovaVersione(cur.active.sessions, prop.sessions);
-        version = await this.saveProgramVersion(programId, { sessions, note: `Proposta di Claude: ${prop.rationale.slice(0, 160)}`, origin: 'ai' });
-        program = await backend.get('programs', programId);
-      } else {
-        ({ program, version } = await this.createProgram({ name: prop.name, goal: prop.goal, sessions: prop.sessions, origin: 'ai', note: `Proposta di Claude: ${prop.rationale.slice(0, 160)}` }));
-        if (impostaAttuale) await this.setCurrentProgram(program.id);
-      }
-      const rec = { ...p, status: 'approvata', decidedAt: now(), updatedAt: now(), result: { programId: program.id, versionId: version.id, versionNumber: version.number, modo } };
-      await backend.put('proposals', rec);
-      return { proposal: rec, program, version };
+    // Tutto in un'unica scrittura (scheda, versione, scheda attuale e stato della proposta): un'interruzione non
+    // lascia schede a metà. Ripetuta sulla stessa proposta non crea nulla di nuovo (restituisce il risultato già ottenuto).
+    approveProposal(id, { modo, programId = null, impostaAttuale: attuale = false }) {
+      return exclusive(async () => {
+        const p = await backend.get('proposals', id);
+        if (!p) throw new Error('Proposta non trovata');
+        if (p.status === 'approvata' && p.result) {
+          const program = await backend.get('programs', p.result.programId);
+          const version = await backend.get('programVersions', p.result.versionId);
+          if (program && version) return { proposal: p, program, version, giaApprovata: true };
+        }
+        if (p.status === 'approvata') throw new Error('La proposta non può essere approvata');
+        const prop = p.proposal;
+        const note = `Proposta di Claude: ${prop.rationale.slice(0, 160)}`;
+        const at = now();
+        const ops = [];
+        let program;
+        let version;
+        if (modo === 'versione') {
+          const cur = await this.getProgram(programId);
+          if (!cur) throw new Error('Scheda non trovata');
+          const sessions = sedutePerNuovaVersione(cur.active.sessions, prop.sessions);
+          const pian = await pianificaVersione(programId, { sessions, note, origin: 'ai' });
+          version = pian.version; program = pian.programRec;
+          ops.push(put('programVersions', version), put('programs', program));
+        } else {
+          ({ program, version } = costruisciScheda({ name: prop.name, goal: prop.goal, sessions: prop.sessions, origin: 'ai', note }, now, newId));
+          const altre = (await backend.getAll('programs')).filter((x) => x.id !== program.id);
+          const aggiornate = attuale ? impostaAttuale([...altre, program], program.id, dateStr(), at) : [];
+          const nuova = aggiornate.find((x) => x.id === program.id);
+          if (nuova) program = nuova;
+          ops.push(put('programVersions', version), put('programs', program), ...aggiornate.filter((x) => x.id !== program.id).map((x) => put('programs', x)));
+        }
+        const rec = { ...p, status: 'approvata', decidedAt: at, updatedAt: at, result: { programId: program.id, versionId: version.id, versionNumber: version.number, modo } };
+        ops.push(put('proposals', rec));
+        await batch(ops);
+        return { proposal: rec, program, version };
+      });
     },
 
     // ---- Backup
@@ -353,7 +391,62 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     async hasData() {
       return (await backend.getAll('workouts')).length + (await backend.getAll('programs')).length > 0;
     },
+
+    // Controllo di coerenza all'avvio: ripara senza perdere nulla (per esempio dopo un'interruzione a metà di una
+    // vecchia operazione). Restituisce l'elenco delle riparazioni fatte.
+    verificaIntegrita() {
+      return exclusive(async () => {
+        const fatte = [];
+        const [programs, versions] = await Promise.all([backend.getAll('programs'), backend.getAll('programVersions')]);
+        const ops = [];
+        // una sola scheda attuale: resta quella aggiornata più di recente
+        const attuali = programs.filter((p) => p.isCurrent && !p.archived);
+        if (attuali.length > 1) {
+          const tieni = [...attuali].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
+          for (const upd of impostaAttuale(programs, tieni.id, dateStr())) ops.push(put('programs', upd));
+          fatte.push(`schede attuali: ${attuali.length} → 1`);
+        }
+        // versione attiva mancante: l'ultima versione esistente
+        for (const p of programs) {
+          const vs = versions.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number);
+          if (vs.length && !vs.some((v) => v.id === p.activeVersionId)) {
+            const rec = ops.find((o) => o.put?.id === p.id)?.put || p;
+            const nuovo = { ...rec, activeVersionId: vs[vs.length - 1].id, updatedAt: now() };
+            const i = ops.findIndex((o) => o.put?.id === p.id);
+            if (i >= 0) ops[i] = put('programs', nuovo); else ops.push(put('programs', nuovo));
+            fatte.push(`scheda «${p.name}»: versione attiva ripristinata`);
+          }
+        }
+        await batch(ops);
+        return fatte;
+      });
+    },
   };
+  return repo;
+}
+
+// Schede dopo aver reso attuale `id`: restituisce solo quelle da riscrivere. La scheda attuale ha un periodo
+// aperto; le altre lo chiudono ieri. I periodi servono a calcolare le sedute previste nel passato.
+export function impostaAttuale(programs, id, today, at = new Date().toISOString()) {
+  const out = [];
+  for (const p of programs) {
+    const want = p.id === id;
+    let periods = [...(p.planPeriods || [])];
+    const open = periods.find((x) => !x.end);
+    if (!want && open) periods = closePeriod(periods, today);
+    if (want && !open) periods.push({ start: today, end: null });
+    if (!!p.isCurrent !== want || JSON.stringify(periods) !== JSON.stringify(p.planPeriods || [])) out.push({ ...stripProgram(p), isCurrent: want, planPeriods: periods, updatedAt: at });
+  }
+  return out;
+}
+
+// Scheda e prima versione, pronte da salvare insieme.
+function costruisciScheda({ name, goal = '', sessions = [], origin = 'manuale', note = '' }, now, newId) {
+  const at = now();
+  const program = { id: newId('prg'), name: name.trim(), goal: (goal || '').trim(), createdAt: at, updatedAt: at, archived: false, isCurrent: false, activeVersionId: null, planPeriods: [] };
+  const version = { id: newId('ver'), programId: program.id, number: 1, createdAt: at, note, origin, sessions };
+  program.activeVersionId = version.id;
+  return { program, version };
 }
 
 function closePeriod(periods, today) {
