@@ -1,0 +1,156 @@
+# Programmazione adattiva: come decide l'app
+
+Questo documento spiega **come** l'app propone serie, ripetizioni, carichi e variazioni, e da dove viene ogni numero.
+Il codice sta in `public/js/core/`: `carichi.js`, `volume.js`, `progressione.js`, `fase.js`, `prestazione.js`, con tutte le
+soglie in `parametri.js`. Nessuna di queste funzioni scrive nei dati: restituiscono proposte da mostrare; solo l'utente le applica.
+
+L'idea di fondo: l'app **non genera schede a caso**. Calcola ciò che si può calcolare dai dati reali (sedute svolte, test,
+calendario), lo mostra con il perché, e lascia le decisioni all'utente. Quando i dati non bastano, lo dice.
+
+## Serie e volume
+
+- Una **serie di lavoro** è una serie fatta, non annullata, di una seduta completata o parziale. Il **riscaldamento**
+  (serie segnata «Riscaldamento») non è mai lavoro: non entra in volume, record, massimali stimati, carichi riproposti né nei
+  conteggi «serie fatte».
+- **Previste e svolte** si tengono separate: le previste vengono dalla scheda (e dai giorni scelti), le svolte dalle sedute.
+- **Unilaterali**: nelle prescrizioni nuove le serie sono **per lato** (3 serie = 3 per gamba = 6 righe in seduta, Dx e Sx a turno).
+  Le prescrizioni scritte prima della 0.6 non hanno il segno «per lato» e contano le righe, come sempre. Per il volume, due righe
+  (Dx e Sx) sono una serie per lato.
+- **Gruppo muscolare**: serie *dirette* (gruppo principale dell'esercizio) e *indirette* (altri gruppi coinvolti, solo per spinte e
+  tirate): si mostrano separate, mai sommate e senza pesi inventati. Si vede anche il volume **per capacità** (forza, potenza,
+  pliometria, core, prevenzione…) e i **contatti pliometrici** (ripetizioni di salto su tutte le righe).
+- **Controlli** (segnalazioni, non divieti): troppi esercizi dello stesso movimento nella stessa seduta, salti dopo la forza
+  pesante, contatti pliometrici alti, serie dei lavori principali fuori dalla fascia 3–5, capacità senza nessun lavoro diretto,
+  salto brusco del volume rispetto alle ultime settimane (solo con dati reali). Il volume «giusto» per gruppo non esiste nelle
+  fonti: l'app non lo dichiara.
+
+## Massimali e carichi
+
+Tre cose distinte, sempre con data, origine e affidabilità, mai mescolate:
+
+1. **Massimale testato**: dato misurato da una «Prova di forza» (carico, ripetizioni, data, protocollo). Fino a 10 ripetizioni si
+   converte in massimale equivalente (formula di Epley); oltre resta un dato misurato ma non si usa per calcolare i carichi.
+2. **Massimale stimato**: calcolato dalle serie di lavoro normali con la formula di Epley su «ripetizioni + riserva». La riserva
+   viene da RIR o RPE (10 − RPE); senza sforzo registrato la serie è trattata come vicina al cedimento (la stima può risultare
+   per difetto, mai per eccesso). Non entrano serie lontane dal cedimento, oltre 10 ripetizioni, né il peso corporeo automatico.
+   Ogni seduta dà la sua migliore stima; la stima attuale è la **mediana delle ultime 3 sedute** (con 2 sedute vale la più bassa,
+   con 1 sola è solo indicativa), così una serie o una seduta anomala non la sposta. Dopo 12 settimane è «datata».
+3. **Ultimo carico usato**: l'ultimo carico di lavoro scritto, con ripetizioni e sforzo di quella seduta.
+
+**Gerarchia**: conta la fonte più recente e affidabile. Una prova recente guida i calcoli finché non c'è una stima solida
+(almeno 2 sedute e affidabilità non bassa) più nuova; una prova datata viene usata con bassa affidabilità e si invita a ripeterla;
+se prova e stima divergono di almeno il 10% lo si dice. Nessun massimale è definitivo e il carico di ogni serie si può sempre cambiare.
+
+**Carico suggerito** (solo dove la prescrizione ha un RPE obiettivo e il riferimento è affidabile): il carico con cui, all'RPE
+obiettivo, si fanno le ripetizioni minime della prescrizione (inverso di Epley su «ripetizioni + riserva»), arrotondato al salto
+reale dell'attrezzo (2,5 kg bilanciere/macchine, 2 kg manubri e kettlebell, oppure il «passo dei kg» scelto nelle impostazioni).
+Senza dati sufficienti non si calcola nessun carico e si indica il criterio di sforzo.
+
+**In seduta** il carico di partenza resta l'ultimo scritto dall'utente (vuoto la prima volta: nessun valore inventato). L'app
+mostra la proposta («Prova 102,5 kg», «Suggerito 120 kg») con il perché e la applica solo con un tocco; ciò che è stato proposto
+si salva nella riga della seduta (`caricoProposto`) insieme ai dati su cui si basava.
+
+## Progressione
+
+Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
+
+- **Sali**: almeno 2 sedute di fila allo stesso carico, tutte le serie fatte al massimo della fascia di ripetizioni, sforzo
+  registrato e non oltre l'obiettivo, nessun disagio, fase del calendario che lo consente. Il passo è uno solo.
+- **Resta**: in tutti gli altri casi (ripetizioni sotto il massimo della fascia: si sale di ripetizioni prima del carico; sforzo non
+  registrato; carico appena cambiato; fase di gara).
+- **Scendi**: 2 sedute di fila con sforzo oltre l'obiettivo o ripetizioni sotto la fascia.
+- **Varia**: stallo documentato, cioè 4 sedute senza miglioramento della stessa misura; nelle fasi che fermano gli aumenti (gara vicina, torneo, rientro, sforzo molto alto) l'esito è «resta»: niente novità.
+- **Chiedi**: esercizio saltato in 2 delle ultime 3 sedute: l'app chiede il perché e offre alternative, non lo presume.
+- Le sedute saltate non si recuperano; quelle parziali contano solo per le serie fatte.
+
+### Continuità degli esercizi principali
+
+Ogni esercizio ha un **ruolo**: *principale* (forza), *potenza* (salti, lanci), *prevenzione*, *complementare*, *mobilità*.
+Principale, potenza e prevenzione restano gli stessi tra le versioni della scheda: si cambiano solo per un motivo concreto
+(cambio di fase, nuova capacità, stallo documentato, tolleranza o tecnica, attrezzatura, esigenze dell'atleta). Gli esercizi
+complementari possono variare di più, sempre con un motivo. Ogni variazione applicata dalla revisione della progressione:
+
+- richiede un motivo scelto e scritto dall'utente;
+- crea una **nuova versione** della scheda (la precedente resta) con il registro del perché (`changeLog`);
+- non tocca le sedute già svolte né le prescrizioni che si portano dietro.
+
+Anche le proposte di Claude sono controllate: un principale tolto o sostituito senza spiegazione nei cambiamenti è un'attenzione.
+
+## Calendario
+
+`fase.js` deduce la fase dagli eventi reali: *lontano dalle gare*, *avvicinamento*, *settimana di gara*, *durante il torneo*,
+*dopo il torneo*, *nessuna gara in calendario* (la fase non si può dedurre). Nessuna durata o percentuale fissa per fase: le
+indicazioni sono qualitative («valuta di…») e l'unico effetto automatico è che **non è il momento di aumentare i carichi**.
+Lo stesso vale con sforzo percepito molto alto nelle ultime sedute o carico sportivo registrato molto più alto del solito.
+Nei tornei si usa il carico reale di ogni giornata (mai un valore ripartito presentato come reale). Il **diario del recupero** è
+solo contesto: nessuna soglia, nessun consiglio automatico.
+
+## Prestazione atletica
+
+«Sto diventando un atleta migliore?» (`prestazione.js`): si confronta l'ultimo risultato del periodo con il precedente **dello
+stesso test, lato, esercizio e protocollo**. Con protocolli diversi o un solo risultato non si dice né meglio né peggio; sotto il
+2,5% di variazione è «stabile». Si affiancano forza (testata, relativa al peso corporeo, stimata dalle sedute), differenza tra i
+lati e costanza in palestra, senza dire che una cosa causa l'altra. L'app non misura il gioco, la velocità massima (serve uno
+sprint lanciato, aggiungibile come test personalizzato) né le decisioni in campo.
+
+## Catalogo
+
+Ogni esercizio, per l'Ultimate o generale, ha la stessa informazione: **proposta di partenza** (serie, ripetizioni o durata,
+RPE dove ha senso, recupero) con la sua **fonte** — «documento» se cade dentro una fascia del documento di partenza (punto MB
+citato) oppure «orientativo» — e il suo **ruolo**. La proposta è un riferimento modificabile, non la prescrizione personale.
+
+## Parametri
+
+Ogni numero è in `parametri.js` con la provenienza: *documento di partenza* (con il punto MB), *scelta applicata* (scelta prudente
+dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`) non contengano confronti con soglie numeriche o finestre fisse.
+
+| Parametro | Valore | Provenienza | Significato |
+|---|---|---|---|
+| `stima.maxRep` | 10 | regola del progetto | Oltre 10 ripetizioni la stima del massimale è troppo incerta (regola del progetto: il tetto vale solo per la stima, mai per ciò che si registra). |
+| `stima.maxRiserva` | 3 | scelta applicata | Serie con più di 3 ripetizioni in riserva non entrano nella stima: sarebbe una congettura. |
+| `stima.maxRepEffettive` | 12 | scelta applicata | Ripetizioni + riserva oltre 12: la formula non è più ragionevole. |
+| `stima.sedute` | 3 | scelta applicata | La stima è la mediana delle migliori delle ultime 3 sedute: una seduta anomala non la sposta. |
+| `stima.minSedute` | 2 | scelta applicata | Servono almeno 2 sedute con carico per una stima usabile nel proporre un carico; con 1 sola è solo indicativa. |
+| `stima.giorniDatata` | 84 | scelta applicata | Una stima più vecchia di 12 settimane è «datata»: vale meno e va rivista. |
+| `prova.giorniValida` | 90 | scelta applicata | Una prova di forza più vecchia di circa 3 mesi è «datata»: si usa con cautela e si invita a ripeterla. |
+| `riferimento.divergenzaPct` | 10 | scelta applicata | Se la stima dalle sedute e la prova di forza differiscono di almeno il 10% lo si dice: conta la più recente. |
+| `carico.passoKg` | 2,5 | scelta applicata | Salto minimo tra due carichi con bilanciere, trap bar, cavi e macchine. |
+| `carico.passoManubriKg` | 2 | scelta applicata | Salto minimo con manubri e kettlebell. |
+| `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola. |
+| `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
+| `stallo.sedute` | 4 | scelta applicata | Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. |
+| `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
+| `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
+| `volume.contattiPlioSeduta` | 40 | scelta applicata | Oltre circa 40 contatti pliometrici in una seduta si segnala di tenerli bassi (il documento dice poche ripetizioni e qualità prima del volume, MB8, ma non dà un tetto). |
+| `volume.serieMinPrincipale` | 3 | documento di partenza (MB6) | Per i lavori principali il documento riporta 3–5 serie. |
+| `volume.serieMaxPrincipale` | 5 | documento di partenza (MB6) | Per i lavori principali il documento riporta 3–5 serie. |
+| `volume.saltoSettimana` | 1,5 | scelta applicata | Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. |
+| `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
+| `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
+| `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
+| `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
+| `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
+| `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
+| `fase.saltoCarico` | 1,5 | scelta applicata | Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. |
+| `fase.minSerieRpe` | 4 | scelta applicata | Servono almeno 4 serie con RPE registrato nelle ultime sedute per parlare di sforzo medio. |
+| `fase.caricoAltoSedute` | 2 | scelta applicata | Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti. |
+| `fase.rpeAlto` | 9 | scelta applicata | RPE medio da 9 in su: il documento invita a evitare il cedimento sistematico (MB7) ma non dà una soglia. |
+| `variazione.motivoMinCaratteri` | 5 | scelta applicata | Il motivo di una variazione si scrive in almeno 5 caratteri: non può essere vuoto. |
+| `fase.settimaneMinime` | 2 | scelta applicata | Servono almeno 2 settimane precedenti con carico sportivo registrato per dire che questa è più alta del solito. |
+| `prestazione.minimoMisure` | 2 | scelta applicata | Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test. |
+| `prestazione.giorniLatiVicini` | 14 | scelta applicata | Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza. |
+| `prestazione.periodoBreveGiorni` | 21 | scelta applicata | Sotto 21 giorni il periodo è breve: i risultati possono variare per errore di misura o per il giorno. |
+| `prestazione.giorniDaGara` | 2 | scelta applicata | Un test a non più di 2 giorni da una gara è meno affidabile. |
+| `prestazione.testVecchioGiorni` | 120 | scelta applicata | Con l'ultimo test di oltre 120 giorni fa si invita a ripeterli. |
+| `prestazione.cambioMinimoPct` | 2,5 | scelta applicata | Sotto il 2,5% di variazione un risultato è «stabile»: potrebbe essere errore di misura. |
+
+## Limiti noti
+
+- I massimali stimati sono stime: senza RPE o RIR registrati possono risultare per difetto.
+- Per i lavori unilaterali la stima e il carico suggerito usano i due lati insieme (non uno per lato).
+- In stagione, con tornei entro 14 giorni, «Sali» compare di rado: è voluto.
+- Il passo dei carichi è 2 kg solo per esercizi con manubri o kettlebell senza alternative a dischi o cavi; altrimenti 2,5 kg, o il «passo dei kg» scelto nelle impostazioni.
+- Per gli esercizi con manubri il carico è quello che scrivi (per esempio per manubrio): la stima è nella stessa unità.
+- Il volume «giusto» per gruppo muscolare e le durate delle fasi non esistono nelle fonti: l'app non li inventa.
+- L'app non misura velocità del bilanciere, velocità massima di corsa né prestazione di gioco.
+- Nessuna diagnosi né riabilitazione: con dolore o infortuni ci si rivolge a un professionista.

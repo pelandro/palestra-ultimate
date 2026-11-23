@@ -12,6 +12,8 @@ import * as progressi from './ui/progressi.js';
 import * as test from './ui/testatletici.js';
 import * as profilo from './ui/profilo.js';
 import * as seduta from './ui/seduta.js';
+import * as progressione from './ui/progressione.js';
+import * as prestazione from './ui/prestazione.js';
 import { applyTheme } from './ui/tema.js';
 import { proteggiVista } from './ui/vista.js';
 
@@ -40,6 +42,7 @@ const ROUTES = [
   ['schede/importa', schede.importa, 'schede', true],
   ['schede/:id', schede.detail, 'schede', true],
   ['schede/:id/modifica', schede.editor, 'schede', false],
+  ['schede/:id/progressione', progressione.view, 'schede', true],
   ['esercizi', esercizi.list, 'schede', true],
   ['esercizi/nuovo', esercizi.form, 'schede', false],
   ['esercizi/:id', esercizi.detail, 'schede', true],
@@ -48,6 +51,7 @@ const ROUTES = [
   ['progressi/storico', progressi.storico, 'progressi', true],
   ['progressi/esercizi', progressi.elencoEsercizi, 'progressi', true],
   ['progressi/esercizio/:id', progressi.esercizio, 'progressi', true],
+  ['progressi/atleta', prestazione.view, 'progressi', true],
   ['progressi/test', test.elenco, 'progressi', true],
   ['progressi/test/:chiave', test.serie, 'progressi', true],
   ['seduta/:id', seduta.view, 'oggi', false],

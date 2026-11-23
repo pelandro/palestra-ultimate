@@ -754,14 +754,133 @@ async function controlloModuli(page, nome) {
   await shot('48-prescrizione-curl');
   await sheet().getByRole('button', { name: 'Fine' }).click();
 
+
+  console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
+  await vai('oggi');
+  const seme = await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js');
+    const { createRepo } = await import('/js/data/repo.js');
+    const { emptyWorkout, newEntry, addSet, finishWorkout } = await import('/js/core/workout.js');
+    const { dateStr, addDays, isoWeekday } = await import('/js/core/dates.js');
+    const { CATALOGO_MAP } = await import('/js/core/catalog.js');
+    const repo = createRepo(await openBackend());
+    const oggi = dateStr();
+    const domani = addDays(oggi, 1);
+    // si riparte da un calendario pulito: la fase dipende dai tornei vicini e i passi precedenti ne hanno creati
+    for (const e of await repo.listEvents()) await repo.deleteEvent(e.id);
+    const pe = (id, extra) => ({ id: `pe-${id}`, exerciseId: id, sets: 3, repsMin: 3, repsMax: 6, rpe: 8, restSec: 180, intent: '', loadCriterion: '', note: '', progression: '', rationale: '', alternatives: [], ...extra });
+    const sessions = [
+      { id: 'sesA', name: 'Seduta A', order: 0, weekdays: [isoWeekday(domani)], exercises: [pe('cmj', { sets: 3, repsMin: 3, repsMax: 3, rpe: null, restSec: 120 }), pe('back_squat'), pe('bulgarian_split_squat', { repsMin: 5, repsMax: 8, perLato: true, restSec: 120 }), pe('nordic_curl', { repsMin: 4, repsMax: 8 })] },
+    ];
+    const { program, version } = await repo.createProgram({ name: 'Forza e potenza', goal: 'Prova programmazione', sessions });
+    await repo.setCurrentProgram(program.id);
+    for (const g of [21, 14]) {
+      const at = new Date(Date.now() - g * 86400000).toISOString();
+      let w = emptyWorkout({ date: addDays(oggi, -g), name: 'Seduta A', source: { programId: program.id, versionId: version.id, sessionId: 'sesA' } }, at);
+      let e = newEntry(CATALOGO_MAP.get('back_squat'), sessions[0].exercises[1], at);
+      for (let i = 0; i < 3; i++) e = addSet(e, { load: 100, reps: 6, rpe: 8, done: true, doneAt: at }, at);
+      w = finishWorkout({ ...w, entries: [e], sessionRpe: 7, durationMin: 50 }, 'completata', at);
+      await repo.saveWorkout(w);
+    }
+    await repo.saveEvent({ type: 'ultimate', title: 'Allenamento di squadra', date: domani, status: 'programmato' });
+    await repo.saveEvent({ type: 'torneo', title: 'Torneo di fine stagione', date: addDays(oggi, 40), endDate: addDays(oggi, 41), priority: 'A', gamesPlanned: 5 });
+    await repo.saveTest({ typeId: 'squat_jump', date: addDays(oggi, -100), value: 40, protocol: 'mani sui fianchi' });
+    await repo.saveTest({ typeId: 'squat_jump', date: addDays(oggi, -5), value: 44, protocol: 'mani sui fianchi' });
+    await repo.saveTest({ typeId: 'pro_agility', date: addDays(oggi, -100), value: 5.4, protocol: 'fotocellule' });
+    await repo.saveTest({ typeId: 'pro_agility', date: addDays(oggi, -5), value: 5.25, protocol: 'fotocellule' });
+    await repo.saveTest({ typeId: 'forza', date: addDays(oggi, -10), value: 140, reps: 1, exerciseId: 'back_squat', protocol: 'singola al massimo' });
+    return { id: program.id, ver: version.id };
+  });
+  // scheda: volume della settimana tipo, controlli, progressione
+  await vai(`schede/${seme.id}`);
+  await page.waitForSelector('text=Volume della settimana tipo');
+  assert.ok(await page.locator('.cell:has-text("Gambe e glutei")').count(), 'volume per gruppo muscolare');
+  assert.ok(await page.locator('text=Contatti pliometrici').count(), 'contatti pliometrici');
+  assert.ok(await page.locator('text=Controlli sulla scheda').count(), 'controlli sulla scheda');
+  assert.ok(await page.locator('text=nello stesso giorno').count(), 'forza pesante e allenamento di squadra lo stesso giorno: segnalato');
+  assert.ok(await page.locator('text=Settimana scorsa: svolte e previste').count(), 'volume svolto e previsto della settimana scorsa, per gruppo');
+  await shot('50-scheda-volume');
+  // revisione della progressione: due sedute a 100 kg × 6 con RPE 8 → pronto per salire
+  await page.getByRole('link', { name: /Rivedi la progressione/ }).click();
+  await page.waitForSelector('text=Si guarda solo il lavoro svolto');
+  assert.ok(await page.locator('.cell:has-text("Back squat") .tag:text("Sali")').count(), 'il back squat è pronto per salire');
+  assert.ok(await page.locator('.cell:has-text("Nordic hamstring curl") .tag:text("Pochi dati")').count(), 'senza sedute non si decide');
+  await shot('51-progressione');
+  await page.locator('.cell:has-text("Back squat")').first().click();
+  await page.waitForSelector('.sheet:has-text("102,5 kg")');
+  assert.ok(await page.locator('.sheet:has-text("2 sedute di fila")').count(), 'il perché con i numeri');
+  await shot('52-progressione-dettaglio');
+  // togliere una serie richiede un motivo e crea una versione nuova (la precedente resta)
+  await sheet().getByText('Togli una serie').click();
+  await page.waitForSelector('.sheet:has-text("Motivo (obbligatorio)")');
+  await btn('Applica').click();
+  await page.waitForSelector('text=Scegli il motivo');
+  await sheet().getByText('Cambio di fase', { exact: false }).first().click();
+  await sheet().getByLabel('Motivo in poche parole').fill('Avvicinamento al torneo');
+  await shot('53-progressione-motivo');
+  await btn('Applica').click();
+  await page.waitForSelector('text=Versione 2 creata');
+  await vai(`schede/${seme.id}`);
+  await page.waitForSelector('.cell:has-text("1 variazione motivata")');
+  await page.locator('.cell:has-text("1 variazione motivata")').first().click();
+  await page.waitForSelector('.sheet:has-text("Avvicinamento al torneo")');
+  await shot('54-variazioni-versione');
+  await btn('Chiudi').click();
+  // seduta: proposta di carico con il perché, riscaldamento, serie per lato
+  const w1 = await page.evaluate(async (m) => {
+    const { openBackend } = await import('/js/data/backends.js');
+    const { createRepo } = await import('/js/data/repo.js');
+    const { startFromProgram } = await import('/js/data/sessione.js');
+    const repo = createRepo(await openBackend());
+    const prog = await repo.getProgram(m.id);
+    const w = await startFromProgram(repo, m.id, prog.active.id, 'sesA');
+    return { id: w.id, righeBulgaro: w.entries.find((e) => e.exerciseId === 'bulgarian_split_squat').sets.map((s) => s.side), serieSquat: w.entries.find((e) => e.exerciseId === 'back_squat').sets.length };
+  }, seme);
+  assert.deepEqual(w1.righeBulgaro, ['dx', 'sx', 'dx', 'sx', 'dx', 'sx'], 'tre serie per lato = sei righe, Dx e Sx a turno');
+  await vai(`seduta/${w1.id}`);
+  await page.waitForSelector('text=Back squat');
+  assert.ok(await page.locator('button.chip:has-text("Prova 102,5 kg")').count(), 'la proposta di salire compare come tocco, non applicata da sola');
+  assert.equal(await page.locator('.entry:has-text("Back squat") .setrow:has-text("102,5")').count(), 0, 'il carico non è stato cambiato in silenzio');
+  await shot('55-seduta-proposta');
+  await page.locator('.entry:has-text("Back squat") button:has-text("Perché?")').click();
+  await page.waitForSelector('.sheet:has-text("Massimale testato")');
+  assert.ok(await page.locator('.sheet:has-text("Massimale stimato")').count(), 'provato e stimato sono distinti');
+  assert.ok(await page.locator('.sheet:has-text("Ultimo carico usato")').count());
+  await shot('56-seduta-perche');
+  await btn('Chiudi').click();
+  await page.locator('button.chip:has-text("Prova 102,5 kg")').click();
+  await page.waitForSelector('.entry:has-text("Back squat") .tag:has-text("102,5 kg applicato")');
+  // riscaldamento: non conta nelle serie
+  await page.locator('.entry:has-text("Back squat") button[aria-label^="Azioni per"]').click();
+  await page.getByText('Aggiungi riscaldamento').click();
+  await page.waitForSelector('.panel .head:has-text("Riscaldamento")');
+  assert.ok(await page.locator('.panel .chip[aria-pressed="true"]:has-text("Riscaldamento")').count(), 'la serie è segnata come riscaldamento');
+  await shot('57-seduta-riscaldamento');
+  await page.locator('.panel button:has-text("Fatta")').click();
+  const txt = await page.locator('.sessionbar .meta').innerText();
+  assert.match(txt, /\b0\/\d+ serie/, 'il riscaldamento svolto non conta nelle serie di lavoro');
+  // atleta: confronto dei test
+  await vai('progressi/atleta');
+  await page.waitForSelector('text=Sto diventando un atleta migliore');
+  assert.ok(await page.locator('text=/Su \\d+ test confrontabili/').count(), 'i test confrontabili');
+  assert.ok(await page.locator('.cell:has-text("Squat jump") .tag:text("Migliorato")').count(), 'squat jump migliorato');
+  assert.ok(await page.locator('.cell:has-text("Pro-agility") .tag:text("Migliorato")').count(), 'pro-agility: un tempo più basso è meglio');
+  assert.ok(await page.locator('text=non il gioco').count(), 'dice che cosa non misura');
+  await shot('58-atleta');
+  // esercizio: provato, stimato e ultimo usato come tre cose distinte
+  await vai('progressi/esercizio/back_squat');
+  await page.waitForSelector('text=Massimali e carichi');
+  assert.ok(await page.locator('.cell:has-text("Massimale testato")').count() && await page.locator('.cell:has-text("Massimale stimato")').count() && await page.locator('.cell:has-text("Ultimo carico usato")').count());
+  await shot('59-esercizio-massimali');
+
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
-  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test']) { await vai(r); await shot(`25-chiaro-${r.replace('/', '-')}`); }
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
-    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/esercizio/back_squat']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)
   await page.setViewportSize({ width: 320, height: 568 });

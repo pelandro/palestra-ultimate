@@ -1,10 +1,13 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
-import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile } from './kit.js';
+import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile, switchEl } from './kit.js';
 import { replace } from './dom.js';
 import { emptySession, newPrescription, describePlan, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
 import { pickExercise, showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
+import { sezioniScheda } from './programmazione.js';
+import { ruoloDi } from '../core/catalog.js';
+import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 
 export const schedeTabs = (active) => segLinks([['#/schede', 'Schede', active === 'schede'], ['#/esercizi', 'Esercizi', active === 'esercizi']]);
 const giorniTesto = (wd) => (wd?.length ? [...wd].sort().map((d) => GIORNI_NOMI[d - 1].slice(0, 3)).join(', ') : '');
@@ -40,6 +43,15 @@ export async function list_(ctx) {
 }
 export { list_ as list };
 
+const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata' };
+
+// Il registro del perché di ogni variazione applicata a una versione (che cosa, da cosa a cosa, quando e per quale motivo).
+function mostraVariazioni(ver) {
+  openSheet((close) => h('div', null, sheetBar(`Versione ${ver.number}`, { onDone: close, doneLabel: 'Chiudi' }),
+    list(...ver.changeLog.map((c) => cell({ title: c.tipo === 'serie' ? `Serie: ${c.da} → ${c.a}` : `${c.da} → ${c.a}`, sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))),
+    h('p', { class: 'foot', style: 'margin:8px 4px 0' }, 'La versione precedente e le sedute già svolte non sono state toccate.')), { label: 'Variazioni della versione' });
+}
+
 export async function detail(ctx, { id }) {
   const { repo, go } = ctx;
   const prog = await repo.getProgram(id);
@@ -69,8 +81,9 @@ export async function detail(ctx, { id }) {
         return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });
       }) : [cell({ title: 'Nessun esercizio' })]))));
   }
+  if (!prog.archived) root.append(...(await sezioniScheda(ctx, prog, v, exMap)));
   if (prog.versions.length > 1) {
-    root.append(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ver.origin}` }))),
+    root.append(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver) : undefined }))),
       groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
   }
   if (!prog.archived) root.append(h('div', { class: 'sec' }, list(cell({ title: 'Archivia scheda', cls: 'danger', chevron: false, onClick: async () => {
@@ -146,7 +159,12 @@ export async function editor(ctx, params) {
       const done = () => { if (!(pe.sets >= 1)) pe.sets = 1; close(); redraw(); };
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
         h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
+        ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:6px 0 2px' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
+          h('p', { class: 'foot', style: 'margin:4px 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
+        h('label', { class: 'field' }, h('span', null, 'Ruolo nella scheda'), h('select', { 'aria-label': 'Ruolo nella scheda', onChange: (e) => { if (e.target.value) pe.ruolo = e.target.value; else delete pe.ruolo; touch(); } },
+          h('option', { value: '' }, `Come nel catalogo (${RUOLI[ruoloDi(ex)]})`), Object.entries(RUOLI).map(([k, v]) => h('option', { value: k, selected: pe.ruolo === k }, v)))),
+        h('p', { class: 'foot', style: 'margin:0 0 6px' }, `${RUOLI_CONTINUI.includes(pe.ruolo || ruoloDi(ex)) ? 'Principale, di potenza e di prevenzione restano stabili tra le versioni: si cambiano solo con un motivo.' : 'Complementare o di mobilità: può variare più liberamente.'}`),
         txt('Intento / esecuzione', 'intent', 'Per esempio: concentrica esplosiva'),
         txt('Come scegliere il carico', 'loadCriterion', 'Per esempio: 2–3 ripetizioni in riserva'),
         txt('Progressione', 'progression', 'Quando e come aumentare o ridurre', true),

@@ -1,5 +1,8 @@
 // Schede: prescrizioni, descrizione testuale, validazione dell'importazione, seduta successiva.
 import { uid } from './ids.js';
+import { RUOLI } from './catalogoNucleo.js';
+
+const RUOLI_AMMESSI = Object.keys(RUOLI);
 
 // Valori iniziali del modulo, modificabili: NON sono una prescrizione personale.
 export function newPrescription(exercise) {
@@ -10,6 +13,7 @@ export function newPrescription(exercise) {
     id: uid('pe'),
     exerciseId: exercise.id,
     sets: p?.sets ?? 3,
+    perLato: exercise.laterality === 'unilaterale', // nei lavori unilaterali le serie sono per lato (vedi righePreviste)
     repsMin: time ? null : p?.repsMin ?? 5,
     repsMax: time ? null : p?.repsMax ?? 8,
     durationMin: time ? p?.durationMin ?? 20 : null,
@@ -35,7 +39,7 @@ export function describePlan(p, measure = 'kg_reps') {
   if (!p) return '';
   const time = measure === 'time' || measure === 'kg_time';
   const amount = time ? `${range(p.durationMin, p.durationMax)} s` : range(p.repsMin, p.repsMax);
-  const parts = [`${p.sets} × ${amount || '?'}`];
+  const parts = [`${p.sets} × ${amount || '?'}${p.perLato ? ' per lato' : ''}`];
   if (p.rpe) parts.push(`RPE ${p.rpe}`);
   if (p.restSec) parts.push(`rec. ${p.restSec >= 60 ? `${Math.floor(p.restSec / 60)}′${p.restSec % 60 ? String(p.restSec % 60).padStart(2, '0') : ''}` : `${p.restSec}″`}`);
   return parts.join(' · ');
@@ -78,6 +82,7 @@ export function validateProgramDraft(obj, knownExerciseIds) {
         id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets,
         repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
         rpe: e.rpe ?? null, restSec: e.restSec ?? null,
+        ...(typeof e.perLato === 'boolean' ? { perLato: e.perLato } : {}), ...(RUOLI_AMMESSI.includes(e.ruolo) ? { ruolo: e.ruolo } : {}),
         intent: e.intent || '', loadCriterion: e.loadCriterion || '', note: e.note || '', progression: e.progression || '', rationale: e.rationale || '',
         alternatives: Array.isArray(e.alternatives) ? e.alternatives.filter((a) => knownExerciseIds.has(a)) : [],
       });

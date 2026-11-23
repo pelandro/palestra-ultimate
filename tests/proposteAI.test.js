@@ -172,7 +172,8 @@ test('validazione: domande di chiarimento', () => {
 test('controlli dell\'app: giorni, attrezzatura, pliometria, tempo', () => {
   const base = validaRisposta(JSON.stringify(planValido()), ctxV());
   const livelli = (c) => c.map((x) => x.livello);
-  assert.deepEqual(livelli(controlliApp(base.proposta, ctxV({ giorniSettimana: 3, attrezzatura: ['manubri', 'box', 'corpo-libero'], minutiSeduta: 90 }))), ['ok']);
+  // nessuna segnalazione di attenzione (le note informative sulle capacità mancanti sono ammesse)
+  assert.ok(!livelli(controlliApp(base.proposta, ctxV({ giorniSettimana: 3, attrezzatura: ['manubri', 'box', 'corpo-libero'], minutiSeduta: 90 }))).includes('attenzione'));
   const pochiGiorni = controlliApp(base.proposta, ctxV({ giorniSettimana: 1 }));
   assert.ok(pochiGiorni.some((x) => x.testo.includes('2 giorni diversi') && x.livello === 'attenzione'));
   const senzaAttrezzi = controlliApp(base.proposta, ctxV({ attrezzatura: ['banda'] }));
@@ -281,4 +282,94 @@ test('backup: formato 4, i file dei formati 1, 2 e 3 si importano senza perdite'
   const rotto = JSON.parse(JSON.stringify(file));
   rotto.data.proposals[0].status = 'boh';
   assert.equal(validateBackup(rotto).ok, false);
+});
+
+// ---- programmazione adattiva: serie per lato, ruolo e continuità degli esercizi principali
+const sess = (...es) => [{ name: 'Seduta A', weekdays: [1], exercises: es.map((id) => ({ exerciseId: id, sets: 3, repsMin: 5, repsMax: 6, rationale: 'Motivo dell\'esercizio' })) }];
+
+test('validazione: nei lavori unilaterali le serie sono per lato; il ruolo, se indicato, deve essere valido', () => {
+  const r = validaRisposta(JSON.stringify(planValido({ sessions: sess('bulgarian_split_squat', 'back_squat') })), ctxV());
+  assert.equal(r.ok, true, (r.errors || []).join(' | '));
+  const [uni, bil] = r.proposta.sessions[0].exercises;
+  assert.equal(uni.perLato, true);
+  assert.equal(bil.perLato, false);
+  const conRuolo = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'A', weekdays: [1], exercises: [{ exerciseId: 'back_squat', sets: 3, repsMin: 5, rationale: 'Motivo', role: 'principale' }] }] })), ctxV());
+  assert.equal(conRuolo.proposta.sessions[0].exercises[0].ruolo, 'principale');
+  const sbagliato = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'A', weekdays: [1], exercises: [{ exerciseId: 'back_squat', sets: 3, repsMin: 5, rationale: 'Motivo', role: 'eroe' }] }] })), ctxV());
+  assert.equal(sbagliato.ok, false);
+});
+
+test('controlli: un esercizio principale sostituito senza spiegazione è un\'attenzione; spiegato è solo un\'informazione', () => {
+  const attuale = { sessions: [{ id: 's1', name: 'Seduta A', exercises: [{ id: 'p1', exerciseId: 'back_squat', sets: 4, repsMin: 3, repsMax: 6 }, { id: 'p2', exerciseId: 'db_bench_press', sets: 3, repsMin: 6, repsMax: 10 }] }] };
+  const senza = validaRisposta(JSON.stringify(planValido({ sessions: sess('front_squat', 'db_shoulder_press') })), ctxV());
+  const c1 = controlliApp(senza.proposta, { ...ctxV(), attuale });
+  const squat = c1.find((x) => /Back squat/.test(x.testo));
+  assert.equal(squat.livello, 'attenzione');
+  assert.match(squat.testo, /senza una spiegazione/);
+  assert.ok(!c1.some((x) => /Panca con manubri/.test(x.testo)), 'un complementare cambiato non serve spiegarlo');
+  const con = validaRisposta(JSON.stringify(planValido({ sessions: sess('front_squat', 'db_shoulder_press'), changes: [{ what: 'Back squat sostituito con front squat', why: 'Stallo da quattro sedute a 100 kg' }] })), ctxV());
+  const c2 = controlliApp(con.proposta, { ...ctxV(), attuale });
+  assert.equal(c2.find((x) => /Back squat/.test(x.testo)).livello, 'info');
+});
+
+test('confronto con la scheda attuale: «per lato» e «righe» non sono la stessa prescrizione', () => {
+  const a = [{ name: 'A', exercises: [{ exerciseId: 'bulgarian_split_squat', sets: 3, repsMin: 5, repsMax: 8, rpe: null, restSec: null }] }];
+  const p = [{ name: 'A', weekdays: [], exercises: [{ exerciseId: 'bulgarian_split_squat', sets: 3, repsMin: 5, repsMax: 8, rpe: null, restSec: null, perLato: true }] }];
+  const r = confrontaConAttuale(a, p, exMap);
+  assert.equal(r.sedute[0].esercizi[0].stato, 'modificato');
+});
+
+test('riepilogo: riferimenti di carico (misurato, stimato, ultimo), volume settimanale e fase, senza nome', async () => {
+  const { r, program, version } = await scenario();
+  const at = '2026-10-10T10:00:00.000Z';
+  // due sedute in più di goblet squat con RPE, e una prova di forza
+  for (const [d, kg] of [['2026-10-06', 26], ['2026-10-09', 28]]) {
+    let w = emptyWorkout({ date: d, name: 'Seduta A', source: { programId: program.id, versionId: version.id, sessionId: 'sa' } }, at);
+    const e = addSet(addSet(newEntry(exMap.get('goblet_squat'), { sets: 3 }, at), { load: kg, reps: 8, rpe: 8, done: true }, at), { load: kg, reps: 8, rpe: 8, done: true, warmup: false }, at);
+    await r.saveWorkout(finishWorkout({ ...w, entries: [e], sessionRpe: 7, durationMin: 50 }, 'completata', at));
+  }
+  await r.saveTest({ typeId: 'forza', date: '2026-10-02', value: 40, reps: 5, exerciseId: 'goblet_squat', protocol: 'ultima ripetizione al limite' });
+  const s = buildSummary(await input(r, '2026-10-12'));
+  const ref = s.loadReferences.find((x) => x.exerciseId === 'goblet_squat');
+  assert.equal(ref.tested.kg, 40);
+  assert.equal(ref.tested.reps, 5);
+  assert.ok(ref.estimated.e1rmKg > 0 && ref.estimated.sessions >= 2 && ['bassa', 'media', 'alta'].includes(ref.estimated.reliability));
+  assert.equal(ref.lastUsed.kg, 28);
+  assert.ok(s.weeklyVolume.length >= 1 && s.weeklyVolume[0].directSets);
+  assert.ok(s.plannedWeeklyVolume.directSets.gambe >= 3);
+  assert.equal(s.phase.phase, 'lontano');
+  assert.ok(!JSON.stringify(s).includes('Nome Segreto'));
+  // gli esercizi consentiti dicono il ruolo e da dove partire; le serie unilaterali sono per lato
+  const bulg = s.allowedExercises.find((x) => x.id === 'bulgarian_split_squat');
+  assert.equal(bulg.role, 'principale');
+  assert.match(bulg.start, /per lato/);
+  // senza storico né test non ci sono riferimenti né volume; senza eventi non c'è la fase
+  const nulla = buildSummary(await input(r), { storico: false, test: false, eventi: false });
+  assert.equal(nulla.loadReferences, undefined);
+  assert.equal(nulla.weeklyVolume, undefined);
+  assert.equal(nulla.phase, undefined);
+  const testo = buildRequestText(s, { base: true });
+  for (const k of ['CONTINUITÀ', 'CARICHI', 'PER LATO', 'CALENDARIO', 'ADATTAMENTO']) assert.ok(testo.includes(k), k);
+  assert.ok(riassuntoContenuto(s, testo, { base: true }).righe.some((x) => /Riferimenti di carico/.test(x)));
+});
+
+test('riepilogo: una prescrizione unilaterale vecchia dice che le sue serie sono righe totali; la nuova è «per lato»', async () => {
+  const r = mk();
+  const base = { restSec: null, rpe: null, intent: '', loadCriterion: '', note: '', progression: '', rationale: '', alternatives: [], repsMin: 5, repsMax: 8 };
+  const { program } = await r.createProgram({ name: 'Mista', goal: '', sessions: [{ id: 'sa', name: 'A', order: 0, weekdays: [], exercises: [
+    { id: 'p1', exerciseId: 'bulgarian_split_squat', sets: 6, ...base },
+    { id: 'p2', exerciseId: 'walking_lunge', sets: 3, perLato: true, ...base },
+    { id: 'p3', exerciseId: 'back_squat', sets: 3, ...base },
+  ] }] });
+  await r.setCurrentProgram(program.id, '2026-09-01');
+  const s = buildSummary(await input(r));
+  const [vecchia, nuova, bil] = s.currentProgram.sessions[0].exercises;
+  assert.equal(vecchia.setsMeaning, 'total_rows_both_sides');
+  assert.equal(vecchia.perSide, undefined);
+  assert.equal(nuova.perSide, true);
+  assert.equal(nuova.setsMeaning, undefined);
+  assert.equal(bil.setsMeaning, undefined, 'un bilaterale non ha lati');
+  const testo = buildRequestText(s, { base: false });
+  assert.ok(testo.includes('total_rows_both_sides'), 'il testo spiega il significato');
+  assert.ok(!testo.includes('"flag"'), 'nessun riferimento a dati di disagio che non si inviano');
 });

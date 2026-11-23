@@ -1,6 +1,7 @@
 // Componenti condivisi tra le schermate.
 import { h, icon, openSheet, append, tile, list, cell, sheetBar, toast } from './kit.js';
-import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, searchExercises } from '../core/catalog.js';
+import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, searchExercises, ruoloDi } from '../core/catalog.js';
+import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { describePlan } from '../core/programs.js';
 import { kgFmt } from '../core/calc.js';
 import { formatDate } from '../core/dates.js';
@@ -31,7 +32,8 @@ export function tagsFor(ex) {
     h('span', { class: 'tag' }, PATTERN[ex.pattern] || ex.pattern),
     h('span', { class: 'tag' }, ex.laterality === 'unilaterale' ? 'Unilaterale' : 'Bilaterale'),
     h('span', { class: 'tag' }, LIVELLI[ex.level] || ex.level),
-    ex.ambito === 'generale' ? h('span', { class: 'tag' }, AMBITI.generale) : null);
+    ex.ambito === 'generale' ? h('span', { class: 'tag' }, AMBITI.generale) : null,
+    h('span', { class: 'tag', title: RUOLI_CONTINUI.includes(ruoloDi(ex)) ? 'Resta stabile nella scheda: si cambia solo con un motivo' : 'Può variare più liberamente' }, `Ruolo: ${RUOLI[ruoloDi(ex)]}`));
 }
 
 // «Come proporlo»: serie, ripetizioni o durata, sforzo e recupero di partenza, con la nota su dove metterlo (orientativo).
@@ -39,9 +41,11 @@ export function proposalBlock(ex) {
   if (!ex.proposta) return null;
   const p = ex.proposta;
   return h('div', { class: 'card' },
-    h('div', { style: 'font-weight:600' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec }, ex.measure)),
+    h('div', { style: 'font-weight:600' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec, perLato: ex.laterality === 'unilaterale' }, ex.measure)),
     p.nota ? h('p', { style: 'line-height:1.45;margin-top:6px' }, p.nota) : null,
-    h('p', { class: 'foot', style: 'margin-top:6px' }, 'Valori di partenza orientativi: li adatti tu (o chi ti segue) a livello, obiettivo e fase.'));
+    h('p', { class: 'foot', style: 'margin-top:6px' }, p.fonte === 'documento'
+      ? 'Valori di partenza dentro una fascia riportata dal documento di partenza (il punto è citato nella nota). Sono orientativi: li adatti tu (o chi ti segue) a livello, obiettivo e fase.'
+      : 'Valori di partenza scelti dall\'app: il documento di partenza non dà una fascia per questo esercizio. Li adatti tu (o chi ti segue) a livello, obiettivo e fase.'));
 }
 
 export function equipmentText(ex) {

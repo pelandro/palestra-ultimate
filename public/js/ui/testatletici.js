@@ -93,6 +93,7 @@ export async function elenco(ctx, params) {
   const root = page({ title: 'Progressi', actions: [navButton('piu', { label: 'Registra un risultato', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) })] }, progressiTabs('t'));
   const groups = groupSeries(tests);
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
+  root.append(section(null, {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Sto diventando un atleta migliore?', sub: 'I test a confronto in un periodo, con la forza e la costanza in palestra', href: '#/progressi/atleta' }))));
   if (groups.size) {
     root.append(section('I tuoi test', {}, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
       const t = tmap.get(s[0].typeId);

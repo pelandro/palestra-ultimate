@@ -1,12 +1,15 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice } from './kit.js';
 import { replace } from './dom.js';
-import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
-import { workoutSummary, lastPerformance, kgFmt } from '../core/calc.js';
+import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad, newSet } from '../core/workout.js';
+import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
+import { indicazioneRuolo, indicazioneFase, FASI } from '../core/fase.js';
+import { ruoloDi } from '../core/catalog.js';
+import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, pickExercise, showExercise, undoToast } from './comuni.js';
 
 const nowIso = () => new Date().toISOString();
@@ -69,7 +72,9 @@ export async function view(ctx, { id }) {
   const listBox = h('div');
   const foot = h('div');
   const pill = h('div');
-  root.append(bar, summaryBox, listBox, foot, pill);
+  const faseBox = h('div');
+  if (live() && ['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(w.fase)) faseBox.append(notice('info', h('span', null, h('b', null, FASI[w.fase]), ': ', indicazioneFase(w.fase))));
+  root.append(bar, faseBox, summaryBox, listBox, foot, pill);
 
   // ---- salvataggio automatico (in coda: l'ordine delle scritture è quello dei tocchi)
   let chain = Promise.resolve();
@@ -192,10 +197,68 @@ export async function view(ctx, { id }) {
     }
     if (e.plan?.loadCriterion || e.plan?.note) card.append(h('p', { class: 'foot', style: 'margin-top:6px' }, [e.plan.loadCriterion, e.plan.note].filter(Boolean).join(' — ')));
     if (last) card.append(h('div', { class: 'last' }, 'Ultima volta · ', h('b', { class: 'num' }, lastText(last, e.measure)), ` · ${formatDate(last.date)}`));
+    const cmp = confrontoUltima(e, last);
+    if (cmp) card.append(h('div', { class: 'foot', style: 'margin-top:2px' }, cmp));
+    if (e.caricoProposto) card.append(propostaBox(e));
+    const rf = hintFase(e, ex);
+    if (rf) card.append(h('p', { class: 'foot', style: 'margin-top:6px' }, rf));
     const box = h('div', { class: 'sets' });
-    sets.forEach((s, i) => box.append(s.id === active ? panel(e, s, i, last) : row(e, s, i)));
+    let lavoro = 0; // la numerazione conta solo le serie di lavoro: il riscaldamento si vede come «R»
+    sets.forEach((s) => { const idx = s.warmup ? lavoro : lavoro++; box.append(s.id === active ? panel(e, s, idx, last) : row(e, s, idx)); });
     card.append(box, h('button', { class: 'btn sm plain', style: 'margin-top:8px;padding-left:0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'));
     return card;
+  }
+  // Rispetto all'ultima volta: solo con almeno una serie di lavoro già fatta oggi; a parole, non solo con un colore.
+  function confrontoUltima(e, last) {
+    const oggi = countedSets(e);
+    if (!oggi.length || !last) return null;
+    const kgOggi = Math.max(0, ...oggi.filter(isWrittenLoad).map((x) => x.load));
+    if (kgOggi > 0 && last.topLoad > 0) {
+      const d = Math.round((kgOggi - last.topLoad) * 100) / 100;
+      return d > 0 ? `Oggi ${kgFmt(d)} kg in più dell'ultima volta.` : d < 0 ? `Oggi ${kgFmt(-d)} kg in meno dell'ultima volta.` : 'Oggi lo stesso carico dell\'ultima volta.';
+    }
+    const repsOggi = Math.max(0, ...oggi.map((x) => x.reps || 0));
+    if (repsOggi > 0 && last.maxSetReps > 0) {
+      const d = repsOggi - last.maxSetReps;
+      return d > 0 ? `Oggi ${d} ${d === 1 ? 'ripetizione' : 'ripetizioni'} in più nella serie migliore.` : d < 0 ? `Oggi ${-d} ${-d === 1 ? 'ripetizione' : 'ripetizioni'} in meno nella serie migliore.` : 'Oggi le stesse ripetizioni dell\'ultima volta nella serie migliore.';
+    }
+    return null;
+  }
+
+  // Indicazione della fase del calendario per il ruolo dell'esercizio (solo se serve: mai numeri, sempre «valuta»).
+  function hintFase(e, ex) {
+    const ind = indicazioneRuolo(w.fase, e.plan?.ruolo || ruoloDi(ex));
+    return ind ? `${FASI[w.fase]}: ${ind}` : null;
+  }
+
+  // Proposta di carico: si applica con un tocco, mai da sola; «Perché?» mostra su che cosa si basa.
+  function propostaBox(e) {
+    const c = e.caricoProposto;
+    const lav = visibleSets(e).filter((x) => !x.warmup);
+    const dec = c.decisione;
+    let proposto = null;
+    let etichetta = '';
+    let testo = '';
+    if (dec && ['aumenta', 'riduci'].includes(dec.azione) && dec.kg) { proposto = dec.kg; etichetta = dec.azione === 'aumenta' ? 'Prova' : 'Scendi a'; testo = dec.azione === 'aumenta' ? 'Le ultime sedute dicono che puoi salire.' : 'Le ultime sedute dicono che conviene scendere.'; }
+    else if (dec?.azione === 'mantieni') testo = 'Le ultime sedute dicono di restare a questo carico.';
+    else if (dec?.azione === 'chiedi') testo = 'Lo hai saltato spesso: vuoi cambiarlo?';
+    else if (c.formula && !c.ultimo) { proposto = c.formula.kg; etichetta = 'Suggerito'; testo = 'Dal tuo massimale, per questa prescrizione.'; }
+    if (!proposto && !testo) return h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn sm plain', style: 'padding-left:0', onClick: () => spiegaProposta(e) }, icon('info'), 'Massimali e carichi'));
+    const applicata = proposto != null && lav.some((x) => x.load === proposto);
+    const applica = () => {
+      mutateEntry(e.id, (x) => ({
+        ...x,
+        sets: x.sets.map((s) => (!s.done && !s.deletedAt && !s.warmup && (!(s.load > 0) || s.autoLoad) ? { ...s, load: proposto, autoLoad: true, autoBodyweight: false, updatedAt: nowIso() } : s)),
+        caricoProposto: { ...x.caricoProposto, applicato: proposto, applicatoAt: nowIso() },
+      }));
+      redrawEntry(e.id); drawBar();
+      toast(`Carico ${kgFmt(proposto)} kg sulle serie ancora da fare`);
+    };
+    return h('div', { class: 'row', style: 'margin-top:8px;gap:8px;flex-wrap:wrap' },
+      proposto && !applicata ? h('button', { class: 'chip', 'aria-label': `${etichetta} ${kgFmt(proposto)} chilogrammi sulle serie da fare`, onClick: applica }, `${etichetta} ${kgFmt(proposto)} kg`) : null,
+      proposto && applicata ? h('span', { class: 'tag' }, `${kgFmt(proposto)} kg applicato`) : null,
+      h('span', { class: 'foot grow', style: 'min-width:140px' }, testo),
+      h('button', { class: 'btn sm plain', onClick: () => spiegaProposta(e) }, 'Perché?'));
   }
   const lastText = (p, measure) => p.sets.slice(0, 4).map((s) => setText(s, measure)).join(' · ') + (p.sets.length > 4 ? ' …' : '');
   function redrawEntry(eid) {
@@ -220,8 +283,8 @@ export async function view(ctx, { id }) {
 
   function row(e, s, i) {
     const eff = effortText(s);
-    return h('button', { class: `setrow${s.done ? ' done' : ''}`, onClick: () => setActive(s.id, true), 'aria-label': `Serie ${i + 1}, ${s.done ? 'svolta' : 'da fare'}: ${setText(s, e.measure)}` },
-      h('span', { class: 'n' }, s.done ? icon('spunta') : String(i + 1)),
+    return h('button', { class: `setrow${s.done ? ' done' : ''}`, onClick: () => setActive(s.id, true), 'aria-label': `${s.warmup ? 'Riscaldamento' : `Serie ${i + 1}`}, ${s.done ? 'svolta' : 'da fare'}: ${setText(s, e.measure)}` },
+      h('span', { class: 'n' }, s.done ? icon('spunta') : s.warmup ? 'R' : String(i + 1)),
       h('span', { class: 'v' }, setText(s, e.measure), eff ? h('small', null, `  ${eff}`) : null, s.flag ? h('small', null, '  · disagio') : null),
       s.done ? null : h('small', { class: 'muted' }, 'da fare'));
   }
@@ -231,7 +294,7 @@ export async function view(ctx, { id }) {
     const kg = e.measure === 'kg_reps' || e.measure === 'kg_time';
     const reps = e.measure === 'kg_reps' || e.measure === 'reps';
     const time = e.measure === 'time' || e.measure === 'kg_time';
-    const total = visibleSets(e).length;
+    const total = visibleSets(e).filter((x) => !x.warmup).length; // il riscaldamento non è una «serie» della scheda
     // `quiet`: i campi di testo salvano senza ridisegnare il pannello. Altrimenti, se scrivi un valore e
     // tocchi subito «Fatta», il campo perde il fuoco, il pannello viene ricostruito e il tocco va perso.
     const upd = (patch, { quiet = false } = {}) => {
@@ -256,9 +319,11 @@ export async function view(ctx, { id }) {
         h('div', { class: 'val' }, h('small', null, unit), input),
         h('button', { 'aria-label': `Aumenta ${label}`, onClick: () => bump(st) }, '+'));
     };
-    const prevSet = i > 0 ? visibleSets(e)[i - 1] : last?.sets?.[0];
+    // per le serie di lavoro la precedente è l'ultima serie di lavoro (mai il riscaldamento); per il riscaldamento, la serie prima
+    const visibili = visibleSets(e);
+    const prevSet = s.warmup ? visibili[visibili.findIndex((x) => x.id === s.id) - 1] : i > 0 ? visibili.filter((x) => !x.warmup)[i - 1] : last?.sets?.[0];
     const el = h('div', { class: 'panel' });
-    el.append(h('div', { class: 'head' }, h('span', null, `Serie ${i + 1} di ${total}`),
+    el.append(h('div', { class: 'head' }, h('span', null, s.warmup ? 'Riscaldamento' : `Serie ${i + 1} di ${total}`),
       h('span', { class: 'row', style: 'gap:6px' },
         unilateral ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
         h('button', { class: 'iconbtn sm', 'aria-label': 'Togli questa serie', onClick: async () => {
@@ -287,6 +352,9 @@ export async function view(ctx, { id }) {
     const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', value: s.note || '', 'aria-label': 'Nota sulla serie', onChange: (ev) => upd({ note: ev.target.value.trim() }, { quiet: true }) });
     el.append(h('div', { class: 'row', style: 'margin-bottom:12px' }, h('div', { class: 'grow' }, note),
       h('button', { class: 'chip', 'aria-pressed': String(!!s.flag), onClick: () => upd({ flag: !s.flag }) }, 'Disagio')));
+    el.append(h('div', { class: 'row', style: 'margin-bottom:12px;gap:10px' },
+      h('button', { class: 'chip', 'aria-pressed': String(!!s.warmup), onClick: () => upd({ warmup: !s.warmup }) }, 'Riscaldamento'),
+      s.warmup ? h('span', { class: 'foot' }, 'Non conta come serie di lavoro né nei massimali.') : null));
     const actions = h('div', { class: 'row' });
     if (prevSet && !s.done) {
       actions.append(h('button', { class: 'btn gray', 'aria-label': 'Copia precedente', title: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', onClick: () => {
@@ -317,7 +385,7 @@ export async function view(ctx, { id }) {
     const nxtEntry = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (nxtEntry && nxtEntry.id !== e.id) redrawEntry(nxtEntry.id);
     drawBar();
-    if (settings.restAuto && active) startRest(e.plan?.restSec || settings.restDefaultSec || 90);
+    if (settings.restAuto && active && !s.warmup) startRest(e.plan?.restSec || settings.restDefaultSec || 90);
     if (active) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     else { stopRest(); toast('Tutte le serie fatte: puoi terminare la seduta'); }
   }
@@ -325,7 +393,8 @@ export async function view(ctx, { id }) {
   function addNewSet(e) {
     const vis = visibleSets(e);
     const ref = vis[vis.length - 1];
-    mutateEntry(e.id, (x) => addSet(x, ref ? { load: ref.load, reps: ref.reps, durationSec: ref.durationSec } : {}, nowIso()));
+    const lato = e.laterality === 'unilaterale' && ref?.side ? (ref.side === 'dx' ? 'sx' : 'dx') : null; // sui lavori unilaterali la serie nuova è sull'altro lato
+    mutateEntry(e.id, (x) => addSet(x, ref ? { load: ref.load, reps: ref.reps, durationSec: ref.durationSec, side: lato } : {}, nowIso()));
     const en = w.entries.find((x) => x.id === e.id);
     active = visibleSets(en)[visibleSets(en).length - 1].id;
     redrawAll(); drawBar();
@@ -337,12 +406,19 @@ export async function view(ctx, { id }) {
     const v = await chooseAction(e.exerciseName, [
       ex ? { label: 'Come si esegue (video e istruzioni)', value: 'info', icon: 'video' } : null,
       { label: 'Sostituisci esercizio', value: 'swap', icon: 'scambia' },
+      e.measure === 'kg_reps' && !e.skipped ? { label: 'Aggiungi riscaldamento', value: 'warm', icon: 'fiamma' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
       e.skipped ? null : { label: 'Salta esercizio', value: 'skip', icon: 'salta' },
       !hasDone && !e.plan ? { label: 'Rimuovi dalla seduta', value: 'remove', icon: 'cestino', danger: true } : null,
     ].filter(Boolean));
     if (v === 'info') showExercise(ex);
     if (v === 'swap') substitute(e);
+    if (v === 'warm') {
+      // una serie di riscaldamento in testa all'esercizio: non conta nel volume, nei record né nelle stime
+      const nuova = newSet({ warmup: true }, nowIso());
+      mutateEntry(e.id, (x) => ({ ...x, sets: [nuova, ...x.sets] }));
+      active = nuova.id; redrawAll(); drawBar();
+    }
     if (v === 'rest') { unlockAudio(); startRest(e.plan?.restSec || settings.restDefaultSec || 90); }
     if (v === 'skip') { mutateEntry(e.id, (x) => ({ ...x, skipped: true, skipReason: 'saltato' })); active = firstUndone(); redrawAll(); drawBar(); }
     if (v === 'remove') { w = { ...w, entries: w.entries.filter((x) => x.id !== e.id) }; persist(); active = firstUndone(); redrawAll(); drawBar(); }
@@ -350,7 +426,7 @@ export async function view(ctx, { id }) {
 
   async function substitute(e) {
     const done = visibleSets(e).filter((x) => x.done).length;
-    const total = e.plan?.sets > 0 ? e.plan.sets : visibleSets(e).length;
+    const total = righePreviste(e.plan, e.laterality) || visibleSets(e).length;
     if (done && done >= total) {
       toast('Tutte le serie di questo esercizio sono già svolte: se vuoi continuare, aggiungi un altro esercizio.', { duration: 5200 });
       return;

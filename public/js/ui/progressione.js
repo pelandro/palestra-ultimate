@@ -1,0 +1,109 @@
+// Revisione della progressione di una scheda: per ogni esercizio che cosa dicono le sedute svolte, con il perché.
+// Si applicano solo variazioni motivate (sostituire un esercizio, togliere una serie): nasce una versione nuova della scheda,
+// la precedente e le sedute già svolte non si toccano. Il carico da provare compare in seduta, non cambia la scheda.
+import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, groupF } from './kit.js';
+import { describePlan } from '../core/programs.js';
+import { revisioneScheda, applicaVariazioni, MOTIVI_VARIAZIONE } from '../core/progressione.js';
+import { faseDelGiorno } from '../core/fase.js';
+import { passoPer } from '../core/carichi.js';
+import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
+import { dateStr } from '../core/dates.js';
+import { kgFmt } from '../core/calc.js';
+import { pickExercise } from './comuni.js';
+
+const AZIONI = {
+  aumenta: ['↑ Sali', 't-gym'], mantieni: ['= Resta', 't-gray'], riduci: ['↓ Scendi', 't-danger'], varia: ['↻ Varia', 't-info'], chiedi: ['? Chiedi', 't-info'], dati: ['… Pochi dati', 't-gray'],
+};
+
+// Chiede il motivo di una variazione: obbligatorio, scelto tra quelli concreti e scritto in poche parole.
+function chiediMotivo({ titolo, suggerito = '', preselezionato = null, avviso = null }) {
+  return new Promise((resolve) => {
+    let id = preselezionato;
+    let fatto = false;
+    openSheet((close, cancel) => {
+      const testo = h('textarea', { 'aria-label': 'Motivo in poche parole', placeholder: 'Per esempio: quattro sedute ferme a 100 kg', style: 'min-height:80px' }, suggerito);
+      const opzioni = h('div', { class: 'list' });
+      const disegna = () => opzioni.replaceChildren(...MOTIVI_VARIAZIONE.map((m) => h('button', { class: 'cell', 'aria-pressed': String(id === m.id), onClick: () => { id = m.id; disegna(); } },
+        h('div', { class: 'grow' }, h('div', { class: 't' }, m.label)), id === m.id ? icon('spunta', 'chev') : null)));
+      disegna();
+      const salva = () => {
+        const motivo = testo.value.trim();
+        if (!id) { toast('Scegli il motivo.'); return; }
+        if (motivo.length < 5) { toast('Scrivi in poche parole il motivo.'); return; }
+        fatto = true; close(); resolve({ motivoId: id, motivo });
+      };
+      return h('div', null, sheetBar(titolo, { onCancel: cancel, onDone: salva, doneLabel: 'Applica' }),
+        avviso ? notice('warn', avviso) : null,
+        h('div', { class: 'group-h' }, 'Perché?'), opzioni,
+        h('div', { class: 'group-h' }, 'Motivo (obbligatorio)'), testo,
+        h('p', { class: 'foot', style: 'margin:6px 4px 0' }, 'Nasce una versione nuova della scheda con questo motivo registrato. La versione attuale e le sedute già svolte non cambiano.'));
+    }, { label: titolo, onClose: () => { if (!fatto) resolve(null); }, guard: false });
+  });
+}
+
+export async function view(ctx, { id }) {
+  const { repo } = ctx;
+  const prog = await repo.getProgram(id);
+  if (!prog) return page({ title: 'Progressione', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
+  const [exList, workouts, events, settings] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings()]);
+  const exMap = new Map(exList.map((e) => [e.id, e]));
+  const v = prog.active;
+  const oggi = dateStr();
+  const fase = faseDelGiorno({ today: oggi, events, workouts });
+  const decisioni = revisioneScheda({ version: v, exMap, workouts, fase, passo: (ex) => passoPer(ex, settings) });
+  const root = page({ title: 'Progressione', sub: prog.name, back: { href: `#/schede/${prog.id}`, label: 'Scheda' } });
+  root.append(notice('info', h('span', null, h('b', null, fase.etichetta), ': ', fase.indicazione, fase.note.length ? ` ${fase.note.join(' ')}` : '')));
+  if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) {
+    root.append(empty('progressi', 'Ancora nessuna seduta svolta', 'Dopo almeno due sedute con carichi e sforzo registrati qui compaiono le indicazioni, esercizio per esercizio.'));
+    return root;
+  }
+  const conta = (a) => decisioni.filter((d) => d.azione === a).length;
+  root.append(h('div', { class: 'tags', style: 'margin:12px 0' },
+    ...['aumenta', 'mantieni', 'riduci', 'varia', 'chiedi'].filter((a) => conta(a)).map((a) => h('span', { class: 'tag' }, `${AZIONI[a][0]}: ${conta(a)}`))));
+  for (const s of v.sessions) {
+    const righe = decisioni.filter((d) => d.sessionId === s.id).map((d) => {
+      const pe = s.exercises.find((x) => x.id === d.peId);
+      const ex = exMap.get(d.exerciseId);
+      const [etichetta] = AZIONI[d.azione];
+      return cell({
+        title: d.nome,
+        sub: `${describePlan(pe, ex?.measure)} · ${RUOLI[d.ruolo]}${RUOLI_CONTINUI.includes(d.ruolo) ? ' (stabile)' : ''}`,
+        right: h('span', { class: 'tag' }, etichetta),
+        onClick: () => dettaglio(d, pe, s),
+      });
+    });
+    root.append(section(s.name, {}, list(...righe)));
+  }
+  root.append(groupF('Si guarda solo il lavoro svolto: servono almeno 2 sedute allo stesso carico per proporre di salire. Gli esercizi principali, di potenza e di prevenzione restano gli stessi: si cambiano solo con un motivo concreto. I complementari possono variare di più.'));
+
+  async function applica(variazione, titolo, opzioniMotivo) {
+    const m = await chiediMotivo({ titolo, ...opzioniMotivo });
+    if (!m) return;
+    const res = applicaVariazioni(v, [{ ...variazione, ...m }], exMap, new Date().toISOString());
+    if (!res.ok) { toast(res.errors[0]); return; }
+    const nuova = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Variazione motivata dalla revisione della progressione', origin: 'progressione', changeLog: res.changeLog });
+    toast(`Versione ${nuova.number} creata: la precedente resta`);
+    ctx.render();
+  }
+
+  function dettaglio(d, pe, sessione) {
+    openSheet((close) => {
+      const [etichetta] = AZIONI[d.azione];
+      const corpo = [h('div', { class: 'card' }, h('div', { style: 'font-weight:600' }, etichetta.replace(/^\S+ /, '')), h('p', { style: 'line-height:1.45;margin-top:6px' }, d.motivo),
+        d.dettagli.length ? h('ul', { class: 'foot', style: 'margin:8px 0 0;padding-left:18px' }, d.dettagli.map((x) => h('li', null, x))) : null)];
+      if (d.carico) corpo.push(h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `In seduta troverai la proposta ${kgFmt(d.carico.a)} kg da applicare con un tocco: la scheda non cambia.`));
+      const azioni = [];
+      const continuo = RUOLI_CONTINUI.includes(d.ruolo);
+      azioni.push(cell({ title: 'Sostituisci con un\'alternativa', sub: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : undefined, onClick: async () => {
+        close();
+        const pick = await pickExercise(repo, { title: 'Sostituisci con…', prefer: d.alternative, exclude: [d.exerciseId] });
+        if (!pick) return;
+        exMap.set(pick.id, pick);
+        await applica({ tipo: 'sostituisci', peId: pe.id, aExerciseId: pick.id }, `Sostituisci con ${pick.name}`, { suggerito: d.stallo ? d.motivo.split('. ')[0] : '', preselezionato: d.stallo ? 'stallo' : null, avviso: continuo && !d.stallo ? `«${d.nome}» è un esercizio ${RUOLI[d.ruolo].toLowerCase()}: si cambia solo per un motivo concreto.` : null });
+      } }));
+      if (pe.sets > 1) azioni.push(cell({ title: 'Togli una serie', sub: `Da ${pe.sets} a ${pe.sets - 1}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: -1 }, 'Togli una serie', {}); } }));
+      return h('div', null, sheetBar(`${d.nome} · ${sessione.name}`, { onDone: close, doneLabel: 'Chiudi' }), ...corpo, h('div', { class: 'group-h' }, 'Se vuoi cambiare la scheda'), list(...azioni));
+    }, { label: d.nome });
+  }
+  return root;
+}

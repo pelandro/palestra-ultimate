@@ -1,0 +1,89 @@
+// «Sto diventando un atleta migliore per giocare a Ultimate?» Solo ciò che l'app misura davvero: test confrontabili,
+// forza stimata dalle sedute, differenza tra i lati e costanza in palestra, uno accanto all'altro e senza dire che uno
+// causa l'altro. Non misura il gioco, la velocità massima né le decisioni in campo.
+import { h, icon, page, section, list, cell, empty, segmented, groupF, notice } from './kit.js';
+import { replace } from './dom.js';
+import { progressiTabs } from './progressi.js';
+import { allTestTypes, formatTestValue } from '../core/testAtletici.js';
+import { confrontoTest, differenzaLati, forzaStimata, lettura, pesiDaStorico, CAPACITA } from '../core/prestazione.js';
+import { adherence } from '../core/pianificazione.js';
+import { addDays, dateStr, formatDate, daysBetween } from '../core/dates.js';
+import { kgFmt } from '../core/calc.js';
+import { loadData, planFor } from './azioni.js';
+import { sparkline } from './chart.js';
+import { p } from '../core/parametri.js';
+
+const PERIODI = [['3M', '3 mesi', 91], ['6M', '6 mesi', 182], ['A', '1 anno', 365]];
+const STATO = {
+  migliorato: ['↑ Migliorato', 't-gym'], peggiorato: ['↓ Peggiorato', 't-danger'], stabile: ['= Stabile', 't-gray'],
+  'protocollo-diverso': ['≠ Protocollo diverso', 't-info'], 'dati-insufficienti': ['… Un solo risultato', 't-gray'], 'nessun-dato-nel-periodo': ['Nessun test nel periodo', 't-gray'],
+};
+const num = (n, dec = 1) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace('.', ',');
+
+export async function view(ctx, { query }) {
+  const { repo } = ctx;
+  const [tests, customTypes, exercises, profHist, profile, data] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true }), repo.profileHistory(), repo.getProfile(), loadData(repo)]);
+  const types = customTypes;
+  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  let periodo = PERIODI.some(([k]) => k === query?.get('p')) ? query.get('p') : '3M';
+  const root = page({ title: 'Progressi' }, progressiTabs('t'));
+  const corpo = h('div');
+  root.append(h('p', { class: 'muted', style: 'margin:0 4px 10px' }, 'Sto diventando un atleta migliore per giocare a Ultimate?'),
+    segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/atleta?p=${v}`); disegna(); }, 'Periodo'), corpo);
+
+  function disegna() {
+    const oggi = dateStr();
+    const giorni = PERIODI.find(([k]) => k === periodo)[2];
+    const from = addDays(oggi, -giorni);
+    const pesi = pesiDaStorico(profHist, profile.pesoKg);
+    const conf = confrontoTest({ tests, types, from, to: oggi, events: data.events, pesi });
+    const plan = planFor(data, from, oggi, oggi);
+    const costanza = adherence(plan.items, from, oggi, oggi);
+    const l = lettura(conf, { costanza: costanza.planned ? { previste: costanza.planned, svolte: costanza.completed + costanza.partial } : null, periodoGiorni: giorni });
+    const blocchi = [];
+
+    blocchi.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('tendenza'), h('span', null, l.titolo)),
+      h('p', { style: 'line-height:1.45' }, l.testo),
+      h('ul', { class: 'foot', style: 'margin:8px 0 0;padding-left:18px' }, l.limiti.map((x) => h('li', null, x)))));
+
+    if (!tests.length) {
+      blocchi.push(empty('cronometro', 'Nessun test registrato', 'Registra salti, sprint, cambi di direzione e prove di forza, sempre con lo stesso metodo: così si possono confrontare nel tempo.', h('a', { class: 'btn primary', href: '#/progressi/test?nuovo=1' }, 'Registra un test')));
+      replace(corpo, ...blocchi);
+      return;
+    }
+
+    for (const [cap, def] of Object.entries(CAPACITA)) {
+      const voci = conf.filter((c) => c.capacita === cap);
+      if (!voci.length) continue;
+      blocchi.push(section(def.label, {}, list(...voci.map((c) => {
+        const t = types.find((x) => x.id === c.typeId);
+        const [etichetta] = STATO[c.stato];
+        const titolo = `${c.label}${c.side ? ` (${c.side === 'dx' ? 'destra' : 'sinistra'})` : ''}${c.exerciseId ? ` · ${exMap.get(c.exerciseId)?.name || c.exerciseId}${c.reps ? ` × ${c.reps}` : ''}` : ''}`;
+        const dettaglio = c.ultimo
+          ? (c.base
+            ? `${formatTestValue(c.base.value, t)} (${formatDate(c.base.date)}) → ${formatTestValue(c.ultimo.value, t)} (${formatDate(c.ultimo.date)}) · ${c.pct > 0 ? '+' : ''}${num(c.pct)}%`
+            : `${formatTestValue(c.ultimo.value, t)} · ${formatDate(c.ultimo.date)}`)
+          : '';
+        const rel = c.relativa ? ` · rispetto al peso: ${num(c.relativa.da, 2)} → ${num(c.relativa.a, 2)} volte il peso corporeo (${c.relativa.pct > 0 ? '+' : ''}${num(c.relativa.pct)}%)` : '';
+        return cell({ title: titolo, sub: `${dettaglio}${rel}${c.note?.length ? ` · ${c.note.join(' ')}` : ''}`, right: h('span', { class: 'row', style: 'gap:8px' }, c.valori.length >= 2 ? sparkline(c.valori.map((x) => x.value), 'var(--c-test)') : null, h('span', { class: 'tag' }, etichetta)), href: `#/progressi/test/${encodeURIComponent(c.key)}` });
+      })), groupF(def.label === 'Accelerazione e velocità' ? 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato: puoi aggiungerlo come test tuo.' : 'Si confronta l\'ultimo risultato del periodo con quello precedente, solo se lo stesso test, lo stesso lato e lo stesso metodo di misura.')));
+    }
+
+    const lati = differenzaLati(tests, types);
+    if (lati.length) blocchi.push(section('Differenza tra i lati', {}, list(...lati.map((x) => cell({ title: x.label, sub: `Destra ${num(x.dx, x.dec)} ${x.unit} · Sinistra ${num(x.sx, x.dec)} ${x.unit} · ${formatDate(x.date)}`, value: `${num(x.diffPct)}%`, chevron: false }))),
+      groupF('È una descrizione: l\'app non dice se la differenza è un problema. Se hai dolore o dubbi, parlane con un professionista sanitario.')));
+
+    const fs = forzaStimata({ workouts: data.workouts, exMap, from, to: oggi, today: oggi }).slice(0, 8);
+    if (fs.length) {
+      blocchi.push(section('Forza stimata dalle sedute', {}, list(...fs.map((x) => cell({ title: x.nome, sub: `${kgFmt(x.da)} → ${kgFmt(x.a)} kg (${x.pct > 0 ? '+' : ''}${num(x.pct)}%) · ${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}`, right: h('span', { class: 'tag' }, STATO[x.stato][0]), href: `#/progressi/esercizio/${x.exerciseId}` }))),
+        groupF('È una STIMA dalle serie normali (con RPE o RIR se registrati), non un massimale misurato: non si confronta con le prove di forza.')));
+    }
+
+    blocchi.push(section('Costanza in palestra', {}, list(cell({ title: 'Sedute svolte', value: costanza.planned ? `${costanza.completed + costanza.partial} su ${costanza.planned}` : '—', sub: costanza.planned ? 'Previste dalla scheda nel periodo; una seduta saltata non si recupera.' : 'Scegli i giorni nella scheda per vedere la costanza.', chevron: false }))));
+    const ultimi = tests.length ? tests.reduce((a, t) => (t.date > a ? t.date : a), '') : null;
+    if (ultimi && daysBetween(ultimi, oggi) > p('prestazione.testVecchioGiorni')) blocchi.push(notice('info', `L'ultimo test è del ${formatDate(ultimi)}: per rispondere serve ripeterli di tanto in tanto.`));
+    replace(corpo, ...blocchi);
+  }
+  disegna();
+  return root;
+}

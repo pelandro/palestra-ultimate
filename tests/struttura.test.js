@@ -94,3 +94,23 @@ test('proposte di Claude: nessuna rete e nessuna chiave nei moduli', () => {
     assert.ok(!/api[_-]?key|sk-ant|Authorization/i.test(src), `${f}: chiave o intestazione di autorizzazione`);
   }
 });
+
+test('programmazione: ogni parametro è descritto in docs/PROGRAMMAZIONE.md, con la sua provenienza', async () => {
+  const { PARAMETRI, provenienza } = await import('../public/js/core/parametri.js');
+  const doc = fs.readFileSync(path.join(root, '..', 'docs', 'PROGRAMMAZIONE.md'), 'utf8');
+  for (const k of Object.keys(PARAMETRI)) {
+    assert.ok(doc.includes(`\`${k}\``), `docs/PROGRAMMAZIONE.md non descrive il parametro ${k}`);
+    assert.ok(doc.includes(provenienza(k)), `docs/PROGRAMMAZIONE.md non riporta la provenienza di ${k}`);
+  }
+});
+
+test('programmazione: nessuna soglia fuori da parametri.js (i moduli del motore non hanno numeri magici di decisione)', () => {
+  const dir = path.join(root, 'js', 'core');
+  for (const f of ['carichi.js', 'progressione.js', 'fase.js', 'prestazione.js', 'volume.js']) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+    // le uniche costanti ammesse sono arrotondamenti, indici e conversioni di unità
+    // confronti con un numero (due cifre, decimali o da 2 a 9) e finestre fisse (slice(-N)): le soglie stanno in parametri.js
+    const trovata = src.replace(/\.length/g, '').match(/(>=|<=|>|<)\s*([2-9]\b|\d{2,}|\d\.\d+)|slice\(-\d/);
+    assert.ok(!trovata, `${f}: soglia numerica nel codice («${trovata?.[0]}»): spostala in parametri.js`);
+  }
+});

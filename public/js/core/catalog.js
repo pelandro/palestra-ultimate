@@ -3,6 +3,7 @@
 // I testi sono indicazioni generali di tecnica, non consigli medici né prescrizioni personali.
 import { VIDEO_CURATI } from './videoCurati.js';
 import { ESERCIZI_GENERALI } from './catalogoGenerale.js';
+import { PROPOSTE_NUCLEO, RUOLI_NUCLEO, ruoloPredefinito } from './catalogoNucleo.js';
 
 export const CATEGORIE = {
   forza: 'Forza',
@@ -114,10 +115,14 @@ function ex(id, name, categoria, pattern, o) {
     gruppo: GRUPPO_PER_ID[id] || GRUPPO_PER_PATTERN[pattern] || 'corpo-intero',
     muscoli: '', // muscoli coinvolti, in parole
     ambito: 'ultimate', // vedi AMBITI
-    proposta: null, // come proporlo: serie, ripetizioni o durata, sforzo, recupero di partenza e dove metterlo (orientativo)
+    ruolo: RUOLI_NUCLEO[id] || ruoloPredefinito(categoria), // ruolo in una scheda: decide quanto la continuità conta (vedi catalogoNucleo.js)
+    proposta: PROPOSTE_NUCLEO[id] || null, // come proporlo: serie (per lato se unilaterale), ripetizioni o durata, sforzo, recupero di partenza e dove metterlo (orientativo)
     ...o,
   };
 }
+
+// Ruolo di un esercizio (anche personalizzato, che non lo ha): quello del catalogo, altrimenti dedotto dalla categoria.
+export const ruoloDi = (exercise) => exercise?.ruolo || ruoloPredefinito(exercise?.categoria);
 
 const STOP_GEN = 'Se la tecnica si rovina o compare dolore, interrompi la serie.';
 const STOP_LAND = 'Interrompi la serie se calano l\'altezza o la qualità dell\'atterraggio.';
@@ -296,6 +301,39 @@ export const CATALOGO = [
     regress: ['box_jump', 'cmj'],
     caution: 'Esercizio avanzato: da introdurre solo dopo una base di forza e di atterraggio. Un drop più alto non è automaticamente migliore.',
   }),
+  // Lacune vere rispetto al documento di partenza (MB8: orizzontale con bounding e single-leg broad jump) e alla frenata: l'atterraggio
+  // senza rimbalzo è la tappa prima del depth jump e allena a decelerare. Nessun altro esercizio è stato aggiunto: i rimanenti elencati
+  // dal documento sono già coperti (lateral bound-to-stick, jump squat, derivati olimpici non indispensabili, anti-rotazione con il Pallof).
+  ex('single_leg_broad_jump', 'Salto in lungo su una gamba', 'pliometria', 'jump', {
+    aliases: ['Single-leg broad jump'], capacita: 'Potenza orizzontale su una gamba', laterality: 'unilaterale', measure: 'reps', level: 3,
+    muscoli: 'Glutei, quadricipiti, polpacci, stabilizzatori di anca e caviglia',
+    instructions: 'In piedi su una gamba, con un breve contromovimento spingi in avanti il più lontano possibile e atterra sulla stessa gamba, fermandoti un secondo con ginocchio e busto controllati.',
+    errors: 'Atterraggio che cede all\'interno, salto senza fermarsi, troppe ripetizioni con la qualità che cala.', stop: STOP_LAND,
+    regress: ['single_leg_hop_hold', 'broad_jump'], equivalents: ['broad_jump'],
+    caution: 'Esercizio avanzato: solo dopo aver imparato gli atterraggi su una gamba e con una buona base di forza.',
+    ruolo: 'potenza',
+    proposta: { sets: 3, repsMin: 2, repsMax: 3, rpe: null, restSec: 120, fonte: 'documento', nota: 'Potenza orizzontale su una gamba, serie per lato, prima del lavoro pesante (MB8: salti orizzontali con single-leg broad jump; 3–5 serie da 2–4 salti). Parti dal basso.' },
+  }),
+  ex('bounding', 'Bounding (balzi alternati)', 'pliometria', 'jump', {
+    aliases: ['Balzi alternati', 'Bounding'], capacita: 'Potenza e ritmo della spinta in avanti', measure: 'reps', level: 3,
+    muscoli: 'Glutei, ischiocrurali, quadricipiti, polpacci',
+    instructions: 'Su una distanza breve spingi in avanti con balzi lunghi alternando le gambe, come una corsa molto ampia, con braccia coordinate e atterraggi attivi sul davanti del piede.',
+    errors: 'Balzi corti e ravvicinati, atterraggio sul tallone, tronco che cede in avanti.', stop: STOP_LAND,
+    regress: ['broad_jump', 'single_leg_hop_hold'], equivalents: ['broad_jump'],
+    caution: 'Contatti ripetuti ad alto impatto: poche ripetizioni, su una superficie adatta e solo dopo una base di forza.',
+    ruolo: 'potenza',
+    proposta: { sets: 3, repsMin: 4, repsMax: 6, rpe: null, restSec: 150, fonte: 'orientativo', nota: 'Bounding per la spinta orizzontale (MB8 lo cita senza un dosaggio): 3 serie da 4–6 balzi con recupero lungo. Fermati quando cala la lunghezza o la qualità.' },
+  }),
+  ex('drop_landing', 'Atterraggio da un gradino (drop landing)', 'pliometria', 'jump', {
+    aliases: ['Drop landing', 'Atterraggio controllato'], capacita: 'Frenata e controllo dell\'atterraggio', measure: 'reps', equipment: ['box'], level: 1,
+    muscoli: 'Quadricipiti, glutei, ischiocrurali, polpacci, stabilizzatori di ginocchio e caviglia',
+    instructions: 'Scendi da un gradino basso con un passo e atterra su due piedi senza rimbalzare, il più silenziosamente possibile, con ginocchia in linea con i piedi e busto stabile; fermati due secondi.',
+    errors: 'Ginocchia verso l\'interno, atterraggio rumoroso e rigido, rimbalzo involontario, gradino troppo alto.', stop: STOP_LAND,
+    progress: ['single_leg_hop_hold', 'depth_jump'], equivalents: ['single_leg_hop_hold'],
+    caution: 'Parti da un gradino basso: un\'altezza maggiore non è automaticamente meglio. È la tappa prima del depth jump.',
+    ruolo: 'prevenzione',
+    proposta: { sets: 3, repsMin: 3, repsMax: 5, rpe: null, restSec: 90, fonte: 'orientativo', nota: 'Allena a frenare e ad atterrare con controllo (MB8: atterraggi controllati e silenziosi), prima di introdurre depth jump e balzi su una gamba. Valore orientativo.' },
+  }),
   ex('trap_bar_jump', 'Salto con trap bar', 'potenza', 'jump', {
     aliases: ['Trap bar jump'], capacita: 'Potenza dell\'anca', equipment: ['trap-bar'], level: 2,
     instructions: 'Con un carico leggero, salta in verticale con la trap bar tenuta lungo i fianchi; atterra morbido.',
@@ -445,6 +483,8 @@ export const CATALOGO = [
 for (const e of CATALOGO) e.videos = (VIDEO_CURATI[e.id] || []).map((v) => ({ ...v }));
 
 CATALOGO.push(...ESERCIZI_GENERALI.map((g) => { const { id, name, categoria, pattern, ...resto } = g; return ex(id, name, categoria, pattern, { ambito: 'generale', ...resto }); }));
+// ogni proposta dice da dove viene: nel nucleo dal documento (o orientativa), negli esercizi generali sempre orientativa
+for (const e of CATALOGO) if (e.proposta && !e.proposta.fonte) e.proposta = { ...e.proposta, fonte: 'orientativo' };
 
 export const CATALOGO_MAP = new Map(CATALOGO.map((e) => [e.id, e]));
 
