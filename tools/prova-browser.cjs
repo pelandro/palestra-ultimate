@@ -870,12 +870,12 @@ async function controlloModuli(page, nome) {
 
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
-  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test']) { await vai(r); await shot(`25-chiaro-${r.replace('/', '-')}`); }
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
-    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/esercizio/back_squat']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)
   await page.setViewportSize({ width: 320, height: 568 });

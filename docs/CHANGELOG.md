@@ -1,5 +1,32 @@
 # Cronologia delle modifiche
 
+## 0.6.0
+
+Programmazione adattiva: l'app non si limita a registrare, ma propone carichi, progressioni e variazioni **dai dati reali**, con il perché, e lascia sempre l'ultima parola a te. Dati e backup precedenti restano compatibili (archivio versione 4, backup formato 4: i nuovi campi sono tutti facoltativi). Come decide: [`docs/PROGRAMMAZIONE.md`](PROGRAMMAZIONE.md).
+
+**Serie e volume**
+- **Riscaldamento**: una serie si può segnare «Riscaldamento» (o aggiungerla dal menu dell'esercizio). Non conta mai come lavoro: né nelle serie fatte, né nel volume, né nei record, né nelle stime, né nel carico riproposto; il CSV ha una colonna apposta.
+- **Serie per lato**: nei lavori unilaterali le serie delle prescrizioni nuove sono per lato (3 serie = 3 per gamba = 6 righe, Dx e Sx a turno). Le schede scritte prima restano com'erano (contano le righe).
+- **Volume**: nella scheda, il volume della settimana tipo per gruppo muscolare (serie dirette e indirette separate, mai sommate), per capacità e i contatti pliometrici; in Progressi il confronto tra serie previste e svolte. Controlli informativi: troppi esercizi simili, salti dopo la forza pesante, contatti alti, serie dei principali fuori dalla fascia 3–5, capacità senza lavoro diretto, salto brusco del volume.
+
+**Massimali e carichi**
+- **Testato, stimato, ultimo usato**: tre cose distinte, sempre con data e affidabilità (pagina dell'esercizio e «Perché?» in seduta). Conta la fonte più recente e affidabile; una nuova prova di forza aggiorna i carichi suggeriti; nulla è definitivo.
+- **Stima più accurata**: la stima del massimale tiene conto delle ripetizioni in riserva (RPE o RIR) e usa la mediana delle ultime 3 sedute, quindi una serie anomala non la sposta. **Attenzione, i valori cambiano**: le serie con RPE o RIR registrati danno una stima più alta di prima (per esempio 100 × 5 a RPE 8: da 116,7 a 123,3 kg), le serie lontane dal cedimento (RPE 6 o meno) non entrano più nella stima e il riscaldamento non conta. Senza RPE o RIR il valore è quello di prima.
+- **Carico proposto in seduta**: dal massimale e dalla prescrizione (RPE obiettivo), arrotondato al salto reale dell'attrezzo; oppure, dalle ultime sedute, «Prova 102,5 kg». Si applica con un tocco e mai da solo: il carico di partenza resta l'ultimo che hai scritto. Ciò che è stato proposto si salva nella seduta.
+
+**Progressione e continuità**
+- **Rivedi la progressione** (nella scheda): per ogni esercizio sali, resta, scendi, varia o chiedi, solo dal lavoro svolto: servono almeno 2 sedute coerenti, tutte le serie al massimo della fascia e sforzo registrato non oltre l'obiettivo. Mai un aumento a ogni seduta, mai dopo una sola seduta.
+- **Continuità**: ogni esercizio ha un ruolo (principale, potenza, prevenzione, complementare, mobilità). Principale, potenza e prevenzione restano stabili e si cambiano solo con un motivo concreto; ogni variazione applicata crea una **nuova versione** con il registro del perché e non tocca le sedute già svolte.
+- **Calendario**: avvicinamento, settimana di gara, torneo in corso (con il carico reale di ogni giornata) e rientro dopo il torneo fermano gli aumenti e danno indicazioni qualitative, senza durate o percentuali fisse. Lo stesso con sforzo percepito molto alto o carico sportivo molto più alto del solito.
+
+**Catalogo**: ogni esercizio, per l'Ultimate o generale, ha la sua proposta di partenza (serie, ripetizioni o durata, RPE dove ha senso, recupero) con la fonte (documento di partenza o orientativa) e il suo ruolo. Aggiunti solo tre esercizi, dove il documento di partenza mostrava lacune vere: salto in lungo su una gamba e bounding (potenza orizzontale) e atterraggio da un gradino (frenata, tappa prima del depth jump). Gli altri esercizi che il documento elenca sono già coperti.
+
+**Prestazione atletica**: «Sto diventando un atleta migliore?» confronta i test dello stesso tipo, lato e protocollo tra periodi, con forza relativa al peso, forza stimata dalle sedute, differenza tra i lati e costanza, senza dire che una cosa causa l'altra e dicendo che cosa l'app non misura.
+
+**Chiedi a Claude**: la richiesta include riferimenti di carico (testato, stimato, ultimo, con data e affidabilità), volume settimanale e fase del calendario; le regole chiedono continuità, carichi solo con dati sufficienti e serie per lato. L'app controlla che un esercizio principale tolto o sostituito sia spiegato.
+
+**Tecnica**: tutte le soglie sono in `parametri.js`, ognuna con la provenienza (documento di partenza, scelta applicata o regola del progetto) e descritta in `docs/PROGRAMMAZIONE.md` (un test lo verifica); nuovi test su stime, carichi, volume, progressione, fase, prestazione, scenario di 8 settimane, backup e schede precedenti.
+
 ## 0.5.0
 
 - **Catalogo esteso**: 60 esercizi in più per chi vuole allenarsi anche oltre la preparazione per l'Ultimate. Schiena (rematori, pulley, trazioni supine, pullover, scrollate, estensioni), bicipiti (curl con bilanciere, manubri, martello, panca inclinata, Scott, cavi, concentrato, inverso, polsi), tricipiti (pushdown, sopra la testa, French press, panca presa stretta, dip), spalle (military press, Arnold press, alzate laterali e posteriori), petto (panca piana e inclinata, croci, chest press), gambe e glutei (leg press, leg extension, step-up, split squat, stacco sumo, ponte), core e mobilità.

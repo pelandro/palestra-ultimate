@@ -50,7 +50,7 @@ export async function view(ctx, { id }) {
   const oggi = dateStr();
   const fase = faseDelGiorno({ today: oggi, events, workouts });
   const decisioni = revisioneScheda({ version: v, exMap, workouts, fase, passo: (ex) => passoPer(ex, settings) });
-  const root = page({ title: 'Progressione', sub: prog.name, back: { href: `#/schede/${prog.id}`, label: prog.name } });
+  const root = page({ title: 'Progressione', sub: prog.name, back: { href: `#/schede/${prog.id}`, label: 'Scheda' } });
   root.append(notice('info', h('span', null, h('b', null, fase.etichetta), ': ', fase.indicazione, fase.note.length ? ` ${fase.note.join(' ')}` : '')));
   if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) {
     root.append(empty('progressi', 'Ancora nessuna seduta svolta', 'Dopo almeno due sedute con carichi e sforzo registrati qui compaiono le indicazioni, esercizio per esercizio.'));
