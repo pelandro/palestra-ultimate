@@ -21,6 +21,7 @@
   "js/core/ids.js",
   "js/core/parametri.js",
   "js/core/pianificazione.js",
+  "js/core/prestazione.js",
   "js/core/profile.js",
   "js/core/programs.js",
   "js/core/progressione.js",
