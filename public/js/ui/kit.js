@@ -174,9 +174,9 @@ function trascinabile(sheet, scrim, { chiudi, annulla }) {
       if (dy < 6) return false;
       st.attivo = true;
     }
+    // velocità su intervalli di almeno 16 ms: eventi ravvicinati darebbero valori assurdi
     const now = performance.now();
-    st.v = (y - st.vy) / Math.max(1, now - st.vt);
-    st.vy = y; st.vt = now;
+    if (now - st.vt >= 16) { st.v = (y - st.vy) / (now - st.vt); st.vy = y; st.vt = now; }
     st.dy = dy > 0 ? dy : -Math.sqrt(-dy) * 2;
     sheet.style.transform = `translateY(${st.dy}px)`;
     scrim.style.opacity = String(Math.max(0.2, 1 - st.dy / Math.max(1, sheet.offsetHeight)));
@@ -192,7 +192,7 @@ function trascinabile(sheet, scrim, { chiudi, annulla }) {
     if (!st?.attivo) { st = null; return; }
     const { dy, v } = st;
     st = null;
-    if (dy > Math.min(160, sheet.offsetHeight * 0.3) || (v > 0.6 && dy > 30)) {
+    if (dy > Math.min(160, sheet.offsetHeight * 0.3) || (v > 0.6 && dy > 50)) {
       if (!chiudi()) { torna(); annulla(); }
       return;
     }

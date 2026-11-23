@@ -4,7 +4,7 @@
 // I file dell'app si servono dalla cache della versione attiva (sempre coerenti tra loro); la nuova
 // versione si attiva solo quando l'utente tocca «Aggiorna» o chiude l'app, mai a metà seduta.
 // L'impronta la scrive `npm run precache`.
-const VERSIONE = '8a9d9a164aab';
+const VERSIONE = '7e7654584594';
 const CACHE = `palestra-${VERSIONE}`;
 
 // Una risposta passata da un reindirizzamento non può servire una navigazione: la si ricostruisce.

@@ -977,7 +977,7 @@ async function controlloModuli(page, nome) {
   await fermo();
   const gb2 = await page.locator('.sheet .grab').boundingBox();
   await page.mouse.move(gb2.x + gb2.width / 2, gb2.y + 2); await page.mouse.down();
-  await page.mouse.move(gb2.x + gb2.width / 2, gb2.y + 30); await page.mouse.move(gb2.x + gb2.width / 2, gb2.y + 40);
+  for (const dy of [10, 20, 30, 40]) { await page.mouse.move(gb2.x + gb2.width / 2, gb2.y + dy); await page.waitForTimeout(60); }
   await page.mouse.up();
   await page.waitForTimeout(400);
   assert.equal(await page.locator('#layer .sheet').count(), 1, 'trascinamento corto: il pannello resta aperto');
