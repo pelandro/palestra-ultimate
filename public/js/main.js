@@ -140,6 +140,7 @@ export async function render() {
   // lo scheletro compare solo se il caricamento è lento: altrimenti sarebbe un lampo inutile
   let attesa = null;
   if (first) segnaEntrata(); // grafici e anelli si animano solo arrivando su una schermata
+  if (first) document.querySelectorAll('.toast[data-solo-qui]').forEach((t) => t.remove());
   if (first) attesa = setTimeout(() => { if (myId === renderId) clear(view).append(skeleton(2)); }, 120);
   try {
     const out = await fn({ repo: app.repo, app, go, toast, render }, found.params);

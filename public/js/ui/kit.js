@@ -68,10 +68,11 @@ const layer = () => document.getElementById('layer');
 
 // ---- Avvisi brevi, con azione facoltativa (per esempio «Annulla» dopo una cancellazione)
 let toastTimer;
-export function toast(msg, { action, duration = 3200 } = {}) {
+// `soloQui`: l'avviso riguarda solo questa schermata (per esempio «Annulla» su una serie) e sparisce cambiando schermata.
+export function toast(msg, { action, duration = 3200, soloQui = false } = {}) {
   const L = layer();
   L.querySelectorAll('.toast').forEach((t) => t.remove());
-  const t = h('div', { class: 'toast', role: 'status' }, h('span', null, msg),
+  const t = h('div', { class: 'toast', role: 'status', 'data-solo-qui': soloQui ? '1' : null }, h('span', null, msg),
     action ? h('button', { onClick: () => { t.remove(); action.fn(); } }, action.label) : null);
   L.append(t);
   clearTimeout(toastTimer);

@@ -1,5 +1,5 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cell, list, groupH } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad, newSet } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
@@ -436,7 +436,7 @@ export async function view(ctx, { id }) {
       requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     };
     const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : s.warmup ? 'Riscaldamento fatto' : `Serie ${numero} fatta`;
-    toast(testo, { action: { label: 'Annulla', fn: annulla } });
+    toast(testo, { action: { label: 'Annulla', fn: annulla }, soloQui: true });
   }
 
   function addNewSet(e) {
@@ -558,6 +558,21 @@ export async function view(ctx, { id }) {
     }, { label: 'Termina seduta', guard: true });
   }
 
+  // A seduta chiusa: previsto e svolto esercizio per esercizio, con la forma dello stato (non solo il colore).
+  function confronto() {
+    if (!['completata', 'parziale'].includes(w.status)) return null;
+    const righe = w.entries.filter((e) => e.plan || visibleSets(e).some((x) => x.done)).map((e) => {
+      // nei lavori «per lato» si contano le righe (Dx e Sx a parte): una serie a metà non sparisce nell'arrotondamento
+      const perLato = e.laterality === 'unilaterale' && e.plan?.perLato;
+      const fatte = visibleSets(e).filter((x) => x.done && !x.warmup).length;
+      const previste = e.plan?.sets ? e.plan.sets * (perLato ? 2 : 1) : null;
+      const stato = e.skipped || !fatte ? 'saltata' : previste && fatte < previste ? 'parziale' : 'completata';
+      const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${fatte}${previste ? ` di ${previste}` : ''} serie${perLato ? ', Dx e Sx contate a parte' : ''}`;
+      return cell({ title: e.exerciseName, sub, right: badge(stato, stato === 'completata' ? 'Fatto' : stato === 'parziale' ? 'In parte' : 'Non fatto') });
+    });
+    return righe.length ? h('div', { style: 'margin-bottom:10px' }, groupH('Previsto e svolto'), list(...righe)) : null;
+  }
+
   function drawSummary() {
     if (live()) { replace(summaryBox); return; }
     const sum = workoutSummary(w);
@@ -570,6 +585,7 @@ export async function view(ctx, { id }) {
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo della seduta'), h('div', { class: 'mid' }, w.sessionRpe ? `${w.sessionRpe}/10` : '—'))),
       recs.length ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, 'Nuovi record misurati')),
         recs.map((r) => h('div', { class: 'row between', style: 'padding:4px 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted', style: 'font-weight:500' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
+      confronto(),
       w.note ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('div', { class: 'foot', style: 'margin-bottom:4px' }, 'Note'), h('p', null, w.note)) : null,
       w.skipReason ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('div', { class: 'foot', style: 'margin-bottom:4px' }, 'Motivo'), h('p', null, w.skipReason)) : null,
       w.movedTo ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null);
