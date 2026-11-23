@@ -313,9 +313,9 @@ test('peso corporeo: le trazioni lo usano se non si indica un carico', () => {
   assert.equal(CAT.find((e) => e.id === 'back_squat').pesoCorporeo, false);
   const riga = nuovaRiga(trazioni, null, '2026-10-01T10:00:00Z');
   assert.equal(riga.usesBodyweight, true);
-  assert.deepEqual(autoBodyweightPatch(riga, { load: null }, 76), { load: 76, autoBodyweight: true });
-  assert.deepEqual(autoBodyweightPatch(riga, { load: 0 }, 76), { load: 76, autoBodyweight: true });
-  assert.deepEqual(autoBodyweightPatch(riga, { load: 86 }, 76), {}, 'un carico scritto vale sempre');
+  assert.deepEqual(autoBodyweightPatch(riga, { load: null }, 76), { load: 76, autoBodyweight: true, bodyKg: 76 });
+  assert.deepEqual(autoBodyweightPatch(riga, { load: 0 }, 76), { load: 76, autoBodyweight: true, bodyKg: 76 });
+  assert.deepEqual(autoBodyweightPatch(riga, { load: 86 }, 76), { bodyKg: 76 }, 'un carico scritto resta com\'è: si ricorda solo il peso di quel giorno');
   assert.deepEqual(autoBodyweightPatch(riga, { load: null }, null), {}, 'senza peso nel profilo non si inventa nulla');
   assert.deepEqual(autoBodyweightPatch(nuovaRiga(CAT.find((e) => e.id === 'back_squat'), null, 'x'), { load: null }, 76), {}, 'gli altri esercizi non cambiano');
 });

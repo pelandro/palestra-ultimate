@@ -121,6 +121,8 @@ export function buildSummary(input, optIn = {}) {
         type: e.type, title: e.title, date: e.date, endDate: e.endDate !== e.date ? e.endDate : undefined, status: e.status,
         gamesPlanned: e.gamesPlanned, priority: e.priority,
         actual: e.actual ? senzaVuoti({ durationMin: e.actual.durationMin, rpe: e.actual.rpe, games: e.actual.games }) : undefined,
+        // tornei registrati giornata per giornata: solo i numeri (mai le note)
+        days: e.dailyActual ? Object.entries(e.dailyActual).sort(([a], [b]) => a.localeCompare(b)).map(([date, r]) => senzaVuoti({ date, games: r.games, durationMin: r.durationMin, rpe: r.rpe })) : undefined,
       }));
   }
 

@@ -2,6 +2,7 @@
 // il valore. Si disegnano solo dati reali; con dati insufficienti il chiamante mostra un messaggio.
 import { h } from './dom.js';
 import { enoughForTrend } from '../core/calc.js';
+import { formatDate } from '../core/dates.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name, attrs = {}, ...kids) => {
@@ -81,16 +82,18 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
   });
   const co = callout(summary || {});
   let cur = -1;
-  const pick = (i) => {
-    if (i === cur || i < 0) { cur = -1; sel.setAttribute('opacity', 0); co.set(summary || {}); return; }
+  const pick = (i, keep) => {
+    if (!keep && (i === cur || i < 0)) { cur = -1; sel.setAttribute('opacity', 0); co.set(summary || {}); return -1; }
     cur = i;
     sel.setAttribute('x', L + step * i);
     sel.setAttribute('opacity', 1);
     const p = points[i];
     co.set({ k: p.sub || p.label, v: fmt(tot(p)), unit, d: p.detail || '' });
+    return i;
   };
-  interact(svg, (vx) => Math.max(0, Math.min(points.length - 1, Math.floor((vx - L) / step))), pick);
-  return h('div', null, co.box, svg);
+  interact(svg, (vx) => Math.max(0, Math.min(points.length - 1, Math.floor((vx - L) / step))), pick, points.length);
+  const tabella = dataTable(points.map((p) => [p.sub || p.label, `${fmt(tot(p))}${unit ? ` ${unit}` : ''}`, p.detail || '']), ['Periodo', 'Valore', 'Dettaglio'], describe || summary?.k || 'Dati del grafico');
+  return h('div', null, co.box, svg, tabella);
 }
 
 // points: [{date, label, y, detail}] in ordine. Restituisce null con meno di `minPoints` misure.
@@ -114,29 +117,58 @@ export function lineChart(points, { unit = '', color = 'var(--accent-text)', sum
   svg.append(el('path', { class: 'line', d, style: `stroke:${color}` }));
   const dots = points.map((p, i) => { const c = el('circle', { class: 'dot', cx: x(i), cy: y(p.y), r: points.length > 24 ? 2.5 : 4, style: `fill:${color}` }); svg.append(c); return c; });
   svg.append(txt(L, H - 6, points[0].label), txt(W - R, H - 6, points[points.length - 1].label, 'end'));
+  if (points.length >= 5) svg.append(txt(x(Math.floor((points.length - 1) / 2)), H - 6, points[Math.floor((points.length - 1) / 2)].label, 'middle'));
   const guide = el('line', { class: 'sel', x1: 0, x2: 0, y1: T, y2: H - B, opacity: 0 });
   svg.insertBefore(guide, svg.firstChild);
   const co = callout(summary || {});
   let cur = -1;
-  const pick = (i) => {
+  const pick = (i, keep) => {
     dots.forEach((c) => c.setAttribute('r', points.length > 24 ? 2.5 : 4));
-    if (i === cur || i < 0) { cur = -1; guide.setAttribute('opacity', 0); co.set(summary || {}); return; }
+    if (!keep && (i === cur || i < 0)) { cur = -1; guide.setAttribute('opacity', 0); co.set(summary || {}); return -1; }
     cur = i;
     guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i)); guide.setAttribute('opacity', 1);
     dots[i].setAttribute('r', 6);
     co.set({ k: points[i].label, v: fmt(points[i].y), unit, d: points[i].detail || '' });
+    return i;
   };
-  interact(svg, (vx) => Math.max(0, Math.min(points.length - 1, Math.round(((vx - L) / (W - L - R)) * (points.length - 1)))), pick);
-  return h('div', null, co.box, svg);
+  interact(svg, (vx) => Math.max(0, Math.min(points.length - 1, Math.round(((vx - L) / (W - L - R)) * (points.length - 1)))), pick, points.length);
+  const tabella = dataTable(points.map((p) => [dayText(p), `${fmt(p.y)}${unit ? ` ${unit}` : ''}`, p.detail || '']), ['Data', 'Valore', 'Dettaglio'], describe || summary?.k || 'Dati del grafico');
+  return h('div', null, co.box, svg, tabella);
 }
 
-function interact(svg, toIndex, pick) {
+// Alternativa testuale: gli stessi dati in una tabella, chiusa di default (per lettori di schermo e per chi preferisce i numeri).
+function dataTable(rows, headers, caption) {
+  const tbl = h('table', { class: 'chart-table' },
+    h('caption', { class: 'sr' }, caption),
+    h('thead', null, h('tr', null, headers.map((x) => h('th', { scope: 'col' }, x)))),
+    h('tbody', null, rows.map((r) => h('tr', null, r.map((c, i) => (i === 0 ? h('th', { scope: 'row' }, c) : h('td', null, c)))))));
+  return h('details', { class: 'chart-data' }, h('summary', null, 'Mostra i dati in tabella'), h('div', { class: 'tw' }, tbl));
+}
+const dayText = (p) => (p.date ? formatDate(p.date) : p.sub || p.label);
+
+// Tocco o clic: legge il valore del punto. Tastiera e lettori di schermo: il grafico si può raggiungere con Tab e
+// scorrere con le frecce (Home/Fine per i capi, Esc per tornare al riepilogo).
+function interact(svg, toIndex, pick, count, labelOf) {
   const vx = (e) => {
     const r = svg.getBoundingClientRect();
     return ((e.clientX - r.left) / r.width) * svg.viewBox.baseVal.width;
   };
-  svg.addEventListener('click', (e) => pick(toIndex(vx(e))));
+  let current = -1;
+  const go = (i, keep) => { current = pick(i, keep) ?? -1; };
+  svg.addEventListener('click', (e) => go(toIndex(vx(e))));
   svg.style.cursor = 'pointer';
+  svg.setAttribute('tabindex', '0');
+  svg.setAttribute('aria-roledescription', 'grafico interattivo');
+  svg.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Home End Escape');
+  svg.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(k)) return;
+    e.preventDefault();
+    if (k === 'Escape') { go(-1); return; }
+    const next = k === 'Home' ? 0 : k === 'End' ? count - 1 : k === 'ArrowLeft' ? (current < 0 ? count - 1 : Math.max(0, current - 1)) : (current < 0 ? 0 : Math.min(count - 1, current + 1));
+    go(next, true);
+  });
+  void labelOf;
 }
 
 export function sparkline(values, color = 'var(--accent-text)') {

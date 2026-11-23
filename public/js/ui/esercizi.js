@@ -25,7 +25,7 @@ export async function list_(ctx) {
       ...Object.entries(CATEGORIE).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
   }
   draw();
-  return page({ title: 'Esercizi', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] },
+  return page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] },
     schedeTabs('esercizi'),
     h('div', { class: 'field' }, h('input', { type: 'search', placeholder: 'Cerca un esercizio', 'aria-label': 'Cerca un esercizio', onInput: (e) => { query = e.target.value; draw(); } })),
     chips, count, box);
@@ -51,20 +51,27 @@ export async function detail(ctx, { id }) {
 
   // ---- video
   const vbox = h('div');
+  // I link curati si possono togliere (restano in `videosHidden` e si possono ripristinare); i tuoi si tolgono davvero.
+  // Per gli esercizi personali la lista `videos` è tutta tua.
+  const save = (videos, hidden) => repo.patchExercise(ex.id, ex.source === 'personale' ? { videos } : { videos, videosHidden: hidden });
+  const ownList = () => (ex.source === 'personale' ? ex.videos || [] : (ex.videos || []).filter((v) => v.own));
   const drawVideos = () => {
     replace(vbox, videoBlock(ex));
-    const manage = (ex.videos || []).map((v, i) => cell({ title: `Togli «${v.label || 'video'}»`, sub: 'Se il link non funziona o non mostra l\'esercizio giusto', cls: 'danger', chevron: false, onClick: async () => {
-      if (!(await askConfirm({ title: 'Togliere questo link?', text: `«${v.label || v.url}» non verrà più mostrato.`, ok: 'Togli', danger: true }))) return;
-      const before = ex.videos;
-      ex.videos = ex.videos.filter((_, k) => k !== i);
-      await repo.patchExercise(ex.id, { videos: ex.videos });
+    const manage = (ex.videos || []).map((v) => cell({ title: `Togli «${v.label || 'video'}»`, sub: v.own ? 'Se il link non funziona o non mostra l\'esercizio giusto' : 'Link curato dall\'app: se non funziona o non è quello giusto, toglilo e aggiungi il tuo', cls: 'danger', chevron: false, onClick: async () => {
+      if (!(await askConfirm({ title: 'Togliere questo link?', text: `«${v.label || v.url}» non verrà più mostrato${v.own ? '' : ' (potrai ripristinare i link curati)'}.`, ok: 'Togli', danger: true }))) return;
+      const before = { videos: ex.videos, hidden: ex.videosHidden || [] };
+      const nuovoOwn = ownList().filter((x) => x.url !== v.url);
+      const nascosti = v.own || ex.source === 'personale' ? before.hidden : [...new Set([...before.hidden, v.url])];
+      await save(nuovoOwn, nascosti);
+      ex.videos = ex.videos.filter((x) => x.url !== v.url); ex.videosHidden = nascosti;
       drawVideos();
-      toast('Link tolto', { action: { label: 'Annulla', fn: async () => { ex.videos = before; await repo.patchExercise(ex.id, { videos: before }); drawVideos(); } } });
+      toast('Link tolto', { action: { label: 'Annulla', fn: async () => { await save(ex.source === 'personale' ? before.videos : before.videos.filter((x) => x.own), before.hidden); ex.videos = before.videos; ex.videosHidden = before.hidden; drawVideos(); } } });
     } }));
-    vbox.append(h('div', { style: 'margin-top:10px' }, list(...manage, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' }))));
+    const ripristina = (ex.videosHidden || []).length ? cell({ icon: 'ripristina', tint: 't-gray', title: 'Ripristina i link curati', sub: `${ex.videosHidden.length} tolti`, cls: 'accent', chevron: false, onClick: async () => { await save(ownList(), []); toast('Link curati ripristinati'); ctx.render(); } }) : null;
+    vbox.append(h('div', { style: 'margin-top:10px' }, list(...manage, ripristina, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' }))));
   };
   function addVideo() {
-    openSheet((close) => {
+    openSheet((close, cancel) => {
       const label = h('input', { type: 'text', placeholder: 'Per esempio: tecnica base', 'aria-label': 'Etichetta' });
       const url = h('input', { type: 'url', inputmode: 'url', placeholder: 'https://…', 'aria-label': 'Indirizzo del video', autocapitalize: 'off' });
       const err = h('p', { class: 'foot', style: 'color:var(--danger);min-height:20px' });
@@ -72,14 +79,15 @@ export async function detail(ctx, { id }) {
         const clean = cleanVideoUrl(url.value);
         if (!clean) { err.textContent = 'Indirizzo non valido: deve iniziare con https://'; return; }
         let host = ''; try { host = new URL(clean).hostname.replace(/^www\./, ''); } catch { /* già validato */ }
-        ex.videos = [...(ex.videos || []), { url: clean, label: label.value.trim() || 'Video', source: host, own: true, addedAt: new Date().toISOString().slice(0, 10) }];
-        await repo.patchExercise(ex.id, { videos: ex.videos });
+        const nuovo = { url: clean, label: label.value.trim() || 'Video', source: host, own: true, addedAt: new Date().toISOString().slice(0, 10) };
+        await save([...ownList(), nuovo], ex.videosHidden || []);
+        ex.videos = [...(ex.videos || []), nuovo];
         close(); toast('Link aggiunto'); drawVideos();
       };
-      return h('div', null, sheetBar('Aggiungi un video', { onCancel: () => close(), onDone: save, doneLabel: 'Aggiungi' }),
+      return h('div', null, sheetBar('Aggiungi un video', { onCancel: cancel, onDone: save, doneLabel: 'Aggiungi' }),
         h('label', { class: 'field' }, h('span', null, 'Indirizzo'), url), h('label', { class: 'field' }, h('span', null, 'Etichetta'), label), err,
         h('p', { class: 'foot' }, 'Solo indirizzi https. Controlla tu che il video mostri l\'esercizio giusto.'));
-    }, { label: 'Aggiungi un video' });
+    }, { label: 'Aggiungi un video', guard: true });
   }
   root.append(groupH('Video'), vbox);
   drawVideos();

@@ -135,10 +135,9 @@ async function controlloModuli(page, nome) {
 
   console.log('3. Seduta prevista oggi: inserimento rapido, timer, chiusura');
   await vai('oggi');
-  await page.waitForSelector('text=In programma oggi');
+  await page.waitForSelector('text=Oggi tocca a te'); // scheda in evidenza con la seduta prevista
   await shot('05-oggi-con-scheda');
-  await page.locator('.cell', { hasText: 'Seduta A' }).first().click();
-  await sheet().locator('button.cell', { hasText: 'Inizia la seduta' }).click();
+  await btn('Inizia la seduta').click();
   await page.waitForSelector('.panel');
   await shot('06-seduta-serie-attiva');
   // come un utente vero: scrive il carico e passa alle ripetizioni (senza Tab), poi tocca «Fatta»
@@ -308,7 +307,7 @@ async function controlloModuli(page, nome) {
   await page.waitForSelector('text=Più ripetizioni');
   assert.ok(await page.locator('.card:has-text("Più ripetizioni") .mid:text-is("12")').count(), 'record di 12 ripetizioni visibile');
   assert.ok(await page.locator('text=Ripetizioni a corpo libero').count(), 'grafico delle ripetizioni a corpo libero');
-  assert.ok(await page.locator('text=Carico più alto per seduta').count(), 'con una zavorra registrata (86 kg) compaiono le schede di carico');
+  assert.ok(await page.locator('text=/Carico (totale )?più alto per seduta/').count(), 'con una zavorra registrata (86 kg) compaiono le schede di carico (carico totale, perché le trazioni usano il peso corporeo)');
   await shot('18b-trazioni');
   assert.ok(await page.evaluate(() => getComputedStyle(document.body).touchAction === 'manipulation'), 'doppio tocco senza zoom');
 
@@ -326,8 +325,12 @@ async function controlloModuli(page, nome) {
   assert.equal(await page.locator('.cell:has-text("Coppa di prova")').count(), 0, 'lo storico non mostra le gare future');
   await shot('19-storico');
   await vai('esercizi/back_squat');
-  await page.waitForSelector('text=Cerca su YouTube');
+  await page.waitForSelector('a.cell:has-text("Tecnica del back squat")'); // video curato, con canale e data di verifica
+  assert.ok(await page.locator('a.cell:has-text("Squat University")').count() && await page.locator('a.cell:has-text("verificato il")').count(), 'il video curato mostra canale e data di verifica');
+  await page.waitForSelector('text=Cerca altri video');
   await shot('20-esercizio');
+  await vai('esercizi/sled_push');
+  await page.waitForSelector('text=Cerca su YouTube'); // nessun video curato: resta la ricerca di ripiego
   await vai('profilo');
   await page.waitForSelector('.cell:has-text("Versione")');
   const ver = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8').match(/"version": "([^"]+)"/)[1];
@@ -514,12 +517,16 @@ async function controlloModuli(page, nome) {
   await dl.saveAs(file);
   await page.waitForSelector('text=Backup scaricato');
   const dati = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(dati.formato, 3);
+  assert.equal(dati.formato, 4);
+  assert.ok(Array.isArray(dati.data.recovery), "il backup contiene il diario del recupero");
   assert.equal(dati.data.proposals.length, 2);
   assert.equal(dati.data.workouts.filter((w) => w.status !== 'annullata').length >= 1, true);
   assert.equal(dati.data.events.length, 2);
   assert.equal(dati.data.tests.length, 2);
-  await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
+  // l'app, vedendo cancellare il proprio archivio, si ricarica da sola (db.onversionchange): può farlo proprio mentre
+  // questa chiamata risponde, e il contesto della pagina sparisce. È il comportamento previsto, non un errore.
+  await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }))
+    .catch((e) => { if (!/Execution context was destroyed|Target (page|closed)/.test(e.message)) throw e; });
   await page.waitForTimeout(1000);
   await vai('oggi'); await page.reload(); await page.waitForSelector('text=Benvenuto');
   await vai('profilo/backup');
@@ -537,13 +544,129 @@ async function controlloModuli(page, nome) {
   await page.waitForSelector('.sheet h2:text("Backup non valido")');
   await sheet().getByRole('button', { name: 'Chiudi' }).click();
 
+  console.log('10b. Revisione: navigazione, recupero, finestre, tornei per giornata, profilo, sostituzione, promemoria, grafici');
+  // navigazione: «Allenamento» contiene Schede ed Esercizi
+  await vai('oggi');
+  await page.locator('#tabbar a.tab', { hasText: 'Allenamento' }).click();
+  await page.waitForSelector('h1:text("Allenamento")');
+  await page.locator('.segmented a', { hasText: 'Esercizi' }).click();
+  await page.waitForSelector('input[type=search]');
+  assert.equal(await page.locator('#tabbar a.tab[aria-current="page"]').textContent().then((t) => t.trim()), 'Allenamento', 'la voce resta evidenziata negli esercizi');
+
+  // diario del recupero (facoltativo) e finestre: sfondo inerte, protezione dalle modifiche perse, Esc, fuoco di ritorno
+  await vai('oggi');
+  await page.waitForSelector('text=Come stai oggi?');
+  await btn('Registra', { exact: true }).click();
+  await sheet().waitFor();
+  assert.equal(await page.locator('#app').getAttribute('inert'), '', 'con una finestra aperta lo sfondo è inerte');
+  await sheet().getByRole('button', { name: 'Qualità del sonno 4', exact: true }).click();
+  await page.keyboard.press('Escape'); // c'è una modifica: chiede conferma
+  await page.waitForSelector('.sheet h2:text("Scartare le modifiche?")');
+  await btn('Continua a modificare').click();
+  await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 1);
+  assert.equal(await page.locator('.sheet[aria-label="Diario del recupero"]').count(), 1, 'la finestra con le modifiche è ancora aperta');
+  await sheet().getByRole('button', { name: 'Stanchezza generale 2', exact: true }).click();
+  await sheet().locator('textarea').fill('Dormito poco');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('text=Recupero di oggi');
+  const nRec = await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); return (await (await openBackend()).getAll('recovery')).length; });
+  assert.equal(nRec, 1, 'una registrazione del recupero');
+  await page.locator('button.cell', { hasText: 'Recupero di oggi' }).click();
+  await sheet().waitFor();
+  await page.keyboard.press('Escape'); // nessuna modifica: si chiude subito
+  await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+  assert.equal(await page.locator('#app').getAttribute('inert'), null, 'chiusa la finestra lo sfondo torna attivo');
+  assert.ok(await page.evaluate(() => (document.activeElement?.textContent || '').includes('Recupero di oggi')), 'il fuoco torna dov\'era');
+  await shot('40-oggi-recupero');
+
+  // torneo di due giorni: carico reale per giornata, nessuna ripartizione
+  const evId = await page.evaluate(async (d) => {
+    const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+    return (await createRepo(await openBackend()).saveEvent({ type: 'torneo', date: d[0], endDate: d[1], title: 'Torneo a giornate' })).id;
+  }, [giorno(-1), giorno(0)]);
+  await vai(`attivita/${evId}`);
+  await page.waitForSelector('h2:text("Giornate")');
+  await page.locator('button.cell', { hasText: 'Da registrare' }).first().click();
+  await sheet().getByLabel('Partite giocate', { exact: true }).fill('3');
+  await sheet().getByLabel('Durata complessiva del gioco in minuti').fill('80');
+  await sheet().getByRole('button', { name: '7', exact: true }).click();
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('text=carico 560');
+  await page.locator('button.cell', { hasText: 'Da registrare' }).first().click();
+  await sheet().getByLabel('Durata complessiva del gioco in minuti').fill('40');
+  await sheet().getByRole('button', { name: '5', exact: true }).click();
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('.card:has-text("Carico del torneo"):has-text("760")');
+  await shot('41-torneo-giornate');
+  await vai('progressi');
+  await page.waitForSelector('text=Carico registrato');
+  assert.equal(await page.locator('text=ripartito in parti uguali').count(), 0, 'con le giornate registrate nessun carico è stimato');
+
+  // profilo: valori impossibili bloccati con il messaggio accanto al campo
+  await vai('profilo/dati');
+  await page.getByLabel('Età (anni)').fill('150');
+  await btn('Salva profilo').click();
+  await page.waitForSelector('#err-eta:not([hidden])');
+  assert.match(await page.locator('#err-eta').textContent(), /da 10 a 99/);
+  assert.equal(await page.getByLabel('Età (anni)').getAttribute('aria-invalid'), 'true');
+  await shot('42-profilo-errore');
+  assert.ok(page.url().endsWith('profilo/dati'), 'con un errore non si salva e non si esce');
+  await page.getByLabel('Età (anni)').fill('19');
+  await page.getByLabel('Peso corporeo (kg)').fill('76,5');
+  await btn('Salva profilo').click();
+  await page.waitForFunction(() => location.hash === '#/profilo');
+
+  // sostituzione con serie già svolte: restano al loro esercizio, il nuovo ne prevede solo le rimaste
+  const wid = await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const W = await import('/js/core/workout.js');
+    const r = createRepo(await openBackend());
+    const now = new Date().toISOString();
+    const mk = (id, name, nDone) => { let e = W.newEntry({ id, name, measure: 'kg_reps', laterality: 'bilaterale' }, { sets: 3, repsMin: 5, repsMax: 5 }, now); for (let i = 0; i < 3; i++) e = W.addSet(e, { load: 60, reps: 5, done: i < nDone }, now); return e; };
+    const w = { ...W.emptyWorkout({ date: new Date().toISOString().slice(0, 10), name: 'Prova sostituzione' }, now), entries: [mk('back_squat', 'Back squat', 1), mk('front_squat', 'Front squat', 3)] };
+    return (await r.saveWorkout(w)).id;
+  });
+  await vai(`seduta/${wid}`);
+  await page.waitForSelector('.panel');
+  await page.getByLabel('Azioni per Front squat').click();
+  await sheet().locator('button.cell', { hasText: 'Sostituisci esercizio' }).click();
+  await page.waitForSelector('text=sono già svolte');
+  await page.getByLabel('Azioni per Back squat').click();
+  await sheet().locator('button.cell', { hasText: 'Sostituisci esercizio' }).click();
+  await page.getByLabel('Cerca esercizio').fill('goblet');
+  await page.locator('.sheet button.cell', { hasText: 'Goblet squat' }).first().click();
+  await page.waitForSelector('text=restano 2 serie');
+  await page.waitForSelector('text=Salvato');
+  const dopo = await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const w = await (await openBackend()).get('workouts', id); return w.entries.map((e) => ({ id: e.exerciseId, plan: e.plan?.sets, visibili: e.sets.filter((s) => !s.deletedAt).length, fatte: e.sets.filter((s) => s.done && !s.deletedAt).length })); }, wid);
+  assert.deepEqual(dopo.slice(0, 2), [{ id: 'back_squat', plan: 1, visibili: 1, fatte: 1 }, { id: 'goblet_squat', plan: 2, visibili: 2, fatte: 0 }], 'la serie svolta resta, il nuovo esercizio ne prevede 2');
+  await shot('43-seduta-sostituita');
+  await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const W = await import('/js/core/workout.js'); const r = createRepo(await openBackend()); await r.saveWorkout(W.finishWorkout(await r.getWorkout(id), 'annullata', new Date().toISOString())); }, wid);
+
+  // promemoria nel calendario del telefono
+  await vai('profilo/promemoria');
+  await page.waitForSelector('text=Gli avvisi li dà il Calendario');
+  assert.ok(await page.getByRole('button', { name: /Aggiungi al Calendario/ }).count(), 'pulsante per creare il file di calendario');
+  await shot('44-promemoria');
+
+  // grafici: tastiera, valore esatto, alternativa testuale
+  await vai('progressi');
+  await page.waitForSelector('svg.chart');
+  const svg = page.locator('svg.chart').first();
+  assert.equal(await svg.getAttribute('tabindex'), '0', 'il grafico si raggiunge con Tab');
+  await svg.focus();
+  await page.keyboard.press('ArrowRight');
+  const letto = await page.locator('.chart-callout .v').first().textContent();
+  assert.ok(letto && letto.trim(), 'con le frecce si legge il valore esatto');
+  await page.locator('details.chart-data summary').first().click();
+  assert.ok(await page.locator('details.chart-data[open] table tbody tr').count(), 'tabella dei dati come alternativa testuale');
+  await shot('45-grafico-tabella');
+
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
   for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test']) { await vai(r); await shot(`25-chiaro-${r.replace('/', '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
-  for (const [w, hgt, nome] of [[375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
+  for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace('/', '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)

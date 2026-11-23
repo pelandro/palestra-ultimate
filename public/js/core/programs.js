@@ -106,7 +106,8 @@ export function prefillSets(plan, measure, last) {
   for (let i = 0; i < (plan?.sets || 0); i++) {
     const ref = lastSets[Math.min(i, lastSets.length - 1)];
     out.push({
-      load: ref && ref.load != null ? ref.load : null,
+      // un peso corporeo automatico non si copia: diventerebbe un vecchio peso scritto come carico (si ricalcola dal profilo)
+      load: ref && ref.load != null && !ref.autoBodyweight ? ref.load : null,
       reps: time ? null : ref?.reps ?? plan?.repsMin ?? null,
       durationSec: time ? ref?.durationSec ?? plan?.durationMin ?? null : null,
       side: null,

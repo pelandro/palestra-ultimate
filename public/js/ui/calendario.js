@@ -3,7 +3,7 @@
 import { h, icon, page, section, list, navButton, segLinks, empty, badge, statoLabel } from './kit.js';
 import { replace } from './dom.js';
 import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
-import { TIPI_EVENTO, eventTitle, eventLoad } from '../core/eventi.js';
+import { TIPI_EVENTO, eventTitle, eventLoadInRange } from '../core/eventi.js';
 import { adherence } from '../core/pianificazione.js';
 import { isCounted, kgFmt } from '../core/calc.js';
 import { workoutLoad } from '../core/carico.js';
@@ -116,7 +116,7 @@ export async function settimana(ctx, { data: d0 }) {
   const adh = adherence(plan.items, ws, we, today);
   const gym = data.workouts.filter((w) => isCounted(w) && w.date >= ws && w.date <= we);
   const ev = data.events.filter((e) => !e.deletedAt && e.status !== 'annullato' && e.date <= we && (e.endDate || e.date) >= ws);
-  const load = gym.map(workoutLoad).filter(Boolean).reduce((a, b) => a + b, 0) + ev.map(eventLoad).filter(Boolean).reduce((a, b) => a + b, 0);
+  const load = gym.map(workoutLoad).filter(Boolean).reduce((a, b) => a + b, 0) + ev.map((e) => eventLoadInRange(e, ws, we).load).reduce((a, b) => a + b, 0);
   const days = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);

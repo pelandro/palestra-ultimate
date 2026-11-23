@@ -13,3 +13,28 @@ jobs:
           node-version: 22
       # Nessuna dipendenza da installare: i test usano solo Node.
       - run: npm test
+
+  # Prova completa nel browser (Chromium via Playwright, solo in CI: l'app non ha dipendenze a runtime) a più
+  # dimensioni di schermo (320, 375, 390, 430, tablet, desktop), tema chiaro e scuro, offline, backup e aggiornamento.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # serve origin/main per la prova di aggiornamento
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Playwright solo per questa verifica: non entra in package.json né nell'app.
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      # il contesto «runner» non esiste a livello di lavoro: la cartella degli screenshot si imposta nel passo
+      - run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser
+      - run: npm run test:aggiornamento
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: schermate-prova-browser
+          path: ${{ runner.temp }}/schermate
+          retention-days: 7

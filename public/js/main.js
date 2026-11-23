@@ -18,7 +18,7 @@ import { proteggiVista } from './ui/vista.js';
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
   { id: 'calendario', label: 'Calendario', href: '#/calendario', icon: 'calendario' },
-  { id: 'schede', label: 'Schede', href: '#/schede', icon: 'schede' },
+  { id: 'schede', label: 'Allenamento', href: '#/schede', icon: 'schede' },
   { id: 'progressi', label: 'Progressi', href: '#/progressi', icon: 'progressi' },
   { id: 'profilo', label: 'Profilo', href: '#/profilo', icon: 'profilo' },
 ];
@@ -55,6 +55,7 @@ const ROUTES = [
   ['profilo/dati', profilo.dati, 'profilo', true],
   ['profilo/impostazioni', profilo.impostazioni, 'profilo', true],
   ['profilo/backup', profilo.backup, 'profilo', true],
+  ['profilo/promemoria', profilo.promemoria, 'profilo', true],
 ];
 
 export const app = { repo: null, settings: null, warn: null, persisted: null, destroy: null };
@@ -153,6 +154,7 @@ async function boot() {
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';
+  app.repo.verificaIntegrita().catch(() => { /* il controllo è un aiuto: se fallisce l'app funziona lo stesso */ });
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));

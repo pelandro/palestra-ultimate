@@ -14,7 +14,7 @@ export async function list_(ctx) {
   const all = await repo.listProgramsFull();
   const programs = all.filter((p) => !p.archived);
   const archived = all.filter((p) => p.archived);
-  const root = page({ title: 'Schede', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
+  const root = page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
   root.append(list(cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' })), h('div', { style: 'height:12px' }));
   if (!programs.length) {

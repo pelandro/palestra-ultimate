@@ -1,9 +1,12 @@
 // Profilo: dati atleta (vuoti finché non li inserisci), test, impostazioni, backup e ripristino.
 import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton } from './kit.js';
-import { PROFILE_FIELDS, isProfileEmpty } from '../core/profile.js';
+import { recoverySheet } from './recupero.js';
+import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
+import { loadData, planFor } from './azioni.js';
+import { PROFILE_FIELDS, isProfileEmpty, validaProfilo } from '../core/profile.js';
 import { ATTREZZI } from '../core/catalog.js';
 import { validateBackup, migrateBackup, setsToCsv } from '../core/backup.js';
-import { formatDate, dateStr, daysBetween } from '../core/dates.js';
+import { formatDate, dateStr, daysBetween, addDays } from '../core/dates.js';
 import { groupSeries } from '../core/testAtletici.js';
 import { applyTheme } from './tema.js';
 import { isInstalled } from './oggi.js';
@@ -26,9 +29,11 @@ export async function hub(ctx) {
     icon('avanti', 'chev')));
   root.append(groupH('Atleta'), list(
     cell({ icon: 'profilo', tint: 't-gym', title: 'Dati atleta', sub: 'Esperienza, ruoli, obiettivi, disponibilità, attrezzatura', href: '#/profilo/dati' }),
-    cell({ icon: 'cronometro', tint: 't-test', title: 'Test atletici', value: nSeries ? String(nSeries) : '', sub: 'Salti, sprint, cambi di direzione, forza', href: '#/progressi/test' })));
+    cell({ icon: 'cronometro', tint: 't-test', title: 'Test atletici', value: nSeries ? String(nSeries) : '', sub: 'Salti, sprint, cambi di direzione, forza', href: '#/progressi/test' }),
+    cell({ icon: 'cuore', tint: 't-ultimate', title: 'Diario del recupero', sub: 'Sonno, stanchezza, indolenzimento (facoltativo)', onClick: () => recoverySheet(ctx, dateStr()) })));
   root.append(groupH('App'), list(
     cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
+    cell({ icon: 'orologio', tint: 't-ultimate', title: 'Promemoria', sub: 'Sedute, tornei, test e backup nel Calendario del telefono', href: '#/profilo/promemoria' }),
     cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultimo backup oggi' : `Ultimo backup ${days} giorni fa`, href: '#/profilo/backup' })));
   root.append(groupH('Programmazione con Claude'), list(cell({ icon: 'lampadina', tint: 't-ultimate', title: 'Chiedi una scheda a Claude', sub: 'L\'app prepara un riepilogo dei tuoi dati; incolli la proposta e la approvi tu', href: '#/schede/claude' })),
     groupF('Nulla viene inviato da questa app: copi e incolli tu, e le schede cambiano solo se approvi.'));
@@ -51,15 +56,44 @@ export async function dati(ctx) {
   const hist = await repo.profileHistory();
   const draft = { ...profile };
   const labelOf = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items.map((i) => [i.key, i.label])));
-  const save = async () => {
-    const res = await repo.saveProfile(draft);
-    toast(res.changes.length ? 'Profilo salvato' : 'Nessuna modifica');
-    if (res.changes.length) ctx.go('#/profilo');
+  // errori vicino ai campi: testo sotto il campo, aria-invalid e collegamento per i lettori di schermo
+  const errEls = {};
+  const inputEls = {};
+  const showErrors = (errors) => {
+    for (const k of Object.keys(errEls)) {
+      const msg = errors[k] || '';
+      errEls[k].textContent = msg;
+      errEls[k].hidden = !msg;
+      const inp = inputEls[k];
+      if (inp) { if (msg) { inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', `err-${k}`); } else { inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby'); } }
+    }
   };
+  const checkOne = (k) => { const e = validaProfilo(draft).errors[k] || ''; showErrors({ ...currentErrors, [k]: e }); currentErrors[k] = e; };
+  const currentErrors = {};
+  const save = async () => {
+    const check = validaProfilo(draft);
+    if (!check.ok) {
+      Object.assign(currentErrors, Object.fromEntries(Object.keys(errEls).map((k) => [k, check.errors[k] || ''])));
+      showErrors(check.errors);
+      const first = Object.keys(check.errors)[0];
+      (inputEls[first] || errEls[first])?.scrollIntoView?.({ block: 'center' });
+      inputEls[first]?.focus?.({ preventScroll: true });
+      toast(Object.keys(check.errors).length === 1 ? 'Un campo non è valido: controlla il messaggio' : `${Object.keys(check.errors).length} campi non sono validi: controlla i messaggi`);
+      return;
+    }
+    try {
+      const res = await repo.saveProfile(draft);
+      toast(res.changes.length ? 'Profilo salvato' : 'Nessuna modifica');
+      if (res.changes.length) ctx.go('#/profilo');
+    } catch (e) {
+      if (e.errors) { showErrors(e.errors); toast('Controlla i campi evidenziati'); } else toast('Non sono riuscito a salvare. Riprova.');
+    }
+  };
+  const fieldErr = (key) => { const e = h('div', { class: 'ferr', id: `err-${key}`, role: 'alert', hidden: true }); errEls[key] = e; return e; };
   const root = page({ title: 'Dati atleta', back: { href: '#/profilo', label: 'Profilo' }, actions: [navButton('Salva', { onClick: save, strong: true })] });
   if (isProfileEmpty(profile)) root.append(notice('info', 'Nessun campo è obbligatorio e nessun valore viene inventato: compila quello che vuoi, quando vuoi.'));
   // Etichette brevi: sulla stessa riga del campo (come Impostazioni di iOS). Etichette lunghe: sopra il campo.
-  const LUNGA = 24;
+  const LUNGA = innerWidth < 360 ? 12 : 24; // sugli schermi stretti anche le etichette medie vanno sopra il campo
   for (const g of PROFILE_FIELDS) {
     const cells = [];
     for (const f of g.items) {
@@ -71,13 +105,19 @@ export async function dati(ctx) {
       } else if (f.type === 'select') {
         cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), h('select', { 'aria-label': f.label, onChange: (e) => { draft[f.key] = e.target.value; } }, f.options.map((o) => h('option', { value: o, selected: draft[f.key] === o }, o || 'Non indicato')))));
       } else if (f.type === 'textarea') {
-        cells.push(h('div', { class: 'formcell col' }, h('label', null, f.label), h('textarea', { 'aria-label': f.label, placeholder: f.hint || '', onInput: (e) => { draft[f.key] = e.target.value; } }, draft[f.key] || '')));
+        const ta = h('textarea', { 'aria-label': f.label, placeholder: f.hint || '', onInput: (e) => { draft[f.key] = e.target.value; if (currentErrors[f.key]) checkOne(f.key); }, onChange: () => checkOne(f.key) }, draft[f.key] || '');
+        inputEls[f.key] = ta;
+        cells.push(h('div', { class: 'formcell col' }, h('label', null, f.label), ta, fieldErr(f.key)));
       } else if (f.type === 'number') {
         // l'unità sta accanto al valore (o nell'etichetta se è lunga): il segnaposto è solo un trattino
-        const input = h('input', { type: 'text', inputmode: 'decimal', value: draft[f.key] ?? '', placeholder: '—', 'aria-label': f.label + unita, onInput: (e) => { const v = parseFloat(e.target.value.replace(',', '.')); draft[f.key] = Number.isFinite(v) ? v : ''; } });
-        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, lunga ? f.label + unita : f.label), input, !lunga && f.unit ? h('span', { class: 'unit' }, f.unit) : null));
+        // si tiene quello che l'utente scrive (con la virgola o il punto): lo controlla il core, qui e al salvataggio
+        const shown = draft[f.key] === '' || draft[f.key] == null ? '' : String(draft[f.key]).replace('.', ',');
+        draft[f.key] = shown;
+        const input = h('input', { type: 'text', inputmode: f.int ? 'numeric' : 'decimal', value: shown, placeholder: '—', 'aria-label': f.label + unita, autocomplete: 'off', onInput: (e) => { draft[f.key] = e.target.value; if (currentErrors[f.key]) checkOne(f.key); }, onChange: () => checkOne(f.key) });
+        inputEls[f.key] = input;
+        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, lunga ? f.label + unita : f.label), input, !lunga && f.unit ? h('span', { class: 'unit' }, f.unit) : null, fieldErr(f.key)));
       } else {
-        cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), h('input', { type: 'text', value: draft[f.key] || '', placeholder: 'facoltativo', 'aria-label': f.label, onInput: (e) => { draft[f.key] = e.target.value; } })));
+        { const inp = h('input', { type: 'text', value: draft[f.key] || '', placeholder: 'facoltativo', 'aria-label': f.label, onInput: (e) => { draft[f.key] = e.target.value; if (currentErrors[f.key]) checkOne(f.key); }, onChange: () => checkOne(f.key) }); inputEls[f.key] = inp; cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), inp, fieldErr(f.key))); }
       }
     }
     root.append(groupH(g.group), h('div', { class: 'list' }, cells));
@@ -105,6 +145,8 @@ export async function impostazioni(ctx) {
     list(sw('Parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo')),
     h('div', { style: 'margin-top:10px' }, segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito')),
     groupF('Si usa quando la scheda non indica il recupero dell\'esercizio.'),
+    groupH('Diario del recupero'),
+    list(sw('Proponi «Come stai oggi?» in Oggi', 'recoveryPrompt', 'Facoltativo: sonno, stanchezza, indolenzimento')),
     groupH('Promemoria backup'),
     segmented([[7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni']], s.backupReminderDays, (v) => set({ backupReminderDays: v }), 'Promemoria backup'),
     groupH('Suggerimenti'),
@@ -221,4 +263,48 @@ async function controllaAggiornamenti() {
   await new Promise((r) => setTimeout(r, 2500));
   if (reg.waiting || reg.installing) toast('Aggiornamento trovato: tocca «Aggiorna» nell\'avviso in alto');
   else toast('Hai già l\'ultima versione');
+}
+
+// ---- Promemoria: un file di calendario (.ics) per l'app Calendario del telefono. Le notifiche dell'app non sono
+// affidabili su iPhone (una PWA le riceve solo da un server, che qui non c'è), il calendario invece avvisa sempre.
+export async function promemoria(ctx) {
+  const { repo } = ctx;
+  const today = dateStr();
+  const data = await loadData(repo);
+  const plan = planFor(data, today, addDays(today, 28), today);
+  const opz = { sedute: true, attivita: true, test: false, backup: false };
+  const eventi = () => promemoriaEventi({ plan, events: data.events, settings: data.settings, today, opzioni: opz });
+  const conta = (o) => promemoriaEventi({ plan, events: data.events, settings: data.settings, today, opzioni: { [o]: true } }).length;
+  let file = null;
+  const build = () => { file = new File([buildIcs(eventi(), new Date().toISOString())], `promemoria-palestra-${today}.ics`, { type: 'text/calendar' }); };
+  build();
+  const btn = h('button', { class: 'btn primary block', style: 'margin-top:16px' });
+  const info = h('p', { class: 'foot', style: 'margin:8px 4px 0', 'aria-live': 'polite' });
+  const refresh = () => {
+    const n = eventi().length;
+    btn.replaceChildren(icon('carica'), n ? `Aggiungi al Calendario (${n} ${n === 1 ? 'evento' : 'eventi'})` : 'Scegli almeno un promemoria');
+    btn.disabled = !n;
+    info.textContent = n ? 'Si apre la condivisione del telefono: scegli «Calendario» (o apri il file) e conferma.' : '';
+  };
+  const sw = (label, sub, key, n) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label), h('div', { class: 's' }, sub)),
+    switchEl(!!opz[key], (v) => { opz[key] = v; build(); refresh(); }, label));
+  btn.addEventListener('click', async () => {
+    const r = await saveFile(file);
+    if (r === 'condiviso') toast('File pronto: confermalo nel Calendario');
+    else if (r === 'scaricato') toast('File scaricato: aprilo per aggiungere gli eventi');
+    else if (r === 'errore') toast('Non sono riuscito ad aprire la condivisione. Riprova.');
+  });
+  refresh();
+  const nSed = conta('sedute');
+  const nAtt = conta('attivita');
+  return page({ title: 'Promemoria', back: { href: '#/profilo', label: 'Profilo' } },
+    h('div', { class: 'notice' }, icon('info'), h('div', null, 'Gli avvisi li dà il Calendario del telefono, anche con l\'app chiusa. L\'app da sola non può mandarti notifiche affidabili su iPhone senza un server, e qui i dati restano sul telefono.')),
+    groupH('Cosa aggiungere'),
+    list(
+      sw('Sedute previste', nSed ? `Le prossime 4 settimane (${nSed}). Avviso la mattina alle 8.` : 'Nessuna seduta prevista nelle prossime 4 settimane.', 'sedute'),
+      sw('Tornei e attività', nAtt ? `In programma (${nAtt}). Avviso il giorno prima alle 18.` : 'Nessuna attività in programma.', 'attivita'),
+      sw('Ripeti i test atletici', 'Ogni 6 settimane, come promemoria ricorrente.', 'test'),
+      sw('Fai il backup', `Ogni ${Math.max(1, Math.round((data.settings.backupReminderDays || 14) / 7))} settimane, come promemoria ricorrente.`, 'backup')),
+    btn, info,
+    groupF('È una copia di oggi: se cambi scheda o date, esporta di nuovo (gli eventi si aggiornano invece di duplicarsi). Nel file ci sono solo nomi di sedute e attività, date e brevi frasi.'));
 }

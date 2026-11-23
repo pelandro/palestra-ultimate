@@ -3,10 +3,11 @@
 import { h, icon, page, section, list, cell, segLinks, segmented, empty, badge, groupF } from './kit.js';
 import { replace } from './dom.js';
 import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt } from '../core/calc.js';
-import { trendsFor, recentRecords, exerciseTrend } from '../core/tendenze.js';
+import { trendsFor, recentRecords, exerciseTrend, sparkValues } from '../core/tendenze.js';
+import { recoveryProgress } from './recupero.js';
 import { adherence } from '../core/pianificazione.js';
 import { workoutLoad } from '../core/carico.js';
-import { eventLoad, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
+import { eventLoad, eventLoadInRange, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
 import { CATEGORIE } from '../core/catalog.js';
 import { formatDate, formatShort, addDays, dateStr, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
 import { barChart, lineChart, sparkline } from './chart.js';
@@ -116,22 +117,28 @@ export async function riepilogo(ctx, params) {
 
     // 4. Carico registrato (RPE × minuti), descrittivo
     const gymL = (b) => counted.filter((w) => inB(b, w.date)).map(workoutLoad).filter(Boolean).reduce((a, c) => a + c, 0);
-    const sportL = (b) => evs.reduce((a, e) => { const l = eventLoad(e); if (!l) return a; const days = eventDays(e); return a + Math.round((l / days.length) * days.filter((d) => inB(b, d)).length); }, 0);
+    // carico di ogni giornata nel suo intervallo: dato reale con la registrazione per giornata, ripartito (stimato) con un blocco unico
+    const sportL = (b) => evs.reduce((a, e) => a + eventLoadInRange(e, b.from, b.to).load, 0);
+    const sportStimato = evs.some((e) => eventLoadInRange(e, from, to).stimato);
     const loadPts = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: gymL(b), color: 'var(--c-gym)' }, { v: sportL(b), color: 'var(--c-torneo)' }] }));
     const totLoad = loadPts.reduce((a, p) => a + p.segments[0].v + p.segments[1].v, 0);
     const missing = counted.filter((w) => !workoutLoad(w)).length + evs.filter((e) => !eventLoad(e)).length;
     cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('fiamma'), h('span', null, 'Carico registrato')),
       totLoad ? barChart(loadPts, { unit: 'RPE×min', summary: { k: 'Totale', v: kgFmt(totLoad), unit: 'RPE×min' } }) : h('p', { class: 'muted small' }, 'Ancora nessun carico: inserisci sforzo (RPE) e durata quando chiudi una seduta o registri un\'attività.'),
       totLoad ? h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare')) : null,
-      missing ? h('p', { class: 'foot', style: 'margin-top:8px' }, `${missing} ${missing === 1 ? 'allenamento senza' : 'allenamenti senza'} sforzo o durata: non sono conteggiati (nessuna stima).`) : null));
+      missing ? h('p', { class: 'foot', style: 'margin-top:8px' }, `${missing} ${missing === 1 ? 'allenamento senza' : 'allenamenti senza'} sforzo o durata: non sono conteggiati (nessuna stima).`) : null,
+      sportStimato ? h('p', { class: 'foot', style: 'margin-top:8px' }, 'Il carico di alcuni tornei, registrato in un unico blocco, è ripartito in parti uguali tra i giorni: è una stima. Registra le giornate una per una per avere il dato reale.') : null));
+
+    // 4b. Recupero: le sensazioni registrate, accanto al carico (nessuna interpretazione)
+    const recCard = recoveryProgress(ctx, data, from, to);
+    if (recCard) cards.push(recCard);
 
     // 5. Tendenze e 6. record
     const trends = trendsFor(data.workouts, exercises, from, to);
     const recs = recentRecords(data.workouts, from, to);
     replace(box, h('div', { class: 'grid-wide' }, cards),
       section('Tendenze', {}, trends.length ? list(...trends.slice(0, 6).map((t) => {
-        const pts2 = exerciseHistory(data.workouts.filter((w) => w.date >= from && w.date <= to), t.exercise.id);
-        const vals = pts2.map((p) => p.e1rm || p.topLoad || p.maxDuration || p.totalReps).filter(Boolean);
+        const vals = t.values; // stessa metrica in tutte le sedute
         return cell({ icon: t.kind === 'miglioramento' ? 'tendenza' : t.kind === 'calo' ? 'giu' : 'regola', tint: t.kind === 'miglioramento' ? 't-gym' : t.kind === 'calo' ? 't-danger' : 't-gray', title: t.exercise.name,
           sub: `${capitalize(t.label)} · ${t.sessions} sedute`, href: `#/progressi/esercizio/${t.exercise.id}`,
           right: h('span', { class: 'row', style: 'gap:8px' }, sparkline(vals, t.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)'), h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`)) });
@@ -198,7 +205,7 @@ export async function elencoEsercizi(ctx) {
     replace(box, list(...rows.filter((r) => !cat || r.e.categoria === cat).sort((a, b) => b.hist[b.hist.length - 1].date.localeCompare(a.hist[a.hist.length - 1].date)).map(({ e, hist }) => {
       const last = hist[hist.length - 1];
       const tr = exerciseTrend(hist.slice(-8), e.measure);
-      const vals = hist.slice(-8).map((p) => p.e1rm || p.topLoad || p.maxDuration || p.totalReps).filter(Boolean);
+      const vals = sparkValues(hist.slice(-8), e.measure); // una sola metrica per esercizio
       return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'} · ultima ${formatDate(last.date)}`, href: `#/progressi/esercizio/${e.id}`,
         right: h('span', { class: 'row', style: 'gap:8px' }, vals.length >= 2 ? sparkline(vals, tr?.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)') : null, tr ? h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}%`) : null) });
     })));
@@ -220,7 +227,7 @@ export async function esercizio(ctx, { id, query }) {
   const kg = ex.measure === 'kg_reps' || ex.measure === 'kg_time';
 
   const recBox = h('div', { class: 'grid2' });
-  if (rec.maxLoad) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, 'Carico massimo')), h('div', { class: 'mid' }, `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`), h('div', { class: 'foot' }, `Misurato · ${formatDate(rec.maxLoad.date)}`)));
+  if (rec.maxLoad) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, rec.maxLoad.totale ? 'Carico totale massimo' : 'Carico massimo')), h('div', { class: 'mid' }, `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`), h('div', { class: 'foot' }, `${rec.maxLoad.totale ? 'Scritto da te, corpo compreso' : 'Misurato'} · ${formatDate(rec.maxLoad.date)}`)));
   if (rec.bestE1rm) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('tendenza'), h('span', null, 'Massimale stimato')), h('div', { class: 'mid' }, `≈ ${kgFmt(rec.bestE1rm.value)} kg`), h('div', { class: 'foot' }, `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`)));
   if (measured.length) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-test' }, icon('cronometro'), h('span', null, 'Massimale testato')), h('div', { class: 'mid' }, `${kgFmt(measured[0].value)} kg × ${measured[0].reps}`), h('div', { class: 'foot' }, `Prova di forza · ${formatDate(measured[0].date)}`)));
   if (rec.maxReps) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('medaglia'), h('span', null, 'Più ripetizioni')), h('div', { class: 'mid' }, String(rec.maxReps.reps)), h('div', { class: 'foot' }, formatDate(rec.maxReps.date))));
@@ -245,9 +252,10 @@ export async function esercizio(ctx, { id, query }) {
     // (il peso corporeo inserito in automatico non è un carico scelto: da solo non genera schede di carico)
     const conCarico = hist.some((p) => p.sets.some((s) => s.load > 0 && !s.autoBodyweight));
     if (kg && conCarico) {
-      cards.push(card('Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg'));
+      const totale = hist.some((p) => p.usesBodyweight);
+      cards.push(card(totale ? 'Carico totale più alto per seduta' : 'Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg', totale ? 'Solo i carichi che hai scritto, corpo compreso. Il peso corporeo automatico non è un carico: si segue nelle ripetizioni.' : null));
       cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie con carico fino a 10 ripetizioni: non è un massimale testato.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)'));
-      cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg'));
+      cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg', hist.some((p) => p.autoBodyweightSets) ? 'Carico × ripetizioni; il peso corporeo automatico è incluso.' : null));
     }
     // serie senza carico (per esempio trazioni a corpo libero): si segue il numero di ripetizioni
     if (kg && hist.some((p) => p.bwMaxReps)) cards.unshift(card('Ripetizioni a corpo libero (serie migliore)', 'progressi', P(hist, (p) => p.bwMaxReps), 'rip'));

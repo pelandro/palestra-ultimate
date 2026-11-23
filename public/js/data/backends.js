@@ -12,6 +12,18 @@ export function memoryBackend() {
     async put(store, obj) { stores[store].set(obj.id, clone(obj)); return obj; },
     async putMany(store, objs) { for (const o of objs) stores[store].set(o.id, clone(o)); },
     async delete(store, id) { stores[store].delete(id); },
+    // Scritture su più archivi insieme: o si applicano tutte o nessuna (come una transazione di IndexedDB).
+    // ops: [{store, put: oggetto} | {store, delete: id}]
+    async batch(ops) {
+      for (const op of ops) if (!stores[op.store] || (op.put === undefined && op.delete === undefined) || (op.put !== undefined && !op.put?.id)) throw new Error(`Scrittura non valida (${op.store})`);
+      const staged = new Map();
+      for (const op of ops) if (!staged.has(op.store)) staged.set(op.store, new Map(stores[op.store]));
+      for (const op of ops) {
+        const m = staged.get(op.store);
+        if (op.put !== undefined) m.set(op.put.id, clone(op.put)); else m.delete(op.delete);
+      }
+      for (const [name, m] of staged) stores[name] = m;
+    },
     async dump() { const out = {}; for (const s of STORES) out[s] = await this.getAll(s); return out; },
     async replaceAll(data) {
       for (const s of STORES) {
@@ -23,8 +35,8 @@ export function memoryBackend() {
 }
 
 const DB_NAME = 'palestra-ultimate';
-// Versione 2: «events» e «tests». Versione 3: «proposals». La creazione è generica (onupgradeneeded).
-const DB_VERSION = 3;
+// Versione 2: «events» e «tests». Versione 3: «proposals». Versione 4: «recovery». La creazione è generica (onupgradeneeded).
+const DB_VERSION = 4;
 
 function reqP(r) {
   return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -69,6 +81,24 @@ export async function idbBackend(idb = globalThis.indexedDB) {
       await txP(tx);
     },
     delete: (s, id) => reqP(store(s, 'readwrite').delete(id)),
+    // Una sola transazione su tutti gli archivi toccati: se qualcosa va storto non resta nulla a metà.
+    async batch(ops) {
+      const names = [...new Set(ops.map((o) => o.store))];
+      if (!names.length) return;
+      const tx = db.transaction(names, 'readwrite');
+      const finished = txP(tx);
+      try {
+        for (const op of ops) {
+          const os = tx.objectStore(op.store);
+          if (op.put !== undefined) os.put(op.put); else os.delete(op.delete);
+        }
+      } catch (e) {
+        try { tx.abort(); } catch { /* già conclusa */ }
+        await finished.catch(() => {});
+        throw e;
+      }
+      await finished;
+    },
     async dump() {
       const out = {};
       for (const s of STORES) out[s] = await reqP(store(s).getAll());

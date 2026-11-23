@@ -77,27 +77,68 @@ export function toast(msg, { action, duration = 3200 } = {}) {
   toastTimer = setTimeout(() => t.remove(), action ? Math.max(duration, 5000) : duration);
 }
 
-// ---- Pannello a comparsa dal basso. `build(close)` restituisce il contenuto.
-export function openSheet(build, { onClose, label } = {}) {
+// ---- Pannello a comparsa dal basso. `build(close, cancel)` restituisce il contenuto.
+// `close(risultato)` chiude subito; `cancel()` è il «Annulla» dell'utente: con `guard: true`, se nel pannello è stato
+// modificato qualcosa (campo scritto o scelta toccata), chiede conferma prima di scartare le modifiche. Vale anche per
+// il tocco sullo sfondo e per il tasto Esc, così un clic accidentale non fa perdere ciò che si è scritto.
+// Accessibilità: il resto dell'app è inerte finché il pannello è aperto, Tab resta dentro il pannello, Esc lo chiude
+// (solo quello in primo piano) e alla chiusura il fuoco torna dov'era.
+const sheetStack = [];
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const visibleFocusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null || n === document.activeElement);
+
+export function openSheet(build, { onClose, label, guard = false } = {}) {
   const L = layer();
   const scrim = h('div', { class: 'scrim' });
   const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab' }));
   const previous = document.activeElement;
+  const entry = { sheet };
   let closed = false;
+  let dirty = false;
   const close = (result) => {
     if (closed) return;
     closed = true;
     scrim.remove();
     sheet.remove();
     document.removeEventListener('keydown', onKey);
+    const i = sheetStack.indexOf(entry);
+    if (i >= 0) sheetStack.splice(i, 1);
+    if (!sheetStack.length) document.getElementById('app')?.removeAttribute('inert');
     previous?.focus?.({ preventScroll: true });
     onClose?.(result);
   };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const cancel = async () => {
+    if (closed) return;
+    if (guard && dirty) {
+      const ok = await askConfirm({ title: 'Scartare le modifiche?', text: 'Quello che hai scritto in questa finestra andrà perso.', ok: 'Scarta', cancel: 'Continua a modificare', danger: true });
+      if (!ok) return;
+    }
+    close();
+  };
+  const onKey = (e) => {
+    if (sheetStack[sheetStack.length - 1] !== entry) return;
+    if (e.key === 'Escape') { e.preventDefault(); cancel(); return; }
+    if (e.key === 'Tab') {
+      const f = visibleFocusables(sheet);
+      if (!f.length) { e.preventDefault(); return; }
+      const first = f[0];
+      const last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !sheet.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !sheet.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    }
+  };
+  if (guard) {
+    const mark = () => { dirty = true; };
+    sheet.addEventListener('input', mark);
+    sheet.addEventListener('change', mark);
+    sheet.addEventListener('click', (e) => { if (e.target.closest?.('[aria-pressed]')) mark(); });
+  }
   document.addEventListener('keydown', onKey);
-  scrim.addEventListener('click', () => close());
-  append(sheet, [build(close)]);
+  scrim.addEventListener('click', () => cancel());
+  append(sheet, [build(close, cancel)]);
   L.append(scrim, sheet);
+  sheetStack.push(entry);
+  document.getElementById('app')?.setAttribute('inert', '');
   const first = sheet.querySelector('[autofocus]') || sheet.querySelector('button, a, input, select, textarea');
   first?.focus?.({ preventScroll: true });
   return close;
