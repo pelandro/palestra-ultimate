@@ -1,7 +1,7 @@
 # Programmazione adattiva: come decide l'app
 
 Questo documento spiega **come** l'app propone serie, ripetizioni, carichi e variazioni, e da dove viene ogni numero.
-Il codice sta in `public/js/core/`: `carichi.js`, `volume.js`, `progressione.js`, `fase.js`, `prestazione.js`, con tutte le
+Il codice sta in `public/js/core/`: `carichi.js`, `volume.js`, `progressione.js`, `fase.js`, `prestazione.js`, `superset.js`, con tutte le
 soglie in `parametri.js`. Nessuna di queste funzioni scrive nei dati: restituiscono proposte da mostrare; solo l'utente le applica.
 
 L'idea di fondo: l'app **non genera schede a caso**. Calcola ciò che si può calcolare dai dati reali (sedute svolte, test,
@@ -99,10 +99,30 @@ Ogni esercizio, per l'Ultimate o generale, ha la stessa informazione: **proposta
 RPE dove ha senso, recupero) con la sua **fonte** — «documento» se cade dentro una fascia del documento di partenza (punto MB
 citato) oppure «orientativo» — e il suo **ruolo**. La proposta è un riferimento modificabile, non la prescrizione personale.
 
+## Superset
+
+Un **superset** è una coppia di esercizi fatti uno dopo l'altro: una serie del primo, una serie del secondo, e **un solo recupero** a fine giro. Serve a risparmiare tempo, non a fare di più. L'app non li propone mai da sola e non sono la regola: un esercizio alla volta resta il modo normale.
+
+**Nessuna delle ricerche fornite parla di superset** (né i documenti di partenza, né i punti MB1–MB31). Le regole qui sotto sono quindi **scelte prudenti dell'app**, non risultati di studi, e sono dichiarate come tali. Il principio: il superset può togliere tempo ai lavori leggeri e complementari, mai qualità alla forza, ai salti e alla potenza (MB17 dice solo che i complessi e il contrasto sono un'opzione, non un obbligo).
+
+Si possono abbinare solo due esercizi che stanno uno dopo l'altro nella scheda e soddisfano **tutte** queste condizioni (le calcola `compatibili()` in `core/superset.js` dai dati del catalogo e dal recupero scelto):
+
+- **Mai** salti e pliometria, potenza (lanci, kettlebell swing, power clean e simili) o condizionamento: richiedono recupero completo e qualità massima.
+- **Mai** due lavori «impegnativi» (principali, o con recupero di almeno 120 secondi, parametro `superset.recuperoEsigenteSec`). Unica eccezione: spinta e tirata complementari su gruppi diversi (per esempio panca con manubri e rematore con petto appoggiato), perché usano muscoli opposti.
+- **Mai** due esercizi dello stesso gruppo muscolare o dello stesso movimento: il secondo partirebbe già stanco.
+- **Mai** due esercizi che impegnano molto la presa (trazioni, stacchi, rematori, trasporti): le mani si stancano e il secondo si rovina.
+- **Mai** un core pesante per il tronco (ruota addominale, trasporti, sollevamenti alla sbarra) dopo uno squat o uno stacco pesante.
+- **Solo coppie**: tre esercizi di fila non si abbinano.
+- **Sì**, per esempio: un lavoro principale con un esercizio di mobilità o di prevenzione leggera di un altro gruppo (trazioni + mobilità dell'anca), spinta + tirata complementari, un lavoro di spalla leggero con uno di gambe.
+
+**Come funziona in seduta.** Le serie si alternano (una di A, una di B). Il recupero parte solo a fine giro e dura quanto il più lungo dei due esercizi. I riscaldamenti si fanno prima, i due esercizi uno dopo l'altro. Nei lavori unilaterali «per lato» una serie sono le due righe Dx e Sx. Le serie in più dell'esercizio più lungo si fanno da sole. Se uno dei due è saltato o sostituito con un esercizio non compatibile, l'altro si fa da solo e il superset si scioglie, con un avviso.
+
+**Dove è controllato.** Nell'editor della scheda l'interruttore compare solo per le coppie compatibili (altrimenti si legge il perché no) e dopo ogni spostamento, aggiunta, rimozione o cambio di recupero la coppia si ricontrolla. L'importazione e la proposta di Claude tengono le coppie valide e tolgono le altre, **senza bloccare la scheda**, con un avviso. Il campo è `abbinato: true` sulla seconda prescrizione (facoltativo: nessun cambio di formato dei dati).
+
 ## Parametri
 
 Ogni numero è in `parametri.js` con la provenienza: *documento di partenza* (con il punto MB), *scelta applicata* (scelta prudente
-dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`) non contengano confronti con soglie numeriche o finestre fisse.
+dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`, `superset`) non contengano confronti con soglie numeriche o finestre fisse.
 
 | Parametro | Valore | Provenienza | Significato |
 |---|---|---|---|
@@ -128,6 +148,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
+| `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. Nessuna ricerca fornita riguarda i superset. |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |

@@ -7,6 +7,7 @@ import { pickExercise, showExercise, conControlloSeduta, CAT_ICON } from './comu
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { ruoloDi } from '../core/catalog.js';
+import { compatibili, normalizza } from '../core/superset.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 
 export const schedeTabs = (active) => segLinks([['#/schede', 'Schede', active === 'schede'], ['#/esercizi', 'Esercizi', active === 'esercizi']]);
@@ -111,8 +112,19 @@ export async function editor(ctx, params) {
   const goal = h('input', { type: 'text', value: draft.goal, placeholder: 'Obiettivo (facoltativo)', 'aria-label': 'Obiettivo', onInput: (e) => { draft.goal = e.target.value; touch(); } });
   const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); draw(); };
 
+  // Un superset vale solo tra due esercizi compatibili e vicini: dopo ogni spostamento, aggiunta, rimozione o cambio di recupero si ricontrolla.
+  function ricontrollaSuperset() {
+    const sciolti = [];
+    for (const s of draft.sessions) {
+      const n = normalizza(s.exercises, exMap);
+      if (n.rimossi.length) { s.exercises = n.exercises; sciolti.push(...n.rimossi.map((r) => `${exMap.get(r.exerciseId)?.name || r.exerciseId}: ${r.motivo}`)); }
+    }
+    if (sciolti.length) { touch(); toast(`Superset sciolto. ${sciolti[0]}`, { duration: 5200 }); }
+  }
+
   function draw() {
     draft.sessions.forEach((s, i) => { s.order = i; s.weekdays = s.weekdays || []; });
+    ricontrollaSuperset();
     replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card', style: 'margin-top:12px' },
       h('div', { class: 'row' },
         h('input', { type: 'text', class: 'grow', value: s.name, style: 'font-weight:700;background:var(--surface-2)', 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } }),
@@ -147,6 +159,21 @@ export async function editor(ctx, params) {
     h('button', { class: 'btn gray block', style: 'margin-top:12px', onClick: () => { draft.sessions.push(emptySession(draft.sessions.length, `Seduta ${String.fromCharCode(65 + draft.sessions.length)}`)); touch(); draw(); } }, icon('piu'), 'Aggiungi seduta'));
   }
 
+  // «Superset con l'esercizio sopra»: l'interruttore c'è solo se la coppia è sensata; altrimenti si dice perché no.
+  function supersetCampo(pe) {
+    const sess = draft.sessions.find((x) => x.exercises.includes(pe));
+    const i = sess ? sess.exercises.indexOf(pe) : -1;
+    if (i < 0) return null;
+    const prev = sess.exercises[i - 1];
+    const exPrev = prev && exMap.get(prev.exerciseId);
+    if (!prev) return h('p', { class: 'foot', style: 'margin:6px 0' }, 'Superset: si può abbinare a un esercizio che lo precede nella seduta.');
+    const c = prev.abbinato ? { ok: false, motivo: 'Un superset è di due esercizi: quello sopra è già in coppia con il suo precedente.' } : compatibili(exPrev, prev, exMap.get(pe.exerciseId), pe);
+    if (!c.ok && !pe.abbinato) return h('p', { class: 'foot', style: 'margin:6px 0' }, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}: non consigliato. ${c.motivo}`);
+    return h('div', { style: 'margin:8px 0' },
+      h('div', { class: 'row between' }, h('span', null, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}`), switchEl(!!pe.abbinato, (v) => { if (v) pe.abbinato = true; else delete pe.abbinato; touch(); }, 'Superset con l\'esercizio sopra')),
+      h('p', { class: 'foot', style: 'margin:4px 0 0' }, c.ok ? 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' : `Non più valido: ${c.motivo} Verrà sciolto.`));
+  }
+
   function editPrescription(pe, ex, redraw) {
     const time = ex?.measure === 'time' || ex?.measure === 'kg_time';
     openSheet((close) => {
@@ -162,6 +189,7 @@ export async function editor(ctx, params) {
         ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:6px 0 2px' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
           h('p', { class: 'foot', style: 'margin:4px 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
+        supersetCampo(pe),
         h('label', { class: 'field' }, h('span', null, 'Ruolo nella scheda'), h('select', { 'aria-label': 'Ruolo nella scheda', onChange: (e) => { if (e.target.value) pe.ruolo = e.target.value; else delete pe.ruolo; touch(); } },
           h('option', { value: '' }, `Come nel catalogo (${RUOLI[ruoloDi(ex)]})`), Object.entries(RUOLI).map(([k, v]) => h('option', { value: k, selected: pe.ruolo === k }, v)))),
         h('p', { class: 'foot', style: 'margin:0 0 6px' }, `${RUOLI_CONTINUI.includes(pe.ruolo || ruoloDi(ex)) ? 'Principale, di potenza e di prevenzione restano stabili tra le versioni: si cambiano solo con un motivo.' : 'Complementare o di mobilità: può variare più liberamente.'}`),
@@ -221,7 +249,9 @@ const ESEMPIO = {
 
 export async function importa(ctx) {
   const { repo, go } = ctx;
-  const known = new Set((await repo.listExercises({ withArchived: true })).map((e) => e.id));
+  const tutti = await repo.listExercises({ withArchived: true });
+  const known = new Set(tutti.map((e) => e.id));
+  const exMap = new Map(tutti.map((e) => [e.id, e]));
   let result = null;
   const ta = h('textarea', { style: 'min-height:200px;font-family:ui-monospace,Menlo,monospace;font-size:15px', placeholder: 'Incolla qui il testo JSON della scheda', 'aria-label': 'Testo della scheda', spellcheck: 'false' });
   const out = h('div', { style: 'margin-top:12px' });
@@ -231,7 +261,7 @@ export async function importa(ctx) {
     if (!raw) { replace(out, h('div', { class: 'notice warn' }, icon('info'), h('div', null, 'Incolla prima il testo della scheda.'))); return; }
     let obj;
     try { obj = JSON.parse(raw); } catch { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, 'Il testo non è un JSON valido. Controlla di averlo copiato per intero.'))); return; }
-    const r = validateProgramDraft(obj, known);
+    const r = validateProgramDraft(obj, known, exMap);
     if (!r.ok) { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, h('b', null, 'Non posso importarla:'), h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.errors.map((e) => h('li', null, e)))))); return; }
     // giorni della settimana facoltativi nel testo
     r.program.sessions.forEach((s, i) => { const wd = obj.sessions[i]?.weekdays; s.weekdays = Array.isArray(wd) ? wd.filter((x) => Number.isInteger(x) && x >= 1 && x <= 7) : []; });
@@ -239,6 +269,7 @@ export async function importa(ctx) {
     const nEx = r.program.sessions.reduce((t, s) => t + s.exercises.length, 0);
     replace(out, h('div', { class: 'card' }, h('h3', null, r.program.name), h('p', { class: 'muted', style: 'margin-top:4px' }, `${r.program.sessions.length} sedute · ${nEx} esercizi`),
       h('p', { class: 'foot', style: 'margin-top:6px' }, 'Verrà aggiunta come nuova scheda, senza modificare quelle esistenti.')),
+      r.avvisi.length ? h('div', { class: 'notice warn', style: 'margin-top:10px' }, icon('attenzione'), h('div', null, h('b', null, 'Alcuni superset non sono stati applicati:'), h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.avvisi.map((x) => h('li', null, x))))) : null,
       h('button', { class: 'btn primary block', style: 'margin-top:12px', onClick: async () => {
         const { program } = await repo.createProgram({ ...result, origin: 'importata' });
         toast('Scheda importata'); go(`#/schede/${program.id}`);

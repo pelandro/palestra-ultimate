@@ -29,6 +29,7 @@
   "js/core/proposteAI.js",
   "js/core/recupero.js",
   "js/core/suggerimenti.js",
+  "js/core/superset.js",
   "js/core/tendenze.js",
   "js/core/testAtletici.js",
   "js/core/versione.js",

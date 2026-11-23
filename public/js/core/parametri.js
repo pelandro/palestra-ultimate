@@ -26,6 +26,9 @@ export const PARAMETRI = {
   'saltato.finestra': { v: 3, fonte: 'scelta', nota: 'Finestra delle ultime 3 sedute in cui era previsto l\'esercizio, per contare quante volte è stato saltato.' },
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
 
+  // ---- Superset (nessuna ricerca li riguarda: sono tutte scelte applicate, prudenti)
+  'superset.recuperoEsigenteSec': { v: 120, fonte: 'scelta', nota: 'Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. Nessuna ricerca fornita riguarda i superset.' },
+
   // ---- Volume
   'volume.contattiPlioSeduta': { v: 80, fonte: 'scelta', nota: 'Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21).' },
   'volume.serieMinPrincipale': { v: 2, fonte: 'documento', rif: 'MB20', nota: 'Per i lavori principali 2–3 serie per esercizio e per seduta bastano per la forza; sotto le 2 serie lo stimolo può essere scarso.' },

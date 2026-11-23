@@ -1,5 +1,16 @@
 # Cronologia delle modifiche
 
+## 0.7.0
+
+**Superset**, ma solo tra esercizi che ha senso abbinare. Dati e backup precedenti restano compatibili (archivio versione 4, backup formato 4: il campo `abbinato` è facoltativo).
+
+- **Che cos'è**: due esercizi uno dopo l'altro (una serie del primo, una del secondo) con **un solo recupero** a fine giro. Non è la regola: un esercizio alla volta resta il modo normale e l'app non propone mai superset da sola.
+- **Quali sì e quali no**: nessuna ricerca fornita parla di superset, quindi le regole sono **scelte prudenti dell'app**, dichiarate come tali ([`docs/PROGRAMMAZIONE.md`](PROGRAMMAZIONE.md)). Mai salti, potenza o condizionamento; mai due lavori impegnativi (salvo spinta e tirata complementari); mai lo stesso gruppo o movimento; mai due lavori che impegnano molto la presa; mai core pesante dopo squat o stacco; solo coppie. Sì, per esempio, trazioni con mobilità dell'anca o panca con manubri con rematore.
+- **Editor della scheda**: nella finestra di un esercizio compare «Superset con…» solo se la coppia è compatibile (altrimenti si legge il perché no). Dopo ogni spostamento, aggiunta, rimozione o cambio di recupero la coppia si ricontrolla e, se non regge più, si scioglie con un avviso.
+- **In seduta**: le serie si alternano tra i due esercizi, il recupero parte solo a fine giro (il più lungo dei due), un'etichetta «Superset» e la scritta «Poi: …, senza recupero». Se uno dei due è saltato o sostituito con uno non compatibile, l'altro si fa da solo.
+- **Chiedi a Claude e importazione**: la richiesta spiega che i superset sono l'eccezione e a quali condizioni; la risposta può indicare `pairedWithPrevious`. Le coppie valide si tengono, le altre si tolgono **senza bloccare la proposta**, con un avviso. La proposta mostra i superset prima dell'approvazione.
+- **Variazioni motivate**: se la sostituzione di un esercizio rende impossibile una coppia, il superset si scioglie e lo si dice.
+
 ## 0.6.1
 
 Le ricerche integrative (Consensus e Perplexity, due giri di richieste) entrano nella base di conoscenze e correggono alcune soglie. Dati e backup restano compatibili.

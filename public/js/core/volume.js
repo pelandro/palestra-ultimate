@@ -12,6 +12,7 @@ import { occurrences } from './pianificazione.js';
 import { addDays, weekStart } from './dates.js';
 import { ruoloDi } from './catalog.js';
 import { p } from './parametri.js';
+import { normalizza } from './superset.js';
 
 // Gruppi indirettamente coinvolti dai movimenti di spinta e tirata (semplificazione dichiarata: un elenco, non pesi).
 export const SECONDARI = {
@@ -177,6 +178,11 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
       const serie = serieDiPrescrizione(pe, ex.laterality);
       if (serie < p('volume.serieMinPrincipale')) out.push({ id: `poche:${s.id}:${pe.exerciseId}`, livello: 'info', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} ${serie === 1 ? 'serie' : 'serie'}.`, perche: 'Nelle ricerche su uomini allenati 2–3 serie per esercizio bastano per la forza (MB20): con meno di 2 serie lo stimolo può essere scarso, ma dipende dall\'obiettivo e dal periodo.' });
       if (serie > p('volume.serieMaxPrincipale')) out.push({ id: `molte:${s.id}:${pe.exerciseId}`, livello: 'attenzione', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} serie.`, perche: 'Oltre le 5 serie dei lavori principali (MB6) la fatica cresce più dello stimolo: 4–6 serie non risultano superiori a 2–3 (MB20). Valuta.' });
+    }
+    // 4b) superset che non reggono (scheda scritta a mano o importata): si fanno comunque un esercizio alla volta
+    for (const r of normalizza(s.exercises || [], exMap).rimossi) {
+      if (!exMap.get(r.exerciseId)) continue;
+      out.push({ id: `superset:${s.id}:${r.exerciseId}`, livello: 'attenzione', testo: `«${s.name}»: il superset di ${nome(r.exerciseId)} non è valido.`, perche: `${r.motivo} Si farà un esercizio alla volta.` });
     }
   }
   // 5) capacità senza nessun lavoro diretto nella scheda (solo informativo)

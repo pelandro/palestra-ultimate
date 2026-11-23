@@ -1,6 +1,7 @@
 // Schede: prescrizioni, descrizione testuale, validazione dell'importazione, seduta successiva.
 import { uid } from './ids.js';
 import { RUOLI } from './catalogoNucleo.js';
+import { normalizza } from './superset.js';
 
 const RUOLI_AMMESSI = Object.keys(RUOLI);
 
@@ -42,6 +43,7 @@ export function describePlan(p, measure = 'kg_reps') {
   const parts = [`${p.sets} × ${amount || '?'}${p.perLato ? ' per lato' : ''}`];
   if (p.rpe) parts.push(`RPE ${p.rpe}`);
   if (p.restSec) parts.push(`rec. ${p.restSec >= 60 ? `${Math.floor(p.restSec / 60)}′${p.restSec % 60 ? String(p.restSec % 60).padStart(2, '0') : ''}` : `${p.restSec}″`}`);
+  if (p.abbinato) parts.push('superset con l\'esercizio prima');
   return parts.join(' · ');
 }
 
@@ -51,7 +53,9 @@ const optStr = (v) => v == null || typeof v === 'string';
 
 // Valida una scheda proposta (importata a mano oggi, generata dall'AI in futuro).
 // Non importa nulla: restituisce errori oppure una scheda normalizzata con ID nuovi.
-export function validateProgramDraft(obj, knownExerciseIds) {
+// `exMap` (id → esercizio) serve a controllare i superset: senza, il legame `abbinato` non si importa. I legami che non
+// reggono (coppia non compatibile, primo esercizio, tre di fila) si tolgono e si elencano in `avvisi`: la scheda resta valida.
+export function validateProgramDraft(obj, knownExerciseIds, exMap = null) {
   const errors = [];
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, errors: ['Il testo non contiene una scheda.'] };
   const name = typeof obj.name === 'string' ? obj.name.trim() : '';
@@ -59,6 +63,7 @@ export function validateProgramDraft(obj, knownExerciseIds) {
   if (!optStr(obj.goal)) errors.push('L\'obiettivo deve essere un testo.');
   if (!Array.isArray(obj.sessions) || !obj.sessions.length) errors.push('Servono una o più sedute.');
   const sessions = [];
+  const avvisi = [];
   (Array.isArray(obj.sessions) ? obj.sessions : []).forEach((s, i) => {
     const where = `Seduta ${i + 1}`;
     if (!s || typeof s.name !== 'string' || !s.name.trim()) { errors.push(`${where}: manca il nome.`); return; }
@@ -82,15 +87,21 @@ export function validateProgramDraft(obj, knownExerciseIds) {
         id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets,
         repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
         rpe: e.rpe ?? null, restSec: e.restSec ?? null,
-        ...(typeof e.perLato === 'boolean' ? { perLato: e.perLato } : {}), ...(RUOLI_AMMESSI.includes(e.ruolo) ? { ruolo: e.ruolo } : {}),
+        ...(e.abbinato === true ? { abbinato: true } : {}), ...(typeof e.perLato === 'boolean' ? { perLato: e.perLato } : {}), ...(RUOLI_AMMESSI.includes(e.ruolo) ? { ruolo: e.ruolo } : {}),
         intent: e.intent || '', loadCriterion: e.loadCriterion || '', note: e.note || '', progression: e.progression || '', rationale: e.rationale || '',
         alternatives: Array.isArray(e.alternatives) ? e.alternatives.filter((a) => knownExerciseIds.has(a)) : [],
       });
     });
-    sessions.push({ id: uid('ses'), name: s.name.trim(), order: i, exercises });
+    let esercizi = exercises;
+    if (exMap) {
+      const n = normalizza(exercises, exMap);
+      esercizi = n.exercises;
+      for (const r of n.rimossi) avvisi.push(`${where}, esercizio ${r.indice + 1}: superset non applicato. ${r.motivo}`);
+    } else esercizi = exercises.map(({ abbinato, ...r }) => r);
+    sessions.push({ id: uid('ses'), name: s.name.trim(), order: i, exercises: esercizi });
   });
   if (errors.length) return { ok: false, errors: errors.slice(0, 8) };
-  return { ok: true, errors: [], program: { name, goal: (obj.goal || '').trim(), sessions } };
+  return { ok: true, errors: [], avvisi, program: { name, goal: (obj.goal || '').trim(), sessions } };
 }
 
 // Seduta successiva nella rotazione: segue l'ultima svolta (completata o parziale) di questa scheda.

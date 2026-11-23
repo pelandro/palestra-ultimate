@@ -9,6 +9,7 @@ import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
 import { indicazioneRuolo, indicazioneFase, FASI } from '../core/fase.js';
 import { ruoloDi } from '../core/catalog.js';
+import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, pickExercise, showExercise, undoToast } from './comuni.js';
 
@@ -93,11 +94,11 @@ export async function view(ctx, { id }) {
   }
   savedEl.addEventListener('click', () => { if (state.cls === 'err') persist(); });
 
+  // La prossima serie da fare, nell'ordine di esecuzione: esercizio per esercizio, oppure a giri tra i due esercizi di un superset.
   function firstUndone() {
-    for (const e of w.entries) {
-      if (e.skipped) continue;
-      const s = visibleSets(e).find((x) => !x.done);
-      if (s) return s.id;
+    for (const it of sequenzaSerie(w.entries)) {
+      const s = w.entries.find((x) => x.id === it.entryId)?.sets.find((x) => x.id === it.setId);
+      if (s && !s.done) return s.id;
     }
     return null;
   }
@@ -187,8 +188,9 @@ export async function view(ctx, { id }) {
     card.append(h('div', { class: 'entry-head' },
       h('div', { class: 'grow' },
         h('h2', null, h('button', { class: 'namebtn', 'aria-label': `Informazioni su ${e.exerciseName}`, onClick: () => ex && showExercise(ex) }, e.exerciseName)),
+        compagno(w.entries, e.id) ? h('div', { class: 'foot' }, h('span', { class: 'tag' }, 'Superset'), ` ${compagno(w.entries, e.id).primo ? 'poi' : 'dopo'} ${compagno(w.entries, e.id).altro.exerciseName}, un solo recupero`) : null,
         e.replacedFrom ? h('div', { class: 'foot' }, `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}`) : null,
-        e.plan ? h('div', { class: 'plan num' }, describePlan(e.plan, e.measure), e.plan.intent ? h('span', { style: 'font-family:var(--font)' }, ` · ${e.plan.intent}`) : '') : null),
+        e.plan ? h('div', { class: 'plan num' }, describePlan({ ...e.plan, abbinato: false }, e.measure), e.plan.intent ? h('span', { style: 'font-family:var(--font)' }, ` · ${e.plan.intent}`) : '') : null),
       h('button', { class: 'iconbtn sm', 'aria-label': `Azioni per ${e.exerciseName}`, onClick: () => entryMenu(e) }, icon('menu'))));
     if (e.skipped) {
       card.append(h('p', { class: 'muted', style: 'margin-top:10px' }, e.skipReason === 'sostituito' ? 'Sostituito.' : 'Esercizio saltato.'),
@@ -355,6 +357,13 @@ export async function view(ctx, { id }) {
     el.append(h('div', { class: 'row', style: 'margin-bottom:12px;gap:10px' },
       h('button', { class: 'chip', 'aria-pressed': String(!!s.warmup), onClick: () => upd({ warmup: !s.warmup }) }, 'Riscaldamento'),
       s.warmup ? h('span', { class: 'foot' }, 'Non conta come serie di lavoro né nei massimali.') : null));
+    // superset: dopo questa serie si passa subito all'altro esercizio, senza recupero
+    if (!s.done && !s.warmup && compagno(w.entries, e.id)) {
+      const seq = sequenzaSerie(w.entries);
+      const k = seq.findIndex((x) => x.setId === s.id);
+      const dopo = k >= 0 && !seq[k].fineGiro ? w.entries.find((x) => x.id === seq[k + 1]?.entryId) : null;
+      el.append(h('p', { class: 'foot', style: 'margin:0 4px 10px' }, dopo ? `Poi: ${dopo.exerciseName}, senza recupero.` : 'Fine del giro: poi il recupero.'));
+    }
     const actions = h('div', { class: 'row' });
     if (prevSet && !s.done) {
       actions.append(h('button', { class: 'btn gray', 'aria-label': 'Copia precedente', title: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', onClick: () => {
@@ -385,7 +394,9 @@ export async function view(ctx, { id }) {
     const nxtEntry = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (nxtEntry && nxtEntry.id !== e.id) redrawEntry(nxtEntry.id);
     drawBar();
-    if (settings.restAuto && active && !s.warmup) startRest(e.plan?.restSec || settings.restDefaultSec || 90);
+    // il recupero parte solo a fine giro: in un superset, dopo la serie del secondo esercizio (e dura quanto il più lungo dei due)
+    const fineGiro = sequenzaSerie(w.entries).find((x) => x.setId === s.id)?.fineGiro !== false;
+    if (settings.restAuto && active && !s.warmup && fineGiro) startRest(recuperoDelGiro(w.entries, e.id, s.id, settings.restDefaultSec || 90));
     if (active) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     else { stopRest(); toast('Tutte le serie fatte: puoi terminare la seduta'); }
   }
@@ -442,12 +453,18 @@ export async function view(ctx, { id }) {
     const fresh0 = await entryFor(repo, pick, fresh.plan, nowIso(), remaining);
     const i = entryIndex(e.id);
     const next = [...w.entries];
-    next.splice(i, 1, keep, { ...fresh, sets: fresh0.sets });
-    w = { ...w, entries: next };
+    // se l'originale resta in seduta (serie già svolte) il superset resta con lui; il nuovo esercizio va da solo
+    const nuova = { ...fresh, sets: fresh0.sets };
+    if (!keep.skipped && nuova.plan?.abbinato) nuova.plan = (({ abbinato, ...r }) => r)(nuova.plan);
+    next.splice(i, 1, keep, nuova);
+    // il nuovo esercizio (o quello che lo segue) potrebbe non essere più compatibile: in quel caso si fa un esercizio alla volta
+    const norm = normalizzaRighe(next, exMap);
+    w = { ...w, entries: norm.entries };
+    const notaSuperset = norm.rimossi.length ? ' Il superset non è più possibile: un esercizio alla volta.' : '';
     persist();
     active = firstUndone();
     redrawAll(); drawBar();
-    toast(done ? `Sostituito con ${pick.name}: ${remaining === 1 ? 'resta 1 serie' : `restano ${remaining} serie`}` : `Sostituito con ${pick.name}`);
+    toast((done ? `Sostituito con ${pick.name}: ${remaining === 1 ? 'resta 1 serie' : `restano ${remaining} serie`}.` : `Sostituito con ${pick.name}.`) + notaSuperset, { duration: notaSuperset ? 5200 : undefined });
   }
 
   async function addExercise() {
