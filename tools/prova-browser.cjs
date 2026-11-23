@@ -523,7 +523,10 @@ async function controlloModuli(page, nome) {
   assert.equal(dati.data.workouts.filter((w) => w.status !== 'annullata').length >= 1, true);
   assert.equal(dati.data.events.length, 2);
   assert.equal(dati.data.tests.length, 2);
-  await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
+  // l'app, vedendo cancellare il proprio archivio, si ricarica da sola (db.onversionchange): può farlo proprio mentre
+  // questa chiamata risponde, e il contesto della pagina sparisce. È il comportamento previsto, non un errore.
+  await page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('palestra-ultimate'); r.onsuccess = r.onerror = r.onblocked = () => res(); }))
+    .catch((e) => { if (!/Execution context was destroyed|Target (page|closed)/.test(e.message)) throw e; });
   await page.waitForTimeout(1000);
   await vai('oggi'); await page.reload(); await page.waitForSelector('text=Benvenuto');
   await vai('profilo/backup');
