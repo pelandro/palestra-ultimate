@@ -140,7 +140,7 @@ svg { flex: none; }
 .nav {
   position: sticky; top: 0; z-index: 20;
   margin: 0 calc(-1 * var(--gut)); padding: calc(var(--sat) + 6px) var(--gut) 6px;
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: calc(var(--sat) + 52px);
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; align-items: center; min-height: calc(var(--sat) + 52px);
   background: transparent; border-bottom: 0.5px solid transparent; transition: background 0.2s, border-color 0.2s;
 }
 .nav.solid, .nav.compact { background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-color: var(--sep); }
@@ -149,7 +149,7 @@ svg { flex: none; }
 .nav .right { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 /* il titolo compatto sta al centro senza occupare spazio: così il pulsante «indietro» non si tronca */
 .nav .ctitle { grid-column: 2; min-width: 0; height: 44px; line-height: 44px; font-weight: 600; font-size: 17px; opacity: 0; pointer-events: none; transition: opacity 0.18s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; padding: 0 8px; }
-/* il titolo compatto sta nella colonna centrale, che prende lo spazio che resta tra «indietro» e i pulsanti a destra: non si sovrappone mai, nemmeno con un titolo lunghissimo */
+/* il titolo compatto sta nella colonna centrale, che prende lo spazio che resta tra «indietro» e i pulsanti a destra (le colonne laterali sono max-content: con auto l'etichetta «indietro», che ha overflow nascosto, verrebbe tagliata): non si sovrappone mai, nemmeno con un titolo lunghissimo */
 .nav.compact .ctitle, .nav.solid .ctitle { opacity: 1; }
 .back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 0; margin-left: -6px;
