@@ -15,7 +15,10 @@ import * as seduta from './ui/seduta.js';
 import * as progressione from './ui/progressione.js';
 import * as prestazione from './ui/prestazione.js';
 import { applyTheme } from './ui/tema.js';
-import { proteggiVista } from './ui/vista.js';
+import { proteggiVista, seguiTastiera } from './ui/vista.js';
+import { entraPagina, segnaEntrata } from './ui/movimento.js';
+import { indietroConGesto } from './ui/gesti.js';
+import { restMini } from './ui/restmini.js';
 
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
@@ -80,11 +83,32 @@ export function go(hash) {
   else location.hash = hash;
 }
 
+// Toccare la sezione in cui si è già, sulla sua schermata principale, riporta in cima (come su iPhone).
+function tocca(e, t) {
+  if (location.hash.replace(/\?.*$/, '') !== t.href) return;
+  e.preventDefault();
+  document.getElementById('view')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
 function renderTabs(active, visible) {
   const bar = document.getElementById('tabbar');
   bar.classList.toggle('hidden', !visible);
   document.body.classList.toggle('no-tabs', !visible);
-  clear(bar).append(h('div', { class: 'in' }, TABS.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === active ? 'page' : null }, icon(t.icon), h('span', null, t.label)))));
+  clear(bar).append(h('div', { class: 'in' }, TABS.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === active ? 'page' : null, onClick: (e) => tocca(e, t) }, icon(t.icon), h('span', null, t.label)))));
+}
+
+// Storia di navigazione in memoria, per sapere se si va avanti, indietro o si cambia sezione, e per ritrovare il punto
+// in cui si era in una schermata quando ci si torna con «indietro».
+const storia = [];
+const scorrimento = new Map();
+let sezione = null;
+function verso(key, tab) {
+  if (storia.length && storia[storia.length - 1] === key) return null;
+  if (storia.length > 1 && storia[storia.length - 2] === key) { storia.pop(); return 'indietro'; }
+  if (sezione && tab !== sezione) { storia.length = 0; storia.push(key); return 'scheda'; }
+  storia.push(key);
+  if (storia.length > 40) storia.shift();
+  return storia.length > 1 ? 'avanti' : 'scheda';
 }
 
 let renderId = 0;
@@ -107,18 +131,32 @@ export async function render() {
   renderTabs(tab, tabs);
   const key = parts.join('/');
   const first = view.dataset.route !== key;
+  if (first && view.dataset.route) scorrimento.set(view.dataset.route, view.scrollTop);
+  const dir = first ? verso(key, tab) : null;
+  sezione = tab;
   view.dataset.route = key;
-  const keep = first ? 0 : view.scrollTop;
-  if (first) clear(view).append(skeleton(2));
+  // tornando indietro si ritrova il punto in cui si era; andando avanti si parte dall'alto
+  const keep = first ? (dir === 'indietro' ? scorrimento.get(key) || 0 : 0) : view.scrollTop;
+  // lo scheletro compare solo se il caricamento è lento: altrimenti sarebbe un lampo inutile
+  let attesa = null;
+  if (first) segnaEntrata(); // grafici e anelli si animano solo arrivando su una schermata
+  if (first) attesa = setTimeout(() => { if (myId === renderId) clear(view).append(skeleton(2)); }, 120);
   try {
     const out = await fn({ repo: app.repo, app, go, toast, render }, found.params);
+    clearTimeout(attesa);
     if (myId !== renderId) { out?.destroy?.(); return; }
     clear(view);
-    view.append(out?.node || out);
+    const nodo = out?.node || out;
+    view.append(nodo);
     app.destroy = out?.destroy || null;
     view.scrollTop = keep;
-    if (first) view.focus({ preventScroll: true });
+    if (first) {
+      if (nodo?.classList?.contains('page')) entraPagina(nodo, dir);
+      view.focus({ preventScroll: true });
+    }
+    restMini.aggiorna(key);
   } catch (e) {
+    clearTimeout(attesa);
     console.error(e);
     clear(view).append(h('div', { class: 'page' }, h('div', { style: 'height:calc(var(--sat) + 60px)' }), h('div', { class: 'card empty' },
       h('h2', null, 'Qualcosa non ha funzionato'),
@@ -155,6 +193,7 @@ async function registraSW() {
 
 async function boot() {
   proteggiVista();
+  seguiTastiera();
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';
@@ -164,6 +203,8 @@ async function boot() {
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }
   window.addEventListener('hashchange', render);
+  indietroConGesto();
+  restMini.avvia(app);
   registraSW();
   await render();
 }

@@ -1,6 +1,7 @@
 // Componenti dell'interfaccia, ispirati ai controlli di iOS. I testi dell'utente passano sempre da
 // textContent (h); l'unico HTML statico è quello delle icone.
 import { h, append, clear } from './dom.js';
+import { anima, fine, CURVA, CURVA_ESCE } from './movimento.js';
 
 // Icone a tratto (24×24): percorsi statici, mai dati dell'utente.
 const ICONE = {
@@ -90,7 +91,8 @@ const visibleFocusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter
 export function openSheet(build, { onClose, label, guard = false } = {}) {
   const L = layer();
   const scrim = h('div', { class: 'scrim' });
-  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab' }));
+  // `sh` porta l'aspetto; `sheet` dice che il pannello è aperto (alla chiusura si toglie subito, mentre scende)
+  const sheet = h('div', { class: 'sheet sh', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab', 'aria-hidden': 'true' }));
   const previous = document.activeElement;
   const entry = { sheet };
   let closed = false;
@@ -98,8 +100,16 @@ export function openSheet(build, { onClose, label, guard = false } = {}) {
   const close = (result) => {
     if (closed) return;
     closed = true;
-    scrim.remove();
-    sheet.remove();
+    // Il pannello smette subito di essere un pannello aperto (niente doppioni se se ne apre un altro), poi scende.
+    sheet.classList.remove('sheet');
+    sheet.removeAttribute('role');
+    sheet.removeAttribute('aria-modal');
+    sheet.inert = true;
+    scrim.classList.add('out');
+    const da = sheet.style.transform || 'translateY(0)';
+    const a = anima(sheet, [{ transform: da }, { transform: 'translateY(100%)' }], { duration: 220, easing: CURVA_ESCE, fill: 'forwards' });
+    anima(scrim, [{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+    fine(a).then(() => { scrim.remove(); sheet.remove(); });
     document.removeEventListener('keydown', onKey);
     const i = sheetStack.indexOf(entry);
     if (i >= 0) sheetStack.splice(i, 1);
@@ -135,6 +145,10 @@ export function openSheet(build, { onClose, label, guard = false } = {}) {
   }
   document.addEventListener('keydown', onKey);
   scrim.addEventListener('click', () => cancel());
+  trascinabile(sheet, scrim, {
+    chiudi: () => { if (guard && dirty) return false; close(); return true; },
+    annulla: () => cancel(),
+  });
   append(sheet, [build(close, cancel)]);
   L.append(scrim, sheet);
   sheetStack.push(entry);
@@ -142,6 +156,60 @@ export function openSheet(build, { onClose, label, guard = false } = {}) {
   const first = sheet.querySelector('[autofocus]') || sheet.querySelector('button, a, input, select, textarea');
   first?.focus?.({ preventScroll: true });
   return close;
+}
+
+// Trascinare verso il basso chiude il pannello, come su iPhone: dalla maniglia o dalla barra in alto, oppure dal
+// contenuto quando è già in cima. Non parte mai da campi, menu, contatori e grafici (lì il dito serve ad altro).
+// Verso l'alto il pannello resiste (effetto elastico). Se ci sono modifiche non salvate, il pannello torna su e chiede.
+function trascinabile(sheet, scrim, { chiudi, annulla }) {
+  let st = null;
+  const puo = (t) => !t.closest('input, select, textarea, .stepper, .chart, .chips, .segmented, [role="slider"]') && (!!t.closest('.grab, .sheet-bar') || sheet.scrollTop <= 0);
+  const inizia = (y, t) => { st = puo(t) ? { y0: y, y, t: performance.now(), vt: performance.now(), vy: y, v: 0, dy: 0, attivo: false } : null; };
+  const muovi = (y) => {
+    if (!st) return false;
+    const dy = y - st.y0;
+    if (!st.attivo) {
+      if (dy < -6) { st = null; return false; } // verso l'alto: è lo scorrimento del contenuto
+      if (dy < 6) return false;
+      st.attivo = true;
+    }
+    const now = performance.now();
+    st.v = (y - st.vy) / Math.max(1, now - st.vt);
+    st.vy = y; st.vt = now;
+    st.dy = dy > 0 ? dy : -Math.sqrt(-dy) * 2;
+    sheet.style.transform = `translateY(${st.dy}px)`;
+    scrim.style.opacity = String(Math.max(0.2, 1 - st.dy / Math.max(1, sheet.offsetHeight)));
+    return true;
+  };
+  const torna = () => {
+    const da = sheet.style.transform;
+    sheet.style.transform = '';
+    scrim.style.opacity = '';
+    anima(sheet, [{ transform: da || 'none' }, { transform: 'none' }], { duration: 240, easing: CURVA });
+  };
+  const termina = () => {
+    if (!st?.attivo) { st = null; return; }
+    const { dy, v } = st;
+    st = null;
+    if (dy > Math.min(160, sheet.offsetHeight * 0.3) || (v > 0.6 && dy > 30)) {
+      if (!chiudi()) { torna(); annulla(); }
+      return;
+    }
+    torna();
+  };
+  sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) inizia(e.touches[0].clientY, e.target); else st = null; }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => { if (muovi(e.touches[0].clientY)) e.preventDefault(); }, { passive: false });
+  sheet.addEventListener('touchend', termina);
+  sheet.addEventListener('touchcancel', termina);
+  // con il mouse (computer, prove automatiche): stesso comportamento
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    inizia(e.clientY, e.target);
+    const mv = (ev) => { if (muovi(ev.clientY)) ev.preventDefault(); };
+    const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); termina(); };
+    document.addEventListener('pointermove', mv);
+    document.addEventListener('pointerup', up);
+  });
 }
 
 // Intestazione dei pannelli-modulo: Annulla · titolo · Fine (come iOS).
@@ -235,8 +303,9 @@ export const groupH = (t) => h('div', { class: 'group-h' }, t);
 export const groupF = (t) => h('div', { class: 'group-f' }, t);
 
 // Controllo segmentato. items: [[valore, etichetta]]
-export function segmented(items, current, onChange, label) {
-  const box = h('div', { class: 'segmented', role: 'group', 'aria-label': label });
+// `piccolo`: per scegliere un periodo o un filtro dentro una schermata, così non sembra una seconda barra di sezioni.
+export function segmented(items, current, onChange, label, { piccolo = false } = {}) {
+  const box = h('div', { class: `segmented${piccolo ? ' sm' : ''}`, role: 'group', 'aria-label': label });
   const draw = (cur) => box.replaceChildren(...items.map(([v, l]) => h('button', { 'aria-pressed': String(v === cur), onClick: () => { draw(v); onChange(v); } }, l)));
   draw(current);
   return box;

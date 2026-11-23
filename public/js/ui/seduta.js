@@ -10,6 +10,8 @@ import { entryFor } from '../data/sessione.js';
 import { indicazioneRuolo, indicazioneFase, FASI } from '../core/fase.js';
 import { ruoloDi } from '../core/catalog.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
+import { tocco, conferma, compare } from './movimento.js';
+import { restMini } from './restmini.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, pickExercise, showExercise, undoToast } from './comuni.js';
 
@@ -66,6 +68,7 @@ export async function view(ctx, { id }) {
   let active = live() ? firstUndone() : null;
   let tick = null;
   let restTick = null;
+  const extraAperti = new Set(); // serie per cui l'utente ha aperto «Nota, disagio, riscaldamento»
 
   const root = h('div', { class: 'page' });
   const bar = h('div', { class: 'sessionbar' });
@@ -138,17 +141,26 @@ export async function view(ctx, { id }) {
     clearInterval(restTick);
     const r = w.rest;
     document.body.classList.toggle('has-rest', !!r && live());
+    // la pillola piccola tiene il tempo anche se si esce dalla seduta
+    restMini.imposta(r && live() ? { workoutId: w.id, endsAt: r.endsAt, nome: w.name } : null);
     if (!r || !live()) { replace(pill); return; }
     const time = h('div', { class: 'time num' });
     const lab = h('div', { class: 'lab' });
+    // dopo il recupero: quale esercizio e quale serie (così non serve scorrere per saperlo)
+    const prossima = w.entries.find((x) => x.sets.some((z) => z.id === active));
+    const dopo = prossima ? h('div', { class: 'next' }, `Poi: ${prossima.exerciseName}`) : null;
+    const barra = h('i');
     const box = h('div', { class: 'restpill', role: 'timer', 'aria-label': 'Timer di recupero' },
-      h('div', { class: 'grow' }, lab, time),
+      h('div', { class: 'restbar', 'aria-hidden': 'true' }, barra),
+      h('div', { class: 'grow' }, lab, time, dopo),
       h('button', { class: 'iconbtn', 'aria-label': 'Togli 15 secondi', onClick: () => shiftRest(-15) }, '−15'),
       h('button', { class: 'iconbtn', 'aria-label': 'Aggiungi 15 secondi', onClick: () => shiftRest(15) }, '+15'),
       h('button', { class: 'iconbtn', 'aria-label': 'Chiudi il timer', onClick: stopRest }, icon('chiudi')));
     let beeped = false;
     const upd = () => {
       const left = Date.parse(r.endsAt) - Date.now();
+      const tot = (r.durationSec || 0) * 1000;
+      barra.style.transform = `scaleX(${tot ? Math.max(0, Math.min(1, 1 - left / tot)) : 1})`;
       if (left > 0) { lab.textContent = 'Recupero'; time.textContent = clock(left); box.classList.remove('done'); return; }
       lab.textContent = 'Recupero finito';
       time.textContent = `+${clock(-left)}`;
@@ -285,7 +297,7 @@ export async function view(ctx, { id }) {
 
   function row(e, s, i) {
     const eff = effortText(s);
-    return h('button', { class: `setrow${s.done ? ' done' : ''}`, onClick: () => setActive(s.id, true), 'aria-label': `${s.warmup ? 'Riscaldamento' : `Serie ${i + 1}`}, ${s.done ? 'svolta' : 'da fare'}: ${setText(s, e.measure)}` },
+    return h('button', { class: `setrow${s.done ? ' done' : ''}${s.warmup ? ' warm' : ''}`, 'data-set': s.id, onClick: () => setActive(s.id, true), 'aria-label': `${s.warmup ? 'Riscaldamento' : `Serie ${i + 1}`}, ${s.done ? 'svolta' : 'da fare'}: ${setText(s, e.measure)}` },
       h('span', { class: 'n' }, s.done ? icon('spunta') : s.warmup ? 'R' : String(i + 1)),
       h('span', { class: 'v' }, setText(s, e.measure), eff ? h('small', null, `  ${eff}`) : null, s.flag ? h('small', null, '  · disagio') : null),
       s.done ? null : h('small', { class: 'muted' }, 'da fare'));
@@ -351,12 +363,23 @@ export async function view(ctx, { id }) {
     el.append(h('div', { class: 'rpe', role: 'group', 'aria-label': rpeMode === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)' },
       h('span', { class: 'lbl' }, rpeMode.toUpperCase()),
       opts.map((v) => h('button', { 'aria-pressed': String(s[key] === v && s[key] != null), onClick: () => upd({ [key]: s[key] === v ? null : v }) }, String(v)))));
+    // Nota, disagio e riscaldamento servono di rado: stanno dietro un tocco, così il pannello resta leggibile durante la serie.
+    // Si aprono da soli se la serie ne ha già uno.
+    const extra = h('div', { class: 'extra' });
     const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', value: s.note || '', 'aria-label': 'Nota sulla serie', onChange: (ev) => upd({ note: ev.target.value.trim() }, { quiet: true }) });
-    el.append(h('div', { class: 'row', style: 'margin-bottom:12px' }, h('div', { class: 'grow' }, note),
+    extra.append(h('div', { class: 'row', style: 'margin-bottom:12px' }, h('div', { class: 'grow' }, note),
       h('button', { class: 'chip', 'aria-pressed': String(!!s.flag), onClick: () => upd({ flag: !s.flag }) }, 'Disagio')));
-    el.append(h('div', { class: 'row', style: 'margin-bottom:12px;gap:10px' },
+    extra.append(h('div', { class: 'row', style: 'margin-bottom:12px;gap:10px' },
       h('button', { class: 'chip', 'aria-pressed': String(!!s.warmup), onClick: () => upd({ warmup: !s.warmup }) }, 'Riscaldamento'),
       s.warmup ? h('span', { class: 'foot' }, 'Non conta come serie di lavoro né nei massimali.') : null));
+    const aperto = !!(s.note || s.flag || s.warmup || extraAperti.has(s.id));
+    extra.hidden = !aperto;
+    const altro = h('button', { class: 'btn plain sm altro', 'aria-expanded': String(aperto), onClick: (ev) => {
+      extra.hidden = !extra.hidden;
+      if (extra.hidden) extraAperti.delete(s.id); else { extraAperti.add(s.id); compare(extra); }
+      ev.currentTarget.setAttribute('aria-expanded', String(!extra.hidden));
+    } }, icon('regola'), 'Nota, disagio, riscaldamento');
+    el.append(altro, extra);
     // superset: dopo questa serie si passa subito all'altro esercizio, senza recupero
     if (!s.done && !s.warmup && compagno(w.entries, e.id)) {
       const seq = sequenzaSerie(w.entries);
@@ -379,6 +402,9 @@ export async function view(ctx, { id }) {
 
   function finishSet(e, s) {
     unlockAudio();
+    tocco();
+    const restPrima = w.rest;
+    const numero = visibleSets(e).filter((x) => !x.warmup).findIndex((x) => x.id === s.id) + 1;
     const sdNext = e.laterality === 'unilaterale' && s.side ? (s.side === 'dx' ? 'sx' : 'dx') : null;
     // senza carico indicato, per gli esercizi a peso corporeo vale il peso corporeo del profilo
     mutateEntry(e.id, (x) => propagateLoad(updateSet(x, s.id, { done: true, ...autoBodyweightPatch(x, x.sets.find((z) => z.id === s.id), bodyKg) }, nowIso()), s.id));
@@ -388,9 +414,9 @@ export async function view(ctx, { id }) {
       const nxt = visibleSets(en).find((x) => !x.done);
       if (nxt && !nxt.side) mutateEntry(e.id, (x) => updateSet(x, nxt.id, { side: sdNext }, nowIso()));
     }
-    navigator.vibrate?.(12);
     active = firstUndone();
     redrawEntry(e.id);
+    conferma(root.querySelector(`.setrow[data-set="${s.id}"] .n`));
     const nxtEntry = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (nxtEntry && nxtEntry.id !== e.id) redrawEntry(nxtEntry.id);
     drawBar();
@@ -398,7 +424,19 @@ export async function view(ctx, { id }) {
     const fineGiro = sequenzaSerie(w.entries).find((x) => x.setId === s.id)?.fineGiro !== false;
     if (settings.restAuto && active && !s.warmup && fineGiro) startRest(recuperoDelGiro(w.entries, e.id, s.id, settings.restDefaultSec || 90));
     if (active) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-    else { stopRest(); toast('Tutte le serie fatte: puoi terminare la seduta'); }
+    else stopRest();
+    // un tocco sbagliato su «Fatta» si annulla subito: la serie torna da fare e il recupero appena partito si ferma
+    const restNuovo = w.rest && w.rest !== restPrima ? w.rest : null;
+    const annulla = () => {
+      if (!live()) return;
+      mutateEntry(e.id, (x) => updateSet(x, s.id, { done: false }, nowIso()));
+      if (restNuovo && w.rest === restNuovo) stopRest();
+      active = s.id;
+      redrawAll(); drawBar();
+      requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    };
+    const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : s.warmup ? 'Riscaldamento fatto' : `Serie ${numero} fatta`;
+    toast(testo, { action: { label: 'Annulla', fn: annulla } });
   }
 
   function addNewSet(e) {

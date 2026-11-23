@@ -29,7 +29,7 @@ export async function view(ctx, { query }) {
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const corpo = h('div');
   root.append(h('p', { class: 'muted', style: 'margin:0 4px 10px' }, 'Sto diventando un atleta migliore per giocare a Ultimate?'),
-    segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/atleta?p=${v}`); disegna(); }, 'Periodo'), corpo);
+    segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/atleta?p=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {
     const oggi = dateStr();

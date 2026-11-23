@@ -48,6 +48,11 @@
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --tab-h: 56px;
+  --kb: 0px; /* altezza della tastiera aperta (vista.js) */
+  /* movimento: una curva e poche durate per tutta l'app */
+  --ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --dur-s: 0.12s;
+  --dur: 0.22s;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-round: 'SF Pro Rounded', ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   color-scheme: dark;
@@ -131,10 +136,9 @@ svg { flex: none; }
 }
 /* Nomi e indirizzi lunghi, anche senza spazi, vanno a capo invece di allargare la pagina. Solo sui testi: sui pulsanti
    spezzerebbe le parole («Ini-zia»). */
-.largetitle h1, .largetitle .sub, .sec-head h2, .card h3, .card-h, .cell .t, .cell .s, .cell .v, .notice > div, .foot, .card p, .sheet h2, .sheet p, .empty p, .empty h2 { overflow-wrap: anywhere; }
-.page { max-width: 760px; margin: 0 auto; animation: enter 0.22s ease-out; }
-@keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .page, .sheet, .scrim, .toast { animation: none !important; } * { transition: none !important; } }
+.largetitle h1, .largetitle .sub, .sec-head h2, .card h3, .card-h, .cell .t, .cell .s, .cell .v, .notice > div, .foot, .card p, .sh h2, .sh p, .empty p, .empty h2 { overflow-wrap: anywhere; }
+.page { max-width: 760px; margin: 0 auto; } /* l'entrata delle schermate è in movimento.js: solo quando si cambia schermata */
+@media (prefers-reduced-motion: reduce) { .page, .sh, .scrim, .toast, .restpill, .restmini, .skeleton { animation: none !important; } * { transition: none !important; } }
 
 /* Barra di navigazione traslucida (come iOS): il titolo piccolo compare quando il titolo grande esce. */
 .nav {
@@ -262,6 +266,12 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 }
 .segmented [aria-pressed='true'], .segmented [aria-current='page'] { background: var(--surface-3); box-shadow: var(--shadow-sm); }
 :root[data-theme='chiaro'] .segmented [aria-pressed='true'], :root[data-theme='chiaro'] .segmented [aria-current='page'] { background: #fff; }
+/* variante piccola (periodo, filtri): pillole su fondo trasparente, distinta dalla barra delle sezioni */
+.segmented.sm { background: none; padding: 0; gap: 6px; justify-content: flex-start; flex-wrap: wrap; }
+.segmented.sm button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--fill); font-weight: 600; position: relative; }
+.segmented.sm button::after { content: ''; position: absolute; inset: -4px -2px; } /* area di tocco ≥ 44 px */
+.segmented.sm [aria-pressed='true'] { background: var(--label); color: var(--bg); box-shadow: none; }
+:root[data-theme='chiaro'] .segmented.sm [aria-pressed='true'] { background: var(--label); }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--gut)) 12px; padding: 2px var(--gut) 4px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
@@ -419,6 +429,15 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .setrow .v small { color: var(--label-2); font-weight: 500; font-size: 13px; font-family: var(--font); }
 .setrow.done .n { background: var(--ok); color: #04170b; }
 .setrow.done .n svg { width: 16px; height: 16px; stroke-width: 3; }
+/* il riscaldamento si distingue anche dalla forma (contorno tratteggiato), non solo dalla lettera «R» */
+.setrow.warm { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fill-2); }
+.setrow.warm .n { background: none; border: 1.5px dashed var(--label-2); color: var(--label-2); }
+.setrow.warm.done .n { border-style: solid; background: var(--ok); border-color: var(--ok); color: #04170b; }
+.setrow:active { transform: scale(0.985); }
+.setrow { transition: transform var(--dur-s); }
+.panel .altro { padding-left: 0; margin: -2px 0 8px; min-height: 40px; font-size: 15px; color: var(--label-2); }
+.panel .altro svg { width: 18px; height: 18px; }
+.panel .altro[aria-expanded='true'] { color: var(--accent-text); }
 .panel { border-radius: var(--r); padding: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--accent); }
 .panel .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-weight: 700; gap: 8px; }
 .stepper { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
@@ -447,9 +466,28 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
   bottom: calc(var(--sab) + 14px); width: min(calc(100% - 24px), 460px);
   display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 22px;
   background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
-  box-shadow: var(--shadow); border: 0.5px solid var(--sep); animation: up 0.25s ease-out;
+  box-shadow: var(--shadow); border: 0.5px solid var(--sep); animation: up-c 0.25s var(--ease);
 }
-.restpill .time { font-family: var(--font-round); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 78px; }
+.restpill { overflow: hidden; }
+.restpill .time { font-family: var(--font-round); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 78px; line-height: 1.1; }
+.restpill .next { font-size: 13px; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* avanzamento del recupero: una linea sottile in alto che si riempie (si legge anche il numero, non solo il colore) */
+.restbar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--fill); }
+.restbar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform 0.5s linear; }
+.restpill.done .restbar i { background: var(--ok); }
+/* fuori dalla seduta: pillola piccola che riporta alla seduta */
+.restmini {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--sab) + 12px);
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: calc(100% - 32px); padding: 6px 16px; border-radius: 999px;
+  background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
+  border: 0.5px solid var(--sep); box-shadow: var(--shadow); color: var(--label); text-decoration: none; animation: up-c var(--dur) var(--ease);
+}
+.no-tabs .restmini { bottom: calc(var(--sab) + 14px); }
+.restmini .lab { font-size: 13px; color: var(--label-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.restmini .time { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.restmini.done .time { color: var(--ok); }
+.has-restmini .toast { bottom: calc(var(--tab-h) + var(--sab) + 70px); }
+.tocco { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .restpill .lab { font-size: 12px; color: var(--label-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .restpill.done .time { color: var(--ok); }
 .restpill .ringmini { width: 36px; height: 36px; }
@@ -485,29 +523,42 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .tab svg { width: 26px; height: 26px; stroke-width: 1.9; }
 .tab[aria-current='page'] { color: var(--accent-text); }
 .tab[aria-current='page'] svg { stroke-width: 2.3; }
+.tab svg { transition: transform var(--dur-s) var(--ease); }
+.tab:active svg { transform: scale(0.86); }
+.chip, .iconbtn, .navbtn, .daypick button, .rpe button, .segmented button, .segmented a { transition: transform var(--dur-s), background var(--dur); }
+.chip:active, .iconbtn:active, .daypick button:active, .rpe button:active { transform: scale(0.94); }
 
 /* ---------- Pannelli a comparsa, conferme, avvisi brevi */
 #layer { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
 .scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); pointer-events: auto; animation: fade 0.2s; }
 @keyframes fade { from { opacity: 0; } }
-.sheet {
-  position: absolute; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; max-height: 92%; overflow-y: auto; overscroll-behavior: contain;
+.sh {
+  position: absolute; left: 0; right: 0; bottom: var(--kb); max-width: 640px; margin: 0 auto; max-height: calc(92% - var(--kb)); overflow-y: auto; overscroll-behavior: contain;
   pointer-events: auto; background: var(--bg); border-radius: 14px 14px 0 0;
-  padding: 8px calc(var(--sar) + var(--gut)) calc(var(--sab) + 20px) calc(var(--sal) + var(--gut)); box-shadow: var(--shadow); animation: up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  padding: 8px calc(var(--sar) + var(--gut)) calc(var(--sab) + 20px) calc(var(--sal) + var(--gut)); box-shadow: var(--shadow); animation: sheet-in 0.28s var(--ease);
 }
-:root[data-theme='scuro'] .sheet { background: #1c1c1e; }
+:root[data-theme='scuro'] .sh { background: #1c1c1e; }
 /* sfondo con background-color: con la scorciatoia `background` si perderebbe la freccia dei menu */
-:root[data-theme='scuro'] .sheet .list, :root[data-theme='scuro'] .sheet .card, :root[data-theme='scuro'] .sheet input, :root[data-theme='scuro'] .sheet select, :root[data-theme='scuro'] .sheet textarea { background-color: #2c2c2e; }
+:root[data-theme='scuro'] .sh .list, :root[data-theme='scuro'] .sh .card, :root[data-theme='scuro'] .sh input, :root[data-theme='scuro'] .sh select, :root[data-theme='scuro'] .sh textarea { background-color: #2c2c2e; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
-.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 0 auto 8px; }
+/* per gli elementi centrati con translateX(-50%): la sola traslazione verticale li spostava di lato durante l'entrata */
+@keyframes up-c { from { transform: translate(-50%, 40px); opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+/* con la tastiera aperta il pannello sta sopra di lei: l'area sicura in basso non serve */
+.kb-aperta .sh { padding-bottom: 20px; }
+.scrim.out { pointer-events: none; }
+.sh:not(.sheet) { pointer-events: none; }
+.sh .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 0 auto 8px; position: relative; cursor: grab; touch-action: none; }
+/* la maniglia è sottile da vedere ma larga da prendere */
+.sh .grab::after { content: ''; position: absolute; inset: -14px -48px; }
 .sheet-bar { display: grid; grid-template-columns: minmax(64px, 1fr) minmax(0, auto) minmax(64px, 1fr); align-items: center; margin: 0 -6px 8px; min-height: 44px; }
 .sheet-bar .ttl { font-weight: 600; font-size: 17px; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-bar .r { justify-self: end; }
-.sheet h2 { font-size: 22px; font-weight: 700; margin: 4px 0 10px; letter-spacing: -0.02em; }
+.sh h2 { font-size: 22px; font-weight: 700; margin: 4px 0 10px; letter-spacing: -0.02em; }
 .toast {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--sab) + 16px); max-width: calc(100% - 32px);
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--sab) + 16px); width: max-content; max-width: calc(100% - 32px); /* senza width l'avviso si stringeva a metà schermo e andava a capo */
   display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--label); color: var(--bg);
-  font-weight: 600; font-size: 15px; box-shadow: var(--shadow); animation: up 0.22s; pointer-events: auto;
+  font-weight: 600; font-size: 15px; box-shadow: var(--shadow); animation: up-c 0.22s var(--ease); pointer-events: auto;
 }
 .no-tabs .toast { bottom: calc(var(--sab) + 20px); }
 .has-rest .toast { bottom: calc(var(--sab) + 96px); }

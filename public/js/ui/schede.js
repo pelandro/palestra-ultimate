@@ -8,6 +8,7 @@ import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { ruoloDi } from '../core/catalog.js';
 import { compatibili, normalizza } from '../core/superset.js';
+import { flip } from './movimento.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 
 export const schedeTabs = (active) => segLinks([['#/schede', 'Schede', active === 'schede'], ['#/esercizi', 'Esercizi', active === 'esercizi']]);
@@ -110,7 +111,8 @@ export async function editor(ctx, params) {
   const sessionsBox = h('div');
   const name = h('input', { type: 'text', value: draft.name, placeholder: 'Per esempio: Blocco di forza', 'aria-label': 'Nome della scheda', onInput: (e) => { draft.name = e.target.value; touch(); } });
   const goal = h('input', { type: 'text', value: draft.goal, placeholder: 'Obiettivo (facoltativo)', 'aria-label': 'Obiettivo', onInput: (e) => { draft.goal = e.target.value; touch(); } });
-  const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); draw(); };
+  // spostando un esercizio o una seduta gli elementi scivolano al loro posto (si vede che cosa si è mosso)
+  const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; flip(sessionsBox, () => { [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); draw(); }); };
 
   // Un superset vale solo tra due esercizi compatibili e vicini: dopo ogni spostamento, aggiunta, rimozione o cambio di recupero si ricontrolla.
   function ricontrollaSuperset() {
@@ -125,7 +127,7 @@ export async function editor(ctx, params) {
   function draw() {
     draft.sessions.forEach((s, i) => { s.order = i; s.weekdays = s.weekdays || []; });
     ricontrollaSuperset();
-    replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card', style: 'margin-top:12px' },
+    replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card', style: 'margin-top:12px', 'data-flip': `s-${s.id}` },
       h('div', { class: 'row' },
         h('input', { type: 'text', class: 'grow', value: s.name, style: 'font-weight:700;background:var(--surface-2)', 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } }),
         h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta su', onClick: () => move(draft.sessions, si, -1) }, icon('su')),
@@ -141,7 +143,7 @@ export async function editor(ctx, params) {
       })),
       h('div', { class: 'list', style: 'margin:12px -16px 0;border-radius:0;border-top:0.5px solid var(--sep);background:transparent' }, s.exercises.map((pe, ei) => {
         const ex = exMap.get(pe.exerciseId);
-        return h('div', { class: 'cell', style: 'padding-right:8px' },
+        return h('div', { class: 'cell', style: 'padding-right:8px', 'data-flip': `e-${pe.id}` },
           h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:4px 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, describePlan(pe, ex?.measure))),
           h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta su', onClick: () => move(s.exercises, ei, -1) }, icon('su')),
