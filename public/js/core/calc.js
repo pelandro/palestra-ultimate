@@ -107,6 +107,19 @@ export function lastPerformance(workouts, exerciseId, excludeWorkoutId = null) {
   return hist.length ? hist[hist.length - 1] : null;
 }
 
+// L'ultimo peso scritto dall'utente per un esercizio, per riproporlo di default. Conta il peso dell'ultima serie svolta
+// dell'ultima seduta svolta (completata o parziale); se in quella seduta il peso è stato scritto ma la serie non è stata
+// segnata «fatta», conta comunque l'ultimo peso scritto. Mai sedute annullate, saltate o ancora in corso, mai il peso
+// corporeo automatico.
+export function lastWorkingLoad(workouts, exerciseId, excludeWorkoutId = null) {
+  const recenti = [...workouts].filter((w) => w.id !== excludeWorkoutId && isCounted(w)).sort((a, b) => byDate(b, a));
+  const pesi = (w, soloFatte) => (w.entries || []).filter((e) => e.exerciseId === exerciseId && !e.skipped)
+    .flatMap((e) => (e.sets || []).filter((s) => !s.deletedAt && isWrittenLoad(s) && (!soloFatte || s.done)));
+  for (const w of recenti) { const p = pesi(w, true); if (p.length) return p[p.length - 1].load; }
+  for (const w of recenti) { const p = pesi(w, false); if (p.length) return p[p.length - 1].load; }
+  return null;
+}
+
 // Record misurati (carico realmente sollevato) separati dalla stima del massimale.
 export function personalRecords(workouts, exerciseId) {
   const hist = exerciseHistory(workouts, exerciseId);

@@ -188,3 +188,18 @@ export function autoBodyweightPatch(entry, set, bodyKg) {
   if (set.load > 0) return set.autoBodyweight ? {} : { bodyKg }; // carico scritto (totale): si ricorda il peso di quel giorno
   return { load: bodyKg, autoBodyweight: true, bodyKg };
 }
+
+// Quando una serie viene segnata «fatta» con un carico scritto, le serie dopo di lei che non hanno ancora un carico lo
+// ereditano (si può cambiare in ogni momento). Non tocca le serie già svolte né quelle con un carico già scelto, e il peso
+// corporeo automatico non è un carico da riproporre.
+export function propagateLoad(entry, setId) {
+  const vis = visibleSets(entry);
+  const i = vis.findIndex((x) => x.id === setId);
+  const src = vis[i];
+  if (!src || !(src.load > 0) || src.autoBodyweight) return entry;
+  // ereditano le serie senza carico e quelle con un carico solo proposto (`autoLoad`: preso dall'ultima volta o da una serie
+  // precedente); un carico scritto dall'utente non si tocca mai
+  const ids = new Set(vis.slice(i + 1).filter((x) => !x.done && (!(x.load > 0) || x.autoLoad)).map((x) => x.id));
+  if (!ids.size) return entry;
+  return { ...entry, sets: entry.sets.map((x) => (ids.has(x.id) ? { ...x, load: src.load, autoLoad: true, autoBodyweight: false } : x)) };
+}
