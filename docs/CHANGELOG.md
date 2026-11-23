@@ -1,5 +1,11 @@
 # Cronologia delle modifiche
 
+## 0.4.1
+
+- **Schede attaccate**: la scheda «Come stai oggi?» era attaccata a «Questa settimana». Ora i blocchi uno sotto l'altro (schede, liste, avvisi) hanno sempre lo stesso respiro e non si toccano mai.
+- **Pesi riproposti**: in una seduta, dopo aver segnato «Fatta» una serie con un peso, le serie ancora da fare partono da quel peso (se non l'hai già scelto tu). Nell'allenamento dopo, ogni esercizio riparte dall'ultimo peso usato, anche da seduta libera o con «Aggiungi esercizio»; la prima volta resta vuoto. Il peso proposto si adegua se cambia nelle serie precedenti; uno scritto da te non si tocca; il peso corporeo automatico non si ripropone come carico.
+- **Prova nel browser**: nuovo controllo che segnala schede attaccate, pulsanti e campi che si coprono e pulsanti troppo vicini nella stessa riga; nuova prova dei pesi riproposti.
+
 ## 0.4.0
 
 Revisione di affidabilità dei dati, tornei per giornata, interfaccia e nuove funzioni. I dati e i backup precedenti restano compatibili (archivio versione 4, backup formato 4).
