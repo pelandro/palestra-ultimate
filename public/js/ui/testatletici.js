@@ -30,7 +30,7 @@ export async function openTestForm(ctx, opts = {}) {
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const all = await repo.listTests();
   const d = { typeId: opts.typeId || types[0].id, date: opts.date || dateStr(), value: null, side: null, exerciseId: null, reps: null, protocol: '', note: '', ...(opts.edit || {}) };
-  openSheet((close) => {
+  openSheet((close, cancel) => {
     const body = h('div');
     const err = h('div');
     const draw = () => {
@@ -81,8 +81,8 @@ export async function openTestForm(ctx, opts = {}) {
         opts.onSaved?.(rec);
       } catch (e) { replace(err, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, (e.errors || [e.message]).join(' ')))); }
     };
-    return h('div', null, sheetBar(opts.edit ? 'Modifica risultato' : 'Nuovo risultato', { onCancel: () => close(), onDone: save, doneLabel: 'Salva' }), err, body);
-  }, { label: 'Registra un test' });
+    return h('div', null, sheetBar(opts.edit ? 'Modifica risultato' : 'Nuovo risultato', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }), err, body);
+  }, { label: 'Registra un test', guard: true });
 }
 
 export async function elenco(ctx, params) {

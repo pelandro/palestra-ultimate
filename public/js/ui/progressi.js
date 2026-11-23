@@ -4,6 +4,7 @@ import { h, icon, page, section, list, cell, segLinks, segmented, empty, badge, 
 import { replace } from './dom.js';
 import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt } from '../core/calc.js';
 import { trendsFor, recentRecords, exerciseTrend, sparkValues } from '../core/tendenze.js';
+import { recoveryProgress } from './recupero.js';
 import { adherence } from '../core/pianificazione.js';
 import { workoutLoad } from '../core/carico.js';
 import { eventLoad, eventLoadInRange, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
@@ -127,6 +128,10 @@ export async function riepilogo(ctx, params) {
       totLoad ? h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare')) : null,
       missing ? h('p', { class: 'foot', style: 'margin-top:8px' }, `${missing} ${missing === 1 ? 'allenamento senza' : 'allenamenti senza'} sforzo o durata: non sono conteggiati (nessuna stima).`) : null,
       sportStimato ? h('p', { class: 'foot', style: 'margin-top:8px' }, 'Il carico di alcuni tornei, registrato in un unico blocco, è ripartito in parti uguali tra i giorni: è una stima. Registra le giornate una per una per avere il dato reale.') : null));
+
+    // 4b. Recupero: le sensazioni registrate, accanto al carico (nessuna interpretazione)
+    const recCard = recoveryProgress(ctx, data, from, to);
+    if (recCard) cards.push(recCard);
 
     // 5. Tendenze e 6. record
     const trends = trendsFor(data.workouts, exercises, from, to);

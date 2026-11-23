@@ -4,24 +4,30 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 
 > Le schede e le indicazioni dell'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.
 
-## Cosa fa (versione 0.2)
+## Cosa fa (versione 0.4)
 
-- **Oggi**: anelli della settimana (sedute svolte rispetto alle previste, attività di Ultimate), programma del giorno, suggerimenti motivati (mai applicati da soli), prossimi 7 giorni, azioni rapide.
-- **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; «Copia»; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riepilogo con i record misurati; riapertura, cambio data, ripristino.
+- **Oggi**: parte da «Oggi tocca a te» (la seduta prevista, con un solo gesto per iniziarla), mostra ciò che hai già fatto, gli anelli della settimana, le gare in arrivo, pochi suggerimenti motivati (mai applicati da soli) e il diario del recupero.
+- **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riapertura (il tempo conta solo quando la seduta è aperta), cambio data (resta collegata alla seduta prevista), sostituzione di un esercizio anche a metà.
 - **Calendario**: vista mese e settimana, dettaglio del giorno. Palestra, Ultimate, partite, tornei di più giorni, riposi e test, con sedute previste, svolte, parziali, saltate o spostate.
-- **Attività**: allenamenti di Ultimate, partite e tornei (date, partite previste, importanza) con registrazione del carico effettivo (durata × RPE).
-- **Schede**: creazione, modifica con versioni, giorni della settimana per ogni seduta, importazione da testo JSON.
-- **Progressi**: periodi Settimana/Mese/6 mesi/Anno; costanza (previste contro svolte), volume, carico registrato, tendenze per esercizio, record misurati, massimale stimato sempre etichettato.
-- **Test atletici**: CMJ, squat jump, salto in lungo (anche su una gamba), sprint 10/20 m, 505, pro-agility, prove di forza e test personalizzati, con storico e confronto solo tra risultati omogenei.
-- **Chiedi una scheda a Claude**: l'app prepara un riepilogo dei tuoi dati (mai il nome; scegli tu cosa includere) da incollare in Claude; incolli la risposta, l'app la controlla, la confronta con la scheda attuale e la approvi o la rifiuti. La richiesta include la base metodologica delle tue ricerche (con il livello di evidenza di ogni punto). Nulla viene inviato dall'app e le schede cambiano solo se approvi.
-- **Profilo**: dati atleta (vuoti finché non li compili), impostazioni (tema, RPE/RIR, timer), **backup e ripristino** in JSON, esportazione CSV.
+- **Attività e tornei**: allenamenti di Ultimate, partite e tornei. Per i tornei di più giorni si registra ogni giornata (partite, durata del gioco, RPE, note: tutto facoltativo) e il carico è quello reale di ogni giornata.
+- **Allenamento**: schede (creazione, versioni, giorni della settimana, importazione da testo) ed esercizi (catalogo, esercizi tuoi, video curati e sostituibili).
+- **Progressi**: costanza, volume, carico registrato, tendenze e record per esercizio (una sola metrica per grafico, il peso corporeo automatico non è un carico), grafici leggibili con il tocco o con le frecce e con la tabella dei dati.
+- **Test atletici**: CMJ, squat jump, salto in lungo, sprint, 505, pro-agility, prove di forza, ripetizioni massime e test personalizzati, con confronto solo tra risultati omogenei.
+- **Diario del recupero** (facoltativo): sonno, stanchezza, indolenzimento e recupero da 1 a 5, senza punteggi né diagnosi.
+- **Chiedi una scheda a Claude**: l'app prepara un riepilogo dei tuoi dati (mai il nome; scegli tu cosa includere) da incollare in Claude; incolli la risposta, l'app la controlla, la confronta con la scheda attuale e la approvi o la rifiuti. Nulla viene inviato dall'app e le schede cambiano solo se approvi.
+- **Promemoria**: file di calendario (.ics) per sedute, tornei, test e backup; gli avvisi li dà il Calendario del telefono (vedi sotto).
+- **Profilo**: dati atleta (vuoti finché non li compili, con controlli sui valori), impostazioni, **backup e ripristino** in JSON, esportazione CSV.
+
+## Promemoria e notifiche
+
+Una PWA su iPhone può ricevere notifiche solo da un server (Web Push) e non può programmarle da sola. Qui non c'è nessun server, per scelta: i dati restano sul telefono. Per questo i promemoria sono un **file di calendario** (Profilo → Promemoria): lo aggiungi al Calendario del telefono, che ti avvisa in modo affidabile anche con l'app chiusa. È una copia del momento: se cambi scheda o date, esportalo di nuovo (gli eventi si aggiornano, non si duplicano). Dentro l'app restano i promemoria visibili in «Oggi» (backup, gare in arrivo).
 
 ## Avvio, test, pubblicazione
 
 ```bash
 npm start            # app su http://localhost:8080
 npm test             # test (solo Node, nessuna dipendenza)
-npm run test:browser # prova completa nel browser a più dimensioni di schermo (serve Playwright)
+npm run test:browser # prova completa nel browser (320, 375, 390, 430, tablet, desktop; serve Playwright; gira anche in CI)
 npm run test:aggiornamento # verifica che l'aggiornamento da main non perda dati
 ```
 

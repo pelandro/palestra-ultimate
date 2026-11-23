@@ -18,7 +18,7 @@ import { proteggiVista } from './ui/vista.js';
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
   { id: 'calendario', label: 'Calendario', href: '#/calendario', icon: 'calendario' },
-  { id: 'schede', label: 'Schede', href: '#/schede', icon: 'schede' },
+  { id: 'schede', label: 'Allenamento', href: '#/schede', icon: 'schede' },
   { id: 'progressi', label: 'Progressi', href: '#/progressi', icon: 'progressi' },
   { id: 'profilo', label: 'Profilo', href: '#/profilo', icon: 'profilo' },
 ];
@@ -55,6 +55,7 @@ const ROUTES = [
   ['profilo/dati', profilo.dati, 'profilo', true],
   ['profilo/impostazioni', profilo.impostazioni, 'profilo', true],
   ['profilo/backup', profilo.backup, 'profilo', true],
+  ['profilo/promemoria', profilo.promemoria, 'profilo', true],
 ];
 
 export const app = { repo: null, settings: null, warn: null, persisted: null, destroy: null };

@@ -1,5 +1,34 @@
 # Cronologia delle modifiche
 
+## 0.4.0
+
+Revisione di affidabilità dei dati, tornei per giornata, interfaccia e nuove funzioni. I dati e i backup precedenti restano compatibili (archivio versione 4, backup formato 4).
+
+**Correzioni**
+- **Durata delle sedute riaperte**: conta solo il tempo in cui la seduta è stata aperta. Le pause tra chiusura e riapertura non si contano, le riaperture successive si sommano e una correzione fatta a mano diventa la nuova base. Il carico allenante (RPE × minuti) usa la durata effettiva.
+- **Sostituire un esercizio con serie già svolte**: le serie fatte restano all'esercizio originale (la sua prescrizione scende a quelle svolte), il nuovo esercizio prevede solo le serie rimaste e i totali previste/svolte/mancanti tornano corretti. Se tutte le serie sono già fatte non c'è nulla da sostituire e l'app lo spiega.
+- **Peso corporeo**: il peso corporeo automatico non è più un carico nei record, nei massimali stimati e nei confronti; il valore copiato dalla volta precedente non diventa un carico scritto; un carico scritto su esercizi come le trazioni è dichiarato «carico totale» e ricorda il peso di quel giorno.
+- **Grafici e andamenti**: una sola metrica per serie (un massimale stimato non si confronta più con un carico massimo, né un carico con le ripetizioni); etichette chiare sul tipo di valore.
+- **Profilo**: i limiti (età, altezza, peso, giorni, durata) sono applicati nel core; virgole e punti accettati; numeri negativi, lettere, esponenti e valori fuori intervallo bloccati con il messaggio accanto al campo.
+- **Cambio data di una seduta**: la seduta resta collegata alla seduta prevista (`plannedDate`) e non diventa un allenamento in più; la costanza non cala.
+- **Scritture su più record** (cambio scheda attuale, approvazione di una proposta, nuova versione, profilo): un'unica transazione, ripetibili senza duplicati; all'avvio un controllo ripara eventuali schede attuali doppie o versioni attive mancanti.
+
+**Tornei**
+- Registrazione per giornata: partite, durata complessiva del gioco, RPE e note, tutto facoltativo. Il carico è la somma dei carichi reali delle giornate; un torneo registrato in un unico blocco (versioni precedenti) continua a funzionare ed è dichiarato «ripartito in parti uguali (stima)».
+
+**Interfaccia**
+- Voce «Allenamento» (Schede ed Esercizi). «Oggi» parte da «Oggi tocca a te» con un solo gesto per iniziare, mostra ciò che è già fatto, le gare in arrivo e meno suggerimenti.
+- Finestre: sfondo inerte, Tab che resta nella finestra, Esc, fuoco restituito e conferma prima di scartare modifiche non salvate.
+- Grafici: lettura del valore con le frecce da tastiera, etichette delle date, alternativa testuale (tabella dei dati).
+
+**Nuove funzioni**
+- **Diario del recupero** (facoltativo): sonno, stanchezza, indolenzimento e sensazione di recupero (1–5) e una nota; riepilogo nei progressi, senza punteggi né diagnosi.
+- **Video curati** per 23 esercizi (titolo e canale verificati con YouTube il 23 novembre 2026; la descrizione non era consultabile in automatico), sostituibili e ripristinabili; sempre la ricerca di ripiego.
+- **Promemoria** come file di calendario (.ics) per sedute, tornei e attività, test e backup: gli avvisi li dà il Calendario del telefono (le notifiche di una PWA su iPhone richiedono un server).
+
+**Verifiche**
+- Nuovi test automatici per ogni correzione; prova nel browser a 320, 375, 390, 430, tablet e desktop; la prova nel browser e quella di aggiornamento girano anche in CI.
+
 ## 0.3.2
 
 - **Barra in alto**: i pulsanti a destra («Salva», «Modifica», «+») stavano al centro, sopra il titolo (per esempio «Salva» sopra «Nuova attività»). Ora stanno a destra su tutte le schermate.

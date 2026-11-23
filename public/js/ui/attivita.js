@@ -77,7 +77,7 @@ export async function form(ctx, params) {
 
 function registerSheet(ctx, e) {
   const a = { durationMin: e.actual?.durationMin ?? e.plannedMin ?? null, rpe: e.actual?.rpe ?? null, games: e.actual?.games ?? (e.type === 'partita' ? 1 : e.gamesPlanned ?? null), note: e.actual?.note || '' };
-  openSheet((close) => {
+  openSheet((close, cancel) => {
     const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo percepito da 1 a 10' });
     const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(a.rpe === v), onClick: () => { a.rpe = a.rpe === v ? null : v; drawR(); } }, String(v))));
     drawR();
@@ -89,20 +89,20 @@ function registerSheet(ctx, e) {
         close(); toast('Registrata'); ctx.render();
       } catch (x) { err.textContent = x.message; }
     };
-    return h('div', null, sheetBar('Com\'è andata?', { onCancel: () => close(), onDone: save, doneLabel: 'Salva' }),
+    return h('div', null, sheetBar('Com\'è andata?', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
       h('label', { class: 'field' }, h('span', null, e.type === 'torneo' ? 'Minuti giocati in totale' : 'Durata (minuti)'), num('durationMin')),
       ['torneo', 'partita'].includes(e.type) ? h('label', { class: 'field' }, h('span', null, 'Partite giocate'), num('games')) : null,
       h('div', { class: 'flabel' }, e.type === 'torneo' ? 'Sforzo medio percepito (RPE 1–10)' : 'Sforzo percepito (RPE 1–10)'), rpeRow,
       h('label', { class: 'field' }, h('span', null, 'Note'), h('textarea', { onInput: (ev) => { a.note = ev.target.value; } }, a.note)),
       h('p', { class: 'foot' }, 'Con durata e sforzo l\'app calcola il carico (RPE × minuti) e lo usa nel riepilogo settimanale. Se non li sai, lasciali vuoti: non viene stimato nulla.'), err);
-  }, { label: 'Registra attività' });
+  }, { label: 'Registra attività', guard: true });
 }
 
 // ---- Registrazione per giornata (tornei e attività di più giorni): tutto facoltativo, nessun valore stimato.
 function daySheet(ctx, e, row) {
   const cur = e.dailyActual?.[row.date] || {};
   const a = { games: cur.games ?? null, durationMin: cur.durationMin ?? null, rpe: cur.rpe ?? null, note: cur.note || '' };
-  openSheet((close) => {
+  openSheet((close, cancel) => {
     const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo medio percepito della giornata da 1 a 10' });
     const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(a.rpe === v), onClick: () => { a.rpe = a.rpe === v ? null : v; drawR(); } }, String(v))));
     drawR();
@@ -127,14 +127,14 @@ function daySheet(ctx, e, row) {
       delete daily[row.date];
       await write(daily, 'Dati della giornata tolti');
     };
-    return h('div', null, sheetBar(capitalize(formatDate(row.date, { weekday: true })), { onCancel: () => close(), onDone: save, doneLabel: 'Salva' }),
+    return h('div', null, sheetBar(capitalize(formatDate(row.date, { weekday: true })), { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
       h('label', { class: 'field' }, h('span', null, 'Partite giocate'), num('games', 'Partite giocate')),
       h('label', { class: 'field' }, h('span', null, 'Durata complessiva del gioco (minuti)'), num('durationMin', 'Durata complessiva del gioco in minuti')),
       h('div', { class: 'flabel' }, 'Sforzo medio percepito (RPE 1–10)'), rpeRow,
       h('label', { class: 'field' }, h('span', null, 'Note'), h('textarea', { 'aria-label': 'Note della giornata', onInput: (ev) => { a.note = ev.target.value; } }, a.note)),
       h('p', { class: 'foot' }, 'Compila solo quello che sai. Il carico della giornata (RPE × minuti) c\'è solo se inserisci sia lo sforzo sia la durata: nulla viene stimato.'),
       err, row.registrata ? h('button', { class: 'btn danger block', style: 'margin-top:10px', onClick: remove }, 'Togli i dati di questa giornata') : null);
-  }, { label: 'Registra la giornata' });
+  }, { label: 'Registra la giornata', guard: true });
 }
 
 function giornateSection(ctx, e) {

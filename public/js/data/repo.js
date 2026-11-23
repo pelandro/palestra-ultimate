@@ -9,6 +9,7 @@ import { newTestResult, validateTestResult, allTestTypes } from '../core/testAtl
 import { emptyWorkout, finishWorkout, reopenedWorkout } from '../core/workout.js';
 import { dateStr, addDays } from '../core/dates.js';
 import { sedutePerNuovaVersione } from '../core/proposteAI.js';
+import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
@@ -20,6 +21,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   restAuto: true, // il timer di recupero parte da solo dopo «Fatta»
   restSound: true,
   dismissedHints: [], // suggerimenti chiusi dall'utente
+  recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)
 };
 
 export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
@@ -372,6 +374,35 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         await batch(ops);
         return { proposal: rec, program, version };
       });
+    },
+
+    // ---- Diario del recupero: un record al giorno (ID stabile), facoltativo, eliminazione recuperabile
+    async listRecovery({ withDeleted = false } = {}) {
+      return (await backend.getAll('recovery')).filter((r) => withDeleted || !r.deletedAt).sort((a, b) => b.date.localeCompare(a.date));
+    },
+    async getRecovery(date) {
+      const r = await backend.get('recovery', recoveryId(date));
+      return r && !r.deletedAt ? r : null;
+    },
+    // Salva (o aggiorna) il giorno: i campi non indicati restano come sono.
+    saveRecovery(fields) {
+      return exclusive(async () => {
+        const at = now();
+        const cur = await backend.get('recovery', recoveryId(fields.date));
+        const rec = cur ? normalizeRecovery({ ...cur, ...fields, id: cur.id, createdAt: cur.createdAt, updatedAt: at, deletedAt: null }) : newRecovery(fields, at);
+        const errors = validateRecovery(rec);
+        if (errors.length) { const e = new Error(errors[0]); e.errors = errors; throw e; }
+        await backend.put('recovery', rec);
+        return rec;
+      });
+    },
+    async deleteRecovery(date) {
+      const r = await backend.get('recovery', recoveryId(date));
+      if (r) await backend.put('recovery', { ...r, deletedAt: now(), updatedAt: now() });
+    },
+    async restoreRecovery(date) {
+      const r = await backend.get('recovery', recoveryId(date));
+      if (r) await backend.put('recovery', { ...r, deletedAt: null, updatedAt: now() });
     },
 
     // ---- Backup

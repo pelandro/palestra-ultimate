@@ -14,6 +14,7 @@ import { startFromProgram, startFree } from '../data/sessione.js';
 import { rings } from './chart.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, skipOccurrence, moveOccurrence, runSuggestionAction } from './azioni.js';
 import { conControlloSeduta } from './comuni.js';
+import { recoveryToday } from './recupero.js';
 
 export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -79,6 +80,53 @@ function hintCard(ctx, s) {
       s.actions.map((a) => h('button', { class: 'btn sm gray', onClick: () => runSuggestionAction(ctx, a) }, a.label))));
 }
 
+// Cosa fare oggi, in una riga e un gesto: la seduta prevista (con «Inizia»), ciò che è già stato fatto, oppure il giorno libero.
+function heroOggi(ctx, { today, plan, data, exMap }) {
+  const todays = plan.items.filter((o) => o.date === today && o.status !== 'spostata');
+  const pending = todays.find((o) => ['programmata', 'non_registrata'].includes(o.status));
+  const done = todays.filter((o) => ['completata', 'parziale'].includes(o.status));
+  const exercisesOf = (o) => data.programs.find((p) => p.id === o.programId)?.versions.find((v) => v.id === o.versionId)?.sessions.find((x) => x.id === o.sessionId)?.exercises || [];
+  const shown = [];
+  if (pending) {
+    shown.push(pending.key);
+    const exs = exercisesOf(pending);
+    return { shown, node: h('div', { class: 'card hero' },
+      h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Oggi tocca a te'), h('span', { class: 'when' }, pending.programName || '')),
+      h('h3', null, pending.sessionName),
+      exs.length ? h('p', { class: 'muted', style: 'margin-top:4px' }, `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}: ${exs.slice(0, 3).map((pe) => exMap.get(pe.exerciseId)?.name || pe.exerciseId).join(', ')}${exs.length > 3 ? '…' : ''}`) : null,
+      h('div', { class: 'row', style: 'margin-top:14px' },
+        h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: () => openOccurrence(ctx, pending) }, icon('play'), 'Inizia la seduta'),
+        h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: sposta o segna come saltata', onClick: () => occMenu(ctx, pending) }, icon('menu')))) };
+  }
+  const next = nextPlanned(plan.items, addDays(today, 1));
+  const nextTxt = next ? `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.` : null;
+  if (done.length) {
+    shown.push(...done.map((o) => o.key));
+    const sets = done.reduce((t, o) => { const w = data.workouts.find((x) => x.id === o.workoutId); return t + (w ? workoutSummary(w).sets : 0); }, 0);
+    return { shown, node: h('div', { class: 'card hero done' },
+      h('div', { class: 'card-h t-gym' }, icon('spunta'), h('span', null, 'Fatto per oggi')),
+      h('h3', null, done.map((o) => o.sessionName).join(' · ')),
+      h('p', { class: 'muted', style: 'margin-top:4px' }, `${done.some((o) => o.status === 'parziale') ? 'Seduta parziale' : 'Seduta completata'}${sets ? ` · ${sets} serie` : ''}.`),
+      nextTxt ? h('p', { class: 'foot', style: 'margin-top:8px' }, nextTxt) : null) };
+  }
+  if (todays.some((o) => o.status === 'saltata')) {
+    shown.push(...todays.map((o) => o.key));
+    return { shown, node: h('div', { class: 'card hero' }, h('div', { class: 'card-h t-gym' }, icon('salta'), h('span', null, 'Seduta saltata')), h('h3', null, todays[0].sessionName), nextTxt ? h('p', { class: 'foot', style: 'margin-top:8px' }, nextTxt) : null) };
+  }
+  if (data.programs.some((p) => p.isCurrent && !p.archived)) {
+    return { shown, node: h('div', { class: 'card hero' },
+      h('div', { class: 'card-h t-gym' }, icon('luna'), h('span', null, 'Oggi nessuna seduta prevista')),
+      nextTxt ? h('p', null, nextTxt) : h('p', { class: 'muted' }, 'Puoi comunque registrare una seduta libera o un\'attività.')) };
+  }
+  return { shown, node: null };
+}
+
+// Gare e prove in arrivo oltre la prima settimana (le altre sono già in «Prossimi 7 giorni»).
+function inArrivo(data, today) {
+  return data.events.filter((e) => isActive(e) && e.status === 'programmato' && ['torneo', 'partita', 'test'].includes(e.type) && e.date > addDays(today, 7) && e.date <= addDays(today, 45))
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+}
+
 export async function view(ctx) {
   const { repo, go } = ctx;
   const today = dateStr();
@@ -111,6 +159,10 @@ export async function view(ctx) {
       h('div', { class: 'btn primary block', style: 'margin-top:14px' }, icon('play'), 'Riprendi')));
   }
 
+  // ---- cosa fare oggi
+  const heroInfo = running ? { shown: [], node: null } : heroOggi(ctx, { today, plan, data, exMap });
+  if (heroInfo.node) root.append(heroInfo.node);
+
   // ---- settimana: anelli solo quando c'è un obiettivo reale (giorni scelti o attività inserite)
   const adh = adherence(plan.items, ws, we, today);
   const plannedWeek = plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length;
@@ -135,10 +187,10 @@ export async function view(ctx) {
       !plannedWeek ? h('p', { class: 'foot', style: 'margin-top:12px' }, 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.') : adh.planned ? h('p', { class: 'foot', style: 'margin-top:12px' }, `Costanza della settimana: ${adh.pct}% (${adh.completed + adh.partial} su ${adh.planned} fino a oggi).`) : null)));
 
   // ---- oggi
-  const agenda = dayAgenda(data, plan, today);
-  const todayBox = section('In programma oggi');
+  const agenda = dayAgenda(data, plan, today).filter((it) => !(it.kind === 'plan' && heroInfo.shown.includes(it.occ.key)));
+  const todayBox = section(heroInfo.node ? 'Anche oggi' : 'In programma oggi');
   if (agenda.length) todayBox.append(list(...agenda.map((it) => agendaCell(ctx, it))));
-  else {
+  else if (!heroInfo.node) {
     const next = nextPlanned(plan.items, addDays(today, 1));
     todayBox.append(h('div', { class: 'card' }, h('p', null, 'Niente in programma oggi.'),
       next ? h('p', { class: 'foot', style: 'margin-top:4px' }, `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.`) : null));
@@ -159,11 +211,19 @@ export async function view(ctx) {
         h('button', { class: 'btn primary block', style: 'margin-top:14px', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, nx.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia')));
     }
   }
-  root.append(todayBox);
+  if (agenda.length || !heroInfo.node) root.append(todayBox);
+
+  // ---- diario del recupero (facoltativo)
+  const rec = hasData ? recoveryToday(ctx, data) : null;
+  if (rec) root.append(rec.classList?.contains('cell') ? list(rec) : rec);
+
+  // ---- gare e prove in arrivo
+  const arrivo = inArrivo(data, today);
+  if (arrivo.length) root.append(section('In arrivo', {}, list(...arrivo.map((e) => { const n = daysBetween(today, e.date); return cell({ icon: TIPI_EVENTO[e.type].icona, tint: `t-${e.type}`, title: eventTitle(e), sub: `${formatDate(e.date, { weekday: true })}${e.endDate && e.endDate !== e.date ? ` – ${formatDate(e.endDate)}` : ''}`, value: `tra ${n} giorni`, href: `#/attivita/${e.id}` }); }))));
 
   // ---- suggerimenti
   const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints });
-  if (hints.length) root.append(section('Suggerimenti', {}, h('div', { class: 'stack' }, hints.slice(0, 4).map((s) => hintCard(ctx, s))),
+  if (hints.length) root.append(section('Suggerimenti', {}, h('div', { class: 'stack' }, hints.slice(0, 2).map((s) => hintCard(ctx, s))),
     h('p', { class: 'foot', style: 'margin:8px 4px 0' }, 'Sono proposte: l\'app non cambia mai la scheda da sola.')));
 
   // ---- azioni rapide

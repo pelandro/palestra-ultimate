@@ -1,6 +1,7 @@
 // Catalogo esercizi essenziale (nucleo curato, estendibile dall'utente).
 // Gli ID sono stabili: non si cambiano mai, anche se il nome viene corretto.
 // I testi sono indicazioni generali di tecnica, non consigli medici né prescrizioni personali.
+import { VIDEO_CURATI } from './videoCurati.js';
 
 export const CATEGORIE = {
   forza: 'Forza',
@@ -410,6 +411,9 @@ export const CATALOGO = [
   }),
 ];
 
+// Video curati (core/videoCurati.js): una copia per esercizio, così nessuna modifica li condivide per errore.
+for (const e of CATALOGO) e.videos = (VIDEO_CURATI[e.id] || []).map((v) => ({ ...v }));
+
 export const CATALOGO_MAP = new Map(CATALOGO.map((e) => [e.id, e]));
 
 // Il catalogo è una base: l'utente può aggiungere esercizi propri (custom) e modificare
@@ -424,13 +428,19 @@ export function mergeExercises(catalogo, docs) {
   const base = catalogo.map((e) => {
     const o = overrides.get(e.id);
     const merged = o ? { ...e, ...pickOverride(o) } : { ...e };
+    // I link curati restano, tranne quelli che l'utente ha tolto (`videosHidden`); i suoi (`videos` dell'override) si aggiungono.
+    if (o) {
+      const nascosti = new Set(o.videosHidden || []);
+      merged.videos = [...e.videos.filter((v) => !nascosti.has(v.url)), ...(o.videos || [])];
+      merged.videosHidden = [...nascosti];
+    }
     return { ...merged, source: 'catalogo', archived: !!o?.archived };
   });
   const mine = custom.map((c) => ({ ...defaultsCustom(), ...c, source: 'personale', archived: !!c.archived }));
   return [...base, ...mine];
 }
 
-const OVERRIDABLE = ['videos', 'userNote', 'caution'];
+const OVERRIDABLE = ['userNote', 'caution'];
 function pickOverride(o) {
   const out = {};
   for (const k of OVERRIDABLE) if (k in o) out[k] = o[k];

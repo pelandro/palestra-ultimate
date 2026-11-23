@@ -255,25 +255,26 @@ test('approvazione come scheda nuova, rifiuto, riapertura e cancellazione recupe
   assert.equal((await r.rejectProposal(a.id)).status, 'approvata', 'una proposta approvata non si rifiuta');
 });
 
-test('backup: formato 3, i file dei formati 1 e 2 si importano senza perdite', async () => {
-  assert.equal(FORMATO, 3);
-  for (const nome of ['backup-formato1.json', 'backup-formato2.json']) {
+test('backup: formato 4, i file dei formati 1, 2 e 3 si importano senza perdite', async () => {
+  assert.equal(FORMATO, 4);
+  for (const nome of ['backup-formato1.json', 'backup-formato2.json', 'backup-formato3.json']) {
     const old = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', nome), 'utf8'));
     const mig = migrateBackup(old);
-    assert.equal(mig.formato, 3);
+    assert.equal(mig.formato, 4);
     assert.ok(validateBackup(mig).ok, nome);
     const r = mk();
     assert.ok((await r.importBackup(old)).ok, nome);
     const dump = (await r.exportBackup()).data;
     for (const k of Object.keys(old.data)) assert.deepEqual([...dump[k]].sort((a, b) => a.id.localeCompare(b.id)), [...old.data[k]].sort((a, b) => a.id.localeCompare(b.id)), `${nome}: archivio ${k}`);
-    assert.deepEqual(dump.proposals, []);
+    assert.deepEqual(dump.recovery, [], 'il diario del recupero parte vuoto');
+    if (!old.data.proposals?.length) assert.deepEqual(dump.proposals, []);
   }
   // un backup con proposte fa il giro completo
   const { r } = await scenario();
   const val = validaRisposta(JSON.stringify(planValido()), ctxV());
   const rec = await r.createProposal({ proposal: val.proposta, meta: { chars: 5 } });
   const file = JSON.parse(JSON.stringify(await r.exportBackup()));
-  assert.equal(file.formato, 3);
+  assert.equal(file.formato, 4);
   const r2 = mk();
   assert.ok((await r2.importBackup(file)).ok);
   assert.equal((await r2.getProposal(rec.id)).proposal.name, 'Blocco di potenza');

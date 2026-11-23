@@ -42,7 +42,7 @@ test('esercizi: personali, override dei link, archiviazione', async () => {
   assert.equal(list.length, CATALOGO.length + 1);
   assert.equal(list.find((e) => e.id === mine.id).source, 'personale');
   await r.saveOverride('back_squat', { videos: [{ url: 'https://example.com/v', label: 'Prova', verifiedAt: '2026-03-01' }] });
-  assert.equal((await r.getExercise('back_squat')).videos.length, 1);
+  assert.equal((await r.getExercise('back_squat')).videos.length, CATALOGO.find((e) => e.id === 'back_squat').videos.length + 1, 'il link aggiunto si somma a quelli curati');
   await r.setArchived('back_squat', true);
   list = await r.listExercises();
   assert.ok(!list.some((e) => e.id === 'back_squat'));

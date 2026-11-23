@@ -391,7 +391,7 @@ export async function view(ctx, { id }) {
     const suggested = live() ? suggestStatus(w) : ['completata', 'parziale', 'saltata'].includes(w.status) ? w.status : 'completata';
     let status = suggested;
     let srpe = w.sessionRpe;
-    openSheet((close) => {
+    openSheet((close, cancel) => {
       const opts = [['completata', 'Ho fatto tutto quello che era previsto.'], ['parziale', 'Ho fatto una parte: restano registrate le serie svolte.'], ['saltata', 'Non ho svolto la seduta.']];
       const wrap = h('div', { class: 'list' });
       const noteIn = h('textarea', { placeholder: 'Come è andata, motivo se non l\'hai fatta, sensazioni…', 'aria-label': 'Note sulla seduta' }, w.note || '');
@@ -418,13 +418,13 @@ export async function view(ctx, { id }) {
         toast(status === 'saltata' ? 'Seduta segnata come saltata' : 'Seduta salvata');
         ctx.render();
       };
-      return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: () => close(), onDone: save, doneLabel: 'Salva' }),
+      return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
         wrap,
         h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE della seduta, facoltativo)'), rpeRow,
         h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn, durNote,
         h('p', { class: 'foot', style: 'margin:6px 4px 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.'),
         h('div', { class: 'group-h' }, 'Note'), noteIn);
-    }, { label: 'Termina seduta' });
+    }, { label: 'Termina seduta', guard: true });
   }
 
   function drawSummary() {
