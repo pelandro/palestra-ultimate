@@ -11,6 +11,7 @@ Rispondi sempre in italiano, in modo semplice ma completo. Non sei un medico né
 | `npm start` | Server locale su <http://localhost:8080> (`node tools/serve.js [porta]`) |
 | `npm run precache` | **Dopo ogni modifica in `public/`**: rigenera `public/precache.json` e l'impronta in `public/sw.js` (un test lo verifica) |
 | `npm run test:browser` | Prova completa in Chromium (320, 375, 390, 430, tablet, desktop; serve Playwright, in CI lo installa il lavoro «browser»). Salva gli screenshot in `prova-schermate/` o dove indica `SHOTS` |
+| `npm run test:browser:ci` | La stessa prova con i caratteri di GitHub (DejaVu Sans, più larghi): riproduce in locale i problemi di impaginazione che compaiono solo in CI (Linux) |
 | `npm run test:aggiornamento` | Prova di aggiornamento reale: la versione di `origin/main` crea dati, poi allo stesso indirizzo si serve il ramo e si controlla che nulla vada perso (serve Playwright e git; gira anche in CI) |
 | `npm run icone` | Rigenera le icone PNG |
 

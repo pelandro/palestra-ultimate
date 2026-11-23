@@ -10,7 +10,8 @@
     "icone": "node tools/icone.cjs",
     "test:browser": "node tools/prova-browser.cjs",
     "precache": "node tools/precache.js",
-    "test:aggiornamento": "node tools/prova-aggiornamento.cjs"
+    "test:aggiornamento": "node tools/prova-aggiornamento.cjs",
+    "test:browser:ci": "FONTCONFIG_FILE=tools/fonts-ci.conf node tools/prova-browser.cjs"
   },
   "engines": {
     "node": ">=18"

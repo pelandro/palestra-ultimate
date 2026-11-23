@@ -422,10 +422,10 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .plan { color: var(--label-2); font-size: 15px; margin-top: 2px; }
 .last { font-size: 14px; margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--fill); color: var(--label-2); }
 .last b { color: var(--label); font-weight: 600; }
-.sets { margin-top: 12px; display: grid; gap: 8px; }
+.sets { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* colonna che si stringe: con caratteri più larghi le righe non escono dallo schermo */
 .setrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: var(--r-sm); background: var(--surface-2); border: 0; width: 100%; text-align: left; color: var(--label); }
 .setrow .n { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); font-weight: 700; font-size: 14px; }
-.setrow .v { flex: 1; font-weight: 600; font-size: 17px; font-family: var(--font-round); font-variant-numeric: tabular-nums; }
+.setrow .v { flex: 1; min-width: 0; font-weight: 600; font-size: 17px; font-family: var(--font-round); font-variant-numeric: tabular-nums; }
 .setrow .v small { color: var(--label-2); font-weight: 500; font-size: 13px; font-family: var(--font); }
 .setrow.done .n { background: var(--ok); color: #04170b; }
 .setrow.done .n svg { width: 16px; height: 16px; stroke-width: 3; }
@@ -452,6 +452,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .rpe button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 .rpe .lbl { font-size: 11px; font-weight: 700; color: var(--label-2); width: 34px; text-transform: uppercase; letter-spacing: 0.04em; }
 .rpe.grid5 { display: grid; grid-template-columns: repeat(5, 1fr); }
+/* schermi stretti: l'etichetta RPE/RIR va sopra, così i cinque pulsanti restano larghi abbastanza da toccare */
+@media (max-width: 359px) { .rpe { flex-wrap: wrap; } .rpe .lbl { flex-basis: 100%; width: auto; } .panel { padding: 12px; } }
 .sessionbar { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--gut)) 12px; padding: calc(var(--sat) + 6px) var(--gut) 10px; background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 0.5px solid var(--sep); }
 .sessionbar .meta { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--label-2); margin-top: 6px; }
 .sessionbar .meta .num { color: var(--label); font-weight: 600; }
