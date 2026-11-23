@@ -112,3 +112,31 @@ test('i confronti non modificano i risultati dei test', () => {
   confronto(tests); lettura(confronto(tests));
   assert.equal(JSON.stringify(tests), copia);
 });
+
+test('soglie dalle ricerche: CMJ sotto il coefficiente di variazione, sprint sotto la variazione minima con fotocellule', () => {
+  // CMJ: +3,75% è dentro la variabilità (3,8–5,8%): stabile; +10% no
+  assert.equal(confronto([t('cmj', '2026-09-10', 40), t('cmj', '2026-11-10', 41.5)])[0].stato, 'stabile');
+  assert.equal(confronto([t('cmj', '2026-09-10', 40), t('cmj', '2026-11-10', 44)])[0].stato, 'migliorato');
+  assert.match(confronto([t('cmj', '2026-09-10', 40), t('cmj', '2026-11-10', 44)])[0].soglia.fonte, /MB26/);
+  // sprint 20 m con fotocellule: 0,05 s è sotto la variazione minima (0,057 s), 0,07 s no
+  const foto = (v) => t('sprint_20', v[0], v[1], { protocol: 'Fotocellule, 3 risultati, migliore' });
+  assert.equal(confronto([foto(['2026-09-10', 2.71]), foto(['2026-11-10', 2.66])])[0].stato, 'stabile');
+  assert.equal(confronto([foto(['2026-09-10', 2.71]), foto(['2026-11-10', 2.64])])[0].stato, 'migliorato');
+  // senza fotocellule resta la soglia di partenza, dichiarata non validata
+  const senza = confronto([t('sprint_20', '2026-09-10', 2.71), t('sprint_20', '2026-11-10', 2.64)])[0];
+  assert.match(senza.soglia.fonte, /non validata/);
+});
+
+test('due test a meno di 7 giorni si segnalano (la finestra più usata negli studi)', () => {
+  const c = confronto([t('cmj', '2026-11-01', 40), t('cmj', '2026-11-04', 46)]);
+  assert.ok(c[0].note.some((x) => /3 giorni di distanza/.test(x)));
+  const ok = confronto([t('cmj', '2026-10-01', 40), t('cmj', '2026-11-04', 46)]);
+  assert.ok(!ok[0].note.some((x) => /giorni di distanza/.test(x)));
+});
+
+test('l\'RSI da drop jump è un test di salto, con protocollo da indicare', () => {
+  const c = confronto([t('rsi_dj', '2026-09-10', 1.8, { protocol: 'box 30 cm' }), t('rsi_dj', '2026-11-10', 2.1, { protocol: 'box 30 cm' })]);
+  assert.equal(c[0].capacita, 'salto');
+  assert.equal(c[0].stato, 'migliorato');
+  assert.equal(capacitaDi('rsi_dj'), 'salto');
+});

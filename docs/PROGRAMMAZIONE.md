@@ -106,7 +106,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 
 | Parametro | Valore | Provenienza | Significato |
 |---|---|---|---|
-| `stima.maxRep` | 10 | regola del progetto | Oltre 10 ripetizioni la stima del massimale è troppo incerta (regola del progetto: il tetto vale solo per la stima, mai per ciò che si registra). |
+| `stima.maxRep` | 10 | regola del progetto | Oltre 10 ripetizioni la stima del massimale è troppo incerta (regola del progetto: il tetto vale solo per la stima, mai per ciò che si registra). Le formule sono più accurate con 3–6 ripetizioni e peggiorano oltre le 10 (MB23). |
 | `stima.maxRiserva` | 3 | scelta applicata | Serie con più di 3 ripetizioni in riserva non entrano nella stima: sarebbe una congettura. |
 | `stima.maxRepEffettive` | 12 | scelta applicata | Ripetizioni + riserva oltre 12: la formula non è più ragionevole. |
 | `stima.sedute` | 3 | scelta applicata | La stima è la mediana delle migliori delle ultime 3 sedute: una seduta anomala non la sposta. |
@@ -118,20 +118,20 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `carico.passoManubriKg` | 2 | scelta applicata | Salto minimo con manubri e kettlebell. |
 | `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola. |
 | `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
-| `stallo.sedute` | 4 | scelta applicata | Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. |
+| `stallo.sedute` | 4 | scelta applicata | Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l'ottava e la dodicesima (MB24). |
 | `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
 | `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
-| `volume.contattiPlioSeduta` | 40 | scelta applicata | Oltre circa 40 contatti pliometrici in una seduta si segnala di tenerli bassi (il documento dice poche ripetizioni e qualità prima del volume, MB8, ma non dà un tetto). |
-| `volume.serieMinPrincipale` | 3 | documento di partenza (MB6) | Per i lavori principali il documento riporta 3–5 serie. |
-| `volume.serieMaxPrincipale` | 5 | documento di partenza (MB6) | Per i lavori principali il documento riporta 3–5 serie. |
-| `volume.saltoSettimana` | 1,5 | scelta applicata | Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. |
+| `volume.contattiPlioSeduta` | 80 | scelta applicata | Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21). |
+| `volume.serieMinPrincipale` | 2 | documento di partenza (MB20) | Per i lavori principali 2–3 serie per esercizio e per seduta bastano per la forza; sotto le 2 serie lo stimolo può essere scarso. |
+| `volume.serieMaxPrincipale` | 5 | documento di partenza (MB6) | Per i lavori principali il documento di partenza riporta fino a 5 serie; 4–6 serie non risultano superiori a 2–3 (MB20). |
+| `volume.saltoSettimana` | 1,5 | scelta applicata | Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28). |
 | `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
-| `fase.saltoCarico` | 1,5 | scelta applicata | Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. |
+| `fase.saltoCarico` | 1,5 | scelta applicata | Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28). |
 | `fase.minSerieRpe` | 4 | scelta applicata | Servono almeno 4 serie con RPE registrato nelle ultime sedute per parlare di sforzo medio. |
 | `fase.caricoAltoSedute` | 2 | scelta applicata | Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti. |
 | `fase.rpeAlto` | 9 | scelta applicata | RPE medio da 9 in su: il documento invita a evitare il cedimento sistematico (MB7) ma non dà una soglia. |
@@ -142,7 +142,19 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `prestazione.periodoBreveGiorni` | 21 | scelta applicata | Sotto 21 giorni il periodo è breve: i risultati possono variare per errore di misura o per il giorno. |
 | `prestazione.giorniDaGara` | 2 | scelta applicata | Un test a non più di 2 giorni da una gara è meno affidabile. |
 | `prestazione.testVecchioGiorni` | 120 | scelta applicata | Con l'ultimo test di oltre 120 giorni fa si invita a ripeterli. |
-| `prestazione.cambioMinimoPct` | 2,5 | scelta applicata | Sotto il 2,5% di variazione un risultato è «stabile»: potrebbe essere errore di misura. |
+| `prestazione.cmjVariabilitaPct` | 5,8 | documento di partenza (MB26) | Per l'altezza del CMJ il coefficiente di variazione è del 3,8–5,8%: sotto il limite alto una variazione non si distingue dalla variabilità. |
+| `prestazione.mdcSprint10` | 0,044 | documento di partenza (MB26) | Variazione minima rilevabile (MDC95) dello sprint 0–10 m con fotocellule, in secondi. |
+| `prestazione.mdcSprint20` | 0,057 | documento di partenza (MB26) | Variazione minima rilevabile (MDC95) dello sprint 0–20 m con fotocellule, in secondi. |
+| `prestazione.giorniMinimiTest` | 7 | documento di partenza (MB26) | La finestra tra due test dello stesso tipo più usata negli studi è di 7 giorni: più ravvicinati si segnalano. |
+| `prestazione.cambioMinimoPct` | 2,5 | scelta applicata | Soglia di partenza per i test senza dati di affidabilità (505, pro-agility, squat jump, salto in lungo): sotto il 2,5% un risultato è «stabile», ma non è una soglia validata. |
+
+## Che cosa dicono le ricerche (e che cosa no)
+
+Le ricerche integrative (`docs/kit/04_ricerche_integrative.md`, punti MB20–MB31) confermano alcune scelte e ne correggono altre:
+- **Confermato:** carichi alti e poche serie per la forza, niente cedimento sistematico, RPE/RIR utili ma sottostimati lontano dal cedimento, stima del massimale affidabile con 3–6 ripetizioni e meno oltre le 10, una seduta settimanale che mantiene la forza in stagione, 48 ore tra forza o potenza e gara.
+- **Corretto:** 2–3 serie per esercizio principale bastano e 4–6 non sono superiori (la nota «poche serie» parte sotto le 2); i contatti pliometrici non hanno un numero ottimale dimostrato (la segnalazione parte da 80); la variazione minima dei test dipende dal test (CMJ 5,8%, sprint con fotocellule 0,044 e 0,057 s).
+- **Non stabilito dalle ricerche** (quindi resta «scelta applicata»): volume settimanale ottimale per atleti di Ultimate, durata del taper per tornei di più giorni, definizione di stallo, deload, valori di riferimento dei test per maschi di 18–25 anni, protocolli ufficiali WFDF o USA Ultimate di prevenzione e recupero.
+- **Rapporto acuto/cronico (ACWR):** contestato; l'app non lo usa per prevedere infortuni e lo dice nelle segnalazioni sul volume.
 
 ## Limiti noti
 

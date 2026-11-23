@@ -4,7 +4,8 @@
 import { uid } from './ids.js';
 
 export const TIPI_TEST = [
-  { id: 'cmj', label: 'Salto con contromovimento (CMJ)', breve: 'CMJ', unit: 'cm', better: 'higher', dec: 1, hint: 'Per esempio: mani sui fianchi, 3 prove, si registra la migliore.' },
+  { id: 'cmj', label: 'Salto con contromovimento (CMJ)', breve: 'CMJ', unit: 'cm', better: 'higher', dec: 1, hint: 'Per esempio: mani sui fianchi, 3 prove, si registra la migliore. Indica come misuri: app come MyJump2 e pedane concordano con la pedana di forza, i tappetini tipo Just Jump danno valori più alti (circa 10 cm).' },
+  { id: 'rsi_dj', label: 'RSI da drop jump (reattività)', breve: 'RSI', unit: '', better: 'higher', dec: 2, hint: 'Altezza del salto ÷ tempo di contatto a terra, da un drop jump. Indica l\'altezza del box e come misuri: i protocolli di RSI (drop jump, CMJ rebound, salti ripetuti) non sono confrontabili tra loro.' },
   { id: 'squat_jump', label: 'Squat jump', breve: 'Squat jump', unit: 'cm', better: 'higher', dec: 1 },
   { id: 'broad_jump', label: 'Salto in lungo da fermo', breve: 'Lungo da fermo', unit: 'cm', better: 'higher', dec: 0 },
   { id: 'sl_broad_jump', label: 'Salto in lungo su una gamba', breve: 'Lungo 1 gamba', unit: 'cm', better: 'higher', dec: 0, sided: true },

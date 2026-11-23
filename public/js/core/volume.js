@@ -166,7 +166,7 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
     }
     // 2) contatti pliometrici
     const contatti = esercizi.reduce((t, { pe, ex }) => t + contattiPrevisti(pe, ex), 0);
-    if (contatti > p('volume.contattiPlioSeduta')) out.push({ id: `plio:${s.id}`, livello: 'attenzione', testo: `«${s.name}»: circa ${contatti} contatti pliometrici.`, perche: 'Il documento di partenza suggerisce poche ripetizioni, con qualità e intenzione più importanti del volume (MB8): valuta di ridurre.' });
+    if (contatti > p('volume.contattiPlioSeduta')) out.push({ id: `plio:${s.id}`, livello: 'attenzione', testo: `«${s.name}»: circa ${contatti} contatti pliometrici.`, perche: 'Il documento di partenza suggerisce poche ripetizioni, con qualità e intenzione più importanti del volume (MB8), e più salti non danno effetti maggiori (MB21): valuta di ridurre o di salire più gradualmente.' });
     // 3) ordine: salti e potenza prima della forza pesante
     const idxForza = esercizi.findIndex(({ ex }) => ex.categoria === 'forza' && ruoloDi(ex) === 'principale');
     const dopo = esercizi.filter(({ ex }, i) => idxForza >= 0 && i > idxForza && (ex.categoria === 'pliometria' || (ex.categoria === 'potenza' && ex.pattern === 'jump')));
@@ -175,8 +175,8 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
     for (const { pe, ex } of esercizi) {
       if (ruoloDi(ex) !== 'principale' || ex.measure !== 'kg_reps') continue;
       const serie = serieDiPrescrizione(pe, ex.laterality);
-      if (serie < p('volume.serieMinPrincipale')) out.push({ id: `poche:${s.id}:${pe.exerciseId}`, livello: 'info', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} ${serie === 1 ? 'serie' : 'serie'}.`, perche: 'Il documento riporta per i lavori principali 3–5 serie (MB6): con meno serie lo stimolo può essere scarso, ma dipende dall\'obiettivo e dal periodo.' });
-      if (serie > p('volume.serieMaxPrincipale')) out.push({ id: `molte:${s.id}:${pe.exerciseId}`, livello: 'attenzione', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} serie.`, perche: 'Oltre le 3–5 serie riportate dal documento per i lavori principali (MB6) la fatica cresce più dello stimolo: valuta.' });
+      if (serie < p('volume.serieMinPrincipale')) out.push({ id: `poche:${s.id}:${pe.exerciseId}`, livello: 'info', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} ${serie === 1 ? 'serie' : 'serie'}.`, perche: 'Nelle ricerche su uomini allenati 2–3 serie per esercizio bastano per la forza (MB20): con meno di 2 serie lo stimolo può essere scarso, ma dipende dall\'obiettivo e dal periodo.' });
+      if (serie > p('volume.serieMaxPrincipale')) out.push({ id: `molte:${s.id}:${pe.exerciseId}`, livello: 'attenzione', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} serie.`, perche: 'Oltre le 5 serie dei lavori principali (MB6) la fatica cresce più dello stimolo: 4–6 serie non risultano superiori a 2–3 (MB20). Valuta.' });
     }
   }
   // 5) capacità senza nessun lavoro diretto nella scheda (solo informativo)
