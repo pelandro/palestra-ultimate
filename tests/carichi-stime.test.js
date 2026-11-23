@@ -136,6 +136,15 @@ test('riferimento: la stima più recente supera una prova più vecchia, e lo sca
   assert.equal(rif.prova.kg, 110, 'la prova resta visibile');
 });
 
+test('riferimento: due sedute poco affidabili (senza RPE) non scalzano una prova recente', () => {
+  const w = ['2026-10-12', '2026-10-19'].map((d) => seduta(d, [serie(80, 8)]));
+  const rif = riferimentoCarico({ workouts: w, tests: [prova('2026-10-05', 140, 1)], exerciseId: 'back_squat', today: '2026-10-25' });
+  assert.equal(rif.stima.affidabilita, 'bassa');
+  assert.equal(rif.fonte, 'prova');
+  assert.equal(rif.e1rm, 140);
+  assert.ok(caricoSuggerito(rif, { repsMin: 5, rpe: 8 }).kg > 0, 'la prova buona permette di proporre un carico');
+});
+
 test('riferimento: prova datata senza stime = bassa affidabilità e nessun carico calcolato', () => {
   const rif = riferimentoCarico({ workouts: [], tests: [prova('2026-03-01', 140, 1)], exerciseId: 'back_squat', today: '2026-11-20' });
   assert.equal(rif.fonte, 'prova');

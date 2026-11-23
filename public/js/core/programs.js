@@ -1,5 +1,8 @@
 // Schede: prescrizioni, descrizione testuale, validazione dell'importazione, seduta successiva.
 import { uid } from './ids.js';
+import { RUOLI } from './catalogoNucleo.js';
+
+const RUOLI_AMMESSI = Object.keys(RUOLI);
 
 // Valori iniziali del modulo, modificabili: NON sono una prescrizione personale.
 export function newPrescription(exercise) {
@@ -79,6 +82,7 @@ export function validateProgramDraft(obj, knownExerciseIds) {
         id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets,
         repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
         rpe: e.rpe ?? null, restSec: e.restSec ?? null,
+        ...(typeof e.perLato === 'boolean' ? { perLato: e.perLato } : {}), ...(RUOLI_AMMESSI.includes(e.ruolo) ? { ruolo: e.ruolo } : {}),
         intent: e.intent || '', loadCriterion: e.loadCriterion || '', note: e.note || '', progression: e.progression || '', rationale: e.rationale || '',
         alternatives: Array.isArray(e.alternatives) ? e.alternatives.filter((a) => knownExerciseIds.has(a)) : [],
       });

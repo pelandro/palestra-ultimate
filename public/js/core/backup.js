@@ -106,12 +106,12 @@ const q = (v) => {
 };
 
 export function setsToCsv(workouts) {
-  const head = ['data', 'seduta', 'stato', 'esercizio', 'serie', 'lato', 'carico_kg', 'peso_corporeo', 'ripetizioni', 'durata_s', 'rpe', 'rir', 'svolta', 'disagio', 'nota'];
+  const head = ['data', 'seduta', 'stato', 'esercizio', 'serie', 'lato', 'carico_kg', 'peso_corporeo', 'ripetizioni', 'durata_s', 'rpe', 'rir', 'svolta', 'riscaldamento', 'disagio', 'nota'];
   const rows = [head.join(',')];
   for (const w of [...workouts].sort((a, b) => a.date.localeCompare(b.date))) {
     for (const e of w.entries) {
       e.sets.filter((s) => !s.deletedAt).forEach((s, i) => {
-        rows.push([w.date, w.name, w.status, e.exerciseName, i + 1, s.side || '', s.load ?? '', s.autoBodyweight ? 'sì' : '', s.reps ?? '', s.durationSec ?? '', s.rpe ?? '', s.rir ?? '', s.done ? 'sì' : 'no', s.flag ? 'sì' : '', s.note || ''].map(q).join(','));
+        rows.push([w.date, w.name, w.status, e.exerciseName, i + 1, s.side || '', s.load ?? '', s.autoBodyweight ? 'sì' : '', s.reps ?? '', s.durationSec ?? '', s.rpe ?? '', s.rir ?? '', s.done ? 'sì' : 'no', s.warmup ? 'sì' : '', s.flag ? 'sì' : '', s.note || ''].map(q).join(','));
       });
     }
   }

@@ -13,6 +13,10 @@ import { addDays } from './dates.js';
 import { uid } from './ids.js';
 import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
 import { RUOLI } from './catalogoNucleo.js';
+import { contattiPrevisti, controlliVolume, volumeSettimane, volumePrevisto } from './volume.js';
+import { riferimentoCarico } from './carichi.js';
+import { faseDelGiorno } from './fase.js';
+import { continuita } from './progressione.js';
 
 const RUOLI_VALIDI = Object.keys(RUOLI);
 
@@ -63,6 +67,7 @@ export function sedutaPerAI(s) {
       exerciseId: pe.exerciseId, sets: pe.sets, repsMin: pe.repsMin, repsMax: pe.repsMax,
       durationMin: pe.durationMin, durationMax: pe.durationMax, rpe: pe.rpe, restSec: pe.restSec,
       intent: pe.intent, loadCriterion: pe.loadCriterion, progression: pe.progression,
+      perSide: pe.perLato || undefined, role: pe.ruolo,
     })),
   });
 }
@@ -139,6 +144,39 @@ export function buildSummary(input, optIn = {}) {
     });
   }
 
+  // ---- riferimenti di carico: dato MISURATO (prova), STIMATO (dalle sedute) e ultimo carico usato, con data e affidabilità
+  let loadReferences = [];
+  if (o.storico || o.test) {
+    const ids = new Set();
+    const vAtt = cur ? cur.versions.find((x) => x.id === cur.activeVersionId) || cur.versions[cur.versions.length - 1] : null;
+    for (const se of vAtt?.sessions || []) for (const pe of se.exercises || []) ids.add(pe.exerciseId);
+    for (const w of live.filter((x) => isCounted(x) && x.date >= daGiorno)) for (const e of w.entries || []) if (!e.skipped) ids.add(e.exerciseId);
+    loadReferences = [...ids].filter((id) => exMap.get(id)?.measure === 'kg_reps').slice(0, 25).map((id) => {
+      const r = riferimentoCarico({ workouts: o.storico ? live : [], tests: o.test ? tests : [], exerciseId: id, today });
+      return senzaVuoti({
+        exerciseId: id,
+        tested: r.prova ? senzaVuoti({ kg: r.prova.kg, reps: r.prova.reps, date: r.prova.date, protocol: r.prova.protocol, stale: r.prova.datata || undefined }) : undefined,
+        estimated: r.stima ? senzaVuoti({ e1rmKg: r.stima.value, date: r.stima.date, sessions: r.stima.n, reliability: r.stima.affidabilita, stale: r.stima.datata || undefined }) : undefined,
+        lastUsed: r.ultimo ? senzaVuoti({ kg: tondo(r.ultimo.load), reps: r.ultimo.reps, rpe: r.ultimo.rpe, date: r.ultimo.date }) : undefined,
+      });
+    }).filter((x) => Object.keys(x).length > 1);
+  }
+
+  // ---- volume settimanale (serie dirette per gruppo; unilaterali per lato; riscaldamento escluso) e fase del calendario
+  const compat = (v) => senzaVuoti({ directSets: Object.fromEntries(Object.entries(v.gruppi).filter(([, g]) => g.dirette > 0).map(([k, g]) => [k, g.dirette])), plyoContacts: v.contattiPlio || undefined });
+  let weeklyVolume = [];
+  let plannedWeeklyVolume = null;
+  if (o.storico) {
+    weeklyVolume = volumeSettimane(live, exMap, today, 4).filter((w) => w.serie > 0).map((w) => ({ week: w.week, ...compat(w) }));
+    const vAtt2 = cur ? cur.versions.find((x) => x.id === cur.activeVersionId) || cur.versions[cur.versions.length - 1] : null;
+    if (vAtt2) plannedWeeklyVolume = compat(volumePrevisto(vAtt2, exMap));
+  }
+  let phase = null;
+  if (o.eventi) {
+    const f = faseDelGiorno({ today, events, workouts: live });
+    phase = senzaVuoti({ phase: f.fase, daysToEvent: f.giorni ?? undefined, canIncreaseLoads: f.consentiAumenti });
+  }
+
   // ---- dati mancanti
   const missingData = [];
   const criticalMissing = [];
@@ -157,6 +195,7 @@ export function buildSummary(input, optIn = {}) {
   // generali si includono solo se lo chiede (`generali`), così le schede restano specifiche per l'Ultimate.
   const allowedExercises = exercises.filter((e) => !e.archived && (o.generali || e.ambito !== 'generale')).map((e) => senzaVuoti({
     id: e.id, name: e.name, category: e.categoria, group: e.gruppo, pattern: e.pattern, measure: e.measure, laterality: e.laterality, level: e.level, equipment: e.equipment,
+    role: e.ruolo, start: e.proposta ? `${describePlan(e.proposta, e.measure)}${e.laterality === 'unilaterale' ? ' (serie per lato)' : ''}` : undefined,
   }));
 
   return senzaVuoti({
@@ -171,6 +210,10 @@ export function buildSummary(input, optIn = {}) {
     recentWorkouts,
     events: evs,
     tests: testi,
+    loadReferences,
+    weeklyVolume,
+    plannedWeeklyVolume,
+    phase,
     criticalMissing,
     missingData,
     allowedExercises,
@@ -187,6 +230,9 @@ export function riassuntoContenuto(summary, testo, { base = false } = {}) {
   righe.push(`Sedute recenti: ${n(summary.recentWorkouts)}`);
   righe.push(`Tornei e attività: ${n(summary.events)}`);
   righe.push(`Risultati dei test: ${n(summary.tests)}`);
+  righe.push(`Riferimenti di carico: ${n(summary.loadReferences)} esercizi (massimali provati e stimati, con data e affidabilità)`);
+  if (summary.weeklyVolume?.length || summary.plannedWeeklyVolume) righe.push(`Volume settimanale: ${n(summary.weeklyVolume)} settimane svolte${summary.plannedWeeklyVolume ? ' e quello previsto dalla scheda' : ''} (serie per gruppo, nessun nome)`);
+  if (summary.phase) righe.push('Fase rispetto al calendario: sì (avvicinamento, gara, rientro)');
   righe.push(`Esercizi consentiti: ${n(summary.allowedExercises)} (solo nome e caratteristiche)`);
   righe.push(base ? `Base metodologica: ${BASE.length} punti dalle tue ricerche (testo fisso, nessun dato personale)` : 'Base metodologica: non inclusa');
   return { righe, caratteri: testo.length, tokenApprossimati: Math.ceil(testo.length / 3.5) };
@@ -210,6 +256,7 @@ const ESEMPIO_RISPOSTA = {
       progression: 'quando tutte le serie arrivano a 6 ripetizioni con RPE 7, aumenta il carico di poco',
       rationale: 'Perché questo esercizio, con quale funzione.',
       alternatives: ['ALTRO_ID_DALLA_LISTA'],
+      role: 'principale',
       basis: ['MB6'],
     }],
   }],
@@ -237,8 +284,13 @@ REGOLE DI METODO
 7. Se l'utente segnala dolore, infortuni o limitazioni, NON fare diagnosi e NON proporre riabilitazione: scegli alternative prudenti, avvisa e suggerisci di rivolgersi a un professionista sanitario.
 8. Ogni scelta importante deve avere un razionale breve e un livello di incertezza onesto (bassa, media o alta).
 9. Usa SOLO esercizi presenti in "allowedExercises", citandoli con il loro "id" esatto. Non inventare esercizi, ID o dati.
-10. NON inventare i dati mancanti.${base ? `
-11. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}${ci.length ? `
+10. NON inventare i dati mancanti.
+11. CONTINUITÀ. Gli esercizi con "role" principale, potenza o prevenzione restano gli stessi da una versione all'altra della scheda: cambiali solo per un motivo concreto (cambio di fase, nuova capacità da sviluppare, stallo documentato nei dati, tolleranza o tecnica, attrezzatura, esigenze dell'atleta) e, se li cambi, scrivilo in "changes" citando il nome dell'esercizio. Gli esercizi complementari possono variare di più, sempre con un motivo. Non variare per il gusto della varietà.
+12. CARICHI. Distingui sempre il dato MISURATO ("tested"), quello STIMATO ("estimated", con data e affidabilità) e l'ultimo carico usato ("lastUsed") in "loadReferences". Indica un carico in kg solo se questi dati bastano; altrimenti descrivi il criterio con RPE o ripetizioni in riserva in "loadCriterion". Non inventare massimali. Non aumentare i carichi a ogni seduta: scrivi in "progression" la condizione per salire (per esempio tutte le serie al massimo della fascia con RPE entro l'obiettivo, per almeno due sedute).
+13. SERIE E VOLUME. Per gli esercizi unilaterali ("laterality": "unilaterale") "sets" sono serie PER LATO (3 serie = 3 per gamba); il riscaldamento non è incluso. Tieni conto del volume svolto e previsto ("weeklyVolume", "plannedWeeklyVolume": serie dirette per gruppo e contatti pliometrici) e non aggiungerne se i dati mostrano sforzo alto o carico sportivo elevato. "start" negli esercizi consentiti è solo una proposta di partenza dell'app: adattala ai dati.
+14. CALENDARIO. Usa "phase" ed "events": con una gara vicina o un torneo in corso mantieni la qualità sui lavori principali e di potenza, riduci il complementare, non introdurre novità e non aumentare i carichi; dopo un torneo prevedi un rientro graduale. Non fissare durate o percentuali valide per tutti.
+15. ADATTAMENTO. Se le serie risultano facili (RPE sotto l'obiettivo) proponi progressioni; se difficili o con disagio ("flag"), riduci. Se un esercizio è stato saltato spesso, chiedi il motivo o proponi un'alternativa: non presumerlo.${base ? `
+16. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}${ci.length ? `
 
 DATI NECESSARI CHE MANCANO (campo "criticalMissing"): ${ci.join('; ')}.
 Poiché mancano, NON proporre ancora la scheda: rispondi SOLO con il JSON di tipo "questions" qui sotto, con al massimo ${LIMITI.domande} domande brevi e mirate. L'utente risponderà nella stessa conversazione e poi potrai proporre la scheda.` : `
@@ -248,7 +300,7 @@ Se, leggendo i dati, ti manca un'informazione indispensabile (per esempio le set
 COME RISPONDERE
 Rispondi con UN SOLO oggetto JSON valido, senza testo prima o dopo (un blocco di codice è tollerato). Hai due possibilità.
 
-A) Proposta di scheda ("type": "plan"). Limiti: da 1 a ${LIMITI.sedute} sedute; da 1 a ${LIMITI.eserciziPerSeduta} esercizi per seduta; "sets" da ${LIMITI.serie[0]} a ${LIMITI.serie[1]}; "repsMin"/"repsMax" da ${LIMITI.ripetizioni[0]} a ${LIMITI.ripetizioni[1]} (per esercizi a ripetizioni) oppure "durationMin"/"durationMax" da ${LIMITI.durataSec[0]} a ${LIMITI.durataSec[1]} secondi (per esercizi a tempo); "rpe" da ${LIMITI.rpe[0]} a ${LIMITI.rpe[1]}; "restSec" da ${LIMITI.recuperoSec[0]} a ${LIMITI.recuperoSec[1]}; "weekdays" 1=lunedì … 7=domenica (facoltativo; rispetta i giorni disponibili). Campi obbligatori: name, rationale, sessions (con name e exercises), per ogni esercizio exerciseId, sets, ripetizioni o durata e "rationale"; inoltre assumptions, uncertainties (almeno una, con topic e level), missingData e warnings (anche vuoti: []). Facoltativi: goal, intent, loadCriterion, progression, note, alternatives, changes${base ? ', basis (elenco di ID della base metodologica, per esempio ["MB6"])' : ''}.
+A) Proposta di scheda ("type": "plan"). Limiti: da 1 a ${LIMITI.sedute} sedute; da 1 a ${LIMITI.eserciziPerSeduta} esercizi per seduta; "sets" da ${LIMITI.serie[0]} a ${LIMITI.serie[1]}; "repsMin"/"repsMax" da ${LIMITI.ripetizioni[0]} a ${LIMITI.ripetizioni[1]} (per esercizi a ripetizioni) oppure "durationMin"/"durationMax" da ${LIMITI.durataSec[0]} a ${LIMITI.durataSec[1]} secondi (per esercizi a tempo); "rpe" da ${LIMITI.rpe[0]} a ${LIMITI.rpe[1]}; "restSec" da ${LIMITI.recuperoSec[0]} a ${LIMITI.recuperoSec[1]}; "weekdays" 1=lunedì … 7=domenica (facoltativo; rispetta i giorni disponibili). Campi obbligatori: name, rationale, sessions (con name e exercises), per ogni esercizio exerciseId, sets, ripetizioni o durata e "rationale"; inoltre assumptions, uncertainties (almeno una, con topic e level), missingData e warnings (anche vuoti: []). Facoltativi: goal, intent, loadCriterion, progression, note, alternatives, changes, role (principale, potenza, complementare, prevenzione o mobilita)${base ? ', basis (elenco di ID della base metodologica, per esempio ["MB6"])' : ''}.
 
 Esempio SOLO del formato (non è una raccomandazione e i valori vanno sostituiti):
 ${JSON.stringify(esempio, null, 2)}
@@ -426,7 +478,6 @@ export function controlliApp(proposta, ctx = {}) {
   const minuti = Number(profile.minutiSeduta);
   const attrezzi = Array.isArray(profile.attrezzatura) ? profile.attrezzatura : [];
   for (const s of proposta.sessions) {
-    let plio = 0;
     const visti = new Set();
     let serie = 0;
     for (const pe of s.exercises) {
@@ -434,7 +485,6 @@ export function controlliApp(proposta, ctx = {}) {
       serie += pe.sets;
       if (visti.has(pe.exerciseId)) out.push({ livello: 'info', testo: `«${s.name}»: ${ex?.name || pe.exerciseId} compare più volte.` });
       visti.add(pe.exerciseId);
-      if (ex?.categoria === 'pliometria') plio += pe.sets * (pe.repsMax || 0);
       if (attrezzi.length && ex) {
         const manca = (ex.equipment || []).filter((q) => q !== 'corpo-libero' && !attrezzi.includes(q));
         // basta una delle attrezzature elencate dall'esercizio (sono alternative)
@@ -442,8 +492,19 @@ export function controlliApp(proposta, ctx = {}) {
         if (manca.length && !alternative) out.push({ livello: 'attenzione', testo: `«${s.name}»: ${ex.name} richiede attrezzatura che non hai indicato (${manca.map((q) => q).join(', ')}).` });
       }
     }
-    if (plio > 40) out.push({ livello: 'attenzione', testo: `«${s.name}»: circa ${plio} contatti pliometrici. Le fonti suggeriscono di tenere basso il volume pliometrico per la qualità: valuta di ridurlo.` });
     if (minuti > 0 && serie > 0 && serie * 3.5 > minuti) out.push({ livello: 'info', testo: `«${s.name}»: ${serie} serie potrebbero superare i ${minuti} minuti che hai indicato (stima prudente di circa 3,5 minuti a serie, recuperi compresi).` });
+  }
+  // volume e struttura delle sedute (contatti pliometrici, ordine, serie dei lavori principali, esercizi simili, capacità mancanti)
+  for (const c of controlliVolume({ version: proposta, exMap: esercizi })) out.push({ livello: c.livello, testo: `${c.testo} ${c.perche}` });
+  // continuità: un esercizio principale, di potenza o di prevenzione tolto o sostituito deve essere spiegato nei cambiamenti
+  if (ctx.attuale?.sessions?.length) {
+    const spiega = (c) => (proposta.changes || []).some((ch) => norm(ch.what).includes(norm(c.nome)) || norm(ch.what).includes(norm(c.exerciseId)));
+    for (const c of continuita(ctx.attuale, proposta, esercizi)) {
+      const cosa = c.tipo === 'sostituito' ? `sostituito${c.con ? ` con «${c.con}»` : ''}` : 'tolto';
+      out.push(spiega(c)
+        ? { livello: 'info', testo: `«${c.nome}» (${RUOLI[c.ruolo].toLowerCase()}) è stato ${cosa}: la proposta ne spiega il motivo, valuta se ti convince.` }
+        : { livello: 'attenzione', testo: `«${c.nome}» (${RUOLI[c.ruolo].toLowerCase()}) è stato ${cosa} senza una spiegazione nei cambiamenti. Gli esercizi principali si cambiano solo per un motivo concreto (cambio di fase, stallo, tolleranza, attrezzatura): chiedi a Claude il perché.` });
+    }
   }
   if (!out.length) out.push({ livello: 'ok', testo: 'Nessuna incongruenza evidente con i dati del tuo profilo.' });
   return out;
@@ -452,7 +513,7 @@ export function controlliApp(proposta, ctx = {}) {
 // ---------------------------------------------------------------- confronto con la scheda attuale
 const norm = (s) => String(s || '').trim().toLowerCase();
 const descr = (pe, exMap) => describePlan(pe, exMap.get(pe.exerciseId)?.measure) + (pe.intent ? ` · ${pe.intent}` : '');
-const uguali = (a, b) => ['sets', 'repsMin', 'repsMax', 'durationMin', 'durationMax', 'rpe', 'restSec'].every((k) => (a[k] ?? null) === (b[k] ?? null));
+const uguali = (a, b) => ['sets', 'repsMin', 'repsMax', 'durationMin', 'durationMax', 'rpe', 'restSec'].every((k) => (a[k] ?? null) === (b[k] ?? null)) && !!a.perLato === !!b.perLato;
 
 export function confrontaConAttuale(attuali, proposte, exMap = new Map()) {
   const nome = (id) => exMap.get(id)?.name || id;

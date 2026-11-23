@@ -114,7 +114,8 @@ export function riferimentoCarico({ workouts, tests = [], exerciseId, today, sid
   const out = { exerciseId, fonte: null, e1rm: null, date: null, affidabilita: null, datato: false, n: 0, prova, stima, ultimo, scartoPct: null, note: [] };
   if (prova && !provaUsabile) out.note.push(`La prova del ${formatDate(prova.date)} è a ${prova.reps} ripetizioni: resta un dato misurato ma non basta per calcolare i carichi.`);
   if (provaUsabile && stima && stima.n >= 2) out.scartoPct = Math.round(((stima.value - prova.e1rm) / prova.e1rm) * 1000) / 10;
-  const stimaSolida = stima && stima.n >= 2;
+  // una stima conta come «solida» solo con almeno 2 sedute E un'affidabilità non bassa: due sedute senza RPE non scalzano una prova recente
+  const stimaSolida = !!stima && stima.n >= 2 && stima.affidabilita !== 'bassa';
   if (provaUsabile && !prova.datata && !(stimaSolida && stima.date > prova.date)) {
     Object.assign(out, { fonte: 'prova', e1rm: prova.e1rm, date: prova.date, affidabilita: 'alta', datato: false });
   } else if (stimaSolida && (!provaUsabile || prova.datata || stima.date > prova.date)) {

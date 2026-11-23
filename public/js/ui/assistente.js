@@ -112,7 +112,8 @@ export async function hub(ctx) {
     // si accettano gli esercizi offerti nella richiesta (se non sono stati inclusi quelli generali, non si accettano)
     const offerti = (stato.summary?.allowedExercises || input.exercises).map((e) => e.id);
     const known = new Set(offerti);
-    const r = prov.leggiRisposta(ta.value, { knownIds: known, profile: input.profile, esercizi: new Map(input.exercises.map((e) => [e.id, e])) });
+    const attuale = (() => { const c = input.programs.find((x) => x.isCurrent && !x.archived); return c ? c.versions.find((v) => v.id === c.activeVersionId) || c.versions[c.versions.length - 1] : null; })();
+    const r = prov.leggiRisposta(ta.value, { knownIds: known, profile: input.profile, esercizi: new Map(input.exercises.map((e) => [e.id, e])), attuale });
     if (r.ok && r.tipo === 'plan') {
       const rec = await repo.createProposal({ proposal: r.proposta, controlli: r.controlli, meta: { base: !!opz.base, richiesta: { caratteri: stato.testo.length, schemaVersion: stato.summary.schemaVersion, generatedOn: stato.summary.generatedOn }, fornitore: prov.id } });
       toast('Proposta letta: controllala prima di decidere');
