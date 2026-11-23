@@ -20,8 +20,10 @@ export function passoPer(exercise, settings = {}) {
   const imp = Number(settings.weightStep);
   if (imp > 0 && imp !== p('carico.passoKg')) return imp;
   const eq = exercise?.equipment || [];
-  const solo = (q) => eq.length > 0 && eq.every((x) => q.includes(x));
-  return solo(['manubri', 'kettlebell']) ? p('carico.passoManubriKg') : p('carico.passoKg');
+  // 2 kg (manubri e kettlebell) solo se l'esercizio non si può fare anche con bilanciere, trap bar, cavi o macchine
+  const aDischi = eq.some((q) => ['bilanciere', 'trap-bar', 'cavo', 'macchina', 'landmine', 'sled'].includes(q));
+  const solo = () => eq.some((q) => ['manubri', 'kettlebell'].includes(q)) && !aDischi;
+  return solo() ? p('carico.passoManubriKg') : p('carico.passoKg');
 }
 
 export function arrotonda(kg, passo) {
@@ -67,9 +69,9 @@ function stimaDa(sedute, today) {
   const ultime = sedute.slice(-p('stima.sedute'));
   const n = ultime.length;
   const valori = ultime.map((x) => x.e1rm);
-  const value = n >= 3 ? mediana(valori) : n === 2 ? Math.min(...valori) : valori[0];
+  const value = n >= p('stima.sedute') ? mediana(valori) : n >= p('stima.minSedute') ? Math.min(...valori) : valori[0];
   const media = Math.round(mediana(ultime.map((x) => punti(x.affidabilita))));
-  let liv = Math.min(media, n >= 3 ? 3 : n === 2 ? 2 : 1);
+  let liv = Math.min(media, n >= p('stima.sedute') ? 3 : n >= p('stima.minSedute') ? 2 : 1); // 3 = alta, 2 = media, 1 = bassa
   const date = ultime[ultime.length - 1].date;
   const datata = !!today && daysBetween(date, today) > p('stima.giorniDatata');
   if (datata) liv = Math.max(1, liv - 1);
@@ -114,9 +116,9 @@ export function riferimentoCarico({ workouts, tests = [], exerciseId, today, sid
   const ultimo = ultimoUsato(workouts, exerciseId);
   const out = { exerciseId, fonte: null, e1rm: null, date: null, affidabilita: null, datato: false, n: 0, prova, stima, ultimo, scartoPct: null, note: [] };
   if (prova && !provaUsabile) out.note.push(`La prova del ${formatDate(prova.date)} è a ${prova.reps} ripetizioni: resta un dato misurato ma non basta per calcolare i carichi.`);
-  if (provaUsabile && stima && stima.n >= 2) out.scartoPct = Math.round(((stima.value - prova.e1rm) / prova.e1rm) * 1000) / 10;
+  if (provaUsabile && stima && stima.n >= p('stima.minSedute')) out.scartoPct = Math.round(((stima.value - prova.e1rm) / prova.e1rm) * 1000) / 10;
   // una stima conta come «solida» solo con almeno 2 sedute E un'affidabilità non bassa: due sedute senza RPE non scalzano una prova recente
-  const stimaSolida = !!stima && stima.n >= 2 && stima.affidabilita !== 'bassa';
+  const stimaSolida = !!stima && stima.n >= p('stima.minSedute') && stima.affidabilita !== 'bassa';
   if (provaUsabile && !prova.datata && !(stimaSolida && stima.date > prova.date)) {
     Object.assign(out, { fonte: 'prova', e1rm: prova.e1rm, date: prova.date, affidabilita: 'alta', datato: false });
   } else if (stimaSolida && (!provaUsabile || prova.datata || stima.date > prova.date)) {

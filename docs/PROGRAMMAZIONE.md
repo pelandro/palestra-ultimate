@@ -59,7 +59,7 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
 - **Resta**: in tutti gli altri casi (ripetizioni sotto il massimo della fascia: si sale di ripetizioni prima del carico; sforzo non
   registrato; carico appena cambiato; fase di gara).
 - **Scendi**: 2 sedute di fila con sforzo oltre l'obiettivo o ripetizioni sotto la fascia.
-- **Varia**: stallo documentato, cioè 4 sedute senza miglioramento della stessa misura.
+- **Varia**: stallo documentato, cioè 4 sedute senza miglioramento della stessa misura; nelle fasi che fermano gli aumenti (gara vicina, torneo, rientro, sforzo molto alto) l'esito è «resta»: niente novità.
 - **Chiedi**: esercizio saltato in 2 delle ultime 3 sedute: l'app chiede il perché e offre alternative, non lo presume.
 - Le sedute saltate non si recuperano; quelle parziali contano solo per le serie fatte.
 
@@ -102,7 +102,7 @@ citato) oppure «orientativo» — e il suo **ruolo**. La proposta è un riferim
 ## Parametri
 
 Ogni numero è in `parametri.js` con la provenienza: *documento di partenza* (con il punto MB), *scelta applicata* (scelta prudente
-dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui.
+dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`) non contengano confronti con soglie numeriche o finestre fisse.
 
 | Parametro | Valore | Provenienza | Significato |
 |---|---|---|---|
@@ -110,6 +110,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `stima.maxRiserva` | 3 | scelta applicata | Serie con più di 3 ripetizioni in riserva non entrano nella stima: sarebbe una congettura. |
 | `stima.maxRepEffettive` | 12 | scelta applicata | Ripetizioni + riserva oltre 12: la formula non è più ragionevole. |
 | `stima.sedute` | 3 | scelta applicata | La stima è la mediana delle migliori delle ultime 3 sedute: una seduta anomala non la sposta. |
+| `stima.minSedute` | 2 | scelta applicata | Servono almeno 2 sedute con carico per una stima usabile nel proporre un carico; con 1 sola è solo indicativa. |
 | `stima.giorniDatata` | 84 | scelta applicata | Una stima più vecchia di 12 settimane è «datata»: vale meno e va rivista. |
 | `prova.giorniValida` | 90 | scelta applicata | Una prova di forza più vecchia di circa 3 mesi è «datata»: si usa con cautela e si invita a ripeterla. |
 | `riferimento.divergenzaPct` | 10 | scelta applicata | Se la stima dalle sedute e la prova di forza differiscono di almeno il 10% lo si dice: conta la più recente. |
@@ -118,19 +119,24 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola. |
 | `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
 | `stallo.sedute` | 4 | scelta applicata | Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. |
+| `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
 | `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
 | `volume.contattiPlioSeduta` | 40 | scelta applicata | Oltre circa 40 contatti pliometrici in una seduta si segnala di tenerli bassi (il documento dice poche ripetizioni e qualità prima del volume, MB8, ma non dà un tetto). |
 | `volume.serieMinPrincipale` | 3 | documento di partenza (MB6) | Per i lavori principali il documento riporta 3–5 serie. |
 | `volume.serieMaxPrincipale` | 5 | documento di partenza (MB6) | Per i lavori principali il documento riporta 3–5 serie. |
 | `volume.saltoSettimana` | 1,5 | scelta applicata | Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. |
+| `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
 | `fase.saltoCarico` | 1,5 | scelta applicata | Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. |
+| `fase.minSerieRpe` | 4 | scelta applicata | Servono almeno 4 serie con RPE registrato nelle ultime sedute per parlare di sforzo medio. |
 | `fase.caricoAltoSedute` | 2 | scelta applicata | Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti. |
 | `fase.rpeAlto` | 9 | scelta applicata | RPE medio da 9 in su: il documento invita a evitare il cedimento sistematico (MB7) ma non dà una soglia. |
+| `variazione.motivoMinCaratteri` | 5 | scelta applicata | Il motivo di una variazione si scrive in almeno 5 caratteri: non può essere vuoto. |
+| `fase.settimaneMinime` | 2 | scelta applicata | Servono almeno 2 settimane precedenti con carico sportivo registrato per dire che questa è più alta del solito. |
 | `prestazione.minimoMisure` | 2 | scelta applicata | Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test. |
 | `prestazione.giorniLatiVicini` | 14 | scelta applicata | Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza. |
 | `prestazione.periodoBreveGiorni` | 21 | scelta applicata | Sotto 21 giorni il periodo è breve: i risultati possono variare per errore di misura o per il giorno. |
@@ -141,6 +147,9 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 ## Limiti noti
 
 - I massimali stimati sono stime: senza RPE o RIR registrati possono risultare per difetto.
+- Per i lavori unilaterali la stima e il carico suggerito usano i due lati insieme (non uno per lato).
+- In stagione, con tornei entro 14 giorni, «Sali» compare di rado: è voluto.
+- Il passo dei carichi è 2 kg solo per esercizi con manubri o kettlebell senza alternative a dischi o cavi; altrimenti 2,5 kg, o il «passo dei kg» scelto nelle impostazioni.
 - Per gli esercizi con manubri il carico è quello che scrivi (per esempio per manubrio): la stima è nella stessa unità.
 - Il volume «giusto» per gruppo muscolare e le durate delle fasi non esistono nelle fonti: l'app non li inventa.
 - L'app non misura velocità del bilanciere, velocità massima di corsa né prestazione di gioco.

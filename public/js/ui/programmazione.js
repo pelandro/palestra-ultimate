@@ -4,7 +4,9 @@ import { h, icon, cell, list, section, groupF, groupH, openSheet, sheetBar, noti
 import { formatDate, dateStr, addDays, weekStart } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { GRUPPI, CATEGORIE } from '../core/catalog.js';
-import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, controlliVolume } from '../core/volume.js';
+import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte, controlliVolume } from '../core/volume.js';
+import { conflittiCalendario } from '../core/fase.js';
+import { occurrences } from '../core/pianificazione.js';
 
 const livello = { bassa: 'bassa', media: 'media', alta: 'alta' };
 const kg = (n) => `${kgFmt(n)} kg`;
@@ -67,6 +69,25 @@ export function spiegaProposta(entry, { nome } = {}) {
 // ---------------------------------------------------------------- scheda: volume della settimana tipo e controlli
 const ICONA_CONTROLLO = { info: ['info', 't-info'], attenzione: ['attenzione', 't-danger'] };
 
+// Settimana scorsa gruppo per gruppo: serie svolte e, se la scheda ha dei giorni, previste a confronto.
+async function settimanaScorsa(repo, exMap, fmt) {
+  const scorsa = addDays(weekStart(dateStr()), -7);
+  const workouts = await repo.listWorkouts();
+  const fatto = volumeSvolto(workouts, exMap, scorsa);
+  if (!fatto.sedute) return null;
+  const prevista = volumePrevistoSettimana(await repo.listProgramsFull(), exMap, scorsa);
+  const conPrevisto = prevista.serie > 0;
+  const righe = previsteVsSvolte(conPrevisto ? prevista : { gruppi: {} }, fatto).filter((r) => r.previste > 0 || r.svolte > 0 || r.indirette > 0);
+  const celle = righe.map((r) => cell({
+    title: GRUPPI[r.gruppo] || (r.gruppo === 'altro' ? 'Altro' : r.gruppo),
+    value: conPrevisto ? `${fmt(r.svolte)} su ${fmt(r.previste)}` : fmt(r.svolte),
+    sub: conPrevisto ? (r.diff < 0 ? `${fmt(-r.diff)} in meno del previsto` : r.diff > 0 ? `${fmt(r.diff)} in più del previsto` : 'come previsto') + (r.indirette ? ` · + ${fmt(r.indirette)} indirette` : '') : `serie dirette svolte${r.indirette ? ` · + ${fmt(r.indirette)} indirette` : ''}`,
+    chevron: false,
+  }));
+  const tot = cell({ title: 'Totale', value: conPrevisto ? `${fmt(fatto.serie)} su ${fmt(prevista.serie)}` : fmt(fatto.serie), sub: `${fatto.sedute} ${fatto.sedute === 1 ? 'seduta' : 'sedute'} · riscaldamento escluso${fatto.riscaldamento ? ` (${fatto.riscaldamento} serie)` : ''}`, chevron: false });
+  return section('Settimana scorsa: svolte e previste', {}, list(tot, ...celle), groupF(conPrevisto ? 'Serie dirette svolte su quelle previste dalla scheda per quella settimana. Una seduta saltata non si recupera: si riparte dalla successiva.' : 'La scheda non ha giorni scelti: si mostrano solo le serie svolte, per gruppo.'));
+}
+
 export async function sezioniScheda(ctx, prog, v, exMap) {
   const { repo } = ctx;
   const out = [];
@@ -78,23 +99,22 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     const cap = Object.entries(vol.capacita).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${CATEGORIE[k] || k} ${fmt(n)}`).join(' · ');
     const extra = [];
     if (vol.contattiPlio) extra.push(cell({ title: 'Contatti pliometrici', value: String(vol.contattiPlio), sub: 'ripetizioni di salto in una settimana, tutti i lati', chevron: false }));
-    // confronto con l'ultima settimana (solo per la scheda attuale e se ci sono sedute svolte)
-    let confronto = null;
-    if (prog.isCurrent) {
-      const oggi = dateStr();
-      const scorsa = addDays(weekStart(oggi), -7);
-      const workouts = await repo.listWorkouts();
-      const fatto = volumeSvolto(workouts, exMap, scorsa);
-      const prevista = fatto.sedute ? volumePrevistoSettimana(await repo.listProgramsFull(), exMap, scorsa) : null;
-      if (prevista && prevista.serie > 0) {
-        confronto = cell({ title: 'Settimana scorsa', value: `${fmt(fatto.serie)} su ${fmt(prevista.serie)}`, sub: 'serie svolte su serie previste (riscaldamento escluso)', chevron: false });
-      }
-    }
-    out.push(section('Volume della settimana tipo', {}, list(...righe, ...extra, confronto), h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `Per capacità: ${cap}.`),
+    const scorsaBlocco = prog.isCurrent ? await settimanaScorsa(repo, exMap, fmt) : null;
+    out.push(section('Volume della settimana tipo', {}, list(...righe, ...extra), h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `Per capacità: ${cap}.`),
       groupF('Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.')));
+    if (scorsaBlocco) out.push(scorsaBlocco);
   }
   const workouts = await repo.listWorkouts();
   const controlli = controlliVolume({ version: v, exMap, settimane: volumeSettimane(workouts, exMap, dateStr(), 6) });
+  // coincidenze con il calendario nelle prossime due settimane (solo per la scheda attuale): forza pesante e campo nello stesso giorno
+  if (prog.isCurrent) {
+    const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);
+    if (pf) {
+      const oggi = dateStr();
+      const occs = occurrences([pf], oggi, addDays(oggi, 14));
+      controlli.push(...conflittiCalendario({ occs, events: await repo.listEvents(), exMap, versioni: new Map(pf.versions.map((x) => [x.id, x])) }).map((c) => ({ livello: c.livello, testo: c.testo, perche: c.perche })));
+    }
+  }
   if (controlli.length) {
     out.push(section('Controlli sulla scheda', {}, list(...controlli.map((c) => { const [ic, tint] = ICONA_CONTROLLO[c.livello] || ICONA_CONTROLLO.info; return cell({ icon: ic, tint, title: c.testo, sub: c.perche, chevron: false }); })),
       groupF('Sono segnalazioni, non divieti: la scheda è tua.')));

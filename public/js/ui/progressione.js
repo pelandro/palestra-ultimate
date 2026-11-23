@@ -8,6 +8,7 @@ import { faseDelGiorno } from '../core/fase.js';
 import { passoPer } from '../core/carichi.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { dateStr } from '../core/dates.js';
+import { kgFmt } from '../core/calc.js';
 import { pickExercise } from './comuni.js';
 
 const AZIONI = {
@@ -90,7 +91,7 @@ export async function view(ctx, { id }) {
       const [etichetta] = AZIONI[d.azione];
       const corpo = [h('div', { class: 'card' }, h('div', { style: 'font-weight:600' }, etichetta.replace(/^\S+ /, '')), h('p', { style: 'line-height:1.45;margin-top:6px' }, d.motivo),
         d.dettagli.length ? h('ul', { class: 'foot', style: 'margin:8px 0 0;padding-left:18px' }, d.dettagli.map((x) => h('li', null, x))) : null)];
-      if (d.carico) corpo.push(h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `In seduta troverai la proposta ${d.carico.a} kg da applicare con un tocco: la scheda non cambia.`));
+      if (d.carico) corpo.push(h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `In seduta troverai la proposta ${kgFmt(d.carico.a)} kg da applicare con un tocco: la scheda non cambia.`));
       const azioni = [];
       const continuo = RUOLI_CONTINUI.includes(d.ruolo);
       azioni.push(cell({ title: 'Sostituisci con un\'alternativa', sub: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : undefined, onClick: async () => {

@@ -8,7 +8,8 @@ import { recoveryProgress } from './recupero.js';
 import { adherence } from '../core/pianificazione.js';
 import { workoutLoad } from '../core/carico.js';
 import { eventLoad, eventLoadInRange, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
-import { CATEGORIE } from '../core/catalog.js';
+import { CATEGORIE, GRUPPI } from '../core/catalog.js';
+import { volumeSvolto } from '../core/volume.js';
 import { formatDate, formatShort, addDays, dateStr, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
 import { barChart, lineChart, sparkline } from './chart.js';
 import { setText, CAT_ICON } from './comuni.js';
@@ -116,6 +117,19 @@ export async function riepilogo(ctx, params) {
       const vp = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: Math.round(counted.filter((w) => inB(b, w.date)).reduce((a, w) => a + workoutSummary(w).volume, 0)), color: 'var(--c-gym)' }] }));
       cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('progressi'), h('span', null, 'Volume (kg sollevati)')),
         barChart(vp, { unit: 'kg', avg: true, summary: { k: 'Totale', v: kgFmt(Math.round(sumVol)), unit: 'kg', d: 'Carico × ripetizioni delle serie svolte' } })));
+    }
+
+    // 3b. Serie di lavoro per gruppo muscolare (dirette; le indirette a parte; riscaldamento escluso; unilaterali per lato)
+    const exMapRiep = new Map(exercises.map((e) => [e.id, e]));
+    const vg = volumeSvolto(data.workouts, exMapRiep, from, to);
+    const gruppiVol = Object.entries(vg.gruppi).filter(([, g]) => g.dirette > 0 || g.indirette > 0).sort((a, b) => b[1].dirette - a[1].dirette);
+    if (gruppiVol.length) {
+      const settimane = Math.max(1, (parseDate(to) - parseDate(from)) / 86400000 / 7);
+      const f1 = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+      cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Serie per gruppo muscolare')),
+        ...gruppiVol.map(([k, g]) => h('div', { class: 'row between', style: 'padding:5px 0' }, h('span', null, GRUPPI[k] || (k === 'altro' ? 'Altro' : k)),
+          h('b', { class: 'num' }, `${f1(g.dirette)} serie`, h('span', { class: 'muted', style: 'font-weight:500' }, ` · ${f1(g.dirette / settimane)}/sett.${g.indirette ? ` · +${f1(g.indirette)} indirette` : ''}`)))),
+        h('p', { class: 'foot', style: 'margin-top:8px' }, `Serie di lavoro svolte${vg.riscaldamento ? ` (${vg.riscaldamento} di riscaldamento escluse)` : ''}; nei lavori unilaterali per lato. Le indirette sono di altri esercizi che coinvolgono anche il gruppo e non si sommano.`)));
     }
 
     // 4. Carico registrato (RPE × minuti), descrittivo

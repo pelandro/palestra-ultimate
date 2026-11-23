@@ -352,3 +352,24 @@ test('riepilogo: riferimenti di carico (misurato, stimato, ultimo), volume setti
   for (const k of ['CONTINUITÀ', 'CARICHI', 'PER LATO', 'CALENDARIO', 'ADATTAMENTO']) assert.ok(testo.includes(k), k);
   assert.ok(riassuntoContenuto(s, testo, { base: true }).righe.some((x) => /Riferimenti di carico/.test(x)));
 });
+
+test('riepilogo: una prescrizione unilaterale vecchia dice che le sue serie sono righe totali; la nuova è «per lato»', async () => {
+  const r = mk();
+  const base = { restSec: null, rpe: null, intent: '', loadCriterion: '', note: '', progression: '', rationale: '', alternatives: [], repsMin: 5, repsMax: 8 };
+  const { program } = await r.createProgram({ name: 'Mista', goal: '', sessions: [{ id: 'sa', name: 'A', order: 0, weekdays: [], exercises: [
+    { id: 'p1', exerciseId: 'bulgarian_split_squat', sets: 6, ...base },
+    { id: 'p2', exerciseId: 'walking_lunge', sets: 3, perLato: true, ...base },
+    { id: 'p3', exerciseId: 'back_squat', sets: 3, ...base },
+  ] }] });
+  await r.setCurrentProgram(program.id, '2026-09-01');
+  const s = buildSummary(await input(r));
+  const [vecchia, nuova, bil] = s.currentProgram.sessions[0].exercises;
+  assert.equal(vecchia.setsMeaning, 'total_rows_both_sides');
+  assert.equal(vecchia.perSide, undefined);
+  assert.equal(nuova.perSide, true);
+  assert.equal(nuova.setsMeaning, undefined);
+  assert.equal(bil.setsMeaning, undefined, 'un bilaterale non ha lati');
+  const testo = buildRequestText(s, { base: false });
+  assert.ok(testo.includes('total_rows_both_sides'), 'il testo spiega il significato');
+  assert.ok(!testo.includes('"flag"'), 'nessun riferimento a dati di disagio che non si inviano');
+});

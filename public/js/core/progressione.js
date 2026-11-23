@@ -77,7 +77,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
   const fin = (azione, motivo, extra = {}) => ({ ...base, azione, motivo, ...extra });
 
   // 1) saltato spesso: si chiede perché, non si decide al posto dell'utente
-  const ultime3 = tutte.slice(-3);
+  const ultime3 = tutte.slice(-p('saltato.finestra'));
   if (ultime3.filter((s) => s.saltato).length >= p('saltato.sedute')) {
     return fin('chiedi', `Lo hai saltato in ${ultime3.filter((s) => s.saltato).length} delle ultime ${ultime3.length} sedute in cui era previsto: perché? (tecnica, attrezzatura, dolore, tempo). Se serve, puoi sostituirlo con un\'alternativa.`, { alternative });
   }
@@ -137,6 +137,9 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     const finestra = vals.slice(-k).map((x) => x.v);
     const sogliaSu = finestra[0] * (1 + SOGLIA_PCT / 100);
     if (finestra.slice(1).every((v) => v < sogliaSu)) {
+      if (fase && fase.consentiAumenti === false) {
+        return fin('mantieni', `Stallo documentato (${k} sedute senza miglioramento di ${sm.label}), ma non è il momento di introdurre novità: ${fase.motivi.join(' ') || fase.indicazione} Riprendi la valutazione quando la fase lo consente.`, { stallo: true, dettagli: finestra.map((v, i) => `Seduta ${i + 1}: ${fmt(v)} ${sm.unit}`) });
+      }
       const durante = RUOLI_CONTINUI.includes(ruolo) ? 'È un esercizio da mantenere con continuità: cambia solo se lo ritieni giusto, e scrivine il motivo.' : 'È un esercizio complementare: puoi variarlo.';
       return fin('varia', `Stallo documentato: ${k} sedute senza miglioramento di ${sm.label} (oltre ${fmt(SOGLIA_PCT)}%). Prima valuta recupero e sonno; poi, se serve, una variante. ${durante}`, { stallo: true, dettagli: finestra.map((v, i) => `Seduta ${i + 1}: ${fmt(v)} ${sm.unit}`), alternative });
     }
@@ -192,7 +195,7 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
   const sessions = (version?.sessions || []).map((s) => ({ ...s, exercises: (s.exercises || []).map((pe) => ({ ...pe })) }));
   for (const v of variazioni) {
     if (!MOTIVI_IDS.includes(v.motivoId)) errors.push('Ogni variazione ha bisogno di un motivo tra quelli indicati.');
-    if (!(String(v.motivo || '').trim().length >= 5)) errors.push('Scrivi in poche parole il motivo della variazione.');
+    if (!(String(v.motivo || '').trim().length >= p('variazione.motivoMinCaratteri'))) errors.push('Scrivi in poche parole il motivo della variazione.');
     const s = sessions.find((x) => x.exercises.some((pe) => pe.id === v.peId));
     const pe = s?.exercises.find((x) => x.id === v.peId);
     if (!pe) { errors.push('Prescrizione non trovata nella scheda.'); continue; }
@@ -202,8 +205,15 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
       const vecchioEx = exMap.get(pe.exerciseId);
       registro.push({ id: uid('chg'), at: now, tipo: 'sostituisci', sessionId: s.id, peId: pe.id, da: vecchioEx?.name || pe.exerciseId, a: nuovo.name, daId: pe.exerciseId, aId: nuovo.id, ruolo: pe.ruolo || ruoloDi(vecchioEx), motivoId: v.motivoId, motivo: v.motivo.trim() });
       pe.exerciseId = nuovo.id;
-      pe.perLato = nuovo.laterality === 'unilaterale' ? (vecchioEx?.laterality === 'unilaterale' ? !!pe.perLato : true) : false;
-      if (nuovo.laterality === 'unilaterale' && vecchioEx?.laterality !== 'unilaterale') pe.sets = Math.max(1, Math.round(pe.sets / 2));
+      // Le serie restano equivalenti: «serie per lato» di un unilaterale = serie di un bilaterale. Un unilaterale vecchio conta le righe
+      // (Dx e Sx insieme): per lato sono la metà.
+      const eraUni = vecchioEx?.laterality === 'unilaterale';
+      const eUni = nuovo.laterality === 'unilaterale';
+      if (!(eraUni && eUni)) { // da unilaterale a unilaterale non cambia nulla: serie e significato restano quelli della scheda
+        const perLatoPrima = eraUni ? (pe.perLato ? pe.sets : Math.max(1, Math.round(pe.sets / 2))) : pe.sets;
+        pe.sets = Math.max(1, perLatoPrima);
+        pe.perLato = eUni; // il nuovo unilaterale nasce «per lato»; un bilaterale non ha lati
+      }
       delete pe.ruolo;
     } else if (v.tipo === 'serie') {
       const a = Math.max(1, Math.min(20, pe.sets + v.delta));

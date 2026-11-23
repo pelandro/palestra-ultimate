@@ -52,7 +52,7 @@ export function confrontoTest({ tests, types, from, to, events = [], pesi = null
     const voce = { key, typeId: t.id, capacita: capacitaDi(t.id), label: t.breve || t.label, side: serie[0].side || null, exerciseId: serie[0].exerciseId || null, reps: serie[0].reps || null, unit: t.unit, better: t.better, dec: t.dec, totale: serie.length, nelPeriodo: nelPeriodo.length, valori: serie.map((r) => ({ date: r.date, value: r.value })) };
     if (!nelPeriodo.length) { out.push({ ...voce, stato: 'nessun-dato-nel-periodo', ultimo: serie[serie.length - 1] }); continue; }
     const ultimo = nelPeriodo[nelPeriodo.length - 1];
-    const base = prima.length ? prima[prima.length - 1] : nelPeriodo.length >= 2 ? nelPeriodo[0] : null;
+    const base = prima.length ? prima[prima.length - 1] : nelPeriodo.length >= p('prestazione.minimoMisure') ? nelPeriodo[0] : null;
     const note = [];
     if (vicinoAGara(ultimo.date, events) || (base && vicinoAGara(base.date, events))) note.push('Uno dei due test è vicino a una gara: il confronto può essere meno affidabile.');
     if (!base || serie.length < p('prestazione.minimoMisure')) { out.push({ ...voce, stato: 'dati-insufficienti', ultimo, base: null, note: [...note, `Serve almeno un secondo risultato dello stesso test per confrontare.`] }); continue; }
@@ -100,7 +100,7 @@ export function forzaStimata({ workouts, exMap, from, to, today }) {
     const ex = exMap.get(id);
     if (!ex || ex.measure !== 'kg_reps') continue;
     const storia = storiaStime(workouts.filter((w) => w.date <= to), id);
-    if (storia.length < 2) continue;
+    if (storia.length < p('prestazione.minimoMisure')) continue;
     const fine = storia[storia.length - 1];
     if (fine.date < from) continue; // nessuna seduta nel periodo
     const prima = [...storia].reverse().find((x) => x.date < from) || storia[0];

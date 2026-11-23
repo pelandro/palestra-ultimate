@@ -193,11 +193,11 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
   const con = settimane.filter((w) => w.serie > 0);
   if (con.length >= p('volume.settimanePrecedenti') + 1) {
     const ultima = settimane[settimane.length - 1];
-    const prec = settimane.slice(-1 - p('volume.settimanePrecedenti'), -1).filter((w) => w.serie > 0);
+    const prec = settimane.slice(0, -1).slice(-p('volume.settimanePrecedenti')).filter((w) => w.serie > 0);
     if (ultima.serie > 0 && prec.length >= p('volume.settimanePrecedenti')) {
       for (const [g, v] of Object.entries(ultima.gruppi)) {
         const media = prec.reduce((t, w) => t + (w.gruppi[g]?.dirette || 0), 0) / prec.length;
-        if (media >= 3 && v.dirette > media * p('volume.saltoSettimana')) {
+        if (media >= p('volume.mediaMinimaSalto') && v.dirette > media * p('volume.saltoSettimana')) {
           out.push({ id: `salto:${g}:${ultima.week}`, livello: 'info', testo: `Questa settimana le serie dirette di «${g}» sono ${v.dirette}, contro una media di ${arrotonda1(media)} nelle 3 precedenti.`, perche: 'Un aumento brusco del volume aumenta la fatica: se è voluto va bene, altrimenti valuta di riportarlo. Soglia scelta dall\'app, non dal documento.' });
         }
       }

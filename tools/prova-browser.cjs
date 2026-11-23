@@ -761,15 +761,16 @@ async function controlloModuli(page, nome) {
     const { openBackend } = await import('/js/data/backends.js');
     const { createRepo } = await import('/js/data/repo.js');
     const { emptyWorkout, newEntry, addSet, finishWorkout } = await import('/js/core/workout.js');
-    const { dateStr, addDays } = await import('/js/core/dates.js');
+    const { dateStr, addDays, isoWeekday } = await import('/js/core/dates.js');
     const { CATALOGO_MAP } = await import('/js/core/catalog.js');
     const repo = createRepo(await openBackend());
     const oggi = dateStr();
+    const domani = addDays(oggi, 1);
     // si riparte da un calendario pulito: la fase dipende dai tornei vicini e i passi precedenti ne hanno creati
     for (const e of await repo.listEvents()) await repo.deleteEvent(e.id);
     const pe = (id, extra) => ({ id: `pe-${id}`, exerciseId: id, sets: 3, repsMin: 3, repsMax: 6, rpe: 8, restSec: 180, intent: '', loadCriterion: '', note: '', progression: '', rationale: '', alternatives: [], ...extra });
     const sessions = [
-      { id: 'sesA', name: 'Seduta A', order: 0, weekdays: [], exercises: [pe('cmj', { sets: 3, repsMin: 3, repsMax: 3, rpe: null, restSec: 120 }), pe('back_squat'), pe('bulgarian_split_squat', { repsMin: 5, repsMax: 8, perLato: true, restSec: 120 }), pe('nordic_curl', { repsMin: 4, repsMax: 8 })] },
+      { id: 'sesA', name: 'Seduta A', order: 0, weekdays: [isoWeekday(domani)], exercises: [pe('cmj', { sets: 3, repsMin: 3, repsMax: 3, rpe: null, restSec: 120 }), pe('back_squat'), pe('bulgarian_split_squat', { repsMin: 5, repsMax: 8, perLato: true, restSec: 120 }), pe('nordic_curl', { repsMin: 4, repsMax: 8 })] },
     ];
     const { program, version } = await repo.createProgram({ name: 'Forza e potenza', goal: 'Prova programmazione', sessions });
     await repo.setCurrentProgram(program.id);
@@ -781,6 +782,7 @@ async function controlloModuli(page, nome) {
       w = finishWorkout({ ...w, entries: [e], sessionRpe: 7, durationMin: 50 }, 'completata', at);
       await repo.saveWorkout(w);
     }
+    await repo.saveEvent({ type: 'ultimate', title: 'Allenamento di squadra', date: domani, status: 'programmato' });
     await repo.saveEvent({ type: 'torneo', title: 'Torneo di fine stagione', date: addDays(oggi, 40), endDate: addDays(oggi, 41), priority: 'A', gamesPlanned: 5 });
     await repo.saveTest({ typeId: 'squat_jump', date: addDays(oggi, -100), value: 40, protocol: 'mani sui fianchi' });
     await repo.saveTest({ typeId: 'squat_jump', date: addDays(oggi, -5), value: 44, protocol: 'mani sui fianchi' });
@@ -795,6 +797,8 @@ async function controlloModuli(page, nome) {
   assert.ok(await page.locator('.cell:has-text("Gambe e glutei")').count(), 'volume per gruppo muscolare');
   assert.ok(await page.locator('text=Contatti pliometrici').count(), 'contatti pliometrici');
   assert.ok(await page.locator('text=Controlli sulla scheda').count(), 'controlli sulla scheda');
+  assert.ok(await page.locator('text=nello stesso giorno').count(), 'forza pesante e allenamento di squadra lo stesso giorno: segnalato');
+  assert.ok(await page.locator('text=Settimana scorsa: svolte e previste').count(), 'volume svolto e previsto della settimana scorsa, per gruppo');
   await shot('50-scheda-volume');
   // revisione della progressione: due sedute a 100 kg × 6 con RPE 8 → pronto per salire
   await page.getByRole('link', { name: /Rivedi la progressione/ }).click();
@@ -852,8 +856,9 @@ async function controlloModuli(page, nome) {
   await page.waitForSelector('.panel .head:has-text("Riscaldamento")');
   assert.ok(await page.locator('.panel .chip[aria-pressed="true"]:has-text("Riscaldamento")').count(), 'la serie è segnata come riscaldamento');
   await shot('57-seduta-riscaldamento');
+  await page.locator('.panel button:has-text("Fatta")').click();
   const txt = await page.locator('.sessionbar .meta').innerText();
-  assert.match(txt, /0\/(3|12|18)? ?serie|0 serie|0\/\d+ serie/, 'il riscaldamento non conta nelle serie');
+  assert.match(txt, /\b0\/\d+ serie/, 'il riscaldamento svolto non conta nelle serie di lavoro');
   // atleta: confronto dei test
   await vai('progressi/atleta');
   await page.waitForSelector('text=Sto diventando un atleta migliore');

@@ -83,7 +83,7 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
   // sforzo percepito delle ultime sedute: se molto alto non è il momento di aumentare
   const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + (b.startedAt || '')).localeCompare(a.date + (a.startedAt || ''))).slice(0, p('fase.caricoAltoSedute'));
   const rpe = ultime.flatMap((w) => (w.entries || []).flatMap((e) => countedSets(e).map((s) => s.rpe).filter((v) => v > 0)));
-  const rpeMedio = rpe.length >= 4 && ultime.length >= p('fase.caricoAltoSedute') ? Math.round((rpe.reduce((a, b) => a + b, 0) / rpe.length) * 10) / 10 : null;
+  const rpeMedio = rpe.length >= p('fase.minSerieRpe') && ultime.length >= p('fase.caricoAltoSedute') ? Math.round((rpe.reduce((a, b) => a + b, 0) / rpe.length) * 10) / 10 : null;
   const rpeAlto = rpeMedio != null && rpeMedio >= p('fase.rpeAlto');
 
   // carico dello sport questa settimana rispetto alle precedenti (solo se registrato dall'utente)
@@ -91,7 +91,7 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
   const settimane = weeklyLoad(workouts, events, dalle, today);
   const ultima = settimane[settimane.length - 1];
   const prec = settimane.slice(0, -1).map((w) => w.sport).filter((v) => v > 0);
-  const media = prec.length >= 2 ? prec.reduce((a, b) => a + b, 0) / prec.length : null;
+  const media = prec.length >= p('fase.settimaneMinime') ? prec.reduce((a, b) => a + b, 0) / prec.length : null;
   const sportAlto = !!(ultima && media && ultima.sport > media * p('fase.saltoCarico'));
 
   const giornate = giornateDelTorneo(evento, fase);

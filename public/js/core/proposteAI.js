@@ -59,7 +59,7 @@ const tondo = (n) => (typeof n === 'number' ? Math.round(n * 100) / 100 : n);
 const senzaVuoti = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => !vuoto(v)));
 
 // ---------------------------------------------------------------- riepilogo dei dati
-export function sedutaPerAI(s) {
+export function sedutaPerAI(s, exMap = new Map()) {
   return senzaVuoti({
     name: s.name,
     weekdays: s.weekdays,
@@ -68,6 +68,8 @@ export function sedutaPerAI(s) {
       durationMin: pe.durationMin, durationMax: pe.durationMax, rpe: pe.rpe, restSec: pe.restSec,
       intent: pe.intent, loadCriterion: pe.loadCriterion, progression: pe.progression,
       perSide: pe.perLato || undefined, role: pe.ruolo,
+      // una prescrizione unilaterale scritta prima delle «serie per lato» conta le righe (Dx e Sx insieme): lo si dice, per non farla copiare come serie per lato
+      setsMeaning: exMap.get(pe.exerciseId)?.laterality === 'unilaterale' && !pe.perLato ? 'total_rows_both_sides' : undefined,
     })),
   });
 }
@@ -95,7 +97,7 @@ export function buildSummary(input, optIn = {}) {
     currentProgram = {
       name: cur.name, goal: cur.goal || undefined, version: v?.number,
       versions: cur.versions.map((x) => ({ number: x.number, createdAt: x.createdAt?.slice(0, 10), origin: x.origin, sessions: x.sessions.length })),
-      sessions: (v?.sessions || []).map(sedutaPerAI),
+      sessions: (v?.sessions || []).map((x) => sedutaPerAI(x, exMap)),
     };
     currentProgram = senzaVuoti(currentProgram);
   }
@@ -287,9 +289,9 @@ REGOLE DI METODO
 10. NON inventare i dati mancanti.
 11. CONTINUITÀ. Gli esercizi con "role" principale, potenza o prevenzione restano gli stessi da una versione all'altra della scheda: cambiali solo per un motivo concreto (cambio di fase, nuova capacità da sviluppare, stallo documentato nei dati, tolleranza o tecnica, attrezzatura, esigenze dell'atleta) e, se li cambi, scrivilo in "changes" citando il nome dell'esercizio. Gli esercizi complementari possono variare di più, sempre con un motivo. Non variare per il gusto della varietà.
 12. CARICHI. Distingui sempre il dato MISURATO ("tested"), quello STIMATO ("estimated", con data e affidabilità) e l'ultimo carico usato ("lastUsed") in "loadReferences". Indica un carico in kg solo se questi dati bastano; altrimenti descrivi il criterio con RPE o ripetizioni in riserva in "loadCriterion". Non inventare massimali. Non aumentare i carichi a ogni seduta: scrivi in "progression" la condizione per salire (per esempio tutte le serie al massimo della fascia con RPE entro l'obiettivo, per almeno due sedute).
-13. SERIE E VOLUME. Per gli esercizi unilaterali ("laterality": "unilaterale") "sets" sono serie PER LATO (3 serie = 3 per gamba); il riscaldamento non è incluso. Tieni conto del volume svolto e previsto ("weeklyVolume", "plannedWeeklyVolume": serie dirette per gruppo e contatti pliometrici) e non aggiungerne se i dati mostrano sforzo alto o carico sportivo elevato. "start" negli esercizi consentiti è solo una proposta di partenza dell'app: adattala ai dati.
+13. SERIE E VOLUME. Per gli esercizi unilaterali ("laterality": "unilaterale") "sets" sono serie PER LATO (3 serie = 3 per gamba); il riscaldamento non è incluso. Nella scheda attuale ("currentProgram") un esercizio unilaterale con "setsMeaning": "total_rows_both_sides" ha serie TOTALI (Dx e Sx insieme, quindi la metà per lato): quando lo riproponi, scrivi le serie per lato. Tieni conto del volume svolto e previsto ("weeklyVolume", "plannedWeeklyVolume": serie dirette per gruppo e contatti pliometrici) e non aggiungerne se i dati mostrano sforzo alto o carico sportivo elevato. "start" negli esercizi consentiti è solo una proposta di partenza dell'app: adattala ai dati.
 14. CALENDARIO. Usa "phase" ed "events": con una gara vicina o un torneo in corso mantieni la qualità sui lavori principali e di potenza, riduci il complementare, non introdurre novità e non aumentare i carichi; dopo un torneo prevedi un rientro graduale. Non fissare durate o percentuali valide per tutti.
-15. ADATTAMENTO. Se le serie risultano facili (RPE sotto l'obiettivo) proponi progressioni; se difficili o con disagio ("flag"), riduci. Se un esercizio è stato saltato spesso, chiedi il motivo o proponi un'alternativa: non presumerlo.${base ? `
+15. ADATTAMENTO. Se le serie risultano facili (RPE sotto l'obiettivo) proponi progressioni; se difficili (RPE sopra l'obiettivo) o con segnalazioni di fastidio, riduci. Se un esercizio è stato saltato spesso, chiedi il motivo o proponi un'alternativa: non presumerlo.${base ? `
 16. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}${ci.length ? `
 
 DATI NECESSARI CHE MANCANO (campo "criticalMissing"): ${ci.join('; ')}.

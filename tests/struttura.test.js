@@ -106,10 +106,11 @@ test('programmazione: ogni parametro è descritto in docs/PROGRAMMAZIONE.md, con
 
 test('programmazione: nessuna soglia fuori da parametri.js (i moduli del motore non hanno numeri magici di decisione)', () => {
   const dir = path.join(root, 'js', 'core');
-  for (const f of ['carichi.js', 'progressione.js', 'fase.js', 'prestazione.js']) {
+  for (const f of ['carichi.js', 'progressione.js', 'fase.js', 'prestazione.js', 'volume.js']) {
     const src = fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
     // le uniche costanti ammesse sono arrotondamenti, indici e conversioni di unità
-    const trovata = src.replace(/\.length/g, '').match(/(>=|<=|>|<)\s*(\d{2,}|\d\.\d+)\b/);
+    // confronti con un numero (due cifre, decimali o da 2 a 9) e finestre fisse (slice(-N)): le soglie stanno in parametri.js
+    const trovata = src.replace(/\.length/g, '').match(/(>=|<=|>|<)\s*([2-9]\b|\d{2,}|\d\.\d+)|slice\(-\d/);
     assert.ok(!trovata, `${f}: soglia numerica nel codice («${trovata?.[0]}»): spostala in parametri.js`);
   }
 });

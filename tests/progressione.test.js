@@ -166,3 +166,31 @@ test('la valutazione non modifica le sedute già svolte', () => {
   revisioneScheda({ version: { sessions: [{ id: 'a', name: 'A', exercises: [pe('back_squat', piano)] }] }, exMap, workouts: w });
   assert.equal(JSON.stringify(w), copia);
 });
+
+test('sostituire un bilaterale con un unilaterale (e viceversa) mantiene le serie equivalenti per lato', () => {
+  const bil = { sessions: [{ id: 'a', name: 'A', exercises: [pe('back_squat', { sets: 4 })] }] };
+  const aUni = applicaVariazioni(bil, [{ tipo: 'sostituisci', peId: 'pe-back_squat', aExerciseId: 'bulgarian_split_squat', motivoId: 'esigenze', motivo: 'Una gamba alla volta' }], exMap, '2026-11-01T10:00:00Z');
+  const x = aUni.sessions[0].exercises[0];
+  assert.deepEqual([x.sets, x.perLato], [4, true], '4 serie bilaterali = 4 serie per lato');
+  // un unilaterale nuovo («per lato») → bilaterale: le serie per lato diventano le serie
+  const uniNuovo = { sessions: [{ id: 'a', name: 'A', exercises: [pe('bulgarian_split_squat', { sets: 3 })] }] };
+  const aBil = applicaVariazioni(uniNuovo, [{ tipo: 'sostituisci', peId: 'pe-bulgarian_split_squat', aExerciseId: 'back_squat', motivoId: 'attrezzatura', motivo: 'Niente panca' }], exMap, '2026-11-01T10:00:00Z').sessions[0].exercises[0];
+  assert.deepEqual([aBil.sets, aBil.perLato], [3, false]);
+  // un unilaterale vecchio (6 righe = 3 per lato) → bilaterale: 3 serie, non 6
+  const uniVecchio = { sessions: [{ id: 'a', name: 'A', exercises: [{ ...pe('bulgarian_split_squat', { sets: 6 }), perLato: false }] }] };
+  const daVecchio = applicaVariazioni(uniVecchio, [{ tipo: 'sostituisci', peId: 'pe-bulgarian_split_squat', aExerciseId: 'back_squat', motivoId: 'attrezzatura', motivo: 'Niente panca' }], exMap, '2026-11-01T10:00:00Z').sessions[0].exercises[0];
+  assert.equal(daVecchio.sets, 3);
+  // unilaterale → unilaterale: nessuna conversione, né di serie né di significato
+  const uniUni = applicaVariazioni(uniVecchio, [{ tipo: 'sostituisci', peId: 'pe-bulgarian_split_squat', aExerciseId: 'walking_lunge', motivoId: 'esigenze', motivo: 'Cambio di esercizio' }], exMap, '2026-11-01T10:00:00Z').sessions[0].exercises[0];
+  assert.deepEqual([uniUni.sets, uniUni.perLato], [6, false]);
+});
+
+test('stallo documentato in fase di gara: niente novità, si riprende dopo', () => {
+  const w = ['2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'].map((d) => seduta(d, 'back_squat', tre(100, { reps: 5, rpe: 8.5 }), { plan: piano }));
+  const bloccata = { consentiAumenti: false, motivi: ['Settimana di gara: «Torneo».'], indicazione: '' };
+  const d = valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: w, fase: bloccata });
+  assert.equal(d.azione, 'mantieni');
+  assert.equal(d.stallo, true);
+  assert.match(d.motivo, /non è il momento di introdurre novità/);
+  assert.equal(valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: w, fase: { consentiAumenti: true, motivi: [] } }).azione, 'varia');
+});
