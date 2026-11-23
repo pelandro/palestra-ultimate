@@ -42,6 +42,7 @@ export const OPZIONI_PREDEFINITE = {
   eventi: true, // tornei e attività
   test: true, // test atletici
   base: true, // base metodologica dalle ricerche dell'utente (testo fisso, nessun dato personale)
+  generali: false, // anche gli esercizi generali (schiena, braccia, petto…): di default solo quelli per l'Ultimate
   periodoGiorni: 84,
   richiestaUtente: '',
 };
@@ -149,8 +150,10 @@ export function buildSummary(input, optIn = {}) {
   if (o.test && !testi.length) missingData.push('Nessun test atletico registrato');
   if (!o.profilo) criticalMissing.push('Dati atleta (non inclusi per scelta dell\'utente)');
 
-  const allowedExercises = exercises.filter((e) => !e.archived).map((e) => senzaVuoti({
-    id: e.id, name: e.name, category: e.categoria, pattern: e.pattern, measure: e.measure, laterality: e.laterality, level: e.level, equipment: e.equipment,
+  // Di default alla richiesta vanno solo gli esercizi del nucleo per l'Ultimate (gli esercizi personali dell'utente sì): quelli
+  // generali si includono solo se lo chiede (`generali`), così le schede restano specifiche per l'Ultimate.
+  const allowedExercises = exercises.filter((e) => !e.archived && (o.generali || e.ambito !== 'generale')).map((e) => senzaVuoti({
+    id: e.id, name: e.name, category: e.categoria, group: e.gruppo, pattern: e.pattern, measure: e.measure, laterality: e.laterality, level: e.level, equipment: e.equipment,
   }));
 
   return senzaVuoti({

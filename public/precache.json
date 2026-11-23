@@ -12,6 +12,7 @@
   "js/core/calc.js",
   "js/core/carico.js",
   "js/core/catalog.js",
+  "js/core/catalogoGenerale.js",
   "js/core/dates.js",
   "js/core/eventi.js",
   "js/core/ids.js",

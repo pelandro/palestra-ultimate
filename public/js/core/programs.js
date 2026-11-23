@@ -4,16 +4,18 @@ import { uid } from './ids.js';
 // Valori iniziali del modulo, modificabili: NON sono una prescrizione personale.
 export function newPrescription(exercise) {
   const time = exercise.measure === 'time' || exercise.measure === 'kg_time';
+  // Se l'esercizio dice come proporlo (serie, ripetizioni o durata, sforzo, recupero), si parte da lì; altrimenti 3 × 5–8.
+  const p = exercise.proposta;
   return {
     id: uid('pe'),
     exerciseId: exercise.id,
-    sets: 3,
-    repsMin: time ? null : 5,
-    repsMax: time ? null : 8,
-    durationMin: time ? 20 : null,
-    durationMax: time ? 40 : null,
-    rpe: null,
-    restSec: null,
+    sets: p?.sets ?? 3,
+    repsMin: time ? null : p?.repsMin ?? 5,
+    repsMax: time ? null : p?.repsMax ?? 8,
+    durationMin: time ? p?.durationMin ?? 20 : null,
+    durationMax: time ? p?.durationMax ?? 40 : null,
+    rpe: p?.rpe ?? null,
+    restSec: p?.restSec ?? null,
     intent: '',
     loadCriterion: '',
     note: '',

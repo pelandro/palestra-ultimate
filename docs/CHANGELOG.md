@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.5.0
+
+- **Catalogo esteso**: 60 esercizi in più per chi vuole allenarsi anche oltre la preparazione per l'Ultimate. Schiena (rematori, pulley, trazioni supine, pullover, scrollate, estensioni), bicipiti (curl con bilanciere, manubri, martello, panca inclinata, Scott, cavi, concentrato, inverso, polsi), tricipiti (pushdown, sopra la testa, French press, panca presa stretta, dip), spalle (military press, Arnold press, alzate laterali e posteriori), petto (panca piana e inclinata, croci, chest press), gambe e glutei (leg press, leg extension, step-up, split squat, stacco sumo, ponte), core e mobilità.
+- **Ogni esercizio ha il suo contesto**: muscoli coinvolti, come si esegue, errori comuni, quando fermarsi, cautele dove servono, versioni più facili e più difficili, esercizi equivalenti e **«Come proporlo»**: serie, ripetizioni o durata, sforzo e recupero di partenza con una nota su dove metterlo nella seduta. Quando aggiungi l'esercizio a una scheda, si parte da quei valori (modificabili).
+- **Gli esercizi per l'Ultimate restano distinti** (nucleo originale, scelto dai documenti di partenza): nell'elenco c'è il filtro «Per l'Ultimate / Generali» e nella richiesta a Claude gli esercizi generali **non sono inclusi di default** (interruttore «Anche esercizi generali»), così le schede restano specifiche per l'Ultimate.
+- **Trovare gli esercizi**: ricerca anche per muscolo («bicipiti», «dorsali») e per gruppo; filtri per gruppo muscolare (gambe, schiena, petto, spalle, braccia, core, corpo intero) nell'elenco e nel selettore delle schede; nuovo attrezzo «Parallele» e nuovi movimenti (bicipiti, tricipiti, alzate, aperture, avambracci); gruppo muscolare anche negli esercizi personali.
+- Trazioni supine e dip alle parallele usano il peso corporeo automatico come le trazioni.
+- Test del catalogo: dati coerenti, relazioni tra esercizi esistenti, contesto completo per ogni esercizio generale, copertura dei gruppi richiesti, ricerca e prescrizione di partenza.
+
 ## 0.4.1
 
 - **Schede attaccate**: la scheda «Come stai oggi?» era attaccata a «Questa settimana». Ora i blocchi uno sotto l'altro (schede, liste, avvisi) hanno sempre lo stesso respiro e non si toccano mai.
