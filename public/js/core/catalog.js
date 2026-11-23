@@ -2,6 +2,7 @@
 // Gli ID sono stabili: non si cambiano mai, anche se il nome viene corretto.
 // I testi sono indicazioni generali di tecnica, non consigli medici né prescrizioni personali.
 import { VIDEO_CURATI } from './videoCurati.js';
+import { ESERCIZI_GENERALI } from './catalogoGenerale.js';
 
 export const CATEGORIE = {
   forza: 'Forza',
@@ -32,7 +33,27 @@ export const PATTERN = {
   knee: 'Ginocchio',
   mobility: 'Mobilità',
   conditioning: 'Condizionamento',
+  curl: 'Bicipiti (flessione del gomito)',
+  triceps: 'Tricipiti (estensione del gomito)',
+  raise: 'Alzate per le spalle',
+  fly: 'Aperture (petto)',
+  forearm: 'Avambracci',
 };
+
+// Gruppo muscolare principale: serve a trovare gli esercizi («schiena», «braccia»…), non a prescrivere.
+export const GRUPPI = {
+  gambe: 'Gambe e glutei',
+  schiena: 'Schiena',
+  petto: 'Petto',
+  spalle: 'Spalle',
+  braccia: 'Braccia',
+  core: 'Core',
+  'corpo-intero': 'Corpo intero',
+};
+
+// Ambito: «ultimate» = nucleo scelto dai documenti di partenza per la preparazione specifica (è quello che si propone di
+// default alle schede per l'Ultimate); «generale» = esercizi in più per chi vuole allenarsi anche oltre (schiena, braccia, petto…).
+export const AMBITI = { ultimate: 'Per l\'Ultimate', generale: 'Generali' };
 
 export const ATTREZZI = {
   'corpo-libero': 'Corpo libero',
@@ -49,6 +70,7 @@ export const ATTREZZI = {
   landmine: 'Landmine',
   sbarra: 'Sbarra trazioni',
   sled: 'Slittino',
+  parallele: 'Parallele (dip)',
   ruota: 'Ab wheel',
   macchina: 'Macchine',
 };
@@ -62,6 +84,10 @@ export const MISURE = {
   time: 'Durata',
   kg_time: 'Carico e durata',
 };
+
+// Gruppo muscolare degli esercizi del nucleo, dal movimento (con poche eccezioni per ID).
+const GRUPPO_PER_PATTERN = { squat: 'gambe', hinge: 'gambe', lunge: 'gambe', push: 'petto', pull: 'schiena', carry: 'core', jump: 'gambe', rotation: 'core', 'anti-rotation': 'core', 'anti-extension': 'core', 'lateral-core': 'core', calf: 'gambe', hamstring: 'gambe', adductor: 'gambe', shoulder: 'spalle', knee: 'gambe', mobility: 'corpo-intero', conditioning: 'corpo-intero', curl: 'braccia', triceps: 'braccia', raise: 'spalle', fly: 'petto', forearm: 'braccia' };
+const GRUPPO_PER_ID = { db_shoulder_press: 'spalle', landmine_press: 'spalle', kb_swing: 'gambe', hang_power_clean: 'corpo-intero', trap_bar_jump: 'gambe', sled_push: 'corpo-intero', farmer_carry: 'corpo-intero' };
 
 function ex(id, name, categoria, pattern, o) {
   return {
@@ -85,6 +111,10 @@ function ex(id, name, categoria, pattern, o) {
     caution: '',
     videos: [],
     pesoCorporeo: false, // se vero e non si indica un carico, il carico è il peso corporeo del profilo
+    gruppo: GRUPPO_PER_ID[id] || GRUPPO_PER_PATTERN[pattern] || 'corpo-intero',
+    muscoli: '', // muscoli coinvolti, in parole
+    ambito: 'ultimate', // vedi AMBITI
+    proposta: null, // come proporlo: serie, ripetizioni o durata, sforzo, recupero di partenza e dove metterlo (orientativo)
     ...o,
   };
 }
@@ -414,6 +444,8 @@ export const CATALOGO = [
 // Video curati (core/videoCurati.js): una copia per esercizio, così nessuna modifica li condivide per errore.
 for (const e of CATALOGO) e.videos = (VIDEO_CURATI[e.id] || []).map((v) => ({ ...v }));
 
+CATALOGO.push(...ESERCIZI_GENERALI.map((g) => { const { id, name, categoria, pattern, ...resto } = g; return ex(id, name, categoria, pattern, { ambito: 'generale', ...resto }); }));
+
 export const CATALOGO_MAP = new Map(CATALOGO.map((e) => [e.id, e]));
 
 // Il catalogo è una base: l'utente può aggiungere esercizi propri (custom) e modificare
@@ -471,7 +503,7 @@ export function cleanVideoUrl(raw) {
 export function searchExercises(list, query) {
   const q = norm(query);
   if (!q) return list;
-  return list.filter((e) => [e.name, ...(e.aliases || []), CATEGORIE[e.categoria] || '', PATTERN[e.pattern] || '', e.capacita || ''].some((t) => norm(t).includes(q)));
+  return list.filter((e) => [e.name, ...(e.aliases || []), CATEGORIE[e.categoria] || '', PATTERN[e.pattern] || '', e.capacita || '', GRUPPI[e.gruppo] || '', e.muscoli || ''].some((t) => norm(t).includes(q)));
 }
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

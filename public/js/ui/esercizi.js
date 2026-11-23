@@ -1,10 +1,10 @@
 // Catalogo esercizi: elenco, scheda dettagliata con video, esercizi personali.
-import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section, switchEl } from './kit.js';
+import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section, switchEl, segmented } from './kit.js';
 import { replace } from './dom.js';
-import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, searchExercises, cleanVideoUrl } from '../core/catalog.js';
+import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, AMBITI, searchExercises, cleanVideoUrl } from '../core/catalog.js';
 import { exerciseHistory } from '../core/calc.js';
 import { schedeTabs } from './schede.js';
-import { tagsFor, equipmentText, videoBlock, CAT_ICON } from './comuni.js';
+import { tagsFor, equipmentText, videoBlock, proposalBlock, CAT_ICON } from './comuni.js';
 import { formatDate } from '../core/dates.js';
 
 export async function list_(ctx) {
@@ -12,23 +12,33 @@ export async function list_(ctx) {
   const all = await repo.listExercises();
   let query = '';
   let cat = '';
+  let grp = '';
+  let amb = ''; // '' = tutti, 'ultimate', 'generale'
   const box = h('div');
   const chips = h('div', { class: 'chips' });
+  const chipsGrp = h('div', { class: 'chips' });
+  const ambito = h('div');
   const count = h('p', { class: 'foot', style: 'margin:0 4px 8px' });
   function draw() {
     let items = searchExercises(all, query);
-    if (cat) items = items.filter((e) => e.categoria === cat);
+    if (amb) items = items.filter((e) => e.ambito === amb);
+    if (grp) items = items.filter((e) => e.gruppo === grp);
+    if (cat && amb !== 'generale') items = items.filter((e) => e.categoria === cat);
     count.textContent = `${items.length} ${items.length === 1 ? 'esercizio' : 'esercizi'}`;
-    replace(box, items.length ? list(...items.map((e) => cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: `${CATEGORIE[e.categoria]} · ${PATTERN[e.pattern]}${e.source === 'personale' ? ' · tuo' : ''}`, href: `#/esercizi/${e.id}` })))
+    replace(box, items.length ? list(...items.map((e) => cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: `${GRUPPI[e.gruppo] || CATEGORIE[e.categoria]} · ${PATTERN[e.pattern]}${e.source === 'personale' ? ' · tuo' : ''}`, href: `#/esercizi/${e.id}` })))
       : h('div', { class: 'card muted', style: 'text-align:center' }, 'Nessun esercizio corrisponde alla ricerca.'));
-    replace(chips, h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Tutti'),
-      ...Object.entries(CATEGORIE).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
+    replace(ambito, segmented([['', 'Tutti'], ['ultimate', AMBITI.ultimate], ['generale', AMBITI.generale]], amb, (v) => { amb = v; if (v === 'generale') cat = ''; draw(); }, 'Tipo di esercizi'));
+    replace(chipsGrp, h('button', { class: 'chip', 'aria-pressed': String(!grp), onClick: () => { grp = ''; draw(); } }, 'Tutti i muscoli'),
+      ...Object.entries(GRUPPI).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(grp === k), onClick: () => { grp = grp === k ? '' : k; draw(); } }, v)));
+    // categorie (forza, potenza, pliometria…): hanno senso soprattutto per gli esercizi per l'Ultimate
+    replace(chips, ...(amb === 'generale' ? [] : [h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Ogni categoria'),
+      ...Object.entries(CATEGORIE).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v))]));
   }
   draw();
   return page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] },
     schedeTabs('esercizi'),
-    h('div', { class: 'field' }, h('input', { type: 'search', placeholder: 'Cerca un esercizio', 'aria-label': 'Cerca un esercizio', onInput: (e) => { query = e.target.value; draw(); } })),
-    chips, count, box);
+    h('div', { class: 'field' }, h('input', { type: 'search', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca un esercizio', onInput: (e) => { query = e.target.value; draw(); } })),
+    h('div', { style: 'margin:4px 0 10px' }, ambito), chipsGrp, chips, count, box);
 }
 export { list_ as list };
 
@@ -44,7 +54,9 @@ export async function detail(ctx, { id }) {
   if (ex.archived) root.append(h('div', { class: 'notice warn', style: 'margin-top:12px' }, icon('archivio'), h('div', null, 'Esercizio archiviato: non compare nelle ricerche, ma resta nello storico.')));
   if (ex.equipment?.length) root.append(h('p', { class: 'foot', style: 'margin:10px 4px 0' }, `Attrezzatura: ${equipmentText(ex)}`));
   const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);
+  if (ex.muscoli) root.append(h('p', { class: 'foot', style: 'margin:10px 4px 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
   root.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
+  if (ex.proposta) root.append(groupH('Come proporlo'), proposalBlock(ex));
   if (ex.caution) root.append(h('div', { class: 'notice warn', style: 'margin-top:12px' }, icon('attenzione'), h('div', null, ex.caution)));
   const rel = (title, ids) => (ids?.length ? [groupH(title), h('div', { class: 'chips', style: 'flex-wrap:wrap' }, ids.filter((i) => byId.has(i)).map((i) => h('a', { class: 'chip', href: `#/esercizi/${i}` }, byId.get(i).name)))] : []);
   root.append(...rel('Versione più semplice', ex.regress), ...rel('Progressione', ex.progress), ...rel('Equivalenti per funzione', ex.equivalents));
@@ -106,7 +118,7 @@ export async function form(ctx, { id }) {
   const { repo, go } = ctx;
   const cur = id ? (await repo.listExercises({ withArchived: true })).find((e) => e.id === id) : null;
   if (id && (!cur || cur.source !== 'personale')) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Esercizi' } }, empty('info', 'Esercizio del catalogo', 'Gli esercizi del catalogo non si modificano: puoi aggiungere link video e una nota personale dalla loro scheda, oppure crearne uno tuo.'));
-  const d = cur ? { ...cur } : { name: '', aliases: [], categoria: 'forza', pattern: 'squat', measure: 'kg_reps', laterality: 'bilaterale', level: 1, equipment: [], instructions: '', errors: '', caution: '', capacita: '' };
+  const d = cur ? { ...cur } : { name: '', aliases: [], categoria: 'forza', gruppo: 'gambe', muscoli: '', pattern: 'squat', measure: 'kg_reps', laterality: 'bilaterale', level: 1, equipment: [], instructions: '', errors: '', caution: '', capacita: '' };
   const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: d[key] || '', placeholder: ph, onInput: (e) => { d[key] = e.target.value; } }, area ? d[key] || '' : null));
   const sel = (label, key, opts, num = false) => h('label', { class: 'field' }, h('span', null, label),
     h('select', { onChange: (e) => { d[key] = num ? Number(e.target.value) : e.target.value; } }, Object.entries(opts).map(([k, v]) => h('option', { value: k, selected: String(d[key]) === k }, v))));
@@ -121,6 +133,7 @@ export async function form(ctx, { id }) {
     txt('Nome', 'name', 'Per esempio: Split squat con elastico'),
     h('label', { class: 'field' }, h('span', null, 'Altri nomi (separati da virgola)'), h('input', { type: 'text', value: (d.aliases || []).join(', '), onInput: (e) => { d.aliases = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); } })),
     h('div', { class: 'grid2' }, sel('Categoria', 'categoria', CATEGORIE), sel('Movimento', 'pattern', PATTERN)),
+    sel('Gruppo muscolare', 'gruppo', GRUPPI),
     sel('Cosa registri in ogni serie', 'measure', MISURE),
     h('div', { class: 'grid2' }, sel('Lavoro', 'laterality', { bilaterale: 'Bilaterale', unilaterale: 'Unilaterale (Dx/Sx)' }), sel('Livello tecnico', 'level', LIVELLI, true)),
     h('div', { class: 'field' }, h('span', null, 'Attrezzatura'), eq),

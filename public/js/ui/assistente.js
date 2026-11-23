@@ -99,6 +99,7 @@ export async function hub(ctx) {
       sw('eventi', 'Tornei e attività', 'Calendario di gare e allenamenti di Ultimate'),
       sw('test', 'Test atletici', 'Risultati con protocollo e lato')),
     groupH('Metodo'),
+    list(sw('generali', 'Anche esercizi generali', 'Schiena, braccia, petto, spalle: di norma no, così la scheda resta specifica per l\'Ultimate')),
     list(sw('base', 'Base metodologica', `${BASE.length} punti dalle tue ricerche (Consensus e Perplexity), con il livello di evidenza di ciascuno`)),
     groupF('Meno dati invii, meno precisa sarà la proposta. La base metodologica non contiene dati personali: senza, Claude si affida solo alle sue conoscenze generali. Le informazioni di salute non vengono mai interpretate dall\'app.'),
     anteprima, bottoni));
@@ -108,7 +109,9 @@ export async function hub(ctx) {
   const esito = h('div', { style: 'margin-top:12px' });
   const ta = h('textarea', { style: 'min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:14px', placeholder: 'Incolla qui la risposta di Claude', 'aria-label': 'Risposta di Claude', spellcheck: 'false' });
   async function controlla() {
-    const known = new Set(input.exercises.map((e) => e.id));
+    // si accettano gli esercizi offerti nella richiesta (se non sono stati inclusi quelli generali, non si accettano)
+    const offerti = (stato.summary?.allowedExercises || input.exercises).map((e) => e.id);
+    const known = new Set(offerti);
     const r = prov.leggiRisposta(ta.value, { knownIds: known, profile: input.profile, esercizi: new Map(input.exercises.map((e) => [e.id, e])) });
     if (r.ok && r.tipo === 'plan') {
       const rec = await repo.createProposal({ proposal: r.proposta, controlli: r.controlli, meta: { base: !!opz.base, richiesta: { caratteri: stato.testo.length, schemaVersion: stato.summary.schemaVersion, generatedOn: stato.summary.generatedOn }, fornitore: prov.id } });

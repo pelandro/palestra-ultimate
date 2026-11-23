@@ -725,6 +725,35 @@ async function controlloModuli(page, nome) {
   assert.ok(await page.locator('details.chart-data[open] table tbody tr').count(), 'tabella dei dati come alternativa testuale');
   await shot('45-grafico-tabella');
 
+  console.log('10c. Catalogo esteso: ricerca per muscolo, filtri, «come proporlo», scheda con i valori di partenza');
+  await vai('esercizi');
+  await page.getByLabel('Cerca un esercizio').fill('bicipiti');
+  await page.waitForSelector('a.cell:has-text("Curl con bilanciere")');
+  assert.ok(await page.locator('a.cell:has-text("Trazioni supine")').count(), 'la ricerca per muscolo trova anche le trazioni supine');
+  await page.getByLabel('Cerca un esercizio').fill('');
+  await page.getByRole('button', { name: 'Generali', exact: true }).click();
+  await page.getByRole('button', { name: 'Schiena', exact: true }).click();
+  await page.waitForSelector('a.cell:has-text("Rematore con bilanciere")');
+  assert.equal(await page.locator('a.cell:has-text("Pliometria")').count(), 0, 'tra i generali non compaiono esercizi di pliometria');
+  assert.ok(await page.locator('.foot:text-matches("^\\\\d+ esercizi$")').count(), 'il numero di esercizi trovati');
+  await shot('46-esercizi-schiena');
+  await vai('esercizi/barbell_row');
+  await page.waitForSelector('text=Come proporlo');
+  assert.ok(await page.locator('text=Muscoli coinvolti').count(), 'i muscoli coinvolti');
+  assert.ok(await page.locator('.card:has-text("3 × 6–10")').count(), 'la proposta di partenza: 3 × 6–10');
+  await shot('47-esercizio-come-proporlo');
+  // l'esercizio entra in una scheda con i valori di partenza della proposta (e il gruppo muscolare si può filtrare nel selettore)
+  await vai('schede/nuova');
+  await btn('Aggiungi esercizio').click();
+  await sheet().getByRole('button', { name: 'Braccia', exact: true }).click();
+  await sheet().locator('button.cell', { hasText: 'Curl con bilanciere' }).first().click();
+  await page.waitForSelector('.sheet .ttl:text("Curl con bilanciere")');
+  assert.equal(await sheet().locator('label.field:has-text("Rip. min") input').inputValue(), '8');
+  assert.equal(await sheet().locator('label.field:has-text("Rip. max") input').inputValue(), '12');
+  assert.equal(await sheet().locator('label.field:has-text("Recupero (s)") input').inputValue(), '75');
+  await shot('48-prescrizione-curl');
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
   for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test']) { await vai(r); await shot(`25-chiaro-${r.replace('/', '-')}`); }
