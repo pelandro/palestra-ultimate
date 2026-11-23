@@ -363,11 +363,17 @@ async function controlloModuli(page, nome) {
   assert.ok(!testoRichiesta.includes('nota privata'), 'le note libere non sono incluse di default');
   assert.ok(testoRichiesta.includes('"schemaVersion": 1') && testoRichiesta.includes('"allowedExercises"') && testoRichiesta.includes('Prova forza'), 'riepilogo con dati reali');
   assert.ok(testoRichiesta.includes('"limitazioni": "nessuna"'));
+  assert.ok(testoRichiesta.includes('BASE METODOLOGICA') && testoRichiesta.includes('MB6 [coach]'), 'la base metodologica è inclusa di default');
+  assert.ok(testoRichiesta.indexOf('BASE METODOLOGICA') < testoRichiesta.indexOf('DATI (JSON)'));
   await btn('Copia la richiesta').click();
   await page.waitForSelector('.toast:has-text("Copiato")');
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), testoRichiesta, 'gli appunti contengono esattamente il testo mostrato');
   await page.getByRole('switch', { name: 'Test atletici' }).click();
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"tests"'));
+  await page.getByRole('switch', { name: 'Base metodologica' }).click();
+  await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('BASE METODOLOGICA'));
+  await page.getByRole('switch', { name: 'Base metodologica' }).click(); // si rimette
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('MB19 ['));
   await page.getByRole('switch', { name: 'Limitazioni e infortuni' }).click();
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"limitazioni"'));
   await shot('31-richiesta-mostrata');
@@ -375,10 +381,10 @@ async function controlloModuli(page, nome) {
   const incolla = async (testo) => { await page.getByLabel('Risposta di Claude').fill(testo); await btn('Controlla la proposta').click(); };
   await incolla('Ecco la tua scheda, ma senza JSON');
   await page.waitForSelector('text=Non trovo un JSON valido');
-  const piano = (extra = {}) => JSON.stringify({ type: 'plan', schemaVersion: 1, name: 'Blocco potenza in stagione', goal: 'Potenza con volume contenuto', rationale: 'Sei in stagione con un torneo in calendario: privilegio qualità esplosiva e un volume contenuto.',
+  const piano = (extra = {}, conBase = true) => JSON.stringify({ type: 'plan', schemaVersion: 1, name: 'Blocco potenza in stagione', goal: 'Potenza con volume contenuto', rationale: 'Sei in stagione con un torneo in calendario: privilegio qualità esplosiva e un volume contenuto.',
     sessions: [
       { name: 'Seduta A', weekdays: [1], exercises: [
-        { exerciseId: 'goblet_squat', sets: 4, repsMin: 5, repsMax: 6, rpe: 7, restSec: 150, rationale: 'Forza di base degli arti inferiori', progression: 'Aumenta il carico quando tutte le serie arrivano a 6', alternatives: ['reverse_lunge'] },
+        { exerciseId: 'goblet_squat', sets: 4, repsMin: 5, repsMax: 6, rpe: 7, restSec: 150, rationale: 'Forza di base degli arti inferiori', progression: 'Aumenta il carico quando tutte le serie arrivano a 6', alternatives: ['reverse_lunge'], ...(conBase ? { basis: ['MB6', 'MB4'] } : {}) },
         { exerciseId: 'bird_dog', sets: 2, repsMin: 8, repsMax: 8, rationale: 'Controllo del tronco' }] },
       { name: 'Seduta C', weekdays: [4], exercises: [{ exerciseId: 'cmj', sets: 3, repsMin: 3, repsMax: 3, rationale: 'Potenza verticale con poche ripetizioni' }] }],
     assumptions: ['Hai il recupero completo tra le sedute'], uncertainties: [{ topic: 'Volume nella settimana di gara', level: 'alta', note: 'Dipende da come recuperi' }], missingData: ['Data esatta del torneo'], warnings: ['Se senti dolore, fermati'],
@@ -405,9 +411,12 @@ async function controlloModuli(page, nome) {
   const sovrapposti = await page.evaluate(() => { const a = document.querySelector('.nav .back')?.getBoundingClientRect(); const t = document.querySelector('.nav .ctitle')?.getBoundingClientRect(); return !!(a && t && t.width > 0 && a.right > t.left + 1); });
   assert.equal(sovrapposti, false, 'il pulsante indietro si sovrappone al titolo compatto');
   await page.locator('#view').evaluate((v) => { v.scrollTop = 0; });
+  await page.waitForSelector('text=Su cosa si appoggia');
+  assert.ok(await page.locator('.cell:has-text("MB6 · Dosaggi di riferimento della forza")').count(), 'punto della base citato');
   await page.locator('button.cell', { hasText: 'Goblet squat' }).first().click(); // nella scheda proposta (le righe del confronto non sono pulsanti)
   await page.waitForSelector('.sheet >> text=Perché questo esercizio');
   await shot('35-dettaglio-esercizio');
+  assert.ok(await page.locator('.sheet >> text=Base metodologica').count(), 'il dettaglio dell\'esercizio mostra la base');
   await sheet().getByRole('button', { name: 'Fine' }).click();
   // fino all'approvazione la scheda non cambia
   assert.equal(await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const r = createRepo(await openBackend()); return (await r.listProgramsFull()).find((p) => p.isCurrent).versions.length; }), 1);
@@ -419,8 +428,9 @@ async function controlloModuli(page, nome) {
   await shot('36-scheda-versione-ai');
   // seconda proposta: rifiutata, annullata, poi rifiutata davvero
   await vai('schede/claude');
-  await incolla(piano({ name: 'Seconda proposta' }));
+  await incolla(piano({ name: 'Seconda proposta' }, false));
   await page.waitForSelector('h1:text("Seconda proposta")');
+  await page.waitForSelector('text=non cita punti della base metodologica');
   await btn('Rifiuta').click();
   await page.waitForSelector('.toast:has-text("Proposta rifiutata")');
   await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();

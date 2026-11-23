@@ -8,6 +8,7 @@
   "icons/icon.svg",
   "js/core/assistente.js",
   "js/core/backup.js",
+  "js/core/baseMetodologica.js",
   "js/core/calc.js",
   "js/core/carico.js",
   "js/core/catalog.js",

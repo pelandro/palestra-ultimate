@@ -1,5 +1,12 @@
 # Cronologia delle modifiche
 
+## 0.3.1
+
+- **Base metodologica** nella richiesta a Claude: 19 punti ricavati dal documento di partenza (le due ricerche fornite, Consensus e Perplexity), ciascuno con fonte e livello di evidenza (indicazione di coach, sintesi di ricerca, evidenza indiretta, scelta ragionata). Dosaggi riportati come orientativi; dichiarato che non è una verifica indipendente degli studi e che cosa le ricerche non stabiliscono.
+- Interruttore «Base metodologica» (inclusa di default, nessun dato personale) e riga nel riepilogo di ciò che viene copiato.
+- Ogni esercizio proposto può citare i punti della base su cui si appoggia («basis»): nella revisione compaiono «Su cosa si appoggia» e, nel dettaglio dell'esercizio, i punti con fonte ed evidenza. Se la proposta non li cita, l'app lo segnala.
+- Un test controlla che ogni punto della base corrisponda a frasi del documento di partenza.
+
 ## 0.3.0
 
 - **Chiedi una scheda a Claude** (Schede → «Chiedi una scheda a Claude», anche dal Profilo). Modalità manuale, senza chiavi né costi: l'app prepara un riepilogo JSON versionato dei tuoi dati (mai il nome; puoi escludere profilo, limitazioni, note, sedute, tornei e test) e ti mostra esattamente cosa viene copiato; lo incolli in Claude, poi incolli qui la risposta.
