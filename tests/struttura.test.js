@@ -86,3 +86,11 @@ test('niente zoom al doppio tocco, ma lo zoom con due dita resta possibile (acce
   const viewport = read('index.html').match(/<meta name="viewport" content="([^"]+)"/)[1];
   assert.ok(!/user-scalable\s*=\s*no|maximum-scale/i.test(viewport), 'non si deve bloccare lo zoom con due dita');
 });
+
+test('proposte di Claude: nessuna rete e nessuna chiave nei moduli', () => {
+  for (const f of ['js/core/proposteAI.js', 'js/core/assistente.js', 'js/ui/assistente.js']) {
+    const src = read(f);
+    assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource/.test(src), `${f}: usa la rete`);
+    assert.ok(!/api[_-]?key|sk-ant|Authorization/i.test(src), `${f}: chiave o intestazione di autorizzazione`);
+  }
+});

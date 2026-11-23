@@ -1,0 +1,231 @@
+// «Chiedi a Claude»: preparazione della richiesta, lettura della risposta, revisione e approvazione.
+// Niente cambia nelle schede finché l'utente non approva: ogni proposta si controlla, si confronta con
+// la scheda attuale e si può rifiutare.
+import { h, icon, page, section, list, cell, notice, groupH, groupF, switchEl, segmented, badge, openSheet, sheetBar, askConfirm, toast, empty, tile } from './kit.js';
+import { replace } from './dom.js';
+import { fornitore } from '../core/assistente.js';
+import { buildSummary, riassuntoContenuto, confrontaConAttuale, OPZIONI_PREDEFINITE, LIMITI } from '../core/proposteAI.js';
+import { describePlan } from '../core/programs.js';
+import { formatDate, dateStr, GIORNI_NOMI } from '../core/dates.js';
+import { VERSIONE_APP } from '../core/versione.js';
+import { undoToast } from './comuni.js';
+
+const ETICHETTA_STATO = { in_revisione: ['programmata', 'Da rivedere'], approvata: ['completata', 'Approvata'], rifiutata: ['saltata', 'Rifiutata'] };
+const statoBadge = (s) => badge(...ETICHETTA_STATO[s]);
+const giorniTesto = (wd) => (wd?.length ? wd.map((d) => GIORNI_NOMI[d - 1].slice(0, 3)).join(', ') : 'giorni non indicati');
+
+// Copia negli appunti: prima l'API moderna, poi il metodo di ripiego (alcuni browser lo richiedono).
+export async function copiaNegliAppunti(testo) {
+  try { await navigator.clipboard.writeText(testo); return true; } catch { /* si prova il ripiego */ }
+  const ta = h('textarea', { style: 'position:fixed;left:-9999px;top:0', readonly: true }, testo);
+  document.body.append(ta);
+  ta.focus(); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+async function dati(repo) {
+  const [profile, programs, workouts, events, tests, testTypes, exercises] = await Promise.all([
+    repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(),
+  ]);
+  return { today: dateStr(), profile, programs, workouts, events, tests, testTypes, exercises, versioneApp: VERSIONE_APP };
+}
+
+// ================================================================== schermata principale
+export async function hub(ctx) {
+  const { repo, go } = ctx;
+  const prov = fornitore('manuale');
+  const input = await dati(repo);
+  const settings = await repo.getSettings();
+  const opz = { ...OPZIONI_PREDEFINITE, ...(settings.assistente || {}) };
+  const proposte = await repo.listProposals();
+  const noteRichiesta = { v: opz.richiestaUtente || '' };
+
+  const root = page({ title: 'Chiedi a Claude', sub: 'Una scheda proposta, che approvi tu', back: { href: '#/schede', label: 'Schede' } });
+  root.append(h('div', { class: 'card' },
+    h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'Come funziona')),
+    h('ol', { style: 'margin:0;padding-left:20px;line-height:1.5' },
+      h('li', null, 'L\'app prepara un riepilogo dei tuoi dati: vedi esattamente cosa contiene.'),
+      h('li', null, 'Lo copi e lo incolli in una conversazione con Claude.'),
+      h('li', null, 'Copi la sua risposta e la incolli qui: l\'app la controlla.'),
+      h('li', null, 'Rivedi il confronto con la scheda attuale e, solo se vuoi, approvi.')),
+    h('p', { class: 'foot', style: 'margin-top:8px' }, `${prov.nota} Nulla viene inviato da questa app.`)));
+
+  // ---------------------------------------------------------------- 1. richiesta
+  const anteprima = h('div');
+  const bottoni = h('div', { class: 'stack' });
+  const stato = { testo: '', summary: null };
+
+  function aggiorna() {
+    const summary = buildSummary(input, { ...opz, richiestaUtente: noteRichiesta.v });
+    const { testo } = prov.preparaRichiesta(summary);
+    stato.testo = testo; stato.summary = summary;
+    const ri = riassuntoContenuto(summary, testo);
+    const completo = h('textarea', { readonly: true, 'aria-label': 'Testo completo della richiesta', style: 'min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.4', spellcheck: 'false' }, testo);
+    completo.hidden = !stato.mostra;
+    replace(anteprima,
+      summary.criticalMissing?.length ? notice('warn', h('span', null, 'Nel profilo mancano dati importanti (', summary.criticalMissing.join(', '), '). Claude ti farà delle domande invece di inventarli. ', h('a', { href: '#/profilo/dati', style: 'font-weight:600' }, 'Compila il profilo'))) : null,
+      h('div', { class: 'card' },
+        h('div', { class: 'card-h' }, icon('lista'), h('span', null, 'Cosa viene copiato')),
+        h('div', { class: 'stack small' }, ri.righe.map((x) => h('div', null, x))),
+        h('p', { class: 'foot', style: 'margin-top:10px' }, `${ri.caratteri.toLocaleString('it-IT')} caratteri (circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token). Il nome non viene mai incluso.`),
+        h('button', { class: 'btn sm gray', style: 'margin-top:10px', 'aria-expanded': String(!!stato.mostra), onClick: () => { stato.mostra = !stato.mostra; aggiorna(); } }, stato.mostra ? 'Nascondi il testo' : 'Mostra il testo completo'),
+        completo));
+  }
+  async function copia() {
+    const ok = await copiaNegliAppunti(stato.testo);
+    if (ok) toast('Copiato: incollalo in Claude');
+    else { stato.mostra = true; aggiorna(); toast('Non riesco a copiare da solo: seleziona il testo e copialo'); }
+  }
+  replace(bottoni,
+    h('button', { class: 'btn primary block', onClick: copia }, icon('copia'), 'Copia la richiesta'),
+    navigator.share ? h('button', { class: 'btn gray block', onClick: async () => { try { await navigator.share({ text: stato.testo, title: 'Richiesta di scheda' }); } catch { /* annullato */ } } }, 'Condividi…') : null);
+
+  const salva = () => repo.saveSettings({ assistente: { ...opz, richiestaUtente: noteRichiesta.v } });
+  const sw = (chiave, titolo, sotto) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, titolo), sotto ? h('div', { class: 's' }, sotto) : null),
+    switchEl(!!opz[chiave], async (v) => { opz[chiave] = v; await salva(); aggiorna(); }, titolo));
+  root.append(section('1. Prepara la richiesta', {},
+    h('label', { class: 'field' }, h('span', null, 'Che cosa vuoi? (facoltativo)'),
+      h('textarea', { placeholder: 'Per esempio: più potenza in vista dei Nazionali', maxlength: '500', 'aria-label': 'La tua richiesta a Claude', style: 'min-height:72px', onChange: async (e) => { noteRichiesta.v = e.target.value; await salva(); aggiorna(); } }, noteRichiesta.v)),
+    groupH('Cosa includere'),
+    list(
+      sw('profilo', 'Dati atleta', 'Esperienza, disponibilità, attrezzatura, obiettivi (senza nome)'),
+      sw('limitazioni', 'Limitazioni e infortuni', 'Solo se li hai scritti nel profilo: servono a evitare esercizi'),
+      sw('note', 'Note libere del profilo', 'Di solito non servono'),
+      sw('storico', 'Sedute recenti', 'Ultime 12 settimane: carichi, serie, sforzo, sedute saltate'),
+      sw('eventi', 'Tornei e attività', 'Calendario di gare e allenamenti di Ultimate'),
+      sw('test', 'Test atletici', 'Risultati con protocollo e lato')),
+    groupF('Meno dati invii, meno precisa sarà la proposta. Le informazioni di salute non vengono mai interpretate dall\'app.'),
+    anteprima, bottoni));
+  aggiorna();
+
+  // ---------------------------------------------------------------- 2. risposta
+  const esito = h('div', { style: 'margin-top:12px' });
+  const ta = h('textarea', { style: 'min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:14px', placeholder: 'Incolla qui la risposta di Claude', 'aria-label': 'Risposta di Claude', spellcheck: 'false' });
+  async function controlla() {
+    const known = new Set(input.exercises.map((e) => e.id));
+    const r = prov.leggiRisposta(ta.value, { knownIds: known, profile: input.profile, esercizi: new Map(input.exercises.map((e) => [e.id, e])) });
+    if (r.ok && r.tipo === 'plan') {
+      const rec = await repo.createProposal({ proposal: r.proposta, controlli: r.controlli, meta: { richiesta: { caratteri: stato.testo.length, schemaVersion: stato.summary.schemaVersion, generatedOn: stato.summary.generatedOn }, fornitore: prov.id } });
+      toast('Proposta letta: controllala prima di decidere');
+      go(`#/schede/claude/proposta/${rec.id}`);
+      return;
+    }
+    if (r.ok && r.tipo === 'questions') {
+      replace(esito, h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'Claude ha bisogno di chiarimenti')),
+        h('ol', { style: 'margin:0;padding-left:20px;line-height:1.5' }, r.domande.map((d) => h('li', null, d))),
+        h('p', { class: 'foot', style: 'margin-top:10px' }, 'Rispondi in Claude, nella stessa conversazione. Quando ti propone la scheda, copia la risposta e incollala qui.')));
+      return;
+    }
+    replace(esito, h('div', { class: 'notice danger', role: 'alert' }, icon('attenzione'), h('div', { class: 'grow' }, h('b', null, 'Non posso usare questa risposta'),
+      h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.errors.map((e) => h('li', null, e))),
+      r.erroriTotali > r.errors.length ? h('p', { class: 'foot' }, `…e altri ${r.erroriTotali - r.errors.length} errori.`) : null,
+      h('p', { class: 'foot', style: 'margin-top:8px' }, 'Nulla è stato importato. Puoi chiedere a Claude di correggere questi punti e incollare di nuovo la risposta.'))));
+  }
+  root.append(section('2. Incolla la risposta di Claude', {}, ta, h('button', { class: 'btn primary block', style: 'margin-top:10px', onClick: controlla }, 'Controlla la proposta'), esito));
+
+  // ---------------------------------------------------------------- 3. proposte
+  root.append(section('Le tue proposte', {}, proposte.length ? list(...proposte.map((p) => cell({
+    icon: 'lampadina', tint: 't-ultimate', title: p.proposal.name, sub: `${formatDate(p.createdAt.slice(0, 10))}${p.result ? ` · versione ${p.result.versionNumber}` : ''}`,
+    href: `#/schede/claude/proposta/${p.id}`, right: statoBadge(p.status),
+  }))) : h('div', { class: 'card muted small' }, 'Le proposte che incolli compaiono qui, con il loro esito.')));
+  return root;
+}
+
+// ================================================================== revisione di una proposta
+const SIMBOLI = { aggiunto: ['piu', 't-accent', 'aggiunto'], tolto: ['chiudi', 't-danger', 'tolto'], modificato: ['scambia', 't-info', 'modificato'], uguale: ['spunta', 't-gray', 'uguale'] };
+
+function dettaglioEsercizio(pe, ex, exMap) {
+  openSheet((close) => h('div', null, sheetBar(ex?.name || pe.exerciseId, { onDone: () => close() }),
+    h('p', { class: 'num', style: 'font-weight:600;margin-bottom:8px' }, describePlan(pe, ex?.measure)),
+    h('div', { class: 'group-h', style: 'margin-left:0' }, 'Perché questo esercizio'), h('p', { style: 'line-height:1.45' }, pe.rationale),
+    pe.intent ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Esecuzione'), h('p', null, pe.intent)) : null,
+    pe.loadCriterion ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Come scegliere il carico'), h('p', null, pe.loadCriterion)) : null,
+    pe.progression ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Progressione'), h('p', null, pe.progression)) : null,
+    pe.note ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Note'), h('p', null, pe.note)) : null,
+    pe.alternatives?.length ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Alternative'), h('p', null, pe.alternatives.map((a) => exMap.get(a)?.name || a).join(', '))) : null), { label: ex?.name });
+}
+
+export async function proposta(ctx, { id }) {
+  const { repo, go } = ctx;
+  const rec = await repo.getProposal(id);
+  if (!rec) return page({ title: 'Proposta', back: { href: '#/schede/claude', label: 'Claude' } }, empty('info', 'Proposta non trovata', 'Forse è stata eliminata.'));
+  const p = rec.proposal;
+  const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
+  const programs = (await repo.listProgramsFull()).filter((x) => !x.archived);
+  const corrente = programs.find((x) => x.isCurrent) || null;
+  const versioneAtt = corrente ? corrente.versions.find((v) => v.id === corrente.activeVersionId) || corrente.versions[corrente.versions.length - 1] : null;
+  const root = page({ title: p.name, sub: p.goal || undefined, back: { href: '#/schede/claude', label: 'Claude' } });
+
+  root.append(h('div', { class: 'row', style: 'margin-bottom:12px' }, statoBadge(rec.status), h('span', { class: 'foot' }, `Ricevuta il ${formatDate(rec.createdAt.slice(0, 10))}`)));
+  if (rec.deletedAt) root.append(notice('warn', h('span', null, 'Proposta eliminata. ', h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreProposal(id); ctx.render(); } }, 'Ripristina'))));
+  if (rec.status === 'approvata') root.append(notice('info', h('span', null, `Approvata il ${formatDate(rec.decidedAt.slice(0, 10))}: `, h('a', { href: `#/schede/${rec.result.programId}`, style: 'font-weight:600' }, `apri la scheda (versione ${rec.result.versionNumber})`), '.')));
+  if (rec.status === 'rifiutata') root.append(notice('info', 'Rifiutata: non ha cambiato nulla nelle tue schede.'));
+
+  root.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'Perché questa scheda')), h('p', { style: 'line-height:1.45' }, p.rationale)));
+
+  // controlli dell'app (indipendenti da ciò che dice la proposta)
+  const ico = { ok: ['spunta', 't-gym'], info: ['info', 't-info'], attenzione: ['attenzione', 't-danger'] };
+  root.append(section('Controlli dell\'app', {}, list(...rec.controlli.map((c) => cell({ icon: ico[c.livello][0], tint: ico[c.livello][1], title: c.testo, chevron: false }))),
+    groupF('Confronto automatico con i dati del tuo profilo. Sono segnalazioni, non divieti.')));
+
+  const lv = { bassa: 'lv-bassa', media: 'lv-media', alta: 'lv-alta' };
+  root.append(section('Incertezze', {}, list(...p.uncertainties.map((u) => cell({ title: u.topic, sub: u.note || undefined, chevron: false, right: h('span', { class: `tag ${lv[u.level]}` }, `${u.level}`) }))),
+    groupF('Quanto è incerta ogni scelta, secondo Claude. «Alta» significa che dipende molto da cose che l\'app non può sapere.')));
+  const elenco = (titolo, voci, ic, tint) => (voci.length ? section(titolo, {}, list(...voci.map((v) => cell({ icon: ic, tint, title: v, chevron: false })))) : null);
+  root.append(elenco('Ipotesi fatte', p.assumptions, 'info', 't-gray'), elenco('Dati che mancano', p.missingData, 'lista', 't-gray'), elenco('Avvertenze', p.warnings, 'attenzione', 't-danger'));
+
+  // confronto con la scheda attuale
+  if (versioneAtt) {
+    const c = confrontaConAttuale(versioneAtt.sessions, p.sessions, exMap);
+    const r = c.riepilogo;
+    root.append(section(`Cosa cambia rispetto a «${corrente.name}»`, {}, h('div', { class: 'tags', style: 'margin-bottom:10px' },
+      h('span', { class: 'tag' }, `${r.aggiunti} aggiunti`), h('span', { class: 'tag' }, `${r.tolti} tolti`), h('span', { class: 'tag' }, `${r.modificati} modificati`),
+      r.seduteNuove ? h('span', { class: 'tag' }, `${r.seduteNuove} sedute nuove`) : null, r.seduteRimosse ? h('span', { class: 'tag' }, `${r.seduteRimosse} sedute tolte`) : null),
+    ...c.sedute.map((s) => h('div', { style: 'margin-bottom:12px' },
+      h('div', { class: 'group-h', style: 'margin:0 4px 6px' }, s.nome, ' · ', { nuova: 'seduta nuova', rimossa: 'seduta tolta', modificata: 'modificata', uguale: 'invariata' }[s.stato], s.da ? ` (prima «${s.da}»)` : ''),
+      s.giorni && s.giorni.da && s.giorni.a?.length && s.giorni.da.join() !== s.giorni.a.join() ? h('p', { class: 'foot', style: 'margin:0 4px 6px' }, `Giorni: ${giorniTesto(s.giorni.da)} → ${giorniTesto(s.giorni.a)}`) : null,
+      list(...s.esercizi.map((e) => { const [ic, tint, parola] = SIMBOLI[e.stato]; return cell({ icon: ic, tint, title: e.nome, sub: e.stato === 'modificato' ? `${e.da} → ${e.a}` : e.stato === 'tolto' ? `era: ${e.da}` : e.a, chevron: false, right: h('span', { class: 'foot' }, parola) }); })))),
+    p.changes.length ? h('div', { class: 'card' }, h('div', { class: 'card-h' }, icon('lista'), h('span', null, 'Spiegazione di Claude')), h('div', { class: 'stack' }, p.changes.map((x) => h('div', null, h('b', null, x.what), h('div', { class: 'muted small' }, x.why))))) : null));
+  }
+
+  // la scheda proposta
+  root.append(section('La scheda proposta', {}, ...p.sessions.map((s) => h('div', { style: 'margin-bottom:12px' },
+    h('div', { class: 'group-h', style: 'margin:0 4px 6px' }, s.name, ' · ', giorniTesto(s.weekdays)),
+    list(...s.exercises.map((pe) => { const ex = exMap.get(pe.exerciseId); return cell({ icon: 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: describePlan(pe, ex?.measure), onClick: () => dettaglioEsercizio(pe, ex, exMap) }); })))),
+  groupF('Tocca un esercizio per vedere perché è stato scelto, la progressione e le alternative.')));
+
+  // decisione
+  if (rec.status === 'in_revisione') {
+    const scelta = { modo: corrente ? 'versione' : 'nuova', impostaAttuale: !corrente };
+    const dest = h('div');
+    const drawDest = () => replace(dest,
+      corrente ? segmented([['versione', 'Nuova versione'], ['nuova', 'Scheda separata']], scelta.modo, (v) => { scelta.modo = v; drawDest(); }, 'Dove salvarla') : null,
+      h('p', { class: 'foot', style: 'margin:0 4px 10px' }, scelta.modo === 'versione'
+        ? `Diventa la versione ${corrente.versions.length + 1} di «${corrente.name}». La versione attuale e le sedute già registrate non cambiano.`
+        : 'Diventa una scheda nuova, accanto alle altre. Le tue schede esistenti non cambiano.'),
+      scelta.modo === 'nuova' && corrente ? list(h('div', { class: 'cell' }, h('div', { class: 'grow t' }, 'Imposta come scheda attuale'), switchEl(scelta.impostaAttuale, (v) => { scelta.impostaAttuale = v; }, 'Imposta come scheda attuale'))) : null);
+    drawDest();
+    root.append(section('Decidi', {}, dest,
+      h('div', { class: 'stack', style: 'margin-top:10px' },
+        h('button', { class: 'btn primary block', onClick: async () => {
+          const testo = scelta.modo === 'versione' ? `Si crea la versione ${corrente.versions.length + 1} di «${corrente.name}». Le versioni precedenti e le sedute già registrate restano intatte.` : `Si crea la scheda «${p.name}». Le tue schede esistenti non cambiano.`;
+          if (!(await askConfirm({ title: 'Approvare la proposta?', text: testo, ok: 'Approva' }))) return;
+          try {
+            const res = await repo.approveProposal(id, { modo: scelta.modo, programId: corrente?.id, impostaAttuale: scelta.impostaAttuale });
+            toast(scelta.modo === 'versione' ? `Creata la versione ${res.version.number}` : 'Scheda creata');
+            go(`#/schede/${res.program.id}`);
+          } catch (e) { toast(e.message || 'Non sono riuscito ad approvarla'); }
+        } }, icon('spunta'), 'Approva'),
+        h('button', { class: 'btn gray block', onClick: async () => { await repo.rejectProposal(id); go('#/schede/claude'); undoToast('Proposta rifiutata', async () => { await repo.reopenProposal(id); go(`#/schede/claude/proposta/${id}`); }); } }, 'Rifiuta'))));
+  } else if (rec.status === 'rifiutata') {
+    root.append(h('button', { class: 'btn gray block', style: 'margin-top:14px', onClick: async () => { await repo.reopenProposal(id); ctx.render(); } }, icon('ripristina'), 'Riconsidera la proposta'));
+  }
+  if (!rec.deletedAt) root.append(section(null, {}, list(cell({ title: 'Elimina la proposta', cls: 'danger', chevron: false, onClick: async () => {
+    await repo.deleteProposal(id); go('#/schede/claude');
+    undoToast('Proposta eliminata', async () => { await repo.restoreProposal(id); go(`#/schede/claude/proposta/${id}`); });
+  } }))));
+  return root;
+}

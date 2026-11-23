@@ -23,8 +23,8 @@ export function memoryBackend() {
 }
 
 const DB_NAME = 'palestra-ultimate';
-// Versione 2: nuovi archivi «events» e «tests». La creazione è generica (onupgradeneeded).
-const DB_VERSION = 2;
+// Versione 2: «events» e «tests». Versione 3: «proposals». La creazione è generica (onupgradeneeded).
+const DB_VERSION = 3;
 
 function reqP(r) {
   return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });

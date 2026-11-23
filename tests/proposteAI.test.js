@@ -1,0 +1,279 @@
+// Proposte di schede da Claude: riepilogo senza dati superflui, richiesta, validazione rigorosa,
+// controlli dell'app, confronto, approvazione che non tocca lo storico, compatibilità dei backup.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { memoryBackend } from '../public/js/data/backends.js';
+import { createRepo } from '../public/js/data/repo.js';
+import { CATALOGO, mergeExercises } from '../public/js/core/catalog.js';
+import { buildSummary, buildRequestText, riassuntoContenuto, estraiJson, validaRisposta, confrontaConAttuale, controlliApp, sedutePerNuovaVersione, LIMITI, SCHEMA_RISPOSTA } from '../public/js/core/proposteAI.js';
+import { migrateBackup, validateBackup, FORMATO } from '../public/js/core/backup.js';
+import { emptyWorkout, newEntry, addSet, finishWorkout } from '../public/js/core/workout.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+let n = 0, t = 0;
+const mk = () => createRepo(memoryBackend(), { now: () => new Date(Date.UTC(2026, 9, 1, 8, 0, t++)).toISOString(), newId: (p) => `${p}_${++n}` });
+const esercizi = mergeExercises(CATALOGO, []);
+const exMap = new Map(esercizi.map((e) => [e.id, e]));
+const known = new Set(esercizi.map((e) => e.id));
+
+async function scenario() {
+  const r = mk();
+  await r.saveProfile({ nome: 'Nome Segreto', eta: 30, giorniSettimana: 3, minutiSeduta: 60, esperienzaPalestra: '1–3 anni', faseStagione: 'In stagione', obiettivi: 'Potenza', attrezzatura: ['manubri', 'box', 'corpo-libero'], limitazioni: 'Fastidio al ginocchio dx in passato', note: 'nota privata' });
+  const { program, version } = await r.createProgram({ name: 'Blocco', goal: 'Forza', sessions: [
+    { id: 'sa', name: 'Seduta A', order: 0, weekdays: [1], exercises: [{ id: 'p1', exerciseId: 'goblet_squat', sets: 3, repsMin: 6, repsMax: 8, rpe: 7, restSec: 120 }, { id: 'p2', exerciseId: 'side_plank', sets: 2, durationMin: 20, durationMax: 30 }] },
+    { id: 'sb', name: 'Seduta B', order: 1, weekdays: [4], exercises: [{ id: 'p3', exerciseId: 'rdl', sets: 3, repsMin: 8, repsMax: 8 }] },
+  ] });
+  await r.setCurrentProgram(program.id, '2026-09-01');
+  const at = '2026-10-10T10:00:00.000Z';
+  let w = emptyWorkout({ date: '2026-10-05', name: 'Seduta A', source: { programId: program.id, versionId: version.id, sessionId: 'sa' } }, at);
+  let e = addSet(newEntry(exMap.get('goblet_squat'), { sets: 3 }, at), { load: 24, reps: 8, rpe: 7, done: true }, at);
+  w = finishWorkout({ ...w, entries: [e], sessionRpe: 7, durationMin: 55 }, 'completata', at);
+  await r.saveWorkout(w);
+  await r.saveWorkout(finishWorkout({ ...emptyWorkout({ date: '2026-10-08', name: 'Seduta B', source: { programId: program.id, versionId: version.id, sessionId: 'sb' } }, at), skipReason: 'Impegni' }, 'saltata', at));
+  await r.saveEvent({ type: 'torneo', title: 'Nazionali', date: '2026-11-20', endDate: '2026-11-22', gamesPlanned: 6, priority: 'A' });
+  await r.saveTest({ typeId: 'cmj', date: '2026-10-01', value: 40, protocol: 'mani sui fianchi' });
+  return { r, program, version, w };
+}
+
+async function input(r, today = '2026-10-12') {
+  return { today, profile: await r.getProfile(), programs: await r.listProgramsFull(), workouts: await r.listWorkouts(), events: await r.listEvents(), tests: await r.listTests(), testTypes: await r.testTypes(), exercises: await r.listExercises(), versioneApp: '0.3.0' };
+}
+
+test('riepilogo: niente nome, niente campi vuoti, note escluse, dati reali', async () => {
+  const { r } = await scenario();
+  const s = buildSummary(await input(r));
+  const json = JSON.stringify(s);
+  assert.equal(s.schemaVersion, 1);
+  assert.ok(!json.includes('Nome Segreto'), 'il nome non viene mai incluso');
+  assert.ok(!json.includes('nota privata'), 'le note libere sono escluse di default');
+  assert.equal(s.athlete.limitazioni, 'Fastidio al ginocchio dx in passato');
+  assert.equal(s.athlete.eta, 30);
+  assert.ok(!('ruoli' in s.athlete) && !('altezzaCm' in s.athlete), 'i campi vuoti non compaiono');
+  assert.equal(s.currentProgram.name, 'Blocco');
+  assert.equal(s.currentProgram.sessions[0].exercises[0].exerciseId, 'goblet_squat');
+  assert.equal(s.recentWorkouts.length, 2);
+  assert.equal(s.recentWorkouts[0].exercises[0].sets[0].kg, 24);
+  assert.equal(s.recentWorkouts[1].skipReason, 'Impegni');
+  assert.equal(s.events[0].title, 'Nazionali');
+  assert.equal(s.tests[0].protocol, 'mani sui fianchi');
+  assert.ok(s.allowedExercises.length >= 59 && s.allowedExercises.every((e) => e.id && e.name));
+  assert.ok(!json.includes('instructions'), 'niente istruzioni lunghe del catalogo');
+});
+
+test('riepilogo: le opzioni tolgono interi blocchi e le dichiarazioni sono oneste', async () => {
+  const { r } = await scenario();
+  const s = buildSummary(await input(r), { profilo: false, storico: false, eventi: false, test: false, limitazioni: false, richiestaUtente: 'Più potenza per i Nazionali' });
+  assert.equal(s.athlete, undefined);
+  assert.equal(s.recentWorkouts, undefined);
+  assert.equal(s.events, undefined);
+  assert.equal(s.tests, undefined);
+  assert.equal(s.userRequest, 'Più potenza per i Nazionali');
+  assert.ok(s.criticalMissing.some((x) => x.includes('non inclusi')));
+  const solo = buildSummary(await input(r), { limitazioni: false });
+  assert.ok(!('limitazioni' in solo.athlete));
+});
+
+test('riepilogo: profilo vuoto → dati critici mancanti e richiesta di domande', async () => {
+  const r = mk();
+  const s = buildSummary(await input(r));
+  assert.ok(s.criticalMissing.length >= 6);
+  assert.ok(s.missingData.some((x) => x.includes('Nessuna seduta registrata')));
+  const testo = buildRequestText(s);
+  assert.match(testo, /NON proporre ancora la scheda/);
+  assert.match(testo, /"type": "questions"/);
+});
+
+test('richiesta: regole del metodo, formato, JSON integro e conteggi', async () => {
+  const { r } = await scenario();
+  const s = buildSummary(await input(r));
+  const testo = buildRequestText(s);
+  for (const frase of ['Non fare una scheda generica da bodybuilding', 'NON promettere che migliorino il lancio', 'NON fare diagnosi', 'Usa SOLO esercizi presenti in "allowedExercises"', 'NON inventare i dati mancanti', 'UN SOLO oggetto JSON']) assert.ok(testo.includes(frase), frase);
+  const dati = testo.slice(testo.lastIndexOf('DATI (JSON)') + 'DATI (JSON)'.length).trim();
+  assert.deepEqual(JSON.parse(dati), s, 'il JSON in fondo è esattamente il riepilogo mostrato');
+  assert.ok(!/api[_-]?key|sk-ant/i.test(testo));
+  const ri = riassuntoContenuto(s, testo);
+  assert.equal(ri.caratteri, testo.length);
+  assert.ok(ri.righe.some((x) => x.includes('mai il nome')));
+});
+
+const planValido = (over = {}) => ({
+  type: 'plan', schemaVersion: 1, name: 'Blocco di potenza', goal: 'Potenza e robustezza',
+  rationale: 'Dato che sei in stagione con due gare ravvicinate, privilegio qualità e volume contenuto.',
+  sessions: [
+    { name: 'Seduta A', weekdays: [1], exercises: [
+      { exerciseId: 'goblet_squat', sets: 3, repsMin: 5, repsMax: 6, rpe: 7, restSec: 150, rationale: 'Forza di base degli arti inferiori', alternatives: ['reverse_lunge'] },
+      { exerciseId: 'side_plank', sets: 2, durationMin: 20, durationMax: 30, rationale: 'Anti-flessione laterale' },
+    ] },
+    { name: 'Seduta C', weekdays: [5], exercises: [{ exerciseId: 'cmj', sets: 3, repsMin: 3, repsMax: 3, rationale: 'Potenza verticale, poche ripetizioni' }] },
+  ],
+  assumptions: ['Hai due ore di recupero tra le gare'], uncertainties: [{ topic: 'Volume in gara', level: 'alta', note: 'Dipende dal recupero' }], missingData: [], warnings: ['Se senti dolore, fermati'],
+  ...over,
+});
+const ctxV = (profile = {}) => ({ knownIds: known, profile, esercizi: exMap });
+
+test('lettura: JSON puro, blocco di codice, testo attorno, errori chiari', () => {
+  const o = { a: 1 };
+  assert.deepEqual(estraiJson(JSON.stringify(o)).obj, o);
+  assert.deepEqual(estraiJson('Ecco:\n```json\n{"a":1}\n```\nBuon lavoro').obj, o);
+  assert.deepEqual(estraiJson('Certo! {"a":1, "b":"} non chiude"} fine').obj, { a: 1, b: '} non chiude' });
+  assert.ok(estraiJson('').error);
+  assert.ok(estraiJson('niente json').error);
+  assert.ok(estraiJson('{"a": ').error);
+});
+
+test('validazione: proposta valida accettata, con ID nuovi e campi normalizzati', () => {
+  const r = validaRisposta('```json\n' + JSON.stringify(planValido()) + '\n```', ctxV({ giorniSettimana: 3, attrezzatura: ['manubri', 'corpo-libero', 'box'] }));
+  assert.equal(r.ok, true, (r.errors || []).join(' | '));
+  assert.equal(r.tipo, 'plan');
+  assert.match(r.proposta.sessions[0].exercises[0].id, /^pe_/);
+  assert.deepEqual(r.proposta.sessions[0].weekdays, [1]);
+  assert.equal(r.proposta.sessions[0].exercises[1].durationMax, 30);
+  assert.equal(r.proposta.uncertainties[0].level, 'alta');
+});
+
+test('validazione: rifiuta ID sconosciuti, valori fuori limite e campi obbligatori mancanti', () => {
+  const casi = [
+    [planValido({ sessions: [{ name: 'A', exercises: [{ exerciseId: 'inventato', sets: 3, repsMin: 5, rationale: 'xxxxxx' }] }] }), 'sconosciuto'],
+    [planValido({ sessions: [{ name: 'A', exercises: [{ exerciseId: 'rdl', sets: 11, repsMin: 5, rationale: 'xxxxxx' }] }] }), 'sets'],
+    [planValido({ sessions: [{ name: 'A', exercises: [{ exerciseId: 'rdl', sets: 3, repsMin: 9, repsMax: 5, rationale: 'xxxxxx' }] }] }), 'supera'],
+    [planValido({ sessions: [{ name: 'A', exercises: [{ exerciseId: 'rdl', sets: 3, repsMin: 5, rpe: 12, rationale: 'xxxxxx' }] }] }), 'rpe'],
+    [planValido({ sessions: [{ name: 'A', exercises: [{ exerciseId: 'rdl', sets: 3, repsMin: 5 }] }] }), 'rationale'],
+    [planValido({ sessions: [{ name: 'A', exercises: [{ exerciseId: 'rdl', sets: 3 , rationale: 'xxxxxx'}] }] }), 'ripetizioni'],
+    [planValido({ sessions: [{ name: 'A', weekdays: [1, 1], exercises: [{ exerciseId: 'rdl', sets: 3, repsMin: 5, rationale: 'xxxxxx' }] }] }), 'weekdays'],
+    [planValido({ sessions: Array.from({ length: LIMITI.sedute + 1 }, (_, i) => ({ name: `S${i}`, exercises: [{ exerciseId: 'rdl', sets: 3, repsMin: 5, rationale: 'xxxxxx' }] })) }), 'troppe sedute'],
+    [planValido({ rationale: '' }), 'rationale'],
+    [planValido({ uncertainties: [] }), 'uncertainties'],
+    [planValido({ uncertainties: [{ topic: 'x', level: 'forse' }] }), 'level'],
+    [planValido({ assumptions: undefined }), 'assumptions'],
+    [planValido({ warnings: 'attenzione' }), 'warnings'],
+    [planValido({ schemaVersion: 7 }), 'schemaVersion'],
+    [{ ...planValido(), type: 'altro' }, 'type'],
+    [planValido({ name: 'x'.repeat(200) }), 'troppo lungo'],
+  ];
+  for (const [obj, parola] of casi) {
+    const r = validaRisposta(JSON.stringify(obj), ctxV());
+    assert.equal(r.ok, false, `doveva essere rifiutata: ${parola}`);
+    assert.ok(r.errors.join(' ').toLowerCase().includes(parola.toLowerCase()), `errore atteso «${parola}», trovato: ${r.errors.join(' | ')}`);
+    assert.equal(r.proposta, undefined, 'nulla da importare se non passa');
+  }
+  assert.equal(validaRisposta('{rotto', ctxV()).ok, false);
+});
+
+test('validazione: domande di chiarimento', () => {
+  const ok = validaRisposta(JSON.stringify({ type: 'questions', schemaVersion: 1, questions: ['Quante settimane mancano ai Nazionali?', 'Hai una panca?'] }), ctxV());
+  assert.deepEqual([ok.ok, ok.tipo, ok.domande.length], [true, 'questions', 2]);
+  assert.equal(validaRisposta(JSON.stringify({ type: 'questions', questions: [] }), ctxV()).ok, false);
+  assert.equal(validaRisposta(JSON.stringify({ type: 'questions', questions: Array(9).fill('Domanda?') }), ctxV()).ok, false);
+});
+
+test('controlli dell\'app: giorni, attrezzatura, pliometria, tempo', () => {
+  const base = validaRisposta(JSON.stringify(planValido()), ctxV());
+  const livelli = (c) => c.map((x) => x.livello);
+  assert.deepEqual(livelli(controlliApp(base.proposta, ctxV({ giorniSettimana: 3, attrezzatura: ['manubri', 'box', 'corpo-libero'], minutiSeduta: 90 }))), ['ok']);
+  const pochiGiorni = controlliApp(base.proposta, ctxV({ giorniSettimana: 1 }));
+  assert.ok(pochiGiorni.some((x) => x.testo.includes('2 giorni diversi') && x.livello === 'attenzione'));
+  const senzaAttrezzi = controlliApp(base.proposta, ctxV({ attrezzatura: ['banda'] }));
+  assert.ok(senzaAttrezzi.some((x) => x.testo.includes('Goblet squat') && x.testo.includes('attrezzatura')));
+  const plio = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'P', exercises: [{ exerciseId: 'box_jump', sets: 6, repsMin: 8, repsMax: 8, rationale: 'xxxxxx' }] }] })), ctxV());
+  assert.ok(controlliApp(plio.proposta, ctxV()).some((x) => x.testo.includes('pliometrici')));
+  const lunga = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'L', exercises: Array.from({ length: 9 }, () => ({ exerciseId: 'rdl', sets: 4, repsMin: 5, rationale: 'xxxxxx' })) }] })), ctxV({ minutiSeduta: 45 }));
+  assert.ok(controlliApp(lunga.proposta, ctxV({ minutiSeduta: 45 })).some((x) => x.testo.includes('45 minuti')));
+});
+
+test('confronto con la scheda attuale', async () => {
+  const { version } = await scenario();
+  const prop = validaRisposta(JSON.stringify(planValido({ sessions: [
+    { name: 'Seduta A', weekdays: [1], exercises: [
+      { exerciseId: 'goblet_squat', sets: 4, repsMin: 6, repsMax: 8, rpe: 7, restSec: 120, rationale: 'più volume' },
+      { exerciseId: 'bird_dog', sets: 2, repsMin: 8, rationale: 'controllo del tronco' },
+    ] },
+    { name: 'Seduta C', weekdays: [5], exercises: [{ exerciseId: 'cmj', sets: 3, repsMin: 3, repsMax: 3, rationale: 'potenza' }] },
+  ] })), ctxV()).proposta;
+  const c = confrontaConAttuale(version.sessions, prop.sessions, exMap);
+  const A = c.sedute.find((s) => s.nome === 'Seduta A');
+  assert.equal(A.stato, 'modificata');
+  assert.deepEqual(A.esercizi.map((e) => [e.nome, e.stato]), [['Goblet squat', 'modificato'], ['Bird dog', 'aggiunto'], ['Plank laterale', 'tolto']]);
+  // «Seduta B» sparisce, «Seduta C» prende il suo posto per posizione (rinominata)
+  assert.ok(c.sedute.some((s) => s.nome === 'Seduta C' && s.stato !== 'nuova'), 'abbinata per posizione');
+  assert.equal(c.riepilogo.aggiunti >= 2, true);
+  const uguale = confrontaConAttuale(version.sessions, version.sessions, exMap);
+  assert.ok(uguale.sedute.every((s) => s.stato === 'uguale'));
+  // nuova versione: le sedute con lo stesso nome riprendono identità e giorni
+  const rid = sedutePerNuovaVersione(version.sessions, [{ name: 'seduta a', weekdays: [], exercises: [] }, { name: 'Nuova', weekdays: [2], exercises: [] }]);
+  assert.equal(rid[0].id, 'sa');
+  assert.deepEqual(rid[0].weekdays, [1]);
+  assert.notEqual(rid[1].id, 'sa');
+});
+
+test('approvazione: nuova versione senza toccare storico né versioni precedenti', async () => {
+  const { r, program, version, w } = await scenario();
+  const prima = { workouts: JSON.stringify(await r.listWorkouts()), eventi: JSON.stringify(await r.listEvents()), v1: JSON.stringify(await r.getVersion(version.id)) };
+  const val = validaRisposta(JSON.stringify(planValido()), ctxV());
+  const rec = await r.createProposal({ proposal: val.proposta, controlli: val.controlli, meta: { chars: 1000 } });
+  assert.equal(rec.status, 'in_revisione');
+  assert.equal((await r.getProgram(program.id)).versions.length, 1, 'finché non approvi, la scheda non cambia');
+  // la versione 1 è già stata usata da una seduta: la nuova versione ne crea un'altra
+  const res = await r.approveProposal(rec.id, { modo: 'versione', programId: program.id });
+  assert.equal(res.version.number, 2);
+  assert.equal(res.version.origin, 'ai');
+  const p = await r.getProgram(program.id);
+  assert.equal(p.versions.length, 2);
+  assert.equal(JSON.stringify(await r.getVersion(version.id)), prima.v1, 'la versione precedente è intatta');
+  assert.equal(JSON.stringify(await r.listWorkouts()), prima.workouts, 'lo storico delle sedute è intatto');
+  assert.equal(JSON.stringify(await r.listEvents()), prima.eventi);
+  assert.equal(p.active.sessions[0].id, 'sa', 'la seduta A mantiene la sua identità');
+  assert.equal((await r.getProposal(rec.id)).status, 'approvata');
+  assert.equal((await r.getProposal(rec.id)).result.versionNumber, 2);
+  await assert.rejects(() => r.approveProposal(rec.id, { modo: 'versione', programId: program.id }), /non può/);
+  assert.equal(w.status, 'completata');
+});
+
+test('approvazione come scheda nuova, rifiuto, riapertura e cancellazione recuperabile', async () => {
+  const { r, program } = await scenario();
+  const val = validaRisposta(JSON.stringify(planValido()), ctxV());
+  const a = await r.createProposal({ proposal: val.proposta });
+  const nuova = await r.approveProposal(a.id, { modo: 'nuova', impostaAttuale: false });
+  assert.equal(nuova.version.origin, 'ai');
+  assert.equal(nuova.program.name, 'Blocco di potenza');
+  assert.equal((await r.listPrograms()).find((x) => x.isCurrent).id, program.id, 'la scheda attuale resta quella di prima');
+  const b = await r.createProposal({ proposal: val.proposta });
+  await r.rejectProposal(b.id);
+  assert.equal((await r.getProposal(b.id)).status, 'rifiutata');
+  assert.equal((await r.listPrograms()).length, 2, 'un rifiuto non crea nulla');
+  assert.equal((await r.reopenProposal(b.id)).status, 'in_revisione');
+  await r.deleteProposal(b.id);
+  assert.ok(!(await r.listProposals()).some((x) => x.id === b.id));
+  await r.restoreProposal(b.id);
+  assert.ok((await r.listProposals()).some((x) => x.id === b.id));
+  assert.equal((await r.rejectProposal(a.id)).status, 'approvata', 'una proposta approvata non si rifiuta');
+});
+
+test('backup: formato 3, i file dei formati 1 e 2 si importano senza perdite', async () => {
+  assert.equal(FORMATO, 3);
+  for (const nome of ['backup-formato1.json', 'backup-formato2.json']) {
+    const old = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', nome), 'utf8'));
+    const mig = migrateBackup(old);
+    assert.equal(mig.formato, 3);
+    assert.ok(validateBackup(mig).ok, nome);
+    const r = mk();
+    assert.ok((await r.importBackup(old)).ok, nome);
+    const dump = (await r.exportBackup()).data;
+    for (const k of Object.keys(old.data)) assert.deepEqual([...dump[k]].sort((a, b) => a.id.localeCompare(b.id)), [...old.data[k]].sort((a, b) => a.id.localeCompare(b.id)), `${nome}: archivio ${k}`);
+    assert.deepEqual(dump.proposals, []);
+  }
+  // un backup con proposte fa il giro completo
+  const { r } = await scenario();
+  const val = validaRisposta(JSON.stringify(planValido()), ctxV());
+  const rec = await r.createProposal({ proposal: val.proposta, meta: { chars: 5 } });
+  const file = JSON.parse(JSON.stringify(await r.exportBackup()));
+  assert.equal(file.formato, 3);
+  const r2 = mk();
+  assert.ok((await r2.importBackup(file)).ok);
+  assert.equal((await r2.getProposal(rec.id)).proposal.name, 'Blocco di potenza');
+  const rotto = JSON.parse(JSON.stringify(file));
+  rotto.data.proposals[0].status = 'boh';
+  assert.equal(validateBackup(rotto).ok, false);
+});

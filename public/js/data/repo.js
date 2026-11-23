@@ -8,6 +8,7 @@ import { newEvent, normalizeEvent, validateEvent } from '../core/eventi.js';
 import { newTestResult, validateTestResult, allTestTypes } from '../core/testAtletici.js';
 import { emptyWorkout, finishWorkout } from '../core/workout.js';
 import { dateStr, addDays } from '../core/dates.js';
+import { sedutePerNuovaVersione } from '../core/proposteAI.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
@@ -276,6 +277,63 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       const s = await this.getSettings();
       const list = [...new Set([...(s.dismissedHints || []), id])].slice(-200);
       return this.saveSettings({ dismissedHints: list });
+    },
+
+    // ---- Proposte di schede (Claude): archivio con stato, mai applicate da sole
+    async listProposals({ withDeleted = false } = {}) {
+      return (await backend.getAll('proposals')).filter((p) => withDeleted || !p.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    async getProposal(id) { return backend.get('proposals', id); },
+    // `meta`: cosa conteneva la richiesta (solo conteggi: i dati personali non si conservano)
+    async createProposal({ proposal, controlli = [], meta = {} }) {
+      const at = now();
+      const rec = { id: newId('prop'), createdAt: at, updatedAt: at, status: 'in_revisione', proposal, controlli, meta, decidedAt: null, result: null, deletedAt: null };
+      await backend.put('proposals', rec);
+      return rec;
+    },
+    async rejectProposal(id) {
+      const p = await backend.get('proposals', id);
+      if (!p || p.status === 'approvata') return p;
+      const rec = { ...p, status: 'rifiutata', decidedAt: now(), updatedAt: now() };
+      await backend.put('proposals', rec);
+      return rec;
+    },
+    async reopenProposal(id) {
+      const p = await backend.get('proposals', id);
+      if (!p || p.status !== 'rifiutata') return p;
+      const rec = { ...p, status: 'in_revisione', decidedAt: null, updatedAt: now() };
+      await backend.put('proposals', rec);
+      return rec;
+    },
+    async deleteProposal(id) {
+      const p = await backend.get('proposals', id);
+      if (p) await backend.put('proposals', { ...p, deletedAt: now(), updatedAt: now() });
+    },
+    async restoreProposal(id) {
+      const p = await backend.get('proposals', id);
+      if (p) await backend.put('proposals', { ...p, deletedAt: null, updatedAt: now() });
+    },
+    // Approvazione: SOLO qui la proposta diventa una scheda. modo 'versione' = nuova versione della scheda
+    // indicata (le versioni e le sedute già registrate restano intatte); modo 'nuova' = scheda separata.
+    async approveProposal(id, { modo, programId = null, impostaAttuale = false }) {
+      const p = await backend.get('proposals', id);
+      if (!p || p.status === 'approvata') throw new Error('La proposta non può essere approvata');
+      const prop = p.proposal;
+      let program;
+      let version;
+      if (modo === 'versione') {
+        const cur = await this.getProgram(programId);
+        if (!cur) throw new Error('Scheda non trovata');
+        const sessions = sedutePerNuovaVersione(cur.active.sessions, prop.sessions);
+        version = await this.saveProgramVersion(programId, { sessions, note: `Proposta di Claude: ${prop.rationale.slice(0, 160)}`, origin: 'ai' });
+        program = await backend.get('programs', programId);
+      } else {
+        ({ program, version } = await this.createProgram({ name: prop.name, goal: prop.goal, sessions: prop.sessions, origin: 'ai', note: `Proposta di Claude: ${prop.rationale.slice(0, 160)}` }));
+        if (impostaAttuale) await this.setCurrentProgram(program.id);
+      }
+      const rec = { ...p, status: 'approvata', decidedAt: now(), updatedAt: now(), result: { programId: program.id, versionId: version.id, versionNumber: version.number, modo } };
+      await backend.put('proposals', rec);
+      return { proposal: rec, program, version };
     },
 
     // ---- Backup
