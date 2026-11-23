@@ -78,4 +78,5 @@ Fatto (v0.3): «Chiedi una scheda a Claude» in modalità manuale (richiesta, va
 Fatto (v0.4): revisione di affidabilità dei dati (durata, sostituzioni, peso corporeo, validazione, transazioni), tornei per giornata, diario del recupero, video curati, promemoria in calendario, accessibilità delle finestre e dei grafici, prova nel browser in CI.
 Fatto (v0.5): catalogo esteso con 60 esercizi generali (schiena, braccia, petto, spalle, gambe, core, mobilità), con muscoli, contesto e «come proporlo»; filtri per gruppo e ambito.
 Fatto (v0.6): programmazione adattiva (massimali, carichi proposti, volume, progressione, continuità degli esercizi principali, fase del calendario, prestazione atletica) con proposta e ruolo per ogni esercizio del catalogo.
+Fatto (v0.7): superset solo tra esercizi compatibili (regole prudenti, dichiarate come scelte dell'app), con editor, seduta a giri e recupero a fine giro, validazione in importazione, risposta di Claude e variazioni.
 Da fare: più video curati (anche per gli esercizi nuovi) (anche in italiano); eventuale chiamata diretta all'API tramite server sicuro (fase successiva, con costi).
