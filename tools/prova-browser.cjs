@@ -517,7 +517,8 @@ async function controlloModuli(page, nome) {
   await dl.saveAs(file);
   await page.waitForSelector('text=Backup scaricato');
   const dati = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(dati.formato, 3);
+  assert.equal(dati.formato, 4);
+  assert.ok(Array.isArray(dati.data.recovery), "il backup contiene il diario del recupero");
   assert.equal(dati.data.proposals.length, 2);
   assert.equal(dati.data.workouts.filter((w) => w.status !== 'annullata').length >= 1, true);
   assert.equal(dati.data.events.length, 2);
