@@ -1,6 +1,6 @@
 // Calendario: vista mensile e settimanale, dettaglio del giorno. Distingue palestra, Ultimate,
 // gare, riposo e test; per ogni seduta mostra se era prevista, svolta, parziale o saltata.
-import { h, icon, page, section, list, navButton, segLinks, empty, badge, statoLabel } from './kit.js';
+import { h, icon, page, section, list, navButton, segLinks, empty, badge, statoLabel, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
 import { TIPI_EVENTO, eventTitle, eventLoadInRange } from '../core/eventi.js';
@@ -33,12 +33,12 @@ function legend() {
   const item = (cls, label) => h('span', { class: 'status', style: 'color:var(--label-2)' }, h('span', { class: `dots`, style: 'height:auto' }, h('i', { class: cls })), label);
   return h('div', null,
     h('div', { class: 'legend' }, item('t-gym', 'Palestra'), item('t-ultimate', 'Ultimate'), item('t-torneo', 'Partite e tornei'), item('t-riposo', 'Riposo'), item('t-test', 'Test')),
-    h('div', { class: 'legend', style: 'margin-top:6px' }, item('', 'Svolto'), item('planned', 'In programma'), item('partial', 'Parziale'), item('skip', 'Saltato')));
+    h('div', { class: 'legend mt-2' }, item('', 'Svolto'), item('planned', 'In programma'), item('partial', 'Parziale'), item('skip', 'Saltato')));
 }
 
 function dayActions(ctx, date) {
   const today = dateStr();
-  return h('div', { class: 'row', style: 'margin-top:10px' },
+  return h('div', { class: 'row mt-3' },
     h('a', { class: 'btn sm gray grow', href: `#/attivita/nuova?data=${date}` }, icon('piu'), 'Attività'),
     h('button', { class: 'btn sm gray grow', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFree(ctx.repo, { date: date > today ? today : date }); ctx.go(`#/seduta/${w.id}`); }) }, icon('schede'), date > today ? 'Seduta libera oggi' : 'Seduta libera'));
 }
@@ -46,7 +46,7 @@ function dayActions(ctx, date) {
 export function dayBox(ctx, data, plan, date) {
   const items = dayAgenda(data, plan, date);
   return h('div', null,
-    h('div', { class: 'group-h', style: 'margin-left:4px' }, capitalize(formatDate(date, { weekday: true }))),
+    h('div', { class: 'group-h ml-1' }, capitalize(formatDate(date, { weekday: true }))),
     items.length ? list(...items.map((it) => agendaCell(ctx, it))) : h('div', { class: 'card muted' }, date > dateStr() ? 'Niente in programma.' : 'Nessuna attività registrata.'),
     dayActions(ctx, date));
 }
@@ -67,7 +67,7 @@ export async function view(ctx, params) {
   const next = monthKey(addDays(first, 32));
 
   const grid = h('div', { class: 'cal', role: 'grid', 'aria-label': `${nomeMese(m - 1)} ${y}` });
-  const detail = h('div', { style: 'margin-top:8px' });
+  const detail = h('div', { class: 'mt-2' });
   function draw() {
     const cells = ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => h('div', { class: 'dow', 'aria-hidden': 'true', title: GIORNI_NOMI[i] }, d));
     for (let i = 0; i < 42; i++) {
@@ -92,14 +92,14 @@ export async function view(ctx, params) {
   const evDone = data.events.filter((e) => e.status === 'svolto' && !e.deletedAt && monthKey(e.date) === month).length;
   return page({ title: 'Calendario', actions: [navButton('piu', { href: `#/attivita/nuova?data=${today}`, label: 'Aggiungi un\'attività' })] },
     tabs('mese', first),
-    h('div', { class: 'card', style: 'padding:12px 10px' },
-      h('div', { class: 'cal-head', style: 'padding:0 6px' },
+    h('div', { class: 'card', style: 'padding:var(--sp-3) var(--sp-2)' }, // ai lati poco margine: le caselle dei giorni restano larghe da toccare anche a 320 px
+      h('div', { class: 'cal-head', style: 'padding:0 var(--sp-2)' },
         h('h2', null, `${capitalize(nomeMese(m - 1))} ${y}`),
         month !== monthKey(today) ? h('a', { class: 'btn sm plain', href: `#/calendario/${monthKey(today)}` }, 'Oggi') : null,
         h('a', { class: 'iconbtn sm', href: `#/calendario/${prev}`, 'aria-label': 'Mese precedente' }, icon('indietro')),
         h('a', { class: 'iconbtn sm', href: `#/calendario/${next}`, 'aria-label': 'Mese successivo' }, icon('avanti'))),
       grid,
-      h('div', { class: 'row', style: 'gap:16px;margin:12px 6px 2px;flex-wrap:wrap' },
+      h('div', { class: 'row gap-4', style: 'margin:var(--sp-3) var(--sp-2) var(--sp-1);flex-wrap:wrap' },
         h('span', { class: 'foot' }, h('b', { class: 'num', style: 'color:var(--label)' }, String(done)), done === 1 ? ' seduta svolta' : ' sedute svolte'),
         evDone ? h('span', { class: 'foot' }, h('b', { class: 'num', style: 'color:var(--label)' }, String(evDone)), evDone === 1 ? ' attività svolta' : ' attività svolte') : null,
         monthAdh.planned ? h('span', { class: 'foot' }, 'Costanza ', h('b', { class: 'num', style: 'color:var(--label)' }, `${monthAdh.pct}%`)) : null)),
@@ -123,23 +123,23 @@ export async function settimana(ctx, { data: d0 }) {
     const items = dayAgenda(data, plan, d);
     days.push(h('div', { class: `wday${d === today ? ' today' : ''}` },
       h('div', { class: 'wd' }, h('b', null, GIORNI_NOMI[isoWeekday(d) - 1]), h('span', null, formatDate(d)),
-        h('span', { style: 'margin-left:auto' }, h('a', { class: 'btn sm plain', style: 'min-height:40px;margin:-8px -8px -8px 0', href: `#/calendario/giorno/${d}`, 'aria-label': `Apri ${formatDate(d, { weekday: true })}` }, 'Apri'))),
+        h('span', { style: 'margin-left:auto' }, h('a', { class: 'btn sm plain', style: 'min-height:40px;margin:calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) 0', href: `#/calendario/giorno/${d}`, 'aria-label': `Apri ${formatDate(d, { weekday: true })}` }, 'Apri'))),
       items.length ? items.map((it) => agendaCell(ctx, it)) : h('p', { class: 'foot' }, d > today ? 'Niente in programma' : 'Riposo o nessuna registrazione')));
   }
   const fmtRange = `${formatDate(ws).replace(/ \d{4}$/, '')} – ${formatDate(we)}`;
   const root = page({ title: 'Calendario', actions: [navButton('piu', { href: `#/attivita/nuova?data=${today}`, label: 'Aggiungi un\'attività' })] },
     tabs('settimana', ws),
     h('div', { class: 'cal-head' },
-      h('h2', { style: 'font-size:20px' }, fmtRange),
+      h('h2', { class: 'fs-title3' }, fmtRange),
       ws !== weekStart(today) ? h('a', { class: 'btn sm plain', href: `#/calendario/settimana/${weekStart(today)}` }, 'Oggi') : null,
       h('a', { class: 'iconbtn sm', href: `#/calendario/settimana/${addDays(ws, -7)}`, 'aria-label': 'Settimana precedente' }, icon('indietro')),
       h('a', { class: 'iconbtn sm', href: `#/calendario/settimana/${addDays(ws, 7)}`, 'aria-label': 'Settimana successiva' }, icon('avanti'))),
-    h('div', { class: 'grid2', style: 'margin-bottom:12px' },
-      h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Palestra')), h('div', { class: 'mid' }, String(gym.length), adh.planned || plan.items.some((o) => o.date >= ws && o.date <= we) ? h('small', { class: 'muted', style: 'font-size:15px' }, ` / ${plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length} previste`) : null)),
-      h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('disco'), h('span', null, 'Attività')), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted', style: 'font-size:15px' }, ` / ${ev.length}`))),
-      h('div', { class: 'card', style: 'grid-column:1 / -1' }, h('div', { class: 'card-h t-torneo' }, icon('fiamma'), h('span', null, 'Carico registrato (RPE × minuti)')),
+    h('div', { class: 'grid2 mb-3' },
+      h('div', { class: 'card' }, cardHead('schede', 'Palestra', { tint: 't-gym' }), h('div', { class: 'mid' }, String(gym.length), adh.planned || plan.items.some((o) => o.date >= ws && o.date <= we) ? h('small', { class: 'muted fs-sub' }, ` / ${plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length} previste`) : null)),
+      h('div', { class: 'card' }, cardHead('disco', 'Attività', { tint: 't-ultimate' }), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`))),
+      h('div', { class: 'card', style: 'grid-column:1 / -1' }, cardHead('fiamma', 'Carico registrato (RPE × minuti)', { tint: 't-torneo' }),
         h('div', { class: 'mid' }, load ? kgFmt(load) : '—'),
-        h('p', { class: 'foot', style: 'margin-top:4px' }, 'Somma delle sedute e attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie.'))),
+        h('p', { class: 'foot mt-1' }, 'Somma delle sedute e attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie.'))),
     h('div', { class: 'week' }, days));
   return root;
 }

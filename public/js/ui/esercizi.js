@@ -18,7 +18,7 @@ export async function list_(ctx) {
   const chips = h('div', { class: 'chips' });
   const chipsGrp = h('div', { class: 'chips' });
   const ambito = h('div');
-  const count = h('p', { class: 'foot', style: 'margin:0 4px 8px' });
+  const count = h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-2)' });
   function draw() {
     let items = searchExercises(all, query);
     if (amb) items = items.filter((e) => e.ambito === amb);
@@ -38,7 +38,7 @@ export async function list_(ctx) {
   return page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] },
     schedeTabs('esercizi'),
     h('div', { class: 'field' }, h('input', { type: 'search', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca un esercizio', onInput: (e) => { query = e.target.value; draw(); } })),
-    h('div', { style: 'margin:4px 0 10px' }, ambito), chipsGrp, chips, count, box);
+    h('div', { style: 'margin:var(--sp-1) 0 var(--sp-3)' }, ambito), chipsGrp, chips, count, box);
 }
 export { list_ as list };
 
@@ -51,13 +51,13 @@ export async function detail(ctx, { id }) {
   const hist = exerciseHistory(await repo.listWorkouts(), ex.id);
   const root = page({ title: ex.name, sub: ex.capacita || undefined, back: { href: '#/esercizi', label: 'Esercizi' }, actions: ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [] });
   root.append(tagsFor(ex));
-  if (ex.archived) root.append(h('div', { class: 'notice warn', style: 'margin-top:12px' }, icon('archivio'), h('div', null, 'Esercizio archiviato: non compare nelle ricerche, ma resta nello storico.')));
-  if (ex.equipment?.length) root.append(h('p', { class: 'foot', style: 'margin:10px 4px 0' }, `Attrezzatura: ${equipmentText(ex)}`));
+  if (ex.archived) root.append(h('div', { class: 'notice warn mt-3' }, icon('archivio'), h('div', null, 'Esercizio archiviato: non compare nelle ricerche, ma resta nello storico.')));
+  if (ex.equipment?.length) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));
   const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);
-  if (ex.muscoli) root.append(h('p', { class: 'foot', style: 'margin:10px 4px 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
+  if (ex.muscoli) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
   root.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
   if (ex.proposta) root.append(groupH('Come proporlo'), proposalBlock(ex));
-  if (ex.caution) root.append(h('div', { class: 'notice warn', style: 'margin-top:12px' }, icon('attenzione'), h('div', null, ex.caution)));
+  if (ex.caution) root.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, ex.caution)));
   const rel = (title, ids) => (ids?.length ? [groupH(title), h('div', { class: 'chips', style: 'flex-wrap:wrap' }, ids.filter((i) => byId.has(i)).map((i) => h('a', { class: 'chip', href: `#/esercizi/${i}` }, byId.get(i).name)))] : []);
   root.append(...rel('Versione più semplice', ex.regress), ...rel('Progressione', ex.progress), ...rel('Equivalenti per funzione', ex.equivalents));
 
@@ -80,7 +80,7 @@ export async function detail(ctx, { id }) {
       toast('Link tolto', { action: { label: 'Annulla', fn: async () => { await save(ex.source === 'personale' ? before.videos : before.videos.filter((x) => x.own), before.hidden); ex.videos = before.videos; ex.videosHidden = before.hidden; drawVideos(); } } });
     } }));
     const ripristina = (ex.videosHidden || []).length ? cell({ icon: 'ripristina', tint: 't-gray', title: 'Ripristina i link curati', sub: `${ex.videosHidden.length} tolti`, cls: 'accent', chevron: false, onClick: async () => { await save(ownList(), []); toast('Link curati ripristinati'); ctx.render(); } }) : null;
-    vbox.append(h('div', { style: 'margin-top:10px' }, list(...manage, ripristina, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' }))));
+    vbox.append(h('div', { class: 'mt-3' }, list(...manage, ripristina, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' }))));
   };
   function addVideo() {
     openSheet((close, cancel) => {
@@ -140,5 +140,5 @@ export async function form(ctx, { id }) {
     h('div', { class: 'list' }, h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Usa il peso corporeo'), h('div', { class: 's' }, 'Se non indichi un carico, vale il tuo peso corporeo (per trazioni, parallele…)')), switchEl(!!d.pesoCorporeo, (v) => { d.pesoCorporeo = v; }, 'Usa il peso corporeo'))),
     txt('Capacità allenata', 'capacita'), txt('Come si esegue', 'instructions', '', true), txt('Errori comuni', 'errors', '', true), txt('Cautele', 'caution', '', true),
     groupF('Le indicazioni sono tue: l\'app non le verifica.'),
-    h('button', { class: 'btn primary block', style: 'margin-top:16px', onClick: save }, 'Salva esercizio'));
+    h('button', { class: 'btn primary block mt-4', onClick: save }, 'Salva esercizio'));
 }

@@ -38,9 +38,9 @@ export async function form(ctx, params) {
   function draw() {
     endInput = null;
     const t = TIPI_EVENTO[d.type];
-    const types = h('div', { class: 'grid2', role: 'radiogroup', 'aria-label': 'Tipo di attività', style: 'grid-template-columns:repeat(3,minmax(0,1fr));gap:8px' },
-      Object.entries(TIPI_EVENTO).map(([k, v]) => h('button', { class: 'card tap', role: 'radio', 'aria-checked': String(d.type === k), style: `padding:12px 8px;text-align:center;${d.type === k ? 'box-shadow:inset 0 0 0 2px var(--accent)' : ''}`, onClick: () => { d.type = k; draw(); } },
-        tile(v.icona, `t-${k}`, true), h('div', { style: 'font-size:13px;font-weight:600;margin-top:6px' }, v.breve))));
+    const types = h('div', { class: 'grid2 gap-2', role: 'radiogroup', 'aria-label': 'Tipo di attività', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
+      Object.entries(TIPI_EVENTO).map(([k, v]) => h('button', { class: 'card tap', role: 'radio', 'aria-checked': String(d.type === k), style: `padding:var(--sp-3) var(--sp-2);text-align:center;${d.type === k ? 'box-shadow:inset 0 0 0 2px var(--accent)' : ''}`, onClick: () => { d.type = k; draw(); } },
+        tile(v.icona, `t-${k}`, true), h('div', { class: 'fs-foot mt-2 fw-6' }, v.breve))));
     replace(body,
       groupH('Tipo'), types,
       groupH('Dettagli'),
@@ -53,7 +53,7 @@ export async function form(ctx, params) {
         d.type === 'torneo' ? field('Partite previste', numInput('gamesPlanned', 'es. 6')) : field('Luogo (facoltativo)', h('input', { type: 'text', value: d.location, onInput: (e) => { d.location = e.target.value; } }))) : null,
       d.type === 'torneo' ? field('Luogo (facoltativo)', h('input', { type: 'text', value: d.location, onInput: (e) => { d.location = e.target.value; } })) : null,
       ['torneo', 'partita'].includes(d.type) ? h('div', null, groupH('Importanza (facoltativa)'),
-        h('div', { class: 'chips', style: 'margin-bottom:6px' }, PRIORITA.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(d.priority === k), onClick: () => { d.priority = d.priority === k ? '' : k; draw(); } }, l))),
+        h('div', { class: 'chips mb-2' }, PRIORITA.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(d.priority === k), onClick: () => { d.priority = d.priority === k ? '' : k; draw(); } }, l))),
         groupF('Serve a pianificare il carico in vista delle gare più importanti.')) : null,
       field('Note', h('textarea', { placeholder: 'Per esempio: obiettivi, avversari, sensazioni', onInput: (e) => { d.note = e.target.value; } }, d.note || '')));
   }
@@ -72,7 +72,7 @@ export async function form(ctx, params) {
   const back = editing ? `#/attivita/${editing.id}` : `#/calendario/${monthKey(d.date || dateStr())}?g=${d.date || dateStr()}`;
   return page({ title: editing ? 'Modifica attività' : 'Nuova attività', large: false, back: { href: back, label: 'Annulla' }, actions: [navButton('Salva', { onClick: save, strong: true })] },
     h('div', { style: 'height:8px' }), errBox, body,
-    h('button', { class: 'btn primary block', style: 'margin-top:8px', onClick: save }, editing ? 'Salva modifiche' : 'Aggiungi attività'));
+    h('button', { class: 'btn primary block mt-2', onClick: save }, editing ? 'Salva modifiche' : 'Aggiungi attività'));
 }
 
 function registerSheet(ctx, e) {
@@ -133,7 +133,7 @@ function daySheet(ctx, e, row) {
       h('div', { class: 'flabel' }, 'Sforzo medio percepito (RPE 1–10)'), rpeRow,
       h('label', { class: 'field' }, h('span', null, 'Note'), h('textarea', { 'aria-label': 'Note della giornata', onInput: (ev) => { a.note = ev.target.value; } }, a.note)),
       h('p', { class: 'foot' }, 'Compila solo quello che sai. Il carico della giornata (RPE × minuti) c\'è solo se inserisci sia lo sforzo sia la durata: nulla viene stimato.'),
-      err, row.registrata ? h('button', { class: 'btn danger block', style: 'margin-top:10px', onClick: remove }, 'Togli i dati di questa giornata') : null);
+      err, row.registrata ? h('button', { class: 'btn danger block mt-3', onClick: remove }, 'Togli i dati di questa giornata') : null);
   }, { label: 'Registra la giornata', guard: true });
 }
 
@@ -157,14 +157,14 @@ function giornateSection(ctx, e) {
     h('div', { class: 'sec-head' }, h('h2', null, 'Giornate')),
     list(...items),
     tot.mode === 'giornaliera'
-      ? h('div', { class: 'card', style: 'margin-top:10px' }, h('div', { class: 'foot' }, 'Carico del torneo (somma delle giornate)'),
-        h('div', { class: 'mid' }, tot.load != null ? kgFmt(tot.load) : '—', tot.load != null ? h('small', { class: 'muted', style: 'font-size:15px' }, ' RPE × min') : null),
-        h('p', { class: 'foot', style: 'margin-top:6px' }, [`${tot.registrate} ${tot.registrate === 1 ? 'giornata registrata' : 'giornate registrate'} su ${tot.giorni}`, tot.games != null ? `${tot.games} partite` : null, tot.durationMin ? `${tot.durationMin} min di gioco` : null, tot.conCarico < tot.registrate ? `${tot.registrate - tot.conCarico} senza carico` : null].filter(Boolean).join(' · '),
+      ? h('div', { class: 'card mt-3' }, h('div', { class: 'foot' }, 'Carico del torneo (somma delle giornate)'),
+        h('div', { class: 'mid' }, tot.load != null ? kgFmt(tot.load) : '—', tot.load != null ? h('small', { class: 'muted fs-sub' }, ' RPE × min') : null),
+        h('p', { class: 'foot mt-2' }, [`${tot.registrate} ${tot.registrate === 1 ? 'giornata registrata' : 'giornate registrate'} su ${tot.giorni}`, tot.games != null ? `${tot.games} partite` : null, tot.durationMin ? `${tot.durationMin} min di gioco` : null, tot.conCarico < tot.registrate ? `${tot.registrate - tot.conCarico} senza carico` : null].filter(Boolean).join(' · '),
           tot.load != null && tot.conCarico < tot.giorni ? ' Il totale conta solo le giornate con durata e sforzo.' : ''))
       : null,
-    legacy ? h('div', { class: 'notice warn', style: 'margin-top:10px' }, icon('info'), h('div', { class: 'grow' }, h('b', null, 'Registrazione complessiva. '),
+    legacy ? h('div', { class: 'notice warn mt-3' }, icon('info'), h('div', { class: 'grow' }, h('b', null, 'Registrazione complessiva. '),
       `${e.actual?.durationMin ? `${e.actual.durationMin} min` : 'durata non indicata'}${e.actual?.rpe ? `, RPE ${e.actual.rpe}` : ''}${e.actual?.games != null ? `, ${e.actual.games} partite` : ''}. Il carico è ripartito in parti uguali tra i giorni: è una stima, non un dato per giornata. Registra le giornate una per una per avere il carico reale.`,
-      h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn sm gray', onClick: () => registerSheet(ctx, e) }, 'Modifica il blocco complessivo')))) : null);
+      h('div', { class: 'mt-2' }, h('button', { class: 'btn sm gray', onClick: () => registerSheet(ctx, e) }, 'Modifica il blocco complessivo')))) : null);
 }
 
 export async function detail(ctx, { id }) {
@@ -182,37 +182,37 @@ export async function detail(ctx, { id }) {
   if (e.deletedAt) root.append(h('div', { class: 'notice warn' }, icon('attenzione'), h('div', { class: 'grow' }, 'Questa attività è stata eliminata.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreEvent(e.id); ctx.render(); } }, 'Ripristina')));
 
   root.append(h('div', { class: 'card' },
-    h('div', { class: 'row' }, tile(t.icona, `t-${e.type}`, true), h('div', { class: 'grow' }, h('div', { style: 'font-weight:600' }, t.label), h('div', { style: 'margin-top:2px' }, badge(e.status === 'programmato' && e.date < today ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < today ? 'Da registrare' : null)))),
+    h('div', { class: 'row' }, tile(t.icona, `t-${e.type}`, true), h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, t.label), h('div', { class: 'mt-1' }, badge(e.status === 'programmato' && e.date < today ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < today ? 'Da registrare' : null)))),
     list(
       e.time ? cell({ icon: 'orologio', title: 'Ora', value: e.time }) : null,
       e.plannedMin ? cell({ icon: 'cronometro', title: 'Durata prevista', value: `${e.plannedMin} min` }) : null,
       e.gamesPlanned != null ? cell({ icon: 'partita', title: 'Partite previste', value: String(e.gamesPlanned) }) : null,
       e.location ? cell({ icon: 'luogo', title: 'Luogo', value: e.location }) : null,
       e.priority ? cell({ icon: 'stella', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null)));
-  if (e.note) root.append(h('div', { class: 'card', style: 'margin-top:10px' }, h('div', { class: 'foot', style: 'margin-bottom:4px' }, 'Note'), h('p', null, e.note)));
+  if (e.note) root.append(h('div', { class: 'card mt-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, e.note)));
 
   if (e.type !== 'riposo' && days.length > 1) {
     root.append(giornateSection(ctx, e));
-    if (e.status === 'programmato' && e.date <= today && !recordingMode(e)) root.append(h('p', { class: 'foot', style: 'margin:8px 4px 0' }, 'Tocca una giornata per registrare partite, durata e sforzo: puoi compilare solo ciò che sai.'));
+    if (e.status === 'programmato' && e.date <= today && !recordingMode(e)) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Tocca una giornata per registrare partite, durata e sforzo: puoi compilare solo ciò che sai.'));
   } else if (e.type !== 'riposo') {
     if (e.status === 'svolto') {
       root.append(h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, 'Carico registrato'), h('button', { onClick: () => registerSheet(ctx, e) }, 'Modifica')),
         h('div', { class: 'grid2' },
-          h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Durata'), h('div', { class: 'mid' }, e.actual?.durationMin ? `${e.actual.durationMin}` : '—', e.actual?.durationMin ? h('small', { class: 'muted', style: 'font-size:15px' }, ' min') : null)),
+          h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Durata'), h('div', { class: 'mid' }, e.actual?.durationMin ? `${e.actual.durationMin}` : '—', e.actual?.durationMin ? h('small', { class: 'muted fs-sub' }, ' min') : null)),
           h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo (RPE)'), h('div', { class: 'mid' }, e.actual?.rpe ? `${e.actual.rpe}/10` : '—')),
           e.actual?.games != null ? h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Partite giocate'), h('div', { class: 'mid' }, String(e.actual.games))) : null,
           h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Carico (RPE × min)'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
-        !load ? h('p', { class: 'foot', style: 'margin:8px 4px 0' }, 'Senza durata e sforzo il carico non si calcola (e non viene stimato).') : null,
-        e.actual?.note ? h('div', { class: 'card', style: 'margin-top:10px' }, h('p', null, e.actual.note)) : null));
+        !load ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Senza durata e sforzo il carico non si calcola (e non viene stimato).') : null,
+        e.actual?.note ? h('div', { class: 'card mt-3' }, h('p', null, e.actual.note)) : null));
     } else if (e.status === 'programmato' && e.date <= today) {
       root.append(h('div', { class: 'sec' }, h('div', { class: 'card' }, h('h3', null, 'Com\'è andata?'),
-        h('p', { class: 'muted', style: 'margin-top:4px' }, 'Registra durata, sforzo e partite giocate: serviranno per valutare il carico complessivo con la palestra.'),
-        h('div', { class: 'row', style: 'margin-top:14px' },
+        h('p', { class: 'muted mt-1' }, 'Registra durata, sforzo e partite giocate: serviranno per valutare il carico complessivo con la palestra.'),
+        h('div', { class: 'row mt-4' },
           h('button', { class: 'btn primary grow', onClick: () => registerSheet(ctx, e) }, icon('spunta'), 'Svolta'),
           h('button', { class: 'btn gray grow', onClick: async () => { await repo.saveEvent({ id: e.id, status: 'saltato' }); toast('Segnata come saltata'); ctx.render(); } }, 'Non svolta')))));
     }
   }
-  if (e.type === 'test') root.append(h('a', { class: 'btn gray block', style: 'margin-top:12px', href: `#/progressi/test?nuovo=1&data=${e.date}` }, icon('cronometro'), 'Registra i risultati dei test'));
+  if (e.type === 'test') root.append(h('a', { class: 'btn gray block mt-3', href: `#/progressi/test?nuovo=1&data=${e.date}` }, icon('cronometro'), 'Registra i risultati dei test'));
 
   const acts = [];
   if (['saltato', 'svolto'].includes(e.status)) acts.push(cell({ title: 'Riporta a «in programma»', cls: 'accent', chevron: false, onClick: async () => { await repo.saveEvent({ id: e.id, status: 'programmato', actual: null }); toast('Esito tolto'); ctx.render(); } }));

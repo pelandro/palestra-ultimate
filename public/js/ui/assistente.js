@@ -1,7 +1,7 @@
 // «Chiedi a Claude»: preparazione della richiesta, lettura della risposta, revisione e approvazione.
 // Niente cambia nelle schede finché l'utente non approva: ogni proposta si controlla, si confronta con
 // la scheda attuale e si può rifiutare.
-import { h, icon, page, section, list, cell, notice, groupH, groupF, switchEl, segmented, badge, openSheet, sheetBar, askConfirm, toast, empty, tile } from './kit.js';
+import { h, icon, page, section, list, cell, notice, groupH, groupF, switchEl, segmented, badge, openSheet, sheetBar, askConfirm, toast, empty, tile, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { fornitore } from '../core/assistente.js';
 import { buildSummary, riassuntoContenuto, confrontaConAttuale, OPZIONI_PREDEFINITE } from '../core/proposteAI.js';
@@ -46,13 +46,13 @@ export async function hub(ctx) {
 
   const root = page({ title: 'Chiedi a Claude', sub: 'Una scheda proposta, che approvi tu', back: { href: '#/schede', label: 'Schede' } });
   root.append(h('div', { class: 'card' },
-    h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'Come funziona')),
-    h('ol', { style: 'margin:0;padding-left:20px;line-height:1.5' },
+    cardHead('lampadina', 'Come funziona', { tint: 't-ultimate' }),
+    h('ol', { class: 'pl-5', style: 'margin:0;line-height:1.5' },
       h('li', null, 'L\'app prepara un riepilogo dei tuoi dati: vedi esattamente cosa contiene.'),
       h('li', null, 'Lo copi e lo incolli in una conversazione con Claude.'),
       h('li', null, 'Copi la sua risposta e la incolli qui: l\'app la controlla.'),
       h('li', null, 'Rivedi il confronto con la scheda attuale e, solo se vuoi, approvi.')),
-    h('p', { class: 'foot', style: 'margin-top:8px' }, `${prov.nota} Nulla viene inviato da questa app.`)));
+    h('p', { class: 'foot mt-2' }, `${prov.nota} Nulla viene inviato da questa app.`)));
 
   // ---------------------------------------------------------------- 1. richiesta
   const anteprima = h('div');
@@ -64,15 +64,15 @@ export async function hub(ctx) {
     const { testo } = prov.preparaRichiesta(summary, { base: opz.base });
     stato.testo = testo; stato.summary = summary;
     const ri = riassuntoContenuto(summary, testo, { base: opz.base });
-    const completo = h('textarea', { readonly: true, 'aria-label': 'Testo completo della richiesta', style: 'min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.4', spellcheck: 'false' }, testo);
+    const completo = h('textarea', { class: 'fs-foot', readonly: true, 'aria-label': 'Testo completo della richiesta', style: 'min-height:260px;font-family:ui-monospace,Menlo,monospace;line-height:1.4', spellcheck: 'false' }, testo);
     completo.hidden = !stato.mostra;
     replace(anteprima,
-      summary.criticalMissing?.length ? notice('warn', h('span', null, 'Nel profilo mancano dati importanti (', summary.criticalMissing.join(', '), '). Claude ti farà delle domande invece di inventarli. ', h('a', { href: '#/profilo/dati', style: 'font-weight:600' }, 'Compila il profilo'))) : null,
+      summary.criticalMissing?.length ? notice('warn', h('span', null, 'Nel profilo mancano dati importanti (', summary.criticalMissing.join(', '), '). Claude ti farà delle domande invece di inventarli. ', h('a', { class: 'fw-6', href: '#/profilo/dati' }, 'Compila il profilo'))) : null,
       h('div', { class: 'card' },
-        h('div', { class: 'card-h' }, icon('lista'), h('span', null, 'Cosa viene copiato')),
+        cardHead('lista', 'Cosa viene copiato'),
         h('div', { class: 'stack small' }, ri.righe.map((x) => h('div', null, x))),
-        h('p', { class: 'foot', style: 'margin-top:10px' }, `${ri.caratteri.toLocaleString('it-IT')} caratteri (circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token). Il nome non viene mai incluso.`),
-        h('button', { class: 'btn sm gray', style: 'margin-top:10px', 'aria-expanded': String(!!stato.mostra), onClick: () => { stato.mostra = !stato.mostra; aggiorna(); } }, stato.mostra ? 'Nascondi il testo' : 'Mostra il testo completo'),
+        h('p', { class: 'foot mt-3' }, `${ri.caratteri.toLocaleString('it-IT')} caratteri (circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token). Il nome non viene mai incluso.`),
+        h('button', { class: 'btn sm gray mt-3', 'aria-expanded': String(!!stato.mostra), onClick: () => { stato.mostra = !stato.mostra; aggiorna(); } }, stato.mostra ? 'Nascondi il testo' : 'Mostra il testo completo'),
         completo));
   }
   async function copia() {
@@ -106,8 +106,8 @@ export async function hub(ctx) {
   aggiorna();
 
   // ---------------------------------------------------------------- 2. risposta
-  const esito = h('div', { style: 'margin-top:12px' });
-  const ta = h('textarea', { style: 'min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:14px', placeholder: 'Incolla qui la risposta di Claude', 'aria-label': 'Risposta di Claude', spellcheck: 'false' });
+  const esito = h('div', { class: 'mt-3' });
+  const ta = h('textarea', { class: 'fs-sub', style: 'min-height:160px;font-family:ui-monospace,Menlo,monospace', placeholder: 'Incolla qui la risposta di Claude', 'aria-label': 'Risposta di Claude', spellcheck: 'false' });
   async function controlla() {
     // si accettano gli esercizi offerti nella richiesta (se non sono stati inclusi quelli generali, non si accettano)
     const offerti = (stato.summary?.allowedExercises || input.exercises).map((e) => e.id);
@@ -121,17 +121,17 @@ export async function hub(ctx) {
       return;
     }
     if (r.ok && r.tipo === 'questions') {
-      replace(esito, h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'Claude ha bisogno di chiarimenti')),
-        h('ol', { style: 'margin:0;padding-left:20px;line-height:1.5' }, r.domande.map((d) => h('li', null, d))),
-        h('p', { class: 'foot', style: 'margin-top:10px' }, 'Rispondi in Claude, nella stessa conversazione. Quando ti propone la scheda, copia la risposta e incollala qui.')));
+      replace(esito, h('div', { class: 'card' }, cardHead('lampadina', 'Claude ha bisogno di chiarimenti', { tint: 't-ultimate' }),
+        h('ol', { class: 'pl-5', style: 'margin:0;line-height:1.5' }, r.domande.map((d) => h('li', null, d))),
+        h('p', { class: 'foot mt-3' }, 'Rispondi in Claude, nella stessa conversazione. Quando ti propone la scheda, copia la risposta e incollala qui.')));
       return;
     }
     replace(esito, h('div', { class: 'notice danger', role: 'alert' }, icon('attenzione'), h('div', { class: 'grow' }, h('b', null, 'Non posso usare questa risposta'),
-      h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.errors.map((e) => h('li', null, e))),
+      h('ul', { class: 'pl-4', style: 'margin:var(--sp-2) 0 0' }, r.errors.map((e) => h('li', null, e))),
       r.erroriTotali > r.errors.length ? h('p', { class: 'foot' }, `…e altri ${r.erroriTotali - r.errors.length} errori.`) : null,
-      h('p', { class: 'foot', style: 'margin-top:8px' }, 'Nulla è stato importato. Puoi chiedere a Claude di correggere questi punti e incollare di nuovo la risposta.'))));
+      h('p', { class: 'foot mt-2' }, 'Nulla è stato importato. Puoi chiedere a Claude di correggere questi punti e incollare di nuovo la risposta.'))));
   }
-  root.append(section('2. Incolla la risposta di Claude', {}, ta, h('button', { class: 'btn primary block', style: 'margin-top:10px', onClick: controlla }, 'Controlla la proposta'), esito));
+  root.append(section('2. Incolla la risposta di Claude', {}, ta, h('button', { class: 'btn primary block mt-3', onClick: controlla }, 'Controlla la proposta'), esito));
 
   // ---------------------------------------------------------------- 3. proposte
   root.append(section('Le tue proposte', {}, proposte.length ? list(...proposte.map((p) => cell({
@@ -146,15 +146,15 @@ const SIMBOLI = { aggiunto: ['piu', 't-accent', 'aggiunto'], tolto: ['chiudi', '
 
 function dettaglioEsercizio(pe, ex, exMap) {
   openSheet((close) => h('div', null, sheetBar(ex?.name || pe.exerciseId, { onDone: () => close() }),
-    h('p', { class: 'num', style: 'font-weight:600;margin-bottom:8px' }, describePlan(pe, ex?.measure)),
-    h('div', { class: 'group-h', style: 'margin-left:0' }, 'Perché questo esercizio'), h('p', { style: 'line-height:1.45' }, pe.rationale),
-    pe.intent ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Esecuzione'), h('p', null, pe.intent)) : null,
-    pe.loadCriterion ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Come scegliere il carico'), h('p', null, pe.loadCriterion)) : null,
-    pe.progression ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Progressione'), h('p', null, pe.progression)) : null,
-    pe.note ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Note'), h('p', null, pe.note)) : null,
-    pe.basis?.length ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Base metodologica'),
+    h('p', { class: 'num mb-2 fw-6' }, describePlan(pe, ex?.measure)),
+    h('div', { class: 'group-h ml-0' }, 'Perché questo esercizio'), h('p', { style: 'line-height:1.45' }, pe.rationale),
+    pe.intent ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Esecuzione'), h('p', null, pe.intent)) : null,
+    pe.loadCriterion ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Come scegliere il carico'), h('p', null, pe.loadCriterion)) : null,
+    pe.progression ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Progressione'), h('p', null, pe.progression)) : null,
+    pe.note ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Note'), h('p', null, pe.note)) : null,
+    pe.basis?.length ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Base metodologica'),
       list(...pe.basis.map((b) => { const x = baseById(b); return x ? cell({ title: `${x.id} · ${x.tema}`, sub: `${x.fonte} · ${EVIDENZE[x.ev]}`, chevron: false }) : null; }).filter(Boolean))) : null,
-    pe.alternatives?.length ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Alternative'), h('p', null, pe.alternatives.map((a) => exMap.get(a)?.name || a).join(', '))) : null), { label: ex?.name });
+    pe.alternatives?.length ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Alternative'), h('p', null, pe.alternatives.map((a) => exMap.get(a)?.name || a).join(', '))) : null), { label: ex?.name });
 }
 
 export async function proposta(ctx, { id }) {
@@ -168,12 +168,12 @@ export async function proposta(ctx, { id }) {
   const versioneAtt = corrente ? corrente.versions.find((v) => v.id === corrente.activeVersionId) || corrente.versions[corrente.versions.length - 1] : null;
   const root = page({ title: p.name, sub: p.goal || undefined, back: { href: '#/schede/claude', label: 'Claude' } });
 
-  root.append(h('div', { class: 'row', style: 'margin-bottom:12px' }, statoBadge(rec.status), h('span', { class: 'foot' }, `Ricevuta il ${formatDate(rec.createdAt.slice(0, 10))}`)));
+  root.append(h('div', { class: 'row mb-3' }, statoBadge(rec.status), h('span', { class: 'foot' }, `Ricevuta il ${formatDate(rec.createdAt.slice(0, 10))}`)));
   if (rec.deletedAt) root.append(notice('warn', h('span', null, 'Proposta eliminata. ', h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreProposal(id); ctx.render(); } }, 'Ripristina'))));
-  if (rec.status === 'approvata') root.append(notice('info', h('span', null, `Approvata il ${formatDate(rec.decidedAt.slice(0, 10))}: `, h('a', { href: `#/schede/${rec.result.programId}`, style: 'font-weight:600' }, `apri la scheda (versione ${rec.result.versionNumber})`), '.')));
+  if (rec.status === 'approvata') root.append(notice('info', h('span', null, `Approvata il ${formatDate(rec.decidedAt.slice(0, 10))}: `, h('a', { class: 'fw-6', href: `#/schede/${rec.result.programId}` }, `apri la scheda (versione ${rec.result.versionNumber})`), '.')));
   if (rec.status === 'rifiutata') root.append(notice('info', 'Rifiutata: non ha cambiato nulla nelle tue schede.'));
 
-  root.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'Perché questa scheda')), h('p', { style: 'line-height:1.45' }, p.rationale)));
+  root.append(h('div', { class: 'card' }, cardHead('lampadina', 'Perché questa scheda', { tint: 't-ultimate' }), h('p', { style: 'line-height:1.45' }, p.rationale)));
 
   // su quali punti della base si appoggia la proposta (o la dichiarazione che non cita la base)
   const citati = new Map();
@@ -200,19 +200,19 @@ export async function proposta(ctx, { id }) {
   if (versioneAtt) {
     const c = confrontaConAttuale(versioneAtt.sessions, p.sessions, exMap);
     const r = c.riepilogo;
-    root.append(section(`Cosa cambia rispetto a «${corrente.name}»`, {}, h('div', { class: 'tags', style: 'margin-bottom:10px' },
+    root.append(section(`Cosa cambia rispetto a «${corrente.name}»`, {}, h('div', { class: 'tags mb-3' },
       h('span', { class: 'tag' }, `${r.aggiunti} aggiunti`), h('span', { class: 'tag' }, `${r.tolti} tolti`), h('span', { class: 'tag' }, `${r.modificati} modificati`),
       r.seduteNuove ? h('span', { class: 'tag' }, `${r.seduteNuove} sedute nuove`) : null, r.seduteRimosse ? h('span', { class: 'tag' }, `${r.seduteRimosse} sedute tolte`) : null),
-    ...c.sedute.map((s) => h('div', { style: 'margin-bottom:12px' },
-      h('div', { class: 'group-h', style: 'margin:0 4px 6px' }, s.nome, ' · ', { nuova: 'seduta nuova', rimossa: 'seduta tolta', modificata: 'modificata', uguale: 'invariata' }[s.stato], s.da ? ` (prima «${s.da}»)` : ''),
-      s.giorni && s.giorni.da && s.giorni.a?.length && s.giorni.da.join() !== s.giorni.a.join() ? h('p', { class: 'foot', style: 'margin:0 4px 6px' }, `Giorni: ${giorniTesto(s.giorni.da)} → ${giorniTesto(s.giorni.a)}`) : null,
+    ...c.sedute.map((s) => h('div', { class: 'mb-3' },
+      h('div', { class: 'group-h', style: 'margin:0 var(--sp-1) var(--sp-2)' }, s.nome, ' · ', { nuova: 'seduta nuova', rimossa: 'seduta tolta', modificata: 'modificata', uguale: 'invariata' }[s.stato], s.da ? ` (prima «${s.da}»)` : ''),
+      s.giorni && s.giorni.da && s.giorni.a?.length && s.giorni.da.join() !== s.giorni.a.join() ? h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-2)' }, `Giorni: ${giorniTesto(s.giorni.da)} → ${giorniTesto(s.giorni.a)}`) : null,
       list(...s.esercizi.map((e) => { const [ic, tint, parola] = SIMBOLI[e.stato]; return cell({ icon: ic, tint, title: e.nome, sub: e.stato === 'modificato' ? `${e.da} → ${e.a}` : e.stato === 'tolto' ? `era: ${e.da}` : e.a, chevron: false, right: h('span', { class: 'foot' }, parola) }); })))),
-    p.changes.length ? h('div', { class: 'card' }, h('div', { class: 'card-h' }, icon('lista'), h('span', null, 'Spiegazione di Claude')), h('div', { class: 'stack' }, p.changes.map((x) => h('div', null, h('b', null, x.what), h('div', { class: 'muted small' }, x.why))))) : null));
+    p.changes.length ? h('div', { class: 'card' }, cardHead('lista', 'Spiegazione di Claude'), h('div', { class: 'stack' }, p.changes.map((x) => h('div', null, h('b', null, x.what), h('div', { class: 'muted small' }, x.why))))) : null));
   }
 
   // la scheda proposta
-  root.append(section('La scheda proposta', {}, ...p.sessions.map((s) => h('div', { style: 'margin-bottom:12px' },
-    h('div', { class: 'group-h', style: 'margin:0 4px 6px' }, s.name, ' · ', giorniTesto(s.weekdays)),
+  root.append(section('La scheda proposta', {}, ...p.sessions.map((s) => h('div', { class: 'mb-3' },
+    h('div', { class: 'group-h', style: 'margin:0 var(--sp-1) var(--sp-2)' }, s.name, ' · ', giorniTesto(s.weekdays)),
     list(...s.exercises.map((pe) => { const ex = exMap.get(pe.exerciseId); return cell({ icon: 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: describePlan(pe, ex?.measure), onClick: () => dettaglioEsercizio(pe, ex, exMap) }); })))),
   groupF('Tocca un esercizio per vedere perché è stato scelto, la progressione e le alternative.')));
 
@@ -222,13 +222,13 @@ export async function proposta(ctx, { id }) {
     const dest = h('div');
     const drawDest = () => replace(dest,
       corrente ? segmented([['versione', 'Nuova versione'], ['nuova', 'Scheda separata']], scelta.modo, (v) => { scelta.modo = v; drawDest(); }, 'Dove salvarla') : null,
-      h('p', { class: 'foot', style: 'margin:0 4px 10px' }, scelta.modo === 'versione'
+      h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, scelta.modo === 'versione'
         ? `Diventa la versione ${corrente.versions.length + 1} di «${corrente.name}». La versione attuale e le sedute già registrate non cambiano.`
         : 'Diventa una scheda nuova, accanto alle altre. Le tue schede esistenti non cambiano.'),
       scelta.modo === 'nuova' && corrente ? list(h('div', { class: 'cell' }, h('div', { class: 'grow t' }, 'Imposta come scheda attuale'), switchEl(scelta.impostaAttuale, (v) => { scelta.impostaAttuale = v; }, 'Imposta come scheda attuale'))) : null);
     drawDest();
     root.append(section('Decidi', {}, dest,
-      h('div', { class: 'stack', style: 'margin-top:10px' },
+      h('div', { class: 'stack mt-3' },
         h('button', { class: 'btn primary block', onClick: async () => {
           const testo = scelta.modo === 'versione' ? `Si crea la versione ${corrente.versions.length + 1} di «${corrente.name}». Le versioni precedenti e le sedute già registrate restano intatte.` : `Si crea la scheda «${p.name}». Le tue schede esistenti non cambiano.`;
           if (!(await askConfirm({ title: 'Approvare la proposta?', text: testo, ok: 'Approva' }))) return;
@@ -240,7 +240,7 @@ export async function proposta(ctx, { id }) {
         } }, icon('spunta'), 'Approva'),
         h('button', { class: 'btn gray block', onClick: async () => { await repo.rejectProposal(id); go('#/schede/claude'); undoToast('Proposta rifiutata', async () => { await repo.reopenProposal(id); go(`#/schede/claude/proposta/${id}`); }); } }, 'Rifiuta'))));
   } else if (rec.status === 'rifiutata') {
-    root.append(h('button', { class: 'btn gray block', style: 'margin-top:14px', onClick: async () => { await repo.reopenProposal(id); ctx.render(); } }, icon('ripristina'), 'Riconsidera la proposta'));
+    root.append(h('button', { class: 'btn gray block mt-4', onClick: async () => { await repo.reopenProposal(id); ctx.render(); } }, icon('ripristina'), 'Riconsidera la proposta'));
   }
   if (!rec.deletedAt) root.append(section(null, {}, list(cell({ title: 'Elimina la proposta', cls: 'danger', chevron: false, onClick: async () => {
     await repo.deleteProposal(id); go('#/schede/claude');

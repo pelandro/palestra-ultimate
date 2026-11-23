@@ -1,7 +1,7 @@
 // «Sto diventando un atleta migliore per giocare a Ultimate?» Solo ciò che l'app misura davvero: test confrontabili,
 // forza stimata dalle sedute, differenza tra i lati e costanza in palestra, uno accanto all'altro e senza dire che uno
 // causa l'altro. Non misura il gioco, la velocità massima né le decisioni in campo.
-import { h, icon, page, section, list, cell, empty, segmented, groupF, notice } from './kit.js';
+import { h, icon, page, section, list, cell, empty, segmented, groupF, notice, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { progressiTabs } from './progressi.js';
 import { allTestTypes, formatTestValue } from '../core/testAtletici.js';
@@ -28,7 +28,7 @@ export async function view(ctx, { query }) {
   let periodo = PERIODI.some(([k]) => k === query?.get('p')) ? query.get('p') : '3M';
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const corpo = h('div');
-  root.append(h('p', { class: 'muted', style: 'margin:0 4px 10px' }, 'Sto diventando un atleta migliore per giocare a Ultimate?'),
+  root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Sto diventando un atleta migliore per giocare a Ultimate?'),
     segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/atleta?p=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {
@@ -42,9 +42,9 @@ export async function view(ctx, { query }) {
     const l = lettura(conf, { costanza: costanza.planned ? { previste: costanza.planned, svolte: costanza.completed + costanza.partial } : null, periodoGiorni: giorni });
     const blocchi = [];
 
-    blocchi.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('tendenza'), h('span', null, l.titolo)),
+    blocchi.push(h('div', { class: 'card' }, cardHead('tendenza', l.titolo, { tint: 't-gym' }),
       h('p', { style: 'line-height:1.45' }, l.testo),
-      h('ul', { class: 'foot', style: 'margin:8px 0 0;padding-left:18px' }, l.limiti.map((x) => h('li', null, x)))));
+      h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, l.limiti.map((x) => h('li', null, x)))));
 
     if (!tests.length) {
       blocchi.push(empty('cronometro', 'Nessun test registrato', 'Registra salti, sprint, cambi di direzione e prove di forza, sempre con lo stesso metodo: così si possono confrontare nel tempo.', h('a', { class: 'btn primary', href: '#/progressi/test?nuovo=1' }, 'Registra un test')));
@@ -65,7 +65,7 @@ export async function view(ctx, { query }) {
             : `${formatTestValue(c.ultimo.value, t)} · ${formatDate(c.ultimo.date)}`)
           : '';
         const rel = c.relativa ? ` · rispetto al peso: ${num(c.relativa.da, 2)} → ${num(c.relativa.a, 2)} volte il peso corporeo (${c.relativa.pct > 0 ? '+' : ''}${num(c.relativa.pct)}%)` : '';
-        return cell({ title: titolo, sub: `${dettaglio}${rel}${c.note?.length ? ` · ${c.note.join(' ')}` : ''}`, right: h('span', { class: 'row', style: 'gap:8px' }, c.valori.length >= 2 ? sparkline(c.valori.map((x) => x.value), 'var(--c-test)') : null, h('span', { class: 'tag' }, etichetta)), href: `#/progressi/test/${encodeURIComponent(c.key)}` });
+        return cell({ title: titolo, sub: `${dettaglio}${rel}${c.note?.length ? ` · ${c.note.join(' ')}` : ''}`, right: h('span', { class: 'row gap-2' }, c.valori.length >= 2 ? sparkline(c.valori.map((x) => x.value), 'var(--c-test)') : null, h('span', { class: 'tag' }, etichetta)), href: `#/progressi/test/${encodeURIComponent(c.key)}` });
       })), groupF(def.label === 'Accelerazione e velocità' ? 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato: puoi aggiungerlo come test tuo.' : 'Si confronta l\'ultimo risultato del periodo con quello precedente, solo se lo stesso test, lo stesso lato e lo stesso metodo di misura.')));
     }
 

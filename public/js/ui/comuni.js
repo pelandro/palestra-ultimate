@@ -41,9 +41,9 @@ export function proposalBlock(ex) {
   if (!ex.proposta) return null;
   const p = ex.proposta;
   return h('div', { class: 'card' },
-    h('div', { style: 'font-weight:600' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec, perLato: ex.laterality === 'unilaterale' }, ex.measure)),
-    p.nota ? h('p', { style: 'line-height:1.45;margin-top:6px' }, p.nota) : null,
-    h('p', { class: 'foot', style: 'margin-top:6px' }, p.fonte === 'documento'
+    h('div', { class: 'fw-6' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec, perLato: ex.laterality === 'unilaterale' }, ex.measure)),
+    p.nota ? h('p', { class: 'mt-2', style: 'line-height:1.45' }, p.nota) : null,
+    h('p', { class: 'foot mt-2' }, p.fonte === 'documento'
       ? 'Valori di partenza dentro una fascia riportata dal documento di partenza (il punto è citato nella nota). Sono orientativi: li adatti tu (o chi ti segue) a livello, obiettivo e fase.'
       : 'Valori di partenza scelti dall\'app: il documento di partenza non dà una fascia per questo esercizio. Li adatti tu (o chi ti segue) a livello, obiettivo e fase.'));
 }
@@ -66,21 +66,21 @@ export function videoBlock(ex) {
 }
 
 function line(title, text) {
-  return text ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, title), h('p', { style: 'line-height:1.45' }, text)) : null;
+  return text ? h('div', null, h('div', { class: 'group-h ml-0' }, title), h('p', { style: 'line-height:1.45' }, text)) : null;
 }
 
 export function exerciseInfoBody(ex) {
   return h('div', null,
     tagsFor(ex),
-    ex.equipment?.length ? h('p', { class: 'foot', style: 'margin-top:10px' }, `Attrezzatura: ${equipmentText(ex)}`) : null,
+    ex.equipment?.length ? h('p', { class: 'foot mt-3' }, `Attrezzatura: ${equipmentText(ex)}`) : null,
     ex.muscoli ? line('Muscoli coinvolti', ex.muscoli) : null,
     line('Come si esegue', ex.instructions),
     line('Errori comuni', ex.errors),
     line('Quando fermarsi', ex.stop),
-    ex.proposta ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Come proporlo'), proposalBlock(ex)) : null,
-    ex.caution ? h('div', { class: 'notice warn', style: 'margin-top:14px' }, icon('attenzione'), h('div', null, ex.caution)) : null,
+    ex.proposta ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Come proporlo'), proposalBlock(ex)) : null,
+    ex.caution ? h('div', { class: 'notice warn mt-4' }, icon('attenzione'), h('div', null, ex.caution)) : null,
     ex.userNote ? line('La tua nota', ex.userNote) : null,
-    h('div', { class: 'group-h', style: 'margin-left:0' }, 'Video'),
+    h('div', { class: 'group-h ml-0' }, 'Video'),
     videoBlock(ex));
 }
 
@@ -88,7 +88,7 @@ export function showExercise(ex) {
   openSheet((close) => h('div', null,
     sheetBar(ex.name, { onDone: () => close(), doneLabel: 'Fine' }),
     exerciseInfoBody(ex),
-    h('a', { class: 'btn block gray', style: 'margin-top:16px', href: `#/esercizi/${ex.id}`, onClick: () => close() }, 'Scheda completa dell\'esercizio')), { label: ex.name });
+    h('a', { class: 'btn block gray mt-4', href: `#/esercizi/${ex.id}`, onClick: () => close() }, 'Scheda completa dell\'esercizio')), { label: ex.name });
 }
 
 // Selettore di esercizio. `prefer`: ID suggeriti mostrati per primi (per esempio gli equivalenti).
@@ -114,7 +114,7 @@ export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], ex
         const rest = items.filter((e) => !sug.includes(e));
         box.replaceChildren();
         if (sug.length) append(box, [h('div', { class: 'group-h' }, 'Equivalenti e alternative'), list(...sug.map(row)), h('div', { class: 'group-h' }, 'Tutti gli esercizi')]);
-        if (!items.length) box.append(h('p', { class: 'muted', style: 'text-align:center;padding:24px' }, 'Nessun esercizio trovato.'));
+        if (!items.length) box.append(h('p', { class: 'muted', style: 'text-align:center;padding:var(--sp-5)' }, 'Nessun esercizio trovato.'));
         else box.append(list(...rest.map(row)));
         chipsGrp.replaceChildren(
           h('button', { class: 'chip', 'aria-pressed': String(!grp), onClick: () => { grp = ''; draw(); } }, 'Tutti i muscoli'),
@@ -131,8 +131,8 @@ export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], ex
 
 export function statTile(value, label, { unit, icon: ic, tint } = {}) {
   return h('div', { class: 'card' },
-    ic ? h('div', { class: `card-h ${tint || ''}` }, icon(ic), h('span', null, label)) : h('div', { class: 'foot', style: 'margin-bottom:4px' }, label),
-    h('div', { class: 'mid' }, value, unit ? h('small', { class: 'muted', style: 'font-size:15px;margin-left:3px' }, unit) : null));
+    ic ? h('div', { class: `card-h ${tint || ''}` }, icon(ic), h('span', null, label)) : h('div', { class: 'foot mb-1' }, label),
+    h('div', { class: 'mid' }, value, unit ? h('small', { class: 'muted fs-sub ml-1' }, unit) : null));
 }
 
 // Evita di aprire una seconda seduta mentre ce n'è già una in corso: propone di riprendere quella.
@@ -140,7 +140,7 @@ export async function conControlloSeduta(ctx, avvia) {
   const running = await ctx.repo.inProgress();
   if (!running) return avvia();
   return openSheet((close) => h('div', null, h('h2', null, 'Hai già una seduta in corso'),
-    h('p', { class: 'muted', style: 'margin-bottom:16px' }, `«${running.name}» del ${formatDate(running.date)} non è ancora chiusa.`),
+    h('p', { class: 'muted mb-4' }, `«${running.name}» del ${formatDate(running.date)} non è ancora chiusa.`),
     h('div', { class: 'stack' },
       h('button', { class: 'btn primary block', onClick: () => { close(); ctx.go(`#/seduta/${running.id}`); } }, 'Riprendi quella'),
       h('button', { class: 'btn gray block', onClick: () => { close(); avvia(); } }, 'Inizia una nuova (l\'altra resta aperta)'),

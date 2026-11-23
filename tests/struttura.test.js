@@ -128,3 +128,27 @@ test('movimento: le animazioni passano tutte da movimento.js (che con «Riduci m
   const mov = fs.readFileSync(path.join(dir, 'ui', 'movimento.js'), 'utf8');
   assert.match(mov, /prefers-reduced-motion: reduce/);
 });
+
+test('sistema grafico: spaziature, testi e raggi solo dalla scala (niente valori scritti a mano)', () => {
+  const css = fs.readFileSync(path.join(root, 'css', 'app.css'), 'utf8');
+  const dopoRoot = css.slice(css.indexOf('* { box-sizing'));
+  // testi: solo i token della scala (--fs-…), mai pixel fissi fuori da :root
+  const fs1 = dopoRoot.match(/font-size:\s*\d+(\.\d+)?px/g) || [];
+  assert.deepEqual(fs1, [], `app.css: grandezze di testo fuori scala: ${fs1.join(', ')}`);
+  // raggi: token, oppure piccoli raggi (≤ 4 px) per barre e indicatori
+  const raggi = (dopoRoot.match(/border-radius:\s*(\d+)px/g) || []).filter((r) => Number(r.match(/(\d+)px/)[1]) > 4);
+  assert.deepEqual(raggi, [], `app.css: raggi fuori scala: ${raggi.join(', ')}`);
+  // colori: solo nei token (dentro :root), mai esadecimali nelle regole
+  const hex = dopoRoot.match(/#[0-9a-fA-F]{3,8}\b/g) || [];
+  assert.deepEqual(hex, [], `app.css: colori fissi fuori dai token: ${hex.join(', ')}`);
+  // schermate: negli stili in linea niente pixel per spaziature e testi (si usano le classi mt-*, fs-* o i token --sp-*)
+  const dir = path.join(root, 'js', 'ui');
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    const stili = src.match(/style: ['`][^'`]*['`]/g) || [];
+    for (const s of stili) {
+      assert.ok(!/(margin|padding|gap)[a-z-]*:[^;'`]*\d+px/.test(s), `ui/${f}: spaziatura scritta a mano (${s}): usa mt-*, mb-*… o var(--sp-*)`);
+      assert.ok(!/font-size/.test(s), `ui/${f}: grandezza del testo scritta a mano (${s}): usa fs-*`);
+    }
+  }
+});

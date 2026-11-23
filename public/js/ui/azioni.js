@@ -109,9 +109,9 @@ export function skipOccurrence(ctx, occ) {
         ctx.render();
       };
       return h('div', null, sheetBar('Segna come saltata', { onCancel: () => { close(); resolve(null); }, onDone: save, doneLabel: 'Salva' }),
-        h('p', { class: 'muted', style: 'margin-bottom:12px' }, `${occ.sessionName} · ${formatDate(occ.date, { weekday: true })}`),
+        h('p', { class: 'muted mb-3' }, `${occ.sessionName} · ${formatDate(occ.date, { weekday: true })}`),
         h('div', { class: 'flabel' }, 'Motivo (facoltativo)'), chips, note,
-        h('p', { class: 'foot', style: 'margin-top:12px' }, 'Non verrà recuperata in automatico: l\'app propone semplicemente la prossima seduta. Se segnali dolore, l\'app non fa diagnosi: se persiste, rivolgiti a un professionista.'));
+        h('p', { class: 'foot mt-3' }, 'Non verrà recuperata in automatico: l\'app propone semplicemente la prossima seduta. Se segnali dolore, l\'app non fa diagnosi: se persiste, rivolgiti a un professionista.'));
     }, { onClose: () => resolve(null), label: 'Segna come saltata' });
   });
 }
@@ -133,7 +133,7 @@ export function moveOccurrence(ctx, occ) {
         ctx.render();
       };
       return h('div', null, sheetBar('Sposta seduta', { onCancel: () => { close(); resolve(null); }, onDone: save, doneLabel: 'Sposta' }),
-        h('p', { class: 'muted', style: 'margin-bottom:12px' }, `${occ.sessionName}, prevista ${formatDate(occ.date, { weekday: true })}`),
+        h('p', { class: 'muted mb-3' }, `${occ.sessionName}, prevista ${formatDate(occ.date, { weekday: true })}`),
         h('label', { class: 'field' }, h('span', null, 'Nuovo giorno'), input), err);
     }, { onClose: () => resolve(null), label: 'Sposta seduta' });
   });

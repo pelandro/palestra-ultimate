@@ -1,5 +1,5 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
-import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile, switchEl } from './kit.js';
+import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile, switchEl, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { emptySession, newPrescription, describePlan, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
@@ -38,7 +38,7 @@ export async function list_(ctx) {
     if (cur) root.append(section('Scheda attuale', {}, list(row(cur))));
     const others = programs.filter((p) => p.id !== cur?.id);
     if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(row))));
-    root.append(h('a', { class: 'btn gray block', style: 'margin-top:16px', href: '#/schede/importa' }, icon('carica'), 'Importa una scheda'));
+    root.append(h('a', { class: 'btn gray block mt-4', href: '#/schede/importa' }, icon('carica'), 'Importa una scheda'));
   }
   if (archived.length) root.append(groupH('Archiviate'), list(...archived.map((p) => cell({ title: p.name, sub: 'Archiviata', href: `#/schede/${p.id}` }))));
   return root;
@@ -51,7 +51,7 @@ const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata:
 function mostraVariazioni(ver) {
   openSheet((close) => h('div', null, sheetBar(`Versione ${ver.number}`, { onDone: close, doneLabel: 'Chiudi' }),
     list(...ver.changeLog.map((c) => cell({ title: c.tipo === 'serie' ? `Serie: ${c.da} → ${c.a}` : `${c.da} → ${c.a}`, sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))),
-    h('p', { class: 'foot', style: 'margin:8px 4px 0' }, 'La versione precedente e le sedute già svolte non sono state toccate.')), { label: 'Variazioni della versione' });
+    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'La versione precedente e le sedute già svolte non sono state toccate.')), { label: 'Variazioni della versione' });
 }
 
 export async function detail(ctx, { id }) {
@@ -67,17 +67,17 @@ export async function detail(ctx, { id }) {
   if (prog.archived) root.append(h('div', { class: 'notice warn' }, icon('archivio'), h('div', { class: 'grow' }, 'Scheda archiviata. Lo storico delle sedute resta intatto.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.archiveProgram(prog.id, false); ctx.render(); } }, 'Ripristina')));
   else if (isCurrent) {
     const anyDays = v.sessions.some((s) => s.weekdays?.length);
-    root.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon('spunta'), h('span', null, 'Scheda attuale')),
+    root.append(h('div', { class: 'card' }, cardHead('spunta', 'Scheda attuale', { tint: 't-gym' }),
       h('p', { class: 'small' }, anyDays ? (open ? `Le sedute sono in programma nel calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.')));
   } else {
     root.append(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario. Le sedute previste della scheda precedente restano nella storia fino a ieri.'),
-      h('button', { class: 'btn primary block', style: 'margin-top:12px', onClick: async () => { await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render(); } }, 'Imposta come attuale')));
+      h('button', { class: 'btn primary block mt-3', onClick: async () => { await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render(); } }, 'Imposta come attuale')));
   }
-  if (v.note) root.append(h('div', { class: 'notice info', style: 'margin-top:10px' }, icon('info'), h('div', null, v.note)));
+  if (v.note) root.append(h('div', { class: 'notice info mt-3' }, icon('info'), h('div', null, v.note)));
 
   for (const s of v.sessions) {
     root.append(section(s.name, { action: !prog.archived ? h('button', { onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, 'Inizia') : null },
-      s.weekdays?.length ? h('p', { class: 'foot', style: 'margin:-4px 4px 8px' }, `Giorni: ${s.weekdays.slice().sort().map((d) => GIORNI_NOMI[d - 1]).join(', ')}`) : null,
+      s.weekdays?.length ? h('p', { class: 'foot', style: 'margin:calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-2)' }, `Giorni: ${s.weekdays.slice().sort().map((d) => GIORNI_NOMI[d - 1]).join(', ')}`) : null,
       list(...(s.exercises.length ? s.exercises.map((pe) => {
         const ex = exMap.get(pe.exerciseId);
         return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });
@@ -127,30 +127,30 @@ export async function editor(ctx, params) {
   function draw() {
     draft.sessions.forEach((s, i) => { s.order = i; s.weekdays = s.weekdays || []; });
     ricontrollaSuperset();
-    replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card', style: 'margin-top:12px', 'data-flip': `s-${s.id}` },
+    replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card mt-3', 'data-flip': `s-${s.id}` },
       h('div', { class: 'row' },
-        h('input', { type: 'text', class: 'grow', value: s.name, style: 'font-weight:700;background:var(--surface-2)', 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } }),
+        h('input', { type: 'text', class: 'grow fw-7', value: s.name, style: 'background:var(--surface-2)', 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } }),
         h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta su', onClick: () => move(draft.sessions, si, -1) }, icon('su')),
         h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta giù', onClick: () => move(draft.sessions, si, 1) }, icon('giu')),
         h('button', { class: 'iconbtn sm', 'aria-label': 'Elimina seduta', onClick: async () => {
           if (s.exercises.length && !(await askConfirm({ title: `Eliminare «${s.name}»?`, text: 'Le sedute già registrate non cambiano.', ok: 'Elimina', danger: true }))) return;
           draft.sessions.splice(si, 1); touch(); draw();
         } }, icon('cestino'))),
-      h('div', { class: 'flabel', style: 'margin-top:14px' }, 'Giorni della settimana'),
+      h('div', { class: 'flabel mt-4' }, 'Giorni della settimana'),
       h('div', { class: 'daypick', role: 'group', 'aria-label': `Giorni di ${s.name}` }, GIORNI_BREVI.map((g, gi) => {
         const wd = gi + 1;
         return h('button', { 'aria-pressed': String(s.weekdays.includes(wd)), 'aria-label': GIORNI_NOMI[gi], onClick: () => { s.weekdays = s.weekdays.includes(wd) ? s.weekdays.filter((x) => x !== wd) : [...s.weekdays, wd].sort(); touch(); draw(); } }, g);
       })),
-      h('div', { class: 'list', style: 'margin:12px -16px 0;border-radius:0;border-top:0.5px solid var(--sep);background:transparent' }, s.exercises.map((pe, ei) => {
+      h('div', { class: 'list', style: 'margin:var(--sp-3) calc(-1 * var(--sp-4)) 0;border-radius:0;border-top:0.5px solid var(--sep);background:transparent' }, s.exercises.map((pe, ei) => {
         const ex = exMap.get(pe.exerciseId);
-        return h('div', { class: 'cell', style: 'padding-right:8px', 'data-flip': `e-${pe.id}` },
-          h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:4px 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
+        return h('div', { class: 'cell pr-2', 'data-flip': `e-${pe.id}` },
+          h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:var(--sp-1) 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, describePlan(pe, ex?.measure))),
           h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta su', onClick: () => move(s.exercises, ei, -1) }, icon('su')),
           h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta giù', onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
           h('button', { class: 'iconbtn sm ghost', style: 'color:var(--danger)', 'aria-label': `Togli ${ex?.name}`, onClick: () => { s.exercises.splice(ei, 1); touch(); draw(); } }, icon('chiudi')));
       })),
-      h('button', { class: 'btn sm plain', style: 'margin-top:8px;padding-left:0', onClick: async () => {
+      h('button', { class: 'btn sm plain mt-2 pl-0', onClick: async () => {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });
         if (!ex) return;
         exMap.set(ex.id, ex);
@@ -158,7 +158,7 @@ export async function editor(ctx, params) {
         s.exercises.push(pe); touch(); draw();
         editPrescription(pe, ex, draw);
       } }, icon('piu'), 'Aggiungi esercizio'))),
-    h('button', { class: 'btn gray block', style: 'margin-top:12px', onClick: () => { draft.sessions.push(emptySession(draft.sessions.length, `Seduta ${String.fromCharCode(65 + draft.sessions.length)}`)); touch(); draw(); } }, icon('piu'), 'Aggiungi seduta'));
+    h('button', { class: 'btn gray block mt-3', onClick: () => { draft.sessions.push(emptySession(draft.sessions.length, `Seduta ${String.fromCharCode(65 + draft.sessions.length)}`)); touch(); draw(); } }, icon('piu'), 'Aggiungi seduta'));
   }
 
   // «Superset con l'esercizio sopra»: l'interruttore c'è solo se la coppia è sensata; altrimenti si dice perché no.
@@ -168,12 +168,12 @@ export async function editor(ctx, params) {
     if (i < 0) return null;
     const prev = sess.exercises[i - 1];
     const exPrev = prev && exMap.get(prev.exerciseId);
-    if (!prev) return h('p', { class: 'foot', style: 'margin:6px 0' }, 'Superset: si può abbinare a un esercizio che lo precede nella seduta.');
+    if (!prev) return h('p', { class: 'foot', style: 'margin:var(--sp-2) 0' }, 'Superset: si può abbinare a un esercizio che lo precede nella seduta.');
     const c = prev.abbinato ? { ok: false, motivo: 'Un superset è di due esercizi: quello sopra è già in coppia con il suo precedente.' } : compatibili(exPrev, prev, exMap.get(pe.exerciseId), pe);
-    if (!c.ok && !pe.abbinato) return h('p', { class: 'foot', style: 'margin:6px 0' }, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}: non consigliato. ${c.motivo}`);
-    return h('div', { style: 'margin:8px 0' },
+    if (!c.ok && !pe.abbinato) return h('p', { class: 'foot', style: 'margin:var(--sp-2) 0' }, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}: non consigliato. ${c.motivo}`);
+    return h('div', { style: 'margin:var(--sp-2) 0' },
       h('div', { class: 'row between' }, h('span', null, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}`), switchEl(!!pe.abbinato, (v) => { if (v) pe.abbinato = true; else delete pe.abbinato; touch(); }, 'Superset con l\'esercizio sopra')),
-      h('p', { class: 'foot', style: 'margin:4px 0 0' }, c.ok ? 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' : `Non più valido: ${c.motivo} Verrà sciolto.`));
+      h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, c.ok ? 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' : `Non più valido: ${c.motivo} Verrà sciolto.`));
   }
 
   function editPrescription(pe, ex, redraw) {
@@ -188,20 +188,20 @@ export async function editor(ctx, params) {
       const done = () => { if (!(pe.sets >= 1)) pe.sets = 1; close(); redraw(); };
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
         h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
-        ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:6px 0 2px' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
-          h('p', { class: 'foot', style: 'margin:4px 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
+        ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
+          h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
         supersetCampo(pe),
         h('label', { class: 'field' }, h('span', null, 'Ruolo nella scheda'), h('select', { 'aria-label': 'Ruolo nella scheda', onChange: (e) => { if (e.target.value) pe.ruolo = e.target.value; else delete pe.ruolo; touch(); } },
           h('option', { value: '' }, `Come nel catalogo (${RUOLI[ruoloDi(ex)]})`), Object.entries(RUOLI).map(([k, v]) => h('option', { value: k, selected: pe.ruolo === k }, v)))),
-        h('p', { class: 'foot', style: 'margin:0 0 6px' }, `${RUOLI_CONTINUI.includes(pe.ruolo || ruoloDi(ex)) ? 'Principale, di potenza e di prevenzione restano stabili tra le versioni: si cambiano solo con un motivo.' : 'Complementare o di mobilità: può variare più liberamente.'}`),
+        h('p', { class: 'foot', style: 'margin:0 0 var(--sp-2)' }, `${RUOLI_CONTINUI.includes(pe.ruolo || ruoloDi(ex)) ? 'Principale, di potenza e di prevenzione restano stabili tra le versioni: si cambiano solo con un motivo.' : 'Complementare o di mobilità: può variare più liberamente.'}`),
         txt('Intento / esecuzione', 'intent', 'Per esempio: concentrica esplosiva'),
         txt('Come scegliere il carico', 'loadCriterion', 'Per esempio: 2–3 ripetizioni in riserva'),
         txt('Progressione', 'progression', 'Quando e come aumentare o ridurre', true),
         txt('Perché questo esercizio', 'rationale', 'Capacità allenata'),
         txt('Note tecniche', 'note', '', true),
         h('div', { class: 'flabel' }, 'Alternative'), alts,
-        h('button', { class: 'btn sm plain', style: 'padding-left:4px;margin-top:4px', onClick: async () => {
+        h('button', { class: 'btn sm plain pl-1 mt-1', onClick: async () => {
           const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: ex?.equivalents || [], exclude: [pe.exerciseId, ...pe.alternatives] });
           if (a) { exMap.set(a.id, a); pe.alternatives.push(a.id); touch(); drawAlts(); }
         } }, icon('piu'), 'Aggiungi alternativa'));
@@ -234,7 +234,7 @@ export async function editor(ctx, params) {
     h('label', { class: 'field' }, h('span', null, 'Obiettivo'), goal),
     existing ? groupF('Se la versione attuale è già stata usata in una seduta, salvando nasce una nuova versione: le sedute passate non cambiano.') : null,
     sessionsBox,
-    h('button', { class: 'btn primary block', style: 'margin-top:20px', onClick: save }, 'Salva scheda'));
+    h('button', { class: 'btn primary block mt-5', onClick: save }, 'Salva scheda'));
   draw();
   return root;
 }
@@ -255,8 +255,8 @@ export async function importa(ctx) {
   const known = new Set(tutti.map((e) => e.id));
   const exMap = new Map(tutti.map((e) => [e.id, e]));
   let result = null;
-  const ta = h('textarea', { style: 'min-height:200px;font-family:ui-monospace,Menlo,monospace;font-size:15px', placeholder: 'Incolla qui il testo JSON della scheda', 'aria-label': 'Testo della scheda', spellcheck: 'false' });
-  const out = h('div', { style: 'margin-top:12px' });
+  const ta = h('textarea', { class: 'fs-sub', style: 'min-height:200px;font-family:ui-monospace,Menlo,monospace', placeholder: 'Incolla qui il testo JSON della scheda', 'aria-label': 'Testo della scheda', spellcheck: 'false' });
+  const out = h('div', { class: 'mt-3' });
   const check = () => {
     result = null;
     const raw = ta.value.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
@@ -264,23 +264,23 @@ export async function importa(ctx) {
     let obj;
     try { obj = JSON.parse(raw); } catch { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, 'Il testo non è un JSON valido. Controlla di averlo copiato per intero.'))); return; }
     const r = validateProgramDraft(obj, known, exMap);
-    if (!r.ok) { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, h('b', null, 'Non posso importarla:'), h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.errors.map((e) => h('li', null, e)))))); return; }
+    if (!r.ok) { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, h('b', null, 'Non posso importarla:'), h('ul', { class: 'pl-4', style: 'margin:var(--sp-2) 0 0' }, r.errors.map((e) => h('li', null, e)))))); return; }
     // giorni della settimana facoltativi nel testo
     r.program.sessions.forEach((s, i) => { const wd = obj.sessions[i]?.weekdays; s.weekdays = Array.isArray(wd) ? wd.filter((x) => Number.isInteger(x) && x >= 1 && x <= 7) : []; });
     result = r.program;
     const nEx = r.program.sessions.reduce((t, s) => t + s.exercises.length, 0);
-    replace(out, h('div', { class: 'card' }, h('h3', null, r.program.name), h('p', { class: 'muted', style: 'margin-top:4px' }, `${r.program.sessions.length} sedute · ${nEx} esercizi`),
-      h('p', { class: 'foot', style: 'margin-top:6px' }, 'Verrà aggiunta come nuova scheda, senza modificare quelle esistenti.')),
-      r.avvisi.length ? h('div', { class: 'notice warn', style: 'margin-top:10px' }, icon('attenzione'), h('div', null, h('b', null, 'Alcuni superset non sono stati applicati:'), h('ul', { style: 'margin:6px 0 0;padding-left:18px' }, r.avvisi.map((x) => h('li', null, x))))) : null,
-      h('button', { class: 'btn primary block', style: 'margin-top:12px', onClick: async () => {
+    replace(out, h('div', { class: 'card' }, h('h3', null, r.program.name), h('p', { class: 'muted mt-1' }, `${r.program.sessions.length} sedute · ${nEx} esercizi`),
+      h('p', { class: 'foot mt-2' }, 'Verrà aggiunta come nuova scheda, senza modificare quelle esistenti.')),
+      r.avvisi.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, h('b', null, 'Alcuni superset non sono stati applicati:'), h('ul', { class: 'pl-4', style: 'margin:var(--sp-2) 0 0' }, r.avvisi.map((x) => h('li', null, x))))) : null,
+      h('button', { class: 'btn primary block mt-3', onClick: async () => {
         const { program } = await repo.createProgram({ ...result, origin: 'importata' });
         toast('Scheda importata'); go(`#/schede/${program.id}`);
       } }, 'Importa come nuova scheda'));
   };
   return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Schede' } },
-    h('p', { class: 'muted', style: 'margin-bottom:12px' }, 'Incolla il testo di una scheda nel formato dell\'app. Viene controllato prima di essere importato e non sostituisce mai le schede esistenti.'),
+    h('p', { class: 'muted mb-3' }, 'Incolla il testo di una scheda nel formato dell\'app. Viene controllato prima di essere importato e non sostituisce mai le schede esistenti.'),
     ta,
-    h('div', { class: 'row', style: 'margin-top:10px' },
+    h('div', { class: 'row mt-3' },
       h('button', { class: 'btn primary grow', onClick: check }, 'Controlla'),
       h('button', { class: 'btn gray grow', onClick: () => { ta.value = JSON.stringify(ESEMPIO, null, 2); check(); } }, 'Mostra esempio')),
     out);

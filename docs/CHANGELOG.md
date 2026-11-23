@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.9.0
+
+Sistema grafico consolidato: le schermate usano tutte la stessa scala di testi, spaziature, angoli e colori. Nessun cambio ai dati né alle funzioni.
+
+- **Testi in una scala sola** (come gli stili di testo di iPhone): titolo grande, titolo, intestazione, testo, nota, didascalia. Prima c'erano 12 grandezze diverse, più altre scritte a mano nelle schermate. Le etichette più piccole (11 px, per esempio «KG» e «RPE» nel pannello della serie) passano a 12.
+- **Su iPhone i testi seguono la dimensione scelta nelle Impostazioni** (Schermo e luminosità → Dimensioni testo), entro limiti che non rompono l'impaginazione. I campi restano sempre almeno a 16 px, così iPhone non ingrandisce la pagina quando li tocchi. Da provare su un iPhone vero: il browser di prova non lo simula.
+- **Spaziature dalla scala 4 · 8 · 12 · 16 · 24 · 32**: circa 170 stili scritti a mano nelle schermate sono diventati classi della scala; quelli rimasti usano i token. Le distanze tra gli elementi sono uguali in tutta l'app.
+- **Angoli in quattro misure** (piccolo, medio, grande, pillola) invece di dieci.
+- **Colori fissi diventati token**: fondo dei pannelli nel tema scuro, spunte verdi, manopola degli interruttori, selettore attivo nel tema chiaro.
+- **Intestazione delle card in un solo componente** (`cardHead`): icona, titolo e dato a destra uguali in ogni schermata.
+- **Una prova impedisce di tornare indietro**: niente grandezze di testo, raggi o colori fuori scala nel CSS e niente pixel scritti a mano per spaziature e testi nelle schermate.
+- Calendario a 320 px: caselle dei giorni un po' più larghe da toccare.
+
 ## 0.8.0
 
 Revisione dell'interfaccia: più rapida da usare durante l'allenamento e più naturale su iPhone. Nessun dato cambia formato (archivio versione 4, backup formato 4) e nessuna libreria nuova: animazioni e gesti sono fatti con CSS e con le funzioni del browser.

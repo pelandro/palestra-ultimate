@@ -50,12 +50,12 @@ export function spiegaProposta(entry, { nome } = {}) {
     const corpo = [];
     if (c.decisione) {
       const titolo = { aumenta: 'Pronto per salire', riduci: 'Meglio scendere', mantieni: 'Resta a questo carico', varia: 'Valuta una variante', chiedi: 'Perché lo salti?' }[c.decisione.azione] || 'Decisione';
-      corpo.push(section('Dalle tue sedute', {}, h('div', { class: 'card' }, h('div', { style: 'font-weight:600' }, titolo), h('p', { style: 'line-height:1.45;margin-top:6px' }, c.decisione.motivo),
-        c.decisione.dettagli?.length ? h('ul', { class: 'foot', style: 'margin:8px 0 0;padding-left:18px' }, c.decisione.dettagli.map((d) => h('li', null, d))) : null)));
+      corpo.push(section('Dalle tue sedute', {}, h('div', { class: 'card' }, h('div', { class: 'fw-6' }, titolo), h('p', { class: 'mt-2', style: 'line-height:1.45' }, c.decisione.motivo),
+        c.decisione.dettagli?.length ? h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, c.decisione.dettagli.map((d) => h('li', null, d))) : null)));
     }
     if (c.formula) {
-      corpo.push(section('Dal massimale', {}, h('div', { class: 'card' }, h('div', { style: 'font-weight:600' }, kg(c.formula.kg)), h('p', { style: 'line-height:1.45;margin-top:6px' }, c.formula.motivo),
-        h('p', { class: 'foot', style: 'margin-top:6px' }, `Arrotondato al salto di ${kgFmt(c.passo)} kg.`))));
+      corpo.push(section('Dal massimale', {}, h('div', { class: 'card' }, h('div', { class: 'fw-6' }, kg(c.formula.kg)), h('p', { class: 'mt-2', style: 'line-height:1.45' }, c.formula.motivo),
+        h('p', { class: 'foot mt-2' }, `Arrotondato al salto di ${kgFmt(c.passo)} kg.`))));
     } else if (c.formulaNota) {
       corpo.push(section('Dal massimale', {}, h('p', { class: 'muted' }, c.formulaNota)));
     }
@@ -100,7 +100,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     const extra = [];
     if (vol.contattiPlio) extra.push(cell({ title: 'Contatti pliometrici', value: String(vol.contattiPlio), sub: 'ripetizioni di salto in una settimana, tutti i lati', chevron: false }));
     const scorsaBlocco = prog.isCurrent ? await settimanaScorsa(repo, exMap, fmt) : null;
-    out.push(section('Volume della settimana tipo', {}, list(...righe, ...extra), h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `Per capacità: ${cap}.`),
+    out.push(section('Volume della settimana tipo', {}, list(...righe, ...extra), h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`),
       groupF('Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.')));
     if (scorsaBlocco) out.push(scorsaBlocco);
   }
