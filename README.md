@@ -13,7 +13,7 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 - **Schede**: creazione, modifica con versioni, giorni della settimana per ogni seduta, importazione da testo JSON.
 - **Progressi**: periodi Settimana/Mese/6 mesi/Anno; costanza (previste contro svolte), volume, carico registrato, tendenze per esercizio, record misurati, massimale stimato sempre etichettato.
 - **Test atletici**: CMJ, squat jump, salto in lungo (anche su una gamba), sprint 10/20 m, 505, pro-agility, prove di forza e test personalizzati, con storico e confronto solo tra risultati omogenei.
-- **Chiedi una scheda a Claude**: l'app prepara un riepilogo dei tuoi dati (mai il nome; scegli tu cosa includere) da incollare in Claude; incolli la risposta, l'app la controlla, la confronta con la scheda attuale e la approvi o la rifiuti. Nulla viene inviato dall'app e le schede cambiano solo se approvi.
+- **Chiedi una scheda a Claude**: l'app prepara un riepilogo dei tuoi dati (mai il nome; scegli tu cosa includere) da incollare in Claude; incolli la risposta, l'app la controlla, la confronta con la scheda attuale e la approvi o la rifiuti. La richiesta include la base metodologica delle tue ricerche (con il livello di evidenza di ogni punto). Nulla viene inviato dall'app e le schede cambiano solo se approvi.
 - **Profilo**: dati atleta (vuoti finché non li compili), impostazioni (tema, RPE/RIR, timer), **backup e ripristino** in JSON, esportazione CSV.
 
 ## Avvio, test, pubblicazione

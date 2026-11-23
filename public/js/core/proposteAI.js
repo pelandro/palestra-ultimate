@@ -11,6 +11,7 @@ import { describePlan } from './programs.js';
 import { eventDays, isActive } from './eventi.js';
 import { addDays } from './dates.js';
 import { uid } from './ids.js';
+import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
 
 export const SCHEMA_RICHIESTA = 1;
 export const SCHEMA_RISPOSTA = 1;
@@ -40,6 +41,7 @@ export const OPZIONI_PREDEFINITE = {
   storico: true, // sedute recenti
   eventi: true, // tornei e attività
   test: true, // test atletici
+  base: true, // base metodologica dalle ricerche dell'utente (testo fisso, nessun dato personale)
   periodoGiorni: 84,
   richiestaUtente: '',
 };
@@ -168,7 +170,7 @@ export function buildSummary(input, optIn = {}) {
 }
 
 // Che cosa contiene la richiesta, in parole semplici (mostrato prima della copia).
-export function riassuntoContenuto(summary, testo) {
+export function riassuntoContenuto(summary, testo, { base = false } = {}) {
   const righe = [];
   const n = (x) => (Array.isArray(x) ? x.length : 0);
   if (summary.athlete) righe.push(`Dati atleta: ${Object.keys(summary.athlete).length} campi (mai il nome)`);
@@ -178,6 +180,7 @@ export function riassuntoContenuto(summary, testo) {
   righe.push(`Tornei e attività: ${n(summary.events)}`);
   righe.push(`Risultati dei test: ${n(summary.tests)}`);
   righe.push(`Esercizi consentiti: ${n(summary.allowedExercises)} (solo nome e caratteristiche)`);
+  righe.push(base ? `Base metodologica: ${BASE.length} punti dalle tue ricerche (testo fisso, nessun dato personale)` : 'Base metodologica: non inclusa');
   return { righe, caratteri: testo.length, tokenApprossimati: Math.ceil(testo.length / 3.5) };
 }
 
@@ -199,6 +202,7 @@ const ESEMPIO_RISPOSTA = {
       progression: 'quando tutte le serie arrivano a 6 ripetizioni con RPE 7, aumenta il carico di poco',
       rationale: 'Perché questo esercizio, con quale funzione.',
       alternatives: ['ALTRO_ID_DALLA_LISTA'],
+      basis: ['MB6'],
     }],
   }],
   assumptions: ['Ipotesi fatte, per esempio sulla disponibilità o sull\'attrezzatura'],
@@ -208,9 +212,11 @@ const ESEMPIO_RISPOSTA = {
   changes: [{ what: 'Cosa cambia rispetto alla scheda attuale', why: 'Perché' }],
 };
 
-export function buildRequestText(summary) {
+export function buildRequestText(summary, { base = true } = {}) {
   const ci = summary.criticalMissing || [];
   const json = JSON.stringify(summary, null, 2);
+  // l'esempio cita la base metodologica solo se è inclusa nella richiesta
+  const esempio = base ? ESEMPIO_RISPOSTA : { ...ESEMPIO_RISPOSTA, sessions: ESEMPIO_RISPOSTA.sessions.map((x) => ({ ...x, exercises: x.exercises.map(({ basis, ...resto }) => resto) })) };
   return `Sei un preparatore atletico esperto di Ultimate Frisbee e di preparazione fisica per sport di squadra. Devi proporre una SCHEDA DI PALESTRA per un giocatore, usando solo i dati che trovi in fondo a questo messaggio (formato JSON, schemaVersion ${SCHEMA_RICHIESTA}). Non sei un medico né un fisioterapista.
 
 REGOLE DI METODO
@@ -223,7 +229,8 @@ REGOLE DI METODO
 7. Se l'utente segnala dolore, infortuni o limitazioni, NON fare diagnosi e NON proporre riabilitazione: scegli alternative prudenti, avvisa e suggerisci di rivolgersi a un professionista sanitario.
 8. Ogni scelta importante deve avere un razionale breve e un livello di incertezza onesto (bassa, media o alta).
 9. Usa SOLO esercizi presenti in "allowedExercises", citandoli con il loro "id" esatto. Non inventare esercizi, ID o dati.
-10. NON inventare i dati mancanti.${ci.length ? `
+10. NON inventare i dati mancanti.${base ? `
+11. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}${ci.length ? `
 
 DATI NECESSARI CHE MANCANO (campo "criticalMissing"): ${ci.join('; ')}.
 Poiché mancano, NON proporre ancora la scheda: rispondi SOLO con il JSON di tipo "questions" qui sotto, con al massimo ${LIMITI.domande} domande brevi e mirate. L'utente risponderà nella stessa conversazione e poi potrai proporre la scheda.` : `
@@ -233,15 +240,15 @@ Se, leggendo i dati, ti manca un'informazione indispensabile (per esempio le set
 COME RISPONDERE
 Rispondi con UN SOLO oggetto JSON valido, senza testo prima o dopo (un blocco di codice è tollerato). Hai due possibilità.
 
-A) Proposta di scheda ("type": "plan"). Limiti: da 1 a ${LIMITI.sedute} sedute; da 1 a ${LIMITI.eserciziPerSeduta} esercizi per seduta; "sets" da ${LIMITI.serie[0]} a ${LIMITI.serie[1]}; "repsMin"/"repsMax" da ${LIMITI.ripetizioni[0]} a ${LIMITI.ripetizioni[1]} (per esercizi a ripetizioni) oppure "durationMin"/"durationMax" da ${LIMITI.durataSec[0]} a ${LIMITI.durataSec[1]} secondi (per esercizi a tempo); "rpe" da ${LIMITI.rpe[0]} a ${LIMITI.rpe[1]}; "restSec" da ${LIMITI.recuperoSec[0]} a ${LIMITI.recuperoSec[1]}; "weekdays" 1=lunedì … 7=domenica (facoltativo; rispetta i giorni disponibili). Campi obbligatori: name, rationale, sessions (con name e exercises), per ogni esercizio exerciseId, sets, ripetizioni o durata e "rationale"; inoltre assumptions, uncertainties (almeno una, con topic e level), missingData e warnings (anche vuoti: []). Facoltativi: goal, intent, loadCriterion, progression, note, alternatives, changes.
+A) Proposta di scheda ("type": "plan"). Limiti: da 1 a ${LIMITI.sedute} sedute; da 1 a ${LIMITI.eserciziPerSeduta} esercizi per seduta; "sets" da ${LIMITI.serie[0]} a ${LIMITI.serie[1]}; "repsMin"/"repsMax" da ${LIMITI.ripetizioni[0]} a ${LIMITI.ripetizioni[1]} (per esercizi a ripetizioni) oppure "durationMin"/"durationMax" da ${LIMITI.durataSec[0]} a ${LIMITI.durataSec[1]} secondi (per esercizi a tempo); "rpe" da ${LIMITI.rpe[0]} a ${LIMITI.rpe[1]}; "restSec" da ${LIMITI.recuperoSec[0]} a ${LIMITI.recuperoSec[1]}; "weekdays" 1=lunedì … 7=domenica (facoltativo; rispetta i giorni disponibili). Campi obbligatori: name, rationale, sessions (con name e exercises), per ogni esercizio exerciseId, sets, ripetizioni o durata e "rationale"; inoltre assumptions, uncertainties (almeno una, con topic e level), missingData e warnings (anche vuoti: []). Facoltativi: goal, intent, loadCriterion, progression, note, alternatives, changes${base ? ', basis (elenco di ID della base metodologica, per esempio ["MB6"])' : ''}.
 
 Esempio SOLO del formato (non è una raccomandazione e i valori vanno sostituiti):
-${JSON.stringify(ESEMPIO_RISPOSTA, null, 2)}
+${JSON.stringify(esempio, null, 2)}
 
 B) Domande di chiarimento ("type": "questions"):
 { "type": "questions", "schemaVersion": ${SCHEMA_RISPOSTA}, "questions": ["Domanda 1", "Domanda 2"] }
 
-DATI (JSON)
+${base ? `${testoBase()}\n` : ''}DATI (JSON)
 ${json}
 `;
 }
@@ -372,8 +379,13 @@ export function validaRisposta(testoIncollato, ctx = {}) {
             if (!Array.isArray(e.alternatives)) errors.push(`${w}: «alternatives» deve essere un elenco di ID.`);
             else for (const a of e.alternatives.slice(0, 6)) { if (!known.has(a)) errors.push(`${w}: alternativa sconosciuta «${a}».`); else alternatives.push(a); }
           }
+          const basis = [];
+          if (e.basis != null) {
+            if (!Array.isArray(e.basis) || e.basis.length > 4) errors.push(`${w}: «basis» deve essere un elenco di al massimo 4 ID della base metodologica.`);
+            else for (const b of e.basis) { if (!BASE_IDS.has(b)) errors.push(`${w}: punto della base sconosciuto «${b}» (ID validi: MB1…MB${BASE.length}).`); else if (!basis.includes(b)) basis.push(b); }
+          }
           esercizi.push({
-            id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets,
+            id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets, basis,
             repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
             rpe: e.rpe ?? null, restSec: e.restSec ?? null,
             intent: testo(e.intent, LIMITI.testoBreve, `${w}: intent`, errors), loadCriterion: testo(e.loadCriterion, LIMITI.testoBreve, `${w}: loadCriterion`, errors),

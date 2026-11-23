@@ -4,7 +4,8 @@
 import { h, icon, page, section, list, cell, notice, groupH, groupF, switchEl, segmented, badge, openSheet, sheetBar, askConfirm, toast, empty, tile } from './kit.js';
 import { replace } from './dom.js';
 import { fornitore } from '../core/assistente.js';
-import { buildSummary, riassuntoContenuto, confrontaConAttuale, OPZIONI_PREDEFINITE, LIMITI } from '../core/proposteAI.js';
+import { buildSummary, riassuntoContenuto, confrontaConAttuale, OPZIONI_PREDEFINITE } from '../core/proposteAI.js';
+import { BASE, baseById, EVIDENZE } from '../core/baseMetodologica.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr, GIORNI_NOMI } from '../core/dates.js';
 import { VERSIONE_APP } from '../core/versione.js';
@@ -60,9 +61,9 @@ export async function hub(ctx) {
 
   function aggiorna() {
     const summary = buildSummary(input, { ...opz, richiestaUtente: noteRichiesta.v });
-    const { testo } = prov.preparaRichiesta(summary);
+    const { testo } = prov.preparaRichiesta(summary, { base: opz.base });
     stato.testo = testo; stato.summary = summary;
-    const ri = riassuntoContenuto(summary, testo);
+    const ri = riassuntoContenuto(summary, testo, { base: opz.base });
     const completo = h('textarea', { readonly: true, 'aria-label': 'Testo completo della richiesta', style: 'min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.4', spellcheck: 'false' }, testo);
     completo.hidden = !stato.mostra;
     replace(anteprima,
@@ -97,7 +98,9 @@ export async function hub(ctx) {
       sw('storico', 'Sedute recenti', 'Ultime 12 settimane: carichi, serie, sforzo, sedute saltate'),
       sw('eventi', 'Tornei e attività', 'Calendario di gare e allenamenti di Ultimate'),
       sw('test', 'Test atletici', 'Risultati con protocollo e lato')),
-    groupF('Meno dati invii, meno precisa sarà la proposta. Le informazioni di salute non vengono mai interpretate dall\'app.'),
+    groupH('Metodo'),
+    list(sw('base', 'Base metodologica', `${BASE.length} punti dalle tue ricerche (Consensus e Perplexity), con il livello di evidenza di ciascuno`)),
+    groupF('Meno dati invii, meno precisa sarà la proposta. La base metodologica non contiene dati personali: senza, Claude si affida solo alle sue conoscenze generali. Le informazioni di salute non vengono mai interpretate dall\'app.'),
     anteprima, bottoni));
   aggiorna();
 
@@ -108,7 +111,7 @@ export async function hub(ctx) {
     const known = new Set(input.exercises.map((e) => e.id));
     const r = prov.leggiRisposta(ta.value, { knownIds: known, profile: input.profile, esercizi: new Map(input.exercises.map((e) => [e.id, e])) });
     if (r.ok && r.tipo === 'plan') {
-      const rec = await repo.createProposal({ proposal: r.proposta, controlli: r.controlli, meta: { richiesta: { caratteri: stato.testo.length, schemaVersion: stato.summary.schemaVersion, generatedOn: stato.summary.generatedOn }, fornitore: prov.id } });
+      const rec = await repo.createProposal({ proposal: r.proposta, controlli: r.controlli, meta: { base: !!opz.base, richiesta: { caratteri: stato.testo.length, schemaVersion: stato.summary.schemaVersion, generatedOn: stato.summary.generatedOn }, fornitore: prov.id } });
       toast('Proposta letta: controllala prima di decidere');
       go(`#/schede/claude/proposta/${rec.id}`);
       return;
@@ -145,6 +148,8 @@ function dettaglioEsercizio(pe, ex, exMap) {
     pe.loadCriterion ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Come scegliere il carico'), h('p', null, pe.loadCriterion)) : null,
     pe.progression ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Progressione'), h('p', null, pe.progression)) : null,
     pe.note ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Note'), h('p', null, pe.note)) : null,
+    pe.basis?.length ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Base metodologica'),
+      list(...pe.basis.map((b) => { const x = baseById(b); return x ? cell({ title: `${x.id} · ${x.tema}`, sub: `${x.fonte} · ${EVIDENZE[x.ev]}`, chevron: false }) : null; }).filter(Boolean))) : null,
     pe.alternatives?.length ? h('div', null, h('div', { class: 'group-h', style: 'margin-left:0' }, 'Alternative'), h('p', null, pe.alternatives.map((a) => exMap.get(a)?.name || a).join(', '))) : null), { label: ex?.name });
 }
 
@@ -165,6 +170,16 @@ export async function proposta(ctx, { id }) {
   if (rec.status === 'rifiutata') root.append(notice('info', 'Rifiutata: non ha cambiato nulla nelle tue schede.'));
 
   root.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'Perché questa scheda')), h('p', { style: 'line-height:1.45' }, p.rationale)));
+
+  // su quali punti della base si appoggia la proposta (o la dichiarazione che non cita la base)
+  const citati = new Map();
+  for (const sed of p.sessions) for (const pe of sed.exercises) for (const b of pe.basis || []) citati.set(b, (citati.get(b) || 0) + 1);
+  if (citati.size) {
+    root.append(section('Su cosa si appoggia', {}, list(...[...citati].sort().map(([b, n]) => { const x = baseById(b); return x ? cell({ icon: 'lista', tint: 't-gray', title: `${x.id} · ${x.tema}`, sub: `${x.fonte} · ${EVIDENZE[x.ev]}`, value: `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`, chevron: false }) : null; }).filter(Boolean)),
+      groupF('Punti della base metodologica (dalle tue ricerche) citati da Claude. Il livello di evidenza dice quanto è solido ciascun punto.')));
+  } else if (rec.meta?.base) {
+    root.append(notice('info', 'Questa proposta non cita punti della base metodologica, anche se è stata inclusa nella richiesta: chiedi a Claude da quali punti si appoggia.'));
+  }
 
   // controlli dell'app (indipendenti da ciò che dice la proposta)
   const ico = { ok: ['spunta', 't-gym'], info: ['info', 't-info'], attenzione: ['attenzione', 't-danger'] };
