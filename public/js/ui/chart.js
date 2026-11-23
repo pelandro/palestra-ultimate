@@ -61,7 +61,10 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
   const bw = Math.max(4, Math.min(26, step * 0.62));
   const y = (v) => T + (1 - v / max) * (H - T - B);
   const svg = el('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': describe || `${summary?.k || ''} ${summary?.v ?? ''} ${unit}` });
-  for (const v of [0, max / 2, max]) svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }), txt(W - R + 4, y(v) + 4, fmt(v)));
+  // con valori interi (sedute, serie) la riga di mezzo è un intero: «2,5 sedute» non ha senso
+  const interi = points.every((p) => p.segments.every((s) => Number.isInteger(s.v || 0)));
+  const mezzo = interi ? Math.round(max / 2) : max / 2;
+  for (const v of [...new Set([0, mezzo, max])]) svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }), txt(W - R + 4, y(v) + 4, fmt(v)));
   const values = points.map(tot).filter((v) => v > 0);
   if (avg && values.length) {
     const m = values.reduce((a, b) => a + b, 0) / points.length;

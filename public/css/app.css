@@ -435,7 +435,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .setrow.warm.done .n { border-style: solid; background: var(--ok); border-color: var(--ok); color: #04170b; }
 .setrow:active { transform: scale(0.985); }
 .setrow { transition: transform var(--dur-s); }
-.panel .altro { padding-left: 0; margin: -2px 0 8px; min-height: 40px; font-size: 15px; color: var(--label-2); }
+.panel .altro { padding-left: 0; margin: -2px 0 8px; min-height: 40px; font-size: 15px; color: var(--label-2); max-width: 100%; justify-content: flex-start; }
+.panel .altro > :not(svg) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .panel .altro svg { width: 18px; height: 18px; }
 .panel .altro[aria-expanded='true'] { color: var(--accent-text); }
 .panel { border-radius: var(--r); padding: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -487,6 +488,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .restmini .time { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .restmini.done .time { color: var(--ok); }
 .has-restmini .toast { bottom: calc(var(--tab-h) + var(--sab) + 70px); }
+.has-restmini #view { padding-bottom: 84px; } /* la pillola non copre il fondo delle liste */
 .tocco { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .restpill .lab { font-size: 12px; color: var(--label-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .restpill.done .time { color: var(--ok); }

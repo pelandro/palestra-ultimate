@@ -78,7 +78,11 @@ export async function view(ctx, { id }) {
   const pill = h('div');
   const faseBox = h('div');
   if (live() && ['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(w.fase)) faseBox.append(notice('info', h('span', null, h('b', null, FASI[w.fase]), ': ', indicazioneFase(w.fase))));
-  root.append(bar, faseBox, summaryBox, listBox, foot, pill);
+  root.append(bar, faseBox, summaryBox, listBox, foot);
+  // il timer sta fuori dalla pagina: durante l'entrata animata la pagina si sposta, e un elemento fisso al suo interno si sposterebbe con lei
+  document.querySelectorAll('body > .restwrap').forEach((n) => n.remove());
+  pill.className = 'restwrap';
+  document.body.append(pill);
 
   // ---- salvataggio automatico (in coda: l'ordine delle scritture è quello dei tocchi)
   let chain = Promise.resolve();
@@ -378,7 +382,7 @@ export async function view(ctx, { id }) {
       extra.hidden = !extra.hidden;
       if (extra.hidden) extraAperti.delete(s.id); else { extraAperti.add(s.id); compare(extra); }
       ev.currentTarget.setAttribute('aria-expanded', String(!extra.hidden));
-    } }, icon('regola'), 'Nota, disagio, riscaldamento');
+    } }, icon('regola'), h('span', null, 'Nota, disagio, riscaldamento'));
     el.append(altro, extra);
     // superset: dopo questa serie si passa subito all'altro esercizio, senza recupero
     if (!s.done && !s.warmup && compagno(w.entries, e.id)) {
@@ -646,5 +650,5 @@ export async function view(ctx, { id }) {
   drawSummary();
   drawFoot();
   drawRest();
-  return { node: root, destroy: () => { clearInterval(tick); clearInterval(restTick); document.body.classList.remove('has-rest'); } };
+  return { node: root, destroy: () => { clearInterval(tick); clearInterval(restTick); pill.remove(); document.body.classList.remove('has-rest'); } };
 }

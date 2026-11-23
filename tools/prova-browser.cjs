@@ -956,6 +956,10 @@ async function controlloModuli(page, nome) {
   await shot('65-recupero-fuori-dalla-seduta');
   await page.locator('#restmini').click();
   await page.waitForSelector('.sessionbar');
+  // anche mentre la seduta entra animata il timer resta in basso, dentro lo schermo
+  await page.waitForTimeout(80);
+  const rp = await page.locator('.restpill').boundingBox();
+  assert.ok(rp && rp.y > 500 && rp.y + rp.height <= 844, `timer al suo posto durante l'entrata (${rp && Math.round(rp.y)})`);
   assert.equal(await page.locator('#restmini').count(), 0, 'sulla seduta c\'è il timer grande, non la pillola');
   console.log('   ok: recupero fuori dalla seduta');
   // un pannello si chiude trascinandolo verso il basso dalla maniglia
@@ -1024,7 +1028,7 @@ async function controlloModuli(page, nome) {
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/esercizio/back_squat']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)
