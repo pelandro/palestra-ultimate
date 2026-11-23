@@ -6,6 +6,7 @@ import { dateStr } from '../core/dates.js';
 import { riferimentoCarico, caricoSuggerito, passoPer, istantanea } from '../core/carichi.js';
 import { valutaEsercizio } from '../core/progressione.js';
 import { faseDelGiorno } from '../core/fase.js';
+import { normalizzaRighe } from '../core/superset.js';
 
 const SERIE_LIBERE = 3;
 
@@ -68,6 +69,8 @@ export async function startFromProgram(repo, programId, versionId, sessionId, { 
     if (!ex) continue;
     w.entries.push(await buildEntry(repo, ex, pe, workouts, now, null, ctx));
   }
+  // un superset che non regge (scheda scritta a mano, esercizio non più in catalogo) si fa un esercizio alla volta
+  w.entries = normalizzaRighe(w.entries, exercises).entries;
   w.fase = ctx.fase.fase; // la fase del calendario al momento della seduta, per ricordare in che contesto è stata fatta
   return repo.saveWorkout(w);
 }

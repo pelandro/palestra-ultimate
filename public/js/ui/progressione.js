@@ -82,7 +82,7 @@ export async function view(ctx, { id }) {
     const res = applicaVariazioni(v, [{ ...variazione, ...m }], exMap, new Date().toISOString());
     if (!res.ok) { toast(res.errors[0]); return; }
     const nuova = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Variazione motivata dalla revisione della progressione', origin: 'progressione', changeLog: res.changeLog });
-    toast(`Versione ${nuova.number} creata: la precedente resta`);
+    toast(`Versione ${nuova.number} creata: la precedente resta.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`, { duration: res.supersetSciolti?.length ? 5200 : undefined });
     ctx.render();
   }
 

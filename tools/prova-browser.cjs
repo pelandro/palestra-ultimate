@@ -873,6 +873,68 @@ async function controlloModuli(page, nome) {
   assert.ok(await page.locator('.cell:has-text("Massimale testato")').count() && await page.locator('.cell:has-text("Massimale stimato")').count() && await page.locator('.cell:has-text("Ultimo carico usato")').count());
   await shot('59-esercizio-massimali');
 
+  console.log('10e. Superset: solo coppie compatibili, editor, seduta a giri, recupero a fine giro');
+  await vai('schede/nuova');
+  await page.getByLabel('Nome della scheda').fill('Prova superset');
+  const aggiungi = async (cerca, nome) => {
+    await btn('Aggiungi esercizio').click();
+    await page.getByLabel('Cerca esercizio').fill(cerca);
+    await sheet().locator('button.cell', { hasText: nome }).first().click();
+    await page.waitForSelector(`.sheet .sheet-bar .ttl:text("${nome}")`);
+  };
+  await aggiungi('panca con manubri', 'Panca con manubri');
+  assert.equal(await sheet().getByRole('switch', { name: /Superset/ }).count(), 0, 'il primo esercizio non ha un esercizio prima');
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  await aggiungi('rematore con appoggio', 'Rematore con appoggio al petto');
+  assert.ok(await sheet().getByRole('switch', { name: /Superset/ }).count(), 'spinta e tirata complementari: l\'interruttore c\'è');
+  await shot('60-superset-interruttore');
+  await sheet().getByRole('switch', { name: /Superset/ }).click();
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  assert.ok(await page.locator('.cell:has-text("Rematore con appoggio") :text("superset")').count(), 'la coppia si vede nell\'elenco');
+  await aggiungi('back squat', 'Back squat');
+  assert.equal(await sheet().getByRole('switch', { name: /Superset/ }).count(), 0, 'due lavori impegnativi non si abbinano: niente interruttore');
+  assert.ok(await sheet().locator('text=non consigliato').count(), 'si legge perché no');
+  await shot('61-superset-non-consigliato');
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  // riordinare sposta la coppia: il superset si scioglie se non regge più
+  await page.locator('.cell:has-text("Back squat") button[aria-label="Sposta su"]').click();
+  await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label="Sposta su"]').click();
+  await page.waitForSelector('text=Superset sciolto');
+  await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label="Sposta giù"]').click();
+  await page.locator('.cell:has-text("Back squat") button[aria-label="Sposta giù"]').click();
+  assert.equal(await page.locator('.cell:has-text("Rematore con appoggio") :text("superset")').count(), 0, 'dopo lo scioglimento non resta nessun legame');
+  // si rimette (ora i due sono di nuovo vicini) e si salva
+  await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label^="Modifica"]').click();
+  await sheet().getByRole('switch', { name: /Superset/ }).click();
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  await page.getByRole('button', { name: 'lunedì', exact: true }).click();
+  await btn('Salva scheda').click();
+  await page.waitForSelector('.cell:has-text("Rematore con appoggio") :text("superset")');
+  await shot('62-superset-scheda');
+  const idSs = await page.evaluate(() => location.hash.split('/')[2]);
+  const wss = await page.evaluate(async (id) => {
+    const { openBackend } = await import('/js/data/backends.js');
+    const { createRepo } = await import('/js/data/repo.js');
+    const { startFromProgram } = await import('/js/data/sessione.js');
+    const repo = createRepo(await openBackend());
+    const prog = await repo.getProgram(id);
+    const w = await startFromProgram(repo, id, prog.active.id, prog.active.sessions[0].id);
+    return { id: w.id, righe: w.entries.map((e) => e.exerciseName), abbinati: w.entries.map((e) => !!e.plan?.abbinato) };
+  }, idSs);
+  assert.deepEqual(wss.abbinati.slice(0, 2), [false, true], 'il secondo esercizio è in superset con il primo');
+  await vai(`seduta/${wss.id}`);
+  await page.waitForSelector('.entry:has(.namebtn:text-is("Panca con manubri")) .tag:text("Superset")');
+  assert.ok(await page.locator('.panel:has-text("Poi: Rematore con appoggio al petto, senza recupero")').count(), 'dopo la prima serie si passa all\'altro esercizio');
+  await shot('63-superset-seduta');
+  await page.locator('.entry:has(.namebtn:text-is("Panca con manubri")) .panel button:has-text("Fatta")').click();
+  await page.waitForSelector('.entry:has(.namebtn:text-is("Rematore con appoggio al petto")) .panel');
+  assert.equal(await page.locator('.restpill').count(), 0, 'nessun recupero a metà giro');
+  assert.equal(await page.locator('.entry:has(.namebtn:text-is("Panca con manubri")) .panel').count(), 0, 'il pannello è passato al secondo esercizio');
+  await page.locator('.entry:has(.namebtn:text-is("Rematore con appoggio al petto")) .panel button:has-text("Fatta")').click();
+  await page.waitForSelector('.restpill');
+  await page.waitForSelector('.entry:has(.namebtn:text-is("Panca con manubri")) .panel', { timeout: 3000 });
+  await shot('64-superset-recupero-fine-giro');
+
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
   for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }

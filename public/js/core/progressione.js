@@ -17,6 +17,7 @@ import { ruoloDi } from './catalog.js';
 import { arrotonda } from './carichi.js';
 import { uid } from './ids.js';
 import { p } from './parametri.js';
+import { normalizza } from './superset.js';
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const fmt = (n) => String(round1(n)).replace('.', ',');
@@ -222,5 +223,11 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
       pe.sets = a;
     } else errors.push('Tipo di variazione sconosciuto.');
   }
-  return { ok: errors.length === 0, errors: [...new Set(errors)], sessions, changeLog: registro };
+  // un esercizio sostituito (o il suo vicino) può non essere più abbinabile: il superset si scioglie, ma lo si dice
+  const supersetSciolti = [];
+  for (const s of sessions) {
+    const n = normalizza(s.exercises, exMap);
+    if (n.rimossi.length) { s.exercises = n.exercises; for (const r of n.rimossi) supersetSciolti.push({ sessionId: s.id, exerciseId: r.exerciseId, motivo: r.motivo }); }
+  }
+  return { ok: errors.length === 0, errors: [...new Set(errors)], sessions, changeLog: registro, supersetSciolti };
 }
