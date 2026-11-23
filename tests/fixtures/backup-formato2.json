@@ -1,0 +1,594 @@
+{
+  "app": "palestra-ultimate",
+  "formato": 2,
+  "exportedAt": "2026-11-01T08:07:00.000Z",
+  "appVersion": "0.2.4",
+  "data": {
+    "exercises": [
+      {
+        "name": "Esercizio personale",
+        "categoria": "core",
+        "pattern": "anti-rotation",
+        "measure": "reps",
+        "laterality": "bilaterale",
+        "equipment": [
+          "banda"
+        ],
+        "custom": true,
+        "id": "cx_fx6",
+        "createdAt": "2026-10-01T08:39:00.000Z",
+        "updatedAt": "2026-10-01T08:39:00.000Z"
+      },
+      {
+        "id": "rdl",
+        "override": true,
+        "createdAt": "2026-10-01T08:40:00.000Z",
+        "videos": [
+          {
+            "url": "https://example.com/video",
+            "label": "Prova",
+            "source": "example.com",
+            "own": true
+          }
+        ],
+        "userNote": "nota",
+        "updatedAt": "2026-10-01T08:41:00.000Z"
+      }
+    ],
+    "programs": [
+      {
+        "id": "prg_fx1",
+        "name": "Blocco prova",
+        "goal": "Prova",
+        "createdAt": "2026-10-01T08:01:00.000Z",
+        "updatedAt": "2026-10-01T08:36:00.000Z",
+        "archived": false,
+        "isCurrent": true,
+        "activeVersionId": "ver_fx3"
+      }
+    ],
+    "programVersions": [
+      {
+        "id": "ver_fx2",
+        "programId": "prg_fx1",
+        "number": 1,
+        "createdAt": "2026-10-01T08:01:00.000Z",
+        "note": "",
+        "origin": "manuale",
+        "sessions": [
+          {
+            "id": "ses_a",
+            "name": "Seduta A",
+            "order": 0,
+            "exercises": [
+              {
+                "id": "pe_1",
+                "exerciseId": "back_squat",
+                "sets": 3,
+                "repsMin": 3,
+                "repsMax": 5,
+                "rpe": 8,
+                "restSec": 150
+              },
+              {
+                "id": "pe_2",
+                "exerciseId": "side_plank",
+                "sets": 2,
+                "durationMin": 20,
+                "durationMax": 30
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ver_fx3",
+        "programId": "prg_fx1",
+        "number": 2,
+        "createdAt": "2026-10-01T08:36:00.000Z",
+        "note": "",
+        "origin": "manuale",
+        "sessions": [
+          {
+            "id": "ses_a",
+            "name": "Seduta A",
+            "order": 0,
+            "exercises": [
+              {
+                "id": "pe_1",
+                "exerciseId": "back_squat",
+                "sets": 4,
+                "repsMin": 3,
+                "repsMax": 5
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "workouts": [
+      {
+        "id": "wk_mwsdv2c2a24916d895c4",
+        "createdAt": "2026-10-01T08:03:00.000Z",
+        "updatedAt": "2026-10-01T08:16:00.000Z",
+        "date": "2026-10-05",
+        "startedAt": "2026-10-01T08:03:00.000Z",
+        "endedAt": "2026-10-01T08:13:00.000Z",
+        "status": "completata",
+        "name": "Seduta A",
+        "source": {
+          "programId": "prg_fx1",
+          "versionId": "ver_fx2",
+          "sessionId": "ses_a",
+          "programName": "Blocco prova"
+        },
+        "entries": [
+          {
+            "id": "ent_mwsdv2c2d549e32d36bd",
+            "exerciseId": "back_squat",
+            "exerciseName": "Back squat",
+            "measure": "kg_reps",
+            "laterality": "bilaterale",
+            "plan": {
+              "sets": 3,
+              "repsMin": 3,
+              "repsMax": 5
+            },
+            "skipped": false,
+            "skipReason": "",
+            "replacedFrom": null,
+            "sets": [
+              {
+                "id": "set_mwsdv2c2266cafa19037",
+                "load": 82.5,
+                "reps": 5,
+                "durationSec": null,
+                "rpe": 8,
+                "rir": null,
+                "side": null,
+                "done": true,
+                "doneAt": "2026-10-01T08:05:00.000Z",
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:06:00.000Z",
+                "updatedAt": "2026-10-01T08:14:00.000Z",
+                "deletedAt": null,
+                "revisions": [
+                  {
+                    "at": "2026-10-01T08:14:00.000Z",
+                    "load": 80,
+                    "reps": 5,
+                    "durationSec": null,
+                    "rpe": 8,
+                    "rir": null,
+                    "side": null
+                  }
+                ]
+              },
+              {
+                "id": "set_mwsdv2c258ac679ef446",
+                "load": 85,
+                "reps": 5,
+                "durationSec": null,
+                "rpe": 8,
+                "rir": null,
+                "side": null,
+                "done": true,
+                "doneAt": "2026-10-01T08:07:00.000Z",
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:08:00.000Z",
+                "updatedAt": "2026-10-01T08:08:00.000Z",
+                "deletedAt": null,
+                "revisions": []
+              },
+              {
+                "id": "set_mwsdv2c2cb9dd8701935",
+                "load": 85,
+                "reps": 5,
+                "durationSec": null,
+                "rpe": 8,
+                "rir": null,
+                "side": null,
+                "done": true,
+                "doneAt": "2026-10-01T08:09:00.000Z",
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:10:00.000Z",
+                "updatedAt": "2026-10-01T08:15:00.000Z",
+                "deletedAt": "2026-10-01T08:15:00.000Z",
+                "revisions": []
+              }
+            ],
+            "createdAt": "2026-10-01T08:04:00.000Z"
+          },
+          {
+            "id": "ent_mwsdv2c2f675f6de71c3",
+            "exerciseId": "side_plank",
+            "exerciseName": "Plank laterale",
+            "measure": "time",
+            "laterality": "unilaterale",
+            "plan": {
+              "sets": 2,
+              "durationMin": 20
+            },
+            "skipped": false,
+            "skipReason": "",
+            "replacedFrom": null,
+            "sets": [
+              {
+                "id": "set_mwsdv2c2de58049f8ecb",
+                "load": null,
+                "reps": null,
+                "durationSec": 30,
+                "rpe": null,
+                "rir": null,
+                "side": "dx",
+                "done": true,
+                "doneAt": null,
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:12:00.000Z",
+                "updatedAt": "2026-10-01T08:12:00.000Z",
+                "deletedAt": null,
+                "revisions": []
+              }
+            ],
+            "createdAt": "2026-10-01T08:11:00.000Z"
+          }
+        ],
+        "note": "",
+        "sessionRpe": null,
+        "durationMin": 10
+      },
+      {
+        "id": "wk_mwsdv2c3d212d66906c9",
+        "createdAt": "2026-10-01T08:17:00.000Z",
+        "updatedAt": "2026-10-01T08:24:00.000Z",
+        "date": "2026-10-08",
+        "startedAt": "2026-10-01T08:17:00.000Z",
+        "endedAt": "2026-10-01T08:23:00.000Z",
+        "status": "parziale",
+        "name": "Seduta A",
+        "source": {
+          "programId": "prg_fx1",
+          "versionId": "ver_fx2",
+          "sessionId": "ses_a",
+          "programName": "Blocco prova"
+        },
+        "entries": [
+          {
+            "id": "ent_mwsdv2c3569d1df87565",
+            "exerciseId": "back_squat",
+            "exerciseName": "Back squat",
+            "measure": "kg_reps",
+            "laterality": "bilaterale",
+            "plan": {
+              "sets": 3,
+              "repsMin": 3,
+              "repsMax": 5
+            },
+            "skipped": false,
+            "skipReason": "",
+            "replacedFrom": null,
+            "sets": [
+              {
+                "id": "set_mwsdv2c35b9d153bded5",
+                "load": 87.5,
+                "reps": 5,
+                "durationSec": null,
+                "rpe": 8,
+                "rir": null,
+                "side": null,
+                "done": true,
+                "doneAt": "2026-10-01T08:19:00.000Z",
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:20:00.000Z",
+                "updatedAt": "2026-10-01T08:20:00.000Z",
+                "deletedAt": null,
+                "revisions": []
+              }
+            ],
+            "createdAt": "2026-10-01T08:18:00.000Z"
+          },
+          {
+            "id": "ent_mwsdv2c37ad557025e8b",
+            "exerciseId": "side_plank",
+            "exerciseName": "Plank laterale",
+            "measure": "time",
+            "laterality": "unilaterale",
+            "plan": {
+              "sets": 2,
+              "durationMin": 20
+            },
+            "skipped": false,
+            "skipReason": "",
+            "replacedFrom": null,
+            "sets": [
+              {
+                "id": "set_mwsdv2c3e3fc09435399",
+                "load": null,
+                "reps": null,
+                "durationSec": 30,
+                "rpe": null,
+                "rir": null,
+                "side": "dx",
+                "done": true,
+                "doneAt": null,
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:22:00.000Z",
+                "updatedAt": "2026-10-01T08:22:00.000Z",
+                "deletedAt": null,
+                "revisions": []
+              }
+            ],
+            "createdAt": "2026-10-01T08:21:00.000Z"
+          }
+        ],
+        "note": "",
+        "sessionRpe": null,
+        "durationMin": 6
+      },
+      {
+        "id": "wk_mwsdv2c47b2fc1bd61eb",
+        "createdAt": "2026-10-01T08:25:00.000Z",
+        "updatedAt": "2026-10-01T08:27:00.000Z",
+        "date": "2026-10-12",
+        "startedAt": "2026-10-01T08:25:00.000Z",
+        "endedAt": "2026-10-01T08:26:00.000Z",
+        "status": "saltata",
+        "name": "Seduta A",
+        "source": {
+          "programId": "prg_fx1",
+          "versionId": "ver_fx2",
+          "sessionId": "ses_a"
+        },
+        "entries": [],
+        "note": "",
+        "sessionRpe": null,
+        "durationMin": 1
+      },
+      {
+        "id": "wk_mwsdv2c431eaa29b7364",
+        "createdAt": "2026-10-01T08:28:00.000Z",
+        "updatedAt": "2026-10-01T08:35:00.000Z",
+        "date": "2026-10-15",
+        "startedAt": "2026-10-01T08:28:00.000Z",
+        "endedAt": "2026-10-01T08:34:00.000Z",
+        "status": "annullata",
+        "name": "Seduta A",
+        "source": {
+          "programId": "prg_fx1",
+          "versionId": "ver_fx2",
+          "sessionId": "ses_a",
+          "programName": "Blocco prova"
+        },
+        "entries": [
+          {
+            "id": "ent_mwsdv2c44cedccb686b5",
+            "exerciseId": "back_squat",
+            "exerciseName": "Back squat",
+            "measure": "kg_reps",
+            "laterality": "bilaterale",
+            "plan": {
+              "sets": 3,
+              "repsMin": 3,
+              "repsMax": 5
+            },
+            "skipped": false,
+            "skipReason": "",
+            "replacedFrom": null,
+            "sets": [
+              {
+                "id": "set_mwsdv2c45807ea1b6083",
+                "load": 60,
+                "reps": 5,
+                "durationSec": null,
+                "rpe": 8,
+                "rir": null,
+                "side": null,
+                "done": true,
+                "doneAt": "2026-10-01T08:30:00.000Z",
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:31:00.000Z",
+                "updatedAt": "2026-10-01T08:31:00.000Z",
+                "deletedAt": null,
+                "revisions": []
+              }
+            ],
+            "createdAt": "2026-10-01T08:29:00.000Z"
+          },
+          {
+            "id": "ent_mwsdv2c4eabb2f69e51c",
+            "exerciseId": "side_plank",
+            "exerciseName": "Plank laterale",
+            "measure": "time",
+            "laterality": "unilaterale",
+            "plan": {
+              "sets": 2,
+              "durationMin": 20
+            },
+            "skipped": false,
+            "skipReason": "",
+            "replacedFrom": null,
+            "sets": [
+              {
+                "id": "set_mwsdv2c437b891c1e1df",
+                "load": null,
+                "reps": null,
+                "durationSec": 30,
+                "rpe": null,
+                "rir": null,
+                "side": "dx",
+                "done": true,
+                "doneAt": null,
+                "note": "",
+                "flag": false,
+                "createdAt": "2026-10-01T08:33:00.000Z",
+                "updatedAt": "2026-10-01T08:33:00.000Z",
+                "deletedAt": null,
+                "revisions": []
+              }
+            ],
+            "createdAt": "2026-10-01T08:32:00.000Z"
+          }
+        ],
+        "note": "",
+        "sessionRpe": null,
+        "durationMin": 6
+      }
+    ],
+    "profileHistory": [
+      {
+        "id": "phist_fx4",
+        "at": "2026-10-01T08:37:00.000Z",
+        "changes": [
+          {
+            "field": "eta",
+            "from": "",
+            "to": 30
+          },
+          {
+            "field": "ruoli",
+            "from": "",
+            "to": "cutter"
+          }
+        ]
+      },
+      {
+        "id": "phist_fx5",
+        "at": "2026-10-01T08:38:00.000Z",
+        "changes": [
+          {
+            "field": "eta",
+            "from": 30,
+            "to": 31
+          }
+        ]
+      }
+    ],
+    "kv": [
+      {
+        "id": "profile",
+        "fields": {
+          "nome": "",
+          "eta": 31,
+          "altezzaCm": "",
+          "pesoKg": "",
+          "esperienzaPalestra": "",
+          "livelloTecnico": "",
+          "ruoli": "cutter",
+          "caratteristiche": "",
+          "faseStagione": "",
+          "obiettivi": "",
+          "giorniSettimana": "",
+          "minutiSeduta": "",
+          "attrezzatura": [],
+          "limitazioni": "",
+          "note": ""
+        },
+        "updatedAt": "2026-10-01T08:38:00.000Z"
+      },
+      {
+        "theme": "chiaro",
+        "weightStep": 1.25,
+        "effort": "rir",
+        "lastBackupAt": null,
+        "backupReminderDays": 14,
+        "id": "settings",
+        "updatedAt": "2026-10-01T08:42:00.000Z"
+      },
+      {
+        "id": "testTypes",
+        "items": [
+          {
+            "id": "ct_f2_1",
+            "label": "Yo-yo test",
+            "breve": "Yo-yo test",
+            "unit": "livello",
+            "better": "higher",
+            "dec": 1,
+            "sided": false
+          }
+        ],
+        "updatedAt": "2026-11-01T08:06:00.000Z"
+      }
+    ],
+    "events": [
+      {
+        "id": "ev_mwsl024sca7c63b52df2",
+        "type": "torneo",
+        "title": "Torneo di prova",
+        "date": "2026-11-20",
+        "endDate": "2026-11-21",
+        "time": "",
+        "plannedMin": null,
+        "gamesPlanned": 6,
+        "location": "",
+        "priority": "A",
+        "note": "",
+        "status": "svolto",
+        "actual": {
+          "durationMin": 300,
+          "rpe": 7,
+          "games": 5,
+          "note": ""
+        },
+        "createdAt": "2026-11-01T08:01:00.000Z",
+        "updatedAt": "2026-11-01T08:02:00.000Z",
+        "deletedAt": null
+      },
+      {
+        "id": "ev_mwsl024t8339d89617b9",
+        "type": "ultimate",
+        "title": "",
+        "date": "2026-11-10",
+        "endDate": "2026-11-10",
+        "time": "",
+        "plannedMin": 90,
+        "gamesPlanned": null,
+        "location": "",
+        "priority": "",
+        "note": "",
+        "status": "programmato",
+        "actual": null,
+        "createdAt": "2026-11-01T08:03:00.000Z",
+        "updatedAt": "2026-11-01T08:03:00.000Z",
+        "deletedAt": null
+      }
+    ],
+    "tests": [
+      {
+        "id": "tst_mwsl024t54b676a3c7a9",
+        "typeId": "cmj",
+        "date": "2026-10-20",
+        "value": 40,
+        "side": null,
+        "exerciseId": null,
+        "reps": null,
+        "protocol": "mani sui fianchi",
+        "note": "",
+        "createdAt": "2026-11-01T08:04:00.000Z",
+        "updatedAt": "2026-11-01T08:04:00.000Z",
+        "deletedAt": null
+      },
+      {
+        "id": "tst_mwsl024te7772fd2e0d9",
+        "typeId": "sprint_10",
+        "date": "2026-10-21",
+        "value": 1.92,
+        "side": null,
+        "exerciseId": null,
+        "reps": null,
+        "protocol": "fotocellule",
+        "note": "",
+        "createdAt": "2026-11-01T08:05:00.000Z",
+        "updatedAt": "2026-11-01T08:05:00.000Z",
+        "deletedAt": null
+      }
+    ]
+  }
+}

@@ -62,7 +62,7 @@ async function controlloModuli(page, nome) {
   await new Promise((r) => server.listen(0, r));
   const base = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true, locale: 'it-IT' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true, locale: 'it-IT', permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   const errori = [];
   page.on('pageerror', (e) => errori.push('pageerror: ' + e.message));
@@ -344,6 +344,96 @@ async function controlloModuli(page, nome) {
   await page.waitForSelector('.sessionbar .status.annullata');
   console.log('   eliminazioni annullabili, ripristino, cambio data e riapertura protetta: ok');
 
+  console.log('9c. Chiedi a Claude: richiesta, risposta, revisione, approvazione, rifiuto');
+  await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js');
+    const { createRepo } = await import('/js/data/repo.js');
+    await createRepo(await openBackend()).saveProfile({ nome: 'Nome Prova', esperienzaPalestra: '1–3 anni', giorniSettimana: 3, minutiSeduta: 60, faseStagione: 'In stagione', obiettivi: 'Potenza', attrezzatura: ['manubri', 'box', 'corpo-libero', 'sbarra'], limitazioni: 'nessuna', note: 'nota privata' });
+  });
+  const contaSedute = () => page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return JSON.stringify(await createRepo(await openBackend()).listWorkouts()); });
+  const sedutePrima = await contaSedute();
+  await vai('schede'); await page.waitForSelector('text=Chiedi una scheda a Claude'); await shot('29-schede-con-claude');
+  await page.locator('a.cell', { hasText: 'Chiedi una scheda a Claude' }).click();
+  await page.waitForSelector('text=Cosa viene copiato');
+  await shot('30-chiedi-a-claude');
+  await controlloModuli(page, '30-chiedi-a-claude');
+  await btn('Mostra il testo completo').click();
+  const testoRichiesta = await page.getByLabel('Testo completo della richiesta').inputValue();
+  assert.ok(!testoRichiesta.includes('Nome Prova'), 'il nome non viene mai copiato');
+  assert.ok(!testoRichiesta.includes('nota privata'), 'le note libere non sono incluse di default');
+  assert.ok(testoRichiesta.includes('"schemaVersion": 1') && testoRichiesta.includes('"allowedExercises"') && testoRichiesta.includes('Prova forza'), 'riepilogo con dati reali');
+  assert.ok(testoRichiesta.includes('"limitazioni": "nessuna"'));
+  await btn('Copia la richiesta').click();
+  await page.waitForSelector('.toast:has-text("Copiato")');
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), testoRichiesta, 'gli appunti contengono esattamente il testo mostrato');
+  await page.getByRole('switch', { name: 'Test atletici' }).click();
+  await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"tests"'));
+  await page.getByRole('switch', { name: 'Limitazioni e infortuni' }).click();
+  await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"limitazioni"'));
+  await shot('31-richiesta-mostrata');
+  // risposte non valide: nulla viene importato
+  const incolla = async (testo) => { await page.getByLabel('Risposta di Claude').fill(testo); await btn('Controlla la proposta').click(); };
+  await incolla('Ecco la tua scheda, ma senza JSON');
+  await page.waitForSelector('text=Non trovo un JSON valido');
+  const piano = (extra = {}) => JSON.stringify({ type: 'plan', schemaVersion: 1, name: 'Blocco potenza in stagione', goal: 'Potenza con volume contenuto', rationale: 'Sei in stagione con un torneo in calendario: privilegio qualità esplosiva e un volume contenuto.',
+    sessions: [
+      { name: 'Seduta A', weekdays: [1], exercises: [
+        { exerciseId: 'goblet_squat', sets: 4, repsMin: 5, repsMax: 6, rpe: 7, restSec: 150, rationale: 'Forza di base degli arti inferiori', progression: 'Aumenta il carico quando tutte le serie arrivano a 6', alternatives: ['reverse_lunge'] },
+        { exerciseId: 'bird_dog', sets: 2, repsMin: 8, repsMax: 8, rationale: 'Controllo del tronco' }] },
+      { name: 'Seduta C', weekdays: [4], exercises: [{ exerciseId: 'cmj', sets: 3, repsMin: 3, repsMax: 3, rationale: 'Potenza verticale con poche ripetizioni' }] }],
+    assumptions: ['Hai il recupero completo tra le sedute'], uncertainties: [{ topic: 'Volume nella settimana di gara', level: 'alta', note: 'Dipende da come recuperi' }], missingData: ['Data esatta del torneo'], warnings: ['Se senti dolore, fermati'],
+    changes: [{ what: 'Più serie di squat', why: 'Più stimolo di forza' }], ...extra });
+  await incolla(piano({ sessions: [{ name: 'A', exercises: [{ exerciseId: 'esercizio_inventato', sets: 3, repsMin: 5, rationale: 'prova prova' }] }] }));
+  await page.waitForSelector('text=esercizio sconosciuto');
+  await incolla(piano({ uncertainties: [] }));
+  await page.waitForSelector('text=uncertainties');
+  assert.equal(await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('palestra-ultimate'); r.onsuccess = () => { const g = r.result.transaction('proposals').objectStore('proposals').getAll(); g.onsuccess = () => { r.result.close(); res(g.result.length); }; }; })), 0, 'una risposta non valida non crea nulla');
+  await shot('32-risposta-non-valida');
+  await incolla(JSON.stringify({ type: 'questions', schemaVersion: 1, questions: ['Quante settimane mancano al torneo?', 'Hai accesso a un bilanciere?'] }));
+  await page.waitForSelector('text=Claude ha bisogno di chiarimenti');
+  await shot('33-domande');
+  // proposta valida (anche dentro un blocco di codice con testo attorno)
+  await incolla('Ecco la proposta:\n```json\n' + piano() + '\n```\nBuon allenamento!');
+  await page.waitForSelector('h1:text("Blocco potenza in stagione")');
+  await page.waitForSelector('text=Controlli dell\'app');
+  await page.waitForSelector('text=Cosa cambia rispetto a');
+  await shot('34-revisione');
+  await controlloModuli(page, '34-revisione');
+  // barra in alto con titolo lungo e scorrimento: «indietro» e titolo compatto non si sovrappongono
+  await page.locator('#view').evaluate((v) => { v.scrollTop = 900; });
+  await page.waitForTimeout(400);
+  const sovrapposti = await page.evaluate(() => { const a = document.querySelector('.nav .back')?.getBoundingClientRect(); const t = document.querySelector('.nav .ctitle')?.getBoundingClientRect(); return !!(a && t && t.width > 0 && a.right > t.left + 1); });
+  assert.equal(sovrapposti, false, 'il pulsante indietro si sovrappone al titolo compatto');
+  await page.locator('#view').evaluate((v) => { v.scrollTop = 0; });
+  await page.locator('button.cell', { hasText: 'Goblet squat' }).first().click(); // nella scheda proposta (le righe del confronto non sono pulsanti)
+  await page.waitForSelector('.sheet >> text=Perché questo esercizio');
+  await shot('35-dettaglio-esercizio');
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  // fino all'approvazione la scheda non cambia
+  assert.equal(await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const r = createRepo(await openBackend()); return (await r.listProgramsFull()).find((p) => p.isCurrent).versions.length; }), 1);
+  await btn('Approva').click();
+  await sheet().getByRole('button', { name: 'Approva' }).click();
+  await page.waitForSelector('h1:text("Prova forza")');
+  await page.waitForSelector('text=Versione 2 · attiva');
+  assert.equal(await contaSedute(), sedutePrima, 'lo storico delle sedute è intatto dopo l\'approvazione');
+  await shot('36-scheda-versione-ai');
+  // seconda proposta: rifiutata, annullata, poi rifiutata davvero
+  await vai('schede/claude');
+  await incolla(piano({ name: 'Seconda proposta' }));
+  await page.waitForSelector('h1:text("Seconda proposta")');
+  await btn('Rifiuta').click();
+  await page.waitForSelector('.toast:has-text("Proposta rifiutata")');
+  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForSelector('h1:text("Seconda proposta")');
+  await page.waitForSelector('.status:has-text("Da rivedere")');
+  await btn('Rifiuta').click();
+  await page.waitForSelector('text=Le tue proposte');
+  await page.waitForSelector('.cell:has-text("Seconda proposta") .status:has-text("Rifiutata")');
+  await page.waitForSelector('.cell:has-text("Blocco potenza in stagione") .status:has-text("Approvata")');
+  await shot('37-proposte-elenco');
+  assert.equal((await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).listProgramsFull()).find((p) => p.isCurrent).versions.length; })), 2, 'il rifiuto non crea versioni');
+  await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ nome: '', note: '' }); });
+
   console.log('10. Backup, azzeramento e ripristino');
   await vai('profilo/backup');
   await page.waitForSelector('text=Esporta backup completo');
@@ -362,7 +452,8 @@ async function controlloModuli(page, nome) {
   await dl.saveAs(file);
   await page.waitForSelector('text=Backup scaricato');
   const dati = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(dati.formato, 2);
+  assert.equal(dati.formato, 3);
+  assert.equal(dati.data.proposals.length, 2);
   assert.equal(dati.data.workouts.filter((w) => w.status !== 'annullata').length >= 1, true);
   assert.equal(dati.data.events.length, 2);
   assert.equal(dati.data.tests.length, 2);
@@ -376,6 +467,7 @@ async function controlloModuli(page, nome) {
   await btn('Sostituisci').click();
   await vai('progressi/storico'); await page.waitForSelector('.cell:has-text("Allenamento di Ultimate")');
   await page.reload(); await page.waitForSelector('.cell .status.parziale');
+  await vai('schede/claude'); await page.waitForSelector('.cell:has-text("Blocco potenza in stagione") .status:has-text("Approvata")');
   console.log('   dati ripristinati e persistenti dopo il ricaricamento');
   fs.writeFileSync(path.join(SHOTS, 'rotto.json'), '{"app":"altro"}');
   await vai('profilo/backup');

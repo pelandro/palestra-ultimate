@@ -142,14 +142,14 @@ svg { flex: none; }
 .nav .left { display: flex; align-items: center; min-width: 0; }
 .nav .right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 /* il titolo compatto sta al centro senza occupare spazio: così il pulsante «indietro» non si tronca */
-.nav .ctitle { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 6px); height: 44px; line-height: 44px; font-weight: 600; font-size: 17px; opacity: 0; pointer-events: none; transition: opacity 0.18s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; text-align: center; }
+.nav .ctitle { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 6px); height: 44px; line-height: 44px; font-weight: 600; font-size: 17px; opacity: 0; pointer-events: none; transition: opacity 0.18s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32%; text-align: center; }
 .nav.compact .ctitle, .nav.solid .ctitle { opacity: 1; }
 .back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 0; margin-left: -6px;
   background: none; border: 0; color: var(--accent-text); font-size: 17px; text-decoration: none; max-width: 100%;
 }
 .back svg { width: 26px; height: 26px; stroke-width: 2.4; }
-.back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 24vw; }
 .navbtn { min-height: 44px; min-width: 44px; padding: 0 6px; display: inline-grid; place-items: center; background: none; border: 0; color: var(--accent-text); font-size: 17px; text-decoration: none; border-radius: 10px; }
 .navbtn.strong { font-weight: 600; }
 .navbtn svg { width: 24px; height: 24px; }
@@ -258,6 +258,8 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .chip svg { width: 16px; height: 16px; }
 .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--fill); color: var(--label-2); white-space: nowrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+/* incertezza: parola (bassa/media/alta) + colore */
+.tag.lv-bassa { color: var(--ok); } .tag.lv-media { color: var(--partial); } .tag.lv-alta { color: var(--c-torneo); }
 
 /* Stato con colore + forma (mai solo colore) */
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--label-2); }
@@ -492,7 +494,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 }
 .no-tabs .toast { bottom: calc(var(--sab) + 20px); }
 .has-rest .toast { bottom: calc(var(--sab) + 96px); }
-.toast button { background: none; border: 0; color: var(--bg); font-weight: 700; min-height: 36px; padding: 0 6px; text-decoration: underline; }
+.toast button { background: none; border: 0; color: var(--bg); font-weight: 700; min-height: 44px; padding: 0 8px; text-decoration: underline; }
 .banner-update { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 8px); width: min(calc(100% - 24px), 460px); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--material); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: var(--shadow); border: 0.5px solid var(--sep); font-size: 15px; animation: fade 0.3s; }
 .skeleton { height: 96px; border-radius: var(--r); background: linear-gradient(90deg, var(--surface), var(--surface-2), var(--surface)); background-size: 200% 100%; animation: sh 1.2s infinite; margin-top: 12px; }
 @keyframes sh { to { background-position: -200% 0; } }

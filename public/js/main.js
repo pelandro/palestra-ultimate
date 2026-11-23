@@ -6,6 +6,7 @@ import * as oggi from './ui/oggi.js';
 import * as calendario from './ui/calendario.js';
 import * as attivita from './ui/attivita.js';
 import * as schede from './ui/schede.js';
+import * as assistente from './ui/assistente.js';
 import * as esercizi from './ui/esercizi.js';
 import * as progressi from './ui/progressi.js';
 import * as test from './ui/testatletici.js';
@@ -33,6 +34,8 @@ const ROUTES = [
   ['attivita/:id/modifica', attivita.form, 'calendario', false],
   ['schede', schede.list, 'schede', true],
   ['schede/nuova', schede.editor, 'schede', false],
+  ['schede/claude', assistente.hub, 'schede', true],
+  ['schede/claude/proposta/:id', assistente.proposta, 'schede', true],
   ['schede/importa', schede.importa, 'schede', true],
   ['schede/:id', schede.detail, 'schede', true],
   ['schede/:id/modifica', schede.editor, 'schede', false],

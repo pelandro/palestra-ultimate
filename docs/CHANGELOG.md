@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.3.0
+
+- **Chiedi una scheda a Claude** (Schede → «Chiedi una scheda a Claude», anche dal Profilo). Modalità manuale, senza chiavi né costi: l'app prepara un riepilogo JSON versionato dei tuoi dati (mai il nome; puoi escludere profilo, limitazioni, note, sedute, tornei e test) e ti mostra esattamente cosa viene copiato; lo incolli in Claude, poi incolli qui la risposta.
+- La risposta passa da una **validazione rigorosa** (ID del catalogo, limiti di serie, ripetizioni, RPE, recuperi, giorni; razionale, ipotesi, incertezze, dati mancanti e avvertenze obbligatori). Se non è valida non viene importato nulla e ti spiega perché. Se Claude fa domande di chiarimento, le vedi.
+- **Revisione**: perché la scheda, controlli dell'app sui tuoi dati (giorni, attrezzatura, volume pliometrico, durata), incertezze, ipotesi, dati mancanti, avvertenze, confronto con la scheda attuale e dettaglio di ogni esercizio.
+- **Approvazione o rifiuto**: solo dopo l'approvazione nasce una nuova versione della scheda attuale (le versioni precedenti e le sedute già registrate non cambiano) oppure una scheda separata. Le proposte restano archiviate con il loro esito, si possono riconsiderare ed eliminare con «Annulla».
+- Dati: nuovo archivio `proposals` (archivio versione 3) e backup formato 3; i backup dei formati 1 e 2 si importano senza perdite.
+
 ## 0.2.4
 
 - Peso corporeo automatico: negli esercizi come le trazioni, se non indichi un carico, vale il tuo peso corporeo (dal Profilo, copiato nella serie: se il peso cambia, lo storico no). Un carico scritto vale sempre così com'è (per una zavorra scrivi il totale). Si può attivare anche sugli esercizi personali.

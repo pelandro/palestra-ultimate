@@ -30,10 +30,8 @@ export async function hub(ctx) {
   root.append(groupH('App'), list(
     cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
     cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultimo backup oggi' : `Ultimo backup ${days} giorni fa`, href: '#/profilo/backup' })));
-  root.append(groupH('Programmazione con Claude'), h('div', { class: 'card' },
-    h('div', { class: 'card-h t-ultimate' }, icon('lampadina'), h('span', null, 'In arrivo')),
-    h('p', { class: 'small' }, 'L\'app preparerà un riepilogo dei tuoi dati da incollare in Claude e importerà la proposta solo dopo il controllo e la tua approvazione.'),
-    h('p', { class: 'foot', style: 'margin-top:6px' }, 'Intanto i suggerimenti in Oggi si basano sulle regole del metodo e sui tuoi dati, e non cambiano mai la scheda da soli.')));
+  root.append(groupH('Programmazione con Claude'), list(cell({ icon: 'lampadina', tint: 't-ultimate', title: 'Chiedi una scheda a Claude', sub: 'L\'app prepara un riepilogo dei tuoi dati; incolli la proposta e la approvi tu', href: '#/schede/claude' })),
+    groupF('Nulla viene inviato da questa app: copi e incolli tu, e le schede cambiano solo se approvi.'));
   // Identificativo dei file in uso: lo comunica il service worker attivo (se c'è).
   const build = h('span', { class: 'num' }, '…');
   chiediBuild().then((b) => { build.textContent = b || 'non disponibile'; });
