@@ -19,8 +19,6 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      SHOTS: ${{ runner.temp }}/schermate
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +29,8 @@ jobs:
       # Playwright solo per questa verifica: non entra in package.json né nell'app.
       - run: npm install --no-save --no-package-lock playwright@1.63.0
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      # il contesto «runner» non esiste a livello di lavoro: la cartella degli screenshot si imposta nel passo
+      - run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser
       - run: npm run test:aggiornamento
       - uses: actions/upload-artifact@v4
         if: failure()
