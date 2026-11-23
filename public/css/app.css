@@ -144,6 +144,7 @@ svg { flex: none; }
   background: transparent; border-bottom: 0.5px solid transparent; transition: background 0.2s, border-color 0.2s;
 }
 .nav.solid, .nav.compact { background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-color: var(--sep); }
+/* «indietro» non ha un max-width in percentuale: con la colonna a max-content sarebbe circolare e l'etichetta verrebbe stretta */
 .nav .left { grid-column: 1; display: flex; align-items: center; min-width: 0; }
 /* colonna 3 esplicita: il titolo compatto è assoluto e non occupa una cella, senza questo i pulsanti a destra finivano al centro, sopra il titolo */
 .nav .right { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
@@ -153,7 +154,7 @@ svg { flex: none; }
 .nav.compact .ctitle, .nav.solid .ctitle { opacity: 1; }
 .back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 0; margin-left: -6px;
-  background: none; border: 0; color: var(--accent-text); font-size: 17px; text-decoration: none; max-width: 100%;
+  background: none; border: 0; color: var(--accent-text); font-size: 17px; text-decoration: none;
 }
 .back svg { width: 26px; height: 26px; stroke-width: 2.4; }
 .back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
