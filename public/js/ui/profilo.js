@@ -93,7 +93,7 @@ export async function dati(ctx) {
   const root = page({ title: 'Dati atleta', back: { href: '#/profilo', label: 'Profilo' }, actions: [navButton('Salva', { onClick: save, strong: true })] });
   if (isProfileEmpty(profile)) root.append(notice('info', 'Nessun campo è obbligatorio e nessun valore viene inventato: compila quello che vuoi, quando vuoi.'));
   // Etichette brevi: sulla stessa riga del campo (come Impostazioni di iOS). Etichette lunghe: sopra il campo.
-  const LUNGA = 24;
+  const LUNGA = innerWidth < 360 ? 12 : 24; // sugli schermi stretti anche le etichette medie vanno sopra il campo
   for (const g of PROFILE_FIELDS) {
     const cells = [];
     for (const f of g.items) {
