@@ -9,7 +9,7 @@ import { buildSuggestions } from '../core/suggerimenti.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { workoutSummary, isCounted, kgFmt } from '../core/calc.js';
 import { workoutLoad } from '../core/carico.js';
-import { eventLoad } from '../core/eventi.js';
+import { eventLoadInRange } from '../core/eventi.js';
 import { startFromProgram, startFree } from '../data/sessione.js';
 import { rings } from './chart.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, skipOccurrence, moveOccurrence, runSuggestionAction } from './azioni.js';
@@ -118,9 +118,10 @@ export async function view(ctx) {
   const freeWeek = data.workouts.filter((w) => w.date >= ws && w.date <= we && isCounted(w) && !w.source).length;
   const gymDone = doneWeek + freeWeek;
   const evWeek = data.events.filter((e) => isActive(e) && e.type !== 'riposo' && e.date >= ws && e.date <= we);
+  const evLoadWeek = data.events.filter((e) => isActive(e) && e.type !== 'riposo').map((e) => eventLoadInRange(e, ws, we)); // anche i tornei che iniziano prima della settimana
   const evDone = evWeek.filter((e) => e.status === 'svolto').length;
   const loadWeek = data.workouts.filter((w) => w.date >= ws && w.date <= we).map(workoutLoad).filter(Boolean).reduce((a, b) => a + b, 0)
-    + evWeek.map(eventLoad).filter(Boolean).reduce((a, b) => a + b, 0);
+    + evLoadWeek.reduce((a, x) => a + x.load, 0);
   const ringsList = [];
   if (plannedWeek) ringsList.push({ value: gymDone, max: plannedWeek, color: 'var(--c-gym)' });
   if (evWeek.length) ringsList.push({ value: evDone, max: evWeek.length, color: 'var(--c-ultimate)' });

@@ -428,3 +428,89 @@ test('data: una seduta saltata resta saltata e la sua data non crea sedute svolt
   const q = await piano(r, '2026-11-02', '2026-11-08', '2026-11-08');
   assert.equal(q.extra.length, 0, 'una seduta saltata non è mai lavoro svolto');
 });
+
+// ---------------------------------------------------------------- 2. tornei: carico per singola giornata
+import { newEvent, normalizeEvent, validateEvent, eventLoad, loadByDay, eventLoadInRange, eventTotals, eventDayRows, recordingMode } from '../public/js/core/eventi.js';
+import { weeklyLoad } from '../public/js/core/carico.js';
+
+const torneo = (extra = {}) => ({ ...newEvent({ type: 'torneo', date: '2026-12-05', endDate: '2026-12-06', title: 'DDT' }, at(0)), status: 'svolto', ...extra });
+
+test('torneo: il carico è la somma delle giornate registrate, non una ripartizione', () => {
+  const e = torneo({ dailyActual: { '2026-12-05': { games: 4, durationMin: 120, rpe: 8, note: 'caldo' }, '2026-12-06': { games: 2, durationMin: 40, rpe: 5 } } });
+  const rows = eventDayRows(e);
+  assert.deepEqual(rows.map((r) => r.load), [960, 200]);
+  assert.equal(eventLoad(e), 1160);
+  assert.deepEqual(loadByDay(e), [{ date: '2026-12-05', load: 960, stimato: false }, { date: '2026-12-06', load: 200, stimato: false }]);
+  const t = eventTotals(e);
+  assert.deepEqual([t.registrate, t.giorni, t.games, t.durationMin, t.load, t.mode], [2, 2, 6, 160, 1160, 'giornaliera']);
+});
+
+test('torneo: i dati sono facoltativi e un giorno senza durata o RPE non ha carico (nessuna stima)', () => {
+  const e = torneo({ dailyActual: { '2026-12-05': { games: 3 }, '2026-12-06': { durationMin: 60, rpe: 6 } } });
+  assert.deepEqual(eventDayRows(e).map((r) => [r.registrata, r.load]), [[true, null], [true, 360]]);
+  assert.equal(eventLoad(e), 360);
+  assert.equal(eventTotals(e).conCarico, 1);
+  const solo = torneo({ dailyActual: { '2026-12-05': { games: 3 } } });
+  assert.equal(eventLoad(solo), null);
+  assert.deepEqual(loadByDay(solo), []);
+  assert.equal(eventDayRows(solo)[1].registrata, false, 'la giornata non compilata resta «da registrare»');
+});
+
+test('torneo: la registrazione complessiva delle versioni precedenti funziona ancora, ma è segnata come ripartita', () => {
+  const vecchio = torneo({ actual: { durationMin: 200, rpe: 8, games: 6, note: '' } });
+  assert.equal(recordingMode(vecchio), 'complessiva');
+  assert.equal(eventLoad(vecchio), 1600);
+  assert.deepEqual(loadByDay(vecchio), [{ date: '2026-12-05', load: 800, stimato: true }, { date: '2026-12-06', load: 800, stimato: true }]);
+  // un evento di un giorno non è mai «stimato»
+  const giorno = { ...newEvent({ type: 'ultimate', date: '2026-12-02' }, at(0)), status: 'svolto', actual: { durationMin: 90, rpe: 7 } };
+  assert.deepEqual(loadByDay(giorno), [{ date: '2026-12-02', load: 630, stimato: false }]);
+  // aggiungere le giornate sostituisce il blocco nel carico (il blocco resta salvato)
+  const nuovo = { ...vecchio, dailyActual: { '2026-12-05': { durationMin: 150, rpe: 9 } } };
+  assert.equal(eventLoad(nuovo), 1350);
+  assert.equal(nuovo.actual.durationMin, 200);
+});
+
+test('torneo: il carico di ogni giornata va nella sua settimana (anche a cavallo di due settimane)', () => {
+  const e = torneo({ date: '2026-12-06', endDate: '2026-12-07', dailyActual: { '2026-12-06': { durationMin: 100, rpe: 8 }, '2026-12-07': { durationMin: 50, rpe: 6 } } });
+  const w = weeklyLoad([], [e], '2026-11-30', '2026-12-13');
+  assert.deepEqual(w.map((r) => [r.week, r.sport, r.sportStimato]), [['2026-11-30', 800, false], ['2026-12-07', 300, false]]);
+  assert.deepEqual(eventLoadInRange(e, '2026-12-07', '2026-12-13'), { load: 300, stimato: false, giorni: 1 });
+  // il blocco unico, invece, è ripartito e la settimana lo dichiara
+  const v = torneo({ date: '2026-12-06', endDate: '2026-12-07', actual: { durationMin: 200, rpe: 8 } });
+  const wv = weeklyLoad([], [v], '2026-11-30', '2026-12-13');
+  assert.deepEqual(wv.map((r) => [r.sport, r.sportStimato]), [[800, true], [800, true]]);
+});
+
+test('torneo: giornate mancanti segnalate una volta, senza stimare', () => {
+  const e = torneo({ dailyActual: { '2026-12-05': { durationMin: 90, rpe: 7 } } });
+  const w = weeklyLoad([], [e], '2026-11-30', '2026-12-06');
+  assert.equal(w[0].sport, 630);
+  assert.equal(w[0].sportMissing, 1, 'una giornata senza dati');
+  const nessuno = weeklyLoad([], [torneo()], '2026-11-30', '2026-12-06');
+  assert.deepEqual([nessuno[0].sport, nessuno[0].sportMissing], [0, 1]);
+});
+
+test('torneo: validazione delle giornate e protezione dai dati fuori dalle date', () => {
+  assert.deepEqual(validateEvent(normalizeEvent(torneo({ dailyActual: { '2026-12-05': { rpe: 7, durationMin: 60 } } }))), []);
+  assert.ok(validateEvent(normalizeEvent(torneo({ dailyActual: { '2026-12-05': { rpe: 11 } } }))).some((x) => x.includes('RPE')));
+  assert.ok(validateEvent(normalizeEvent(torneo({ dailyActual: { '2026-12-05': { durationMin: 2000 } } }))).some((x) => x.includes('minuti')));
+  assert.ok(validateEvent(normalizeEvent(torneo({ dailyActual: { '2026-12-05': { games: 31 } } }))).some((x) => x.includes('Partite')));
+  // accorciare il torneo non cancella in silenzio una giornata già registrata
+  const accorciato = normalizeEvent(torneo({ endDate: '2026-12-05', dailyActual: { '2026-12-05': { rpe: 7 }, '2026-12-06': { rpe: 8, durationMin: 60 } } }));
+  assert.ok(validateEvent(accorciato).some((x) => x.includes('fuori dalle nuove date')));
+  // giornate vuote non si conservano
+  assert.equal(normalizeEvent(torneo({ dailyActual: { '2026-12-05': { games: '', durationMin: '', rpe: null, note: ' ' } } })).dailyActual, undefined);
+});
+
+test('torneo: il repository salva le giornate e lo stato; togliendo tutto torna in programma', async () => {
+  const r = createRepo(memoryBackend());
+  const t = await r.saveEvent({ type: 'torneo', date: '2026-12-05', endDate: '2026-12-06', title: 'DDT' });
+  const s = await r.saveEvent({ id: t.id, dailyActual: { '2026-12-05': { games: 3, durationMin: 80, rpe: 7 } }, status: 'svolto' });
+  assert.equal(s.status, 'svolto');
+  assert.equal(eventLoad(s), 560);
+  await assert.rejects(() => r.saveEvent({ id: t.id, dailyActual: { '2026-12-05': { rpe: 12 } } }), /RPE/);
+  assert.equal(eventLoad(await r.getEvent(t.id)), 560, 'il dato non valido non sostituisce quello buono');
+  const v = await r.saveEvent({ id: t.id, dailyActual: {}, status: 'programmato' });
+  assert.equal(v.dailyActual, undefined);
+  assert.equal(eventLoad(v), null);
+});

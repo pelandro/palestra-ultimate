@@ -6,7 +6,7 @@ import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt } fr
 import { trendsFor, recentRecords, exerciseTrend, sparkValues } from '../core/tendenze.js';
 import { adherence } from '../core/pianificazione.js';
 import { workoutLoad } from '../core/carico.js';
-import { eventLoad, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
+import { eventLoad, eventLoadInRange, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
 import { CATEGORIE } from '../core/catalog.js';
 import { formatDate, formatShort, addDays, dateStr, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
 import { barChart, lineChart, sparkline } from './chart.js';
@@ -116,14 +116,17 @@ export async function riepilogo(ctx, params) {
 
     // 4. Carico registrato (RPE × minuti), descrittivo
     const gymL = (b) => counted.filter((w) => inB(b, w.date)).map(workoutLoad).filter(Boolean).reduce((a, c) => a + c, 0);
-    const sportL = (b) => evs.reduce((a, e) => { const l = eventLoad(e); if (!l) return a; const days = eventDays(e); return a + Math.round((l / days.length) * days.filter((d) => inB(b, d)).length); }, 0);
+    // carico di ogni giornata nel suo intervallo: dato reale con la registrazione per giornata, ripartito (stimato) con un blocco unico
+    const sportL = (b) => evs.reduce((a, e) => a + eventLoadInRange(e, b.from, b.to).load, 0);
+    const sportStimato = evs.some((e) => eventLoadInRange(e, from, to).stimato);
     const loadPts = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: gymL(b), color: 'var(--c-gym)' }, { v: sportL(b), color: 'var(--c-torneo)' }] }));
     const totLoad = loadPts.reduce((a, p) => a + p.segments[0].v + p.segments[1].v, 0);
     const missing = counted.filter((w) => !workoutLoad(w)).length + evs.filter((e) => !eventLoad(e)).length;
     cards.push(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('fiamma'), h('span', null, 'Carico registrato')),
       totLoad ? barChart(loadPts, { unit: 'RPE×min', summary: { k: 'Totale', v: kgFmt(totLoad), unit: 'RPE×min' } }) : h('p', { class: 'muted small' }, 'Ancora nessun carico: inserisci sforzo (RPE) e durata quando chiudi una seduta o registri un\'attività.'),
       totLoad ? h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare')) : null,
-      missing ? h('p', { class: 'foot', style: 'margin-top:8px' }, `${missing} ${missing === 1 ? 'allenamento senza' : 'allenamenti senza'} sforzo o durata: non sono conteggiati (nessuna stima).`) : null));
+      missing ? h('p', { class: 'foot', style: 'margin-top:8px' }, `${missing} ${missing === 1 ? 'allenamento senza' : 'allenamenti senza'} sforzo o durata: non sono conteggiati (nessuna stima).`) : null,
+      sportStimato ? h('p', { class: 'foot', style: 'margin-top:8px' }, 'Il carico di alcuni tornei, registrato in un unico blocco, è ripartito in parti uguali tra i giorni: è una stima. Registra le giornate una per una per avere il dato reale.') : null));
 
     // 5. Tendenze e 6. record
     const trends = trendsFor(data.workouts, exercises, from, to);

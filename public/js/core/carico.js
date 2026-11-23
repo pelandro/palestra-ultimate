@@ -2,7 +2,7 @@
 // Nessuna soglia, nessun allarme: le fonti non definiscono limiti validi per tutti.
 import { weekStart, addDays } from './dates.js';
 import { isCounted } from './calc.js';
-import { eventLoad, eventDays, isActive } from './eventi.js';
+import { loadByDay, eventDayRows, recordingMode, isActive } from './eventi.js';
 
 export function workoutLoad(w) {
   if (!isCounted(w) || !(w.sessionRpe > 0) || !(w.durationMin > 0)) return null;
@@ -11,7 +11,7 @@ export function workoutLoad(w) {
 
 export function weeklyLoad(workouts, events, from, to) {
   const weeks = [];
-  for (let wk = weekStart(from); wk <= to; wk = addDays(wk, 7)) weeks.push({ week: wk, gym: 0, sport: 0, gymMissing: 0, sportMissing: 0 });
+  for (let wk = weekStart(from); wk <= to; wk = addDays(wk, 7)) weeks.push({ week: wk, gym: 0, sport: 0, gymMissing: 0, sportMissing: 0, sportStimato: false });
   const find = (d) => weeks.find((w) => d >= w.week && d <= addDays(w.week, 6));
   for (const w of workouts) {
     if (!isCounted(w) || w.date < weeks[0]?.week || w.date > to) continue;
@@ -22,16 +22,20 @@ export function weeklyLoad(workouts, events, from, to) {
   }
   for (const e of events) {
     if (!isActive(e) || e.status !== 'svolto' || e.type === 'riposo') continue;
-    const days = eventDays(e);
-    const l = eventLoad(e);
-    let segnato = false;
-    for (const d of days) {
-      if (d < (weeks[0]?.week || from) || d > to) continue;
-      const row = find(d);
+    // il carico di ogni giorno va nella sua settimana: con la registrazione giornaliera è il dato reale di quel giorno;
+    // un blocco complessivo su più giorni è ripartito in parti uguali e la settimana è segnata come «stimata»
+    const parti = loadByDay(e);
+    for (const x of parti) {
+      if (x.date < (weeks[0]?.week || from) || x.date > to) continue;
+      const row = find(x.date);
       if (!row) continue;
-      // il carico di un evento di più giorni si divide in parti uguali; se manca, lo si conta una volta
-      if (l == null) { if (!segnato) { row.sportMissing += 1; segnato = true; } } else row.sport += Math.round(l / days.length);
+      row.sport += x.load;
+      if (x.stimato) row.sportStimato = true;
     }
+    // senza carico (o con giornate senza durata o RPE) si segnala che manca, una volta per evento, nella prima settimana interessata
+    const giorni = recordingMode(e) === 'giornaliera' ? eventDayRows(e).filter((r) => r.load == null) : parti.length ? [] : eventDayRows(e).slice(0, 1);
+    const primo = giorni.map((r) => r.date).find((d) => d >= (weeks[0]?.week || from) && d <= to);
+    if (primo) { const row = find(primo); if (row) row.sportMissing += 1; }
   }
   return weeks;
 }

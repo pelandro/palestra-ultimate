@@ -62,6 +62,25 @@ export function normalizeEvent(e) {
       note: String(out.actual.note || '').trim(),
     };
   }
+  if (out.dailyActual != null) {
+    const d = normalizzaGiornate(out.dailyActual);
+    if (Object.keys(d).length) out.dailyActual = d; else delete out.dailyActual;
+  }
+  return out;
+}
+
+// Registrazione per giornata (tornei e attività di più giorni): { 'AAAA-MM-GG': { games, durationMin, rpe, note } }.
+// Contiene solo le giornate compilate; i campi non compilati restano null.
+export function normalizzaGiornata(r) {
+  return { games: num(r?.games), durationMin: num(r?.durationMin), rpe: num(r?.rpe), note: String(r?.note || '').trim() };
+}
+const giornataVuota = (r) => r.games == null && r.durationMin == null && r.rpe == null && !r.note;
+function normalizzaGiornate(obj) {
+  const out = {};
+  for (const [date, r] of Object.entries(obj || {})) {
+    const n = normalizzaGiornata(r);
+    if (!giornataVuota(n)) out[date] = n;
+  }
   return out;
 }
 
@@ -82,7 +101,17 @@ export function validateEvent(e) {
     if (a.rpe != null && !(a.rpe >= 1 && a.rpe <= 10)) err.push('RPE da 1 a 10.');
     if (a.games != null && !(Number.isInteger(a.games) && a.games >= 0 && a.games <= 30)) err.push('Partite giocate non valide.');
   }
-  return err;
+  if (e.dailyActual) {
+    const giorni = e.date ? new Set(eachDay(e.date, e.endDate || e.date, MAX_GIORNI_EVENTO)) : new Set();
+    for (const [d, r] of Object.entries(e.dailyActual)) {
+      if (!DATA_RE.test(d)) { err.push('Giornata registrata non valida.'); continue; }
+      if (giorni.size && !giorni.has(d)) err.push('Ci sono giornate già registrate fuori dalle nuove date: riporta le date o togli quei dati.');
+      if (r.durationMin != null && !(r.durationMin > 0 && r.durationMin <= 1440)) err.push('Durata di una giornata: da 1 a 1440 minuti.');
+      if (r.rpe != null && !(r.rpe >= 1 && r.rpe <= 10)) err.push('RPE di una giornata: da 1 a 10.');
+      if (r.games != null && !(Number.isInteger(r.games) && r.games >= 0 && r.games <= 30)) err.push('Partite di una giornata: da 0 a 30.');
+    }
+  }
+  return [...new Set(err)];
 }
 
 export function eventTitle(e) {
@@ -97,11 +126,73 @@ export function isActive(e) {
   return !e.deletedAt && e.status !== 'annullato';
 }
 
-// Carico interno della sessione (session RPE × minuti), solo se registrato davvero.
+// ---- Carico. Sempre e solo da dati inseriti dall'utente (RPE × minuti); un valore ripartito è dichiarato stimato.
+// Modalità di registrazione di un evento svolto:
+//   'giornaliera'  almeno una giornata compilata (tornei e attività di più giorni): carico reale di ogni giornata;
+//   'complessiva'  un solo blocco per tutto l'evento (registrazioni delle versioni precedenti e attività di un giorno);
+//   null           nessun dato.
+export function recordingMode(e) {
+  if (e.dailyActual && Object.keys(e.dailyActual).length) return 'giornaliera';
+  if (e.actual) return 'complessiva';
+  return null;
+}
+
+const caricoDi = (r) => (r && r.rpe > 0 && r.durationMin > 0 ? Math.round(r.rpe * r.durationMin) : null);
+
+// Una riga per ogni giornata dell'evento: dati registrati, carico (solo se ci sono RPE e durata) e se è stato registrato.
+export function eventDayRows(e) {
+  const days = eventDays(e);
+  const mode = recordingMode(e);
+  return days.map((date) => {
+    const r = mode === 'giornaliera' ? e.dailyActual[date] || null : null;
+    return { date, registrata: !!r, games: r?.games ?? null, durationMin: r?.durationMin ?? null, rpe: r?.rpe ?? null, note: r?.note || '', load: caricoDi(r) };
+  });
+}
+
+// Carico per giorno: [{date, load, stimato}]. Con la registrazione giornaliera vale il carico di ogni giornata
+// (le giornate senza durata o RPE non hanno carico e non si stimano); con quella complessiva, se l'evento dura più
+// giorni, il totale è ripartito in parti uguali e ogni giorno è segnato come stimato.
+export function loadByDay(e) {
+  if (e.status !== 'svolto') return [];
+  const mode = recordingMode(e);
+  if (mode === 'giornaliera') return eventDayRows(e).filter((r) => r.load != null).map((r) => ({ date: r.date, load: r.load, stimato: false }));
+  const l = caricoDi(e.actual);
+  if (l == null) return [];
+  const days = eventDays(e);
+  if (days.length <= 1) return [{ date: days[0] || e.date, load: l, stimato: false }];
+  return days.map((date) => ({ date, load: Math.round(l / days.length), stimato: true }));
+}
+
+// Carico totale dell'evento (somma delle giornate registrate, oppure il blocco complessivo), o null se non c'è.
 export function eventLoad(e) {
-  const a = e.actual;
-  if (e.status !== 'svolto' || !a || !(a.rpe > 0) || !(a.durationMin > 0)) return null;
-  return Math.round(a.rpe * a.durationMin);
+  if (e.status !== 'svolto') return null;
+  if (recordingMode(e) === 'giornaliera') {
+    const rows = eventDayRows(e).filter((r) => r.load != null);
+    return rows.length ? rows.reduce((t, r) => t + r.load, 0) : null;
+  }
+  return caricoDi(e.actual);
+}
+
+// Carico dell'evento dentro un intervallo di date (per settimane e periodi): {load, stimato, giorni}.
+export function eventLoadInRange(e, from, to) {
+  const parti = loadByDay(e).filter((x) => x.date >= from && x.date <= to);
+  return { load: parti.reduce((t, x) => t + x.load, 0), stimato: parti.some((x) => x.stimato), giorni: parti.length };
+}
+
+// Riepilogo di un evento a più giorni: giornate registrate, partite, durata e carico totali (null se nessun dato).
+export function eventTotals(e) {
+  const rows = eventDayRows(e);
+  const sum = (k) => { const v = rows.filter((r) => r[k] != null); return v.length ? v.reduce((t, r) => t + r[k], 0) : null; };
+  const conCarico = rows.filter((r) => r.load != null).length;
+  return {
+    mode: recordingMode(e),
+    giorni: rows.length,
+    registrate: rows.filter((r) => r.registrata).length,
+    conCarico,
+    games: sum('games'),
+    durationMin: sum('durationMin'),
+    load: eventLoad(e),
+  };
 }
 
 export function eventsOn(events, date) {
