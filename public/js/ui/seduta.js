@@ -10,7 +10,7 @@ import { entryFor } from '../data/sessione.js';
 import { indicazioneRuolo, indicazioneFase, FASI } from '../core/fase.js';
 import { ruoloDi } from '../core/catalog.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
-import { tocco, conferma, compare } from './movimento.js';
+import { tocco, conferma, compare, vibra } from './movimento.js';
 import { restMini } from './restmini.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, pickExercise, showExercise, undoToast } from './comuni.js';
@@ -169,7 +169,7 @@ export async function view(ctx, { id }) {
       lab.textContent = 'Recupero finito';
       time.textContent = `+${clock(-left)}`;
       box.classList.add('done');
-      if (!beeped && left > -2000) { beeped = true; if (settings.restSound) beep(); navigator.vibrate?.([120, 80, 120]); }
+      if (!beeped && left > -2000) { beeped = true; if (settings.restSound) beep(); vibra([120, 80, 120]); }
       if (left < -120000) stopRest();
     };
     upd();

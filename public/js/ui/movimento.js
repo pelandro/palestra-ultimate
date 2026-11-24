@@ -59,9 +59,17 @@ export const conferma = (el) => anima(el, [{ transform: 'scale(0.6)' }, { transf
 // (<input type="checkbox" switch>) dà un leggero tocco quando cambia, e funziona solo dentro un gesto dell'utente.
 // Lo si usa nascosto fuori da #app (che diventa inerte con i pannelli aperti). Se non è supportato non succede nulla.
 let interruttore = null;
+// La vibrazione è permessa solo dopo che l'utente ha toccato la pagina: prima il browser la blocca (e lo segnala).
+export function vibra(schema) {
+  try {
+    if (typeof navigator.vibrate !== 'function') return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    navigator.vibrate(schema);
+  } catch { /* nessuna vibrazione: non importa */ }
+}
 export function tocco(forza = 'leggero') {
   try {
-    if (typeof navigator.vibrate === 'function' && !/iPhone|iPad|iPod/.test(navigator.userAgent)) { navigator.vibrate(forza === 'forte' ? [12, 40, 12] : 10); return; }
+    if (typeof navigator.vibrate === 'function' && !/iPhone|iPad|iPod/.test(navigator.userAgent)) { vibra(forza === 'forte' ? [12, 40, 12] : 10); return; }
     if (!/iPhone|iPad|iPod/.test(navigator.userAgent || '')) return;
     if (!interruttore) {
       const input = document.createElement('input');
