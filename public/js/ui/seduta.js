@@ -480,6 +480,7 @@ export async function view(ctx, { id }) {
     const restNuovo = w.rest && w.rest !== restPrima ? w.rest : null;
     const annulla = () => {
       if (!live()) return;
+      ultimaFatta = { t: -1e9, x: 0, y: 0 }; // dopo «Annulla» il prossimo «Fatta» è voluto, anche se subito e nello stesso punto
       mutateEntry(e.id, (x) => updateSet(x, s.id, { done: false }, nowIso()));
       if (restNuovo && w.rest === restNuovo) stopRest();
       active = s.id;
