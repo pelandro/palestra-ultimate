@@ -1,5 +1,47 @@
 # Cronologia delle modifiche
 
+## 0.11.0
+
+Revisione completa per iPhone: fascia nera in fondo allo schermo, navigazione con modifiche non salvate, doppio tocco e salvataggi in seduta, piccoli difetti visivi. Nessun cambio ai dati né alla programmazione (archivio versione 4, backup formato 4). Nessuna libreria nuova.
+
+**Fascia nera in fondo allo schermo**
+- **Causa**: nel tema scuro lo sfondo della pagina (`--bg`) è nero puro, mentre la barra delle schede è grigio scuro traslucido. Su iPhone l'area visibile può scendere oltre l'app: iOS a volte lascia la vista spostata dopo aver chiuso la tastiera, e con l'app installata l'area della pagina può risultare più corta dello schermo. In quei casi sotto la barra delle schede restava scoperto lo sfondo nero della pagina, cioè una fascia nera. Il tentativo precedente colorava `html` come la barra, ma il nero del `body` lo copriva; senza barra (seduta, moduli) dava invece una fascia grigia sotto una pagina nera. La prova lo misura sui pixel: sul codice di 0.10.0, sotto la barra c'era `0,0,0`.
+- **Correzione**:
+  - l'app dipinge il proprio sfondo;
+  - la barra delle schede continua sotto il proprio bordo con il suo colore;
+  - lo sfondo oltre l'app segue ciò che sta in fondo: la barra quando c'è, la pagina quando non c'è;
+  - con l'app installata l'app occupa almeno l'altezza intera dello schermo (`100lvh`, solo installata: in Safari la barra finirebbe sotto quelle del browser);
+  - la vista si riallinea anche quando è spostata solo la `visualViewport` (mai con la tastiera aperta né con lo zoom a due dita).
+- **Barra Home**: sugli schermi senza barra delle schede (seduta, moduli) il fondo della pagina ora tiene conto dell'area sicura, e l'ultimo pulsante non finisce più dentro la zona della barra Home.
+
+**Pannelli e navigazione**
+- **Cambio di schermata con modifiche non salvate** (tasto «indietro» di Safari, link, gesto): prima la schermata cambiava e il pannello restava sopra quella nuova. Ora la schermata non cambia e l'app chiede «Scartare le modifiche?». Con «Continua a modificare» si resta nel pannello con quanto scritto; con «Scarta» si arriva alla destinazione. Il passo nella cronologia viene annullato nel verso giusto (indietro, avanti o voce nuova), senza lasciare voci doppie.
+- **Una sola richiesta di conferma**: Esc, tocco sullo sfondo e cambio di schermata insieme non ne aprono due. Una domanda già aperta non si chiude da sola: vale la sua risposta.
+- **Gesti durante le animazioni**: trascinando un pannello mentre entra, o una schermata appena arrivata con il gesto «indietro», l'animazione d'entrata finisce subito e l'elemento segue il dito invece di saltare.
+
+**Seduta**
+- **Doppio tocco su «Fatta»**: il secondo tocco cadeva sul pannello nuovo e segnava fatta anche la serie dopo, oppure riapriva la serie appena fatta. Ora si ignora un secondo tocco entro 400 ms nello stesso punto, se nel frattempo non c'è stata nessun'altra azione: un «Fatta» dopo aver scritto il carico, toccato +, o su un altro esercizio (superset) resta valido.
+- **Salvataggio fallito**: «Termina → Salva» diceva «Seduta salvata» anche se la scrittura non era riuscita. Ora dice «Non sono riuscito a salvare: riprova» e la schermata mostra lo stato vero dell'archivio.
+- **Uscita e rientro immediati**: la seduta si rilegge solo dopo le scritture ancora in coda, così una scrittura successiva non cancella quella in corso.
+- **Avviso della fase** («Settimana di gara», «Gara vicina»…): il titolo compariva due volte («Settimana di gara: Settimana di gara: …»), qui e in Progressione. In seduta si legge solo la prima frase, il resto dietro «Dettagli»: non spinge più gli esercizi di sei righe in basso.
+
+**Piccoli difetti**
+- A 320 px le etichette della barra in basso si toccavano («CalendarioAllenamento»): passano a 10 px, come nelle app di iOS.
+- A 320 px i giorni della settimana nell'editor della scheda erano cerchi da 31 px: ora sono pulsanti alti 44 px, larghi quanto lo spazio.
+- Le prescrizioni senza ripetizioni si leggevano «3 × ?»: ora «3 serie».
+- **Testo grande su schermo stretto**: nelle righe delle liste lo stato a destra («In programma») schiacciava il titolo, che si spezzava a metà parola («Sed/uta B»). Ora il titolo tiene sempre lo spazio minimo; se non basta, valore, stato e freccia vanno insieme sulla riga sotto, allineati a destra, come in iOS. Con il testo normale non cambia nulla.
+- **Pulsante «indietro» con un nome troppo lungo per lo spazio** (320 px, testo grande): resta la freccia, larga 44 px, con il nome completo per VoiceOver, invece di un nome tagliato.
+
+**Prove**
+- Prova da iPhone, nuove sezioni:
+  - fondo dello schermo verificato sui colori veri dello screenshot (tema scuro e chiaro, con e senza barra);
+  - barra Home libera nelle schermate senza barra;
+  - riallineamento della vista;
+  - cambio di schermata con modifiche non salvate (link, «indietro», Esc);
+  - doppio tocco su «Fatta», tocchi rapidi con uscita immediata, archivio che non scrive, avviso della fase.
+- Schermate anche a 402 px (iPhone 17) e su iPad. A 320 px con testo normale e grande si controllano tutte le 24 schermate dell'app.
+- `docs/CHECKLIST_IPHONE.md` aggiornata con le verifiche della fascia inferiore e della navigazione con modifiche non salvate.
+
 ## 0.10.0
 
 Revisione di rifinitura dopo il restyling: gesti più affidabili, timer che regge la sospensione dell'app, seduta più chiara, Oggi più diretta. Nessun cambio ai dati né alla programmazione (archivio versione 4, backup formato 4). Nessuna libreria nuova.

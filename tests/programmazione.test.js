@@ -179,3 +179,10 @@ test('sedute incomplete o saltate non fanno crescere il carico, e una seduta sal
   const d = valutaEsercizio({ pe: prescrizione, ex, workouts: saltate });
   assert.equal(d.azione, 'dati', 'le sedute saltate non contano: resta una sola seduta svolta');
 });
+
+test('describePlan: senza ripetizioni né durata si legge «3 serie», mai «3 × ?»', async () => {
+  const { describePlan } = await import('../public/js/core/programs.js');
+  assert.equal(describePlan({ sets: 3 }), '3 serie');
+  assert.equal(describePlan({ sets: 2, perLato: true }), '2 serie per lato');
+  assert.equal(describePlan({ sets: 3, repsMin: 8, repsMax: 10 }), '3 × 8–10');
+});

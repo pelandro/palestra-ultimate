@@ -26,6 +26,7 @@ export function indietroConGesto() {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { st = null; stacca(); return; } // è uno scorrimento verticale: lo gestisce il browser
       if (dx < 10) return;
       st.attivo = true;
+      st.el.getAnimations?.().forEach((a) => a.finish()); // la schermata appena entrata non deve «saltare» sotto il dito
     }
     e.preventDefault();
     st.dx = Math.max(0, dx);

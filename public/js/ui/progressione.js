@@ -9,7 +9,7 @@ import { passoPer } from '../core/carichi.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { dateStr } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
-import { pickExercise } from './comuni.js';
+import { pickExercise, avvisoFase } from './comuni.js';
 
 const AZIONI = {
   aumenta: ['↑ Sali', 't-gym'], mantieni: ['= Resta', 't-gray'], riduci: ['↓ Scendi', 't-danger'], varia: ['↻ Varia', 't-info'], chiedi: ['? Chiedi', 't-info'], dati: ['… Pochi dati', 't-gray'],
@@ -52,7 +52,7 @@ export async function view(ctx, { id }) {
   const fase = faseDelGiorno({ today: oggi, events, workouts });
   const decisioni = revisioneScheda({ version: v, exMap, workouts, fase, passo: (ex) => passoPer(ex, settings) });
   const root = page({ title: 'Progressione', sub: prog.name, back: { href: `#/schede/${prog.id}`, label: 'Scheda' } });
-  root.append(notice('info', h('span', null, h('b', null, fase.etichetta), ': ', fase.indicazione, fase.note.length ? ` ${fase.note.join(' ')}` : '')));
+  root.append(avvisoFase(fase.etichetta, fase.indicazione + (fase.note.length ? ` ${fase.note.join(' ')}` : '')));
   if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) {
     root.append(empty('progressi', 'Ancora nessuna seduta svolta', 'Dopo almeno due sedute con carichi e sforzo registrati qui compaiono le indicazioni, esercizio per esercizio.'));
     return root;

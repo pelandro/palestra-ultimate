@@ -24,7 +24,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 // Profilo principale per i flussi, e i profili su cui si fanno le schermate (tutti presi da Playwright, non inventati)
 const PRINCIPALE = 'iPhone 14';
-const PROFILI_SCHERMATE = ['iPhone SE (3rd gen)', 'iPhone 14', 'iPhone 15 Pro Max'];
+// 375, 390, 402, 430 px e un iPad (320 px è nella sezione 19)
+const PROFILI_SCHERMATE = ['iPhone SE (3rd gen)', 'iPhone 14', 'iPhone 17', 'iPhone 15 Pro Max', 'iPad Mini'];
 const PROFILO_ORIZZONTALE = 'iPhone 14 landscape';
 
 const problemi = [];
@@ -65,7 +66,9 @@ const SCRIPT_STANDALONE = "Object.defineProperty(navigator, 'standalone', { get:
 // Tastiera simulata: una visualViewport finta che l'app legge come quella vera. `__tastiera(px)` la apre di quell'altezza.
 const SCRIPT_TASTIERA = `(() => {
   const vv = new EventTarget(); let kb = 0;
-  Object.defineProperties(vv, { height: { get: () => innerHeight - kb }, width: { get: () => innerWidth }, offsetTop: { value: 0 }, offsetLeft: { value: 0 }, pageTop: { value: 0 }, pageLeft: { value: 0 }, scale: { value: 1 } });
+  let spost = 0; let scala = 1;
+  Object.defineProperties(vv, { height: { get: () => innerHeight - kb }, width: { get: () => innerWidth }, offsetTop: { get: () => spost }, offsetLeft: { value: 0 }, pageTop: { get: () => spost + scrollY }, pageLeft: { value: 0 }, scale: { get: () => scala } });
+  window.__vista = (o, s) => { spost = o; scala = s; };
   Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
   window.__tastiera = (px) => { kb = px; vv.dispatchEvent(new Event('resize')); };
 })();`;
@@ -185,6 +188,34 @@ const hash = (page) => page.evaluate(() => location.hash);
 const vai = async (page, h) => { await page.evaluate((x) => { location.hash = '#/' + x; }, h); await page.waitForTimeout(250); await animazioniFinite(page); };
 const dimPng = (buf) => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
 const num = (px) => parseFloat(px) || 0;
+// Lettura dei pixel di uno screenshot PNG (8 bit, RGB o RGBA, senza interlacciamento: quelli di Playwright), senza dipendenze.
+function leggiPng(buf) {
+  const zlib = require('zlib');
+  let p = 8; let w = 0; let hgt = 0; let tipo = 0; const idat = [];
+  while (p < buf.length) {
+    const len = buf.readUInt32BE(p); const nome = buf.toString('ascii', p + 4, p + 8); const dati = buf.subarray(p + 8, p + 8 + len);
+    if (nome === 'IHDR') { w = dati.readUInt32BE(0); hgt = dati.readUInt32BE(4); tipo = dati[9]; assert.equal(dati[8], 8, 'PNG a 8 bit'); assert.equal(dati[12], 0, 'PNG non interlacciato'); }
+    else if (nome === 'IDAT') idat.push(dati);
+    else if (nome === 'IEND') break;
+    p += 12 + len;
+  }
+  const bpp = tipo === 6 ? 4 : tipo === 2 ? 3 : 0;
+  assert.ok(bpp, `PNG di tipo ${tipo} non gestito`);
+  const raw = zlib.inflateSync(Buffer.concat(idat)); const riga = w * bpp; const out = Buffer.alloc(hgt * riga);
+  for (let y = 0; y < hgt; y++) {
+    const f = raw[y * (riga + 1)];
+    for (let x = 0; x < riga; x++) {
+      const a = raw[y * (riga + 1) + 1 + x]; const l = x >= bpp ? out[y * riga + x - bpp] : 0; const u = y ? out[(y - 1) * riga + x] : 0; const ul = x >= bpp && y ? out[(y - 1) * riga + x - bpp] : 0;
+      let v = a;
+      if (f === 1) v = a + l; else if (f === 2) v = a + u; else if (f === 3) v = a + ((l + u) >> 1);
+      else if (f === 4) { const pp = l + u - ul; const pa = Math.abs(pp - l); const pb = Math.abs(pp - u); const pc = Math.abs(pp - ul); v = a + (pa <= pb && pa <= pc ? l : pb <= pc ? u : ul); }
+      out[y * riga + x] = v & 255;
+    }
+  }
+  return { w, h: hgt, px: (x, y) => [out[y * riga + x * bpp], out[y * riga + x * bpp + 1], out[y * riga + x * bpp + 2]] };
+}
+const rgbDi = (s) => (s.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
+const distanza = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 // Playwright non sa scorrere con la rotella in WebKit mobile (e un dito vero qui non c'è): si sposta l'area che scorre, come farebbe il dito.
 const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('view').scrollBy({ top: d, behavior: 'instant' }); }, dy);
 
@@ -217,7 +248,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(r.h, d.viewport.height, `${nome}: altezza ${r.h} invece di ${d.viewport.height}`);
       assert.equal(r.dpr, d.deviceScaleFactor, `${nome}: scala dello schermo ${r.dpr} invece di ${d.deviceScaleFactor}`);
       assert.ok(r.grossolano && r.senzaHover && r.touch, `${nome}: tocco non riconosciuto (pointer coarse ${r.grossolano}, hover none ${r.senzaHover}, ontouchstart ${r.touch})`);
-      assert.ok(/iPhone/.test(r.ua), `${nome}: user agent senza iPhone`);
+      assert.ok(/iPhone|iPad/.test(r.ua), `${nome}: user agent senza iPhone né iPad`);
       assert.ok(/viewport-fit=cover/.test(r.meta), 'viewport-fit=cover serve per usare tutto lo schermo e l\'area sicura');
       assert.ok(!r.scorreOrizz, `${nome}: scorrimento orizzontale`);
       // un tocco vero cambia schermata
@@ -698,6 +729,11 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   });
 
   // ===================================================================================================================
+  // tutte le schermate dell'app (a 320 px, testo normale e grande)
+  const TUTTE_LE_SCHERMATE = (d) => [['oggi', 'oggi'], ['seduta', `seduta/${d.vivoId}`], ['calendario', 'calendario'], ['calendario-settimana', `calendario/settimana/${giorno(0)}`], ['calendario-giorno', `calendario/giorno/${giorno(0)}`],
+    ['nuova-attivita', 'attivita/nuova'], ['allenamento', 'schede'], ['scheda', `schede/${d.programId}`], ['progressione', `schede/${d.programId}/progressione`], ['nuova-scheda', 'schede/nuova'], ['chiedi-a-claude', 'schede/claude'], ['importa', 'schede/importa'],
+    ['esercizi', 'esercizi'], ['esercizio-catalogo', 'esercizi/goblet_squat'], ['progressi', 'progressi'], ['storico', 'progressi/storico'], ['esercizio', 'progressi/esercizio/goblet_squat'], ['atleta', 'progressi/atleta'], ['test', 'progressi/test'],
+    ['profilo', 'profilo'], ['dati', 'profilo/dati'], ['impostazioni', 'profilo/impostazioni'], ['backup', 'profilo/backup'], ['promemoria', 'profilo/promemoria']];
   const SCHERMATE = (d) => [['oggi', 'oggi'], ['calendario', 'calendario'], ['allenamento', 'schede'], ['scheda', `schede/${d.programId}`], ['progressi', 'progressi'], ['esercizi', 'esercizi'], ['esercizio', 'progressi/esercizio/goblet_squat'], ['profilo', 'profilo'], ['seduta', `seduta/${d.vivoId}`], ['nuova-attivita', 'attivita/nuova']];
   for (const tema of ['scuro', 'chiaro']) {
     await prova(`12. Schermate su iPhone, tema ${tema}: screenshot, scorrimento orizzontale, sovrapposizioni, testi tagliati`, async () => {
@@ -838,16 +874,16 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p.waitForTimeout(400);
       assert.equal(await aperti(), 0, 'cambiando schermata con la cronologia non resta un pannello della schermata precedente');
       await pulito();
-      // un pannello con modifiche non salvate NON si perde per un cambio di schermata: resta e chiede
+      // un pannello con modifiche non salvate: cambiando schermata la schermata NON cambia finché non si sceglie (vedi sezione 22)
       await vai(p, 'progressi/test');
       await p.getByRole('button', { name: 'Registra un risultato' }).first().tap();
       await p.waitForSelector('#layer .sheet input'); await animazioniFinite(p);
       await p.locator('#layer .sheet label.field', { hasText: 'Risultato' }).locator('input').fill('44');
       await p.evaluate(() => { location.hash = '#/oggi'; });
-      await p.waitForTimeout(600);
-      assert.equal(await p.locator('#layer .sheet').count(), 1, 'con modifiche non salvate il pannello resta aperto');
-      assert.equal(await p.locator('#layer .sheet label.field', { hasText: 'Risultato' }).locator('input').inputValue(), '44', 'e il valore scritto non si perde');
-      await p.keyboard.press('Escape'); await p.locator('#layer .sheet', { hasText: 'Scartare le modifiche?' }).getByRole('button', { name: 'Scarta' }).tap();
+      await p.locator('#layer .sheet', { hasText: 'Scartare le modifiche?' }).waitFor();
+      assert.equal(await hash(p), '#/progressi/test', 'con modifiche non salvate la schermata non cambia finché non si sceglie');
+      await p.locator('#layer .sheet', { hasText: 'Scartare le modifiche?' }).getByRole('button', { name: 'Scarta' }).tap();
+      await p.waitForFunction(() => location.hash === '#/oggi');
       await pulito();
     } finally { raccogli({ errori: e }); await c.close(); }
   });
@@ -996,7 +1032,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const c = await apri(browser, base, 'iPhone SE (3rd gen)', { viewport: { width: 320, height: 568 }, testoPx: px === 17 ? null : px });
       try {
         const p = c.page;
-        for (const [nome, rotta] of [['oggi', 'oggi'], ['seduta', `seduta/${c.dati.vivoId}`], ['calendario', 'calendario'], ['progressi', 'progressi'], ['profilo', 'profilo'], ['allenamento', 'schede'], ['esercizio', 'progressi/esercizio/goblet_squat']]) { await vai(p, rotta); await shot(`piccolo-320-${etichetta}-${nome}`, p); }
+        for (const [nome, rotta] of TUTTE_LE_SCHERMATE(c.dati)) { await vai(p, rotta); await shot(`piccolo-320-${etichetta}-${nome}`, p); }
         // il pannello della serie con testo grande e il pannello «Termina seduta»
         await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
         const lp = await p.locator('.panel').boundingBox(); assert.ok(lp.x >= 0 && lp.x + lp.width <= 320 + 1, `${etichetta}: il pannello della serie sta nello schermo (${Math.round(lp.x)}–${Math.round(lp.x + lp.width)})`);
@@ -1013,7 +1049,222 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   });
 
   // ===================================================================================================================
-  await prova('20. Nessun errore nella console né eccezioni durante la prova', async () => {
+  // Revisione 0.11.0: fondo dello schermo, navigazione con modifiche non salvate, seduta e salvataggi
+  // ===================================================================================================================
+  await prova('21. Fondo dello schermo: nessuna fascia di colore diverso sotto l\'app, barra Home libera (verifica sui pixel)', async () => {
+    // Su iPhone l'area visibile può scendere oltre l'app (vista lasciata spostata dopo la tastiera, area della pagina più corta
+    // dello schermo nell'app installata). Qui la si fa scendere apposta di 60 px spostando l'app verso l'alto, poi si leggono i
+    // colori veri dello screenshot nella fascia scoperta: devono essere quelli di ciò che sta in fondo (barra delle schede o pagina).
+    const SPOSTA = 60;
+    for (const tema of ['scuro', 'chiaro']) {
+      const c = await apri(browser, base, PRINCIPALE, { tema });
+      try {
+        const p = c.page; const H = p.viewportSize().height; const W = p.viewportSize().width;
+        const fascia = async (nome) => {
+          await p.addStyleTag({ content: `#app { transform: translateY(-${SPOSTA}px) !important; }` }).then((el) => el.evaluate((n) => { n.id = 'prova-spostamento'; }));
+          await p.waitForTimeout(150);
+          const img = leggiPng(await p.screenshot({ scale: 'css' }));
+          await p.evaluate(() => document.getElementById('prova-spostamento')?.remove());
+          const campioni = [];
+          for (const y of [H - SPOSTA + 4, H - Math.round(SPOSTA / 2), H - 3]) for (const x of [12, Math.round(W / 2), W - 12]) campioni.push(img.px(x, y));
+          return { campioni, nome };
+        };
+        const colore = (expr) => p.evaluate((e) => { const d = document.createElement('div'); d.style.background = e; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, expr).then(rgbDi);
+        // a) con la barra delle schede (Oggi): sotto la barra continua il colore della barra, non il nero della pagina
+        await vai(p, 'oggi');
+        const barra = await colore('var(--bar-solid)'); const pagina = await colore('var(--bg)');
+        const a = await fascia('con barra');
+        for (const px of a.campioni) assert.ok(distanza(px, barra) <= 8, `${tema}, con la barra delle schede: sotto la barra c'è ${px.join(',')} invece del colore della barra ${barra.join(',')} (fascia visibile)`);
+        // b) senza barra (seduta): sotto la pagina continua lo sfondo della pagina
+        await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.sessionbar');
+        const b = await fascia('senza barra');
+        for (const px of b.campioni) assert.ok(distanza(px, pagina) <= 8, `${tema}, senza barra delle schede: sotto la pagina c'è ${px.join(',')} invece dello sfondo ${pagina.join(',')} (fascia visibile)`);
+        // c) lo sfondo oltre l'app segue la schermata: colore della barra con la barra, della pagina senza
+        assert.deepEqual(rgbDi(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)), pagina, `${tema}: senza barra il fondo del documento è quello della pagina`);
+        await vai(p, 'calendario');
+        assert.deepEqual(rgbDi(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)), barra, `${tema}: con la barra il fondo del documento è quello della barra`);
+      } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+    }
+    // d) app installata: l'app occupa almeno l'altezza intera dello schermo e la barra delle schede tocca il fondo
+    const k = await apri(browser, base, PRINCIPALE, { standalone: true, area: { t: 47, b: 34, l: 0, r: 0 } });
+    try {
+      const p = k.page;
+      assert.ok(await p.evaluate(() => document.documentElement.classList.contains('installata')), 'l\'app installata è riconosciuta prima del primo disegno');
+      const m = await p.evaluate(() => ({ app: document.getElementById('app').getBoundingClientRect().height, H: innerHeight, tab: document.getElementById('tabbar').getBoundingClientRect().bottom }));
+      assert.ok(m.app >= m.H, `app installata: l'app è alta quanto lo schermo (${m.app} su ${m.H})`);
+      assert.equal(Math.round(m.tab), m.H, 'app installata: la barra delle schede arriva in fondo');
+      // e) schermate senza barra delle schede: l'ultimo pulsante non finisce nella zona della barra Home (34 px)
+      await vai(p, `seduta/${k.dati.vivoId}`); await p.waitForSelector('.sessionbar');
+      await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(150);
+      const ultimo = await p.evaluate(() => { const b = [...document.querySelectorAll('#view button, #view a')].filter((e) => e.getBoundingClientRect().height > 0).pop(); return b.getBoundingClientRect().bottom; });
+      assert.ok(ultimo <= m.H - 34, `seduta: l'ultimo pulsante finisce a ${Math.round(ultimo)} px, dentro la zona della barra Home (oltre ${m.H - 34})`);
+      for (const r of ['attivita/nuova', 'schede/nuova', 'profilo/dati']) {
+        await vai(p, r); await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(150);
+        const u = await p.evaluate(() => { const b = [...document.querySelectorAll('#view button, #view a, #view input, #view textarea, #view select')].filter((e) => e.getBoundingClientRect().height > 0).pop(); return b ? b.getBoundingClientRect().bottom : 0; });
+        const conBarra = await p.evaluate(() => !document.getElementById('tabbar').classList.contains('hidden'));
+        assert.ok(conBarra || u <= m.H - 34, `${r}: l'ultimo controllo finisce a ${Math.round(u)} px, dentro la zona della barra Home`);
+      }
+    } finally { raccogli({ errori: k.errori }); await k.ctx.close(); }
+    // f) vista spostata dopo la tastiera (visualViewport.offsetTop > 0): l'app la riporta in posizione, ma non con la tastiera
+    //    aperta né con la pagina ingrandita con due dita
+    const t = await apri(browser, base, PRINCIPALE, { tastiera: true });
+    try {
+      const p = t.page;
+      const prova = (offset, scala, kb) => p.evaluate(([o, sc, kb]) => {
+        let chiamate = 0; const orig = window.scrollTo;
+        window.scrollTo = (...a) => { chiamate++; return orig.apply(window, a); };
+        window.__vista(o, sc);
+        document.documentElement.classList.toggle('kb-aperta', kb);
+        window.visualViewport.dispatchEvent(new Event('scroll'));
+        window.scrollTo = orig;
+        window.__vista(0, 1);
+        document.documentElement.classList.remove('kb-aperta');
+        return chiamate;
+      }, [offset, scala, kb]);
+      assert.ok((await prova(48, 1, false)) >= 1, 'vista spostata a tastiera chiusa: l\'app la riallinea');
+      assert.equal(await prova(48, 1, true), 0, 'con la tastiera aperta lo spostamento serve: non si tocca');
+      assert.equal(await prova(48, 2, false), 0, 'con la pagina ingrandita con due dita non si tocca lo zoom dell\'utente');
+      assert.equal(await prova(0, 1, false), 0, 'vista al suo posto: nessuna azione');
+    } finally { raccogli({ errori: t.errori }); await t.ctx.close(); }
+  });
+
+  await prova('22. Cambio di schermata con modifiche non salvate: si chiede, si resta o si scarta, mai pannelli sopra la schermata sbagliata', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { vivo: false });
+    try {
+      const p = c.page;
+      const conferma = () => p.locator('#layer .sheet', { hasText: 'Scartare le modifiche?' });
+      const scrivi = async (valore) => {
+        await vai(p, 'progressi/test');
+        await p.getByRole('button', { name: 'Registra un risultato' }).first().tap();
+        await p.waitForSelector('#layer .sheet input'); await animazioniFinite(p);
+        await p.locator('#layer .sheet label.field', { hasText: 'Risultato' }).locator('input').fill(valore);
+      };
+      const titolo = () => p.evaluate(() => document.querySelector('#view h1')?.textContent || '');
+      // a) un link (o il codice) porta altrove: la schermata resta, si chiede una volta sola anche se si insiste
+      await vai(p, 'oggi'); await scrivi('44');
+      await p.evaluate(() => { location.hash = '#/calendario'; });
+      await conferma().waitFor();
+      await p.evaluate(() => { location.hash = '#/profilo'; }); // secondo tentativo mentre si chiede
+      await p.waitForTimeout(300);
+      assert.equal(await conferma().count(), 1, 'una sola richiesta di conferma');
+      assert.equal(await hash(p), '#/progressi/test', 'l\'indirizzo resta quello della schermata mostrata');
+      assert.equal(await titolo(), 'Progressi', 'la schermata sotto non è cambiata');
+      // «Continua a modificare»: si resta nel pannello, con il valore scritto, senza cambiare schermata
+      await conferma().getByRole('button', { name: 'Continua a modificare' }).tap();
+      await conferma().waitFor({ state: 'detached' }); await p.waitForTimeout(300);
+      assert.equal(await hash(p), '#/progressi/test');
+      assert.equal(await p.locator('#layer .sheet').count(), 1, 'il pannello resta aperto');
+      assert.equal(await p.locator('#layer .sheet label.field', { hasText: 'Risultato' }).locator('input').inputValue(), '44', 'il valore scritto resta');
+      assert.equal(await p.locator('#app[inert]').count(), 1, 'la schermata dietro resta inattiva');
+      // b) tasto «indietro» di Safari: stessa logica; con «Scarta» si arriva alla schermata precedente, pulita
+      await p.goBack();
+      await conferma().waitFor();
+      assert.equal(await hash(p), '#/progressi/test', '«indietro» con modifiche: la schermata non cambia finché non si sceglie');
+      await conferma().getByRole('button', { name: 'Scarta' }).tap();
+      await p.waitForFunction(() => location.hash === '#/oggi', null, { timeout: 4000 });
+      await p.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
+      assert.equal(await p.locator('#app[inert]').count(), 0, 'dopo «Scarta» l\'app è attiva');
+      assert.equal(await titolo(), 'Oggi', 'si arriva davvero alla schermata di destinazione');
+      // c) Esc chiede; se mentre chiede si tenta anche di cambiare schermata, la richiesta resta una sola
+      await scrivi('45');
+      await p.keyboard.press('Escape');
+      await conferma().waitFor();
+      await p.evaluate(() => { location.hash = '#/profilo'; });
+      await p.waitForTimeout(400);
+      assert.equal(await conferma().count(), 1, 'Esc e cambio di schermata insieme: una sola richiesta');
+      assert.equal(await hash(p), '#/progressi/test');
+      await conferma().getByRole('button', { name: 'Scarta' }).tap();
+      await p.waitForFunction(() => location.hash === '#/profilo' && !document.querySelector('#layer .sheet'), null, { timeout: 4000 });
+      // Esc da solo con «Scarta»: si chiude il pannello e si resta sulla schermata
+      await scrivi('46');
+      await p.keyboard.press('Escape'); await conferma().waitFor();
+      await conferma().getByRole('button', { name: 'Scarta' }).tap();
+      await p.waitForFunction(() => !document.querySelector('#layer .sheet'));
+      assert.equal(await hash(p), '#/progressi/test', 'chiudere il pannello non cambia schermata');
+      // d) pannello senza modifiche: si chiude e la schermata cambia subito, senza domande
+      await p.getByRole('button', { name: 'Registra un risultato' }).first().tap(); await p.waitForSelector('#layer .sheet'); await animazioniFinite(p);
+      await p.evaluate(() => { location.hash = '#/oggi'; });
+      await p.waitForFunction(() => location.hash === '#/oggi' && !document.querySelector('#layer .sheet'));
+      assert.equal(await conferma().count(), 0, 'nessuna domanda senza modifiche');
+      // e) il fuoco torna nella pagina e la pagina è utilizzabile
+      await p.waitForSelector('.largetitle');
+      assert.equal(await p.locator('#app[inert]').count(), 0);
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('23. Seduta: doppio tocco su «Fatta», salvataggi rapidi, errore dell\'archivio, avviso della fase', async () => {
+    const c = await apri(browser, base, PRINCIPALE);
+    try {
+      const p = c.page;
+      const leggi = () => p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const w = await createRepo(await openBackend()).getWorkout(id); return { fatte: w.entries.flatMap((e) => e.sets).filter((s) => s.done && !s.deletedAt).length, carichi: w.entries[0].sets.map((s) => s.load) }; }, c.dati.vivoId);
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
+      // a) doppio tocco su «Fatta»: una sola serie fatta (il secondo tocco cadrebbe sul pannello della serie dopo)
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
+      const b = await p.getByRole('button', { name: 'Fatta', exact: true }).boundingBox();
+      // due tocchi veri nello stesso punto a 80 ms: il secondo cade su ciò che il primo ha messo lì (serie dopo, riga appena fatta)
+      await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(80);
+      await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+      await p.waitForTimeout(600);
+      const nFatte = await p.locator('.setrow.done').count();
+      assert.equal(nFatte, 1, `doppio tocco su «Fatta»: una sola serie fatta (${nFatte})`);
+      assert.equal((await leggi()).fatte, 1, 'e nell\'archivio ce n\'è una sola');
+      assert.match(await p.locator('.panel .head').textContent(), /Serie 2 di 3/, 'il pannello attivo è quello della serie dopo, non la serie appena fatta riaperta');
+      // dopo una pausa normale il tocco successivo vale
+      await p.waitForTimeout(500);
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      await p.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 2);
+      // b) tocchi rapidi in sequenza e uscita immediata dalla schermata: nulla si perde e la seduta riletta è quella giusta
+      for (let i = 0; i < 6; i++) await p.getByRole('button', { name: 'Aumenta carico' }).tap();
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      await p.locator('.sessionbar a.back').tap(); // subito, mentre le scritture sono in coda
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.sessionbar');
+      const dopo = await leggi();
+      assert.equal(dopo.fatte, 3, `tre serie fatte nell'archivio (${dopo.fatte})`);
+      assert.equal(await p.locator('.setrow.done').count(), 3, 'la schermata riletta mostra le tre serie');
+      assert.ok(dopo.carichi.includes(35), `il carico portato a 35 kg con sei tocchi è salvato (${dopo.carichi.join(', ')})`);
+      // c) archivio che non scrive: niente «Salvato» né «Seduta salvata»; tornato l'archivio, «riprova» salva
+      await p.evaluate(() => { window.__putOriginale = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'workouts') throw new DOMException('Disco pieno (prova)', 'QuotaExceededError'); return window.__putOriginale.apply(this, a); }; });
+      await p.getByRole('button', { name: 'Aumenta carico' }).first().tap().catch(() => {});
+      await p.getByRole('button', { name: 'Aggiungi serie' }).first().tap();
+      await p.waitForSelector('.saved.err');
+      assert.match(await p.locator('.saved').textContent(), /Non salvato/, 'scrittura fallita: la barra dice «Non salvato»');
+      await p.locator('.sessionbar').getByRole('button', { name: 'Termina' }).tap();
+      await p.locator('#layer .sheet').getByRole('button', { name: 'Salva' }).tap();
+      await p.waitForSelector('.toast');
+      const avviso = await p.locator('.toast').textContent();
+      assert.ok(!/Seduta salvata/.test(avviso), `con l'archivio che non scrive non si dice «Seduta salvata» (avviso: «${avviso}»)`);
+      assert.match(avviso, /Non sono riuscito a salvare/);
+      await p.waitForSelector('.sessionbar');
+      assert.equal(await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).status; }, c.dati.vivoId), 'in_corso', 'la seduta resta in corso: nulla è stato scritto a metà');
+      await p.evaluate(() => { IDBObjectStore.prototype.put = window.__putOriginale; });
+      await p.getByRole('button', { name: 'Aggiungi serie' }).first().tap();
+      await p.waitForSelector('.saved.ok');
+      // d) avviso della fase in seduta: titolo una volta sola, una frase, il resto dietro «Dettagli»
+      const fase = await p.evaluate(async (tra3) => {
+        const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { startFromProgram } = await import('/js/data/sessione.js');
+        const repo = createRepo(await openBackend());
+        await repo.saveEvent({ type: 'torneo', date: tra3, endDate: tra3, title: 'Torneo di prova', gamesPlanned: 6 });
+        const prog = (await repo.listPrograms()).find((x) => x.isCurrent); const pr = await repo.getProgram(prog.id);
+        const w = await startFromProgram(repo, prog.id, pr.active.id, pr.active.sessions[0].id); return w.id;
+      }, giorno(3));
+      await vai(p, `seduta/${fase}`); await p.waitForSelector('.sessionbar');
+      const testo = (await p.locator('#view .notice.info').first().textContent()).trim();
+      assert.ok(testo.length > 0, 'c\'è l\'avviso della fase');
+      const titoloFase = testo.split(':')[0];
+      assert.equal(testo.split(titoloFase + ':').length - 1, 1, `il titolo della fase compare una volta sola («${testo.slice(0, 60)}…»)`);
+      const btn = p.locator('#view .notice.info').first().getByRole('button', { name: 'Dettagli' });
+      if (await btn.count()) {
+        const prima = (await p.locator('#view .notice.info').first().boundingBox()).height;
+        await btn.tap();
+        assert.ok((await p.locator('#view .notice.info').first().boundingBox()).height > prima, '«Dettagli» mostra il resto');
+        assert.equal(await p.locator('#view .notice.info').first().getByRole('button', { name: 'Meno' }).getAttribute('aria-expanded'), 'true');
+      }
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  // ===================================================================================================================
+  await prova('24. Nessun errore nella console né eccezioni durante la prova', async () => {
     const unici = [...new Set(tuttiErrori)];
     unici.forEach((e) => console.log(' - ' + e));
     assert.deepEqual(unici, [], 'errori nel browser');

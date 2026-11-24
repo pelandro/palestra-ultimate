@@ -91,3 +91,31 @@ test('gesti e timer: interruzioni gestite e ascoltatori sempre tolti', () => {
   assert.match(seduta, /aggiornaTempo\?\.\(\); aggiornaRecupero\?\.\(\)/, 'al ritorno in primo piano il tempo si ricalcola dagli orari');
   assert.ok(fs.existsSync(path.join(radice, 'docs/CHECKLIST_IPHONE.md')), 'checklist per l\'iPhone reale');
 });
+
+test('fondo dello schermo e navigazione con modifiche non salvate: le regole restano', () => {
+  const css = leggi('public/css/app.css');
+  const main = leggi('public/js/main.js');
+  const kit = leggi('public/js/ui/kit.js');
+  // il fondo oltre l'app segue ciò che sta in fondo: barra delle schede o pagina (mai un colore fisso diverso dalla pagina)
+  assert.match(css, /html \{ background: var\(--bg\);/, 'senza barra delle schede il fondo del documento è quello della pagina');
+  assert.match(css, /html\.con-tabbar \{ background: var\(--bar-solid\); \}/, 'con la barra il fondo del documento è quello della barra');
+  assert.match(css, /#app \{[^}]*background: var\(--bg\)/, 'l\'app dipinge il proprio sfondo');
+  assert.match(css, /#tabbar::after \{[^}]*top: 100%[^}]*background: var\(--bar-solid\)/, 'la barra delle schede continua sotto il proprio bordo');
+  assert.match(css, /\.no-tabs #view \{ padding-bottom: calc\(var\(--sab\) \+ 32px\); \}/, 'senza barra delle schede il fondo della pagina lascia libera la barra Home');
+  assert.match(css, /html\.installata #app \{[^}]*100lvh/, 'app installata: almeno l\'altezza intera dello schermo');
+  assert.match(main, /classList\.toggle\('con-tabbar', visible\)/);
+  assert.match(leggi('public/js/tema-iniziale.js'), /classList\.add\('installata'\)/, 'l\'app installata si riconosce prima del primo disegno');
+  assert.match(leggi('public/js/ui/vista.js'), /vv\.offsetTop > 1/, 'la vista spostata (visualViewport) si riallinea');
+  // il cambio di schermata passa dal controllo dei pannelli e non procede se l'utente resta nel pannello
+  assert.match(main, /window\.addEventListener\('hashchange', alCambioRotta\)/);
+  assert.match(main, /ok = await chiudiPannelliConConferma\(\)/);
+  assert.match(main, /if \(!ok\) return;/, 'rifiutata la chiusura, la navigazione non prosegue');
+  assert.match(kit, /if \(en\.domanda\) \{ if \(!\(await en\.chiusa\)\) return false; continue; \}/, 'una domanda già aperta vale la sua risposta');
+  assert.match(kit, /if \(!en\.domanda\) en\.chiudi\(\)/, 'le domande aperte non si chiudono da sole');
+  assert.match(kit, /if \(!chiedendo\) chiedendo = askConfirm/, 'una sola richiesta di conferma alla volta');
+  // seduta: doppio tocco e salvataggio fallito
+  const seduta = leggi('public/js/ui/seduta.js');
+  assert.match(seduta, /if \(doppioTocco\(ev\)\) return;/);
+  assert.match(seduta, /toast\(!ok \? 'Non sono riuscito a salvare: riprova'/, 'nessun «Seduta salvata» se la scrittura fallisce');
+  assert.match(seduta, /await codaSalvataggi;\n  let w = await repo\.getWorkout\(id\);/, 'la seduta si rilegge dopo le scritture in coda');
+});

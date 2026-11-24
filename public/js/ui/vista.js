@@ -1,8 +1,13 @@
 // Su iPhone, con l'app installata, la finestra può restare spostata dopo la tastiera o al ritorno nell'app
-// (si vede una fascia nera sotto la barra delle schede). Il documento non dovrebbe mai scorrere: appena succede
-// lo si riporta in alto. Non è verificabile fuori da un iPhone vero, quindi è solo una protezione in più.
+// (si vede una fascia sotto la barra delle schede). Il documento non dovrebbe mai scorrere: appena succede
+// lo si riporta in alto. Lo spostamento può essere del documento (scrollY) o solo della parte visibile
+// (visualViewport.offsetTop): si controllano tutti e due, ma mai con la tastiera aperta (lì lo spostamento serve a
+// mostrare il campo) né con la pagina ingrandita dall'utente con due dita (si rispetta il suo zoom).
+// Su un iPhone vero va verificato a mano (docs/CHECKLIST_IPHONE.md).
 export function proteggiVista() {
-  const riallinea = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
+  const vv = window.visualViewport;
+  const spostata = () => !!vv && Math.abs((vv.scale || 1) - 1) < 0.01 && vv.offsetTop > 1 && !document.documentElement.classList.contains('kb-aperta');
+  const riallinea = () => { if (window.scrollX || window.scrollY || spostata()) window.scrollTo(0, 0); };
   const piuTardi = () => { riallinea(); setTimeout(riallinea, 120); setTimeout(riallinea, 400); };
   addEventListener('focusout', piuTardi);
   addEventListener('pageshow', piuTardi);

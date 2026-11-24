@@ -128,9 +128,13 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* touch-action: manipulation toglie lo zoom al doppio tocco (che sui pulsanti + e − dava fastidio), ma lascia
    lo zoom con due dita, importante per l'accessibilità. */
-/* Su iPhone, in alcuni casi, l'area visibile è più alta della pagina: lo sfondo oltre la pagina prende il colore
-   della barra in basso, così non resta una fascia nera sotto di essa. */
-html { background: var(--bar-solid); font-size: var(--fs-body); }
+/* Fondo dello schermo (fascia inferiore su iPhone). Su iPhone l'area visibile può scendere oltre l'app: dopo la tastiera
+   iOS può lasciare la vista spostata, e con l'app installata l'area della pagina può risultare più corta dello schermo.
+   Quello che si vede lì è lo sfondo del documento: deve essere il colore di ciò che sta davvero in fondo, cioè la barra
+   delle schede quando c'è (html.con-tabbar, impostata da main.js) e lo sfondo della pagina quando non c'è (seduta, moduli).
+   Prima era sempre il colore della barra, mentre la pagina nel tema scuro è nera: ne usciva una fascia di colore diverso. */
+html { background: var(--bg); font-size: var(--fs-body); }
+html.con-tabbar { background: var(--bar-solid); }
 /* Solo su iPhone e iPad: la base dei testi è quella scelta nelle Impostazioni (Dimensioni testo). */
 @supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
   html { font: -apple-system-body; }
@@ -168,7 +172,11 @@ svg { flex: none; }
 /* ---------- Impaginazione */
 /* L'app occupa sempre tutto lo schermo e il documento non scorre mai (scorre solo #view): così, se iOS sposta la
    pagina per mostrare un campo con la tastiera, non resta una fascia vuota sotto la barra delle schede. */
-#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+/* App installata sulla schermata Home: l'app occupa almeno l'altezza intera dello schermo (100lvh), anche se iOS dovesse
+   dare all'area della pagina un'altezza più corta (la barra delle schede finirebbe sopra il fondo, lasciando una fascia).
+   Solo installata: in Safari 100lvh è l'altezza con le barre del browser nascoste e la barra delle schede finirebbe sotto di esse. */
+html.installata #app { bottom: auto; height: max(100%, 100lvh); }
 #view {
   flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; outline: none;
   padding: 0 calc(var(--sar) + var(--gut)) 32px calc(var(--sal) + var(--gut));
@@ -202,6 +210,8 @@ svg { flex: none; }
 }
 .back svg { width: 26px; height: 26px; stroke-width: 2.4; }
 .back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
+.back.corta { min-width: 44px; } /* nome troppo lungo per lo spazio: resta la freccia (main.js), ma il bersaglio resta largo 44 px */
+.back.corta span { display: none; }
 .navbtn { min-height: 44px; min-width: 44px; padding: 0 6px; display: inline-grid; place-items: center; background: none; border: 0; color: var(--accent-text); font-size: var(--fs-body); text-decoration: none; border-radius: var(--r-sm); }
 .navbtn.strong { font-weight: 600; }
 .navbtn svg { width: 24px; height: 24px; }
@@ -251,6 +261,13 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .cell.danger .t { color: var(--danger); }
 .cell.accent .t { color: var(--accent-text); }
 .cell .grow { flex: 1; min-width: 0; }
+/* Testo grande su schermo stretto: lo stato a destra («In programma») schiacciava il titolo, che si spezzava a metà parola
+   («Sed/uta B»). Il titolo tiene almeno 5em; se non c'è posto, stato e freccia vanno sotto, allineati a destra (come in iOS). */
+.cell { flex-wrap: wrap; row-gap: 4px; }
+.cell .grow { flex-basis: 5em; }
+.cell > .status, .cell > .acc, .cell > .chev, .cell > .v { margin-left: auto; }
+.cell .acc { display: inline-flex; align-items: center; gap: 12px; min-width: 0; max-width: 62%; }
+.cell .acc .v { max-width: none; }
 .tile { width: 30px; height: 30px; border-radius: var(--r-xs); display: grid; place-items: center; flex: none; color: var(--on-color); background: var(--surface-3); }
 .tile svg { width: 18px; height: 18px; stroke-width: 2.2; }
 .tile.lg { width: 40px; height: 40px; border-radius: var(--r-sm); }
@@ -386,6 +403,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .daypick { display: flex; gap: 6px; }
 .daypick button { flex: 1; min-width: 0; height: 44px; border-radius: 50%; border: 0; background: var(--fill); font-weight: 600; font-size: var(--fs-sub); color: var(--label); aspect-ratio: 1; max-width: 44px; }
 .daypick button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+/* schermi stretti (320): sette cerchi da 31 px erano troppo piccoli da toccare; diventano pulsanti alti 44 px e larghi quanto lo spazio */
+@media (max-width: 359px) { .daypick { gap: 3px; margin: 0 calc(-1 * var(--sp-2)); } .daypick button { aspect-ratio: auto; max-width: none; border-radius: var(--r-sm); } }
 
 /* ---------- Anelli, grafici */
 .ring-wrap { display: flex; align-items: center; gap: 18px; }
@@ -541,6 +560,9 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .restmini.done .time { color: var(--ok); }
 .has-restmini .toast { bottom: calc(var(--tab-h) + var(--sab) + 70px); }
 .has-restmini #view { padding-bottom: 84px; } /* la pillola non copre il fondo delle liste */
+/* Senza barra delle schede (seduta, moduli) l'ultimo contenuto non deve finire sotto la barra Home di iPhone */
+.no-tabs #view { padding-bottom: calc(var(--sab) + 32px); }
+.no-tabs.has-restmini #view { padding-bottom: calc(var(--sab) + 84px); }
 .tocco { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .restpill .lab { font-size: var(--fs-cap); color: var(--label-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .restpill.done .time { color: var(--ok); }
@@ -570,8 +592,13 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 #tabbar {
   display: flex; justify-content: center; background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   border-top: 0.5px solid var(--sep); padding: 4px calc(var(--sar) + 4px) calc(var(--sab) + 2px) calc(var(--sal) + 4px);
+  position: relative;
 }
+/* la barra continua sotto il proprio bordo con il suo colore: se l'area visibile scende oltre l'app non compare una fascia */
+#tabbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bar-solid); pointer-events: none; }
 #tabbar.hidden { display: none; }
+/* 320 px: cinque etichette a 11 px si toccavano («CalendarioAllenamento»); a 10 px, come nelle app di iOS, restano separate */
+@media (max-width: 359px) { :root { --fs-tab: 10px; } }
 #tabbar .in { display: flex; width: 100%; max-width: 760px; }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; color: var(--label-3); text-decoration: none; font-size: var(--fs-tab); font-weight: 600; letter-spacing: 0; }
 .tab svg { width: 26px; height: 26px; stroke-width: 1.9; }
