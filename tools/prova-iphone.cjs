@@ -50,6 +50,9 @@ async function prova(nome, fn) {
     const dettaglio = e.message.split('\n').filter((r) => r.trim() && !/^Call log/.test(r)).slice(0, 3).map((r) => r.replace(/\x1b\[[0-9;]*m/g, '').trim()).join(' | ');
     esiti.push({ nome, ok: false, motivo: dettaglio });
     console.log('  ✗ ' + dettaglio);
+    // dove si è fermata la prova (riga di questo file): con un'attesa scaduta il messaggio da solo non lo dice
+    const righe = (e.stack || '').split('\n').filter((r) => r.includes('prova-iphone.cjs:') && !/at prova \(/.test(r)).slice(0, 2);
+    for (const r of righe) console.log('    ' + r.trim());
   }
 }
 
@@ -195,6 +198,9 @@ async function trascina(page, [x0, y0], [x1, y1], { passi = 8, fine = 'end', rit
 
 // Ogni sezione sul contesto principale parte da «Oggi» con la pagina ricaricata: una sezione fallita non lascia pannelli aperti alle successive.
 const riparti = async (page) => { await page.evaluate(() => { location.hash = '#/oggi'; }); await page.reload(); await page.waitForSelector('#view > .page'); await animazioniFinite(page); };
+// Aspetta che nel punto (x, y) ci sia davvero il pannello (e non lo sfondo): su una macchina lenta un'animazione può restare ferma
+// all'inizio per qualche istante e il dito cadrebbe altrove. Non cambia ciò che si verifica, solo il momento in cui si tocca.
+const sulPannello = (page, x, y) => page.waitForFunction(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#layer .sheet'), [x, y], { timeout: 10000 });
 const animazioniFinite = (page) => page.waitForFunction(() => document.getAnimations().filter((x) => x.playState === 'running' && !(x instanceof CSSTransition) && x.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 4000 }).catch(() => {});
 const hash = (page) => page.evaluate(() => location.hash);
 const vai = async (page, h) => { await page.evaluate((x) => { location.hash = '#/' + x; }, h); await page.waitForTimeout(250); await animazioniFinite(page); };
@@ -431,6 +437,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const prima = await stato();
     assert.ok(prima.max > 600, 'la lista è abbastanza lunga da scorrere');
     await scorri(page, 700); await page.waitForTimeout(400);
+    // il titolo compatto compare con una breve dissolvenza: su una macchina lenta si aspetta che finisca (al massimo 3 s)
+    await page.waitForFunction(() => +getComputedStyle(document.querySelector('.nav .ctitle')).opacity > 0.5, null, { timeout: 3000 }).catch(() => {});
     const dopo = await stato();
     assert.ok(dopo.vista > 300, `la vista scorre (${dopo.vista})`);
     assert.equal(dopo.doc, 0, 'il documento non scorre mai');
@@ -523,10 +531,22 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p2.waitForFunction((t) => { const [m, s] = document.querySelector('.restpill .time').textContent.split(':').map(Number); return m * 60 + s <= t - 28; }, t0, { timeout: 4000 });
       const t1 = await sec();
       assert.ok(t0 - t1 >= 28 && t0 - t1 <= 32, `dopo 30 s mancano ${t0 - t1} s in meno`);
-      await p2.getByRole('button', { name: 'Aggiungi 15 secondi' }).tap();
-      assert.ok((await sec()) >= t1 + 14, '+15 s allunga il recupero');
-      await p2.getByRole('button', { name: 'Togli 15 secondi' }).tap();
-      assert.ok(Math.abs((await sec()) - t1) <= 2, '−15 s lo accorcia');
+      // ±15 s: il confronto tiene conto del tempo passato davvero tra le due letture (orologio della pagina), così una macchina
+      // lenta non fa sembrare sbagliato un recupero giusto; la tolleranza resta di 1 s come prima
+      const ora = () => p2.evaluate(() => Date.now());
+      const dopoTocco = async (nome) => {
+        const testo = await p2.locator('.restpill .time').textContent();
+        const prima = await sec(); const t0p = await ora();
+        await p2.getByRole('button', { name: nome }).tap();
+        // si aspetta il ridisegno dopo il tocco (il tempo mostrato cambia di circa 15 s, non di 1)
+        await p2.waitForFunction(([v, p]) => { const [m, s] = document.querySelector('.restpill .time').textContent.replace('+', '').split(':').map(Number); return document.querySelector('.restpill .time').textContent !== v && Math.abs(m * 60 + s - p) >= 10; }, [testo, prima], { timeout: 3000 }).catch(() => {});
+        const dopo = await sec(); const passati = Math.ceil(((await ora()) - t0p) / 1000);
+        return { prima, dopo, passati };
+      };
+      const piu = await dopoTocco('Aggiungi 15 secondi');
+      assert.ok(piu.dopo >= piu.prima + 15 - piu.passati - 1, `+15 s allunga il recupero (${piu.prima} → ${piu.dopo}, ${piu.passati} s passati)`);
+      const meno = await dopoTocco('Togli 15 secondi');
+      assert.ok(Math.abs(meno.dopo - (meno.prima - 15)) <= meno.passati + 1, `−15 s lo accorcia (${meno.prima} → ${meno.dopo}, ${meno.passati} s passati)`);
       // ricaricando la pagina (iOS può chiudere l'app in background) il recupero resta quello: l'istante di fine è salvato con la seduta
       // (si confronta l'istante salvato, non il conto: l'orologio finto riparte a ogni caricamento)
       const fine = () => p2.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).rest?.endsAt || null; }, d2.vivoId);
@@ -778,7 +798,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   await prova('13. Gesti robusti: secondo dito, pointercancel, dito fuori dal componente, listener non duplicati', async () => {
     const { ctx: c, page: p, errori: e } = await apri(browser, base, PRINCIPALE, { standalone: true, strumenti: true });
     try {
-      const apriPannello = async () => { await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet .grab'); await animazioniFinite(p); const b = await p.locator('#layer .sheet .grab').boundingBox(); return [b.x + b.width / 2, b.y + 3]; };
+      const apriPannello = async () => { await animazioniFinite(p); await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet .grab'); await animazioniFinite(p); const b = await p.locator('#layer .sheet .grab').boundingBox(); await sulPannello(p, b.x + b.width / 2, b.y + 3); return [b.x + b.width / 2, b.y + 3]; };
       const chiudiPannello = async () => { await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh')); };
       const transform = () => p.locator('#layer .sheet').evaluate((el) => el.style.transform);
       await riparti(p);
@@ -795,7 +815,10 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await p.locator('#layer .sheet').count(), 1, 'secondo dito: il pannello resta aperto');
       await ditoN(p, 'touchend', [], [[x, y + 120], [x + 70, y + 120]]);
       assert.equal(await p.locator('#layer .sheet').count(), 1, 'rilascio dopo il secondo dito: nessuna chiusura');
-      // e dopo l'interruzione il gesto successivo funziona normalmente
+      // e dopo l'interruzione il gesto successivo funziona normalmente. Si aspetta che il pannello sia tornato davvero al suo posto:
+      // su una macchina lenta l'animazione di ritorno può non essere ancora partita e il dito cadrebbe sullo sfondo, non sul pannello
+      await animazioniFinite(p);
+      await sulPannello(p, x, y);
       await trascina(p, [x, y], [x, y + 320]);
       await p.waitForFunction(() => !document.querySelector('#layer .sheet'));
       await p.waitForFunction(() => !document.querySelector('#layer .sh'), null, { timeout: 2500 });

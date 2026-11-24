@@ -10,6 +10,16 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'publ
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const jsFiles = elencoFile().filter((f) => f.endsWith('.js'));
 
+test('aggiornamento: la prima installazione non sembra un aggiornamento (nessun ricaricamento da solo)', () => {
+  const m = read('js/main.js');
+  const corpo = m.slice(m.indexOf('async function registraSW'), m.indexOf('async function boot'));
+  // il controller si legge prima di registrare: dopo, alla prima apertura, c'è già quello appena installato (clients.claim)
+  assert.ok(corpo.indexOf('const controllava = !!navigator.serviceWorker.controller') >= 0, 'controllava letto in registraSW');
+  assert.ok(corpo.indexOf('const controllava') < corpo.indexOf('.register('), 'controllava va letto prima di register()');
+  assert.doesNotMatch(corpo, /state === 'installed' && navigator\.serviceWorker\.controller/, 'l\'avviso di aggiornamento dipende da controllava, non dal controller attuale');
+  assert.match(corpo, /controllerchange[^\n]*controllava/, 'si ricarica solo se la pagina era già servita da una versione precedente');
+});
+
 test('precache.json e impronta di sw.js aggiornati (lancia: npm run precache)', () => {
   const salvato = JSON.parse(read('precache.json'));
   assert.deepEqual(salvato, elencoFile());

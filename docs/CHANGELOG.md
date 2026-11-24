@@ -1,5 +1,20 @@
 # Cronologia delle modifiche
 
+## 0.12.1
+
+Correzione emersa dalle prove su `main` dopo la 0.12.0.
+
+**Ricaricamento da solo alla prima apertura**
+- Alla prima apertura l'app installa la sua versione offline, che poi prende la pagina. Su un dispositivo lento questo poteva sembrare un aggiornamento: l'app si ricaricava da sola pochi secondi dopo l'apertura, perdendo ciò che si stava scrivendo (un pannello aperto, un campo compilato).
+- Ora si guarda **prima** di registrare se la pagina era già servita da una versione precedente: solo in quel caso si offre «Aggiorna» e, dopo il tocco, si ricarica.
+- Un test statico lo verifica (`tests/struttura.test.js`).
+
+**Prove più solide su macchine lente** (nessun controllo indebolito)
+- Prova da iPhone, sezione 13: prima di trascinare si aspetta che il pannello sia davvero sotto il dito (un'animazione può restare ferma all'inizio per qualche istante).
+- Sezione 7: «±15 s» tiene conto del tempo passato davvero tra le due letture; la tolleranza resta di 1 s.
+- Sezione 5: si aspetta la fine della dissolvenza del titolo compatto (al massimo 3 s).
+- Quando una sezione fallisce, la prova scrive anche la riga in cui si è fermata.
+
 ## 0.12.0
 
 Vetro liquido (Liquid Glass di iOS 26) in tutta l'interfaccia, ripreso dall'app Ultimate Frisbee Stats studiandone il codice: `css/05-liquid-glass.css`, `css/12-vetro-liquido.css`, `js/31a-barra-schede.js`, `js/31-effetti.js`, `js/02-molle-ios.js`. Nessun cambio ai dati né alla programmazione, nessuna libreria nuova.
