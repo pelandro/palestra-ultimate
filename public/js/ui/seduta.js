@@ -12,8 +12,9 @@ import { ruoloDi } from '../core/catalog.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
 import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
 import { restMini } from './restmini.js';
+import { schermoAcceso } from './schermo.js';
 import { spiegaProposta } from './programmazione.js';
-import { setText, effortText, pickExercise, showExercise, undoToast } from './comuni.js';
+import { setText, effortText, pickExercise, showExercise, undoToast, avvisoFase } from './comuni.js';
 
 const nowIso = () => new Date().toISOString();
 const clock = (ms) => {
@@ -50,8 +51,14 @@ function beep() {
   } catch { /* il suono è facoltativo */ }
 }
 
+// Scritture della seduta in coda, condivise tra un'apertura e l'altra della schermata: uscendo e rientrando subito, la seduta
+// si rilegge solo dopo che le scritture già partite sono finite (altrimenti si leggerebbe uno stato vecchio e la scrittura
+// successiva cancellerebbe quella ancora in corso).
+let codaSalvataggi = Promise.resolve();
+
 export async function view(ctx, { id }) {
   const { repo, app } = ctx;
+  await codaSalvataggi;
   let w = await repo.getWorkout(id);
   if (!w) {
     return h('div', { class: 'page' }, h('div', { class: 'nav solid' }, h('div', { class: 'left' }, h('a', { class: 'back', href: '#/oggi' }, icon('indietro'), h('span', null, 'Oggi'))), h('div'), h('div')),
@@ -80,7 +87,7 @@ export async function view(ctx, { id }) {
   const foot = h('div');
   const pill = h('div');
   const faseBox = h('div');
-  if (live() && ['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(w.fase)) faseBox.append(notice('info', h('span', null, h('b', null, FASI[w.fase]), ': ', indicazioneFase(w.fase))));
+  if (live() && ['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(w.fase)) faseBox.append(avvisoFase(FASI[w.fase], indicazioneFase(w.fase), { breve: true }));
   root.append(bar, faseBox, summaryBox, listBox, foot);
   // il timer sta fuori dalla pagina: durante l'entrata animata la pagina si sposta, e un elemento fisso al suo interno si sposterebbe con lei
   document.querySelectorAll('body > .restwrap').forEach((n) => n.remove());
@@ -88,7 +95,7 @@ export async function view(ctx, { id }) {
   document.body.append(pill);
 
   // ---- salvataggio automatico (in coda: l'ordine delle scritture è quello dei tocchi)
-  let chain = Promise.resolve();
+  // persist() restituisce una promessa che dice se la scrittura è riuscita: nessun «Salvato» se non lo è.
   let state = { text: 'Salvato', cls: 'ok' };
   const savedEl = h('button', { class: 'saved ok', style: 'background:none;border:0;min-height:40px;padding:0', 'aria-live': 'polite' });
   const showSaved = () => { savedEl.replaceChildren(state.cls === 'ok' ? icon('spunta') : '', state.text); savedEl.className = `saved ${state.cls}`; savedEl.querySelector('svg')?.setAttribute('style', 'width:14px;height:14px'); };
@@ -96,11 +103,12 @@ export async function view(ctx, { id }) {
     const snapshot = w;
     state = { text: 'Salvataggio…', cls: '' };
     showSaved();
-    chain = chain.then(() => repo.saveWorkout(snapshot)).then(
-      (rec) => { w = { ...w, updatedAt: rec.updatedAt }; state = { text: 'Salvato', cls: 'ok' }; showSaved(); },
-      () => { state = { text: 'Non salvato · riprova', cls: 'err' }; showSaved(); },
+    const esito = codaSalvataggi.then(() => repo.saveWorkout(snapshot)).then(
+      (rec) => { w = { ...w, updatedAt: rec.updatedAt }; state = { text: 'Salvato', cls: 'ok' }; showSaved(); return true; },
+      () => { state = { text: 'Non salvato · riprova', cls: 'err' }; showSaved(); return false; },
     );
-    return chain;
+    codaSalvataggi = esito;
+    return esito;
   }
   savedEl.addEventListener('click', () => { if (state.cls === 'err') persist(); });
 
@@ -328,7 +336,8 @@ export async function view(ctx, { id }) {
 
   function row(e, s, i) {
     const eff = effortText(s);
-    return h('button', { class: `setrow${s.done ? ' done' : ''}${s.warmup ? ' warm' : ''}`, 'data-set': s.id, onClick: () => setActive(s.id, true), 'aria-label': `${s.warmup ? 'Riscaldamento' : `Serie ${i + 1}`}, ${s.done ? 'svolta' : 'da fare'}: ${setText(s, e.measure)}` },
+    // subito dopo «Fatta» un secondo tocco (doppio tocco) può cadere su questa riga: non deve riaprire la serie appena fatta
+    return h('button', { class: `setrow${s.done ? ' done' : ''}${s.warmup ? ' warm' : ''}`, 'data-set': s.id, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${s.warmup ? 'Riscaldamento' : `Serie ${i + 1}`}, ${s.done ? 'svolta' : 'da fare'}: ${setText(s, e.measure)}` },
       h('span', { class: 'n' }, s.done ? icon('spunta') : s.warmup ? 'R' : String(i + 1)),
       h('span', { class: 'v' }, setText(s, e.measure), eff ? h('small', null, `  ${eff}`) : null, s.flag ? h('small', null, '  · disagio') : null),
       s.done ? null : h('small', { class: 'muted' }, 'da fare'));
@@ -426,12 +435,23 @@ export async function view(ctx, { id }) {
       } }, icon('copia'), 'Copia'));
     }
     if (s.done) actions.append(h('button', { class: 'btn gray grow', onClick: () => upd({ done: false }) }, 'Segna non fatta'), h('button', { class: 'btn primary grow', onClick: () => setActive(firstUndone(), true) }, 'Ok'));
-    else actions.append(h('button', { class: 'btn primary grow fs-title3', style: 'min-height:56px', onClick: () => finishSet(e, s) }, icon('spunta'), 'Fatta'));
+    else actions.append(h('button', { class: 'btn primary grow fs-title3 fatta', style: 'min-height:56px', onClick: (ev) => finishSet(e, s, ev) }, icon('spunta'), 'Fatta'));
     el.append(actions);
     return el;
   }
 
-  function finishSet(e, s) {
+  // Un doppio tocco su «Fatta» non deve segnare anche la serie dopo: il secondo tocco cadrebbe sul pannello nuovo
+  // (o sulla riga della serie appena fatta, riaprendola). Si ignora solo un secondo tocco ravvicinato (400 ms) nello stesso
+  // punto (40 px) e senza nient'altro in mezzo: se l'utente ha già usato il pannello nuovo (carico, + o −, RPE) o tocca un
+  // altro esercizio (superset), il suo «Fatta» è voluto.
+  let ultimaFatta = { t: -1e9, x: 0, y: 0 };
+  const adesso = () => globalThis.performance?.now?.() ?? Date.now();
+  const doppioTocco = (ev) => adesso() - ultimaFatta.t < 400 && Math.hypot((ev?.clientX ?? 0) - ultimaFatta.x, (ev?.clientY ?? 0) - ultimaFatta.y) < 40;
+  root.addEventListener('click', (ev) => { if (!ev.target.closest?.('.fatta, .setrow')) ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
+  root.addEventListener('input', () => { ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
+  function finishSet(e, s, ev) {
+    if (doppioTocco(ev)) return;
+    ultimaFatta = { t: adesso(), x: ev?.clientX ?? 0, y: ev?.clientY ?? 0 };
     unlockAudio();
     tocco();
     const restPrima = w.rest;
@@ -460,6 +480,7 @@ export async function view(ctx, { id }) {
     const restNuovo = w.rest && w.rest !== restPrima ? w.rest : null;
     const annulla = () => {
       if (!live()) return;
+      ultimaFatta = { t: -1e9, x: 0, y: 0 }; // dopo «Annulla» il prossimo «Fatta» è voluto, anche se subito e nello stesso punto
       mutateEntry(e.id, (x) => updateSet(x, s.id, { done: false }, nowIso()));
       if (restNuovo && w.rest === restNuovo) stopRest();
       active = s.id;
@@ -575,9 +596,10 @@ export async function view(ctx, { id }) {
         nw = { ...nw, sessionRpe: srpe, note: noteIn.value.trim(), rest: null };
         w = nw;
         close();
-        await persist();
+        const ok = await persist();
         document.body.classList.remove('has-rest');
-        toast(status === 'saltata' ? 'Seduta segnata come saltata' : 'Seduta salvata');
+        // se la scrittura non è riuscita non si dice «salvata»: la schermata si ricarica dall'archivio e mostra lo stato vero
+        toast(!ok ? 'Non sono riuscito a salvare: riprova' : status === 'saltata' ? 'Seduta segnata come saltata' : 'Seduta salvata');
         ctx.render();
       };
       return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
@@ -684,6 +706,35 @@ export async function view(ctx, { id }) {
   window.addEventListener('pageshow', alRitorno);
   window.addEventListener('pagehide', inSospeso);
 
+  // ---- tastiera aperta su un campo della serie: una barra appoggiata sopra la tastiera con «Chiudi» e «Fatta», come le barre
+  // sopra la tastiera delle app di iOS. Il tastierino numerico di iPhone non ha il tasto «Fine» e con la tastiera aperta
+  // «Fatta» resterebbe sotto di lei: così, scritto il carico, si conclude la serie con un tocco, su qualunque schermo.
+  // Si posiziona con --kb, la stessa misura della tastiera usata dai pannelli (vista.js).
+  const campoSerie = () => { const a = document.activeElement; return a?.matches?.('.panel .stepper input') ? a : null; };
+  const confermaCampo = (a) => { if (a) { a.dispatchEvent(new Event('change', { bubbles: true })); a.blur(); } };
+  // il campo si ricorda al primo contatto del dito: toccando la barra il fuoco può lasciarlo prima del click
+  // (niente preventDefault sul pointerdown: con il tocco annullerebbe anche il click, su iPhone come in WebKit)
+  let campoAlTocco = null;
+  const ricorda = () => { campoAlTocco = campoSerie() || campoAlTocco; };
+  const campo = () => { const c = campoSerie() || campoAlTocco; campoAlTocco = null; return c; };
+  const barraTastiera = h('div', { class: 'barra-tastiera', hidden: true, role: 'toolbar', 'aria-label': 'Serie in corso' },
+    h('button', { class: 'btn gray', onPointerdown: ricorda, onClick: () => confermaCampo(campo()) }, 'Chiudi'),
+    h('button', { class: 'btn primary grow', onPointerdown: ricorda, onClick: (ev) => {
+      confermaCampo(campo());
+      const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
+      const s = e?.sets.find((z) => z.id === active);
+      if (e && s && live()) finishSet(e, s, ev);
+    } }, icon('spunta'), 'Fatta'));
+  document.querySelectorAll('body > .barra-tastiera').forEach((n) => n.remove());
+  document.body.append(barraTastiera);
+  const aggiornaBarraTastiera = () => { barraTastiera.hidden = !(live() && campoSerie() && document.documentElement.classList.contains('kb-aperta')); };
+  const allaTastiera = () => { aggiornaBarraTastiera(); setTimeout(aggiornaBarraTastiera, 120); };
+  root.addEventListener('focusin', allaTastiera);
+  root.addEventListener('focusout', () => setTimeout(aggiornaBarraTastiera, 250)); // non sparire sotto il dito mentre si tocca la barra
+  window.visualViewport?.addEventListener('resize', allaTastiera);
+  // ---- schermo acceso mentre la seduta è aperta (se l'impostazione lo chiede e il telefono lo consente)
+  schermoAcceso(live() && settings.schermoAcceso !== false);
+
   redrawAll();
   drawBar();
   drawSummary();
@@ -694,5 +745,8 @@ export async function view(ctx, { id }) {
     document.removeEventListener('visibilitychange', alCambio);
     window.removeEventListener('pageshow', alRitorno);
     window.removeEventListener('pagehide', inSospeso);
+    window.visualViewport?.removeEventListener('resize', allaTastiera);
+    barraTastiera.remove();
+    schermoAcceso(false);
   } };
 }

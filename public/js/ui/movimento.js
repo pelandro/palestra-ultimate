@@ -14,6 +14,42 @@ export function anima(el, keyframes, opts = {}) {
   try { return el.animate(keyframes, { duration: DURATA, easing: CURVA, ...opts }); } catch { return null; }
 }
 
+// ---- Molle stile iOS (come SwiftUI: «response» e «dampingFraction»), riprese da Ultimate Frisbee Stats (js/02-molle-ios.js).
+// Si simula una molla smorzata e se ne ricava una curva `linear(…)` di CSS: il movimento fa quasi tutto nei primi 150 ms e poi si
+// assesta, come in iOS. Dove `linear()` non c'è, una cubic-bezier simile. Le usano la barra delle schede, il cursore dei controlli
+// segmentati e i pannelli (variabili --spr-*, scritte da installaMolle all'avvio).
+function molla(risposta, smorzamento) {
+  const k = (2 * Math.PI / risposta) ** 2; const c = 4 * Math.PI * smorzamento / risposta; const w0 = Math.sqrt(k); const z = c / (2 * w0); const wd = w0 * Math.sqrt(Math.max(1e-6, 1 - z * z));
+  const x = (t) => (z < 1 ? 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t)) : 1 - (1 + w0 * t) * Math.exp(-w0 * t));
+  let fineT = 0;
+  for (let t = 0; t < 3; t += 0.004) if (Math.abs(x(t) - 1) > 0.0025) fineT = t;
+  fineT = Math.max(0.2, fineT + 0.004);
+  const n = Math.min(70, Math.max(26, Math.round(fineT * 64))); const punti = [];
+  for (let i = 0; i <= n; i++) punti.push(+x((fineT * i) / n).toFixed(4));
+  punti[n] = 1;
+  return { easing: `linear(${punti.join(', ')})`, durata: Math.round(fineT * 1000) };
+}
+const conLinear = (() => { try { return !!globalThis.CSS?.supports?.('transition-timing-function', 'linear(0, 0.5, 1)'); } catch { return false; } })();
+const RISERVA = { morbida: 'cubic-bezier(0.25, 0.8, 0.3, 1)', rimbalzo: 'cubic-bezier(0.3, 1.3, 0.45, 1)', pannello: 'cubic-bezier(0.22, 1.06, 0.36, 1)', gel: 'cubic-bezier(0.3, 1.42, 0.45, 1)' };
+const BASE = { morbida: molla(0.26, 1), rimbalzo: molla(0.3, 0.72), pannello: molla(0.3, 0.88), gel: molla(0.36, 0.66) };
+export const MOLLE = Object.fromEntries(Object.entries(BASE).map(([k, v]) => [k, conLinear ? v : { easing: RISERVA[k], durata: Math.min(360, v.durata) }]));
+export function installaMolle() {
+  const r = document.documentElement.style;
+  for (const [k, v] of Object.entries(MOLLE)) { r.setProperty(`--spr-${k}`, v.easing); r.setProperty(`--spr-${k}-d`, `${v.durata}ms`); }
+}
+
+// Scivolamento «gel» (barra delle schede, cursore dei controlli segmentati): l'elemento parte da `dx` px di distanza, a metà corsa
+// si allunga nel verso del movimento e si schiaccia un poco, poi si assesta con la molla. Solo transform: niente ricalcolo del layout.
+export function gel(el, dx) {
+  if (!dx) return null;
+  const allunga = Math.min(1.22, 1 + Math.abs(dx) / 400);
+  return anima(el, [
+    { transform: `translateX(${dx}px)` },
+    { transform: `translateX(${dx * 0.38}px) scale(${allunga.toFixed(3)}, 0.88)`, offset: 0.38 },
+    { transform: 'none' },
+  ], { duration: MOLLE.gel.durata, easing: MOLLE.gel.easing });
+}
+
 // Fine di un'animazione come promessa (subito se non c'è animazione).
 export const fine = (a) => (a ? a.finished.catch(() => {}) : Promise.resolve());
 

@@ -1,7 +1,7 @@
 // Componenti dell'interfaccia, ispirati ai controlli di iOS. I testi dell'utente passano sempre da
 // textContent (h); l'unico HTML statico è quello delle icone.
 import { h, append, clear } from './dom.js';
-import { anima, fine, CURVA, CURVA_ESCE } from './movimento.js';
+import { anima, fine, gel, riduci, MOLLE, CURVA, CURVA_ESCE } from './movimento.js';
 
 // Icone a tratto (24×24): percorsi statici, mai dati dell'utente.
 const ICONE = {
@@ -92,17 +92,33 @@ const visibleFocusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter
 // Cambiando schermata (tasto «indietro» di Safari, gesto di sistema) i pannelli della schermata precedente si chiudono, tranne quelli
 // con modifiche non salvate: quelli restano aperti e chiedono prima di scartare. Restituisce quanti ne restano.
 export function chiudiPannelli() {
-  for (const en of [...sheetStack].reverse()) en.chiudi();
+  for (const en of [...sheetStack].reverse()) if (!en.domanda) en.chiudi(); // una domanda aperta aspetta la sua risposta
   return sheetStack.length;
 }
+export const pannelliAperti = () => sheetStack.length;
+// Come chiudiPannelli, ma per i pannelli con modifiche non salvate chiede all'utente (una volta per pannello, dall'alto):
+// «Scarta» li chiude, «Continua a modificare» li lascia aperti. Restituisce true solo se alla fine non resta nessun pannello.
+export async function chiudiPannelliConConferma() {
+  for (const en of [...sheetStack].reverse()) {
+    if (!sheetStack.includes(en)) continue;
+    // una domanda già aperta (per esempio «Scartare le modifiche?» dopo Esc): vale la sua risposta, non se ne fa un'altra
+    if (en.domanda) { if (!(await en.chiusa)) return false; continue; }
+    if (!(await en.annulla())) return false;
+  }
+  return sheetStack.length === 0;
+}
 
-export function openSheet(build, { onClose, label, guard = false } = {}) {
+export function openSheet(build, { onClose, label, guard = false, domanda = false } = {}) {
   const L = layer();
   const scrim = h('div', { class: 'scrim' });
   // `sh` porta l'aspetto; `sheet` dice che il pannello è aperto (alla chiusura si toglie subito, mentre scende)
   const sheet = h('div', { class: 'sheet sh', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab', 'aria-hidden': 'true' }));
   const previous = document.activeElement;
-  const entry = { sheet, chiudi: () => (guard && dirty ? false : (close(), true)) };
+  // chiudi(): chiude solo se non ci sono modifiche da perdere. annulla(): come il «Annulla» dell'utente (chiede se serve);
+  // entrambe dicono se il pannello è stato chiuso.
+  // `domanda`: una conferma (askConfirm). Non si chiude mai da sola cambiando schermata: si aspetta la risposta (`chiusa`).
+  let rispondi = null;
+  const entry = { sheet, domanda, chiusa: new Promise((r) => { rispondi = r; }), chiudi: () => (guard && dirty ? false : (close(), true)), annulla: () => cancel() };
   let closed = false;
   let dirty = false;
   let pulisciGesti = null;
@@ -117,7 +133,7 @@ export function openSheet(build, { onClose, label, guard = false } = {}) {
     sheet.inert = true;
     scrim.classList.add('out');
     const da = sheet.style.transform || 'translateY(0)';
-    const a = anima(sheet, [{ transform: da }, { transform: 'translateY(100%)' }], { duration: 220, easing: CURVA_ESCE, fill: 'forwards' });
+    const a = anima(sheet, [{ transform: da }, { transform: 'translateY(calc(100% + 60px))' }], { duration: 220, easing: CURVA_ESCE, fill: 'forwards' });
     anima(scrim, [{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
     fine(a).then(() => { scrim.remove(); sheet.remove(); });
     document.removeEventListener('keydown', onKey);
@@ -126,14 +142,21 @@ export function openSheet(build, { onClose, label, guard = false } = {}) {
     if (!sheetStack.length) document.getElementById('app')?.removeAttribute('inert');
     previous?.focus?.({ preventScroll: true });
     onClose?.(result);
+    rispondi(result === true);
   };
+  // Una sola richiesta di conferma alla volta: Esc ripetuto, tocco sullo sfondo e cambio di schermata non ne aprono due.
+  let chiedendo = null;
   const cancel = async () => {
-    if (closed) return;
+    if (closed) return true;
     if (guard && dirty) {
-      const ok = await askConfirm({ title: 'Scartare le modifiche?', text: 'Quello che hai scritto in questa finestra andrà perso.', ok: 'Scarta', cancel: 'Continua a modificare', danger: true });
-      if (!ok) return;
+      if (!chiedendo) chiedendo = askConfirm({ title: 'Scartare le modifiche?', text: 'Quello che hai scritto in questa finestra andrà perso.', ok: 'Scarta', cancel: 'Continua a modificare', danger: true });
+      const attesa = chiedendo;
+      const ok = await attesa;
+      if (chiedendo === attesa) chiedendo = null;
+      if (!ok) return false;
     }
     close();
+    return true;
   };
   const onKey = (e) => {
     if (sheetStack[sheetStack.length - 1] !== entry) return;
@@ -184,6 +207,9 @@ function trascinabile(sheet, scrim, { chiudi, annulla }) {
       if (dy < -6) { st = null; return false; } // verso l'alto: è lo scorrimento del contenuto
       if (dy < 6) return false;
       st.attivo = true;
+      // se il pannello sta ancora entrando, l'animazione d'entrata finisce subito: altrimenti coprirebbe la posizione del dito
+      // e il pannello, invece di seguirlo, salterebbe alla fine dell'animazione
+      sheet.getAnimations?.().forEach((a) => a.finish());
     }
     // velocità su intervalli di almeno 16 ms: eventi ravvicinati darebbero valori assurdi
     const now = performance.now();
@@ -253,9 +279,9 @@ export function askConfirm({ title, text = '', ok = 'Conferma', cancel = 'Annull
         h('h2', null, title),
         text && h('p', { class: 'muted mb-4', style: 'line-height:1.4' }, text),
         h('div', { class: 'stack' },
-          h('button', { class: `btn block ${danger ? 'danger' : 'primary'}`, onClick: () => { decided = true; resolve(true); close(); } }, ok),
-          h('button', { class: 'btn block gray', onClick: () => { decided = true; resolve(false); close(); } }, cancel))),
-      { onClose: () => { if (!decided) resolve(false); }, label: title },
+          h('button', { class: `btn block ${danger ? 'danger' : 'primary'}`, onClick: () => { decided = true; resolve(true); close(true); } }, ok),
+          h('button', { class: 'btn block gray', onClick: () => { decided = true; resolve(false); close(false); } }, cancel))),
+      { onClose: () => { if (!decided) resolve(false); }, label: title, domanda: true },
     );
   });
 }
@@ -318,9 +344,14 @@ export function cell({ icon: ic, tint = 't-gray', title, sub, value, href, onCli
   return h(tag, { class: `cell${ic ? ' has-ico' : ''} ${cls}`, href, onClick, 'aria-label': label || null },
     ic ? tile(ic, tint, tileLg) : null,
     h('div', { class: 'grow' }, h('div', { class: `t${bold ? ' b' : ''}` }, title), sub ? h('div', { class: 's' }, sub) : null),
-    value != null && value !== '' ? h('span', { class: 'v' }, value) : null,
-    right || null,
-    showChev ? icon('avanti', 'chev') : null);
+    accessori(value != null && value !== '' ? h('span', { class: 'v' }, value) : null, right || null, showChev ? icon('avanti', 'chev') : null));
+}
+// Valore, stato e freccia a destra stanno in un blocco solo: con testo grande su schermo stretto vanno a capo insieme,
+// sotto il titolo e allineati a destra, invece di lasciare la freccia da sola su una riga.
+function accessori(...parti) {
+  const p = parti.filter(Boolean);
+  if (!p.length) return null;
+  return p.length === 1 ? p[0] : h('span', { class: 'acc' }, p);
 }
 
 // Intestazione di una card: icona, titolo (colorato secondo il tipo) e, a destra, un dato secondario (data, scheda…).
@@ -336,9 +367,30 @@ export const groupF = (t) => h('div', { class: 'group-f' }, t);
 // `piccolo`: per scegliere un periodo o un filtro dentro una schermata, così non sembra una seconda barra di sezioni.
 export function segmented(items, current, onChange, label, { piccolo = false } = {}) {
   const box = h('div', { class: `segmented${piccolo ? ' sm' : ''}`, role: 'group', 'aria-label': label });
-  const draw = (cur) => box.replaceChildren(...items.map(([v, l]) => h('button', { 'aria-pressed': String(v === cur), onClick: () => { draw(v); onChange(v); } }, l)));
+  const draw = (cur) => box.replaceChildren(...items.map(([v, l]) => h('button', { 'aria-pressed': String(v === cur), onClick: () => {
+    const prima = piccolo ? null : posizioneScelta(box);
+    draw(v); scivolaCursore(box, prima); onChange(v);
+  } }, l)));
   draw(current);
   return box;
+}
+
+// Cursore di vetro dei controlli segmentati (come in Ultimate Frisbee Stats, js/31-effetti.js «postTap»): dopo il cambio di scelta
+// un cursore scivola dalla scelta vecchia alla nuova con la molla «gel». Solo transform; con «Riduci movimento» nessun movimento.
+const posizioneScelta = (box) => { const on = box.querySelector('[aria-pressed="true"], [aria-current="page"]'); if (!on) return null; return { x: on.getBoundingClientRect().left - box.getBoundingClientRect().left }; };
+function scivolaCursore(box, prima) {
+  if (!prima || riduci() || !box.isConnected) return;
+  const nuovo = box.querySelector('[aria-pressed="true"], [aria-current="page"]');
+  if (!nuovo) return;
+  const rb = box.getBoundingClientRect(); const rn = nuovo.getBoundingClientRect();
+  const x = rn.left - rb.left;
+  if (Math.abs(x - prima.x) < 2) return;
+  const c = h('i', { class: 'cursore-seg', 'aria-hidden': 'true', style: `left:${x}px;top:${rn.top - rb.top}px;width:${rn.width}px;height:${rn.height}px` });
+  box.classList.add('scorre');
+  box.append(c);
+  const a = gel(c, prima.x - x);
+  const via = () => { c.remove(); box.classList.remove('scorre'); };
+  if (a) { a.onfinish = via; a.oncancel = via; setTimeout(via, MOLLE.gel.durata + 150); } else via();
 }
 
 export function segLinks(items) {

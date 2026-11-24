@@ -91,3 +91,66 @@ test('gesti e timer: interruzioni gestite e ascoltatori sempre tolti', () => {
   assert.match(seduta, /aggiornaTempo\?\.\(\); aggiornaRecupero\?\.\(\)/, 'al ritorno in primo piano il tempo si ricalcola dagli orari');
   assert.ok(fs.existsSync(path.join(radice, 'docs/CHECKLIST_IPHONE.md')), 'checklist per l\'iPhone reale');
 });
+
+test('fondo dello schermo e navigazione con modifiche non salvate: le regole restano', () => {
+  const css = leggi('public/css/app.css');
+  const main = leggi('public/js/main.js');
+  const kit = leggi('public/js/ui/kit.js');
+  // il fondo oltre l'app segue ciò che sta in fondo: barra delle schede o pagina (mai un colore fisso diverso dalla pagina)
+  assert.match(css, /html \{ background: var\(--bg\);/, 'il fondo del documento è quello della pagina');
+  assert.doesNotMatch(css, /html\.con-tabbar \{/, 'con la barra flottante (0.12.0) sotto la capsula c\'è la pagina: nessun fondo del colore della barra');
+  assert.doesNotMatch(css, /#tabbar::after \{[^}]*top: 100%/, 'nessuna estensione sotto la barra flottante (dipingerebbe una striscia sotto la capsula)');
+  assert.match(css, /#app \{[^}]*background: var\(--bg\)/, 'l\'app dipinge il proprio sfondo');
+  assert.match(css, /#tabbar \{\n  position: fixed;[^}]*bottom: calc\(var\(--sab\) \+ var\(--tab-gap\)\)/, 'la barra delle schede galleggia sopra la barra Home');
+  assert.match(css, /\.no-tabs #view \{ padding-bottom: calc\(var\(--sab\) \+ 32px\); \}/, 'senza barra delle schede il fondo della pagina lascia libera la barra Home');
+  assert.match(css, /html\.installata #app \{[^}]*100lvh/, 'app installata: almeno l\'altezza intera dello schermo');
+  assert.match(main, /disegnaBarra\(bar, TABS, active, visible, tocca\)/);
+  assert.match(leggi('public/js/tema-iniziale.js'), /classList\.add\('installata'\)/, 'l\'app installata si riconosce prima del primo disegno');
+  assert.match(leggi('public/js/ui/vista.js'), /vv\.offsetTop > 1/, 'la vista spostata (visualViewport) si riallinea');
+  // il cambio di schermata passa dal controllo dei pannelli e non procede se l'utente resta nel pannello
+  assert.match(main, /window\.addEventListener\('hashchange', alCambioRotta\)/);
+  assert.match(main, /ok = await chiudiPannelliConConferma\(\)/);
+  assert.match(main, /if \(!ok\) return;/, 'rifiutata la chiusura, la navigazione non prosegue');
+  assert.match(kit, /if \(en\.domanda\) \{ if \(!\(await en\.chiusa\)\) return false; continue; \}/, 'una domanda già aperta vale la sua risposta');
+  assert.match(kit, /if \(!en\.domanda\) en\.chiudi\(\)/, 'le domande aperte non si chiudono da sole');
+  assert.match(kit, /if \(!chiedendo\) chiedendo = askConfirm/, 'una sola richiesta di conferma alla volta');
+  // seduta: doppio tocco e salvataggio fallito
+  const seduta = leggi('public/js/ui/seduta.js');
+  assert.match(seduta, /if \(doppioTocco\(ev\)\) return;/);
+  assert.match(seduta, /toast\(!ok \? 'Non sono riuscito a salvare: riprova'/, 'nessun «Seduta salvata» se la scrittura fallisce');
+  assert.match(seduta, /await codaSalvataggi;\n  let w = await repo\.getWorkout\(id\);/, 'la seduta si rilegge dopo le scritture in coda');
+});
+
+test('iPhone: ricerca senza correzione automatica, schermo acceso in seduta, «Fatta» sopra la tastiera', () => {
+  for (const f of ['public/js/ui/comuni.js', 'public/js/ui/esercizi.js']) {
+    const s = leggi(f);
+    assert.match(s, /type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false'/, `${f}: la ricerca degli esercizi non corregge né mette maiuscole`);
+  }
+  const seduta = leggi('public/js/ui/seduta.js');
+  assert.match(seduta, /schermoAcceso\(live\(\) && settings\.schermoAcceso !== false\)/, 'schermo acceso solo con la seduta in corso e l\'impostazione attiva');
+  assert.match(seduta, /schermoAcceso\(false\);\n  \} \};/, 'lasciando la seduta lo schermo torna a bloccarsi');
+  assert.match(seduta, /removeEventListener\('resize', allaTastiera\)/, 'l\'ascoltatore della tastiera si toglie lasciando la seduta');
+  assert.match(seduta, /barraTastiera\.remove\(\);/, 'la barra sopra la tastiera si toglie lasciando la seduta');
+  assert.match(leggi('public/css/app.css'), /\.barra-tastiera \{[^}]*bottom: var\(--kb\)/, 'la barra sta sulla tastiera');
+  assert.match(leggi('public/js/data/repo.js'), /schermoAcceso: true/);
+  const schermo = leggi('public/js/ui/schermo.js');
+  assert.match(schermo, /visibilitychange/, 'al ritorno in primo piano lo si chiede di nuovo');
+  assert.doesNotMatch(schermo, /^document\./m, 'nessun ascoltatore all\'importazione del modulo');
+});
+
+test('vetro liquido: materiale, accessibilità e niente librerie', () => {
+  const css = leggi('public/css/app.css');
+  for (const t of ['--lg-vetro', '--lg-vetro2', '--lg-pannello', '--lg-barra', '--lg-pieno', '--lg-rim', '--lg-bordo']) {
+    assert.ok((css.match(new RegExp(`${t}:`, 'g')) || []).length >= 2, `${t} definito per il tema scuro e per il chiaro`);
+  }
+  assert.match(css, /#tabbar \{[^}]*backdrop-filter: blur\(22px\) saturate\(1\.9\) brightness\(1\.04\)/, 'la barra sfoca, satura e schiarisce il fondo (come Ultimate Frisbee Stats)');
+  assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/, 'Riduci trasparenza: superfici piene');
+  assert.match(css, /@media \(prefers-contrast: more\)/, 'Aumenta contrasto: superfici piene');
+  assert.match(css, /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/, 'senza backdrop-filter: superfici piene');
+  assert.doesNotMatch(css, /backdrop-filter:[^;]*url\(/, 'nessun filtro SVG nel backdrop-filter (WebKit non lo regge)');
+  const vetro = leggi('public/js/ui/vetro.js');
+  assert.match(vetro, /pointercancel/, 'premi e trascina: un gesto interrotto non cambia scheda');
+  assert.match(vetro, /setPointerCapture/);
+  assert.doesNotMatch(vetro, /\.animate\(/, 'le animazioni passano da movimento.js');
+  assert.match(leggi('public/js/ui/movimento.js'), /export function installaMolle/);
+});

@@ -1,7 +1,7 @@
 // Avvio dell'app: archivio, tema, navigazione, aggiornamenti.
 import { openBackend } from './data/backends.js';
 import { createRepo } from './data/repo.js';
-import { h, clear, icon, skeleton, toast, chiudiPannelli } from './ui/kit.js';
+import { h, clear, icon, skeleton, toast, chiudiPannelli, pannelliAperti, chiudiPannelliConConferma } from './ui/kit.js';
 import * as oggi from './ui/oggi.js';
 import * as calendario from './ui/calendario.js';
 import * as attivita from './ui/attivita.js';
@@ -16,7 +16,8 @@ import * as progressione from './ui/progressione.js';
 import * as prestazione from './ui/prestazione.js';
 import { applyTheme } from './ui/tema.js';
 import { proteggiVista, seguiTastiera } from './ui/vista.js';
-import { entraPagina, segnaEntrata } from './ui/movimento.js';
+import { entraPagina, segnaEntrata, installaMolle } from './ui/movimento.js';
+import { disegnaBarra, trascinaBarra, riduciAlloScorrimento, luceAlTocco } from './ui/vetro.js';
 import { indietroConGesto } from './ui/gesti.js';
 import { restMini } from './ui/restmini.js';
 
@@ -90,11 +91,12 @@ function tocca(e, t) {
   document.getElementById('view')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
+// Barra delle schede: capsula di vetro flottante con la pastiglia che scivola (ui/vetro.js, materiale in app.css).
+let barraIntera = null; // rimette la barra intera (dopo che si era ridotta scorrendo)
 function renderTabs(active, visible) {
   const bar = document.getElementById('tabbar');
-  bar.classList.toggle('hidden', !visible);
   document.body.classList.toggle('no-tabs', !visible);
-  clear(bar).append(h('div', { class: 'in' }, TABS.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === active ? 'page' : null, onClick: (e) => tocca(e, t) }, icon(t.icon), h('span', null, t.label)))));
+  disegnaBarra(bar, TABS, active, visible, tocca);
 }
 
 // Storia di navigazione in memoria, per sapere se si va avanti, indietro o si cambia sezione, e per ritrovare il punto
@@ -109,6 +111,40 @@ function verso(key, tab) {
   storia.push(key);
   if (storia.length > 40) storia.shift();
   return storia.length > 1 ? 'avanti' : 'scheda';
+}
+
+// Cambio di schermata con pannelli aperti (tasto «indietro» di Safari, gesto, link, codice). I pannelli senza modifiche si chiudono
+// e si va avanti. Se un pannello ha modifiche non salvate, la schermata NON cambia: si annulla il passo nella cronologia (indietro,
+// avanti o voce nuova, senza lasciare voci doppie) e si chiede se scartarle; con «Scarta» si ripete il passo verso la destinazione,
+// con «Continua a modificare» si resta nel pannello. Mai un pannello sopra una schermata diversa dalla sua, mai due richieste.
+// Ogni voce della cronologia porta un numero crescente (`history.state.pu`) per capire in che direzione si è andati.
+let rottaMostrata = '';
+let voceMostrata = 0;
+let contatoreVoci = 0;
+let inConferma = false;
+function segnaVoce() {
+  rottaMostrata = location.hash;
+  const st = history.state;
+  if (st && Number.isFinite(st.pu)) { voceMostrata = st.pu; return; }
+  voceMostrata = Date.now() * 100 + (contatoreVoci++ % 100);
+  try { history.replaceState({ ...(st && typeof st === 'object' ? st : {}), pu: voceMostrata }, ''); } catch { /* la cronologia è solo un aiuto */ }
+}
+async function alCambioRotta() {
+  const dest = location.hash;
+  if (rottaMostrata && dest === rottaMostrata) return; // si è tornati alla schermata mostrata (passo annullato): nulla da fare
+  if (pannelliAperti() && (inConferma || chiudiPannelli() > 0)) {
+    const st = history.state;
+    const verso = !st || !Number.isFinite(st.pu) ? 'nuova' : st.pu < voceMostrata ? 'indietro' : 'avanti';
+    if (verso === 'indietro') history.forward(); else history.back(); // si torna alla voce della schermata mostrata
+    if (inConferma) return; // una richiesta è già aperta: non se ne apre un'altra
+    inConferma = true;
+    let ok = false;
+    try { ok = await chiudiPannelliConConferma(); } finally { inConferma = false; }
+    if (!ok) return; // si resta dove si era, con il pannello e le sue modifiche
+    if (verso === 'nuova') location.hash = dest; else if (verso === 'indietro') history.back(); else history.forward();
+    return;
+  }
+  render();
 }
 
 let renderId = 0;
@@ -130,6 +166,7 @@ export async function render() {
   document.body.classList.remove('has-rest');
   renderTabs(tab, tabs);
   const key = parts.join('/');
+  segnaVoce(); // da qui la schermata mostrata (o in arrivo) è questa
   const first = view.dataset.route !== key;
   if (first && view.dataset.route) scorrimento.set(view.dataset.route, view.scrollTop);
   const dir = first ? verso(key, tab) : null;
@@ -142,6 +179,7 @@ export async function render() {
   if (first) segnaEntrata(); // grafici e anelli si animano solo arrivando su una schermata
   if (first) document.querySelectorAll('.toast[data-solo-qui]').forEach((t) => t.remove());
   if (first) chiudiPannelli(); // cambiando schermata (per esempio con «indietro» di Safari) non resta un pannello della schermata vecchia
+  if (first) barraIntera?.(); // schermata nuova: barra delle schede intera
   if (first) attesa = setTimeout(() => { if (myId === renderId) clear(view).append(skeleton(2)); }, 120);
   try {
     const out = await fn({ repo: app.repo, app, go, toast, render }, found.params);
@@ -152,6 +190,9 @@ export async function render() {
     view.append(nodo);
     app.destroy = out?.destroy || null;
     view.scrollTop = keep;
+    // pulsante «indietro» con un nome troppo lungo per lo spazio (schermo stretto, testo grande): resta la freccia, come in iOS
+    // (il nome completo resta nell'etichetta accessibile)
+    for (const s of nodo?.querySelectorAll?.('.nav .back span') || []) s.closest('.back').classList.toggle('corta', s.scrollWidth > s.clientWidth + 1);
     if (first) {
       if (nodo?.classList?.contains('page')) entraPagina(nodo, dir);
       view.focus({ preventScroll: true });
@@ -194,8 +235,12 @@ async function registraSW() {
 }
 
 async function boot() {
+  installaMolle();
   proteggiVista();
   seguiTastiera();
+  luceAlTocco();
+  trascinaBarra(document.getElementById('tabbar'));
+  barraIntera = riduciAlloScorrimento(document.getElementById('view'), document.getElementById('tabbar'));
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';
@@ -204,7 +249,7 @@ async function boot() {
   applyTheme(app.settings.theme);
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', alCambioRotta);
   indietroConGesto();
   restMini.avvia(app);
   registraSW();

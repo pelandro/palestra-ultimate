@@ -26,6 +26,7 @@ export function indietroConGesto() {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { st = null; stacca(); return; } // è uno scorrimento verticale: lo gestisce il browser
       if (dx < 10) return;
       st.attivo = true;
+      st.el.getAnimations?.().forEach((a) => a.finish()); // la schermata appena entrata non deve «saltare» sotto il dito
     }
     e.preventDefault();
     st.dx = Math.max(0, dx);
@@ -44,7 +45,8 @@ export function indietroConGesto() {
   document.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
     if (e.touches.length !== 1) { ripristina(); return; } // un secondo dito: il gesto non è più un «indietro»
-    if (t.clientX > BORDO || document.querySelector('#layer .sheet') || !indietro()) { st = null; return; }
+    // non dalla barra delle schede: lì il dito che scorre sceglie una scheda (ui/vetro.js, «premi e trascina»)
+    if (t.clientX > BORDO || document.querySelector('#layer .sheet') || !indietro() || e.target.closest?.('#tabbar')) { st = null; return; }
     st = { x: t.clientX, y: t.clientY, t: performance.now(), dx: 0, attivo: false, el: pagina() };
     document.addEventListener('touchmove', muovi, { passive: false });
   }, { passive: true });

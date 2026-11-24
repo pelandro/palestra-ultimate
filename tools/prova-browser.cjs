@@ -180,6 +180,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForTimeout(500);
   await page.waitForSelector('text=I tuoi test');
+  // la lista si ridisegna dopo il salvataggio: si aspetta il risultato appena scritto (con la macchina lenta 500 ms non bastano)
+  await page.locator('.cell', { hasText: '40,5 cm' }).first().waitFor({ timeout: 5000 });
   assert.match(await page.locator('.cell', { hasText: 'CMJ' }).first().textContent(), /40,5 cm/);
   await shot('16-test');
 
@@ -824,6 +826,9 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.entry:has(.namebtn:text-is("Rematore con appoggio al petto")) .panel');
   assert.equal(await page.locator('.restpill').count(), 0, 'nessun recupero a metà giro');
   assert.equal(await page.locator('.entry:has(.namebtn:text-is("Panca con manubri")) .panel').count(), 0, 'il pannello è passato al secondo esercizio');
+  // tra le due serie del giro passa il tempo dell'esercizio: un secondo «Fatta» entro 400 ms nello stesso punto è un doppio tocco
+  // accidentale e viene ignorato apposta (0.11.0). Il pannello del secondo esercizio si centra proprio dove stava il primo «Fatta».
+  await page.waitForTimeout(500);
   await page.locator('.entry:has(.namebtn:text-is("Rematore con appoggio al petto")) .panel button:has-text("Fatta")').click();
   await page.waitForSelector('.restpill');
   await page.waitForSelector('.entry:has(.namebtn:text-is("Panca con manubri")) .panel', { timeout: 3000 });

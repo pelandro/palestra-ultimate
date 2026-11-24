@@ -19,7 +19,7 @@ I due motori hanno **risultati separati**: ogni prova scrive alla fine `CHROMIUM
 | `npm run test:iphone` · `test:iphone:webkit` | Prova «da iPhone» su **WebKit** |
 | `npm run test:iphone:chromium` | Prova «da iPhone» su **Chromium** |
 | `npm run test:aggiornamento` · `test:aggiornamento:chromium` | Aggiornamento da `origin/main` (i dati restano intatti, il service worker propone l'aggiornamento): WebKit, poi Chromium |
-| `npm run test:browser:ci` | Prova completa (WebKit) con i caratteri di GitHub (DejaVu Sans) |
+| `npm run test:browser:ci` | Prova completa (WebKit) con i caratteri di GitHub (DejaVu Sans). Per la prova da iPhone: `FONTCONFIG_FILE=$PWD/tools/fonts-ci.conf npm run test:iphone` (il percorso deve essere assoluto, altrimenti la configurazione non viene letta) |
 | `npm run test:principale` | `npm test` + prova completa + prova da iPhone + aggiornamento, tutto su WebKit |
 
 Per eseguire **solo uno** dei due motori basta il comando che lo nomina; non c'è un comando che li lancia insieme, perché l'esito di ciascuno deve restare leggibile da solo. Non ha senso lanciare sempre tutto: durante il lavoro bastano `npm test` e la sezione che serve (`SOLO=13,15 npm run test:iphone`); la prova completa su WebKit si fa prima di aprire la pull request; Chromium per i cambiamenti maggiori.
@@ -59,7 +59,19 @@ Usa i profili iPhone di Playwright (iPhone SE 3ª gen, 14, 15 Pro Max e 14 in or
 17. **Oggi**: la seduta prevista è il primo blocco, «Inizia la seduta» si vede senza scorrere (SE e 14), la settimana viene prima degli avvisi.
 18. **Movimento ridotto**: nessuna animazione in corso su cambio schermata, pannelli, completamento serie.
 19. **320 px e testo grande (23 px)**: schermate principali, pannello della serie, «Termina seduta», etichette della barra in basso; nessun taglio, sovrapposizione o scorrimento orizzontale.
-20. Nessun errore nella console.
+21. **Fondo dello schermo** (sui pixel): l'app viene spostata in alto di 60 px, come quando iOS lascia la vista spostata, e nella fascia scoperta si leggono i colori veri dello screenshot. Con la barra delle schede devono essere quelli della barra, senza la barra quelli della pagina (temi scuro e chiaro). Poi: app installata alta quanto lo schermo, ultimo controllo fuori dalla zona della barra Home nelle schermate senza barra, riallineamento della `visualViewport` (non con la tastiera aperta né con lo zoom). Sul codice di 0.10.0 la prova leggeva nero puro (`0,0,0`) sotto la barra.
+22. **Modifiche non salvate e cambio di schermata**: link, tasto «indietro» di Safari ed Esc. La schermata non cambia finché non si sceglie, una sola richiesta di conferma; «Continua a modificare» resta con il valore, «Scarta» porta alla destinazione.
+23. **Seduta**: doppio tocco su «Fatta» (una sola serie, il pannello passa alla serie dopo); tocchi rapidi e uscita immediata (nulla si perde); archivio che non scrive (niente «Salvato» né «Seduta salvata», poi «riprova» salva); avviso della fase con il titolo una volta sola e «Dettagli».
+24. **Schermo acceso durante la seduta**: un `navigator.wakeLock` finto conta richieste e rilasci. Si verifica: chiesto in seduta, tolto uscendo e chiudendo la seduta, chiesto di nuovo al rientro e al ritorno in primo piano dopo che il sistema lo ha tolto, mai più di uno attivo, nessuna richiesta con l'impostazione spenta. Su iPhone vero va provato a mano (checklist).
+25. **Barra sopra la tastiera in seduta** (tastiera simulata): compare solo con un campo della serie a fuoco e la tastiera aperta, sta appoggiata sulla tastiera, ha bersagli di 44 px; «Fatta» chiude la serie con il valore appena scritto, «Chiudi» lo conferma e toglie la tastiera; uscendo dalla seduta la barra non resta.
+26. **Barra delle schede in vetro** (0.12.0): capsula arrotondata, centrata, lontana dai bordi e staccata dal fondo; sfocatura e luci; pastiglia sotto la scheda attiva che scivola cambiando sezione. Poi:
+    - premi e trascina con eventi del puntatore: pastiglia sollevata che segue il dito, scheda sotto il dito accesa, cambio solo al rilascio, click successivo ignorato;
+    - `pointercancel` e ritorno sulla scheda di partenza: nessun cambio, nessuno stato rimasto;
+    - tocco semplice, barra ridotta scorrendo e intera risalendo o cambiando schermata, ultimo contenuto sopra la barra, movimento ridotto.
+27. **Vetro fuori dalla barra**: pannello flottante (staccato da bordi e fondo, angoli concentrici, sfocato ma quasi pieno), avviso e timer in vetro, card piene, luce dal punto del tocco, cursore dei segmentati che scivola e poi sparisce, «indietro» in vetro, «Aumenta contrasto» (superfici piene, dove il motore lo simula), movimento ridotto.
+28. Nessun errore nella console.
+
+Le schermate della sezione 12 coprono 375, 390, 402 e 430 px e un iPad; la sezione 19 copre a 320 px, con testo normale e grande, tutte le 24 schermate dell'app.
 
 ### Che cosa è simulato
 

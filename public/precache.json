@@ -61,9 +61,11 @@
   "js/ui/recupero.js",
   "js/ui/restmini.js",
   "js/ui/schede.js",
+  "js/ui/schermo.js",
   "js/ui/seduta.js",
   "js/ui/tema.js",
   "js/ui/testatletici.js",
+  "js/ui/vetro.js",
   "js/ui/vista.js",
   "manifest.webmanifest"
 ]

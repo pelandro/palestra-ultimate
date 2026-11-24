@@ -9,6 +9,7 @@ import { validateBackup, migrateBackup, setsToCsv } from '../core/backup.js';
 import { formatDate, dateStr, daysBetween, addDays } from '../core/dates.js';
 import { groupSeries } from '../core/testAtletici.js';
 import { applyTheme } from './tema.js';
+import { schermoAccesoDisponibile } from './schermo.js';
 import { isInstalled } from './oggi.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { FORMATO } from '../core/backup.js';
@@ -143,6 +144,10 @@ export async function impostazioni(ctx) {
     segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg'),
     groupH('Timer di recupero'),
     list(sw('Parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo')),
+    groupH('Durante la seduta'),
+    list(sw('Schermo sempre acceso', 'schermoAcceso', schermoAccesoDisponibile()
+      ? 'Mentre la seduta è aperta il telefono non si blocca, così tra una serie e l\'altra non devi sbloccarlo. Usa un po\' più di batteria.'
+      : 'Questo browser non lo consente: su iPhone serve iOS 16.4 in Safari, iOS 18.4 con l\'app sulla schermata Home.')),
     h('div', { class: 'mt-3' }, segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito')),
     groupF('Si usa quando la scheda non indica il recupero dell\'esercizio.'),
     groupH('Diario del recupero'),

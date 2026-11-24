@@ -1,5 +1,5 @@
 // Componenti condivisi tra le schermate.
-import { h, icon, openSheet, append, tile, list, cell, sheetBar, toast } from './kit.js';
+import { h, icon, openSheet, append, tile, list, cell, sheetBar, toast, notice } from './kit.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, searchExercises, ruoloDi } from '../core/catalog.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { describePlan } from '../core/programs.js';
@@ -101,7 +101,7 @@ export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], ex
     let decided = false;
     openSheet((close) => {
       const box = h('div');
-      const search = h('input', { type: 'search', placeholder: 'Cerca per nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca esercizio', onInput: (e) => { query = e.target.value; draw(); } });
+      const search = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca per nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca esercizio', onInput: (e) => { query = e.target.value; draw(); } });
       const chips = h('div', { class: 'chips' });
       const chipsGrp = h('div', { class: 'chips' });
       const choose = (e) => { decided = true; resolve(e); close(); };
@@ -152,3 +152,23 @@ export function undoToast(msg, fn) {
 }
 
 export { tile };
+
+// Avviso della fase del calendario. Le indicazioni di core/fase.js cominciano già con il loro titolo («Settimana di gara: …»):
+// se è così si usa quello, senza ripeterlo. `breve`: in seduta si legge solo la prima frase, il resto dietro «Dettagli»,
+// così l'avviso non spinge in basso gli esercizi durante l'allenamento.
+export function avvisoFase(etichetta, testo, { breve = false } = {}) {
+  const m = /^([^:.]{2,40}):\s*([\s\S]*)$/.exec(testo || '');
+  const titolo = m ? m[1] : etichetta;
+  const corpo = m ? m[2] : testo || '';
+  if (!breve) return notice('info', h('span', null, h('b', null, titolo), ': ', corpo));
+  const fineFrase = corpo.search(/\.\s/);
+  const prima = fineFrase >= 0 ? corpo.slice(0, fineFrase + 1) : corpo;
+  const resto = fineFrase >= 0 ? corpo.slice(fineFrase + 2) : '';
+  const altro = h('span', { hidden: true }, ' ', resto);
+  const apri = resto ? h('button', { class: 'btn sm plain pl-0', 'aria-expanded': 'false', onClick: (ev) => {
+    altro.hidden = !altro.hidden;
+    ev.currentTarget.setAttribute('aria-expanded', String(!altro.hidden));
+    ev.currentTarget.textContent = altro.hidden ? 'Dettagli' : 'Meno';
+  } }, 'Dettagli') : null;
+  return notice('info', h('span', null, h('b', null, titolo), ': ', prima, altro), apri ? h('div', null, apri) : null);
+}

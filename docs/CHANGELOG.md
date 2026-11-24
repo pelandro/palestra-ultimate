@@ -1,5 +1,114 @@
 # Cronologia delle modifiche
 
+## 0.12.0
+
+Vetro liquido (Liquid Glass di iOS 26) in tutta l'interfaccia, ripreso dall'app Ultimate Frisbee Stats studiandone il codice: `css/05-liquid-glass.css`, `css/12-vetro-liquido.css`, `js/31a-barra-schede.js`, `js/31-effetti.js`, `js/02-molle-ios.js`. Nessun cambio ai dati né alla programmazione, nessuna libreria nuova.
+
+**Barra delle schede**
+- **Capsula di vetro flottante**: galleggia 8 px sopra la barra Home, centrata e lontana dai bordi (anche dalle tacche in orizzontale), con le stesse cinque sezioni di prima.
+- **Materiale**:
+  - tinta traslucida con riflesso dall'alto;
+  - il contenuto che scorre sotto è sfocato, più saturo e un po' più luminoso;
+  - luci: filo sul bordo alto, rimbalzo sul basso, frange colorate ai lati, bagliore interno e filo speculare;
+  - ombra di profondità.
+- **Pastiglia di vetro sotto la scheda attiva**: cambiando sezione scivola con una molla «gel» (si allunga e si schiaccia a metà corsa). Si muove solo con `transform`, senza ricalcolo del layout.
+- **Premi e trascina**: tenendo il dito sulla barra e spostandolo, la pastiglia si solleva come una lente e segue il dito, e la scheda sotto il dito si accende. Al rilascio si va lì. Tornando sulla scheda di partenza non cambia nulla. Se il sistema interrompe il gesto, nessun cambio. Il tocco semplice resta un tocco.
+- **Barra ridotta**: scorrendo verso il basso restano le sole icone (i nomi restano per VoiceOver); risalendo, vicino alla cima o cambiando schermata torna intera.
+- **Contenuto sotto la barra**: in fondo alla pagina c'è lo spazio della barra, quindi l'ultimo elemento non resta coperto.
+- **iPhone in orizzontale e iPad**: icona e nome affiancati, barra più larga e più bassa.
+
+**Il resto dell'interfaccia** (solo ciò che galleggia sopra il contenuto)
+- **Pannelli dal basso**:
+  - vetro flottante, staccato dai bordi e dalla barra Home;
+  - angoli di 34 px anche in basso, concentrici con quelli dello schermo;
+  - quasi pieni, perché i moduli restino leggibili;
+  - con la tastiera aperta poggiano sulla tastiera.
+- **Barre in alto e barra della seduta**: barre piene con sfocatura e una sfumatura verso il basso quando il contenuto ci scorre sotto, come lo «scroll edge» di iOS 26.
+- **Pulsanti nelle barre e nei pannelli**:
+  - «indietro», «+», «Annulla» e «Fine» diventano capsule di vetro;
+  - l'azione che conclude («Salva», «Fine») è vetro tinto con il colore d'accento.
+- **Avvisi, timer di recupero, pillola del recupero, barra sopra la tastiera e avviso di aggiornamento**: stesso vetro.
+- **Controlli segmentati**: capsula con un cursore di vetro che scivola dalla scelta vecchia alla nuova.
+- **Pulsanti principali**: vetro tinto, cioè riflesso in alto, filo luminoso e ombra del loro colore.
+- **Luce al tocco**: sui pulsanti una luce parte dal punto toccato, come riscontro immediato.
+- **Restano superfici piene**: card, celle, esercizi, dati e grafici.
+
+**Movimento**
+- **Molle stile iOS**: curve `linear()` calcolate dalla fisica di una molla (come SwiftUI), con una cubic-bezier di riserva dove `linear()` non c'è. Il movimento fa quasi tutto nei primi 150 ms e poi si assesta. La coda della molla della pastiglia arriva a circa 550 ms, come in Ultimate Frisbee Stats, ma non blocca nessuna interazione.
+- **Riduci movimento**: niente scivolamenti, niente deformazioni né transizioni.
+
+**Accessibilità e compatibilità**
+- **Riduci trasparenza**, **Aumenta contrasto** o un browser senza `backdrop-filter`: le superfici di vetro tornano piene e leggibili, senza sfocature.
+- **Niente rifrazione con filtro SVG**: in Ultimate Frisbee Stats c'è solo su Chromium; WebKit non la applica, quindi su iPhone non si vedrebbe.
+
+**Fascia nera in fondo**
+- Resta la correzione di 0.11.0: l'app dipinge il proprio sfondo e tutto ciò che sta oltre l'app ha il colore della pagina.
+- Con la barra flottante, sotto e attorno alla capsula c'è la pagina. L'estensione «sotto la barra» della 0.11.0 è stata tolta: con la capsula sospesa avrebbe dipinto una striscia del colore della barra sotto di lei.
+- La prova sui pixel (sezione 21) ora verifica che nella fascia scoperta ci sia lo sfondo della pagina sia con la barra sia senza.
+
+**Prove**
+- Nuove sezioni della prova da iPhone:
+  - 26: capsula, materiale, pastiglia che scivola, premi e trascina con rilascio, interruzione e ritorno, click ignorato dopo il trascinamento, barra ridotta, ultimo contenuto sopra la barra, movimento ridotto;
+  - 27: pannelli flottanti, avvisi e timer in vetro, card piene, luce al tocco, cursore dei segmentati, «indietro» in vetro, contrasto alto, movimento ridotto.
+- Il controllo condiviso delle barre ora verifica che la barra delle schede galleggi al suo posto, invece di toccare il fondo.
+- `npm run test:browser:ci` ora usa davvero i caratteri di GitHub: con il percorso relativo la configurazione dei caratteri non veniva letta e la prova locale usava caratteri più stretti.
+- Così è emerso che con caratteri più larghi «Allenamento» si tagliava nella barra con icona e nome affiancati (tablet, computer, iPhone in orizzontale). Correzioni:
+  - barra più larga in quella disposizione (fino a 680 px);
+  - etichette a peso 500, come in iOS;
+  - negli iPhone piccoli in orizzontale, icona e nome più compatti;
+  - ridotta, la barra mostra solo le icone, come sul telefono.
+- Con caratteri larghi e testo grande a 320 px:
+  - il pulsante del recupero nella barra della seduta non si restringe più sotto i 40 px (i pulsanti tondi non si comprimono);
+  - nella settimana del calendario «Apri» va a capo invece di far scorrere la pagina di lato.
+
+## 0.11.0
+
+Revisione completa per iPhone: fascia nera in fondo allo schermo, navigazione con modifiche non salvate, doppio tocco e salvataggi in seduta, piccoli difetti visivi. Nessun cambio ai dati né alla programmazione (archivio versione 4, backup formato 4). Nessuna libreria nuova.
+
+**Fascia nera in fondo allo schermo**
+- **Causa**: nel tema scuro lo sfondo della pagina (`--bg`) è nero puro, mentre la barra delle schede è grigio scuro traslucido. Su iPhone l'area visibile può scendere oltre l'app: iOS a volte lascia la vista spostata dopo aver chiuso la tastiera, e con l'app installata l'area della pagina può risultare più corta dello schermo. In quei casi sotto la barra delle schede restava scoperto lo sfondo nero della pagina, cioè una fascia nera. Il tentativo precedente colorava `html` come la barra, ma il nero del `body` lo copriva; senza barra (seduta, moduli) dava invece una fascia grigia sotto una pagina nera. La prova lo misura sui pixel: sul codice di 0.10.0, sotto la barra c'era `0,0,0`.
+- **Correzione**:
+  - l'app dipinge il proprio sfondo;
+  - la barra delle schede continua sotto il proprio bordo con il suo colore;
+  - lo sfondo oltre l'app segue ciò che sta in fondo: la barra quando c'è, la pagina quando non c'è;
+  - con l'app installata l'app occupa almeno l'altezza intera dello schermo (`100lvh`, solo installata: in Safari la barra finirebbe sotto quelle del browser);
+  - la vista si riallinea anche quando è spostata solo la `visualViewport` (mai con la tastiera aperta né con lo zoom a due dita).
+- **Barra Home**: sugli schermi senza barra delle schede (seduta, moduli) il fondo della pagina ora tiene conto dell'area sicura, e l'ultimo pulsante non finisce più dentro la zona della barra Home.
+
+**Pannelli e navigazione**
+- **Cambio di schermata con modifiche non salvate** (tasto «indietro» di Safari, link, gesto): prima la schermata cambiava e il pannello restava sopra quella nuova. Ora la schermata non cambia e l'app chiede «Scartare le modifiche?». Con «Continua a modificare» si resta nel pannello con quanto scritto; con «Scarta» si arriva alla destinazione. Il passo nella cronologia viene annullato nel verso giusto (indietro, avanti o voce nuova), senza lasciare voci doppie.
+- **Una sola richiesta di conferma**: Esc, tocco sullo sfondo e cambio di schermata insieme non ne aprono due. Una domanda già aperta non si chiude da sola: vale la sua risposta.
+- **Gesti durante le animazioni**: trascinando un pannello mentre entra, o una schermata appena arrivata con il gesto «indietro», l'animazione d'entrata finisce subito e l'elemento segue il dito invece di saltare.
+
+**Seduta**
+- **Doppio tocco su «Fatta»**: il secondo tocco cadeva sul pannello nuovo e segnava fatta anche la serie dopo, oppure riapriva la serie appena fatta. Ora si ignora un secondo tocco entro 400 ms nello stesso punto, se nel frattempo non c'è stata nessun'altra azione: un «Fatta» dopo aver scritto il carico, toccato +, o su un altro esercizio (superset) resta valido.
+- **Salvataggio fallito**: «Termina → Salva» diceva «Seduta salvata» anche se la scrittura non era riuscita. Ora dice «Non sono riuscito a salvare: riprova» e la schermata mostra lo stato vero dell'archivio.
+- **Uscita e rientro immediati**: la seduta si rilegge solo dopo le scritture ancora in coda, così una scrittura successiva non cancella quella in corso.
+- **Avviso della fase** («Settimana di gara», «Gara vicina»…): il titolo compariva due volte («Settimana di gara: Settimana di gara: …»), qui e in Progressione. In seduta si legge solo la prima frase, il resto dietro «Dettagli»: non spinge più gli esercizi di sei righe in basso.
+
+**Usabilità su iPhone durante l'allenamento**
+- **Schermo sempre acceso durante la seduta**: tra una serie e l'altra il blocco automatico di iPhone spegneva lo schermo e bisognava sbloccarlo a ogni serie. Ora, mentre la seduta è aperta, il telefono non si blocca. Lo schermo torna a bloccarsi uscendo dalla seduta o chiudendola, e la richiesta si rinnova al ritorno in primo piano. Si può spegnere in Profilo → Impostazioni → «Schermo sempre acceso». Funziona dove il browser lo consente (Safari da iOS 16.4, app sulla schermata Home da iOS 18.4); altrove non succede nulla e l'impostazione lo dice.
+- **Barra «Chiudi · Fatta» sopra la tastiera**: il tastierino numerico di iPhone non ha il tasto «Fine», e con la tastiera aperta «Fatta» restava sotto di lei (su un iPhone 14 in Safari restano circa 130 px visibili tra la barra della seduta e la tastiera). Ora, scrivendo carico, ripetizioni o durata, sopra la tastiera compare una barra con «Chiudi» e «Fatta». «Fatta» conclude la serie con il valore appena scritto, «Chiudi» conferma il valore e toglie la tastiera.
+- **Ricerca degli esercizi**: tastiera con il tasto «Cerca», senza correzione automatica né maiuscole automatiche, che su iPhone storpiavano i nomi degli esercizi.
+
+**Piccoli difetti**
+- A 320 px le etichette della barra in basso si toccavano («CalendarioAllenamento»): passano a 10 px, come nelle app di iOS.
+- A 320 px i giorni della settimana nell'editor della scheda erano cerchi da 31 px: ora sono pulsanti alti 44 px, larghi quanto lo spazio.
+- Le prescrizioni senza ripetizioni si leggevano «3 × ?»: ora «3 serie».
+- **Testo grande su schermo stretto**: nelle righe delle liste lo stato a destra («In programma») schiacciava il titolo, che si spezzava a metà parola («Sed/uta B»). Ora il titolo tiene sempre lo spazio minimo; se non basta, valore, stato e freccia vanno insieme sulla riga sotto, allineati a destra, come in iOS. Con il testo normale non cambia nulla.
+- **Pulsante «indietro» con un nome troppo lungo per lo spazio** (320 px, testo grande): resta la freccia, larga 44 px, con il nome completo per VoiceOver, invece di un nome tagliato.
+
+**Prove**
+- Prova da iPhone, nuove sezioni:
+  - fondo dello schermo verificato sui colori veri dello screenshot (tema scuro e chiaro, con e senza barra);
+  - barra Home libera nelle schermate senza barra;
+  - riallineamento della vista;
+  - cambio di schermata con modifiche non salvate (link, «indietro», Esc);
+  - doppio tocco su «Fatta», tocchi rapidi con uscita immediata, archivio che non scrive, avviso della fase.
+- Schermate anche a 402 px (iPhone 17) e su iPad. A 320 px con testo normale e grande si controllano tutte le 24 schermate dell'app.
+- Altre sezioni nuove della prova da iPhone: schermo acceso durante la seduta (con un blocco schermo finto che conta richieste e rilasci) e barra sopra la tastiera (posizione, bersagli di 44 px, valore salvato con «Fatta» e con «Chiudi», barra tolta uscendo dalla seduta).
+- `docs/CHECKLIST_IPHONE.md` aggiornata: fascia inferiore, navigazione con modifiche non salvate, schermo acceso, barra sopra la tastiera, tastiera della ricerca.
+
 ## 0.10.0
 
 Revisione di rifinitura dopo il restyling: gesti più affidabili, timer che regge la sospensione dell'app, seduta più chiara, Oggi più diretta. Nessun cambio ai dati né alla programmazione (archivio versione 4, backup formato 4). Nessuna libreria nuova.

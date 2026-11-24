@@ -6,11 +6,28 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 0. Vetro liquido (0.12.0)
+- [ ] **Barra delle schede**, in Safari e installata, nei temi chiaro e scuro:
+  - è una capsula che galleggia sopra la barra Home, senza fascia sotto né bordo spezzato;
+  - il contenuto che scorre dietro si vede sfocato e più saturo;
+  - icone e nomi restano leggibili su fondi chiari, scuri e colorati.
+- [ ] **Pastiglia**: toccando un'altra scheda scivola con un leggero allungamento; tenendo il dito e trascinando si solleva e segue il dito; al rilascio va sulla scheda scelta; tornando sulla scheda di partenza non cambia nulla; la pagina non scorre mentre trascini.
+- [ ] **Barra ridotta**: scorrendo una lista verso il basso restano solo le icone; risalendo torna intera.
+- [ ] **Pannelli**: galleggiano staccati dai bordi e dalla barra Home, con angoli arrotondati anche in basso; il testo dei moduli si legge bene; con la tastiera aperta poggiano sulla tastiera.
+- [ ] **Accessibilità → Schermo e dimensioni testo → Riduci trasparenza**: barra, pannelli, avvisi e pulsanti tornano pieni; **Aumenta contrasto**: superfici piene con bordo; **Riduci movimento**: niente scivolamenti.
+- [ ] **Fluidità**: scorrendo liste lunghe e grafici con la barra sopra non ci sono scatti; nessun riscaldamento anomalo o calo della batteria in una seduta di un'ora.
+
 ## 1. Area sicura e barre
 - [ ] **Dynamic Island / notch**: in Safari e installata, il titolo e i pulsanti in alto non finiscono sotto l'isola o il notch (Oggi, Calendario, Seduta, un pannello aperto).
 - [ ] **Home Indicator**: la barra delle schede e i pulsanti dei pannelli restano sopra la barra Home; il timer di recupero non la tocca.
 - [ ] **Barre di Safari** (solo in Safari): scorrendo, le barre si riducono e l'app riempie lo schermo senza fasce vuote né salti; la barra delle schede resta attaccata al fondo.
-- [ ] **Fascia nera**: dopo aver aperto e chiuso la tastiera, o tornato nell'app da un'altra, non resta una fascia vuota sotto la barra delle schede.
+- [ ] **Fascia nera in fondo** (corretta in 0.11.0, da confermare su iPhone), tema **scuro** e **chiaro**, in Safari e installata:
+  - all'apertura dell'app, su Oggi (con la barra delle schede) e sulla seduta (senza barra): lo sfondo arriva fino al bordo inferiore, senza bande di colore diverso;
+  - dopo aver aperto e chiuso la tastiera (per esempio scrivendo un carico in seduta o un risultato in un pannello): nessuna fascia sotto la barra delle schede o sotto la pagina;
+  - dopo essere passati a un'altra app e tornati, e dopo aver bloccato e sbloccato lo schermo;
+  - dopo aver ruotato il telefono in orizzontale e di nuovo in verticale;
+  - in Safari: scorrendo una lista lunga mentre la barra degli indirizzi si riduce e si allarga.
+  Se una fascia compare ancora, annota quando (schermata, tema, Safari o installata, dopo quale azione) e fai uno screenshot.
 - [ ] **Orizzontale**: ruotando il telefono (Oggi, Seduta) nulla finisce sotto il notch ai lati, la barra della seduta non occupa metà schermo, «Fatta» si raggiunge.
 
 ## 2. Tastiera
@@ -25,12 +42,18 @@ Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno
 - [ ] **Secondo dito**: durante il trascinamento di un pannello appoggia un secondo dito: il pannello torna su e resta aperto.
 - [ ] **Pannelli**: trascinare dalla maniglia o dalla barra in alto verso il basso li chiude; da un campo o da un contatore no; con modifiche non salvate chiede conferma.
 - [ ] **Scorrimento**: la lista scorre fluida, senza rimbalzo che sposti la pagina intera; scorrendo dentro un pannello non scorre la pagina dietro.
-- [ ] **Gesto «indietro» di Safari** (in Safari): torna alla schermata precedente; se c'è un pannello aperto, il pannello si chiude (salvo modifiche non salvate).
+- [ ] **Gesto «indietro» di Safari** (in Safari): torna alla schermata precedente; se c'è un pannello aperto senza modifiche, il pannello si chiude.
+- [ ] **Modifiche non salvate**: apri «Registra un risultato», scrivi un valore, poi usa il gesto «indietro» di Safari (o tocca una scheda in basso, se visibile): la schermata **non cambia** e compare «Scartare le modifiche?». «Continua a modificare» lascia il pannello con il valore; «Scarta» porta alla schermata precedente. Una sola domanda alla volta.
 - [ ] **Doppio tocco** su «+» o su «Inizia la seduta»: un solo pannello, che non si richiude.
+- [ ] **Ricerca degli esercizi**: la tastiera ha il tasto «Cerca» e non corregge né mette maiuscole a quello che scrivi (prova «goblet», «rdl»).
 
 ## 4. Seduta e timer
+- [ ] **Schermo sempre acceso** (Profilo → Impostazioni, attivo di serie): con il blocco automatico a 30 secondi, apri una seduta e aspetta un minuto senza toccare: lo schermo resta acceso. Esci dalla seduta (o chiudila): lo schermo torna a bloccarsi. Passa a un'altra app e torna: resta acceso di nuovo. Prova in Safari e installata; se iOS non lo consente, l'impostazione deve dirlo.
+- [ ] **Barra sopra la tastiera**: in seduta tocca il carico, scrivi un valore: sopra la tastiera compaiono «Chiudi» e «Fatta». «Fatta» chiude la serie con il valore scritto; «Chiudi» toglie la tastiera e il valore resta. La barra non copre il campo che stai scrivendo.
 - [ ] **Serie attiva** riconoscibile a colpo d'occhio; la riga «Ora» in alto dice esercizio e serie e, toccata, porta alla serie.
 - [ ] **Fatta**: tocco, rimbalzo breve, leggero feedback tattile (solo iOS 18 o successivi), «Annulla» dall'avviso riporta la serie da fare.
+- [ ] **Doppio tocco su «Fatta»**: segna una sola serie e il pannello passa alla serie dopo (non riapre quella appena fatta).
+- [ ] **Ultimo pulsante** in fondo alla seduta («Annulla questa seduta») e ai moduli: si tocca senza finire sulla barra Home.
 - [ ] **Recupero**: parte da solo (se attivo nelle Impostazioni) e si avvia anche dal pulsante cronometro in alto; il pulsante sparisce mentre il timer corre.
 - [ ] **Sospensione**: avvia un recupero di 1′30, blocca lo schermo per ~1 minuto, riaccendilo: il tempo rimasto è quello giusto **subito**, senza aspettare. Ripeti passando a un'altra app per qualche minuto: al ritorno si legge «Recupero finito» con i secondi passati.
 - [ ] **Chiusura dell'app** dalla lista delle app durante un recupero e riapertura: la seduta è com'era e il recupero (se non è finito) continua dal punto giusto.
