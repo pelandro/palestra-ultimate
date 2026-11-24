@@ -2,7 +2,7 @@
 // serve la versione di questo ramo. Verifica che i dati restino intatti, che l'archivio passi alla
 // versione nuova e che il service worker proponga l'aggiornamento invece di ricaricare da solo.
 // Uso: npm run test:aggiornamento (serve Playwright e git).
-const { chromium } = require('playwright');
+const playwright = require('playwright');
 const { execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -11,6 +11,9 @@ const assert = require('assert');
 
 const repoDir = path.join(__dirname, '..');
 const RIF = process.env.RIF || 'origin/main';
+// Motore principale: WebKit (quello di Safari, non Safari né un iPhone fisico). Chromium come secondario: MOTORE=chromium.
+const MOTORE = (process.env.MOTORE || 'webkit').toLowerCase();
+require('assert').ok(['chromium', 'webkit'].includes(MOTORE), `MOTORE deve essere chromium o webkit (ricevuto: ${MOTORE})`);
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'palestra-vecchia-'));
@@ -20,7 +23,8 @@ const RIF = process.env.RIF || 'origin/main';
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
   const base = `http://localhost:${port}/`;
-  const browser = await chromium.launch();
+  const browser = await playwright[MOTORE].launch();
+  console.log(`Motore: ${MOTORE} ${browser.version()}`);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   const errori = [];

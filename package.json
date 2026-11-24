@@ -1,6 +1,6 @@
 {
   "name": "palestra-ultimate",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "App personale (PWA) per gli allenamenti in palestra per l'Ultimate Frisbee",
@@ -15,7 +15,10 @@
     "test:iphone:webkit": "MOTORE=webkit node tools/prova-iphone.cjs",
     "precache": "node tools/precache.js",
     "test:aggiornamento": "node tools/prova-aggiornamento.cjs",
-    "test:browser:ci": "FONTCONFIG_FILE=tools/fonts-ci.conf node tools/prova-browser.cjs"
+    "test:browser:ci": "FONTCONFIG_FILE=tools/fonts-ci.conf node tools/prova-browser.cjs",
+    "test:iphone": "node tools/prova-iphone.cjs",
+    "test:aggiornamento:chromium": "MOTORE=chromium node tools/prova-aggiornamento.cjs",
+    "test:principale": "npm test && npm run test:browser:webkit && npm run test:iphone:webkit && npm run test:aggiornamento"
   },
   "engines": {
     "node": ">=18"

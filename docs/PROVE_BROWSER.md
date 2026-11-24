@@ -1,4 +1,6 @@
-# Prove nel browser: Chromium e WebKit
+# Prove nel browser: WebKit (principale) e Chromium (secondario)
+
+**WebKit è il motore principale**: i comandi senza indicazione (`npm run test:browser`, `test:iphone`, `test:aggiornamento`) lo usano e in CI gira a ogni modifica. **Chromium è secondario**: serve a scoprire differenze di motore, non a ogni modifica. Si lancia a mano per i cambiamenti maggiori (`test:browser:chromium`, `test:iphone:chromium`, `test:aggiornamento:chromium`) e in CI gira dopo l'unione in `main`, ogni lunedì, a richiesta (Actions → Verifica → Run workflow) e sulle pull request con l'etichetta `test-chromium`. Che cosa va provato su un iPhone vero: [`CHECKLIST_IPHONE.md`](CHECKLIST_IPHONE.md).
 
 L'app non ha dipendenze a runtime; Playwright serve solo per queste prove. In CI si installa nel lavoro (versione fissa, `playwright@1.63.0`, senza toccare `package.json`). In locale serve una volta: `npm install --no-save --no-package-lock playwright@1.63.0`.
 
@@ -12,19 +14,19 @@ I due motori hanno **risultati separati**: ogni prova scrive alla fine `CHROMIUM
 
 | Comando | Che cosa fa |
 |---|---|
-| `npm run test:browser` | Prova completa su **Chromium** (come sempre) |
-| `npm run test:browser:chromium` | Uguale, con il motore scritto per esteso |
-| `npm run test:browser:webkit` | La **stessa prova completa** su **WebKit** (stessi flussi, stesse dimensioni di schermo, stessi controlli) |
+| `npm run test:browser` · `test:browser:webkit` | Prova completa su **WebKit** (principale) |
+| `npm run test:browser:chromium` | La **stessa prova completa** su **Chromium** (secondario) |
+| `npm run test:iphone` · `test:iphone:webkit` | Prova «da iPhone» su **WebKit** |
 | `npm run test:iphone:chromium` | Prova «da iPhone» su **Chromium** |
-| `npm run test:iphone:webkit` | Prova «da iPhone» su **WebKit** |
-| `npm run test:browser:ci` | Prova completa su Chromium con i caratteri di GitHub (DejaVu Sans) |
-| `npm run test:aggiornamento` | Aggiornamento da `origin/main` (solo Chromium: riguarda i dati e il service worker, non il motore grafico) |
+| `npm run test:aggiornamento` · `test:aggiornamento:chromium` | Aggiornamento da `origin/main` (i dati restano intatti, il service worker propone l'aggiornamento): WebKit, poi Chromium |
+| `npm run test:browser:ci` | Prova completa (WebKit) con i caratteri di GitHub (DejaVu Sans) |
+| `npm run test:principale` | `npm test` + prova completa + prova da iPhone + aggiornamento, tutto su WebKit |
 
-Per eseguire **solo uno** dei due motori basta il comando che lo nomina; non c'è un comando che li lancia insieme, perché l'esito di ciascuno deve restare leggibile da solo.
+Per eseguire **solo uno** dei due motori basta il comando che lo nomina; non c'è un comando che li lancia insieme, perché l'esito di ciascuno deve restare leggibile da solo. Non ha senso lanciare sempre tutto: durante il lavoro bastano `npm test` e la sezione che serve (`SOLO=13,15 npm run test:iphone`); la prova completa su WebKit si fa prima di aprire la pull request; Chromium per i cambiamenti maggiori.
 
 Installare WebKit in locale (una volta): `npx playwright install --with-deps webkit` (su Linux scarica il browser e le librerie di sistema; serve `sudo`).
 
-Variabili utili: `SHOTS=cartella` (dove salvare gli screenshot; predefinita `prova-schermate/` per la prova completa su Chromium, `prova-schermate/webkit/` per quella su WebKit e `prova-schermate/iphone-<motore>/` per la prova da iPhone), `SOLO=3,6` (solo per la prova da iPhone: ripete soltanto quelle sezioni), `MOTORE=chromium|webkit` (scelta del motore, impostata dai comandi sopra).
+Variabili utili: `SHOTS=cartella` (dove salvare gli screenshot; predefinita `prova-schermate/` per la prova completa su WebKit, `prova-schermate/chromium/` per quella su Chromium e `prova-schermate/iphone-<motore>/` per la prova da iPhone), `SOLO=3,6` (solo per la prova da iPhone: ripete soltanto quelle sezioni), `MOTORE=webkit|chromium` (scelta del motore; senza indicazione è WebKit).
 
 ## La prova completa (`tools/prova-browser.cjs`)
 
@@ -50,7 +52,14 @@ Usa i profili iPhone di Playwright (iPhone SE 3ª gen, 14, 15 Pro Max e 14 in or
 10. **Gesto «indietro» dal bordo** (solo con l'app «installata»): soglie, gesto corto, scorrimento verticale, **`touchcancel`** (non si cambia schermata), nessun effetto in Safari.
 11. **Area sicura (simulata)**: notch in alto, barra Home in basso, notch ai lati in orizzontale.
 12. **Schermate** su tre iPhone e due temi: screenshot delle schermate principali e di un pannello, e con il testo più grande; controllo di scorrimento orizzontale, controlli piccoli, testi tagliati, barre sovrapposte, blocchi attaccati, elementi fuori schermo e ultimo contenuto coperto dalla barra delle schede.
-13. Nessun errore nella console.
+13. **Gesti robusti**: secondo dito su pannello e su «indietro», `pointercancel`, dito che esce dal componente, listener su `document` e `window` contati prima e dopo (nessuno in più dopo aperture, gesti annullati e cambi di schermata).
+14. **Pannelli**: doppio tocco su «+» (resta un pannello, non si richiude) e sugli altri pulsanti, aperture rapide, «indietro» di Safari con un pannello aperto (si chiude; con modifiche non salvate resta), stato sempre coerente.
+15. **Timer**: orologio finto che salta in avanti senza far scattare i timer (come Safari che sospende JavaScript): al ritorno in primo piano recupero, tempo di seduta e pillola si ricalcolano subito; nessun timer duplicato dopo cinque andata e ritorno; navigazione durante la seduta.
+16. **Seduta**: riga «Ora», pulsante di recupero rapido, valore scritto e non confermato salvato quando l'app esce dal primo piano.
+17. **Oggi**: la seduta prevista è il primo blocco, «Inizia la seduta» si vede senza scorrere (SE e 14), la settimana viene prima degli avvisi.
+18. **Movimento ridotto**: nessuna animazione in corso su cambio schermata, pannelli, completamento serie.
+19. **320 px e testo grande (23 px)**: schermate principali, pannello della serie, «Termina seduta», etichette della barra in basso; nessun taglio, sovrapposizione o scorrimento orizzontale.
+20. Nessun errore nella console.
 
 ### Che cosa è simulato
 

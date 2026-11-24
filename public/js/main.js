@@ -1,7 +1,7 @@
 // Avvio dell'app: archivio, tema, navigazione, aggiornamenti.
 import { openBackend } from './data/backends.js';
 import { createRepo } from './data/repo.js';
-import { h, clear, icon, skeleton, toast } from './ui/kit.js';
+import { h, clear, icon, skeleton, toast, chiudiPannelli } from './ui/kit.js';
 import * as oggi from './ui/oggi.js';
 import * as calendario from './ui/calendario.js';
 import * as attivita from './ui/attivita.js';
@@ -141,6 +141,7 @@ export async function render() {
   let attesa = null;
   if (first) segnaEntrata(); // grafici e anelli si animano solo arrivando su una schermata
   if (first) document.querySelectorAll('.toast[data-solo-qui]').forEach((t) => t.remove());
+  if (first) chiudiPannelli(); // cambiando schermata (per esempio con «indietro» di Safari) non resta un pannello della schermata vecchia
   if (first) attesa = setTimeout(() => { if (myId === renderId) clear(view).append(skeleton(2)); }, 120);
   try {
     const out = await fn({ repo: app.repo, app, go, toast, render }, found.params);

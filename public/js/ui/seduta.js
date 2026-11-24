@@ -10,7 +10,7 @@ import { entryFor } from '../data/sessione.js';
 import { indicazioneRuolo, indicazioneFase, FASI } from '../core/fase.js';
 import { ruoloDi } from '../core/catalog.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
-import { tocco, conferma, compare, vibra } from './movimento.js';
+import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
 import { restMini } from './restmini.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, pickExercise, showExercise, undoToast } from './comuni.js';
@@ -68,6 +68,9 @@ export async function view(ctx, { id }) {
   let active = live() ? firstUndone() : null;
   let tick = null;
   let restTick = null;
+  let aggiornaTempo = null; // ricalcola il tempo di seduta dagli orari
+  let aggiornaRecupero = null; // ricalcola il recupero dagli orari
+  let recBtn = null; // pulsante «Avvia il recupero» nella barra
   const extraAperti = new Set(); // serie per cui l'utente ha aperto «Nota, disagio, riscaldamento»
 
   const root = h('div', { class: 'page' });
@@ -117,6 +120,21 @@ export async function view(ctx, { id }) {
     persist();
   }
 
+  // «Ora: esercizio · serie»: dice sempre che cosa fare adesso, anche scorrendo la lista; toccandola si va alla serie attiva.
+  // (Mai la parola «termina» nel nome del pulsante: «Termina» è il pulsante della seduta.)
+  function oraRiga() {
+    if (!w.entries.length) return null;
+    const vaiAllaSerie = () => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: riduci() ? 'auto' : 'smooth' });
+    if (!active) return h('div', { class: 'nowline fine' }, icon('spunta'), h('span', null, 'Tutte le serie fatte'));
+    const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
+    if (!e) return null;
+    const vis = visibleSets(e);
+    const lav = vis.filter((z) => !z.warmup);
+    const s = vis.find((z) => z.id === active);
+    const testo = s?.warmup ? `Ora: ${e.exerciseName} · riscaldamento` : `Ora: ${e.exerciseName} · serie ${lav.findIndex((z) => z.id === active) + 1} di ${lav.length}`;
+    return h('button', { class: 'nowline', onClick: vaiAllaSerie }, h('i', { class: 'dot', 'aria-hidden': 'true' }), h('span', null, testo));
+  }
+
   // ---- barra superiore: titolo, tempo, avanzamento, salvataggio
   function drawBar() {
     const sum = workoutSummary(w);
@@ -126,16 +144,21 @@ export async function view(ctx, { id }) {
     // tempo di allenamento: i tratti già svolti più quello in corso (le pause tra chiusura e riapertura non contano)
     const upd = () => { elapsed.textContent = live() ? clock(elapsedMs(w, Date.now())) : w.durationMin ? `${w.durationMin} min` : '—'; };
     upd();
+    aggiornaTempo = upd;
     clearInterval(tick);
     if (live()) tick = setInterval(upd, 1000);
+    // il recupero si avvia con un tocco dalla barra, senza cercarlo nel menu dell'esercizio; con il recupero in corso c'è già il timer
+    recBtn = live() ? h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Avvia il recupero', hidden: !!w.rest, onClick: () => { unlockAudio(); tocco(); startRest(settings.restDefaultSec || 90); } }, icon('cronometro')) : null;
     replace(bar,
       h('div', { class: 'row' },
         h('a', { class: 'back', href: '#/oggi', 'aria-label': 'Torna a Oggi' }, icon('indietro'), h('span', null, 'Oggi')),
         h('div', { class: 'grow' }),
+        recBtn,
         live() ? h('button', { class: 'btn sm primary pill', onClick: finishSheet }, 'Termina') : badge(w.status)),
       h('div', { class: 'mt-1' }, h('div', { class: 'fs-title2 fw-7', style: 'letter-spacing:-0.02em;line-height:1.2' }, w.name),
         h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${sum.sets}/${planned} serie` : `${sum.sets} serie`), savedEl)),
-      live() ? h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Serie svolte', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: `width:${pct}%` })) : null);
+      live() ? h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Serie svolte', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: `width:${pct}%` })) : null,
+      live() ? oraRiga() : null);
     bar.querySelector('.meta svg')?.setAttribute('style', 'width:15px;height:15px');
     showSaved();
   }
@@ -143,7 +166,9 @@ export async function view(ctx, { id }) {
   // ---- timer di recupero: si salva la fine prevista, il tempo si calcola dagli orari (regge il background)
   function drawRest() {
     clearInterval(restTick);
+    aggiornaRecupero = null;
     const r = w.rest;
+    if (recBtn) recBtn.hidden = !!r; // il timer c'è già: il pulsante serve solo quando non corre
     document.body.classList.toggle('has-rest', !!r && live());
     // la pillola piccola tiene il tempo anche se si esce dalla seduta
     restMini.imposta(r && live() ? { workoutId: w.id, endsAt: r.endsAt, nome: w.name } : null);
@@ -173,6 +198,7 @@ export async function view(ctx, { id }) {
       if (left < -120000) stopRest();
     };
     upd();
+    aggiornaRecupero = upd;
     restTick = setInterval(upd, 500);
     replace(pill, box);
   }
@@ -296,6 +322,7 @@ export async function view(ctx, { id }) {
     const prev = active;
     active = sid;
     for (const e of w.entries) if (e.sets.some((s) => s.id === prev || s.id === sid)) redrawEntry(e.id);
+    drawBar();
     if (scroll && sid) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }
 
@@ -645,10 +672,27 @@ export async function view(ctx, { id }) {
     }
   }
 
+  // ---- app sospesa e ripresa (iPhone: schermo bloccato, cambio di app). I tempi si calcolano dagli orari salvati, mai dal numero di tick:
+  // al ritorno si ricalcola subito, senza aspettare il prossimo giro del timer. Uscendo, un valore scritto e non confermato si salva.
+  const inSospeso = () => {
+    const a = document.activeElement;
+    if (live() && a?.matches?.('.panel input, .panel textarea')) a.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const alRitorno = () => { if (document.visibilityState === 'hidden') return; aggiornaTempo?.(); aggiornaRecupero?.(); };
+  const alCambio = () => { if (document.visibilityState === 'hidden') inSospeso(); else alRitorno(); };
+  document.addEventListener('visibilitychange', alCambio);
+  window.addEventListener('pageshow', alRitorno);
+  window.addEventListener('pagehide', inSospeso);
+
   redrawAll();
   drawBar();
   drawSummary();
   drawFoot();
   drawRest();
-  return { node: root, destroy: () => { clearInterval(tick); clearInterval(restTick); pill.remove(); document.body.classList.remove('has-rest'); } };
+  return { node: root, destroy: () => {
+    clearInterval(tick); clearInterval(restTick); pill.remove(); document.body.classList.remove('has-rest');
+    document.removeEventListener('visibilitychange', alCambio);
+    window.removeEventListener('pageshow', alRitorno);
+    window.removeEventListener('pagehide', inSospeso);
+  } };
 }

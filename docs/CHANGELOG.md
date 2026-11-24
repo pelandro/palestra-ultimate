@@ -1,5 +1,34 @@
 # Cronologia delle modifiche
 
+## 0.10.0
+
+Revisione di rifinitura dopo il restyling: gesti più affidabili, timer che regge la sospensione dell'app, seduta più chiara, Oggi più diretta. Nessun cambio ai dati né alla programmazione (archivio versione 4, backup formato 4). Nessuna libreria nuova.
+
+**Difetti corretti** (trovati con prove in WebKit, non solo letti nel codice)
+- **Pannelli trascinabili**: con un secondo dito durante il trascinamento il pannello restava spostato a metà e lo stato interno si perdeva. Ora torna al suo posto e il gesto successivo parte da zero. Il rilascio di un dito mentre un altro è ancora a contatto non conclude più nulla.
+- **`pointercancel`** (mouse e penna): il pannello non tornava al suo posto e i listener sul documento restavano attivi, tanto che un movimento successivo poteva chiuderlo. Ora si annulla e si pulisce, anche se il pannello si chiude mentre si trascina.
+- **Gesto «indietro» dal bordo**: stessa gestione del secondo dito; quando riesce, la schermata esce di lato dal punto in cui il dito l'ha lasciata invece di tornare al centro per poi rientrare (scatto visibile). Se la pagina non cambia, torna al suo posto.
+- **Doppio tocco su «+»** (e sugli altri pulsanti che aprono un pannello): il secondo tocco cadeva sullo sfondo appena comparso e richiudeva il pannello. Un tocco sullo sfondo nei primi 350 ms viene ignorato.
+- **Cambio di schermata con un pannello aperto** (tasto «indietro» di Safari): il pannello della schermata vecchia restava sopra quella nuova. Ora si chiude; se contiene modifiche non salvate resta aperto e chiede prima di scartarle.
+- **Barra dei pannelli con testo grande su 320 px**: «Annulla», il titolo e «Salva» si sovrapponevano. Ora i lati prendono lo spazio che serve e il titolo si accorcia con i puntini.
+- **Valore scritto e non confermato in seduta**: se iOS sospendeva l'app con la tastiera aperta (schermo bloccato, cambio di app) il carico o le ripetizioni appena scritti potevano andare persi. Ora si salvano quando l'app esce dal primo piano.
+
+**Timer e sospensione**
+- Il recupero e il tempo di seduta si ricalcolano **subito** al ritorno in primo piano (`visibilitychange`, `pageshow`), senza aspettare il prossimo giro del timer; vale anche per la pillola fuori dalla seduta. Il tempo si è sempre calcolato dagli orari salvati (mai dal numero di tick), e resta così. Nessun timer duplicato cambiando schermata (verificato contando i timer attivi). L'app non promette notifiche in background: una PWA su iPhone non può garantirle.
+
+**Seduta**
+- **Riga «Ora: esercizio · serie X di Y»** nella barra in alto: dice sempre che cosa fare adesso e, toccata, porta alla serie attiva. Con tutto fatto diventa «Tutte le serie fatte». Si nasconde sugli schermi bassi (sotto i 600 px di altezza).
+- **Pulsante del recupero nella barra** (cronometro): avvia il recupero senza passare dal menu dell'esercizio; sparisce mentre il timer corre.
+- In orizzontale la barra della seduta non resta fissa (occupava metà dell'altezza).
+
+**Oggi**
+- La seduta prevista (o «Riprendi») è sempre il primo blocco: gli avvisi di backup e di installazione sulla Home passano dopo «Questa settimana». L'errore «archivio non disponibile» resta in cima perché dice che i dati non vengono conservati.
+
+**Prove**
+- **WebKit è il motore principale** (`npm run test:browser`, `test:iphone`, `test:aggiornamento` ora usano WebKit); Chromium è secondario (`test:browser:chromium`, `test:iphone:chromium`, `test:aggiornamento:chromium`). In CI WebKit gira a ogni modifica; Chromium dopo l'unione in main, ogni lunedì, a richiesta e sulle pull request con l'etichetta `test-chromium`.
+- Nuove sezioni della prova da iPhone: secondo dito, `pointercancel`, dito fuori dal componente, listener non duplicati (contati su `document` e `window`), doppio tocco, aperture rapide, navigazione con un pannello aperto, timer dopo la sospensione (orologio finto), nessun timer duplicato, navigazione durante la seduta, riga «Ora», recupero rapido, salvataggio dei campi in sospeso, ordine di Oggi, movimento ridotto, 320 px con testo normale e grande, seduta in orizzontale.
+- `docs/CHECKLIST_IPHONE.md`: che cosa va provato a mano su un iPhone vero, voce per voce.
+
 ## 0.9.1
 
 Seconda prova nel browser con il motore WebKit (quello di Safari), accanto a Chromium, e una correzione trovata proprio da quella prova. Nessun cambio ai dati.

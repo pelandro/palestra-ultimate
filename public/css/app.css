@@ -146,6 +146,8 @@ body {
 }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; }
+/* l'attributo hidden vale anche per i controlli con un loro display (per esempio le icone tonde) */
+[hidden] { display: none !important; }
 h1, h2, h3, p { margin: 0; }
 a { color: var(--accent-text); }
 .num { font-family: var(--font-round); font-variant-numeric: tabular-nums; }
@@ -495,6 +497,16 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .sessionbar { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--gut)) 12px; padding: calc(var(--sat) + 6px) var(--gut) 10px; background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 0.5px solid var(--sep); }
 .sessionbar .meta { display: flex; align-items: center; gap: 10px; font-size: var(--fs-foot); color: var(--label-2); margin-top: 6px; }
 .sessionbar .meta .num { color: var(--label); font-weight: 600; }
+/* «Ora: esercizio · serie»: una riga sola, tocco per andare alla serie attiva */
+.nowline { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--label); font-size: var(--fs-sub); font-weight: 600; text-align: left; position: relative; }
+.nowline > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nowline .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.nowline.fine { color: var(--ok); }
+.nowline.fine svg { width: 18px; height: 18px; }
+/* schermi bassi: la riga «Ora» si nasconde (la barra fissa mangerebbe troppo spazio, soprattutto con il testo grande);
+   in orizzontale la barra della seduta non resta nemmeno fissa (occuperebbe metà schermo) */
+@media (max-height: 600px) { .nowline { display: none; } }
+@media (max-height: 480px) { .sessionbar { position: static; } }
 .saved { font-size: var(--fs-foot); color: var(--label-2); margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
 .saved.ok { color: var(--ok); }
 .saved.err { color: var(--danger); }
@@ -593,7 +605,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .sh .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 0 auto 8px; position: relative; cursor: grab; touch-action: none; }
 /* la maniglia è sottile da vedere ma larga da prendere */
 .sh .grab::after { content: ''; position: absolute; inset: -14px -48px; }
-.sheet-bar { display: grid; grid-template-columns: minmax(64px, 1fr) minmax(0, auto) minmax(64px, 1fr); align-items: center; margin: 0 -6px 8px; min-height: 44px; }
+.sheet-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; margin: 0 -6px 8px; min-height: 44px; }
 .sheet-bar .ttl { font-weight: 600; font-size: var(--fs-body); text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-bar .r { justify-self: end; }
 .sh h2 { font-size: var(--fs-title2); font-weight: 700; margin: 4px 0 10px; letter-spacing: -0.02em; }

@@ -70,8 +70,26 @@ const SCRIPT_TASTIERA = `(() => {
   window.__tastiera = (px) => { kb = px; vv.dispatchEvent(new Event('resize')); };
 })();`;
 
-async function apri(browser, base, profilo, { standalone = false, tastiera = false, clock = false, tema = 'scuro', area = null } = {}) {
-  const ctx = await browser.newContext(opzioniDispositivo(profilo));
+// Strumenti di misura: contano i listener attivi su document e window (per scoprire quelli dimenticati o duplicati)
+// e i timer setInterval ancora attivi (per scoprire timer duplicati). Non si usano insieme all'orologio finto.
+const SCRIPT_STRUMENTI = `(() => {
+  const ascolti = new Map();
+  const nome = (o) => (o === document ? 'document' : o === window ? 'window' : null);
+  const cattura = (o) => (typeof o === 'object' ? !!o?.capture : !!o);
+  const add = EventTarget.prototype.addEventListener; const rem = EventTarget.prototype.removeEventListener;
+  EventTarget.prototype.addEventListener = function (t, f, o) { const n = nome(this); if (n && f) { const k = n + '|' + t + '|' + cattura(o); if (!ascolti.has(k)) ascolti.set(k, new Set()); ascolti.get(k).add(f); } return add.call(this, t, f, o); };
+  EventTarget.prototype.removeEventListener = function (t, f, o) { const n = nome(this); if (n) { const k = n + '|' + t + '|' + cattura(o); ascolti.get(k)?.delete(f); } return rem.call(this, t, f, o); };
+  window.__ascolti = () => Object.fromEntries([...ascolti].map(([k, s]) => [k, s.size]).filter(([, n]) => n));
+  const si = window.setInterval.bind(window); const ci = window.clearInterval.bind(window); const attivi = new Set();
+  window.setInterval = (...a) => { const i = si(...a); attivi.add(i); return i; };
+  window.clearInterval = (i) => { attivi.delete(i); return ci(i); };
+  window.__intervalli = () => attivi.size;
+})();`;
+
+async function apri(browser, base, profilo, { standalone = false, tastiera = false, clock = false, tema = 'scuro', area = null, strumenti = false, vivo = true, movimentoRidotto = false, viewport = null, testoPx = null } = {}) {
+  const ctx = await browser.newContext({ ...opzioniDispositivo(profilo), ...(movimentoRidotto ? { reducedMotion: 'reduce' } : {}), ...(viewport ? { viewport } : {}) });
+  if (strumenti) await ctx.addInitScript(SCRIPT_STRUMENTI);
+  if (testoPx) await ctx.addInitScript((px) => { const aggiungi = () => { const t = document.createElement('style'); t.textContent = `html { font-size: ${px}px !important; }`; (document.head || document.documentElement).append(t); }; if (document.head) aggiungi(); else document.addEventListener('DOMContentLoaded', aggiungi); }, testoPx);
   if (standalone) await ctx.addInitScript(SCRIPT_STANDALONE);
   if (tastiera) await ctx.addInitScript(SCRIPT_TASTIERA);
   if (clock) await ctx.clock.install();
@@ -86,14 +104,14 @@ async function apri(browser, base, profilo, { standalone = false, tastiera = fal
   page.on('console', (m) => { if (m.type() === 'error') errori.push('console: ' + m.text()); });
   await page.goto(base);
   await page.waitForSelector('text=Benvenuto');
-  const dati = await semina(page, tema);
+  const dati = await semina(page, tema, vivo);
   return { ctx, page, errori, dati };
 }
 
 // Dati di prova creati dall'app stessa (nessun dato reale): una scheda con due sedute ogni giorno, una seduta svolta ieri,
 // una seduta in corso e un impegno di Ultimate. Restituisce gli id per le schermate.
-async function semina(page, tema) {
-  const dati = await page.evaluate(async ({ ieri, tra2, tema }) => {
+async function semina(page, tema, vivo = true) {
+  const dati = await page.evaluate(async ({ ieri, tra2, tema, vivo }) => {
     const { openBackend } = await import('/js/data/backends.js');
     const { createRepo } = await import('/js/data/repo.js');
     const W = await import('/js/core/workout.js');
@@ -114,9 +132,9 @@ async function semina(page, tema) {
     for (const c of [16, 18, 20]) e = W.addSet(e, { load: c, reps: 8, done: true }, now);
     await repo.saveWorkout(W.finishWorkout({ ...w, entries: [e] }, 'completata', now));
     await repo.saveEvent({ type: 'ultimate', date: tra2, title: 'Allenamento di squadra', plannedMin: 90 });
-    const vivo = await startFromProgram(repo, program.id, version.id, 's1');
-    return { programId: program.id, versionId: version.id, vivoId: vivo.id };
-  }, { ieri: giorno(-1), tra2: giorno(2), tema });
+    const inCorso = vivo ? await startFromProgram(repo, program.id, version.id, 's1') : null;
+    return { programId: program.id, versionId: version.id, vivoId: inCorso?.id || null };
+  }, { ieri: giorno(-1), tra2: giorno(2), tema, vivo });
   await page.evaluate(() => { location.hash = '#/oggi'; });
   await page.reload();
   await page.waitForSelector('.largetitle');
@@ -135,6 +153,23 @@ async function dito(page, tipo, x, y) {
     target.dispatchEvent(ev);
     return ev.defaultPrevented;
   }, [tipo, x, y]);
+}
+// Evento touch con più dita: `punti` sono tutte le dita a contatto dopo l'evento, `cambiati` quelle che hanno cambiato stato.
+async function ditoN(page, tipo, punti, cambiati) {
+  return page.evaluate(([tipo, punti, cambiati]) => {
+    const target = window.__bersaglio || document.body;
+    const mk = (q, i) => ({ identifier: i + 1, target, clientX: q[0], clientY: q[1], pageX: q[0], pageY: q[1], screenX: q[0], screenY: q[1] });
+    const ev = new Event(tipo, { bubbles: true, cancelable: true });
+    Object.defineProperties(ev, { touches: { value: punti.map(mk) }, targetTouches: { value: punti.map(mk) }, changedTouches: { value: cambiati.map(mk) } });
+    target.dispatchEvent(ev);
+  }, [tipo, punti, cambiati]);
+}
+// Puntatore (mouse o penna): eventi pointer sintetici. pointerdown sull'elemento indicato, il resto sul documento, come fanno i browser.
+async function puntatore(page, tipo, x, y, sel = null) {
+  return page.evaluate(([tipo, x, y, sel]) => {
+    const t = tipo === 'pointerdown' ? (document.querySelector(sel) || document) : document;
+    t.dispatchEvent(new PointerEvent(tipo, { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, button: 0, buttons: tipo === 'pointerup' || tipo === 'pointercancel' ? 0 : 1, clientX: x, clientY: y }));
+  }, [tipo, x, y, sel]);
 }
 // Trascinamento da (x0,y0) a (x1,y1) in `passi` tappe; `fine`: 'end' (il dito si alza), 'cancel' (il sistema annulla il gesto), null (resta giù).
 async function trascina(page, [x0, y0], [x1, y1], { passi = 8, fine = 'end', ritardo = 18 } = {}) {
@@ -312,6 +347,11 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     // un tocco sullo sfondo chiude
     await page.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap();
     await page.waitForSelector('#layer .sheet'); await animazioniFinite(page);
+    // un tocco sullo sfondo subito dopo l'apertura (doppio tocco sul pulsante) non chiude il pannello...
+    await page.touchscreen.tap(195, 30); await page.waitForTimeout(100);
+    assert.equal(await sheet().count(), 1, 'un tocco sullo sfondo nei primi istanti non richiude il pannello appena aperto');
+    // ...mentre dopo qualche istante sì
+    await page.waitForTimeout(400);
     await page.touchscreen.tap(195, 30);
     await page.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
     assert.equal(await page.locator('#app[inert]').count(), 0);
@@ -631,7 +671,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       if (tz && tbb) assert.ok(tz.y + tz.height <= tbb.y + 1, 'l\'avviso sta sopra la barra delle schede');
     });
     // orizzontale: notch a sinistra (o a destra) di 47 px, barra Home di 21 px
-    await prova1(PROFILO_ORIZZONTALE, { t: 0, b: 21, l: 47, r: 47 }, async (p) => {
+    await prova1(PROFILO_ORIZZONTALE, { t: 0, b: 21, l: 47, r: 47 }, async (p, d) => {
       await vai(p, 'oggi'); await p.waitForSelector('.largetitle');
       const r = await p.evaluate(() => {
         const cs = getComputedStyle(document.getElementById('view'));
@@ -646,6 +686,14 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.ok(r.primaTab >= 47 && r.ultimaTab <= r.W - 47, `le schede restano nell'area sicura (${Math.round(r.primaTab)}–${Math.round(r.ultimaTab)} su ${r.W})`);
       assert.ok(!r.scorre, 'nessuno scorrimento orizzontale');
       await shot('area-sicura-orizzontale', p);
+      // seduta in orizzontale (schermo basso 340 px): la barra in alto non resta fissa a occupare metà schermo e «Fatta» si raggiunge
+      await vai(p, `seduta/${d.vivoId}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
+      const barra = await p.evaluate(() => { const b = document.querySelector('.sessionbar'); return { pos: getComputedStyle(b).position, h: b.getBoundingClientRect().height, H: innerHeight }; });
+      assert.ok(barra.pos !== 'sticky' || barra.h <= barra.H * 0.4, `orizzontale: la barra della seduta occupa troppo (${barra.pos}, ${Math.round(barra.h)} su ${barra.H})`);
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).scrollIntoViewIfNeeded(); await p.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      await p.waitForSelector('.setrow.done');
+      await shot('seduta-orizzontale', p);
     });
   });
 
@@ -674,7 +722,298 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   }
 
   // ===================================================================================================================
-  await prova('13. Nessun errore nella console né eccezioni durante la prova', async () => {
+  // Revisione di rifinitura (0.10.0): gesti interrotti, pannelli, timer in background, seduta, dashboard, movimento ridotto, schermi piccoli
+  // ===================================================================================================================
+  await prova('13. Gesti robusti: secondo dito, pointercancel, dito fuori dal componente, listener non duplicati', async () => {
+    const { ctx: c, page: p, errori: e } = await apri(browser, base, PRINCIPALE, { standalone: true, strumenti: true });
+    try {
+      const apriPannello = async () => { await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet .grab'); await animazioniFinite(p); const b = await p.locator('#layer .sheet .grab').boundingBox(); return [b.x + b.width / 2, b.y + 3]; };
+      const chiudiPannello = async () => { await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh')); };
+      const transform = () => p.locator('#layer .sheet').evaluate((el) => el.style.transform);
+      await riparti(p);
+      const base0 = await p.evaluate(() => window.__ascolti());
+      const gestoDocumento = (a) => Object.keys(a).filter((k) => /\|(pointermove|pointerup|pointercancel|touchmove|touchend|touchcancel)\|/.test(k));
+
+      // a) un secondo dito durante il trascinamento: il pannello torna al suo posto e resta aperto
+      let [x, y] = await apriPannello();
+      await dito(p, 'touchstart', x, y);
+      for (let i = 1; i <= 5; i++) { await dito(p, 'touchmove', x, y + i * 24); await p.waitForTimeout(20); }
+      await ditoN(p, 'touchstart', [[x, y + 120], [x + 70, y + 120]], [[x + 70, y + 120]]);
+      await p.waitForTimeout(450);
+      assert.equal(await transform(), '', 'secondo dito: il pannello torna al suo posto');
+      assert.equal(await p.locator('#layer .sheet').count(), 1, 'secondo dito: il pannello resta aperto');
+      await ditoN(p, 'touchend', [], [[x, y + 120], [x + 70, y + 120]]);
+      assert.equal(await p.locator('#layer .sheet').count(), 1, 'rilascio dopo il secondo dito: nessuna chiusura');
+      // e dopo l'interruzione il gesto successivo funziona normalmente
+      await trascina(p, [x, y], [x, y + 320]);
+      await p.waitForFunction(() => !document.querySelector('#layer .sheet'));
+      await p.waitForFunction(() => !document.querySelector('#layer .sh'), null, { timeout: 2500 });
+
+      // b) pointercancel (mouse/penna): ripristina e non lascia nulla di attivo
+      [x, y] = await apriPannello();
+      await puntatore(p, 'pointerdown', x, y, '#layer .sheet .grab');
+      await puntatore(p, 'pointermove', x, y + 140);
+      assert.ok(/translateY\((1[0-9][0-9]|[2-9][0-9])/.test(await transform()), 'il pannello segue il puntatore');
+      await puntatore(p, 'pointercancel', x, y + 140);
+      await p.waitForTimeout(450);
+      assert.equal(await transform(), '', 'pointercancel: il pannello torna al suo posto');
+      assert.deepEqual(gestoDocumento(await p.evaluate(() => window.__ascolti())).filter((k) => !(k in base0)), [], 'pointercancel: nessun listener di gesto rimasto sul documento');
+      await puntatore(p, 'pointermove', x, y + 320); await puntatore(p, 'pointerup', x, y + 320);
+      await p.waitForTimeout(300);
+      assert.equal(await p.locator('#layer .sheet').count(), 1, 'dopo pointercancel un movimento successivo non chiude il pannello');
+      await chiudiPannello();
+
+      // c) il dito esce dal pannello (di lato e fuori dallo schermo): il gesto continua a seguire la direzione verticale e si chiude con una trascinata lunga
+      [x, y] = await apriPannello();
+      await trascina(p, [x, y], [-40, y + 330], { passi: 10 });
+      await p.waitForFunction(() => !document.querySelector('#layer .sheet'));
+      await p.waitForFunction(() => !document.querySelector('#layer .sh'), null, { timeout: 2500 });
+
+      // d) listener: aprire e chiudere pannelli, trascinare, annullare e cambiare schermata non lascia nulla in più
+      for (let i = 0; i < 12; i++) {
+        [x, y] = await apriPannello();
+        if (i % 3 === 1) { await trascina(p, [x, y], [x, y + 200], { fine: 'cancel', passi: 4, ritardo: 5 }); await p.waitForTimeout(260); }
+        if (i % 3 === 2) { await puntatore(p, 'pointerdown', x, y, '#layer .sheet .grab'); await puntatore(p, 'pointermove', x, y + 60); await puntatore(p, 'pointercancel', x, y + 60); await p.waitForTimeout(260); }
+        await chiudiPannello();
+      }
+      for (const r of ['calendario', 'progressi', 'oggi', 'esercizi', 'schede', 'oggi']) { await vai(p, r); }
+      await p.waitForSelector('#view > .page');
+      const dopo = await p.evaluate(() => window.__ascolti());
+      const diff = Object.fromEntries(Object.entries(dopo).filter(([k, n]) => n !== (base0[k] || 0)));
+      assert.deepEqual(diff, {}, `listener su document/window cambiati dopo aperture, gesti annullati e cambi di schermata: ${JSON.stringify(diff)}`);
+
+      // e) gesto «indietro» con un secondo dito: la schermata torna al suo posto e non si cambia pagina
+      await vai(p, 'esercizi'); await p.waitForSelector('.list .cell');
+      await p.locator('a.cell[href^="#/esercizi/"]').first().tap(); await p.waitForSelector('.nav .back'); await animazioniFinite(p);
+      const dett = await hash(p);
+      const L = p.viewportSize().width;
+      await dito(p, 'touchstart', 6, 400);
+      for (let i = 1; i <= 6; i++) { await dito(p, 'touchmove', 6 + i * 25, 402); await p.waitForTimeout(20); }
+      assert.notEqual(await p.evaluate(() => document.querySelector('#view > .page').style.transform), '', 'il gesto è in corso');
+      await ditoN(p, 'touchstart', [[160, 402], [L - 60, 500]], [[L - 60, 500]]);
+      await p.waitForTimeout(450);
+      assert.equal(await p.evaluate(() => document.querySelector('#view > .page').style.transform), '', 'secondo dito: la schermata torna al suo posto');
+      await ditoN(p, 'touchend', [], [[160, 402], [L - 60, 500]]);
+      await p.waitForTimeout(400);
+      assert.equal(await hash(p), dett, 'secondo dito: nessun ritorno alla schermata precedente');
+      // f) gesto riuscito: la schermata esce di lato (non torna al centro per poi rientrare) e si arriva davvero indietro
+      await trascina(p, [6, 400], [Math.round(L * 0.7), 405], { passi: 8 });
+      await p.waitForFunction(() => location.hash === '#/esercizi');
+      await p.waitForSelector('#view > .page .list');
+      assert.equal(await p.locator('#view > .page').count(), 1, 'una sola schermata dopo il ritorno');
+      assert.equal(await p.evaluate(() => document.querySelector('#view > .page').style.transform), '', 'nessuna trasformazione rimasta sulla schermata nuova');
+    } finally { raccogli({ errori: e }); await c.close(); }
+  });
+
+  await prova('14. Pannelli: doppio tocco, aperture rapide, navigazione con un pannello aperto, stato sempre coerente', async () => {
+    const { ctx: c, page: p, errori: e, dati } = await apri(browser, base, PRINCIPALE, { vivo: false });
+    try {
+      await riparti(p);
+      const aperti = () => p.locator('#layer .sheet').count();
+      const pulito = async () => { await p.waitForFunction(() => !document.querySelector('#layer .sh') && !document.querySelector('#layer .scrim')); assert.equal(await p.locator('#app[inert]').count(), 0, 'app inattiva senza pannelli'); };
+      // doppio tocco veloce (due click a 30 ms) su pulsanti che aprono un pannello: ne deve comparire uno solo
+      // (due tocchi veri nello stesso punto: il secondo cade sul pulsante o, se il pannello è già comparso, sullo sfondo)
+      const doppio = async (loc, nome) => { const b = await loc.boundingBox(); const x = b.x + b.width / 2; const y = b.y + b.height / 2; await p.touchscreen.tap(x, y); await p.waitForTimeout(60); await p.touchscreen.tap(x, y); await p.waitForTimeout(900); assert.ok((await aperti()) <= 1, `${nome}: doppio tocco apre ${await aperti()} pannelli`); return aperti(); };
+      assert.equal(await doppio(p.locator('.nav .navbtn[aria-label^="Aggiungi"]'), '«+» di Oggi'), 1, 'un doppio tocco su «+» lascia aperto il pannello (il secondo tocco non lo richiude)');
+      await p.keyboard.press('Escape'); await pulito();
+      await doppio(p.getByRole('button', { name: /Altre opzioni/ }).first(), 'Altre opzioni della seduta prevista');
+      await p.keyboard.press('Escape'); await pulito();
+      await doppio(p.getByRole('button', { name: 'Inizia la seduta' }).first(), 'Inizia la seduta');
+      // «Inizia la seduta» porta alla seduta (o a un pannello): si torna a Oggi
+      await riparti(p);
+      // aperture e chiusure rapide: nessun resto di pannello, app attiva
+      for (let i = 0; i < 8; i++) { await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').evaluate((el) => el.click()); await p.keyboard.press('Escape'); }
+      await p.waitForTimeout(500); await pulito();
+      // riaprire subito dopo aver chiuso: il pannello nuovo non eredita nulla dal vecchio
+      await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet'); await p.keyboard.press('Escape');
+      await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap();
+      await p.waitForFunction(() => document.querySelectorAll('#layer .sheet').length === 1 && !document.querySelector('#layer .sh:not(.sheet)'), null, { timeout: 3000 });
+      assert.equal(await aperti(), 1);
+      // navigazione con un pannello aperto (tasto «indietro» di Safari o gesto di sistema): la schermata cambia e il pannello non resta sopra quella sbagliata
+      await vai(p, 'progressi'); await vai(p, 'progressi/test');
+      await p.getByRole('button', { name: 'Registra un risultato' }).first().tap(); await p.waitForSelector('#layer .sheet'); await animazioniFinite(p);
+      await p.goBack(); // il tasto «indietro» di Safari
+      await p.waitForFunction(() => location.hash === '#/progressi', null, { timeout: 5000 });
+      await p.waitForFunction(() => !document.querySelector('#layer .sheet'), null, { timeout: 3000 });
+      await p.waitForTimeout(400);
+      assert.equal(await aperti(), 0, 'cambiando schermata con la cronologia non resta un pannello della schermata precedente');
+      await pulito();
+      // un pannello con modifiche non salvate NON si perde per un cambio di schermata: resta e chiede
+      await vai(p, 'progressi/test');
+      await p.getByRole('button', { name: 'Registra un risultato' }).first().tap();
+      await p.waitForSelector('#layer .sheet input'); await animazioniFinite(p);
+      await p.locator('#layer .sheet label.field', { hasText: 'Risultato' }).locator('input').fill('44');
+      await p.evaluate(() => { location.hash = '#/oggi'; });
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator('#layer .sheet').count(), 1, 'con modifiche non salvate il pannello resta aperto');
+      assert.equal(await p.locator('#layer .sheet label.field', { hasText: 'Risultato' }).locator('input').inputValue(), '44', 'e il valore scritto non si perde');
+      await p.keyboard.press('Escape'); await p.locator('#layer .sheet', { hasText: 'Scartare le modifiche?' }).getByRole('button', { name: 'Scarta' }).tap();
+      await pulito();
+    } finally { raccogli({ errori: e }); await c.close(); }
+  });
+
+  await prova('15. Timer: ritorno in primo piano, nessun timer duplicato, navigazione durante la seduta', async () => {
+    // a) ritorno in primo piano: l'orologio finto salta in avanti senza far scattare i timer (come quando Safari sospende JavaScript)
+    const k = await apri(browser, base, PRINCIPALE, { clock: true });
+    try {
+      await vai(k.page, `seduta/${k.dati.vivoId}`); await k.page.waitForSelector('.panel');
+      await k.page.getByLabel('carico (kg)').fill('20'); await k.page.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await k.page.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      await k.page.waitForSelector('.restpill'); await animazioniFinite(k.page);
+      const sec = async (sel) => { const t = (await k.page.locator(sel).first().textContent()).trim(); const m = t.replace('+', '').split(':').map(Number); return m.length === 3 ? m[0] * 3600 + m[1] * 60 + m[2] : m[0] * 60 + m[1]; };
+      const recupero0 = await sec('.restpill .time');
+      const tempo0 = await sec('.sessionbar .meta .num');
+      await k.page.clock.pauseAt(new Date(Date.now() + 300)); // i timer si fermano: come quando Safari sospende JavaScript
+      await k.page.waitForTimeout(100);
+      await k.page.clock.setSystemTime(new Date(Date.now() + 90000)); // 90 s «nel sonno»
+      await k.page.waitForTimeout(150);
+      // nessun timer è scattato: lo schermo è ancora vecchio
+      assert.ok(Math.abs((await sec('.restpill .time')) - recupero0) <= 2, 'prima del ritorno in primo piano lo schermo è ancora quello di prima (prova ben impostata: nessun timer è scattato)');
+      await k.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pageshow')); });
+      await k.page.waitForTimeout(150);
+      const finito = await k.page.locator('.restpill').evaluate((el) => el.classList.contains('done'));
+      const tempoDopo = await sec('.sessionbar .meta .num');
+      assert.ok(tempoDopo - tempo0 >= 85, `il tempo di seduta si ricalcola subito al ritorno (${tempo0} → ${tempoDopo} s)`);
+      assert.ok(finito || (await sec('.restpill .time')) <= recupero0 - 85, `il recupero si ricalcola subito al ritorno (da ${recupero0} s)`);
+      // anche la pillola fuori dalla seduta
+      await vai(k.page, 'calendario'); await k.page.waitForSelector('#restmini');
+      const m0 = (await k.page.locator('#restmini .time').textContent()).trim();
+      await k.page.clock.setSystemTime(new Date(Date.now() + 30000));
+      await k.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await k.page.waitForTimeout(150);
+      assert.notEqual((await k.page.locator('#restmini .time').textContent()).trim(), m0, 'anche la pillola fuori dalla seduta si aggiorna al ritorno');
+    } finally { raccogli({ errori: k.errori }); await k.ctx.close(); }
+
+    // b) nessun timer duplicato e nessuna perdita di stato cambiando schermata durante la seduta
+    const c = await apri(browser, base, PRINCIPALE, { strumenti: true });
+    try {
+      const p = c.page;
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap(); await p.waitForSelector('.restpill');
+      const sulla = await p.evaluate(() => window.__intervalli());
+      const fatte = await p.locator('.setrow.done').count();
+      for (let i = 0; i < 5; i++) {
+        await p.locator('.sessionbar a.back').tap(); await p.waitForSelector('.largetitle'); await p.waitForSelector('#restmini');
+        await p.locator('#restmini').tap(); await p.waitForSelector('.sessionbar'); await p.waitForSelector('.restpill');
+      }
+      assert.equal(await p.evaluate(() => window.__intervalli()), sulla, 'dopo 5 andata e ritorno i timer attivi sono gli stessi (nessun duplicato)');
+      assert.equal(await p.locator('.restpill').count(), 1, 'un solo timer sulla seduta');
+      assert.equal(await p.locator('.setrow.done').count(), fatte, 'le serie fatte restano dopo aver cambiato schermata');
+      assert.equal(await p.locator('.panel').count(), 1, 'un solo pannello attivo');
+      // il recupero continua a contare mentre si è altrove e non riparte da capo
+      const finePrima = await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).rest.endsAt; }, c.dati.vivoId);
+      await p.locator('.sessionbar a.back').tap(); await p.waitForSelector('#restmini'); await p.waitForTimeout(700);
+      const fineDopo = await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).rest.endsAt; }, c.dati.vivoId);
+      assert.equal(fineDopo, finePrima, 'l\'istante di fine del recupero non cambia mentre si è su un\'altra schermata');
+      // chiusa la seduta, nessun timer resta acceso
+      await p.locator('#restmini').tap(); await p.waitForSelector('.sessionbar');
+      await p.locator('.sessionbar').getByRole('button', { name: 'Termina' }).tap();
+      await p.locator('#layer .sheet').getByRole('button', { name: 'Salva' }).tap();
+      await p.waitForFunction(() => !document.querySelector('.restpill') && !document.querySelector('#restmini'));
+      assert.ok((await p.evaluate(() => window.__intervalli())) <= 1, 'a seduta chiusa non restano timer del recupero');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('16. Seduta: «Ora», recupero rapido, campi in sospeso salvati quando l\'app va in background', async () => {
+    const c = await apri(browser, base, PRINCIPALE);
+    try {
+      const p = c.page;
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
+      // a) la riga «Ora» dice sempre che cosa fare
+      const ora = p.locator('.sessionbar .nowline');
+      await ora.waitFor();
+      assert.match(await ora.textContent(), /Ora: Goblet squat.*serie 1 di 3/, 'la riga «Ora» indica esercizio e serie');
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      await p.waitForFunction(() => /serie 2 di 3/.test(document.querySelector('.sessionbar .nowline')?.textContent || ''));
+      // la riga «Ora» è un pulsante: porta alla serie attiva anche se si è scorso altrove
+      await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; });
+      await ora.tap(); await p.waitForTimeout(700);
+      const r = await p.locator('.panel').boundingBox();
+      assert.ok(r.y > 0 && r.y < p.viewportSize().height, 'la riga «Ora» riporta alla serie attiva');
+      // b) recupero rapido dalla barra: senza cercare nel menu
+      await p.getByRole('button', { name: 'Chiudi il timer' }).tap();
+      assert.equal(await p.locator('.restpill').count(), 0);
+      const rapido = p.locator('.sessionbar').getByRole('button', { name: 'Avvia il recupero' });
+      assert.equal(await rapido.count(), 1, 'il pulsante di recupero è nella barra della seduta');
+      const bb = await rapido.boundingBox(); assert.ok(bb.width >= 40 && bb.height >= 40, `bersaglio di tocco ≥ 40 px (${Math.round(bb.width)}×${Math.round(bb.height)})`);
+      await rapido.tap(); await p.waitForSelector('.restpill');
+      assert.equal(await p.locator('.sessionbar').getByRole('button', { name: 'Avvia il recupero' }).isVisible(), false, 'con il recupero in corso il pulsante non si ripete');
+      await p.getByRole('button', { name: 'Chiudi il timer' }).tap();
+      // c) un valore scritto e non confermato si salva quando l'app va in background
+      await p.getByLabel('carico (kg)').fill('22,5'); // nessun blur: come quando si blocca il telefono con la tastiera aperta
+      await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      await p.waitForTimeout(400);
+      const salvato = await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const w = await createRepo(await openBackend()).getWorkout(id); return w.entries[0].sets.map((s) => s.load); }, c.dati.vivoId);
+      assert.ok(salvato.includes(22.5), `il carico scritto (22,5) è salvato anche senza confermare (carichi salvati: ${salvato.join(', ')})`);
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('17. Dashboard: la seduta prevista è la prima cosa, poi la settimana; gli avvisi non la spingono giù', async () => {
+    for (const profilo of ['iPhone SE (3rd gen)', PRINCIPALE]) {
+      const c = await apri(browser, base, profilo, { vivo: false });
+      try {
+        const p = c.page; await vai(p, 'oggi'); await p.waitForSelector('.hero');
+        const alto = p.viewportSize().height;
+        const hero = await p.locator('.hero').boundingBox(); const inizia = await p.getByRole('button', { name: 'Inizia la seduta' }).boundingBox();
+        assert.ok(inizia.y + inizia.height <= alto - 56, `${profilo}: «Inizia la seduta» si vede senza scorrere (fondo a ${Math.round(inizia.y + inizia.height)} su ${alto})`);
+        const ordine = await p.evaluate(() => [...document.querySelectorAll('#view .page > .hero, #view .page > .notice, #view .page > a.notice, #view .page > .sec')].map((e) => (e.matches('.hero') ? 'hero' : e.matches('.notice') ? 'avviso' : e.querySelector('h2')?.textContent || '?')));
+        assert.equal(ordine[0], 'hero', `${profilo}: il primo blocco è la seduta prevista (ordine: ${ordine.join(' > ')})`);
+        const iSett = ordine.indexOf('Questa settimana'); const iAvv = ordine.indexOf('avviso');
+        assert.ok(iSett > 0 && (iAvv === -1 || iAvv > iSett), `${profilo}: la settimana viene prima degli avvisi (${ordine.join(' > ')})`);
+        assert.ok(hero.y < 260, `${profilo}: la seduta prevista inizia in alto (${Math.round(hero.y)} px)`);
+        await shot(`dashboard-${profilo.replace(/[^A-Za-z0-9]+/g, '-')}`, p);
+      } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+    }
+  });
+
+  await prova('18. Movimento ridotto: nessuna animazione in corso nelle azioni principali', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { movimentoRidotto: true });
+    try {
+      const p = c.page;
+      const animazioni = () => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+      assert.equal(await p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true, 'la preferenza è attiva');
+      await vai(p, 'oggi'); assert.equal(await animazioni(), 0, 'cambio di schermata');
+      await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet');
+      assert.equal(await animazioni(), 0, 'apertura di un pannello');
+      await p.keyboard.press('Escape'); assert.equal(await animazioni(), 0, 'chiusura di un pannello');
+      assert.equal(await p.locator('#layer .sh').count(), 0, 'il pannello sparisce subito');
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap(); await p.waitForSelector('.setrow.done');
+      assert.equal(await animazioni(), 0, 'completamento di una serie (rimbalzo, avviso, timer)');
+      // gesti: con il movimento ridotto la schermata non si sposta seguendo il dito ma il gesto funziona lo stesso
+      await vai(p, 'calendario'); await p.waitForSelector('.cal');
+      await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').first().tap().catch(() => {});
+      await p.waitForTimeout(200);
+      assert.equal(await animazioni(), 0, 'nessuna animazione anche dopo altre azioni');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('19. Schermi piccoli (320 px) e testo grande: nessun taglio, sovrapposizione o scorrimento orizzontale', async () => {
+    for (const [px, etichetta] of [[17, 'testo-normale'], [23, 'testo-grande']]) {
+      const c = await apri(browser, base, 'iPhone SE (3rd gen)', { viewport: { width: 320, height: 568 }, testoPx: px === 17 ? null : px });
+      try {
+        const p = c.page;
+        for (const [nome, rotta] of [['oggi', 'oggi'], ['seduta', `seduta/${c.dati.vivoId}`], ['calendario', 'calendario'], ['progressi', 'progressi'], ['profilo', 'profilo'], ['allenamento', 'schede'], ['esercizio', 'progressi/esercizio/goblet_squat']]) { await vai(p, rotta); await shot(`piccolo-320-${etichetta}-${nome}`, p); }
+        // il pannello della serie con testo grande e il pannello «Termina seduta»
+        await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+        const lp = await p.locator('.panel').boundingBox(); assert.ok(lp.x >= 0 && lp.x + lp.width <= 320 + 1, `${etichetta}: il pannello della serie sta nello schermo (${Math.round(lp.x)}–${Math.round(lp.x + lp.width)})`);
+        for (const b of await p.locator('.panel .rpe button, .panel .stepper button, .panel .btn').all()) { const r = await b.boundingBox(); if (r) assert.ok(r.width >= 36 && r.height >= 40, `${etichetta}: pulsante del pannello troppo piccolo (${Math.round(r.width)}×${Math.round(r.height)})`); }
+        await p.locator('.sessionbar').getByRole('button', { name: 'Termina' }).tap(); await p.waitForSelector('#layer .sheet'); await animazioniFinite(p);
+        await shot(`piccolo-320-${etichetta}-termina`, p);
+        await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
+        // la barra in basso: le cinque etichette stanno nella loro colonna
+        await vai(p, 'oggi');
+        const tab = await p.evaluate(() => [...document.querySelectorAll('#tabbar .tab')].map((a) => { const s = a.querySelector('span'); return { t: s.textContent, w: s.scrollWidth, c: a.clientWidth }; }));
+        for (const t of tab) assert.ok(t.w <= t.c + 1, `${etichetta}: l'etichetta «${t.t}» sporge dalla sua colonna (${t.w} su ${t.c})`);
+      } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+    }
+  });
+
+  // ===================================================================================================================
+  await prova('20. Nessun errore nella console né eccezioni durante la prova', async () => {
     const unici = [...new Set(tuttiErrori)];
     unici.forEach((e) => console.log(' - ' + e));
     assert.deepEqual(unici, [], 'errori nel browser');

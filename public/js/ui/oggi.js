@@ -156,7 +156,12 @@ export async function view(ctx) {
   const hasData = data.workouts.length + programs.length + data.events.length > 0;
 
   const root = page({ title: 'Oggi', eyebrow: capitalize(formatDate(today, { weekday: true })), actions: [navButton('piu', { onClick: () => aggiungi(ctx, today), label: 'Aggiungi: seduta o attività' })] });
-  (await backupNotices(ctx, hasData)).forEach((n) => root.append(n));
+  // Gli avvisi (backup, installazione) non devono spingere in basso la seduta prevista: vanno dopo la settimana.
+  // Fa eccezione l'errore di archivio non disponibile, che resta in cima perché dice che i dati non si conservano.
+  const avvisi = await backupNotices(ctx, hasData);
+  const avvisiInCima = avvisi.filter((n) => n.classList.contains('danger'));
+  const avvisiPoi = avvisi.filter((n) => !n.classList.contains('danger'));
+  avvisiInCima.forEach((n) => root.append(n));
 
   if (!hasData) {
     root.append(empty('anelli', 'Benvenuto', 'Comincia creando la tua scheda di palestra, oppure registra subito una seduta libera. Le attività di Ultimate e i tornei si aggiungono dal calendario.',
@@ -228,6 +233,8 @@ export async function view(ctx) {
     h('a', { class: 'card tap', href: `#/calendario/settimana/${ws}` },
       h('div', { class: 'ring-wrap' }, ringsList.length ? rings(ringsList, { label: `Palestra ${gymDone} su ${plannedWeek || gymDone}` }) : null, legend),
       !plannedWeek ? h('p', { class: 'foot mt-3' }, 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.') : adh.planned ? h('p', { class: 'foot mt-3' }, `Costanza della settimana: ${adh.pct}% (${adh.completed + adh.partial} su ${adh.planned} fino a oggi).`) : null)));
+
+  avvisiPoi.forEach((n) => root.append(n));
 
   // ---- progressi recenti: solo record misurati delle ultime due settimane (nessun numero stimato)
   const recs = recentRecords(data.workouts, addDays(today, -14), today);

@@ -1,15 +1,15 @@
 // Prova completa nel browser (Playwright) su schermo da telefono, con i flussi reali dell'app.
-// Uso: npm run test:browser (Chromium) oppure npm run test:browser:webkit (motore WebKit) — la stessa prova per i due motori,
-// con risultati separati. Screenshot nella cartella indicata da SHOTS (predefinita: ./prova-schermate, ./prova-schermate/webkit per WebKit).
+// Uso: npm run test:browser (WebKit, motore principale) oppure npm run test:browser:chromium (secondario) — la stessa prova per i due
+// motori, con risultati separati. Screenshot nella cartella indicata da SHOTS (predefinita: ./prova-schermate, ./prova-schermate/chromium).
 // WebKit di Playwright è il motore di Safari, non Safari: non è una prova su iPhone fisico.
 const playwright = require('playwright');
 const path = require('path');
 const fs = require('fs');
 const assert = require('assert');
 
-const MOTORE = (process.env.MOTORE || 'chromium').toLowerCase();
+const MOTORE = (process.env.MOTORE || 'webkit').toLowerCase(); // motore principale: WebKit; Chromium è secondario (MOTORE=chromium)
 assert.ok(['chromium', 'webkit'].includes(MOTORE), `MOTORE deve essere chromium o webkit (ricevuto: ${MOTORE})`);
-const SHOTS = process.env.SHOTS || path.join(__dirname, '..', 'prova-schermate', MOTORE === 'chromium' ? '' : MOTORE);
+const SHOTS = process.env.SHOTS || path.join(__dirname, '..', 'prova-schermate', MOTORE === 'webkit' ? '' : MOTORE);
 fs.mkdirSync(SHOTS, { recursive: true });
 const problemi = [];
 const nota = (m) => { problemi.push(m); console.log('  ! ' + m); };
