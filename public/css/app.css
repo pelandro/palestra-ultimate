@@ -64,7 +64,10 @@
   --fs-body: calc(17 * var(--u));   /* testo e titoli delle righe */
   --fs-sub: calc(15 * var(--u));    /* sottotitoli, pulsanti piccoli */
   --fs-foot: calc(13 * var(--u));   /* note, etichette */
-  --fs-cap: calc(12 * var(--u));    /* didascalie e assi dei grafici (minimo) */
+  --fs-cap: calc(12 * var(--u));    /* didascalie (minimo) */
+  --fs-tab: 11px;                   /* etichette della barra in basso: fisse, come su iPhone (non seguono la dimensione del testo) */
+  --fs-seg: min(var(--fs-sub), 15px); /* controlli segmentati: crescono poco, altrimenti le sezioni non stanno in una riga */
+  --fs-chart: 12px;                 /* testi dentro i grafici SVG: si ridimensionano già con il grafico, non seguono la scala */
   /* ---- Spaziature: solo questi valori */
   --sp-0: 0px;
   --sp-1: 4px;
@@ -209,7 +212,7 @@ svg { flex: none; }
 .sec { margin-top: 26px; }
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
 .sec-head h2 { font-size: var(--fs-title2); font-weight: 700; letter-spacing: -0.02em; }
-.sec-head a, .sec-head button { font-size: var(--fs-sub); color: var(--accent-text); text-decoration: none; background: none; border: 0; min-height: 44px; padding: 0 2px; }
+.sec-head a, .sec-head button { font-size: var(--fs-sub); color: var(--accent-text); text-decoration: none; background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: flex-end; }
 .group-h { font-size: var(--fs-foot); color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; margin: 22px 16px 7px; }
 .group-f { font-size: var(--fs-foot); color: var(--label-2); margin: 7px 16px 0; line-height: 1.4; }
 .group-f + .field { margin-top: 16px; }
@@ -296,7 +299,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 
 .segmented { display: flex; background: var(--fill); border-radius: var(--r-sm); padding: 3px; gap: 2px; margin-bottom: 14px; }
 .segmented button, .segmented a {
-  flex: 1; min-height: 40px; border: 0; background: none; border-radius: var(--r-xs); font-size: var(--fs-sub); font-weight: 600;
+  flex: 1; min-height: 40px; border: 0; background: none; border-radius: var(--r-xs); font-size: var(--fs-seg); font-weight: 600;
   color: var(--label); text-decoration: none; display: grid; place-items: center; padding: 0 6px; white-space: nowrap; transition: background 0.18s;
 }
 .segmented [aria-pressed='true'], .segmented [aria-current='page'] { background: var(--seg-on); box-shadow: var(--shadow-sm); }
@@ -392,7 +395,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .ring-legend .v { font-family: var(--font-round); font-size: var(--fs-title2); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ring-legend .v small { font-size: var(--fs-sub); color: var(--label-2); font-weight: 600; }
 .chart { width: 100%; height: auto; display: block; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.chart text { fill: var(--label-2); font-size: var(--fs-cap); font-family: var(--font); }
+.chart text { fill: var(--label-2); font-size: var(--fs-chart); font-family: var(--font); }
 .chart:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; border-radius: var(--r-xs); }
 .chart .grid { stroke: var(--sep); stroke-width: 1; }
 .chart .avg { stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 3 4; }
@@ -558,7 +561,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 }
 #tabbar.hidden { display: none; }
 #tabbar .in { display: flex; width: 100%; max-width: 760px; }
-.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; color: var(--label-3); text-decoration: none; font-size: var(--fs-cap); font-weight: 600; letter-spacing: 0; }
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; color: var(--label-3); text-decoration: none; font-size: var(--fs-tab); font-weight: 600; letter-spacing: 0; }
 .tab svg { width: 26px; height: 26px; stroke-width: 1.9; }
 .tab[aria-current='page'] { color: var(--accent-text); }
 .tab[aria-current='page'] svg { stroke-width: 2.3; }

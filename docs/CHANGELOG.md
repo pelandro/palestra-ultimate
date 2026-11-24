@@ -12,6 +12,7 @@ Sistema grafico consolidato: le schermate usano tutte la stessa scala di testi, 
 - **Intestazione delle card in un solo componente** (`cardHead`): icona, titolo e dato a destra uguali in ogni schermata.
 - **Una prova impedisce di tornare indietro**: niente grandezze di testo, raggi o colori fuori scala nel CSS e niente pixel scritti a mano per spaziature e testi nelle schermate.
 - Calendario a 320 px: caselle dei giorni un po' più larghe da toccare.
+- La barra in basso, i controlli segmentati e i testi dei grafici non crescono con la dimensione del testo (come su iPhone): altrimenti non starebbero in una riga. La prova nel browser ora controlla l'app anche con il testo più piccolo e più grande ammessi (15 e 23 px di base) e che i campi restino sempre almeno a 16 px.
 
 ## 0.8.0
 

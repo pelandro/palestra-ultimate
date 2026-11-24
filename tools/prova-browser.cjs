@@ -1053,6 +1053,26 @@ async function controlloModuli(page, nome) {
   await page.setViewportSize({ width: 375, height: 667 });
   await vai('progressi/storico'); await page.locator('a.cell[href^="#/seduta/"]').first().click(); await page.waitForSelector('.sessionbar'); await shot('27-seduta-375');
 
+  console.log('11b. Dimensioni del testo di iPhone: la più piccola e la più grande ammesse');
+  // Su iPhone la base dei testi segue le Impostazioni (entro 15–23 px). Qui la si forza sulla radice, come farebbe iOS.
+  const baseTesto = async (px) => page.evaluate((v) => { let t = document.getElementById('prova-testo'); if (!t) { t = document.createElement('style'); t.id = 'prova-testo'; document.head.append(t); } t.textContent = v ? `html { font-size: ${v}px !important; }` : ''; }, px);
+  for (const [px, larghezze] of [[23, [320, 390]], [15, [390]]]) {
+    for (const w of larghezze) {
+      await page.setViewportSize({ width: w, height: w === 320 ? 568 : 844 });
+      for (const r of ['oggi', 'calendario', 'progressi', 'schede', `schede/${seme.id}`, 'profilo', 'profilo/dati', `seduta/${wss.id}`]) {
+        await vai(r); await baseTesto(px); await page.waitForTimeout(120);
+        await shot(`29-testo${px}-${w}-${r.replace(/\//g, '-')}`);
+        if (px === 15) {
+          // con il testo piccolo i campi restano almeno a 16 px: altrimenti iPhone ingrandisce la pagina quando li tocchi
+          const piccoli = await page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=file]), select, textarea')].filter((el) => el.offsetParent && parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => `${el.getAttribute('aria-label') || el.name || el.type} ${getComputedStyle(el).fontSize}`));
+          assert.deepEqual(piccoli, [], `campi sotto i 16 px con il testo piccolo (${r}): ${piccoli.join(', ')}`);
+        }
+      }
+    }
+  }
+  await baseTesto(null);
+  await page.setViewportSize({ width: 390, height: 844 });
+
   console.log('12. Uso offline');
   const sw = await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()));
   if (!sw) nota('service worker non registrato'); else {
