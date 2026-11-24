@@ -763,10 +763,18 @@ async function controlloModuli(page, nome) {
     const { openBackend } = await import('/js/data/backends.js');
     const { createRepo } = await import('/js/data/repo.js');
     const { emptyWorkout, newEntry, addSet, finishWorkout } = await import('/js/core/workout.js');
-    const { dateStr, addDays, isoWeekday } = await import('/js/core/dates.js');
+    const { dateStr, addDays, isoWeekday, weekStart } = await import('/js/core/dates.js');
     const { CATALOGO_MAP } = await import('/js/core/catalog.js');
     const repo = createRepo(await openBackend());
     const oggi = dateStr();
+    // una seduta libera nella settimana scorsa, qualunque giorno sia oggi (prima la prova contava su «ieri», che cade nella settimana scorsa solo di lunedì)
+    {
+      const d = addDays(weekStart(oggi), -4);
+      const at = new Date(Date.parse(`${d}T10:00:00Z`)).toISOString();
+      let e = newEntry(CATALOGO_MAP.get('face_pull'), null, at);
+      for (let i = 0; i < 3; i++) e = addSet(e, { load: 15, reps: 15, rpe: 7, done: true, doneAt: at }, at);
+      await repo.saveWorkout(finishWorkout({ ...emptyWorkout({ date: d, name: 'Seduta libera' }, at), entries: [e], sessionRpe: 6, durationMin: 20 }, 'completata', at));
+    }
     const domani = addDays(oggi, 1);
     // si riparte da un calendario pulito: la fase dipende dai tornei vicini e i passi precedenti ne hanno creati
     for (const e of await repo.listEvents()) await repo.deleteEvent(e.id);
