@@ -221,13 +221,16 @@ function offriAggiornamento(reg) {
 
 async function registraSW() {
   if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === 'localhost')) return;
+  // Se la pagina era già servita da una versione dell'app lo si legge PRIMA di registrare: alla prima apertura la prima versione,
+  // appena installata, prende la pagina (clients.claim) e il controller compare dopo. Letto dopo `register`, su una macchina lenta
+  // sembrava un aggiornamento e l'app si ricaricava da sola pochi secondi dopo la prima apertura.
+  const controllava = !!navigator.serviceWorker.controller;
   try {
     const reg = await navigator.serviceWorker.register('sw.js');
-    const controllava = !!navigator.serviceWorker.controller;
     if (reg.waiting && controllava) offriAggiornamento(reg);
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
-      nw?.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) offriAggiornamento(reg); });
+      nw?.addEventListener('statechange', () => { if (nw.state === 'installed' && controllava) offriAggiornamento(reg); });
     });
     let ricaricato = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (controllava && !ricaricato) { ricaricato = true; location.reload(); } });
