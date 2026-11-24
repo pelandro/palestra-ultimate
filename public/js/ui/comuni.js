@@ -101,7 +101,7 @@ export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], ex
     let decided = false;
     openSheet((close) => {
       const box = h('div');
-      const search = h('input', { type: 'search', placeholder: 'Cerca per nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca esercizio', onInput: (e) => { query = e.target.value; draw(); } });
+      const search = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca per nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca esercizio', onInput: (e) => { query = e.target.value; draw(); } });
       const chips = h('div', { class: 'chips' });
       const chipsGrp = h('div', { class: 'chips' });
       const choose = (e) => { decided = true; resolve(e); close(); };

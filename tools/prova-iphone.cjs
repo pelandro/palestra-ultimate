@@ -89,9 +89,21 @@ const SCRIPT_STRUMENTI = `(() => {
   window.__intervalli = () => attivi.size;
 })();`;
 
-async function apri(browser, base, profilo, { standalone = false, tastiera = false, clock = false, tema = 'scuro', area = null, strumenti = false, vivo = true, movimentoRidotto = false, viewport = null, testoPx = null } = {}) {
+// Schermo acceso: un `navigator.wakeLock` finto che conta richieste e rilasci (WebKit di Playwright non ha un blocco schermo).
+// `__schermo.ultimo.__sistema()` simula iOS che toglie il blocco quando l'app va in background.
+const SCRIPT_SCHERMO = `(() => {
+  const st = { richieste: 0, attive: 0, rilasci: 0, ultimo: null };
+  window.__schermo = st;
+  const crea = () => { const t = new EventTarget(); let rel = false;
+    t.release = async () => { if (rel) return; rel = true; st.attive--; st.rilasci++; t.dispatchEvent(new Event('release')); };
+    Object.defineProperty(t, 'released', { get: () => rel }); t.__sistema = () => t.release(); return t; };
+  Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { st.richieste++; st.attive++; const s = crea(); st.ultimo = s; return s; } }, configurable: true });
+})();`;
+
+async function apri(browser, base, profilo, { standalone = false, tastiera = false, clock = false, tema = 'scuro', area = null, strumenti = false, vivo = true, movimentoRidotto = false, viewport = null, testoPx = null, schermo = false } = {}) {
   const ctx = await browser.newContext({ ...opzioniDispositivo(profilo), ...(movimentoRidotto ? { reducedMotion: 'reduce' } : {}), ...(viewport ? { viewport } : {}) });
   if (strumenti) await ctx.addInitScript(SCRIPT_STRUMENTI);
+  if (schermo) await ctx.addInitScript(SCRIPT_SCHERMO);
   if (testoPx) await ctx.addInitScript((px) => { const aggiungi = () => { const t = document.createElement('style'); t.textContent = `html { font-size: ${px}px !important; }`; (document.head || document.documentElement).append(t); }; if (document.head) aggiungi(); else document.addEventListener('DOMContentLoaded', aggiungi); }, testoPx);
   if (standalone) await ctx.addInitScript(SCRIPT_STANDALONE);
   if (tastiera) await ctx.addInitScript(SCRIPT_TASTIERA);
@@ -1263,8 +1275,84 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
   });
 
+  await prova('24. Schermo acceso durante la seduta: chiesto in seduta, tolto uscendo, ripreso al ritorno, disattivabile', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { schermo: true });
+    try {
+      const p = c.page;
+      const st = () => p.evaluate(() => ({ attive: window.__schermo.attive, richieste: window.__schermo.richieste }));
+      const attive = async (n, perche) => { await p.waitForFunction((x) => window.__schermo.attive === x, n, { timeout: 3000 }).catch(() => {}); assert.equal((await st()).attive, n, perche); };
+      await attive(0, 'su Oggi lo schermo si blocca normalmente');
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+      await attive(1, 'seduta aperta: lo schermo resta acceso');
+      await p.locator('.sessionbar a.back').tap(); await p.waitForSelector('.largetitle');
+      await attive(0, 'uscendo dalla seduta lo schermo torna a bloccarsi');
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+      await attive(1, 'rientrando si chiede di nuovo');
+      // iOS toglie il blocco quando l'app va in background; al ritorno in primo piano lo si chiede di nuovo
+      await p.evaluate(() => window.__schermo.ultimo.__sistema());
+      await attive(0, 'tolto dal sistema');
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await attive(1, 'al ritorno in primo piano lo schermo resta di nuovo acceso');
+      // ridisegni della seduta (una serie fatta): nessun blocco in più
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap(); await p.waitForSelector('.setrow.done');
+      await attive(1, 'mai più di un blocco attivo');
+      // seduta chiusa: lo schermo torna a bloccarsi
+      await p.locator('.sessionbar').getByRole('button', { name: 'Termina' }).tap();
+      await p.locator('#layer .sheet').getByRole('button', { name: 'Salva' }).tap();
+      await p.waitForSelector('text=Serie svolte');
+      await attive(0, 'seduta conclusa: nessun blocco');
+      // impostazione disattivata: nessuna richiesta
+      await vai(p, 'profilo/impostazioni');
+      const interruttore = p.getByRole('switch', { name: 'Schermo sempre acceso' });
+      assert.equal(await interruttore.isChecked(), true, 'attivo per impostazione predefinita');
+      await interruttore.tap();
+      const nuova = await p.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { startFree } = await import('/js/data/sessione.js'); return (await startFree(createRepo(await openBackend()))).id; });
+      const prima = (await st()).richieste;
+      await vai(p, `seduta/${nuova}`); await p.waitForSelector('.sessionbar'); await p.waitForTimeout(400);
+      assert.equal((await st()).richieste, prima, 'con l\'impostazione spenta non si chiede lo schermo acceso');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('25. Tastiera aperta in seduta: barra «Chiudi · Fatta» sopra la tastiera, la serie si chiude con un tocco', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { tastiera: true });
+    try {
+      const p = c.page; const H = p.viewportSize().height; const KB = 336;
+      const barra = p.locator('body > .barra-tastiera');
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
+      assert.equal(await barra.isVisible(), false, 'senza tastiera la barra non c\'è');
+      await p.getByLabel('carico (kg)').tap();
+      await p.evaluate((px) => window.__tastiera(px), KB);
+      await barra.waitFor({ state: 'visible', timeout: 2000 });
+      const b = await barra.boundingBox();
+      assert.ok(Math.abs(b.y + b.height - (H - KB)) <= 1, `la barra è appoggiata sulla tastiera (fondo a ${Math.round(b.y + b.height)}, tastiera da ${H - KB})`);
+      for (const nome of ['Chiudi', 'Fatta']) { const r = await barra.getByRole('button', { name: nome }).boundingBox(); assert.ok(r.height >= 44 && r.width >= 44, `«${nome}»: bersaglio ≥ 44 px`); }
+      // scritto il carico, «Fatta» sulla barra conclude la serie con il valore appena scritto
+      await p.getByLabel('carico (kg)').fill('24');
+      await barra.getByRole('button', { name: 'Fatta' }).tap();
+      await p.waitForSelector('.setrow.done');
+      assert.match(await p.locator('.setrow.done').first().textContent(), /24 kg/, 'il valore scritto è salvato');
+      // «Chiudi» toglie la tastiera e conferma il valore
+      await p.evaluate(() => window.__tastiera(0)); await p.waitForTimeout(150);
+      await p.getByLabel('carico (kg)').tap(); await p.evaluate((px) => window.__tastiera(px), KB);
+      await barra.waitFor({ state: 'visible' });
+      await p.getByLabel('carico (kg)').fill('26');
+      await barra.getByRole('button', { name: 'Chiudi' }).tap();
+      await p.waitForTimeout(200);
+      assert.notEqual(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'carico (kg)', '«Chiudi» toglie il fuoco dal campo (e quindi la tastiera)');
+      assert.equal(await barra.isVisible(), false, 'senza un campo della serie a fuoco la barra sparisce');
+      const salvato = await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).entries[0].sets.map((s) => s.load); }, c.dati.vivoId);
+      assert.ok(salvato.includes(26), `«Chiudi» salva il valore scritto (${salvato.join(', ')})`);
+      // la nota della serie non è un campo numerico: niente barra
+      await p.evaluate(() => window.__tastiera(0));
+      // lasciando la seduta la barra non resta nel documento
+      await p.locator('.sessionbar a.back').tap(); await p.waitForSelector('.largetitle');
+      assert.equal(await p.locator('body > .barra-tastiera').count(), 0, 'la barra si toglie con la seduta');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
   // ===================================================================================================================
-  await prova('24. Nessun errore nella console né eccezioni durante la prova', async () => {
+  await prova('26. Nessun errore nella console né eccezioni durante la prova', async () => {
     const unici = [...new Set(tuttiErrori)];
     unici.forEach((e) => console.log(' - ' + e));
     assert.deepEqual(unici, [], 'errori nel browser');

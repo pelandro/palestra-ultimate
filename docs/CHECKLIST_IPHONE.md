@@ -34,8 +34,11 @@ Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno
 - [ ] **Gesto «indietro» di Safari** (in Safari): torna alla schermata precedente; se c'è un pannello aperto senza modifiche, il pannello si chiude.
 - [ ] **Modifiche non salvate**: apri «Registra un risultato», scrivi un valore, poi usa il gesto «indietro» di Safari (o tocca una scheda in basso, se visibile): la schermata **non cambia** e compare «Scartare le modifiche?». «Continua a modificare» lascia il pannello con il valore; «Scarta» porta alla schermata precedente. Una sola domanda alla volta.
 - [ ] **Doppio tocco** su «+» o su «Inizia la seduta»: un solo pannello, che non si richiude.
+- [ ] **Ricerca degli esercizi**: la tastiera ha il tasto «Cerca» e non corregge né mette maiuscole a quello che scrivi (prova «goblet», «rdl»).
 
 ## 4. Seduta e timer
+- [ ] **Schermo sempre acceso** (Profilo → Impostazioni, attivo di serie): con il blocco automatico a 30 secondi, apri una seduta e aspetta un minuto senza toccare: lo schermo resta acceso. Esci dalla seduta (o chiudila): lo schermo torna a bloccarsi. Passa a un'altra app e torna: resta acceso di nuovo. Prova in Safari e installata; se iOS non lo consente, l'impostazione deve dirlo.
+- [ ] **Barra sopra la tastiera**: in seduta tocca il carico, scrivi un valore: sopra la tastiera compaiono «Chiudi» e «Fatta». «Fatta» chiude la serie con il valore scritto; «Chiudi» toglie la tastiera e il valore resta. La barra non copre il campo che stai scrivendo.
 - [ ] **Serie attiva** riconoscibile a colpo d'occhio; la riga «Ora» in alto dice esercizio e serie e, toccata, porta alla serie.
 - [ ] **Fatta**: tocco, rimbalzo breve, leggero feedback tattile (solo iOS 18 o successivi), «Annulla» dall'avviso riporta la serie da fare.
 - [ ] **Doppio tocco su «Fatta»**: segna una sola serie e il pannello passa alla serie dopo (non riapre quella appena fatta).

@@ -37,7 +37,7 @@ export async function list_(ctx) {
   draw();
   return page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] },
     schedeTabs('esercizi'),
-    h('div', { class: 'field' }, h('input', { type: 'search', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca un esercizio', onInput: (e) => { query = e.target.value; draw(); } })),
+    h('div', { class: 'field' }, h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca un esercizio', onInput: (e) => { query = e.target.value; draw(); } })),
     h('div', { style: 'margin:var(--sp-1) 0 var(--sp-3)' }, ambito), chipsGrp, chips, count, box);
 }
 export { list_ as list };

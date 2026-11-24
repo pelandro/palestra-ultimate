@@ -62,7 +62,9 @@ Usa i profili iPhone di Playwright (iPhone SE 3ª gen, 14, 15 Pro Max e 14 in or
 21. **Fondo dello schermo** (sui pixel): l'app viene spostata in alto di 60 px, come quando iOS lascia la vista spostata, e nella fascia scoperta si leggono i colori veri dello screenshot. Con la barra delle schede devono essere quelli della barra, senza la barra quelli della pagina (temi scuro e chiaro). Poi: app installata alta quanto lo schermo, ultimo controllo fuori dalla zona della barra Home nelle schermate senza barra, riallineamento della `visualViewport` (non con la tastiera aperta né con lo zoom). Sul codice di 0.10.0 la prova leggeva nero puro (`0,0,0`) sotto la barra.
 22. **Modifiche non salvate e cambio di schermata**: link, tasto «indietro» di Safari ed Esc. La schermata non cambia finché non si sceglie, una sola richiesta di conferma; «Continua a modificare» resta con il valore, «Scarta» porta alla destinazione.
 23. **Seduta**: doppio tocco su «Fatta» (una sola serie, il pannello passa alla serie dopo); tocchi rapidi e uscita immediata (nulla si perde); archivio che non scrive (niente «Salvato» né «Seduta salvata», poi «riprova» salva); avviso della fase con il titolo una volta sola e «Dettagli».
-24. Nessun errore nella console.
+24. **Schermo acceso durante la seduta**: un `navigator.wakeLock` finto conta richieste e rilasci. Si verifica: chiesto in seduta, tolto uscendo e chiudendo la seduta, chiesto di nuovo al rientro e al ritorno in primo piano dopo che il sistema lo ha tolto, mai più di uno attivo, nessuna richiesta con l'impostazione spenta. Su iPhone vero va provato a mano (checklist).
+25. **Barra sopra la tastiera in seduta** (tastiera simulata): compare solo con un campo della serie a fuoco e la tastiera aperta, sta appoggiata sulla tastiera, ha bersagli di 44 px; «Fatta» chiude la serie con il valore appena scritto, «Chiudi» lo conferma e toglie la tastiera; uscendo dalla seduta la barra non resta.
+26. Nessun errore nella console.
 
 Le schermate della sezione 12 coprono 375, 390, 402 e 430 px e un iPad; la sezione 19 copre a 320 px, con testo normale e grande, tutte le 24 schermate dell'app.
 

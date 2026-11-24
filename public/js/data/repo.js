@@ -20,6 +20,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   restDefaultSec: 90, // recupero quando la scheda non lo indica
   restAuto: true, // il timer di recupero parte da solo dopo «Fatta»
   restSound: true,
+  schermoAcceso: true, // durante la seduta il telefono non si blocca (dove il browser lo consente)
   dismissedHints: [], // suggerimenti chiusi dall'utente
   recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)
 };

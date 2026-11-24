@@ -541,6 +541,10 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
   box-shadow: var(--shadow); border: 0.5px solid var(--sep); animation: up-c 0.25s var(--ease);
 }
 .restpill { overflow: hidden; }
+/* Barra sopra la tastiera in seduta (seduta.js): «Chiudi» e «Fatta» appoggiati sulla tastiera, che su iPhone copre il fondo */
+.barra-tastiera { position: fixed; z-index: 35; left: 0; right: 0; bottom: var(--kb); display: flex; gap: var(--sp-2); padding: var(--sp-2) calc(var(--sar) + var(--sp-3)) var(--sp-2) calc(var(--sal) + var(--sp-3));
+  background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid var(--sep); }
+.barra-tastiera .btn { min-height: 44px; }
 .restpill .time { font-family: var(--font-round); font-size: var(--fs-title1); font-weight: 700; font-variant-numeric: tabular-nums; min-width: 78px; line-height: 1.1; }
 .restpill .next { font-size: var(--fs-foot); color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* avanzamento del recupero: una linea sottile in alto che si riempie (si legge anche il numero, non solo il colore) */

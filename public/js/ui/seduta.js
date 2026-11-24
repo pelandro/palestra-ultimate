@@ -12,6 +12,7 @@ import { ruoloDi } from '../core/catalog.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
 import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
 import { restMini } from './restmini.js';
+import { schermoAcceso } from './schermo.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, pickExercise, showExercise, undoToast, avvisoFase } from './comuni.js';
 
@@ -704,6 +705,35 @@ export async function view(ctx, { id }) {
   window.addEventListener('pageshow', alRitorno);
   window.addEventListener('pagehide', inSospeso);
 
+  // ---- tastiera aperta su un campo della serie: una barra appoggiata sopra la tastiera con «Chiudi» e «Fatta», come le barre
+  // sopra la tastiera delle app di iOS. Il tastierino numerico di iPhone non ha il tasto «Fine» e con la tastiera aperta
+  // «Fatta» resterebbe sotto di lei: così, scritto il carico, si conclude la serie con un tocco, su qualunque schermo.
+  // Si posiziona con --kb, la stessa misura della tastiera usata dai pannelli (vista.js).
+  const campoSerie = () => { const a = document.activeElement; return a?.matches?.('.panel .stepper input') ? a : null; };
+  const confermaCampo = (a) => { if (a) { a.dispatchEvent(new Event('change', { bubbles: true })); a.blur(); } };
+  // il campo si ricorda al primo contatto del dito: toccando la barra il fuoco può lasciarlo prima del click
+  // (niente preventDefault sul pointerdown: con il tocco annullerebbe anche il click, su iPhone come in WebKit)
+  let campoAlTocco = null;
+  const ricorda = () => { campoAlTocco = campoSerie() || campoAlTocco; };
+  const campo = () => { const c = campoSerie() || campoAlTocco; campoAlTocco = null; return c; };
+  const barraTastiera = h('div', { class: 'barra-tastiera', hidden: true, role: 'toolbar', 'aria-label': 'Serie in corso' },
+    h('button', { class: 'btn gray', onPointerdown: ricorda, onClick: () => confermaCampo(campo()) }, 'Chiudi'),
+    h('button', { class: 'btn primary grow', onPointerdown: ricorda, onClick: (ev) => {
+      confermaCampo(campo());
+      const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
+      const s = e?.sets.find((z) => z.id === active);
+      if (e && s && live()) finishSet(e, s, ev);
+    } }, icon('spunta'), 'Fatta'));
+  document.querySelectorAll('body > .barra-tastiera').forEach((n) => n.remove());
+  document.body.append(barraTastiera);
+  const aggiornaBarraTastiera = () => { barraTastiera.hidden = !(live() && campoSerie() && document.documentElement.classList.contains('kb-aperta')); };
+  const allaTastiera = () => { aggiornaBarraTastiera(); setTimeout(aggiornaBarraTastiera, 120); };
+  root.addEventListener('focusin', allaTastiera);
+  root.addEventListener('focusout', () => setTimeout(aggiornaBarraTastiera, 250)); // non sparire sotto il dito mentre si tocca la barra
+  window.visualViewport?.addEventListener('resize', allaTastiera);
+  // ---- schermo acceso mentre la seduta è aperta (se l'impostazione lo chiede e il telefono lo consente)
+  schermoAcceso(live() && settings.schermoAcceso !== false);
+
   redrawAll();
   drawBar();
   drawSummary();
@@ -714,5 +744,8 @@ export async function view(ctx, { id }) {
     document.removeEventListener('visibilitychange', alCambio);
     window.removeEventListener('pageshow', alRitorno);
     window.removeEventListener('pagehide', inSospeso);
+    window.visualViewport?.removeEventListener('resize', allaTastiera);
+    barraTastiera.remove();
+    schermoAcceso(false);
   } };
 }

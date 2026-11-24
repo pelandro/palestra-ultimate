@@ -119,3 +119,20 @@ test('fondo dello schermo e navigazione con modifiche non salvate: le regole res
   assert.match(seduta, /toast\(!ok \? 'Non sono riuscito a salvare: riprova'/, 'nessun «Seduta salvata» se la scrittura fallisce');
   assert.match(seduta, /await codaSalvataggi;\n  let w = await repo\.getWorkout\(id\);/, 'la seduta si rilegge dopo le scritture in coda');
 });
+
+test('iPhone: ricerca senza correzione automatica, schermo acceso in seduta, «Fatta» sopra la tastiera', () => {
+  for (const f of ['public/js/ui/comuni.js', 'public/js/ui/esercizi.js']) {
+    const s = leggi(f);
+    assert.match(s, /type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false'/, `${f}: la ricerca degli esercizi non corregge né mette maiuscole`);
+  }
+  const seduta = leggi('public/js/ui/seduta.js');
+  assert.match(seduta, /schermoAcceso\(live\(\) && settings\.schermoAcceso !== false\)/, 'schermo acceso solo con la seduta in corso e l\'impostazione attiva');
+  assert.match(seduta, /schermoAcceso\(false\);\n  \} \};/, 'lasciando la seduta lo schermo torna a bloccarsi');
+  assert.match(seduta, /removeEventListener\('resize', allaTastiera\)/, 'l\'ascoltatore della tastiera si toglie lasciando la seduta');
+  assert.match(seduta, /barraTastiera\.remove\(\);/, 'la barra sopra la tastiera si toglie lasciando la seduta');
+  assert.match(leggi('public/css/app.css'), /\.barra-tastiera \{[^}]*bottom: var\(--kb\)/, 'la barra sta sulla tastiera');
+  assert.match(leggi('public/js/data/repo.js'), /schermoAcceso: true/);
+  const schermo = leggi('public/js/ui/schermo.js');
+  assert.match(schermo, /visibilitychange/, 'al ritorno in primo piano lo si chiede di nuovo');
+  assert.doesNotMatch(schermo, /^document\./m, 'nessun ascoltatore all\'importazione del modulo');
+});

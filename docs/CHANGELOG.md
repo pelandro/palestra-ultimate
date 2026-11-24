@@ -25,6 +25,11 @@ Revisione completa per iPhone: fascia nera in fondo allo schermo, navigazione co
 - **Uscita e rientro immediati**: la seduta si rilegge solo dopo le scritture ancora in coda, così una scrittura successiva non cancella quella in corso.
 - **Avviso della fase** («Settimana di gara», «Gara vicina»…): il titolo compariva due volte («Settimana di gara: Settimana di gara: …»), qui e in Progressione. In seduta si legge solo la prima frase, il resto dietro «Dettagli»: non spinge più gli esercizi di sei righe in basso.
 
+**Usabilità su iPhone durante l'allenamento**
+- **Schermo sempre acceso durante la seduta**: tra una serie e l'altra il blocco automatico di iPhone spegneva lo schermo e bisognava sbloccarlo a ogni serie. Ora, mentre la seduta è aperta, il telefono non si blocca. Lo schermo torna a bloccarsi uscendo dalla seduta o chiudendola, e la richiesta si rinnova al ritorno in primo piano. Si può spegnere in Profilo → Impostazioni → «Schermo sempre acceso». Funziona dove il browser lo consente (Safari da iOS 16.4, app sulla schermata Home da iOS 18.4); altrove non succede nulla e l'impostazione lo dice.
+- **Barra «Chiudi · Fatta» sopra la tastiera**: il tastierino numerico di iPhone non ha il tasto «Fine», e con la tastiera aperta «Fatta» restava sotto di lei (su un iPhone 14 in Safari restano circa 130 px visibili tra la barra della seduta e la tastiera). Ora, scrivendo carico, ripetizioni o durata, sopra la tastiera compare una barra con «Chiudi» e «Fatta». «Fatta» conclude la serie con il valore appena scritto, «Chiudi» conferma il valore e toglie la tastiera.
+- **Ricerca degli esercizi**: tastiera con il tasto «Cerca», senza correzione automatica né maiuscole automatiche, che su iPhone storpiavano i nomi degli esercizi.
+
 **Piccoli difetti**
 - A 320 px le etichette della barra in basso si toccavano («CalendarioAllenamento»): passano a 10 px, come nelle app di iOS.
 - A 320 px i giorni della settimana nell'editor della scheda erano cerchi da 31 px: ora sono pulsanti alti 44 px, larghi quanto lo spazio.
@@ -40,7 +45,8 @@ Revisione completa per iPhone: fascia nera in fondo allo schermo, navigazione co
   - cambio di schermata con modifiche non salvate (link, «indietro», Esc);
   - doppio tocco su «Fatta», tocchi rapidi con uscita immediata, archivio che non scrive, avviso della fase.
 - Schermate anche a 402 px (iPhone 17) e su iPad. A 320 px con testo normale e grande si controllano tutte le 24 schermate dell'app.
-- `docs/CHECKLIST_IPHONE.md` aggiornata con le verifiche della fascia inferiore e della navigazione con modifiche non salvate.
+- Altre sezioni nuove della prova da iPhone: schermo acceso durante la seduta (con un blocco schermo finto che conta richieste e rilasci) e barra sopra la tastiera (posizione, bersagli di 44 px, valore salvato con «Fatta» e con «Chiudi», barra tolta uscendo dalla seduta).
+- `docs/CHECKLIST_IPHONE.md` aggiornata: fascia inferiore, navigazione con modifiche non salvate, schermo acceso, barra sopra la tastiera, tastiera della ricerca.
 
 ## 0.10.0
 
