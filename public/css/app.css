@@ -358,7 +358,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .row.between { justify-content: space-between; }
 .grow { flex: 1; min-width: 0; }
 .stack > * + * { margin-top: 10px; }
-.iconbtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--fill); border: 0; color: var(--label); }
+.iconbtn { flex-shrink: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--fill); border: 0; color: var(--label); }
 .iconbtn svg { width: 20px; height: 20px; }
 .iconbtn.sm { width: 40px; height: 40px; }
 /* area di tocco più ampia del disegno per i controlli piccoli */
@@ -509,10 +509,10 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .dots i.partial { border-radius: 1px; transform: rotate(45deg) scale(0.85); }
 .band { position: absolute; left: 0; right: 0; bottom: 1px; height: 3px; background: var(--c-torneo); }
 .band.start { left: 6px; border-radius: 2px 0 0 2px; } .band.end { right: 6px; border-radius: 0 2px 2px 0; }
-.week { display: grid; gap: 8px; }
+.week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .wday { background: var(--surface); border-radius: var(--r); padding: 12px 14px; }
 .wday.today { box-shadow: inset 0 0 0 2px var(--accent); }
-.wday .wd { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.wday .wd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-bottom: 6px; } /* testo grande a 320 px: «Apri» va a capo invece di uscire dallo schermo */
 .wday .wd b { font-size: var(--fs-sub); text-transform: capitalize; }
 .wday .wd span { font-size: var(--fs-foot); color: var(--label-2); }
 .wday .cell { padding-left: 0; padding-right: 0; }

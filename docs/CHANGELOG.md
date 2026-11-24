@@ -57,6 +57,9 @@ Vetro liquido (Liquid Glass di iOS 26) in tutta l'interfaccia, ripreso dall'app 
   - etichette a peso 500, come in iOS;
   - negli iPhone piccoli in orizzontale, icona e nome più compatti;
   - ridotta, la barra mostra solo le icone, come sul telefono.
+- Con caratteri larghi e testo grande a 320 px:
+  - il pulsante del recupero nella barra della seduta non si restringe più sotto i 40 px (i pulsanti tondi non si comprimono);
+  - nella settimana del calendario «Apri» va a capo invece di far scorrere la pagina di lato.
 
 ## 0.11.0
 
