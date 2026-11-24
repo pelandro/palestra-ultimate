@@ -19,7 +19,7 @@ I due motori hanno **risultati separati**: ogni prova scrive alla fine `CHROMIUM
 | `npm run test:iphone` · `test:iphone:webkit` | Prova «da iPhone» su **WebKit** |
 | `npm run test:iphone:chromium` | Prova «da iPhone» su **Chromium** |
 | `npm run test:aggiornamento` · `test:aggiornamento:chromium` | Aggiornamento da `origin/main` (i dati restano intatti, il service worker propone l'aggiornamento): WebKit, poi Chromium |
-| `npm run test:browser:ci` | Prova completa (WebKit) con i caratteri di GitHub (DejaVu Sans) |
+| `npm run test:browser:ci` | Prova completa (WebKit) con i caratteri di GitHub (DejaVu Sans). Per la prova da iPhone: `FONTCONFIG_FILE=$PWD/tools/fonts-ci.conf npm run test:iphone` (il percorso deve essere assoluto, altrimenti la configurazione non viene letta) |
 | `npm run test:principale` | `npm test` + prova completa + prova da iPhone + aggiornamento, tutto su WebKit |
 
 Per eseguire **solo uno** dei due motori basta il comando che lo nomina; non c'è un comando che li lancia insieme, perché l'esito di ciascuno deve restare leggibile da solo. Non ha senso lanciare sempre tutto: durante il lavoro bastano `npm test` e la sezione che serve (`SOLO=13,15 npm run test:iphone`); la prova completa su WebKit si fa prima di aprire la pull request; Chromium per i cambiamenti maggiori.

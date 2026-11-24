@@ -670,7 +670,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 #tabbar.hidden { display: none; }
 #tabbar .in { position: relative; display: flex; width: 100%; }
 .tab { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  min-height: 56px; padding: 3px 2px; border-radius: var(--r-pill); color: var(--label); text-decoration: none; font-size: var(--fs-tab); font-weight: 600; letter-spacing: 0;
+  min-height: 56px; padding: 3px 2px; border-radius: var(--r-pill); color: var(--label); text-decoration: none; font-size: var(--fs-tab); font-weight: 500; letter-spacing: 0; /* 500 come le etichette di iOS: più strette, «Allenamento» resta intero anche a 320 px */
   transition: color 0.3s ease, transform var(--spr-rimbalzo-d, 0.3s) var(--spr-rimbalzo, var(--ease)), min-height var(--spr-morbida-d, 0.26s) var(--spr-morbida, var(--ease)); }
 .tab[aria-current='page'] { color: var(--accent-text); }
 .tab svg { width: 26px; height: 26px; stroke-width: 1.9; transition: transform var(--spr-morbida-d, 0.26s) var(--spr-morbida, var(--ease)); }
@@ -692,17 +692,25 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 #tabbar.mini .tab span { opacity: 0; max-height: 0; }
 #tabbar.mini .tab svg { transform: scale(0.92); }
 /* 320 px: cinque etichette a 11 px si toccavano («CalendarioAllenamento»); a 10 px, come nelle app di iOS, restano separate, e la barra va più vicina ai bordi */
-@media (max-width: 359px) { :root { --fs-tab: 10px; } #tabbar { width: calc(100% - 12px - var(--sal) - var(--sar)); padding: 3px; } .tab { letter-spacing: -0.01em; } }
+@media (max-width: 359px) { :root { --fs-tab: 10px; } #tabbar { width: calc(100% - 8px - var(--sal) - var(--sar)); padding: 2px; } .tab { padding: 3px 0; letter-spacing: -0.01em; } }
 /* schermi larghi e iPhone in orizzontale: icona e nome affiancati, barra più larga ma bassa */
 @media (min-width: 700px), (orientation: landscape) and (max-height: 500px) {
-  #tabbar { width: min(calc(100% - 30px - var(--sal) - var(--sar)), 600px); }
+  /* 680 px: icona e nome stanno nella loro colonna anche con caratteri più larghi (con 600 px «Allenamento» si tagliava) */
+  #tabbar { width: min(calc(100% - 30px - var(--sal) - var(--sar)), 680px); }
   .tab { flex-direction: row; gap: 7px; min-height: 46px; font-size: var(--fs-tab-riga); }
   .tab svg { width: 23px; height: 23px; }
-  #tabbar.mini { width: min(calc(100% - 30px - var(--sal) - var(--sar)), 420px); }
+  /* ridotta: come sul telefono, solo icone (i nomi non ci starebbero) */
+  #tabbar.mini { width: min(calc(100% - 30px - var(--sal) - var(--sar)), 320px); }
   #tabbar.mini .tab { min-height: 40px; }
-  #tabbar.mini .tab span { opacity: 1; max-height: 20px; }
 }
 @media (orientation: landscape) and (max-height: 500px) { :root { --tab-h: 48px; } .tab { min-height: 40px; } }
+/* iPhone piccoli in orizzontale (meno di 700 px, es. SE): icona e nome più compatti e barra vicina ai bordi, così anche «Allenamento» resta intero */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 699px) {
+  :root { --fs-tab-riga: 11px; }
+  #tabbar { width: calc(100% - 12px - var(--sal) - var(--sar)); padding: 3px; }
+  .tab { gap: 4px; letter-spacing: -0.01em; }
+  .tab svg { width: 20px; height: 20px; }
+}
 @media (min-width: 700px) { :root { --tab-h: 54px; } }
 /* il contenuto scorre sotto la barra: in fondo alla pagina c'è il suo spazio, così l'ultimo elemento non resta coperto */
 body:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--tab-gap) + var(--tab-h) + 24px); }

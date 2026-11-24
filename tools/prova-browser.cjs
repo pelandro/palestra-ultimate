@@ -180,6 +180,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForTimeout(500);
   await page.waitForSelector('text=I tuoi test');
+  // la lista si ridisegna dopo il salvataggio: si aspetta il risultato appena scritto (con la macchina lenta 500 ms non bastano)
+  await page.locator('.cell', { hasText: '40,5 cm' }).first().waitFor({ timeout: 5000 });
   assert.match(await page.locator('.cell', { hasText: 'CMJ' }).first().textContent(), /40,5 cm/);
   await shot('16-test');
 

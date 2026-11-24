@@ -51,6 +51,12 @@ Vetro liquido (Liquid Glass di iOS 26) in tutta l'interfaccia, ripreso dall'app 
   - 26: capsula, materiale, pastiglia che scivola, premi e trascina con rilascio, interruzione e ritorno, click ignorato dopo il trascinamento, barra ridotta, ultimo contenuto sopra la barra, movimento ridotto;
   - 27: pannelli flottanti, avvisi e timer in vetro, card piene, luce al tocco, cursore dei segmentati, «indietro» in vetro, contrasto alto, movimento ridotto.
 - Il controllo condiviso delle barre ora verifica che la barra delle schede galleggi al suo posto, invece di toccare il fondo.
+- `npm run test:browser:ci` ora usa davvero i caratteri di GitHub: con il percorso relativo la configurazione dei caratteri non veniva letta e la prova locale usava caratteri più stretti.
+- Così è emerso che con caratteri più larghi «Allenamento» si tagliava nella barra con icona e nome affiancati (tablet, computer, iPhone in orizzontale). Correzioni:
+  - barra più larga in quella disposizione (fino a 680 px);
+  - etichette a peso 500, come in iOS;
+  - negli iPhone piccoli in orizzontale, icona e nome più compatti;
+  - ridotta, la barra mostra solo le icone, come sul telefono.
 
 ## 0.11.0
 
