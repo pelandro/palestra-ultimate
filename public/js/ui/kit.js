@@ -228,7 +228,7 @@ export function askConfirm({ title, text = '', ok = 'Conferma', cancel = 'Annull
     openSheet(
       (close) => h('div', null,
         h('h2', null, title),
-        text && h('p', { class: 'muted', style: 'margin-bottom:18px;line-height:1.4' }, text),
+        text && h('p', { class: 'muted mb-4', style: 'line-height:1.4' }, text),
         h('div', { class: 'stack' },
           h('button', { class: `btn block ${danger ? 'danger' : 'primary'}`, onClick: () => { decided = true; resolve(true); close(); } }, ok),
           h('button', { class: 'btn block gray', onClick: () => { decided = true; resolve(false); close(); } }, cancel))),
@@ -243,10 +243,10 @@ export function chooseAction(title, options, text = '') {
     let decided = false;
     openSheet((close) => h('div', null,
       h('h2', null, title),
-      text ? h('p', { class: 'muted', style: 'margin-bottom:14px' }, text) : null,
+      text ? h('p', { class: 'muted mb-4' }, text) : null,
       h('div', { class: 'list' }, options.map((o) => h('button', { class: `cell${o.danger ? ' danger' : ' accent'}`, onClick: () => { decided = true; resolve(o.value); close(); } },
         o.icon ? icon(o.icon, '') : null, h('span', { class: 't grow' }, o.label)))),
-      h('button', { class: 'btn block gray', style: 'margin-top:12px', onClick: () => close() }, 'Annulla')),
+      h('button', { class: 'btn block gray mt-3', onClick: () => close() }, 'Annulla')),
     { onClose: () => { if (!decided) resolve(null); }, label: title });
   });
 }
@@ -300,6 +300,12 @@ export function cell({ icon: ic, tint = 't-gray', title, sub, value, href, onCli
     showChev ? icon('avanti', 'chev') : null);
 }
 
+// Intestazione di una card: icona, titolo (colorato secondo il tipo) e, a destra, un dato secondario (data, scheda…).
+// Una sola forma per tutte le card, così titoli e allineamenti sono uguali in ogni schermata.
+export function cardHead(iconName, title, { tint = '', when = null } = {}) {
+  return h('div', { class: `card-h${tint ? ` ${tint}` : ''}` }, icon(iconName), h('span', null, title), when != null && when !== '' ? h('span', { class: 'when' }, when) : null);
+}
+
 export const groupH = (t) => h('div', { class: 'group-h' }, t);
 export const groupF = (t) => h('div', { class: 'group-f' }, t);
 
@@ -335,7 +341,7 @@ export function badge(status, text) {
 // ---- Stati vuoti e caricamento
 export function empty(iconName, title, text, ...actions) {
   return h('div', { class: 'card empty' }, h('div', { class: 'ebadge' }, icon(iconName)), h('h2', null, title), h('p', null, text),
-    actions.length ? h('div', { class: 'stack', style: 'margin-top:18px' }, actions) : null);
+    actions.length ? h('div', { class: 'stack mt-4' }, actions) : null);
 }
 
 export function skeleton(n = 3) {

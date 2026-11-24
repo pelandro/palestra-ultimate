@@ -36,7 +36,7 @@ function chiediMotivo({ titolo, suggerito = '', preselezionato = null, avviso = 
         avviso ? notice('warn', avviso) : null,
         h('div', { class: 'group-h' }, 'Perché?'), opzioni,
         h('div', { class: 'group-h' }, 'Motivo (obbligatorio)'), testo,
-        h('p', { class: 'foot', style: 'margin:6px 4px 0' }, 'Nasce una versione nuova della scheda con questo motivo registrato. La versione attuale e le sedute già svolte non cambiano.'));
+        h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Nasce una versione nuova della scheda con questo motivo registrato. La versione attuale e le sedute già svolte non cambiano.'));
     }, { label: titolo, onClose: () => { if (!fatto) resolve(null); }, guard: false });
   });
 }
@@ -58,7 +58,7 @@ export async function view(ctx, { id }) {
     return root;
   }
   const conta = (a) => decisioni.filter((d) => d.azione === a).length;
-  root.append(h('div', { class: 'tags', style: 'margin:12px 0' },
+  root.append(h('div', { class: 'tags', style: 'margin:var(--sp-3) 0' },
     ...['aumenta', 'mantieni', 'riduci', 'varia', 'chiedi'].filter((a) => conta(a)).map((a) => h('span', { class: 'tag' }, `${AZIONI[a][0]}: ${conta(a)}`))));
   for (const s of v.sessions) {
     const righe = decisioni.filter((d) => d.sessionId === s.id).map((d) => {
@@ -89,9 +89,9 @@ export async function view(ctx, { id }) {
   function dettaglio(d, pe, sessione) {
     openSheet((close) => {
       const [etichetta] = AZIONI[d.azione];
-      const corpo = [h('div', { class: 'card' }, h('div', { style: 'font-weight:600' }, etichetta.replace(/^\S+ /, '')), h('p', { style: 'line-height:1.45;margin-top:6px' }, d.motivo),
-        d.dettagli.length ? h('ul', { class: 'foot', style: 'margin:8px 0 0;padding-left:18px' }, d.dettagli.map((x) => h('li', null, x))) : null)];
-      if (d.carico) corpo.push(h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `In seduta troverai la proposta ${kgFmt(d.carico.a)} kg da applicare con un tocco: la scheda non cambia.`));
+      const corpo = [h('div', { class: 'card' }, h('div', { class: 'fw-6' }, etichetta.replace(/^\S+ /, '')), h('p', { class: 'mt-2', style: 'line-height:1.45' }, d.motivo),
+        d.dettagli.length ? h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, d.dettagli.map((x) => h('li', null, x))) : null)];
+      if (d.carico) corpo.push(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `In seduta troverai la proposta ${kgFmt(d.carico.a)} kg da applicare con un tocco: la scheda non cambia.`));
       const azioni = [];
       const continuo = RUOLI_CONTINUI.includes(d.ruolo);
       azioni.push(cell({ title: 'Sostituisci con un\'alternativa', sub: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : undefined, onClick: async () => {

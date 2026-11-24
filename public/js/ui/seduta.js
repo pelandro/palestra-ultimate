@@ -1,5 +1,5 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cell, list, groupH } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cell, list, groupH, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad, newSet } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
@@ -10,7 +10,7 @@ import { entryFor } from '../data/sessione.js';
 import { indicazioneRuolo, indicazioneFase, FASI } from '../core/fase.js';
 import { ruoloDi } from '../core/catalog.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
-import { tocco, conferma, compare } from './movimento.js';
+import { tocco, conferma, compare, vibra } from './movimento.js';
 import { restMini } from './restmini.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, pickExercise, showExercise, undoToast } from './comuni.js';
@@ -55,7 +55,7 @@ export async function view(ctx, { id }) {
   let w = await repo.getWorkout(id);
   if (!w) {
     return h('div', { class: 'page' }, h('div', { class: 'nav solid' }, h('div', { class: 'left' }, h('a', { class: 'back', href: '#/oggi' }, icon('indietro'), h('span', null, 'Oggi'))), h('div'), h('div')),
-      h('div', { style: 'margin-top:16px' }, empty('info', 'Seduta non trovata', 'Questa seduta non esiste più.')));
+      h('div', { class: 'mt-4' }, empty('info', 'Seduta non trovata', 'Questa seduta non esiste più.')));
   }
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const others = (await repo.listWorkouts()).filter((x) => x.id !== w.id);
@@ -133,7 +133,7 @@ export async function view(ctx, { id }) {
         h('a', { class: 'back', href: '#/oggi', 'aria-label': 'Torna a Oggi' }, icon('indietro'), h('span', null, 'Oggi')),
         h('div', { class: 'grow' }),
         live() ? h('button', { class: 'btn sm primary pill', onClick: finishSheet }, 'Termina') : badge(w.status)),
-      h('div', { style: 'margin-top:4px' }, h('div', { style: 'font-weight:700;font-size:22px;letter-spacing:-0.02em;line-height:1.2' }, w.name),
+      h('div', { class: 'mt-1' }, h('div', { class: 'fs-title2 fw-7', style: 'letter-spacing:-0.02em;line-height:1.2' }, w.name),
         h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${sum.sets}/${planned} serie` : `${sum.sets} serie`), savedEl)),
       live() ? h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Serie svolte', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: `width:${pct}%` })) : null);
     bar.querySelector('.meta svg')?.setAttribute('style', 'width:15px;height:15px');
@@ -169,7 +169,7 @@ export async function view(ctx, { id }) {
       lab.textContent = 'Recupero finito';
       time.textContent = `+${clock(-left)}`;
       box.classList.add('done');
-      if (!beeped && left > -2000) { beeped = true; if (settings.restSound) beep(); navigator.vibrate?.([120, 80, 120]); }
+      if (!beeped && left > -2000) { beeped = true; if (settings.restSound) beep(); vibra([120, 80, 120]); }
       if (left < -120000) stopRest();
     };
     upd();
@@ -209,21 +209,21 @@ export async function view(ctx, { id }) {
         e.plan ? h('div', { class: 'plan num' }, describePlan({ ...e.plan, abbinato: false }, e.measure), e.plan.intent ? h('span', { style: 'font-family:var(--font)' }, ` · ${e.plan.intent}`) : '') : null),
       h('button', { class: 'iconbtn sm', 'aria-label': `Azioni per ${e.exerciseName}`, onClick: () => entryMenu(e) }, icon('menu'))));
     if (e.skipped) {
-      card.append(h('p', { class: 'muted', style: 'margin-top:10px' }, e.skipReason === 'sostituito' ? 'Sostituito.' : 'Esercizio saltato.'),
-        e.skipReason === 'sostituito' ? null : h('button', { class: 'btn sm gray', style: 'margin-top:8px', onClick: () => { mutateEntry(e.id, (x) => ({ ...x, skipped: false, skipReason: '' })); active = active || firstUndone(); redrawAll(); drawBar(); } }, 'Riprendi'));
+      card.append(h('p', { class: 'muted mt-3' }, e.skipReason === 'sostituito' ? 'Sostituito.' : 'Esercizio saltato.'),
+        e.skipReason === 'sostituito' ? null : h('button', { class: 'btn sm gray mt-2', onClick: () => { mutateEntry(e.id, (x) => ({ ...x, skipped: false, skipReason: '' })); active = active || firstUndone(); redrawAll(); drawBar(); } }, 'Riprendi'));
       return card;
     }
-    if (e.plan?.loadCriterion || e.plan?.note) card.append(h('p', { class: 'foot', style: 'margin-top:6px' }, [e.plan.loadCriterion, e.plan.note].filter(Boolean).join(' — ')));
+    if (e.plan?.loadCriterion || e.plan?.note) card.append(h('p', { class: 'foot mt-2' }, [e.plan.loadCriterion, e.plan.note].filter(Boolean).join(' — ')));
     if (last) card.append(h('div', { class: 'last' }, 'Ultima volta · ', h('b', { class: 'num' }, lastText(last, e.measure)), ` · ${formatDate(last.date)}`));
     const cmp = confrontoUltima(e, last);
-    if (cmp) card.append(h('div', { class: 'foot', style: 'margin-top:2px' }, cmp));
+    if (cmp) card.append(h('div', { class: 'foot mt-1' }, cmp));
     if (e.caricoProposto) card.append(propostaBox(e));
     const rf = hintFase(e, ex);
-    if (rf) card.append(h('p', { class: 'foot', style: 'margin-top:6px' }, rf));
+    if (rf) card.append(h('p', { class: 'foot mt-2' }, rf));
     const box = h('div', { class: 'sets' });
     let lavoro = 0; // la numerazione conta solo le serie di lavoro: il riscaldamento si vede come «R»
     sets.forEach((s) => { const idx = s.warmup ? lavoro : lavoro++; box.append(s.id === active ? panel(e, s, idx, last) : row(e, s, idx)); });
-    card.append(box, h('button', { class: 'btn sm plain', style: 'margin-top:8px;padding-left:0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'));
+    card.append(box, h('button', { class: 'btn sm plain mt-2 pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'));
     return card;
   }
   // Rispetto all'ultima volta: solo con almeno una serie di lavoro già fatta oggi; a parole, non solo con un colore.
@@ -261,7 +261,7 @@ export async function view(ctx, { id }) {
     else if (dec?.azione === 'mantieni') testo = 'Le ultime sedute dicono di restare a questo carico.';
     else if (dec?.azione === 'chiedi') testo = 'Lo hai saltato spesso: vuoi cambiarlo?';
     else if (c.formula && !c.ultimo) { proposto = c.formula.kg; etichetta = 'Suggerito'; testo = 'Dal tuo massimale, per questa prescrizione.'; }
-    if (!proposto && !testo) return h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn sm plain', style: 'padding-left:0', onClick: () => spiegaProposta(e) }, icon('info'), 'Massimali e carichi'));
+    if (!proposto && !testo) return h('div', { class: 'row mt-2' }, h('button', { class: 'btn sm plain pl-0', onClick: () => spiegaProposta(e) }, icon('info'), 'Massimali e carichi'));
     const applicata = proposto != null && lav.some((x) => x.load === proposto);
     const applica = () => {
       mutateEntry(e.id, (x) => ({
@@ -272,7 +272,7 @@ export async function view(ctx, { id }) {
       redrawEntry(e.id); drawBar();
       toast(`Carico ${kgFmt(proposto)} kg sulle serie ancora da fare`);
     };
-    return h('div', { class: 'row', style: 'margin-top:8px;gap:8px;flex-wrap:wrap' },
+    return h('div', { class: 'row mt-2 gap-2', style: 'flex-wrap:wrap' },
       proposto && !applicata ? h('button', { class: 'chip', 'aria-label': `${etichetta} ${kgFmt(proposto)} chilogrammi sulle serie da fare`, onClick: applica }, `${etichetta} ${kgFmt(proposto)} kg`) : null,
       proposto && applicata ? h('span', { class: 'tag' }, `${kgFmt(proposto)} kg applicato`) : null,
       h('span', { class: 'foot grow', style: 'min-width:140px' }, testo),
@@ -342,7 +342,7 @@ export async function view(ctx, { id }) {
     const prevSet = s.warmup ? visibili[visibili.findIndex((x) => x.id === s.id) - 1] : i > 0 ? visibili.filter((x) => !x.warmup)[i - 1] : last?.sets?.[0];
     const el = h('div', { class: 'panel' });
     el.append(h('div', { class: 'head' }, h('span', null, s.warmup ? 'Riscaldamento' : `Serie ${i + 1} di ${total}`),
-      h('span', { class: 'row', style: 'gap:6px' },
+      h('span', { class: 'row gap-2' },
         unilateral ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
         h('button', { class: 'iconbtn sm', 'aria-label': 'Togli questa serie', onClick: async () => {
           if (s.done && !(await askConfirm({ title: 'Togliere la serie?', text: 'Non conterà più nelle statistiche, ma resta nello storico delle correzioni.', ok: 'Togli la serie', danger: true }))) return;
@@ -357,7 +357,7 @@ export async function view(ctx, { id }) {
         const nota = !bodyKg ? 'Inserisci il peso corporeo nel Profilo (Dati atleta) per usarlo in automatico.'
           : s.autoBodyweight ? `Peso corporeo: ${kgFmt(s.load)} kg. Con una zavorra scrivi il carico totale.`
             : `Se lasci vuoto vale il tuo peso corporeo (${kgFmt(bodyKg)} kg).`;
-        el.append(h('p', { class: 'foot', style: 'margin:-4px 4px 10px' }, nota));
+        el.append(h('p', { class: 'foot', style: 'margin:calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-3)' }, nota));
       }
     }
     if (reps) el.append(stepper('ripetizioni', 'ripetizioni', 'reps', 1, 0, false));
@@ -371,9 +371,9 @@ export async function view(ctx, { id }) {
     // Si aprono da soli se la serie ne ha già uno.
     const extra = h('div', { class: 'extra' });
     const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', value: s.note || '', 'aria-label': 'Nota sulla serie', onChange: (ev) => upd({ note: ev.target.value.trim() }, { quiet: true }) });
-    extra.append(h('div', { class: 'row', style: 'margin-bottom:12px' }, h('div', { class: 'grow' }, note),
+    extra.append(h('div', { class: 'row mb-3' }, h('div', { class: 'grow' }, note),
       h('button', { class: 'chip', 'aria-pressed': String(!!s.flag), onClick: () => upd({ flag: !s.flag }) }, 'Disagio')));
-    extra.append(h('div', { class: 'row', style: 'margin-bottom:12px;gap:10px' },
+    extra.append(h('div', { class: 'row mb-3 gap-3' },
       h('button', { class: 'chip', 'aria-pressed': String(!!s.warmup), onClick: () => upd({ warmup: !s.warmup }) }, 'Riscaldamento'),
       s.warmup ? h('span', { class: 'foot' }, 'Non conta come serie di lavoro né nei massimali.') : null));
     const aperto = !!(s.note || s.flag || s.warmup || extraAperti.has(s.id));
@@ -389,7 +389,7 @@ export async function view(ctx, { id }) {
       const seq = sequenzaSerie(w.entries);
       const k = seq.findIndex((x) => x.setId === s.id);
       const dopo = k >= 0 && !seq[k].fineGiro ? w.entries.find((x) => x.id === seq[k + 1]?.entryId) : null;
-      el.append(h('p', { class: 'foot', style: 'margin:0 4px 10px' }, dopo ? `Poi: ${dopo.exerciseName}, senza recupero.` : 'Fine del giro: poi il recupero.'));
+      el.append(h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, dopo ? `Poi: ${dopo.exerciseName}, senza recupero.` : 'Fine del giro: poi il recupero.'));
     }
     const actions = h('div', { class: 'row' });
     if (prevSet && !s.done) {
@@ -399,7 +399,7 @@ export async function view(ctx, { id }) {
       } }, icon('copia'), 'Copia'));
     }
     if (s.done) actions.append(h('button', { class: 'btn gray grow', onClick: () => upd({ done: false }) }, 'Segna non fatta'), h('button', { class: 'btn primary grow', onClick: () => setActive(firstUndone(), true) }, 'Ok'));
-    else actions.append(h('button', { class: 'btn primary grow', style: 'min-height:56px;font-size:18px', onClick: () => finishSet(e, s) }, icon('spunta'), 'Fatta'));
+    else actions.append(h('button', { class: 'btn primary grow fs-title3', style: 'min-height:56px', onClick: () => finishSet(e, s) }, icon('spunta'), 'Fatta'));
     el.append(actions);
     return el;
   }
@@ -533,7 +533,7 @@ export async function view(ctx, { id }) {
       // da chiudere: il tempo realmente trascorso con la seduta aperta; già chiusa: la durata registrata
       const auto = live() ? minutesOf(elapsedMs(w, Date.now())) : w.durationMin ?? '';
       const durIn = h('input', { type: 'text', inputmode: 'numeric', value: auto, 'aria-label': 'Durata in minuti' });
-      const durNote = live() && auto >= 180 ? h('p', { class: 'foot', style: 'margin:6px 4px 0' }, 'Il cronometro è rimasto acceso a lungo: controlla che la durata sia quella dell\'allenamento e correggila se serve.') : null;
+      const durNote = live() && auto >= 180 ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Il cronometro è rimasto acceso a lungo: controlla che la durata sia quella dell\'allenamento e correggila se serve.') : null;
       const drawOpts = () => wrap.replaceChildren(...opts.map(([k, d]) => h('button', { class: 'cell', 'aria-pressed': String(status === k), onClick: () => { status = k; drawOpts(); } },
         h('div', { class: 'grow' }, badge(k), h('div', { class: 's' }, d), k === suggested && live() ? h('div', { class: 's', style: 'color:var(--accent-text)' }, 'Suggerito in base alle serie svolte') : null),
         status === k ? icon('spunta', 'chev') : null)));
@@ -557,7 +557,7 @@ export async function view(ctx, { id }) {
         wrap,
         h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE della seduta, facoltativo)'), rpeRow,
         h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn, durNote,
-        h('p', { class: 'foot', style: 'margin:6px 4px 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.'),
+        h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.'),
         h('div', { class: 'group-h' }, 'Note'), noteIn);
     }, { label: 'Termina seduta', guard: true });
   }
@@ -574,7 +574,7 @@ export async function view(ctx, { id }) {
       const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${fatte}${previste ? ` di ${previste}` : ''} serie${perLato ? ', Dx e Sx contate a parte' : ''}`;
       return cell({ title: e.exerciseName, sub, right: badge(stato, stato === 'completata' ? 'Fatto' : stato === 'parziale' ? 'In parte' : 'Non fatto') });
     });
-    return righe.length ? h('div', { style: 'margin-bottom:10px' }, groupH('Previsto e svolto'), list(...righe)) : null;
+    return righe.length ? h('div', { class: 'mb-3' }, groupH('Previsto e svolto'), list(...righe)) : null;
   }
 
   function drawSummary() {
@@ -582,17 +582,17 @@ export async function view(ctx, { id }) {
     const sum = workoutSummary(w);
     const recs = ['completata', 'parziale'].includes(w.status) ? workoutRecords(others.concat([w]), w) : [];
     replace(summaryBox,
-      h('div', { class: 'grid2', style: 'margin-bottom:10px' },
-        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Serie svolte'), h('div', { class: 'mid' }, String(sum.sets), sum.planned ? h('small', { class: 'muted', style: 'font-size:15px' }, ` / ${sum.planned}`) : null)),
-        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Volume'), h('div', { class: 'mid' }, sum.volume ? kgFmt(Math.round(sum.volume)) : '—', sum.volume ? h('small', { class: 'muted', style: 'font-size:15px' }, ' kg') : null)),
-        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Durata'), h('div', { class: 'mid' }, w.durationMin ? String(w.durationMin) : '—', w.durationMin ? h('small', { class: 'muted', style: 'font-size:15px' }, ' min') : null)),
+      h('div', { class: 'grid2 mb-3' },
+        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Serie svolte'), h('div', { class: 'mid' }, String(sum.sets), sum.planned ? h('small', { class: 'muted fs-sub' }, ` / ${sum.planned}`) : null)),
+        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Volume'), h('div', { class: 'mid' }, sum.volume ? kgFmt(Math.round(sum.volume)) : '—', sum.volume ? h('small', { class: 'muted fs-sub' }, ' kg') : null)),
+        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Durata'), h('div', { class: 'mid' }, w.durationMin ? String(w.durationMin) : '—', w.durationMin ? h('small', { class: 'muted fs-sub' }, ' min') : null)),
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo della seduta'), h('div', { class: 'mid' }, w.sessionRpe ? `${w.sessionRpe}/10` : '—'))),
-      recs.length ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, 'Nuovi record misurati')),
-        recs.map((r) => h('div', { class: 'row between', style: 'padding:4px 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted', style: 'font-weight:500' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
+      recs.length ? h('div', { class: 'card mb-3' }, cardHead('medaglia', 'Nuovi record misurati', { tint: 't-torneo' }),
+        recs.map((r) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted fw-5' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
       confronto(),
-      w.note ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('div', { class: 'foot', style: 'margin-bottom:4px' }, 'Note'), h('p', null, w.note)) : null,
-      w.skipReason ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('div', { class: 'foot', style: 'margin-bottom:4px' }, 'Motivo'), h('p', null, w.skipReason)) : null,
-      w.movedTo ? h('div', { class: 'card', style: 'margin-bottom:10px' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null);
+      w.note ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, w.note)) : null,
+      w.skipReason ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Motivo'), h('p', null, w.skipReason)) : null,
+      w.movedTo ? h('div', { class: 'card mb-3' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null);
   }
 
   function drawFoot() {
@@ -617,7 +617,7 @@ export async function view(ctx, { id }) {
         ctx.render();
       } }, 'Annulla questa seduta'));
     }
-    replace(foot, h('div', { class: 'stack', style: 'margin-top:6px' }, items));
+    replace(foot, h('div', { class: 'stack mt-2' }, items));
   }
 
   function changeDate() {
@@ -630,7 +630,7 @@ export async function view(ctx, { id }) {
         await repo.setWorkoutDate(w.id, input.value);
         close(); toast('Data aggiornata'); ctx.render();
       } }), input,
-      legata ? h('p', { class: 'foot', style: 'margin:8px 4px 0' }, `Resta collegata alla seduta prevista del ${formatDate(legata)}: cambiare il giorno non la trasforma in un allenamento in più.`) : null);
+      legata ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Resta collegata alla seduta prevista del ${formatDate(legata)}: cambiare il giorno non la trasforma in un allenamento in più.`) : null);
     }, { label: 'Data della seduta' });
   }
 

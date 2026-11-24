@@ -22,9 +22,9 @@ export async function hub(ctx) {
   const empty = isProfileEmpty(profile);
   const nSeries = groupSeries(tests).size;
   const root = page({ title: 'Profilo' });
-  root.append(h('a', { class: 'card tap', href: '#/profilo/dati', style: 'display:flex;align-items:center;gap:14px' },
-    h('div', { style: 'width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:22px;flex:none' }, initials(profile.nome) || icon('profilo')),
-    h('div', { class: 'grow' }, h('div', { style: 'font-size:20px;font-weight:700' }, profile.nome || 'Il tuo profilo'),
+  root.append(h('a', { class: 'card tap gap-4', href: '#/profilo/dati', style: 'display:flex;align-items:center' },
+    h('div', { class: 'fs-title2 fw-7', style: 'width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);flex:none' }, initials(profile.nome) || icon('profilo')),
+    h('div', { class: 'grow' }, h('div', { class: 'fs-title3 fw-7' }, profile.nome || 'Il tuo profilo'),
       h('div', { class: 'muted small' }, empty ? 'Da compilare quando vuoi' : [profile.ruoli, profile.faseStagione, history[0] ? `aggiornato il ${formatDate(history[0].at.slice(0, 10))}` : null].filter(Boolean).join(' · '))),
     icon('avanti', 'chev')));
   root.append(groupH('Atleta'), list(
@@ -101,7 +101,7 @@ export async function dati(ctx) {
       const unita = f.unit ? ` (${f.unit})` : '';
       if (f.type === 'equipment') {
         cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label),
-          h('div', { class: 'checks', style: 'padding:6px 0' }, Object.entries(ATTREZZI).map(([k, v]) => h('label', null, h('input', { type: 'checkbox', checked: draft.attrezzatura.includes(k), onChange: (e) => { draft.attrezzatura = e.target.checked ? [...draft.attrezzatura, k] : draft.attrezzatura.filter((x) => x !== k); } }), v)))));
+          h('div', { class: 'checks', style: 'padding:var(--sp-2) 0' }, Object.entries(ATTREZZI).map(([k, v]) => h('label', null, h('input', { type: 'checkbox', checked: draft.attrezzatura.includes(k), onChange: (e) => { draft.attrezzatura = e.target.checked ? [...draft.attrezzatura, k] : draft.attrezzatura.filter((x) => x !== k); } }), v)))));
       } else if (f.type === 'select') {
         cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), h('select', { 'aria-label': f.label, onChange: (e) => { draft[f.key] = e.target.value; } }, f.options.map((o) => h('option', { value: o, selected: draft[f.key] === o }, o || 'Non indicato')))));
       } else if (f.type === 'textarea') {
@@ -124,7 +124,7 @@ export async function dati(ctx) {
     const hints = g.items.filter((f) => f.hint && f.type !== 'textarea').map((f) => f.hint);
     if (hints.length) root.append(groupF(hints.join(' ')));
   }
-  root.append(h('button', { class: 'btn primary block', style: 'margin-top:20px', onClick: save }, 'Salva profilo'));
+  root.append(h('button', { class: 'btn primary block mt-5', onClick: save }, 'Salva profilo'));
   if (hist.length) root.append(section('Storico delle modifiche', {}, list(...hist.slice(0, 15).map((e) => cell({ title: formatDate(e.at.slice(0, 10)), sub: e.changes.map((c) => labelOf[c.field] || c.field).join(', ') })))));
   return root;
 }
@@ -143,7 +143,7 @@ export async function impostazioni(ctx) {
     segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg'),
     groupH('Timer di recupero'),
     list(sw('Parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo')),
-    h('div', { style: 'margin-top:10px' }, segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito')),
+    h('div', { class: 'mt-3' }, segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito')),
     groupF('Si usa quando la scheda non indica il recupero dell\'esercizio.'),
     groupH('Diario del recupero'),
     list(sw('Proponi «Come stai oggi?» in Oggi', 'recoveryPrompt', 'Facoltativo: sonno, stanchezza, indolenzimento')),
@@ -180,7 +180,7 @@ async function esportaFile(file, ctx, { segna = true } = {}) {
     else toast('File pronto');
   } else if (r === 'errore') {
     openSheet((close) => h('div', null, h('h2', null, 'Non sono riuscito a salvare il file'),
-      h('p', { class: 'muted', style: 'margin-bottom:16px' }, 'Il telefono non ha aperto la finestra di condivisione. Riprova con il pulsante qui sotto. Il backup NON è stato segnato come fatto.'),
+      h('p', { class: 'muted mb-4' }, 'Il telefono non ha aperto la finestra di condivisione. Riprova con il pulsante qui sotto. Il backup NON è stato segnato come fatto.'),
       h('div', { class: 'stack' },
         h('button', { class: 'btn primary block', onClick: async () => { const r2 = await saveFile(file); if (r2 === 'condiviso' || r2 === 'scaricato') { close(); if (segna) { await ctx.repo.markBackupDone(); toast('Backup salvato'); ctx.render(); } } } }, icon('scarica'), 'Condividi il file'),
         h('button', { class: 'btn gray block', onClick: () => { scarica(file); } }, 'Scarica invece'),
@@ -203,8 +203,8 @@ export async function backup(ctx) {
   root.append(h('div', { class: 'card' },
     h('div', { class: 'grid2', style: 'grid-template-columns:repeat(4,1fr);text-align:center' },
       ...[[workouts.length, 'sedute'], [programs.length, 'schede'], [events.length, 'attività'], [tests.length, 'test']].map(([n, l]) => h('div', null, h('div', { class: 'mid' }, String(n)), h('div', { class: 'foot' }, l)))),
-    h('p', { class: 'foot', style: 'margin-top:12px;text-align:center' }, days === null ? 'Non hai ancora fatto nessun backup.' : `Ultimo backup: ${formatDate(settings.lastBackupAt.slice(0, 10))}${days ? ` (${days} giorni fa)` : ' (oggi)'}.`)));
-  root.append(h('div', { class: 'stack', style: 'margin-top:14px' },
+    h('p', { class: 'foot mt-3', style: 'text-align:center' }, days === null ? 'Non hai ancora fatto nessun backup.' : `Ultimo backup: ${formatDate(settings.lastBackupAt.slice(0, 10))}${days ? ` (${days} giorni fa)` : ' (oggi)'}.`)));
+  root.append(h('div', { class: 'stack mt-4' },
     h('button', { class: 'btn primary block', onClick: () => esportaFile(fileBackup, ctx) }, icon('scarica'), 'Esporta backup completo'),
     h('button', { class: 'btn gray block', onClick: () => esportaFile(fileCsv, ctx, { segna: false }) }, icon('scarica'), 'Esporta serie in CSV'),
     h('label', { class: 'btn gray block', style: 'cursor:pointer' }, icon('carica'), 'Ripristina da backup',
@@ -221,18 +221,18 @@ async function restore(file, ctx, fileAttuali) {
   if (!file) return;
   const { repo } = ctx;
   let obj;
-  try { obj = JSON.parse(await file.text()); } catch { openSheet((close) => h('div', null, h('h2', null, 'File non valido'), h('p', { class: 'muted' }, 'Il file non è un backup leggibile. Nessun dato è stato modificato.'), h('button', { class: 'btn primary block', style: 'margin-top:16px', onClick: () => close() }, 'Chiudi'))); return; }
+  try { obj = JSON.parse(await file.text()); } catch { openSheet((close) => h('div', null, h('h2', null, 'File non valido'), h('p', { class: 'muted' }, 'Il file non è un backup leggibile. Nessun dato è stato modificato.'), h('button', { class: 'btn primary block mt-4', onClick: () => close() }, 'Chiudi'))); return; }
   const check = validateBackup(migrateBackup(obj));
   if (!check.ok) {
-    openSheet((close) => h('div', null, h('h2', null, 'Backup non valido'), h('ul', { style: 'padding-left:18px' }, check.errors.map((e) => h('li', null, e))), h('p', { class: 'foot' }, 'Nessun dato è stato modificato.'), h('button', { class: 'btn primary block', style: 'margin-top:16px', onClick: () => close() }, 'Chiudi')));
+    openSheet((close) => h('div', null, h('h2', null, 'Backup non valido'), h('ul', { class: 'pl-4' }, check.errors.map((e) => h('li', null, e))), h('p', { class: 'foot' }, 'Nessun dato è stato modificato.'), h('button', { class: 'btn primary block mt-4', onClick: () => close() }, 'Chiudi')));
     return;
   }
   const c = check.counts;
   openSheet((close) => h('div', null, h('h2', null, 'Ripristinare questo backup?'),
     h('p', null, `Contiene ${c.workouts || 0} sedute, ${c.programs || 0} schede, ${c.events || 0} attività e ${c.tests || 0} test${obj.exportedAt ? `, esportati il ${formatDate(obj.exportedAt.slice(0, 10))}` : ''}.`),
-    obj.formato === 1 ? h('p', { class: 'foot', style: 'margin-top:6px' }, 'Backup di una versione precedente: viene convertito senza perdere nulla.') : null,
-    h('div', { class: 'notice danger', style: 'margin-top:12px' }, icon('attenzione'), h('div', null, 'I dati attuali di questo dispositivo verranno SOSTITUITI da quelli del backup.')),
-    h('div', { class: 'stack', style: 'margin-top:12px' },
+    obj.formato === 1 ? h('p', { class: 'foot mt-2' }, 'Backup di una versione precedente: viene convertito senza perdere nulla.') : null,
+    h('div', { class: 'notice danger mt-3' }, icon('attenzione'), h('div', null, 'I dati attuali di questo dispositivo verranno SOSTITUITI da quelli del backup.')),
+    h('div', { class: 'stack mt-3' },
       h('button', { class: 'btn gray block', onClick: () => esportaFile(new File([fileAttuali], `palestra-ultimate-prima-del-ripristino-${dateStr()}.json`, { type: 'application/json' }), ctx, { segna: false }) }, icon('scarica'), 'Esporta prima i dati attuali'),
       h('button', { class: 'btn danger block', onClick: async () => {
         const res = await repo.importBackup(obj);
@@ -278,8 +278,8 @@ export async function promemoria(ctx) {
   let file = null;
   const build = () => { file = new File([buildIcs(eventi(), new Date().toISOString())], `promemoria-palestra-${today}.ics`, { type: 'text/calendar' }); };
   build();
-  const btn = h('button', { class: 'btn primary block', style: 'margin-top:16px' });
-  const info = h('p', { class: 'foot', style: 'margin:8px 4px 0', 'aria-live': 'polite' });
+  const btn = h('button', { class: 'btn primary block mt-4' });
+  const info = h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0', 'aria-live': 'polite' });
   const refresh = () => {
     const n = eventi().length;
     btn.replaceChildren(icon('carica'), n ? `Aggiungi al Calendario (${n} ${n === 1 ? 'evento' : 'eventi'})` : 'Scegli almeno un promemoria');

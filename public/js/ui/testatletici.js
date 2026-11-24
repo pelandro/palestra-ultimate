@@ -69,7 +69,7 @@ export async function openTestForm(ctx, opts = {}) {
         h('label', { class: 'field' }, h('span', null, 'Unità'), h('input', { type: 'text', placeholder: 'cm, s, m, kg, livello…', onInput: (e) => { n.unit = e.target.value; } })),
         h('div', { class: 'flabel' }, 'Risultato migliore quando è'),
         (() => { const c = h('div', { class: 'chips' }); const dr = () => c.replaceChildren(...[['higher', 'Più alto'], ['lower', 'Più basso']].map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(n.better === k), onClick: () => { n.better = k; dr(); } }, l))); dr(); return c; })(),
-        h('div', { class: 'checks', style: 'margin-top:8px' }, h('label', null, h('input', { type: 'checkbox', onChange: (e) => { n.sided = e.target.checked; } }), 'Si misura per lato (Dx/Sx)')), e2);
+        h('div', { class: 'checks mt-2' }, h('label', null, h('input', { type: 'checkbox', onChange: (e) => { n.sided = e.target.checked; } }), 'Si misura per lato (Dx/Sx)')), e2);
       }, { label: 'Nuovo tipo di test' });
     }
     draw();
@@ -100,11 +100,11 @@ export async function elenco(ctx, params) {
       const last = s[s.length - 1];
       const ch = lastChange(s, t?.better);
       return cell({ icon: 'cronometro', tint: 't-test', title: seriesTitle(last, t, exMap), sub: `${formatTestValue(last.value, t)} · ${formatDate(last.date)} · ${s.length} ${s.length === 1 ? 'misura' : 'misure'}`,
-        href: `#/progressi/test/${encodeURIComponent(key)}`, right: h('span', { class: 'row', style: 'gap:8px' }, s.length >= 2 ? sparkline(s.map((r) => r.value), 'var(--c-test)') : null, deltaEl(ch, t)) });
+        href: `#/progressi/test/${encodeURIComponent(key)}`, right: h('span', { class: 'row gap-2' }, s.length >= 2 ? sparkline(s.map((r) => r.value), 'var(--c-test)') : null, deltaEl(ch, t)) });
     })), groupF('La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.')));
   } else {
-    root.append(h('div', { class: 'card', style: 'margin-top:12px' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
-      h('p', { class: 'foot', style: 'margin-top:6px' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
+    root.append(h('div', { class: 'card mt-3' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
+      h('p', { class: 'foot mt-2' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
   }
   root.append(section('Test disponibili', {}, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) })))));
   if (params?.query?.get('nuovo')) requestAnimationFrame(() => openTestForm(ctx, { date: params.query.get('data') || undefined, onSaved: () => { history.replaceState(null, '', '#/progressi/test'); ctx.render(); } }));
@@ -127,7 +127,7 @@ export async function serie(ctx, { chiave }) {
   root.append(h('div', { class: 'grid2' },
     h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Migliore'), h('div', { class: 'mid' }, formatTestValue(best.value, t)), h('div', { class: 'foot' }, formatDate(best.date))),
     h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Ultimo'), h('div', { class: 'mid' }, formatTestValue(last.value, t)), h('div', { class: 'foot' }, formatDate(last.date), ' ', deltaEl(ch, t)))));
-  if (protocols.size > 1) root.append(h('div', { class: 'notice warn', style: 'margin-top:10px' }, icon('attenzione'), h('div', null, 'In questa serie ci sono risultati misurati con protocolli diversi: i confronti potrebbero non essere affidabili.')));
+  if (protocols.size > 1) root.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, 'In questa serie ci sono risultati misurati con protocolli diversi: i confronti potrebbero non essere affidabili.')));
   const pts = s.map((r) => ({ date: r.date, label: formatShort(r.date), y: r.value, detail: r.protocol || '' }));
   const chart = lineChart(pts, { unit: t?.unit || '', color: 'var(--c-test)', summary: { k: 'Ultimo', v: formatTestValue(last.value, t).replace(` ${t?.unit}`, ''), unit: t?.unit, d: formatDate(last.date) } });
   root.append(section('Andamento', {}, h('div', { class: 'card' }, chart || h('p', { class: 'muted small' }, `Servono almeno 3 misure in giorni diversi per mostrare un andamento (finora ${new Set(s.map((r) => r.date)).size}).`))));
