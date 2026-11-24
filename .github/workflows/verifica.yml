@@ -1,10 +1,15 @@
 name: Verifica
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled] # «labeled»: l'etichetta test-chromium avvia anche la prova secondaria
   push:
     branches: [main]
+  schedule:
+    - cron: '23 4 * * 1' # ogni lunedì: prova completa anche con Chromium
+  workflow_dispatch:
 jobs:
   test:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,11 +19,18 @@ jobs:
       # Nessuna dipendenza da installare: i test usano solo Node.
       - run: npm test
 
-  # Prova completa nel browser (Chromium via Playwright, solo in CI: l'app non ha dipendenze a runtime) a più
-  # dimensioni di schermo (320, 375, 390, 430, tablet, desktop), tema chiaro e scuro, offline, backup e aggiornamento.
-  browser:
+  # Prove nel browser con DUE motori, in due lavori separati: l'esito di WebKit e quello di Chromium si leggono distintamente.
+  # WebKit è il motore PRINCIPALE: gira a ogni modifica. Chromium è SECONDARIO: gira dopo l'unione in main, ogni lunedì, a richiesta
+  # (Actions → Verifica → Run workflow) e sulle pull request con l'etichetta «test-chromium» (per i cambiamenti maggiori).
+  # Playwright solo per questa verifica: non entra in package.json né nell'app.
+  # WebKit di Playwright è il motore di Safari, non Safari né un iPhone fisico: non sostituisce la prova su un iPhone vero.
+
+  # WebKit (principale): prova completa a più dimensioni di schermo, tema chiaro e scuro, offline, backup; prova «da iPhone»
+  # (profili iPhone, gesti, tastiera, area sicura, timer, schermate); aggiornamento reale (dati intatti da main).
+  browser-webkit:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,15 +38,61 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Playwright solo per questa verifica: non entra in package.json né nell'app.
       - run: npm install --no-save --no-package-lock playwright@1.63.0
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps webkit
       # il contesto «runner» non esiste a livello di lavoro: la cartella degli screenshot si imposta nel passo
-      - run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser
-      - run: npm run test:aggiornamento
+      - name: WebKit — prova completa
+        run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser:webkit
+      - name: WebKit — prova da iPhone
+        run: SHOTS="$RUNNER_TEMP/iphone" npm run test:iphone:webkit
+      - name: WebKit — aggiornamento reale
+        run: npm run test:aggiornamento
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: schermate-prova-browser
+          name: schermate-prova-browser-webkit
           path: ${{ runner.temp }}/schermate
           retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schermate-iphone-webkit
+          path: ${{ runner.temp }}/iphone
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Chromium (secondario). Il nome del lavoro resta «browser» per non cambiare il nome del controllo già esistente.
+  browser:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'test-chromium')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - name: Chromium — prova completa
+        run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser:chromium
+      - name: Chromium — prova da iPhone
+        run: SHOTS="$RUNNER_TEMP/iphone" npm run test:iphone:chromium
+      - name: Chromium — aggiornamento reale
+        run: npm run test:aggiornamento:chromium
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: schermate-prova-browser-chromium
+          path: ${{ runner.temp }}/schermate
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schermate-iphone-chromium
+          path: ${{ runner.temp }}/iphone
+          retention-days: 7
+          if-no-files-found: ignore

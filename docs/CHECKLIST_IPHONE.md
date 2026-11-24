@@ -1,0 +1,53 @@
+# Da provare a mano su un iPhone vero
+
+Le prove automatiche (`docs/PROVE_BROWSER.md`) usano il motore WebKit di Playwright: **non sono Safari, non sono iOS e non sono un iPhone fisico**. Gesti, tastiera e area sicura vi sono simulati. Nessuna delle voci qui sotto è stata verificata su un dispositivo reale: vanno provate da chi ha un iPhone, una volta per versione importante (o dopo modifiche a gesti, pannelli, seduta, timer, area sicura). Segna ogni voce come «ok», «difetto» (con una riga di descrizione) o «non applicabile».
+
+Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **installata sulla schermata Home** (Condividi → Aggiungi alla schermata Home), perché si comportano in modo diverso (barre di Safari, gesto «indietro», area sicura, dati del sito).
+
+Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
+
+## 1. Area sicura e barre
+- [ ] **Dynamic Island / notch**: in Safari e installata, il titolo e i pulsanti in alto non finiscono sotto l'isola o il notch (Oggi, Calendario, Seduta, un pannello aperto).
+- [ ] **Home Indicator**: la barra delle schede e i pulsanti dei pannelli restano sopra la barra Home; il timer di recupero non la tocca.
+- [ ] **Barre di Safari** (solo in Safari): scorrendo, le barre si riducono e l'app riempie lo schermo senza fasce vuote né salti; la barra delle schede resta attaccata al fondo.
+- [ ] **Fascia nera**: dopo aver aperto e chiuso la tastiera, o tornato nell'app da un'altra, non resta una fascia vuota sotto la barra delle schede.
+- [ ] **Orizzontale**: ruotando il telefono (Oggi, Seduta) nulla finisce sotto il notch ai lati, la barra della seduta non occupa metà schermo, «Fatta» si raggiunge.
+
+## 2. Tastiera
+- [ ] Toccando **carico** o **ripetizioni** in seduta la tastiera numerica compare, la pagina non zooma (campi ≥ 16 px) e il campo resta visibile; chiusa la tastiera la pagina torna al suo posto.
+- [ ] In un **pannello** con un campo (per esempio «Registra un risultato») il pannello sale sopra la tastiera e il campo si vede.
+- [ ] Scrivi un carico, **blocca il telefono** senza toccare altro, riaprilo: il valore c'è ancora (e dopo aver chiuso del tutto l'app dalla lista delle app, anche).
+- [ ] Il pulsante «Fatta» si tocca al primo colpo anche con la tastiera aperta (il valore scritto viene salvato).
+
+## 3. Gesti
+- [ ] **«Indietro» dal bordo** (solo installata): da una scheda esercizio, trascina dal bordo sinistro oltre un terzo dello schermo → torna alla lista, con la schermata che esce di lato senza scatti. Un trascinamento corto la fa tornare al suo posto.
+- [ ] **Interruzione di sistema**: durante il trascinamento dal bordo o di un pannello, fai comparire il Centro di controllo o una notifica trascinando dall'alto: la schermata o il pannello **tornano al loro posto** e non si chiudono. (È il caso `touchcancel`.)
+- [ ] **Secondo dito**: durante il trascinamento di un pannello appoggia un secondo dito: il pannello torna su e resta aperto.
+- [ ] **Pannelli**: trascinare dalla maniglia o dalla barra in alto verso il basso li chiude; da un campo o da un contatore no; con modifiche non salvate chiede conferma.
+- [ ] **Scorrimento**: la lista scorre fluida, senza rimbalzo che sposti la pagina intera; scorrendo dentro un pannello non scorre la pagina dietro.
+- [ ] **Gesto «indietro» di Safari** (in Safari): torna alla schermata precedente; se c'è un pannello aperto, il pannello si chiude (salvo modifiche non salvate).
+- [ ] **Doppio tocco** su «+» o su «Inizia la seduta»: un solo pannello, che non si richiude.
+
+## 4. Seduta e timer
+- [ ] **Serie attiva** riconoscibile a colpo d'occhio; la riga «Ora» in alto dice esercizio e serie e, toccata, porta alla serie.
+- [ ] **Fatta**: tocco, rimbalzo breve, leggero feedback tattile (solo iOS 18 o successivi), «Annulla» dall'avviso riporta la serie da fare.
+- [ ] **Recupero**: parte da solo (se attivo nelle Impostazioni) e si avvia anche dal pulsante cronometro in alto; il pulsante sparisce mentre il timer corre.
+- [ ] **Sospensione**: avvia un recupero di 1′30, blocca lo schermo per ~1 minuto, riaccendilo: il tempo rimasto è quello giusto **subito**, senza aspettare. Ripeti passando a un'altra app per qualche minuto: al ritorno si legge «Recupero finito» con i secondi passati.
+- [ ] **Chiusura dell'app** dalla lista delle app durante un recupero e riapertura: la seduta è com'era e il recupero (se non è finito) continua dal punto giusto.
+- [ ] **Suono e vibrazione** a fine recupero: con l'app in primo piano possono esserci (la vibrazione su iPhone non esiste in Safari); **con lo schermo bloccato non arriva nessun avviso**, e l'app non lo promette.
+- [ ] **Una mano**: «Fatta», +/− e RPE si raggiungono col pollice; «Termina» in alto è lontano ma c'è anche in fondo alla pagina.
+
+## 5. Testo grande e accessibilità
+- [ ] Impostazioni → Schermo e luminosità → Dimensioni testo: prova la più piccola e la più grande (e, in Accessibilità, i testi ancora più grandi): niente testi tagliati, sovrapposizioni o scorrimento orizzontale in Oggi, Seduta, Calendario, Progressi, Profilo e nei pannelli. Le etichette della barra in basso restano di misura fissa (come nelle app di iOS).
+- [ ] **VoiceOver**: le schede in basso, i pulsanti «Fatta», +/−, RPE, il timer e i pannelli si leggono e si attivano; con un pannello aperto la pagina dietro non si raggiunge.
+- [ ] **Movimento ridotto** (Accessibilità → Movimento): niente animazioni di schermata, pannelli o timer; tutto funziona lo stesso.
+- [ ] **Aspetto**: tema Scuro, Chiaro e Automatico (cambia l'aspetto di sistema con l'app aperta): i colori seguono subito; la barra di stato è leggibile in tutti i casi.
+
+## 6. Dati e ciclo di vita
+- [ ] **Persistenza**: aggiungi dati, chiudi l'app dalla lista delle app, riaprila: tutto c'è. Dopo qualche giorno senza usarla (solo installata) i dati ci sono ancora.
+- [ ] **Offline**: modalità aereo, apri l'app installata: parte e funziona.
+- [ ] **Aggiornamento**: con una versione nuova pubblicata compare «Aggiornamento disponibile» e si attiva solo con «Aggiorna» o alla successiva apertura, mai a metà seduta.
+- [ ] **Backup** (Profilo → Backup e dati): esporta e ripristina un file di prova.
+
+## Segnala
+Per ogni difetto: modello di iPhone, versione di iOS, Safari o installata, che cosa hai fatto e che cosa è successo (uno screenshot o una registrazione dello schermo aiuta). Non allegare backup né dati personali.

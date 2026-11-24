@@ -5,6 +5,7 @@ import { h } from './dom.js';
 let stato = null; // {workoutId, endsAt, nome}
 let tick = null;
 let rotta = '';
+let ascolta = false;
 
 const mm = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -37,6 +38,13 @@ export const restMini = {
   aggiorna(key) { rotta = key; disegna(); },
   // all'avvio: se una seduta in corso ha un recupero attivo (per esempio dopo aver chiuso e riaperto l'app)
   async avvia(app) {
+    // Al ritorno in primo piano (schermo sbloccato, cambio di app) la pillola si ricalcola subito dagli orari, senza aspettare il
+    // prossimo giro. Si registra una volta sola all'avvio (qui, non all'importazione del modulo, che si prova anche da Node).
+    if (!ascolta) {
+      ascolta = true;
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') disegna(); });
+      window.addEventListener('pageshow', () => disegna());
+    }
     try {
       const w = (await app.repo.listWorkouts()).find((x) => x.status === 'in_corso' && x.rest?.endsAt);
       if (w && !stato) this.imposta({ workoutId: w.id, endsAt: w.rest.endsAt, nome: w.name });

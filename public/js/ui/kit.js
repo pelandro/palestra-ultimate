@@ -89,18 +89,27 @@ const sheetStack = [];
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const visibleFocusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null || n === document.activeElement);
 
+// Cambiando schermata (tasto «indietro» di Safari, gesto di sistema) i pannelli della schermata precedente si chiudono, tranne quelli
+// con modifiche non salvate: quelli restano aperti e chiedono prima di scartare. Restituisce quanti ne restano.
+export function chiudiPannelli() {
+  for (const en of [...sheetStack].reverse()) en.chiudi();
+  return sheetStack.length;
+}
+
 export function openSheet(build, { onClose, label, guard = false } = {}) {
   const L = layer();
   const scrim = h('div', { class: 'scrim' });
   // `sh` porta l'aspetto; `sheet` dice che il pannello è aperto (alla chiusura si toglie subito, mentre scende)
   const sheet = h('div', { class: 'sheet sh', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab', 'aria-hidden': 'true' }));
   const previous = document.activeElement;
-  const entry = { sheet };
+  const entry = { sheet, chiudi: () => (guard && dirty ? false : (close(), true)) };
   let closed = false;
   let dirty = false;
+  let pulisciGesti = null;
   const close = (result) => {
     if (closed) return;
     closed = true;
+    pulisciGesti?.();
     // Il pannello smette subito di essere un pannello aperto (niente doppioni se se ne apre un altro), poi scende.
     sheet.classList.remove('sheet');
     sheet.removeAttribute('role');
@@ -145,8 +154,10 @@ export function openSheet(build, { onClose, label, guard = false } = {}) {
     sheet.addEventListener('click', (e) => { if (e.target.closest?.('[aria-pressed]')) mark(); });
   }
   document.addEventListener('keydown', onKey);
-  scrim.addEventListener('click', () => cancel());
-  trascinabile(sheet, scrim, {
+  // Un doppio tocco sul pulsante che ha aperto il pannello arriva sullo sfondo appena comparso: non deve richiuderlo.
+  const apertoAl = globalThis.performance?.now?.() ?? Date.now();
+  scrim.addEventListener('click', () => { if ((globalThis.performance?.now?.() ?? Date.now()) - apertoAl < 350) return; cancel(); });
+  pulisciGesti = trascinabile(sheet, scrim, {
     chiudi: () => { if (guard && dirty) return false; close(); return true; },
     annulla: () => cancel(),
   });
@@ -198,19 +209,31 @@ function trascinabile(sheet, scrim, { chiudi, annulla }) {
     }
     torna();
   };
-  sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) inizia(e.touches[0].clientY, e.target); else st = null; }, { passive: true });
-  sheet.addEventListener('touchmove', (e) => { if (muovi(e.touches[0].clientY)) e.preventDefault(); }, { passive: false });
-  sheet.addEventListener('touchend', termina);
-  sheet.addEventListener('touchcancel', termina);
-  // con il mouse (computer, prove automatiche): stesso comportamento
+  // Un gesto interrotto non è un dito alzato: il sistema lo ha annullato (touchcancel/pointercancel: una chiamata, il centro di
+  // controllo, un gesto di sistema) oppure è arrivato un secondo dito (zoom, appoggio del palmo). Il pannello torna al suo posto,
+  // non si chiude mai, e lo stato del gesto si azzera: il gesto successivo parte da zero.
+  const interrompi = () => { const attivo = st?.attivo; st = null; if (attivo) torna(); };
+  sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) inizia(e.touches[0].clientY, e.target); else interrompi(); }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => { if (e.touches.length === 1 && muovi(e.touches[0].clientY)) e.preventDefault(); }, { passive: false });
+  sheet.addEventListener('touchend', (e) => { if (!e.touches.length) termina(); }); // con un secondo dito ancora a contatto non si conclude nulla
+  sheet.addEventListener('touchcancel', interrompi);
+  // con il mouse o la penna (computer, prove automatiche): stesso comportamento, con gli ascoltatori sul documento
+  // tolti sempre: al rilascio, all'annullamento e se il pannello si chiude mentre si trascina.
+  let pulisciPuntatore = null;
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if ((e.pointerType !== 'mouse' && e.pointerType !== 'pen') || e.button !== 0) return;
+    pulisciPuntatore?.();
     inizia(e.clientY, e.target);
     const mv = (ev) => { if (muovi(ev.clientY)) ev.preventDefault(); };
-    const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); termina(); };
+    const via = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', su); document.removeEventListener('pointercancel', canc); pulisciPuntatore = null; };
+    const su = () => { via(); termina(); };
+    const canc = () => { via(); interrompi(); };
     document.addEventListener('pointermove', mv);
-    document.addEventListener('pointerup', up);
+    document.addEventListener('pointerup', su);
+    document.addEventListener('pointercancel', canc);
+    pulisciPuntatore = () => { via(); st = null; };
   });
+  return () => pulisciPuntatore?.();
 }
 
 // Intestazione dei pannelli-modulo: Annulla · titolo · Fine (come iOS).
