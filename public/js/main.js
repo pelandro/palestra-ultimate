@@ -16,7 +16,8 @@ import * as progressione from './ui/progressione.js';
 import * as prestazione from './ui/prestazione.js';
 import { applyTheme } from './ui/tema.js';
 import { proteggiVista, seguiTastiera } from './ui/vista.js';
-import { entraPagina, segnaEntrata } from './ui/movimento.js';
+import { entraPagina, segnaEntrata, installaMolle } from './ui/movimento.js';
+import { disegnaBarra, trascinaBarra, riduciAlloScorrimento, luceAlTocco } from './ui/vetro.js';
 import { indietroConGesto } from './ui/gesti.js';
 import { restMini } from './ui/restmini.js';
 
@@ -90,12 +91,12 @@ function tocca(e, t) {
   document.getElementById('view')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
+// Barra delle schede: capsula di vetro flottante con la pastiglia che scivola (ui/vetro.js, materiale in app.css).
+let barraIntera = null; // rimette la barra intera (dopo che si era ridotta scorrendo)
 function renderTabs(active, visible) {
   const bar = document.getElementById('tabbar');
-  bar.classList.toggle('hidden', !visible);
   document.body.classList.toggle('no-tabs', !visible);
-  document.documentElement.classList.toggle('con-tabbar', visible); // colore del fondo oltre l'app (vedi app.css)
-  clear(bar).append(h('div', { class: 'in' }, TABS.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === active ? 'page' : null, onClick: (e) => tocca(e, t) }, icon(t.icon), h('span', null, t.label)))));
+  disegnaBarra(bar, TABS, active, visible, tocca);
 }
 
 // Storia di navigazione in memoria, per sapere se si va avanti, indietro o si cambia sezione, e per ritrovare il punto
@@ -178,6 +179,7 @@ export async function render() {
   if (first) segnaEntrata(); // grafici e anelli si animano solo arrivando su una schermata
   if (first) document.querySelectorAll('.toast[data-solo-qui]').forEach((t) => t.remove());
   if (first) chiudiPannelli(); // cambiando schermata (per esempio con «indietro» di Safari) non resta un pannello della schermata vecchia
+  if (first) barraIntera?.(); // schermata nuova: barra delle schede intera
   if (first) attesa = setTimeout(() => { if (myId === renderId) clear(view).append(skeleton(2)); }, 120);
   try {
     const out = await fn({ repo: app.repo, app, go, toast, render }, found.params);
@@ -233,8 +235,12 @@ async function registraSW() {
 }
 
 async function boot() {
+  installaMolle();
   proteggiVista();
   seguiTastiera();
+  luceAlTocco();
+  trascinaBarra(document.getElementById('tabbar'));
+  barraIntera = riduciAlloScorrimento(document.getElementById('view'), document.getElementById('tabbar'));
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';

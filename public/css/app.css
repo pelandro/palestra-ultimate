@@ -53,7 +53,7 @@
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  --tab-h: 56px;
+  --tab-h: 64px; /* altezza della barra delle schede flottante (pulsanti 56 px + 4 px sopra e sotto) */
   /* ---- Scala dei testi (come gli stili di testo di iOS). Su iPhone segue la dimensione del testo scelta nelle
      Impostazioni (vedi html più sotto), entro limiti che non rompono l'impaginazione; altrove vale 17 px di base. */
   --u: calc(clamp(15px, 1rem, 23px) / 17);
@@ -86,6 +86,34 @@
   --dur: 0.22s;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-round: 'SF Pro Rounded', ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  /* ---- Vetro liquido (Liquid Glass), ripreso da Ultimate Frisbee Stats (css/05-liquid-glass.css, css/12-vetro-liquido.css).
+     Materiale: tinta traslucida + sfocatura, saturazione e luminosità del fondo + luci (riflesso in alto, filo sul bordo, frange colorate
+     ai lati) + ombra di profondità. Solo per ciò che galleggia sopra il contenuto: barra delle schede, barre in alto, pannelli, avvisi,
+     controlli flottanti. Card, dati e grafici restano superfici piene. Tema scuro (predefinito); il chiaro è più sotto. */
+  --lg-vetro: rgba(36, 36, 40, 0.6);          /* barra delle schede e controlli flottanti grandi */
+  --lg-vetro2: rgba(52, 52, 56, 0.78);        /* pulsanti in vetro (indietro, azioni), avvisi: più coprenti */
+  --lg-pannello: rgba(28, 28, 31, 0.88);      /* pannelli dal basso: quasi pieni, il testo resta leggibile */
+  --lg-barra: rgba(0, 0, 0, 0.6);             /* barre in alto quando il contenuto ci scorre sotto */
+  --lg-scrim: rgba(0, 0, 0, 0.4);
+  --lg-rim: rgba(255, 255, 255, 0.24);        /* luce sul bordo alto */
+  --lg-rim2: rgba(255, 255, 255, 0.08);       /* rimbalzo sul bordo basso */
+  --lg-bordo: rgba(0, 0, 0, 0.65);            /* filo esterno */
+  --lg-ombra: 0 14px 36px rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.4);
+  --lg-spec: 0.38;                            /* intensità dei riflessi */
+  --lg-freddo: rgba(120, 170, 255, 0.24);     /* frange colorate ai lati, come la dispersione di una lente */
+  --lg-caldo: rgba(255, 130, 190, 0.2);
+  --lg-pastiglia: rgba(255, 255, 255, 0.14);  /* indicatore della scheda attiva */
+  --lg-pastiglia-rim: rgba(255, 255, 255, 0.16);
+  --lg-pastiglia-su: rgba(255, 255, 255, 0.24); /* indicatore sollevato mentre si trascina */
+  --lg-luce: rgba(255, 255, 255, 0.14);       /* luce al punto del tocco */
+  --lg-cursore: #5d5d62;                      /* cursore dei controlli segmentati */
+  --lg-cursore-ombra: 0 3px 9px rgba(0, 0, 0, 0.4), 0 1px 1.5px rgba(0, 0, 0, 0.3);
+  --lg-filo: linear-gradient(155deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.08) 30%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, 0.06) 82%, rgba(255, 255, 255, 0.2));
+  --lg-pieno: #1c1c1f;                        /* superficie piena: Riduci trasparenza, Aumenta contrasto, browser senza sfocatura */
+  --lg-pieno-bordo: rgba(255, 255, 255, 0.18);
+  --r-pannello: 34px;                         /* pannelli flottanti: angoli concentrici con quelli dello schermo */
+  --tab-gap: 8px;                             /* distanza della barra delle schede dalla barra Home */
+  --fs-tab-riga: 13px;                        /* nomi della barra affiancati all'icona (iPad, orizzontale): fissi come in iOS, non seguono la dimensione del testo */
   color-scheme: dark;
 }
 :root[data-theme='chiaro'] {
@@ -122,6 +150,28 @@
   --sheet-fill: var(--surface);
   --seg-on: var(--surface);
   --shadow-sm: 0 1px 3px rgba(20, 30, 50, 0.12);
+  /* vetro liquido, tema chiaro (valori di Ultimate Frisbee Stats) */
+  --lg-vetro: rgba(249, 249, 251, 0.66);
+  --lg-vetro2: rgba(255, 255, 255, 0.82);
+  --lg-pannello: rgba(242, 242, 246, 0.86);
+  --lg-barra: rgba(242, 242, 247, 0.66);
+  --lg-scrim: rgba(0, 0, 0, 0.22);
+  --lg-rim: rgba(255, 255, 255, 0.95);
+  --lg-rim2: rgba(255, 255, 255, 0.45);
+  --lg-bordo: rgba(0, 0, 0, 0.12);
+  --lg-ombra: 0 14px 34px rgba(0, 0, 0, 0.13), 0 3px 10px rgba(0, 0, 0, 0.07);
+  --lg-spec: 1;
+  --lg-freddo: rgba(110, 170, 255, 0.2);
+  --lg-caldo: rgba(255, 130, 190, 0.17);
+  --lg-pastiglia: rgba(0, 0, 0, 0.07);
+  --lg-pastiglia-rim: rgba(255, 255, 255, 0.65);
+  --lg-pastiglia-su: rgba(255, 255, 255, 0.8);
+  --lg-luce: rgba(120, 120, 128, 0.2);
+  --lg-cursore: #ffffff;
+  --lg-cursore-ombra: 0 3px 9px rgba(0, 0, 0, 0.12), 0 1px 1.5px rgba(0, 0, 0, 0.1);
+  --lg-filo: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.28) 28%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, 0.22) 82%, rgba(255, 255, 255, 0.55));
+  --lg-pieno: #f2f2f7;
+  --lg-pieno-bordo: rgba(0, 0, 0, 0.14);
   color-scheme: light;
 }
 
@@ -131,10 +181,10 @@
 /* Fondo dello schermo (fascia inferiore su iPhone). Su iPhone l'area visibile può scendere oltre l'app: dopo la tastiera
    iOS può lasciare la vista spostata, e con l'app installata l'area della pagina può risultare più corta dello schermo.
    Quello che si vede lì è lo sfondo del documento: deve essere il colore di ciò che sta davvero in fondo, cioè la barra
-   delle schede quando c'è (html.con-tabbar, impostata da main.js) e lo sfondo della pagina quando non c'è (seduta, moduli).
+   delle schede quando era attaccata al fondo; dalla 0.12.0 la barra galleggia sopra la pagina, quindi è sempre lo sfondo della pagina.
    Prima era sempre il colore della barra, mentre la pagina nel tema scuro è nera: ne usciva una fascia di colore diverso. */
 html { background: var(--bg); font-size: var(--fs-body); }
-html.con-tabbar { background: var(--bar-solid); }
+/* (0.12.0) con la barra delle schede flottante, sotto e attorno alla capsula c'è la pagina: il fondo oltre l'app è sempre quello della pagina */
 /* Solo su iPhone e iPad: la base dei testi è quella scelta nelle Impostazioni (Dimensioni testo). */
 @supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
   html { font: -apple-system-body; }
@@ -186,7 +236,7 @@ html.installata #app { bottom: auto; height: max(100%, 100lvh); }
    spezzerebbe le parole («Ini-zia»). */
 .largetitle h1, .largetitle .sub, .sec-head h2, .card h3, .card-h, .cell .t, .cell .s, .cell .v, .notice > div, .foot, .card p, .sh h2, .sh p, .empty p, .empty h2 { overflow-wrap: anywhere; }
 .page { max-width: 760px; margin: 0 auto; } /* l'entrata delle schermate è in movimento.js: solo quando si cambia schermata */
-@media (prefers-reduced-motion: reduce) { .page, .sh, .scrim, .toast, .restpill, .restmini, .skeleton { animation: none !important; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .page, .sh, .scrim, .toast, .restpill, .restmini, .skeleton, .banner-update { animation: none !important; } * { transition: none !important; } }
 
 /* Barra di navigazione traslucida (come iOS): il titolo piccolo compare quando il titolo grande esce. */
 .nav {
@@ -553,7 +603,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .restpill.done .restbar i { background: var(--ok); }
 /* fuori dalla seduta: pillola piccola che riporta alla seduta */
 .restmini {
-  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--sab) + 12px);
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 12px);
   display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: calc(100% - 32px); padding: 6px 16px; border-radius: var(--r-pill);
   background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
   border: 0.5px solid var(--sep); box-shadow: var(--shadow); color: var(--label); text-decoration: none; animation: up-c var(--dur) var(--ease);
@@ -562,7 +612,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .restmini .lab { font-size: var(--fs-foot); color: var(--label-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .restmini .time { font-size: var(--fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
 .restmini.done .time { color: var(--ok); }
-.has-restmini .toast { bottom: calc(var(--tab-h) + var(--sab) + 70px); }
+.has-restmini .toast { bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 70px); }
 .has-restmini #view { padding-bottom: 84px; } /* la pillola non copre il fondo delle liste */
 /* Senza barra delle schede (seduta, moduli) l'ultimo contenuto non deve finire sotto la barra Home di iPhone */
 .no-tabs #view { padding-bottom: calc(var(--sab) + 32px); }
@@ -593,23 +643,70 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .empty p { color: var(--label-2); font-size: var(--fs-sub); line-height: 1.4; max-width: 420px; margin: 0 auto; }
 
 /* ---------- Barra delle schede in basso */
+/* ---------- Barra delle schede: capsula di vetro flottante (Liquid Glass), ripresa da Ultimate Frisbee Stats
+   (css/05-liquid-glass.css «tab bar flottante», css/12-vetro-liquido.css «barra delle schede», js/31a-barra-schede.js).
+   · galleggia sopra il contenuto, sopra la barra Home (--sab + --tab-gap), centrata e lontana dai bordi (anche dalle tacche in orizzontale)
+   · materiale: tinta traslucida + riflesso dall'alto; il fondo che scorre sotto è sfocato, più saturo e un po' più luminoso
+   · luci: filo sul bordo alto, rimbalzo sul basso, frange colorate ai lati, bagliore interno (::before), filo speculare (::after)
+   · l'indicatore della scheda attiva è una pastiglia di vetro che scivola (ui/vetro.js); premendo e trascinando si solleva e segue il dito
+   · scorrendo verso il basso la barra si riduce alle sole icone (.mini) e torna intera risalendo
+   Il contenuto della pagina scorre sotto la barra: #view ha in fondo lo spazio della barra (più sotto). */
 #tabbar {
-  display: flex; justify-content: center; background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
-  border-top: 0.5px solid var(--sep); padding: 4px calc(var(--sar) + 4px) calc(var(--sab) + 2px) calc(var(--sal) + 4px);
-  position: relative;
+  position: fixed; z-index: 25; left: 50%; bottom: calc(var(--sab) + var(--tab-gap)); transform: translateX(-50%);
+  width: min(calc(100% - 30px - var(--sal) - var(--sar)), 440px); padding: 4px; border: 0; border-radius: var(--r-pill);
+  background-color: var(--lg-vetro);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, calc(0.5 * var(--lg-spec))), rgba(255, 255, 255, calc(0.1 * var(--lg-spec))) 46%, rgba(255, 255, 255, 0) 62%);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.04); backdrop-filter: blur(22px) saturate(1.9) brightness(1.04);
+  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim2), inset 3px 0 5px -3px var(--lg-freddo), inset -3px 0 5px -3px var(--lg-caldo), 0 0 0 0.5px var(--lg-bordo), var(--lg-ombra);
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; /* premi e trascina: la pagina non scorre, niente selezione né menu */
+  transition: width var(--spr-morbida-d, 0.26s) var(--spr-morbida, var(--ease));
 }
-/* la barra continua sotto il proprio bordo con il suo colore: se l'area visibile scende oltre l'app non compare una fascia */
-#tabbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bar-solid); pointer-events: none; }
+/* bagliore nello spessore del vetro: in alto a sinistra e, più tenue, in basso a destra */
+#tabbar::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 150% at 10% -10%, rgba(255, 255, 255, calc(0.5 * var(--lg-spec))), rgba(255, 255, 255, 0) 52%), radial-gradient(80% 120% at 94% 120%, rgba(255, 255, 255, calc(0.26 * var(--lg-spec))), rgba(255, 255, 255, 0) 60%); }
+/* filo speculare sul bordo: forte in alto a sinistra, riflesso in basso a destra (bordo di 1 px ottenuto con una maschera) */
+#tabbar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: var(--lg-filo);
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 #tabbar.hidden { display: none; }
-/* 320 px: cinque etichette a 11 px si toccavano («CalendarioAllenamento»); a 10 px, come nelle app di iOS, restano separate */
-@media (max-width: 359px) { :root { --fs-tab: 10px; } }
-#tabbar .in { display: flex; width: 100%; max-width: 760px; }
-.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; color: var(--label-3); text-decoration: none; font-size: var(--fs-tab); font-weight: 600; letter-spacing: 0; }
-.tab svg { width: 26px; height: 26px; stroke-width: 1.9; }
+#tabbar .in { position: relative; display: flex; width: 100%; }
+.tab { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-height: 56px; padding: 3px 2px; border-radius: var(--r-pill); color: var(--label); text-decoration: none; font-size: var(--fs-tab); font-weight: 600; letter-spacing: 0;
+  transition: color 0.3s ease, transform var(--spr-rimbalzo-d, 0.3s) var(--spr-rimbalzo, var(--ease)), min-height var(--spr-morbida-d, 0.26s) var(--spr-morbida, var(--ease)); }
 .tab[aria-current='page'] { color: var(--accent-text); }
+.tab svg { width: 26px; height: 26px; stroke-width: 1.9; transition: transform var(--spr-morbida-d, 0.26s) var(--spr-morbida, var(--ease)); }
 .tab[aria-current='page'] svg { stroke-width: 2.3; }
-.tab svg { transition: transform var(--dur-s) var(--ease); }
-.tab:active svg { transform: scale(0.86); }
+.tab span { display: block; line-height: 1.15; max-height: 14px; overflow: hidden; white-space: nowrap; transition: opacity 0.22s ease, max-height var(--spr-morbida-d, 0.26s) var(--spr-morbida, var(--ease)); }
+.tab:active { transform: scale(0.9); }
+/* indicatore della scheda attiva: pastiglia di vetro sotto l'icona (posizione con --i e --n, scivolamento in ui/vetro.js) */
+.pastiglia { position: absolute; top: 0; bottom: 0; left: calc(100% / var(--n) * var(--i)); width: calc(100% / var(--n)); border-radius: var(--r-pill);
+  background: var(--lg-pastiglia); box-shadow: inset 0 1px 0 var(--lg-pastiglia-rim), inset 0 0 0 0.5px rgba(0, 0, 0, 0.03); pointer-events: none; z-index: 0; transform-origin: 50% 50%; }
+/* premi e trascina: il vetro si solleva come una lente e segue il dito; la scheda sotto il dito si accende */
+#tabbar.trascina .pastiglia { background: var(--lg-pastiglia-su); box-shadow: inset 0 1px 0 var(--lg-pastiglia-rim), inset 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 8px 22px rgba(0, 0, 0, 0.18), 0 2px 5px rgba(0, 0, 0, 0.12);
+  transition: background-color 0.22s, box-shadow 0.22s; }
+#tabbar.trascina .tab:active { transform: none; }
+#tabbar.trascina .tab.sopra { color: var(--accent-text); }
+#tabbar.trascina .tab.sopra svg { transform: scale(1.08); }
+/* scorrendo verso il basso la barra si riduce alle sole icone, come la barra di iOS 26; i nomi restano per VoiceOver */
+#tabbar.mini { width: min(calc(100% - 30px - var(--sal) - var(--sar)), 280px); }
+#tabbar.mini .tab { min-height: 42px; }
+#tabbar.mini .tab span { opacity: 0; max-height: 0; }
+#tabbar.mini .tab svg { transform: scale(0.92); }
+/* 320 px: cinque etichette a 11 px si toccavano («CalendarioAllenamento»); a 10 px, come nelle app di iOS, restano separate, e la barra va più vicina ai bordi */
+@media (max-width: 359px) { :root { --fs-tab: 10px; } #tabbar { width: calc(100% - 12px - var(--sal) - var(--sar)); padding: 3px; } .tab { letter-spacing: -0.01em; } }
+/* schermi larghi e iPhone in orizzontale: icona e nome affiancati, barra più larga ma bassa */
+@media (min-width: 700px), (orientation: landscape) and (max-height: 500px) {
+  #tabbar { width: min(calc(100% - 30px - var(--sal) - var(--sar)), 600px); }
+  .tab { flex-direction: row; gap: 7px; min-height: 46px; font-size: var(--fs-tab-riga); }
+  .tab svg { width: 23px; height: 23px; }
+  #tabbar.mini { width: min(calc(100% - 30px - var(--sal) - var(--sar)), 420px); }
+  #tabbar.mini .tab { min-height: 40px; }
+  #tabbar.mini .tab span { opacity: 1; max-height: 20px; }
+}
+@media (orientation: landscape) and (max-height: 500px) { :root { --tab-h: 48px; } .tab { min-height: 40px; } }
+@media (min-width: 700px) { :root { --tab-h: 54px; } }
+/* il contenuto scorre sotto la barra: in fondo alla pagina c'è il suo spazio, così l'ultimo elemento non resta coperto */
+body:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--tab-gap) + var(--tab-h) + 24px); }
+body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--tab-gap) + var(--tab-h) + 84px); }
 .chip, .iconbtn, .navbtn, .daypick button, .rpe button, .segmented button, .segmented a { transition: transform var(--dur-s), background var(--dur); }
 .chip:active, .iconbtn:active, .daypick button:active, .rpe button:active { transform: scale(0.94); }
 
@@ -641,7 +738,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .sheet-bar .r { justify-self: end; }
 .sh h2 { font-size: var(--fs-title2); font-weight: 700; margin: 4px 0 10px; letter-spacing: -0.02em; }
 .toast {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--sab) + 16px); width: max-content; max-width: calc(100% - 32px); /* senza width l'avviso si stringeva a metà schermo e andava a capo */
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 16px); width: max-content; max-width: calc(100% - 32px); /* senza width l'avviso si stringeva a metà schermo e andava a capo */
   display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: var(--r); background: var(--label); color: var(--bg);
   font-weight: 600; font-size: var(--fs-sub); box-shadow: var(--shadow); animation: up-c 0.22s var(--ease); pointer-events: auto;
 }
@@ -697,3 +794,100 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .fs-large { font-size: var(--fs-large) !important; } .fs-title1 { font-size: var(--fs-title1) !important; } .fs-title2 { font-size: var(--fs-title2) !important; } .fs-title3 { font-size: var(--fs-title3) !important; }
 .fs-body { font-size: var(--fs-body) !important; } .fs-sub { font-size: var(--fs-sub) !important; } .fs-foot { font-size: var(--fs-foot) !important; } .fs-cap { font-size: var(--fs-cap) !important; }
 .fw-5 { font-weight: 500 !important; } .fw-6 { font-weight: 600 !important; } .fw-7 { font-weight: 700 !important; }
+
+
+/* ======================================================================================================================
+   Vetro liquido (Liquid Glass) fuori dalla barra delle schede — stesso materiale, ripreso da Ultimate Frisbee Stats
+   (css/05-liquid-glass.css e css/12-vetro-liquido.css). Dove ha senso e solo lì: ciò che galleggia sopra il contenuto.
+   Card, celle, esercizi, dati e grafici restano superfici piene, per la leggibilità.
+   ====================================================================================================================== */
+:root {
+  --lg-luccichio: linear-gradient(180deg, rgba(255, 255, 255, calc(0.34 * var(--lg-spec))), rgba(255, 255, 255, calc(0.06 * var(--lg-spec))) 40%, rgba(255, 255, 255, 0) 62%);
+  --lg-bagliore: radial-gradient(110% 55% at 8% -8%, rgba(255, 255, 255, calc(0.4 * var(--lg-spec))), rgba(255, 255, 255, 0) 62%);
+  --lg-bordi-luce: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim2), inset 3px 0 6px -3px var(--lg-freddo), inset -3px 0 6px -3px var(--lg-caldo);
+}
+
+/* ---- barre in alto: piene, a tutta larghezza, con la sfumatura verso il basso quando il contenuto ci scorre sotto (lo «scroll edge» di iOS 26) */
+.nav.solid, .nav.compact, .sessionbar { background: var(--lg-barra); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); border-bottom-color: transparent; }
+.nav::after, .sessionbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; background: linear-gradient(var(--lg-barra), transparent); pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+.nav.solid::after, .nav.compact::after, .sessionbar::after { opacity: 1; }
+.sessionbar { border-bottom: 0; }
+
+/* ---- pulsanti in vetro nelle barre (indietro, azioni) e nei pannelli: capsule «dipinte» (dentro una barra già sfocata non si sfoca di nuovo) */
+.nav .back, .sessionbar .back, .nav .navbtn, .sheet-bar .navbtn {
+  background-color: var(--lg-vetro2); background-image: var(--lg-bagliore), var(--lg-luccichio); border-radius: var(--r-pill);
+  box-shadow: var(--lg-bordi-luce), 0 0 0 0.5px var(--lg-bordo), 0 4px 14px rgba(0, 0, 0, 0.08); color: var(--label); }
+.nav .back, .sessionbar .back { margin-left: 0; padding: 0 14px 0 6px; font-weight: 600; }
+.nav .back svg, .sessionbar .back svg { width: 22px; height: 22px; }
+.nav .back.corta { padding: 0; justify-content: center; }
+.nav .navbtn { min-width: 44px; padding: 0 12px; }
+.sheet-bar .navbtn { min-height: 40px; padding: 0 14px; position: relative; }
+.sheet-bar .navbtn::after { content: ''; position: absolute; inset: -2px; } /* area di tocco 44 px */
+/* l'azione che conclude (Salva, Fine) è vetro tinto con il colore d'accento */
+.nav .navbtn.strong, .sheet-bar .navbtn.strong { background-color: var(--accent); color: var(--on-accent); }
+
+/* ---- pannelli dal basso: vetro flottante, staccato dai bordi e dalla barra Home, angoli concentrici con lo schermo */
+.scrim { background: var(--lg-scrim); }
+.sh {
+  left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + 8px); max-width: 640px;
+  max-height: calc(100% - var(--sat) - var(--sab) - 48px); border-radius: var(--r-pannello);
+  padding: 8px var(--gut) 20px; background-color: var(--lg-pannello); background-image: var(--lg-bagliore), var(--lg-luccichio);
+  -webkit-backdrop-filter: blur(34px) saturate(1.9) brightness(1.04); backdrop-filter: blur(34px) saturate(1.9) brightness(1.04);
+  box-shadow: var(--lg-bordi-luce), 0 0 0 0.5px var(--lg-bordo), 0 24px 64px rgba(0, 0, 0, 0.24);
+  animation: sheet-in var(--spr-pannello-d, 0.3s) var(--spr-pannello, var(--ease));
+}
+@keyframes sheet-in { from { transform: translateY(calc(100% + 48px)); } }
+/* con la tastiera aperta il pannello poggia sulla tastiera */
+.kb-aperta .sh { bottom: calc(var(--kb) + 8px); max-height: calc(100% - var(--kb) - var(--sat) - 24px); padding-bottom: 20px; }
+.sh .grab { width: 38px; background: rgba(127, 127, 135, 0.42); }
+
+/* ---- avvisi brevi: capsula di vetro */
+.toast { background-color: var(--lg-vetro2); background-image: var(--lg-bagliore), var(--lg-luccichio); color: var(--label); border-radius: var(--r-xl);
+  -webkit-backdrop-filter: blur(26px) saturate(1.9) brightness(1.04); backdrop-filter: blur(26px) saturate(1.9) brightness(1.04);
+  box-shadow: var(--lg-bordi-luce), 0 0 0 0.5px var(--lg-bordo), var(--lg-ombra); }
+.toast button { color: var(--accent-text); text-decoration: none; }
+
+/* ---- controlli flottanti della seduta e avvisi in alto: stesso vetro */
+.restpill, .restmini, .barra-tastiera, .banner-update {
+  background-color: var(--lg-vetro2); background-image: var(--lg-bagliore), var(--lg-luccichio);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.04); backdrop-filter: blur(22px) saturate(1.9) brightness(1.04);
+  border-color: transparent; box-shadow: var(--lg-bordi-luce), 0 0 0 0.5px var(--lg-bordo), var(--lg-ombra); }
+.restpill { border-radius: var(--r-pannello); }
+.barra-tastiera { border-top: 0; box-shadow: var(--lg-bordi-luce), 0 0 0 0.5px var(--lg-bordo); }
+
+/* ---- controlli segmentati: capsula con un cursore che scivola (il movimento è in kit.js: segmented) */
+.segmented:not(.sm) { border-radius: var(--r-pill); position: relative; }
+.segmented:not(.sm) button, .segmented:not(.sm) a { border-radius: var(--r-pill); position: relative; z-index: 1; }
+.segmented:not(.sm) [aria-pressed='true'], .segmented:not(.sm) [aria-current='page'] { background: var(--lg-cursore); box-shadow: var(--lg-cursore-ombra); }
+.segmented .cursore-seg { position: absolute; z-index: 0; border-radius: var(--r-pill); background: var(--lg-cursore); box-shadow: var(--lg-cursore-ombra); pointer-events: none; }
+.segmented.scorre [aria-pressed='true'], .segmented.scorre [aria-current='page'] { background: transparent; box-shadow: none; }
+
+/* ---- pulsanti: il principale è vetro tinto (riflesso in alto a sinistra, filo luminoso, ombra del suo colore); tutti hanno la luce al tocco */
+.btn.primary { background-image: radial-gradient(120% 90% at 10% -12%, rgba(255, 255, 255, calc(0.3 * var(--lg-spec))), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 56%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(0, 0, 0, 0.1), 0 8px 20px color-mix(in srgb, var(--accent) 26%, transparent), 0 2px 5px color-mix(in srgb, var(--accent) 16%, transparent); }
+.btn[disabled].primary { box-shadow: none; }
+/* luce al punto del tocco (ui/vetro.js scrive --px e --py e la classe .premuto) */
+.btn, .navbtn, .iconbtn, .tab, .back { position: relative; }
+.btn::before, .navbtn::before, .iconbtn::before, .tab::before, .back::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(150px circle at var(--px, 50%) var(--py, 50%), var(--lg-luce), transparent 70%); transition: opacity 0.22s ease; }
+.premuto::before { opacity: 1; transition: opacity 0.09s; }
+.btn.primary, .navbtn.strong { --lg-luce: rgba(255, 255, 255, 0.4); }
+
+/* ---- accessibilità e compatibilità: senza trasparenza le superfici tornano piene e leggibili, senza lavoro per la GPU ---- */
+@media (prefers-reduced-transparency: reduce) {
+  #tabbar, .sh, .toast, .restpill, .restmini, .barra-tastiera, .banner-update, .nav .back, .sessionbar .back, .nav .navbtn:not(.strong), .sheet-bar .navbtn:not(.strong) {
+    background: var(--lg-pieno); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px var(--lg-pieno-bordo), var(--lg-ombra); }
+  .nav.solid, .nav.compact, .sessionbar { background: var(--bar-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .nav::after, .sessionbar::after, #tabbar::before, #tabbar::after { display: none; }
+}
+@media (prefers-contrast: more) {
+  #tabbar, .sh, .toast, .restpill, .restmini, .barra-tastiera, .banner-update, .nav .back, .sessionbar .back, .nav .navbtn:not(.strong), .sheet-bar .navbtn:not(.strong) {
+    background: var(--lg-pieno); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--lg-pieno-bordo), var(--lg-ombra); }
+  #tabbar::before, #tabbar::after { display: none; }
+  .pastiglia { background: var(--fill-2); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #tabbar, .sh, .toast, .restpill, .restmini, .barra-tastiera, .banner-update { background: var(--lg-pieno); box-shadow: 0 0 0 1px var(--lg-pieno-bordo), var(--lg-ombra); }
+  .nav.solid, .nav.compact, .sessionbar { background: var(--bar-solid); }
+  #tabbar::before, #tabbar::after { display: none; }
+}

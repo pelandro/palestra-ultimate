@@ -97,13 +97,14 @@ test('fondo dello schermo e navigazione con modifiche non salvate: le regole res
   const main = leggi('public/js/main.js');
   const kit = leggi('public/js/ui/kit.js');
   // il fondo oltre l'app segue ciò che sta in fondo: barra delle schede o pagina (mai un colore fisso diverso dalla pagina)
-  assert.match(css, /html \{ background: var\(--bg\);/, 'senza barra delle schede il fondo del documento è quello della pagina');
-  assert.match(css, /html\.con-tabbar \{ background: var\(--bar-solid\); \}/, 'con la barra il fondo del documento è quello della barra');
+  assert.match(css, /html \{ background: var\(--bg\);/, 'il fondo del documento è quello della pagina');
+  assert.doesNotMatch(css, /html\.con-tabbar \{/, 'con la barra flottante (0.12.0) sotto la capsula c\'è la pagina: nessun fondo del colore della barra');
+  assert.doesNotMatch(css, /#tabbar::after \{[^}]*top: 100%/, 'nessuna estensione sotto la barra flottante (dipingerebbe una striscia sotto la capsula)');
   assert.match(css, /#app \{[^}]*background: var\(--bg\)/, 'l\'app dipinge il proprio sfondo');
-  assert.match(css, /#tabbar::after \{[^}]*top: 100%[^}]*background: var\(--bar-solid\)/, 'la barra delle schede continua sotto il proprio bordo');
+  assert.match(css, /#tabbar \{\n  position: fixed;[^}]*bottom: calc\(var\(--sab\) \+ var\(--tab-gap\)\)/, 'la barra delle schede galleggia sopra la barra Home');
   assert.match(css, /\.no-tabs #view \{ padding-bottom: calc\(var\(--sab\) \+ 32px\); \}/, 'senza barra delle schede il fondo della pagina lascia libera la barra Home');
   assert.match(css, /html\.installata #app \{[^}]*100lvh/, 'app installata: almeno l\'altezza intera dello schermo');
-  assert.match(main, /classList\.toggle\('con-tabbar', visible\)/);
+  assert.match(main, /disegnaBarra\(bar, TABS, active, visible, tocca\)/);
   assert.match(leggi('public/js/tema-iniziale.js'), /classList\.add\('installata'\)/, 'l\'app installata si riconosce prima del primo disegno');
   assert.match(leggi('public/js/ui/vista.js'), /vv\.offsetTop > 1/, 'la vista spostata (visualViewport) si riallinea');
   // il cambio di schermata passa dal controllo dei pannelli e non procede se l'utente resta nel pannello
@@ -135,4 +136,21 @@ test('iPhone: ricerca senza correzione automatica, schermo acceso in seduta, «F
   const schermo = leggi('public/js/ui/schermo.js');
   assert.match(schermo, /visibilitychange/, 'al ritorno in primo piano lo si chiede di nuovo');
   assert.doesNotMatch(schermo, /^document\./m, 'nessun ascoltatore all\'importazione del modulo');
+});
+
+test('vetro liquido: materiale, accessibilità e niente librerie', () => {
+  const css = leggi('public/css/app.css');
+  for (const t of ['--lg-vetro', '--lg-vetro2', '--lg-pannello', '--lg-barra', '--lg-pieno', '--lg-rim', '--lg-bordo']) {
+    assert.ok((css.match(new RegExp(`${t}:`, 'g')) || []).length >= 2, `${t} definito per il tema scuro e per il chiaro`);
+  }
+  assert.match(css, /#tabbar \{[^}]*backdrop-filter: blur\(22px\) saturate\(1\.9\) brightness\(1\.04\)/, 'la barra sfoca, satura e schiarisce il fondo (come Ultimate Frisbee Stats)');
+  assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/, 'Riduci trasparenza: superfici piene');
+  assert.match(css, /@media \(prefers-contrast: more\)/, 'Aumenta contrasto: superfici piene');
+  assert.match(css, /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/, 'senza backdrop-filter: superfici piene');
+  assert.doesNotMatch(css, /backdrop-filter:[^;]*url\(/, 'nessun filtro SVG nel backdrop-filter (WebKit non lo regge)');
+  const vetro = leggi('public/js/ui/vetro.js');
+  assert.match(vetro, /pointercancel/, 'premi e trascina: un gesto interrotto non cambia scheda');
+  assert.match(vetro, /setPointerCapture/);
+  assert.doesNotMatch(vetro, /\.animate\(/, 'le animazioni passano da movimento.js');
+  assert.match(leggi('public/js/ui/movimento.js'), /export function installaMolle/);
 });

@@ -310,7 +310,9 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     await page.reload(); await page.waitForSelector('#view > .page');
     assert.equal(await hash(page), '#/esercizi');
     // la barra delle schede tocca il fondo dello schermo e non copre il contenuto
-    assert.ok(Math.abs((await page.locator('#tabbar').boundingBox()).y + (await page.locator('#tabbar').boundingBox()).height - page.viewportSize().height) <= 1, 'barra delle schede in fondo');
+    // barra delle schede flottante: staccata dal fondo (sopra la barra Home) ma vicina, dentro lo schermo
+    const bb = await page.locator('#tabbar').boundingBox(); const stacco = page.viewportSize().height - (bb.y + bb.height);
+    assert.ok(stacco >= 4 && stacco <= 60, `barra delle schede che galleggia sopra il fondo (${Math.round(stacco)} px)`);
   });
 
   // ===================================================================================================================
@@ -389,7 +391,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     await page.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
     // un tocco sullo sfondo chiude
     await page.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap();
-    await page.waitForSelector('#layer .sheet'); await animazioniFinite(page);
+    await page.waitForSelector('#layer .sheet');
     // un tocco sullo sfondo subito dopo l'apertura (doppio tocco sul pulsante) non chiude il pannello...
     await page.touchscreen.tap(195, 30); await page.waitForTimeout(100);
     assert.equal(await sheet().count(), 1, 'un tocco sullo sfondo nei primi istanti non richiude il pannello appena aperto');
@@ -432,13 +434,13 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const dopo = await stato();
     assert.ok(dopo.vista > 300, `la vista scorre (${dopo.vista})`);
     assert.equal(dopo.doc, 0, 'il documento non scorre mai');
-    assert.equal(dopo.tab, dopo.alto, 'la barra delle schede resta in fondo');
+    assert.equal(dopo.tab, prima.tab, 'la barra delle schede resta al suo posto scorrendo');
     assert.ok(dopo.compatto > 0.5, `il titolo compatto compare scorrendo (${dopo.compatto})`);
     // fino in fondo e oltre: il documento non si sposta (niente fascia vuota sotto la barra)
     await page.evaluate(() => { document.getElementById('view').scrollTop = 1e6; });
     await scorri(page, 900); await page.waitForTimeout(250);
     const fondo = await stato();
-    assert.equal(fondo.doc, 0); assert.equal(fondo.tab, fondo.alto);
+    assert.equal(fondo.doc, 0); assert.equal(fondo.tab, prima.tab);
     await shot('scorrimento-in-fondo');
     // dall'alto, scorrere verso l'alto non sposta il documento
     await page.evaluate(() => { document.getElementById('view').scrollTop = 0; });
@@ -691,13 +693,14 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.ok(nav.padTop >= 47, `la barra in alto lascia 47 px per il notch (padding ${nav.padTop})`);
       assert.ok(nav.primo >= 47 - 1 || nav.primo === 999, `nessun pulsante sotto il notch (primo a ${nav.primo})`);
       const tb = await p.evaluate(() => { const t = document.getElementById('tabbar'); const cs = getComputedStyle(t); const r = t.getBoundingClientRect(); const icone = [...t.querySelectorAll('.tab')].map((a) => a.getBoundingClientRect()); return { padB: parseFloat(cs.paddingBottom), bottom: r.bottom, h: r.height, tabBottom: Math.max(...icone.map((i) => i.bottom)) }; });
-      assert.ok(tb.padB >= 34, `la barra delle schede lascia 34 px per la barra Home (padding ${tb.padB})`);
-      assert.equal(tb.bottom, alto, 'la barra delle schede arriva in fondo allo schermo');
+      // barra flottante: galleggia sopra la barra Home (34 px) con il suo stacco
+      assert.ok(tb.bottom <= alto - 34 && tb.bottom >= alto - 34 - 20, `la barra delle schede galleggia subito sopra la barra Home (fondo a ${Math.round(tb.bottom)}, barra Home da ${alto - 34})`);
       assert.ok(tb.tabBottom <= alto - 34 + 1, `i pulsanti delle schede stanno sopra la barra Home (fondo a ${Math.round(tb.tabBottom)}, limite ${alto - 34})`);
       // il pannello: contenuto sopra la barra Home
       await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet'); await animazioniFinite(p);
       const sp = await p.evaluate(() => { const s = document.querySelector('#layer .sheet'); const cs = getComputedStyle(s); const ult = [...s.querySelectorAll('button, a')].filter((e) => e.getBoundingClientRect().height > 0).pop(); return { padB: parseFloat(cs.paddingBottom), ultimoBottom: ult.getBoundingClientRect().bottom, fondo: s.getBoundingClientRect().bottom, alto: innerHeight }; });
-      assert.ok(sp.padB >= 34, `il pannello lascia 34 px in basso (padding ${sp.padB})`);
+      assert.ok(sp.fondo <= sp.alto - 34, `il pannello galleggia sopra la barra Home (fondo a ${Math.round(sp.fondo)}, barra Home da ${sp.alto - 34})`);
+      assert.ok(sp.ultimoBottom <= sp.alto - 34, 'l\'ultimo pulsante del pannello è fuori dalla zona della barra Home');
       // con la tastiera aperta l'area sicura in basso non serve (il pannello poggia sulla tastiera): vedi sezione 9
       await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
       // seduta: la barra in alto sotto il notch e il timer sopra la barra Home
@@ -1078,15 +1081,16 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
           const img = leggiPng(await p.screenshot({ scale: 'css' }));
           await p.evaluate(() => document.getElementById('prova-spostamento')?.remove());
           const campioni = [];
-          for (const y of [H - SPOSTA + 4, H - Math.round(SPOSTA / 2), H - 3]) for (const x of [12, Math.round(W / 2), W - 12]) campioni.push(img.px(x, y));
+          // in fondo alla fascia scoperta: lontano dall'ombra morbida della barra flottante (che sta sopra la fascia), dove si vedrebbe una banda
+          for (const y of [H - 10, H - 3]) for (const x of [12, Math.round(W / 2), W - 12]) campioni.push(img.px(x, y));
           return { campioni, nome };
         };
         const colore = (expr) => p.evaluate((e) => { const d = document.createElement('div'); d.style.background = e; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, expr).then(rgbDi);
-        // a) con la barra delle schede (Oggi): sotto la barra continua il colore della barra, non il nero della pagina
+        // a) con la barra delle schede (Oggi): la barra galleggia sopra la pagina, quindi sotto continua la pagina
         await vai(p, 'oggi');
         const barra = await colore('var(--bar-solid)'); const pagina = await colore('var(--bg)');
         const a = await fascia('con barra');
-        for (const px of a.campioni) assert.ok(distanza(px, barra) <= 8, `${tema}, con la barra delle schede: sotto la barra c'è ${px.join(',')} invece del colore della barra ${barra.join(',')} (fascia visibile)`);
+        for (const px of a.campioni) assert.ok(distanza(px, pagina) <= 8, `${tema}, con la barra delle schede: sotto l'app c'è ${px.join(',')} invece dello sfondo della pagina ${pagina.join(',')} (fascia visibile)`);
         // b) senza barra (seduta): sotto la pagina continua lo sfondo della pagina
         await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.sessionbar');
         const b = await fascia('senza barra');
@@ -1094,7 +1098,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
         // c) lo sfondo oltre l'app segue la schermata: colore della barra con la barra, della pagina senza
         assert.deepEqual(rgbDi(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)), pagina, `${tema}: senza barra il fondo del documento è quello della pagina`);
         await vai(p, 'calendario');
-        assert.deepEqual(rgbDi(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)), barra, `${tema}: con la barra il fondo del documento è quello della barra`);
+        assert.deepEqual(rgbDi(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)), pagina, `${tema}: anche con la barra (flottante) il fondo del documento è quello della pagina`);
+        assert.ok(barra.length === 3, 'colore della barra letto');
       } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
     }
     // d) app installata: l'app occupa almeno l'altezza intera dello schermo e la barra delle schede tocca il fondo
@@ -1104,7 +1109,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.ok(await p.evaluate(() => document.documentElement.classList.contains('installata')), 'l\'app installata è riconosciuta prima del primo disegno');
       const m = await p.evaluate(() => ({ app: document.getElementById('app').getBoundingClientRect().height, H: innerHeight, tab: document.getElementById('tabbar').getBoundingClientRect().bottom }));
       assert.ok(m.app >= m.H, `app installata: l'app è alta quanto lo schermo (${m.app} su ${m.H})`);
-      assert.equal(Math.round(m.tab), m.H, 'app installata: la barra delle schede arriva in fondo');
+      assert.equal(Math.round(m.tab), m.H - 34 - 8, 'app installata: la barra delle schede galleggia 8 px sopra la barra Home');
       // e) schermate senza barra delle schede: l'ultimo pulsante non finisce nella zona della barra Home (34 px)
       await vai(p, `seduta/${k.dati.vivoId}`); await p.waitForSelector('.sessionbar');
       await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(150);
@@ -1338,7 +1343,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await barra.waitFor({ state: 'visible' });
       await p.getByLabel('carico (kg)').fill('26');
       await barra.getByRole('button', { name: 'Chiudi' }).tap();
-      await p.waitForTimeout(200);
+      await p.waitForTimeout(450);
       assert.notEqual(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'carico (kg)', '«Chiudi» toglie il fuoco dal campo (e quindi la tastiera)');
       assert.equal(await barra.isVisible(), false, 'senza un campo della serie a fuoco la barra sparisce');
       const salvato = await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).entries[0].sets.map((s) => s.load); }, c.dati.vivoId);
@@ -1351,8 +1356,162 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
   });
 
+  await prova('26. Barra delle schede in vetro: capsula flottante, pastiglia che scivola, premi e trascina, barra ridotta scorrendo', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { vivo: false });
+    try {
+      const p = c.page; const W = p.viewportSize().width; const H = p.viewportSize().height;
+      const barra = () => p.evaluate(() => {
+        const t = document.getElementById('tabbar'); const r = t.getBoundingClientRect(); const cs = getComputedStyle(t);
+        const pa = t.querySelector('.pastiglia')?.getBoundingClientRect(); const at = t.querySelector('.tab[aria-current="page"]')?.getBoundingClientRect();
+        return { l: r.left, r: r.right, b: r.bottom, h: r.height, raggio: parseFloat(cs.borderTopLeftRadius), filtro: cs.webkitBackdropFilter || cs.backdropFilter || '', ombre: cs.boxShadow,
+          pastiglia: pa ? pa.left + pa.width / 2 : null, attiva: at ? at.left + at.width / 2 : null, mini: t.classList.contains('mini'), trascina: t.classList.contains('trascina'),
+          sopra: [...t.querySelectorAll('.tab')].findIndex((a) => a.classList.contains('sopra')), trasf: t.querySelector('.pastiglia')?.style.transform || '',
+          etichetta: getComputedStyle(t.querySelector('.tab span')).opacity };
+      });
+      const centri = () => p.evaluate(() => [...document.querySelectorAll('#tabbar .tab')].map((a) => { const r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, href: a.getAttribute('href') }; }));
+      // a) capsula flottante: arrotondata, centrata, staccata dai bordi e dal fondo
+      await vai(p, 'oggi'); await p.waitForTimeout(300);
+      let s = await barra();
+      assert.ok(s.raggio >= s.h / 2 - 1, `capsula: angoli arrotondati (${s.raggio} su altezza ${s.h})`);
+      assert.ok(Math.abs((s.l + s.r) / 2 - W / 2) <= 1, 'capsula centrata');
+      assert.ok(s.l >= 8 && W - s.r >= 8, `lontana dai bordi (${Math.round(s.l)} e ${Math.round(W - s.r)} px)`);
+      assert.ok(Math.abs(H - s.b - 8) <= 1, `galleggia 8 px sopra il fondo (qui senza barra Home): ${Math.round(H - s.b)} px`);
+      // b) materiale: sfocatura del fondo e luci sul bordo
+      assert.match(s.filtro, /blur\(22px\)/, `sfoca il fondo (${s.filtro})`);
+      assert.match(s.ombre, /inset/, 'luci sul bordo (ombre interne)');
+      // c) la pastiglia sta sotto la scheda attiva; cambiando sezione scivola e si ferma sotto la nuova
+      assert.ok(Math.abs(s.pastiglia - s.attiva) <= 2, 'pastiglia sotto la scheda attiva');
+      const C = await centri();
+      await p.touchscreen.tap(C[3].x, C[3].y);
+      await p.waitForTimeout(40);
+      assert.ok(await p.evaluate(() => (document.querySelector('#tabbar .pastiglia')?.getAnimations() || []).length > 0), 'cambiando sezione la pastiglia scivola (animazione in corso)');
+      await p.waitForFunction(() => location.hash === '#/progressi'); await p.waitForTimeout(800);
+      s = await barra();
+      assert.ok(Math.abs(s.pastiglia - C[3].x) <= 2, 'la pastiglia si ferma sotto la scheda nuova');
+      // d) premi e trascina: il vetro si solleva e segue il dito; al rilascio si va alla scheda sotto il dito
+      const punta = (tipo, x, y) => p.evaluate(([tipo, x, y]) => {
+        const bar = document.getElementById('tabbar'); const t = tipo === 'pointerdown' ? (document.elementFromPoint(x, y) || bar) : bar;
+        t.dispatchEvent(new PointerEvent(tipo, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, buttons: tipo === 'pointerup' || tipo === 'pointercancel' ? 0 : 1, clientX: x, clientY: y }));
+      }, [tipo, x, y]);
+      const trascina = async (da, a, passi = 8) => { await punta('pointerdown', da.x, da.y); for (let k = 1; k <= passi; k++) { await punta('pointermove', da.x + ((a.x - da.x) * k) / passi, da.y); await p.waitForTimeout(16); } };
+      await trascina(C[3], C[1]);
+      s = await barra();
+      assert.ok(s.trascina, 'durante il trascinamento la pastiglia è sollevata');
+      assert.ok(Math.abs(s.pastiglia - C[1].x) <= 12, `la pastiglia segue il dito (${Math.round(s.pastiglia)} contro ${Math.round(C[1].x)})`);
+      assert.equal(s.sopra, 1, 'la scheda sotto il dito si accende');
+      assert.equal(await hash(p), '#/progressi', 'finché il dito è giù non si cambia sezione');
+      // al rilascio il browser manda anche un click sulla scheda da cui si era partiti: non deve sceglierla
+      await punta('pointerup', C[1].x, C[1].y);
+      await p.evaluate(() => document.querySelectorAll('#tabbar .tab')[3].click());
+      await p.waitForFunction(() => location.hash === '#/calendario', null, { timeout: 3000 });
+      await p.waitForTimeout(800);
+      assert.equal(await hash(p), '#/calendario', 'il click che segue il trascinamento è ignorato: si resta sulla scheda scelta con il dito');
+      s = await barra();
+      assert.ok(!s.trascina && s.sopra === -1 && Math.abs(s.pastiglia - C[1].x) <= 2, 'al rilascio: sezione scelta, pastiglia al suo posto, nessuno stato rimasto');
+      // e) gesto interrotto dal sistema: nessun cambio, pastiglia a posto
+      await trascina(C[1], C[4]); await punta('pointercancel', C[4].x, C[4].y); await p.waitForTimeout(700);
+      s = await barra();
+      assert.equal(await hash(p), '#/calendario', 'pointercancel: nessun cambio di sezione');
+      assert.ok(!s.trascina && s.trasf === '' && Math.abs(s.pastiglia - C[1].x) <= 2, 'pointercancel: pastiglia a posto, nessuno stato rimasto');
+      // f) si trascina via e si torna sulla scheda di partenza: nessun cambio
+      await trascina(C[1], C[3]); for (let k = 1; k <= 6; k++) { await punta('pointermove', C[3].x + ((C[1].x - C[3].x) * k) / 6, C[1].y); await p.waitForTimeout(16); }
+      await punta('pointerup', C[1].x, C[1].y); await p.waitForTimeout(700);
+      assert.equal(await hash(p), '#/calendario', 'tornando sulla scheda di partenza non cambia nulla');
+      // g) un tocco semplice resta un tocco
+      await p.touchscreen.tap(C[0].x, C[0].y);
+      await p.waitForFunction(() => location.hash === '#/oggi', null, { timeout: 3000 });
+      // h) scorrendo verso il basso la barra si riduce alle sole icone; risalendo torna intera
+      await vai(p, 'esercizi'); await p.waitForSelector('.list .cell');
+      const intera = (await barra()).h;
+      await scorri(p, 300); await p.waitForTimeout(150); await scorri(p, 400); await p.waitForTimeout(700);
+      s = await barra();
+      assert.ok(s.mini && s.h < intera - 8, `scorrendo in giù la barra si riduce (${Math.round(s.h)} contro ${Math.round(intera)})`);
+      assert.equal(Number(s.etichetta), 0, 'ridotta: solo icone (i nomi restano per VoiceOver)');
+      assert.equal(await p.locator('#tabbar .tab').first().getAttribute('href'), '#/oggi');
+      await scorri(p, -200); await p.waitForTimeout(700);
+      assert.equal((await barra()).mini, false, 'risalendo torna intera');
+      await scorri(p, 500); await p.waitForTimeout(150); await scorri(p, 400); await p.waitForTimeout(500);
+      await p.locator('#tabbar .tab').nth(1).tap(); await p.waitForTimeout(700);
+      assert.equal((await barra()).mini, false, 'cambiando schermata torna intera');
+      // i) l'ultimo contenuto non resta sotto la barra: scorrendo fino in fondo finisce sopra la capsula
+      await vai(p, 'esercizi'); await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(500);
+      const ultimo = await p.evaluate(() => { const v = [...document.querySelectorAll('#view .page > *')].pop().getBoundingClientRect(); const t = document.getElementById('tabbar').getBoundingClientRect(); return { u: v.bottom, t: t.top }; });
+      assert.ok(ultimo.u <= ultimo.t, `l'ultimo contenuto finisce sopra la barra (${Math.round(ultimo.u)} contro ${Math.round(ultimo.t)})`);
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+    // l) movimento ridotto: la pastiglia non scivola, il trascinamento non la deforma
+    const r = await apri(browser, base, PRINCIPALE, { vivo: false, movimentoRidotto: true });
+    try {
+      const p = r.page;
+      const C = await p.evaluate(() => [...document.querySelectorAll('#tabbar .tab')].map((a) => { const q = a.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }));
+      await p.touchscreen.tap(C[2].x, C[2].y); await p.waitForTimeout(40);
+      assert.equal(await p.evaluate(() => (document.querySelector('#tabbar .pastiglia')?.getAnimations() || []).length), 0, 'movimento ridotto: la pastiglia non scivola');
+    } finally { raccogli({ errori: r.errori }); await r.ctx.close(); }
+  });
+
+  await prova('27. Vetro fuori dalla barra: pannelli flottanti, avvisi, controlli segmentati, luce al tocco, contenuti pieni, contrasto alto', async () => {
+    const c = await apri(browser, base, PRINCIPALE);
+    try {
+      const p = c.page; const W = p.viewportSize().width; const H = p.viewportSize().height;
+      const stile = (sel, ...prop) => p.evaluate(([sel, prop]) => { const e = document.querySelector(sel); if (!e) return null; const cs = getComputedStyle(e); const r = e.getBoundingClientRect(); return { r: { l: r.left, rr: r.right, b: r.bottom }, ...Object.fromEntries(prop.map((k) => [k, cs[k]])), filtro: cs.webkitBackdropFilter || cs.backdropFilter || '' }; }, [sel, prop]);
+      const alfa = (col) => { const m = /rgba?\(([^)]+)\)/.exec(col || ''); if (!m) return 1; const v = m[1].split(',').map(Number); return v.length > 3 ? v[3] : 1; };
+      // a) pannello flottante in vetro: staccato dai bordi e dal fondo, angoli concentrici
+      await vai(p, 'oggi'); await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet'); await animazioniFinite(p);
+      const sh = await stile('#layer .sheet', 'borderTopLeftRadius', 'borderBottomLeftRadius', 'backgroundColor');
+      assert.ok(sh.r.l >= 8 && W - sh.r.rr >= 8, 'pannello staccato dai bordi');
+      assert.ok(Math.abs(H - 8 - sh.r.b) <= 1, `pannello staccato dal fondo (${Math.round(H - sh.r.b)} px)`);
+      assert.ok(parseFloat(sh.borderTopLeftRadius) >= 30 && parseFloat(sh.borderBottomLeftRadius) >= 30, 'angoli arrotondati anche in basso (concentrici con lo schermo)');
+      assert.match(sh.filtro, /blur/, 'il pannello è vetro (sfoca il fondo)');
+      assert.ok(alfa(sh.backgroundColor) >= 0.85, `ma resta quasi pieno per leggere bene (opacità ${alfa(sh.backgroundColor)})`);
+      await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sh'));
+      // b) avviso in vetro (dopo «Fatta»)
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap(); await p.waitForSelector('.toast');
+      assert.match((await stile('.toast')).filtro, /blur/, 'avviso in vetro');
+      assert.match((await stile('.restpill')).filtro, /blur/, 'timer di recupero in vetro');
+      // c) contenuti pieni: card e pannello della serie restano opachi
+      assert.equal(alfa((await stile('#view .card', 'backgroundColor')).backgroundColor), 1, 'le card restano superfici piene');
+      // d) luce al punto del tocco su un pulsante
+      const bt = await p.getByRole('button', { name: 'Copia precedente' }).boundingBox().catch(() => null) || await p.getByRole('button', { name: 'Aggiungi serie' }).first().boundingBox();
+      await p.evaluate(([x, y]) => { const b = document.elementFromPoint(x, y).closest('.btn'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, pointerType: 'touch', isPrimary: true })); }, [bt.x + 10, bt.y + 10]);
+      const luce = await p.evaluate(() => { const b = document.querySelector('.premuto'); return b ? { px: b.style.getPropertyValue('--px'), op: getComputedStyle(b, '::before').opacity } : null; });
+      assert.ok(luce && luce.px === '10.0px', `la luce parte dal punto toccato (${JSON.stringify(luce)})`);
+      await p.evaluate(() => document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+      assert.equal(await p.locator('.premuto').count(), 0, 'alzando il dito la luce si spegne');
+      // e) controllo segmentato: il cursore scivola dalla scelta vecchia alla nuova, poi sparisce
+      await vai(p, 'profilo/impostazioni');
+      await p.getByRole('button', { name: 'RIR', exact: true }).tap();
+      assert.equal(await p.locator('.segmented .cursore-seg').count(), 1, 'durante il cambio c\'è il cursore che scivola');
+      await p.waitForTimeout(900);
+      assert.equal(await p.locator('.segmented .cursore-seg').count(), 0, 'finito il movimento il cursore si toglie');
+      assert.equal(await p.getByRole('button', { name: 'RIR', exact: true }).getAttribute('aria-pressed'), 'true');
+      await p.getByRole('button', { name: 'RPE', exact: true }).tap(); await p.waitForTimeout(900);
+      // f) pulsante «indietro» in vetro
+      await vai(p, 'esercizi/goblet_squat'); await p.waitForSelector('.nav .back');
+      const bk = await stile('.nav .back', 'backgroundColor', 'boxShadow', 'borderTopLeftRadius', 'height');
+      assert.ok(alfa(bk.backgroundColor) < 1 && /inset/.test(bk.boxShadow), 'il pulsante «indietro» è una capsula di vetro');
+      // g) contrasto alto: le superfici in vetro diventano piene
+      await p.emulateMedia({ contrast: 'more' }).catch(() => {});
+      const pieno = await stile('#tabbar', 'backgroundColor');
+      const supportato = await p.evaluate(() => matchMedia('(prefers-contrast: more)').matches);
+      if (supportato) {
+        assert.equal(alfa(pieno.backgroundColor), 1, 'Aumenta contrasto: barra delle schede piena');
+        assert.ok(!/blur/.test(pieno.filtro), 'Aumenta contrasto: nessuna sfocatura');
+      } else console.log('   (questo motore non simula «Aumenta contrasto»: controllo saltato)');
+      await p.emulateMedia({ contrast: 'no-preference' }).catch(() => {});
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+    // h) movimento ridotto: il cursore dei segmentati non scivola
+    const r = await apri(browser, base, PRINCIPALE, { movimentoRidotto: true });
+    try {
+      const p = r.page;
+      await vai(p, 'profilo/impostazioni'); await p.getByRole('button', { name: 'RIR', exact: true }).tap();
+      assert.equal(await p.locator('.segmented .cursore-seg').count(), 0, 'movimento ridotto: nessun cursore che scivola');
+      assert.equal(await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'movimento ridotto: nessuna animazione');
+    } finally { raccogli({ errori: r.errori }); await r.ctx.close(); }
+  });
+
   // ===================================================================================================================
-  await prova('26. Nessun errore nella console né eccezioni durante la prova', async () => {
+  await prova('28. Nessun errore nella console né eccezioni durante la prova', async () => {
     const unici = [...new Set(tuttiErrori)];
     unici.forEach((e) => console.log(' - ' + e));
     assert.deepEqual(unici, [], 'errori nel browser');

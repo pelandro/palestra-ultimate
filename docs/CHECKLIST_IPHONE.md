@@ -6,6 +6,17 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 0. Vetro liquido (0.12.0)
+- [ ] **Barra delle schede**, in Safari e installata, nei temi chiaro e scuro:
+  - è una capsula che galleggia sopra la barra Home, senza fascia sotto né bordo spezzato;
+  - il contenuto che scorre dietro si vede sfocato e più saturo;
+  - icone e nomi restano leggibili su fondi chiari, scuri e colorati.
+- [ ] **Pastiglia**: toccando un'altra scheda scivola con un leggero allungamento; tenendo il dito e trascinando si solleva e segue il dito; al rilascio va sulla scheda scelta; tornando sulla scheda di partenza non cambia nulla; la pagina non scorre mentre trascini.
+- [ ] **Barra ridotta**: scorrendo una lista verso il basso restano solo le icone; risalendo torna intera.
+- [ ] **Pannelli**: galleggiano staccati dai bordi e dalla barra Home, con angoli arrotondati anche in basso; il testo dei moduli si legge bene; con la tastiera aperta poggiano sulla tastiera.
+- [ ] **Accessibilità → Schermo e dimensioni testo → Riduci trasparenza**: barra, pannelli, avvisi e pulsanti tornano pieni; **Aumenta contrasto**: superfici piene con bordo; **Riduci movimento**: niente scivolamenti.
+- [ ] **Fluidità**: scorrendo liste lunghe e grafici con la barra sopra non ci sono scatti; nessun riscaldamento anomalo o calo della batteria in una seduta di un'ora.
+
 ## 1. Area sicura e barre
 - [ ] **Dynamic Island / notch**: in Safari e installata, il titolo e i pulsanti in alto non finiscono sotto l'isola o il notch (Oggi, Calendario, Seduta, un pannello aperto).
 - [ ] **Home Indicator**: la barra delle schede e i pulsanti dei pannelli restano sopra la barra Home; il timer di recupero non la tocca.

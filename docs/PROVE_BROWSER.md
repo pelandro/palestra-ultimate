@@ -64,7 +64,12 @@ Usa i profili iPhone di Playwright (iPhone SE 3ª gen, 14, 15 Pro Max e 14 in or
 23. **Seduta**: doppio tocco su «Fatta» (una sola serie, il pannello passa alla serie dopo); tocchi rapidi e uscita immediata (nulla si perde); archivio che non scrive (niente «Salvato» né «Seduta salvata», poi «riprova» salva); avviso della fase con il titolo una volta sola e «Dettagli».
 24. **Schermo acceso durante la seduta**: un `navigator.wakeLock` finto conta richieste e rilasci. Si verifica: chiesto in seduta, tolto uscendo e chiudendo la seduta, chiesto di nuovo al rientro e al ritorno in primo piano dopo che il sistema lo ha tolto, mai più di uno attivo, nessuna richiesta con l'impostazione spenta. Su iPhone vero va provato a mano (checklist).
 25. **Barra sopra la tastiera in seduta** (tastiera simulata): compare solo con un campo della serie a fuoco e la tastiera aperta, sta appoggiata sulla tastiera, ha bersagli di 44 px; «Fatta» chiude la serie con il valore appena scritto, «Chiudi» lo conferma e toglie la tastiera; uscendo dalla seduta la barra non resta.
-26. Nessun errore nella console.
+26. **Barra delle schede in vetro** (0.12.0): capsula arrotondata, centrata, lontana dai bordi e staccata dal fondo; sfocatura e luci; pastiglia sotto la scheda attiva che scivola cambiando sezione. Poi:
+    - premi e trascina con eventi del puntatore: pastiglia sollevata che segue il dito, scheda sotto il dito accesa, cambio solo al rilascio, click successivo ignorato;
+    - `pointercancel` e ritorno sulla scheda di partenza: nessun cambio, nessuno stato rimasto;
+    - tocco semplice, barra ridotta scorrendo e intera risalendo o cambiando schermata, ultimo contenuto sopra la barra, movimento ridotto.
+27. **Vetro fuori dalla barra**: pannello flottante (staccato da bordi e fondo, angoli concentrici, sfocato ma quasi pieno), avviso e timer in vetro, card piene, luce dal punto del tocco, cursore dei segmentati che scivola e poi sparisce, «indietro» in vetro, «Aumenta contrasto» (superfici piene, dove il motore lo simula), movimento ridotto.
+28. Nessun errore nella console.
 
 Le schermate della sezione 12 coprono 375, 390, 402 e 430 px e un iPad; la sezione 19 copre a 320 px, con testo normale e grande, tutte le 24 schermate dell'app.
 

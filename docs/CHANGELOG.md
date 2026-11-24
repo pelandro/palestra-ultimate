@@ -1,5 +1,57 @@
 # Cronologia delle modifiche
 
+## 0.12.0
+
+Vetro liquido (Liquid Glass di iOS 26) in tutta l'interfaccia, ripreso dall'app Ultimate Frisbee Stats studiandone il codice: `css/05-liquid-glass.css`, `css/12-vetro-liquido.css`, `js/31a-barra-schede.js`, `js/31-effetti.js`, `js/02-molle-ios.js`. Nessun cambio ai dati né alla programmazione, nessuna libreria nuova.
+
+**Barra delle schede**
+- **Capsula di vetro flottante**: galleggia 8 px sopra la barra Home, centrata e lontana dai bordi (anche dalle tacche in orizzontale), con le stesse cinque sezioni di prima.
+- **Materiale**:
+  - tinta traslucida con riflesso dall'alto;
+  - il contenuto che scorre sotto è sfocato, più saturo e un po' più luminoso;
+  - luci: filo sul bordo alto, rimbalzo sul basso, frange colorate ai lati, bagliore interno e filo speculare;
+  - ombra di profondità.
+- **Pastiglia di vetro sotto la scheda attiva**: cambiando sezione scivola con una molla «gel» (si allunga e si schiaccia a metà corsa). Si muove solo con `transform`, senza ricalcolo del layout.
+- **Premi e trascina**: tenendo il dito sulla barra e spostandolo, la pastiglia si solleva come una lente e segue il dito, e la scheda sotto il dito si accende. Al rilascio si va lì. Tornando sulla scheda di partenza non cambia nulla. Se il sistema interrompe il gesto, nessun cambio. Il tocco semplice resta un tocco.
+- **Barra ridotta**: scorrendo verso il basso restano le sole icone (i nomi restano per VoiceOver); risalendo, vicino alla cima o cambiando schermata torna intera.
+- **Contenuto sotto la barra**: in fondo alla pagina c'è lo spazio della barra, quindi l'ultimo elemento non resta coperto.
+- **iPhone in orizzontale e iPad**: icona e nome affiancati, barra più larga e più bassa.
+
+**Il resto dell'interfaccia** (solo ciò che galleggia sopra il contenuto)
+- **Pannelli dal basso**:
+  - vetro flottante, staccato dai bordi e dalla barra Home;
+  - angoli di 34 px anche in basso, concentrici con quelli dello schermo;
+  - quasi pieni, perché i moduli restino leggibili;
+  - con la tastiera aperta poggiano sulla tastiera.
+- **Barre in alto e barra della seduta**: barre piene con sfocatura e una sfumatura verso il basso quando il contenuto ci scorre sotto, come lo «scroll edge» di iOS 26.
+- **Pulsanti nelle barre e nei pannelli**:
+  - «indietro», «+», «Annulla» e «Fine» diventano capsule di vetro;
+  - l'azione che conclude («Salva», «Fine») è vetro tinto con il colore d'accento.
+- **Avvisi, timer di recupero, pillola del recupero, barra sopra la tastiera e avviso di aggiornamento**: stesso vetro.
+- **Controlli segmentati**: capsula con un cursore di vetro che scivola dalla scelta vecchia alla nuova.
+- **Pulsanti principali**: vetro tinto, cioè riflesso in alto, filo luminoso e ombra del loro colore.
+- **Luce al tocco**: sui pulsanti una luce parte dal punto toccato, come riscontro immediato.
+- **Restano superfici piene**: card, celle, esercizi, dati e grafici.
+
+**Movimento**
+- **Molle stile iOS**: curve `linear()` calcolate dalla fisica di una molla (come SwiftUI), con una cubic-bezier di riserva dove `linear()` non c'è. Il movimento fa quasi tutto nei primi 150 ms e poi si assesta. La coda della molla della pastiglia arriva a circa 550 ms, come in Ultimate Frisbee Stats, ma non blocca nessuna interazione.
+- **Riduci movimento**: niente scivolamenti, niente deformazioni né transizioni.
+
+**Accessibilità e compatibilità**
+- **Riduci trasparenza**, **Aumenta contrasto** o un browser senza `backdrop-filter`: le superfici di vetro tornano piene e leggibili, senza sfocature.
+- **Niente rifrazione con filtro SVG**: in Ultimate Frisbee Stats c'è solo su Chromium; WebKit non la applica, quindi su iPhone non si vedrebbe.
+
+**Fascia nera in fondo**
+- Resta la correzione di 0.11.0: l'app dipinge il proprio sfondo e tutto ciò che sta oltre l'app ha il colore della pagina.
+- Con la barra flottante, sotto e attorno alla capsula c'è la pagina. L'estensione «sotto la barra» della 0.11.0 è stata tolta: con la capsula sospesa avrebbe dipinto una striscia del colore della barra sotto di lei.
+- La prova sui pixel (sezione 21) ora verifica che nella fascia scoperta ci sia lo sfondo della pagina sia con la barra sia senza.
+
+**Prove**
+- Nuove sezioni della prova da iPhone:
+  - 26: capsula, materiale, pastiglia che scivola, premi e trascina con rilascio, interruzione e ritorno, click ignorato dopo il trascinamento, barra ridotta, ultimo contenuto sopra la barra, movimento ridotto;
+  - 27: pannelli flottanti, avvisi e timer in vetro, card piene, luce al tocco, cursore dei segmentati, «indietro» in vetro, contrasto alto, movimento ridotto.
+- Il controllo condiviso delle barre ora verifica che la barra delle schede galleggi al suo posto, invece di toccare il fondo.
+
 ## 0.11.0
 
 Revisione completa per iPhone: fascia nera in fondo allo schermo, navigazione con modifiche non salvate, doppio tocco e salvataggi in seduta, piccoli difetti visivi. Nessun cambio ai dati né alla programmazione (archivio versione 4, backup formato 4). Nessuna libreria nuova.

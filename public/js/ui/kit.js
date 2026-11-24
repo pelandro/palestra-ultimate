@@ -1,7 +1,7 @@
 // Componenti dell'interfaccia, ispirati ai controlli di iOS. I testi dell'utente passano sempre da
 // textContent (h); l'unico HTML statico è quello delle icone.
 import { h, append, clear } from './dom.js';
-import { anima, fine, CURVA, CURVA_ESCE } from './movimento.js';
+import { anima, fine, gel, riduci, MOLLE, CURVA, CURVA_ESCE } from './movimento.js';
 
 // Icone a tratto (24×24): percorsi statici, mai dati dell'utente.
 const ICONE = {
@@ -133,7 +133,7 @@ export function openSheet(build, { onClose, label, guard = false, domanda = fals
     sheet.inert = true;
     scrim.classList.add('out');
     const da = sheet.style.transform || 'translateY(0)';
-    const a = anima(sheet, [{ transform: da }, { transform: 'translateY(100%)' }], { duration: 220, easing: CURVA_ESCE, fill: 'forwards' });
+    const a = anima(sheet, [{ transform: da }, { transform: 'translateY(calc(100% + 60px))' }], { duration: 220, easing: CURVA_ESCE, fill: 'forwards' });
     anima(scrim, [{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
     fine(a).then(() => { scrim.remove(); sheet.remove(); });
     document.removeEventListener('keydown', onKey);
@@ -367,9 +367,30 @@ export const groupF = (t) => h('div', { class: 'group-f' }, t);
 // `piccolo`: per scegliere un periodo o un filtro dentro una schermata, così non sembra una seconda barra di sezioni.
 export function segmented(items, current, onChange, label, { piccolo = false } = {}) {
   const box = h('div', { class: `segmented${piccolo ? ' sm' : ''}`, role: 'group', 'aria-label': label });
-  const draw = (cur) => box.replaceChildren(...items.map(([v, l]) => h('button', { 'aria-pressed': String(v === cur), onClick: () => { draw(v); onChange(v); } }, l)));
+  const draw = (cur) => box.replaceChildren(...items.map(([v, l]) => h('button', { 'aria-pressed': String(v === cur), onClick: () => {
+    const prima = piccolo ? null : posizioneScelta(box);
+    draw(v); scivolaCursore(box, prima); onChange(v);
+  } }, l)));
   draw(current);
   return box;
+}
+
+// Cursore di vetro dei controlli segmentati (come in Ultimate Frisbee Stats, js/31-effetti.js «postTap»): dopo il cambio di scelta
+// un cursore scivola dalla scelta vecchia alla nuova con la molla «gel». Solo transform; con «Riduci movimento» nessun movimento.
+const posizioneScelta = (box) => { const on = box.querySelector('[aria-pressed="true"], [aria-current="page"]'); if (!on) return null; return { x: on.getBoundingClientRect().left - box.getBoundingClientRect().left }; };
+function scivolaCursore(box, prima) {
+  if (!prima || riduci() || !box.isConnected) return;
+  const nuovo = box.querySelector('[aria-pressed="true"], [aria-current="page"]');
+  if (!nuovo) return;
+  const rb = box.getBoundingClientRect(); const rn = nuovo.getBoundingClientRect();
+  const x = rn.left - rb.left;
+  if (Math.abs(x - prima.x) < 2) return;
+  const c = h('i', { class: 'cursore-seg', 'aria-hidden': 'true', style: `left:${x}px;top:${rn.top - rb.top}px;width:${rn.width}px;height:${rn.height}px` });
+  box.classList.add('scorre');
+  box.append(c);
+  const a = gel(c, prima.x - x);
+  const via = () => { c.remove(); box.classList.remove('scorre'); };
+  if (a) { a.onfinish = via; a.oncancel = via; setTimeout(via, MOLLE.gel.durata + 150); } else via();
 }
 
 export function segLinks(items) {
