@@ -51,6 +51,8 @@
   --gut: 16px;
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
+  --fondo-extra: 0px;                         /* iPhone installato: quanto la pagina è più corta dello schermo (tema-iniziale.js); di norma 0 */
+  --sab-fix: calc(var(--sab) - var(--fondo-extra)); /* distanza dal bordo della pagina per ciò che è ancorato in basso con position: fixed */
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --tab-h: 64px; /* altezza della barra delle schede flottante (pulsanti 56 px + 4 px sopra e sotto) */
@@ -226,7 +228,9 @@ svg { flex: none; }
 /* App installata sulla schermata Home: l'app occupa almeno l'altezza intera dello schermo (100lvh), anche se iOS dovesse
    dare all'area della pagina un'altezza più corta (la barra delle schede finirebbe sopra il fondo, lasciando una fascia).
    Solo installata: in Safari 100lvh è l'altezza con le barre del browser nascoste e la barra delle schede finirebbe sotto di esse. */
-html.installata #app { bottom: auto; height: max(100%, 100lvh); }
+html.installata #app, html.installata #layer { bottom: auto; height: max(100%, 100lvh, var(--schermo-h, 0px)); }
+/* Se la pagina è più corta dello schermo (--fondo-extra > 0) anche il documento arriva fino al fondo vero, così non resta una fascia nera. */
+html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-h, 0px)); }
 #view {
   flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; outline: none;
   padding: 0 calc(var(--sar) + var(--gut)) 32px calc(var(--sal) + var(--gut));
@@ -585,7 +589,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 /* Timer di recupero (pillola fluttuante sopra l'area sicura) */
 .restpill {
   position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--sab) + 14px); width: min(calc(100% - 24px), 460px);
+  bottom: calc(var(--sab-fix) + 14px); width: min(calc(100% - 24px), 460px);
   display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: var(--r-xl);
   background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
   box-shadow: var(--shadow); border: 0.5px solid var(--sep); animation: up-c 0.25s var(--ease);
@@ -603,12 +607,12 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .restpill.done .restbar i { background: var(--ok); }
 /* fuori dalla seduta: pillola piccola che riporta alla seduta */
 .restmini {
-  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 12px);
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab-fix) + 12px);
   display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: calc(100% - 32px); padding: 6px 16px; border-radius: var(--r-pill);
   background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
   border: 0.5px solid var(--sep); box-shadow: var(--shadow); color: var(--label); text-decoration: none; animation: up-c var(--dur) var(--ease);
 }
-.no-tabs .restmini { bottom: calc(var(--sab) + 14px); }
+.no-tabs .restmini { bottom: calc(var(--sab-fix) + 14px); }
 .restmini .lab { font-size: var(--fs-foot); color: var(--label-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .restmini .time { font-size: var(--fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
 .restmini.done .time { color: var(--ok); }
@@ -652,7 +656,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
    · scorrendo verso il basso la barra si riduce alle sole icone (.mini) e torna intera risalendo
    Il contenuto della pagina scorre sotto la barra: #view ha in fondo lo spazio della barra (più sotto). */
 #tabbar {
-  position: fixed; z-index: 25; left: 50%; bottom: calc(var(--sab) + var(--tab-gap)); transform: translateX(-50%);
+  position: fixed; z-index: 25; left: 50%; bottom: calc(var(--sab-fix) + var(--tab-gap)); transform: translateX(-50%);
   width: min(calc(100% - 30px - var(--sal) - var(--sar)), 440px); padding: 4px; border: 0; border-radius: var(--r-pill);
   background-color: var(--lg-vetro);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, calc(0.5 * var(--lg-spec))), rgba(255, 255, 255, calc(0.1 * var(--lg-spec))) 46%, rgba(255, 255, 255, 0) 62%);
@@ -684,6 +688,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 #tabbar.trascina .pastiglia { background: var(--lg-pastiglia-su); box-shadow: inset 0 1px 0 var(--lg-pastiglia-rim), inset 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 8px 22px rgba(0, 0, 0, 0.18), 0 2px 5px rgba(0, 0, 0, 0.12);
   transition: background-color 0.22s, box-shadow 0.22s; }
 #tabbar.trascina .tab:active { transform: none; }
+/* durante la trascinata la luce del tocco non resta sulla scheda da cui si è partiti: segue solo la lente */
+#tabbar.trascina .tab::before { opacity: 0; transition: none; }
 #tabbar.trascina .tab.sopra { color: var(--accent-text); }
 #tabbar.trascina .tab.sopra svg { transform: scale(1.08); }
 /* scorrendo verso il basso la barra si riduce alle sole icone, come la barra di iOS 26; i nomi restano per VoiceOver */

@@ -76,6 +76,7 @@ export function trascinaBarra(bar) {
       d.da = Math.max(0, attiva(g));
       try { bar.setPointerCapture(e.pointerId); } catch { /* senza cattura il gesto funziona lo stesso */ }
       bar.classList.add('trascina');
+      bar.querySelectorAll('.premuto').forEach((t) => t.classList.remove('premuto')); // la luce del tocco non resta sulla scheda di partenza
       g.p.getAnimations?.().forEach((a) => a.cancel());
     }
     const t = performance.now();

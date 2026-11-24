@@ -98,8 +98,12 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.getByLabel('carico (kg)').inputValue(), '25', 'Stepper +2,5 da 22,5');
   await btn('Fatta', { exact: true }).click();
   await page.getByLabel('durata (secondi)').fill('30'); await page.getByLabel('durata (secondi)').press('Tab');
-  await btn('Dx', { exact: true }).click();
+  // lavoro unilaterale: una serie comprende Dx e Sx insieme, con un solo «Fatta» (niente scelta del lato)
+  assert.match(await page.locator('.panel .head').first().textContent(), /Serie 1 di 3.*Dx e Sx/, 'la serie unilaterale dice che comprende Dx e Sx');
+  assert.equal(await page.locator('.panel .head .chip').count(), 0, 'nessuna scelta del lato: la serie ha entrambi i lati');
   await btn('Fatta', { exact: true }).click();
+  assert.equal(await page.locator('.setrow.done', { hasText: 'Dx e Sx' }).count(), 1, `una sola riga svolta per Dx e Sx insieme (righe svolte: ${JSON.stringify(await page.locator('.setrow.done').allTextContents())})`);
+  assert.match(await page.locator('.sessionbar .meta').innerText(), /\b4\/6 serie/, '3 serie bilaterali + 1 serie unilaterale (Dx e Sx) su 6 previste');
   await shot('08-seduta-unilaterale');
   await page.locator('.sessionbar').getByRole('button', { name: 'Termina' }).click();
   await page.waitForSelector('.sheet .ttl:text("Termina seduta")');
@@ -746,13 +750,26 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Chiudi').click();
   await page.locator('button.chip:has-text("Prova 102,5 kg")').click();
   await page.waitForSelector('.entry:has-text("Back squat") .tag:has-text("102,5 kg applicato")');
-  // riscaldamento: non conta nelle serie
-  await page.locator('.entry:has-text("Back squat") button[aria-label^="Azioni per"]').click();
-  await page.getByText('Aggiungi riscaldamento').click();
+  // riscaldamento: si aggiunge in più (anche più volte, con carichi diversi), non conta nelle serie e non toglie serie di lavoro
+  const card = page.locator('.entry:has-text("Back squat")');
+  const lavoro = () => card.evaluate((el) => [...el.querySelectorAll('.setrow:not(.warm), .panel')].filter((x) => !/Riscaldamento/.test(x.classList.contains('panel') ? x.querySelector('.head').textContent : '')).length);
+  const serieLavoroPrima = await lavoro();
+  assert.ok(serieLavoroPrima >= 1, `il back squat ha le sue serie di lavoro (${serieLavoroPrima})`);
+  assert.equal(await card.locator('.panel .chip:has-text("Riscaldamento")').count(), 0, 'nessun tasto che trasforma una serie di lavoro in riscaldamento');
+  await card.getByRole('button', { name: 'Aggiungi riscaldamento' }).click();
   await page.waitForSelector('.panel .head:has-text("Riscaldamento")');
-  assert.ok(await page.locator('.panel .chip[aria-pressed="true"]:has-text("Riscaldamento")').count(), 'la serie è segnata come riscaldamento');
+  await page.getByLabel('carico (kg)').fill('40'); await page.getByLabel('carico (kg)').press('Tab');
+  await page.getByLabel('ripetizioni (ripetizioni)').fill('8'); await page.getByLabel('ripetizioni (ripetizioni)').press('Tab');
   await shot('57-seduta-riscaldamento');
   await page.locator('.panel button:has-text("Fatta")').click();
+  await card.getByRole('button', { name: 'Aggiungi riscaldamento' }).click();
+  await page.waitForSelector('.panel .head:has-text("Riscaldamento 2")');
+  await page.getByLabel('carico (kg)').fill('60'); await page.getByLabel('carico (kg)').press('Tab');
+  await page.locator('.panel button:has-text("Fatta")').click();
+  assert.equal(await card.locator('.setrow.warm').count(), 2, 'due serie di riscaldamento');
+  assert.match(await card.locator('.setrow.warm').nth(0).textContent(), /40 kg × 8/);
+  assert.match(await card.locator('.setrow.warm').nth(1).textContent(), /60 kg/, 'carichi diversi nei due riscaldamenti');
+  assert.equal(await lavoro(), serieLavoroPrima, 'le serie di lavoro sono le stesse di prima: il riscaldamento si aggiunge, non ne toglie');
   const txt = await page.locator('.sessionbar .meta').innerText();
   assert.match(txt, /\b0\/\d+ serie/, 'il riscaldamento svolto non conta nelle serie di lavoro');
   // atleta: confronto dei test
@@ -911,7 +928,10 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await vai('oggi');
   await page.waitForSelector('.largetitle');
-  assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'nessuna animazione con «Riduci movimento»');
+  // se fallisce, il messaggio dice quali animazioni sono ancora in corso (tipo, nome e elemento): su GitHub (Chromium) è comparso una volta
+  // senza che in locale si riuscisse a riprodurlo
+  const inCorso = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => `${a.constructor.name} ${a.animationName || a.transitionProperty || a.id || ''} su ${a.effect?.target ? `${a.effect.target.tagName}.${a.effect.target.className}` : '?'} (${Math.round(a.currentTime)} ms)`));
+  assert.deepEqual(inCorso, [], `nessuna animazione con «Riduci movimento» (in corso: ${JSON.stringify(inCorso)})`);
   await page.locator('.nav .navbtn[aria-label^="Aggiungi"]').click();
   await page.waitForSelector('.sheet');
   assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'il pannello compare senza animazione');

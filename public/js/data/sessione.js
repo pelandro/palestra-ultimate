@@ -7,6 +7,7 @@ import { riferimentoCarico, caricoSuggerito, passoPer, istantanea } from '../cor
 import { valutaEsercizio } from '../core/progressione.js';
 import { faseDelGiorno } from '../core/fase.js';
 import { normalizzaRighe } from '../core/superset.js';
+import { uid } from '../core/ids.js';
 
 const SERIE_LIBERE = 3;
 
@@ -42,10 +43,14 @@ async function buildEntry(repo, exercise, plan, workouts, now, nSets = null, ctx
   const proposto = proponiCarico({ exercise, plan, workouts, ctx });
   if (proposto) entry.caricoProposto = proposto;
   const last = lastPerformance(workouts, exercise.id);
-  const n = nSets > 0 ? nSets : righePreviste(plan, exercise.laterality) || SERIE_LIBERE;
+  const unilaterale = exercise.laterality === 'unilaterale';
+  // coppie Dx+Sx: nelle prescrizioni «per lato» e negli esercizi aggiunti a mano; le prescrizioni vecchie contavano le righe e restano così
+  const accoppia = unilaterale && (!plan || plan.perLato);
+  const n = nSets > 0 ? nSets : righePreviste(plan, exercise.laterality) || SERIE_LIBERE * (accoppia ? 2 : 1);
   const fill = prefillSets({ ...(plan || {}), sets: n }, exercise.measure, last);
-  // «serie per lato»: le righe alternano Dx e Sx, così in seduta basta toccare «Fatta»
-  if (plan?.perLato && exercise.laterality === 'unilaterale') fill.forEach((v, i) => { v.side = i % 2 === 0 ? 'dx' : 'sx'; });
+  // Lavori unilaterali: le righe alternano Dx e Sx e ogni coppia è UNA serie (stesso `coppia`): in seduta basta toccare «Fatta» una volta
+  // (core/lati.js). Se `nSets` è dispari (sostituzione a metà) l'ultima riga resta da sola.
+  if (accoppia) { const sigle = []; fill.forEach((v, i) => { sigle[i >> 1] ||= uid('cp'); v.side = i % 2 === 0 ? 'dx' : 'sx'; v.coppia = sigle[i >> 1]; }); }
   // Le serie senza un peso (per esempio la volta scorsa ne erano state svolte meno) prendono l'ultimo peso scritto per
   // questo esercizio: il peso si riconferma, non si ricomincia da vuoto. La prima volta resta vuoto (nessun valore inventato).
   const ultimo = exercise.measure === 'kg_reps' || exercise.measure === 'kg_time' ? lastWorkingLoad(workouts, exercise.id) : null;

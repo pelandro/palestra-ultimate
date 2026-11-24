@@ -1,12 +1,12 @@
 // Progressi: solo dati registrati. Nessun andamento con meno di 3 misure; la stima e1RM è sempre
 // etichettata e separata dai massimali misurati; il carico è descrittivo, senza soglie.
-import { h, icon, page, section, list, cell, segLinks, segmented, empty, badge, groupF, cardHead } from './kit.js';
+import { h, icon, page, section, list, cell, segLinks, segmented, empty, badge, groupF, cardHead, notice } from './kit.js';
 import { replace } from './dom.js';
 import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt } from '../core/calc.js';
 import { trendsFor, recentRecords, exerciseTrend, sparkValues } from '../core/tendenze.js';
 import { recoveryProgress } from './recupero.js';
 import { adherence } from '../core/pianificazione.js';
-import { workoutLoad } from '../core/carico.js';
+import { workoutLoad, sommaCarico, settimaneConfrontate, gareDellaSettimana } from '../core/carico.js';
 import { eventLoad, eventLoadInRange, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
 import { CATEGORIE, GRUPPI } from '../core/catalog.js';
 import { volumeSvolto } from '../core/volume.js';
@@ -56,6 +56,19 @@ export function buckets(period, today) {
     }
   }
   return out;
+}
+
+// Sotto il grafico del carico: da dove viene (palestra, Ultimate e gare, quanto è stimato) e, solo se c'è, la settimana più carica
+// rispetto al «solito» dell'atleta, con le gare vicine. È un confronto con le sue settimane, non una soglia di rischio, e si
+// fa solo con abbastanza settimane registrate (core/carico.js). I dati mancanti restano fuori e non spingono verso nessuna conclusione.
+function caricoScomposto(data, from, to) {
+  const c = sommaCarico(data.workouts, data.events, from, to);
+  const alta = settimaneConfrontate(data.workouts, data.events, from, to).filter((s) => s.piuAltaDelSolito).pop();
+  const gare = alta ? gareDellaSettimana(data.events, alta.week) : [];
+  return h('div', null,
+    h('p', { class: 'foot mt-2' }, [`Palestra ${kgFmt(c.gym)}`, `Ultimate e gare ${kgFmt(c.sport)}${c.stimato ? ` (di cui stimato ${kgFmt(c.stimato)})` : ''}`].join(' · ')),
+    alta ? notice('info', h('span', null, h('b', null, 'Settimana più carica del tuo solito'),
+      ` · dal ${formatDate(alta.week)} al ${formatDate(addDays(alta.week, 6))}${gare.length ? `, con ${gare.map((g) => `«${g}»`).join(' e ')}` : ''}: ${kgFmt(alta.totale)} contro una media di ${kgFmt(alta.media)} nelle ${alta.settimanePrecedenti} settimane precedenti. È un confronto con le tue settimane, non un limite: contano anche recupero e sensazioni.`)) : null);
 }
 
 export async function riepilogo(ctx, params) {
@@ -143,6 +156,7 @@ export async function riepilogo(ctx, params) {
     cards.push(h('div', { class: 'card' }, cardHead('fiamma', 'Carico registrato', { tint: 't-torneo' }),
       totLoad ? barChart(loadPts, { unit: 'RPE×min', summary: { k: 'Totale', v: kgFmt(totLoad), unit: 'RPE×min' } }) : h('p', { class: 'muted small' }, 'Ancora nessun carico: inserisci sforzo (RPE) e durata quando chiudi una seduta o registri un\'attività.'),
       totLoad ? h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare')) : null,
+      totLoad ? caricoScomposto(data, from, to) : null,
       missing ? h('p', { class: 'foot mt-2' }, `${missing} ${missing === 1 ? 'allenamento senza' : 'allenamenti senza'} sforzo o durata: non sono conteggiati (nessuna stima).`) : null,
       sportStimato ? h('p', { class: 'foot mt-2' }, 'Il carico di alcuni tornei, registrato in un unico blocco, è ripartito in parti uguali tra i giorni: è una stima. Registra le giornate una per una per avere il dato reale.') : null));
 

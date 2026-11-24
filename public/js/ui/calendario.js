@@ -6,7 +6,7 @@ import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey,
 import { TIPI_EVENTO, eventTitle, eventLoadInRange } from '../core/eventi.js';
 import { adherence } from '../core/pianificazione.js';
 import { isCounted, kgFmt } from '../core/calc.js';
-import { workoutLoad } from '../core/carico.js';
+import { workoutLoad, sommaCarico } from '../core/carico.js';
 import { startFree } from '../data/sessione.js';
 import { loadData, planFor, dayAgenda } from './azioni.js';
 import { agendaCell } from './oggi.js';
@@ -117,6 +117,7 @@ export async function settimana(ctx, { data: d0 }) {
   const gym = data.workouts.filter((w) => isCounted(w) && w.date >= ws && w.date <= we);
   const ev = data.events.filter((e) => !e.deletedAt && e.status !== 'annullato' && e.date <= we && (e.endDate || e.date) >= ws);
   const load = gym.map(workoutLoad).filter(Boolean).reduce((a, b) => a + b, 0) + ev.map((e) => eventLoadInRange(e, ws, we).load).reduce((a, b) => a + b, 0);
+  const caricoSett = sommaCarico(data.workouts, data.events, ws, we); // stessa somma, scomposta per fonte
   const days = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);
@@ -139,6 +140,7 @@ export async function settimana(ctx, { data: d0 }) {
       h('div', { class: 'card' }, cardHead('disco', 'Attività', { tint: 't-ultimate' }), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`))),
       h('div', { class: 'card', style: 'grid-column:1 / -1' }, cardHead('fiamma', 'Carico registrato (RPE × minuti)', { tint: 't-torneo' }),
         h('div', { class: 'mid' }, load ? kgFmt(load) : '—'),
+        load && caricoSett.gym && caricoSett.sport ? h('p', { class: 'foot mt-1' }, `Palestra ${kgFmt(caricoSett.gym)} · Ultimate e gare ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}`) : null,
         h('p', { class: 'foot mt-1' }, 'Somma delle sedute e attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie.'))),
     h('div', { class: 'week' }, days));
   return root;

@@ -103,11 +103,13 @@ const SCRIPT_SCHERMO = `(() => {
   Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { st.richieste++; st.attive++; const s = crea(); st.ultimo = s; return s; } }, configurable: true });
 })();`;
 
-async function apri(browser, base, profilo, { standalone = false, tastiera = false, clock = false, tema = 'scuro', area = null, strumenti = false, vivo = true, movimentoRidotto = false, viewport = null, testoPx = null, schermo = false } = {}) {
+async function apri(browser, base, profilo, { standalone = false, tastiera = false, clock = false, tema = 'scuro', area = null, strumenti = false, vivo = true, movimentoRidotto = false, viewport = null, testoPx = null, schermo = false, schermoFisico = null } = {}) {
   const ctx = await browser.newContext({ ...opzioniDispositivo(profilo), ...(movimentoRidotto ? { reducedMotion: 'reduce' } : {}), ...(viewport ? { viewport } : {}) });
   if (strumenti) await ctx.addInitScript(SCRIPT_STRUMENTI);
   if (schermo) await ctx.addInitScript(SCRIPT_SCHERMO);
   if (testoPx) await ctx.addInitScript((px) => { const aggiungi = () => { const t = document.createElement('style'); t.textContent = `html { font-size: ${px}px !important; }`; (document.head || document.documentElement).append(t); }; if (document.head) aggiungi(); else document.addEventListener('DOMContentLoaded', aggiungi); }, testoPx);
+  // dimensione fisica dello schermo (screen.width/height) diversa da quella della pagina: come su un iPhone installato con la pagina più corta
+  if (schermoFisico) await ctx.addInitScript((d) => { Object.defineProperty(screen, 'width', { get: () => d.w, configurable: true }); Object.defineProperty(screen, 'height', { get: () => d.h, configurable: true }); }, schermoFisico);
   if (standalone) await ctx.addInitScript(SCRIPT_STANDALONE);
   if (tastiera) await ctx.addInitScript(SCRIPT_TASTIERA);
   if (clock) await ctx.clock.install();
@@ -1199,6 +1201,9 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       // b) tasto «indietro» di Safari: stessa logica; con «Scarta» si arriva alla schermata precedente, pulita
       await p.goBack();
       await conferma().waitFor();
+      // la richiesta compare subito; l'indirizzo viene rimesso a posto subito dopo (history.forward è asincrono): su una macchina lenta
+      // il controllo non deve leggerlo un attimo prima. Il controllo resta lo stesso: alla fine l'indirizzo è quello della schermata mostrata.
+      await p.waitForFunction(() => location.hash === '#/progressi/test', null, { timeout: 3000 }).catch(() => {});
       assert.equal(await hash(p), '#/progressi/test', '«indietro» con modifiche: la schermata non cambia finché non si sceglie');
       await conferma().getByRole('button', { name: 'Scarta' }).tap();
       await p.waitForFunction(() => location.hash === '#/oggi', null, { timeout: 4000 });
@@ -1423,6 +1428,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.ok(Math.abs(s.pastiglia - C[1].x) <= 12, `la pastiglia segue il dito (${Math.round(s.pastiglia)} contro ${Math.round(C[1].x)})`);
       assert.equal(s.sopra, 1, 'la scheda sotto il dito si accende');
       assert.equal(await hash(p), '#/progressi', 'finché il dito è giù non si cambia sezione');
+      // la luce del tocco non resta sulla scheda da cui si è partiti (segnalato dal telefono: «rimane l'alone di quello selezionato»):
+      // né la classe, né il riflesso disegnato dal suo ::before
+      const alone = await p.evaluate(() => [...document.querySelectorAll('#tabbar .tab')].map((a) => ({ premuto: a.classList.contains('premuto'), luce: +getComputedStyle(a, '::before').opacity })));
+      assert.ok(alone.every((x) => !x.premuto), `nessuna scheda resta «premuta» durante il trascinamento (${JSON.stringify(alone.map((x) => x.premuto))})`);
+      assert.ok(alone.every((x) => x.luce === 0), `nessun alone sulle schede durante il trascinamento (${JSON.stringify(alone.map((x) => x.luce))})`);
+      assert.equal(await p.evaluate(() => document.querySelectorAll('#tabbar .pastiglia').length), 1, 'una sola pastiglia: segue il dito, non ne resta una ferma');
       // al rilascio il browser manda anche un click sulla scheda da cui si era partiti: non deve sceglierla
       await punta('pointerup', C[1].x, C[1].y);
       await p.evaluate(() => document.querySelectorAll('#tabbar .tab')[3].click());
@@ -1534,7 +1545,167 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   });
 
   // ===================================================================================================================
-  await prova('28. Nessun errore nella console né eccezioni durante la prova', async () => {
+  // 0.13.0: pagina più corta dello schermo su iPhone installato (segnalazione dal telefono: contenuto tagliato in modo squadrato, ~60 px neri in fondo)
+  // ===================================================================================================================
+  await prova('28. Pagina più corta dello schermo (iPhone installato): l\'app, la barra e i pannelli arrivano al fondo vero', async () => {
+    const SCHERMO = { w: 393, h: 852 }; const PAGINA = { width: 393, height: 792 }; // 59 px in meno: l'area sicura in alto di un iPhone con Dynamic Island
+    const misure = (p) => p.evaluate(() => {
+      const r = (e) => { const b = e?.getBoundingClientRect(); return b ? { top: Math.round(b.top), bottom: Math.round(b.bottom) } : null; };
+      const cs = getComputedStyle(document.documentElement);
+      return { extra: cs.getPropertyValue('--fondo-extra').trim(), schermoH: cs.getPropertyValue('--schermo-h').trim(), inner: innerHeight, app: r(document.getElementById('app')), layer: r(document.getElementById('layer')), view: r(document.getElementById('view')),
+        tab: r(document.getElementById('tabbar')), doc: document.documentElement.scrollHeight };
+    });
+    // a) condizione del telefono: pagina 792, schermo 852, app installata
+    const c = await apri(browser, base, PRINCIPALE, { standalone: true, viewport: PAGINA, schermoFisico: SCHERMO, area: { t: 59, b: 34, l: 0, r: 0 } });
+    try {
+      const p = c.page;
+      await vai(p, 'oggi'); await p.waitForSelector('.largetitle');
+      const m = await misure(p);
+      assert.equal(m.extra, '60px', `la differenza è misurata (${m.extra})`);
+      assert.equal(m.schermoH, '852px');
+      assert.ok(m.app.bottom >= 851, `l'app arriva al fondo dello schermo (${m.app.bottom} su 852)`);
+      assert.ok(m.layer.bottom >= 851, `i pannelli si appoggiano al fondo dello schermo (${m.layer.bottom})`);
+      assert.ok(m.view.bottom >= 851, `la pagina scorrevole arriva al fondo (${m.view.bottom})`);
+      assert.ok(m.doc >= 852, `anche il documento arriva al fondo (${m.doc})`);
+      // la barra galleggia 8 px sopra la barra Home vera (area sicura 34): il suo bordo basso sta a 852 − 34 − 8
+      assert.ok(Math.abs(m.tab.bottom - (852 - 34 - 8)) <= 1, `la barra delle schede è sopra la barra Home vera (${m.tab.bottom}, attesi ${852 - 34 - 8})`);
+      // un pannello si appoggia allo stesso fondo
+      await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet'); await animazioniFinite(p);
+      const sh = await p.locator('#layer .sheet').boundingBox();
+      assert.ok(sh.y + sh.height <= 852 - 34 + 1 && sh.y + sh.height >= 852 - 60, `il pannello sta sopra la barra Home vera (fondo a ${Math.round(sh.y + sh.height)})`);
+      await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
+      // Informazioni dice come stanno le cose, così da un'immagine si capisce
+      await vai(p, 'profilo');
+      const testo = await p.locator('.cell', { hasText: 'Schermo' }).first().textContent();
+      assert.match(testo, /393×792/); assert.match(testo, /393×852/); assert.match(testo, /estesa di 60/); assert.match(testo, /installata/);
+      await shot('schermo-piu-corto-profilo', p);
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+    // b) normale: schermo e pagina uguali, nessuna estensione
+    const n = await apri(browser, base, PRINCIPALE, { standalone: true, viewport: { width: 393, height: 852 }, schermoFisico: SCHERMO, area: { t: 59, b: 34, l: 0, r: 0 } });
+    try {
+      await vai(n.page, 'oggi'); await n.page.waitForSelector('.largetitle');
+      const m = await misure(n.page);
+      assert.ok(m.extra === '0px' || m.extra === '', `nessuna estensione quando la pagina è alta quanto lo schermo (${m.extra})`);
+      assert.equal(m.app.bottom, 852); assert.equal(m.tab.bottom, 852 - 34 - 8);
+    } finally { raccogli({ errori: n.errori }); await n.ctx.close(); }
+    // c) non installata (Safari): la pagina è più corta dello schermo per le barre del browser, e così deve restare
+    const s = await apri(browser, base, PRINCIPALE, { standalone: false, viewport: PAGINA, schermoFisico: SCHERMO, area: { t: 0, b: 0, l: 0, r: 0 } });
+    try {
+      await vai(s.page, 'oggi'); await s.page.waitForSelector('.largetitle');
+      const m = await misure(s.page);
+      assert.ok(m.extra === '0px' || m.extra === '', `in Safari nessuna estensione (${m.extra})`);
+      assert.equal(m.app.bottom, 792, 'in Safari l\'app resta nella pagina visibile');
+    } finally { raccogli({ errori: s.errori }); await s.ctx.close(); }
+    // d) iPad (schermo largo): mai toccato
+    const ip = await apri(browser, base, 'iPad Mini', { standalone: true });
+    try {
+      await vai(ip.page, 'oggi'); await ip.page.waitForSelector('.largetitle');
+      const m = await misure(ip.page);
+      assert.ok(m.extra === '0px' || m.extra === '', `su iPad nessuna estensione (${m.extra})`);
+    } finally { raccogli({ errori: ip.errori }); await ip.ctx.close(); }
+  });
+
+  // ===================================================================================================================
+  // 0.13.0: serie Dx + Sx con un solo «Fatta», valori diversi per lato, riscaldamento aggiunto senza togliere serie di lavoro
+  // ===================================================================================================================
+  await prova('29. Seduta: una serie unilaterale è Dx + Sx con un tocco solo; il riscaldamento si aggiunge, non toglie serie', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { vivo: false });
+    try {
+      const p = c.page;
+      const id = await p.evaluate(async () => {
+        const { openBackend } = await import('/js/data/backends.js');
+        const { createRepo } = await import('/js/data/repo.js');
+        const { startFromProgram } = await import('/js/data/sessione.js');
+        const repo = createRepo(await openBackend());
+        const { program, version } = await repo.createProgram({ name: 'Prova lati', sessions: [{ id: 'sl', name: 'Gambe', order: 0, weekdays: [], exercises: [
+          { id: 'q1', exerciseId: 'bulgarian_split_squat', sets: 3, repsMin: 8, repsMax: 8, perLato: true }, { id: 'q2', exerciseId: 'back_squat', sets: 3, repsMin: 5, repsMax: 5 }] }] });
+        await repo.setCurrentProgram(program.id);
+        return (await startFromProgram(repo, program.id, version.id, 'sl')).id;
+      });
+      const leggi = () => p.evaluate(async (wid) => {
+        const { openBackend } = await import('/js/data/backends.js');
+        const { createRepo } = await import('/js/data/repo.js');
+        const w = await createRepo(await openBackend()).getWorkout(wid);
+        const e = w.entries.find((x) => x.exerciseId === 'bulgarian_split_squat'); const q = w.entries.find((x) => x.exerciseId === 'back_squat');
+        const rig = (en) => en.sets.filter((x) => !x.deletedAt && !x.warmup).map((x) => ({ side: x.side, done: x.done, reps: x.reps, coppia: x.coppia || null }));
+        return { bulgaro: rig(e), squat: rig(q), warm: q.sets.filter((x) => !x.deletedAt && x.warmup).map((x) => ({ load: x.load, reps: x.reps, done: x.done })), rest: !!w.rest };
+      }, id);
+      const bulg = p.locator('.entry:has-text("Split squat bulgaro")'); const squat = p.locator('.entry:has-text("Back squat")');
+      await vai(p, `seduta/${id}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
+      let st = await leggi();
+      assert.equal(st.bulgaro.length, 6, 'tre serie per lato = sei righe nei dati');
+      assert.deepEqual(st.bulgaro.map((r) => r.side), ['dx', 'sx', 'dx', 'sx', 'dx', 'sx']);
+      assert.equal(new Set(st.bulgaro.map((r) => r.coppia)).size, 3, 'tre serie, ognuna con i suoi due lati');
+      // a) l'esercizio unilaterale mostra TRE serie, non sei, e una è aperta: «Serie 1 di 3 · Dx e Sx», senza scelta del lato
+      assert.equal(await bulg.locator('.setrow, .panel').count(), 3);
+      assert.match(await bulg.locator('.panel .head').textContent(), /Serie 1 di 3.*Dx e Sx/);
+      assert.equal(await bulg.locator('.panel .head .chip').count(), 0, 'nessuna scelta del lato');
+      assert.match(await p.locator('.sessionbar .meta').innerText(), /\b0\/6 serie/, '3 serie unilaterali + 3 bilaterali previste');
+      // b) un solo «Fatta» chiude Dx e Sx
+      await bulg.getByLabel('ripetizioni (ripetizioni)').fill('8'); await bulg.getByLabel('ripetizioni (ripetizioni)').press('Tab');
+      await bulg.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      await p.waitForSelector('.restpill'); await animazioniFinite(p);
+      st = await leggi();
+      assert.deepEqual(st.bulgaro.slice(0, 2).map((r) => r.done), [true, true], 'entrambi i lati chiusi con un tocco');
+      assert.deepEqual(st.bulgaro.slice(2).map((r) => r.done), [false, false, false, false]);
+      assert.match(await p.locator('.sessionbar .meta').innerText(), /\b1\/6 serie/, 'Dx + Sx contano come UNA serie');
+      assert.equal(await bulg.locator('.setrow.done').count(), 1);
+      assert.match(await bulg.locator('.setrow.done').textContent(), /Dx e Sx/);
+      await shot('serie-dx-sx-fatta', p);
+      // c) «Annulla» dopo «Fatta» riporta da fare entrambi i lati
+      await p.locator('.toast').getByRole('button', { name: 'Annulla' }).tap(); await animazioniFinite(p);
+      st = await leggi();
+      assert.deepEqual(st.bulgaro.slice(0, 2).map((r) => r.done), [false, false], '«Annulla» riapre tutta la serie');
+      // d) valori diversi per Dx e Sx: due campi separati, salvati sulle due righe
+      await p.waitForTimeout(450);
+      await bulg.getByRole('button', { name: 'Valori diversi per Dx e Sx' }).tap(); await animazioniFinite(p);
+      assert.equal(await bulg.locator('.panel .stepper').count() >= 2, true, 'campi separati per i due lati');
+      await bulg.getByLabel('ripetizioni Sx (ripetizioni)').fill('7'); await bulg.getByLabel('ripetizioni Sx (ripetizioni)').press('Tab');
+      await p.waitForTimeout(150);
+      st = await leggi();
+      assert.deepEqual(st.bulgaro.slice(0, 2).map((r) => r.reps), [8, 7], 'Dx 8, Sx 7');
+      await bulg.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p);
+      assert.match(await bulg.locator('.setrow.done').textContent(), /Dx .*8.* · Sx .*7/, 'la riga mostra i due lati quando sono diversi');
+      // e) «Aggiungi serie» su un lavoro unilaterale aggiunge Dx e Sx insieme
+      await p.waitForTimeout(450);
+      await bulg.getByRole('button', { name: 'Aggiungi serie' }).tap(); await animazioniFinite(p);
+      st = await leggi();
+      assert.equal(st.bulgaro.length, 8);
+      assert.deepEqual(st.bulgaro.slice(6).map((r) => r.side), ['dx', 'sx']);
+      assert.equal(st.bulgaro[6].coppia, st.bulgaro[7].coppia);
+      // f) «Togli questa serie» toglie Dx e Sx, e «Annulla» li rimette
+      await bulg.getByRole('button', { name: 'Togli questa serie' }).tap(); await animazioniFinite(p);
+      st = await leggi();
+      assert.equal(st.bulgaro.length, 6, 'tolta la serie intera');
+      await p.locator('.toast').getByRole('button', { name: 'Annulla' }).tap(); await animazioniFinite(p);
+      st = await leggi();
+      assert.equal(st.bulgaro.length, 8, 'Annulla rimette tutte e due le righe');
+      // g) riscaldamento: più serie, carichi diversi, le serie di lavoro restano le stesse
+      const lavoroPrima = (await leggi()).squat.length;
+      assert.equal(await squat.locator('.panel .chip:has-text("Riscaldamento")').count(), 0);
+      await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+      await squat.getByLabel('carico (kg)').fill('40'); await squat.getByLabel('carico (kg)').press('Tab');
+      await squat.getByLabel('ripetizioni (ripetizioni)').fill('8'); await squat.getByLabel('ripetizioni (ripetizioni)').press('Tab');
+      await squat.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p); await p.waitForTimeout(450);
+      await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+      assert.match(await squat.locator('.panel .head').textContent(), /Riscaldamento 2/);
+      await squat.getByLabel('carico (kg)').fill('60'); await squat.getByLabel('carico (kg)').press('Tab');
+      await squat.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p);
+      st = await leggi();
+      assert.deepEqual(st.warm.map((x) => x.load), [40, 60], 'due riscaldamenti con carichi diversi, in ordine');
+      assert.equal(st.squat.length, lavoroPrima, 'le serie di lavoro sono le stesse: il riscaldamento non ne toglie');
+      assert.match(await p.locator('.sessionbar .meta').innerText(), /\b1\/6 serie/, 'il riscaldamento (due serie fatte) non conta: resta 1 serie fatta su 6 previste');
+      await shot('riscaldamento-piu-serie', p);
+      // h) dopo la ricarica è tutto com'era
+      await p.reload(); await p.waitForSelector('.entry'); await animazioniFinite(p);
+      assert.deepEqual(await leggi(), st, 'dopo la ricarica i dati sono quelli di prima della ricarica');
+      assert.equal(await bulg.locator('.setrow, .panel').count(), 4, 'quattro serie unilaterali dopo la ricarica');
+      assert.equal(await squat.locator('.setrow.warm').count(), 2);
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  // ===================================================================================================================
+  await prova('30. Nessun errore nella console né eccezioni durante la prova', async () => {
     const unici = [...new Set(tuttiErrori)];
     unici.forEach((e) => console.log(' - ' + e));
     assert.deepEqual(unici, [], 'errori nel browser');

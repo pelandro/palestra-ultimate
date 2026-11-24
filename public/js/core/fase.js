@@ -6,7 +6,7 @@
 // Il diario del recupero è solo contesto (regola del progetto: nessuna soglia né consiglio automatico).
 import { addDays, daysBetween, formatDate } from './dates.js';
 import { isActive, eventTitle, eventDays } from './eventi.js';
-import { weeklyLoad } from './carico.js';
+import { caricoMobile } from './carico.js';
 import { isCounted, countedSets } from './calc.js';
 import { p } from './parametri.js';
 
@@ -86,23 +86,22 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
   const rpeMedio = rpe.length >= p('fase.minSerieRpe') && ultime.length >= p('fase.caricoAltoSedute') ? Math.round((rpe.reduce((a, b) => a + b, 0) / rpe.length) * 10) / 10 : null;
   const rpeAlto = rpeMedio != null && rpeMedio >= p('fase.rpeAlto');
 
-  // carico dello sport questa settimana rispetto alle precedenti (solo se registrato dall'utente)
-  const dalle = addDays(today, -28);
-  const settimane = weeklyLoad(workouts, events, dalle, today);
-  const ultima = settimane[settimane.length - 1];
-  const prec = settimane.slice(0, -1).map((w) => w.sport).filter((v) => v > 0);
-  const media = prec.length >= p('fase.settimaneMinime') ? prec.reduce((a, b) => a + b, 0) / prec.length : null;
-  const sportAlto = !!(ultima && media && ultima.sport > media * p('fase.saltoCarico'));
+  // carico dello sport degli ultimi giorni rispetto ai periodi uguali precedenti (solo se registrato dall'utente). Finestra mobile:
+  // di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota e non direbbe nulla.
+  const mobile = caricoMobile({ workouts, events, today });
+  const ultima = mobile.ultima;
+  const media = mobile.mediaSport;
+  const sportAlto = !!(media && ultima.sport > media * p('fase.saltoCarico'));
 
   const giornate = giornateDelTorneo(evento, fase);
   const consenti = !['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(fase) && !rpeAlto && !sportAlto;
   if (['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(fase)) motivi.push(`${FASI[fase]}${evento ? `: «${eventTitle(evento)}»` : ''}.`);
   if (rpeAlto) motivi.push(`Sforzo medio molto alto nelle ultime ${ultime.length} sedute (RPE ${String(rpeMedio).replace('.', ',')}).`);
-  if (sportAlto) motivi.push('Il carico dello sport registrato questa settimana è più alto del solito.');
+  if (sportAlto) motivi.push('Il carico dello sport registrato negli ultimi giorni è più alto del solito.');
 
   const ind = INDICAZIONI[fase];
   const note = [];
-  if (sportAlto) note.push('Il carico dello sport è più alto delle settimane precedenti: valuta di ridurre il volume in palestra questa settimana.');
+  if (sportAlto) note.push('Il carico dello sport degli ultimi giorni è più alto di quello dei periodi precedenti: valuta di ridurre il volume in palestra.');
   if (rpeAlto) note.push('Lo sforzo percepito è molto alto: non aumentare i carichi, e valuta di ridurre una variabile.');
   return {
     fase,
@@ -115,7 +114,7 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
     consentiAumenti: consenti,
     motivi,
     giornate,
-    carico: { rpeMedio, sportUltimaSettimana: ultima?.sport ?? null, sportMediaPrecedenti: media != null ? Math.round(media) : null, sportStimato: !!ultima?.sportStimato },
+    carico: { rpeMedio, sportUltimaSettimana: ultima.sport, sportMediaPrecedenti: media != null ? Math.round(media) : null, sportStimato: ultima.stimato > 0 },
     datiInsufficienti: fase === 'senza-calendario',
     recupero: contestoRecupero(recovery, today),
   };

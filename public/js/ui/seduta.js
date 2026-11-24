@@ -1,9 +1,10 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cell, list, groupH, cardHead } from './kit.js';
 import { replace } from './dom.js';
-import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad, newSet } from '../core/workout.js';
+import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
+import { unitaSerie, unitaFatta, addCoppia, addRiscaldamento, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../core/lati.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
@@ -78,7 +79,8 @@ export async function view(ctx, { id }) {
   let aggiornaTempo = null; // ricalcola il tempo di seduta dagli orari
   let aggiornaRecupero = null; // ricalcola il recupero dagli orari
   let recBtn = null; // pulsante «Avvia il recupero» nella barra
-  const extraAperti = new Set(); // serie per cui l'utente ha aperto «Nota, disagio, riscaldamento»
+  const extraAperti = new Set(); // serie per cui l'utente ha aperto «Nota e disagio»
+  const latiAperti = new Set(); // serie accoppiate (Dx e Sx) di cui l'utente vuole vedere i lati separati
 
   const root = h('div', { class: 'page' });
   const bar = h('div', { class: 'sessionbar' });
@@ -136,18 +138,19 @@ export async function view(ctx, { id }) {
     if (!active) return h('div', { class: 'nowline fine' }, icon('spunta'), h('span', null, 'Tutte le serie fatte'));
     const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (!e) return null;
-    const vis = visibleSets(e);
-    const lav = vis.filter((z) => !z.warmup);
-    const s = vis.find((z) => z.id === active);
-    const testo = s?.warmup ? `Ora: ${e.exerciseName} · riscaldamento` : `Ora: ${e.exerciseName} · serie ${lav.findIndex((z) => z.id === active) + 1} di ${lav.length}`;
+    const unita = unitaSerie(e);
+    const lav = unita.filter((x) => !x.warmup);
+    const u = unita.find((x) => x.righe.some((z) => z.id === active));
+    const testo = u?.warmup ? `Ora: ${e.exerciseName} · riscaldamento` : `Ora: ${e.exerciseName} · serie ${lav.findIndex((x) => x.id === u?.id) + 1} di ${lav.length}${u?.coppia ? ' (Dx e Sx)' : ''}`;
     return h('button', { class: 'nowline', onClick: vaiAllaSerie }, h('i', { class: 'dot', 'aria-hidden': 'true' }), h('span', null, testo));
   }
 
   // ---- barra superiore: titolo, tempo, avanzamento, salvataggio
   function drawBar() {
-    const sum = workoutSummary(w);
-    const planned = Math.max(sum.planned, sum.sets);
-    const pct = planned ? Math.min(100, Math.round((sum.sets / planned) * 100)) : 0;
+    // serie come le vede chi si allena: nei lavori unilaterali Dx + Sx sono una serie (core/lati.js)
+    const cs = conteggioSeduta(w);
+    const planned = Math.max(cs.previste, cs.fatte);
+    const pct = planned ? Math.min(100, Math.round((cs.fatte / planned) * 100)) : 0;
     const elapsed = h('span', { class: 'num' });
     // tempo di allenamento: i tratti già svolti più quello in corso (le pause tra chiusura e riapertura non contano)
     const upd = () => { elapsed.textContent = live() ? clock(elapsedMs(w, Date.now())) : w.durationMin ? `${w.durationMin} min` : '—'; };
@@ -164,7 +167,7 @@ export async function view(ctx, { id }) {
         recBtn,
         live() ? h('button', { class: 'btn sm primary pill', onClick: finishSheet }, 'Termina') : badge(w.status)),
       h('div', { class: 'mt-1' }, h('div', { class: 'fs-title2 fw-7', style: 'letter-spacing:-0.02em;line-height:1.2' }, w.name),
-        h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${sum.sets}/${planned} serie` : `${sum.sets} serie`), savedEl)),
+        h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${cs.fatte}/${planned} serie` : `${cs.fatte} serie`), savedEl)),
       live() ? h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Serie svolte', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: `width:${pct}%` })) : null,
       live() ? oraRiga() : null);
     bar.querySelector('.meta svg')?.setAttribute('style', 'width:15px;height:15px');
@@ -255,9 +258,19 @@ export async function view(ctx, { id }) {
     const rf = hintFase(e, ex);
     if (rf) card.append(h('p', { class: 'foot mt-2' }, rf));
     const box = h('div', { class: 'sets' });
-    let lavoro = 0; // la numerazione conta solo le serie di lavoro: il riscaldamento si vede come «R»
-    sets.forEach((s) => { const idx = s.warmup ? lavoro : lavoro++; box.append(s.id === active ? panel(e, s, idx, last) : row(e, s, idx)); });
-    card.append(box, h('button', { class: 'btn sm plain mt-2 pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'));
+    // Si disegnano le «serie»: nei lavori unilaterali Dx e Sx insieme sono una riga sola (core/lati.js).
+    // La numerazione conta solo le serie di lavoro: il riscaldamento si vede come «R» (e, se sono più d'uno, «Riscaldamento 1, 2…»).
+    let lavoro = 0;
+    let risc = 0;
+    const nRisc = unitaSerie(e).filter((x) => x.warmup).length;
+    unitaSerie(e).forEach((u) => {
+      const idx = u.warmup ? lavoro : lavoro++;
+      const k = u.warmup ? ++risc : 0;
+      box.append(u.righe.some((z) => z.id === active) ? panel(e, u, idx, last, { k, nRisc }) : row(e, u, idx, { k, nRisc }));
+    });
+    card.append(box, h('div', { class: 'row wrap gap-3 mt-2' },
+      h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
+      e.measure === 'kg_reps' ? h('button', { class: 'btn sm plain pl-0', onClick: () => addWarmup(e) }, icon('fiamma'), 'Aggiungi riscaldamento') : null));
     return card;
   }
   // Rispetto all'ultima volta: solo con almeno una serie di lavoro già fatta oggi; a parole, non solo con un colore.
@@ -334,108 +347,142 @@ export async function view(ctx, { id }) {
     if (scroll && sid) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }
 
-  function row(e, s, i) {
+  function row(e, u, i, { k = 0, nRisc = 0 } = {}) {
+    const s = u.righe[0];
+    const fatta = unitaFatta(u);
     const eff = effortText(s);
+    const flag = u.righe.some((r) => r.flag);
+    const testo = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(s, e.measure);
+    const nome = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1}`;
     // subito dopo «Fatta» un secondo tocco (doppio tocco) può cadere su questa riga: non deve riaprire la serie appena fatta
-    return h('button', { class: `setrow${s.done ? ' done' : ''}${s.warmup ? ' warm' : ''}`, 'data-set': s.id, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${s.warmup ? 'Riscaldamento' : `Serie ${i + 1}`}, ${s.done ? 'svolta' : 'da fare'}: ${setText(s, e.measure)}` },
-      h('span', { class: 'n' }, s.done ? icon('spunta') : s.warmup ? 'R' : String(i + 1)),
-      h('span', { class: 'v' }, setText(s, e.measure), eff ? h('small', null, `  ${eff}`) : null, s.flag ? h('small', null, '  · disagio') : null),
-      s.done ? null : h('small', { class: 'muted' }, 'da fare'));
+    return h('button', { class: `setrow${fatta ? ' done' : ''}${u.warmup ? ' warm' : ''}`, 'data-set': s.id, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${nome}, ${fatta ? 'svolta' : 'da fare'}: ${testo}` },
+      h('span', { class: 'n' }, fatta ? icon('spunta') : u.warmup ? 'R' : String(i + 1)),
+      h('span', { class: 'v' }, testo, eff ? h('small', null, `  ${eff}`) : null, flag ? h('small', null, '  · disagio') : null),
+      fatta ? null : h('small', { class: 'muted' }, 'da fare'));
   }
 
-  function panel(e, s, i, last) {
+  // Pannello di una serie. `u` è la serie (core/lati.js): una riga, oppure Dx e Sx insieme nei lavori unilaterali.
+  // Le modifiche valgono per tutte le righe della serie (un solo carico, un solo numero di ripetizioni, un solo «Fatta»);
+  // «Valori diversi per Dx e Sx» mostra i due lati separati, e si apre da solo se i valori sono già diversi.
+  function panel(e, u, i, last, { k = 0, nRisc = 0 } = {}) {
+    const s = u.righe[0]; // riga di riferimento
+    const ids = u.righe.map((r) => r.id);
     const unilateral = e.laterality === 'unilaterale';
     const kg = e.measure === 'kg_reps' || e.measure === 'kg_time';
     const reps = e.measure === 'kg_reps' || e.measure === 'reps';
     const time = e.measure === 'time' || e.measure === 'kg_time';
-    const total = visibleSets(e).filter((x) => !x.warmup).length; // il riscaldamento non è una «serie» della scheda
+    const unita = unitaSerie(e);
+    const lavoroU = unita.filter((x) => !x.warmup);
+    const total = lavoroU.length; // il riscaldamento non è una «serie» della scheda
+    const split = u.coppia && (latiAperti.has(u.id) || latiDiversi(u));
+    const flagAny = u.righe.some((r) => r.flag);
     // `quiet`: i campi di testo salvano senza ridisegnare il pannello. Altrimenti, se scrivi un valore e
     // tocchi subito «Fatta», il campo perde il fuoco, il pannello viene ricostruito e il tocco va perso.
-    const upd = (patch, { quiet = false } = {}) => {
-      mutateEntry(e.id, (x) => updateSet(x, s.id, patch, nowIso()));
+    // `su`: le righe da aggiornare (di norma tutte quelle della serie).
+    const upd = (patch, { quiet = false, su = ids } = {}) => {
+      mutateEntry(e.id, (x) => su.reduce((acc, id) => updateSet(acc, id, patch, nowIso()), x));
       if (!quiet) redrawEntry(e.id);
       drawBar();
     };
-    const cur = () => w.entries.find((x) => x.id === e.id).sets.find((x) => x.id === s.id);
-    const stepper = (label, unit, key, st, min, dec) => {
-      const input = h('input', { type: 'text', inputmode: dec ? 'decimal' : 'numeric', value: cur()[key] ?? '', 'aria-label': `${label} (${unit})`, placeholder: key === 'load' && e.usesBodyweight && bodyKg ? String(bodyKg).replace('.', ',') : '—',
+    const cur = (id = s.id) => w.entries.find((x) => x.id === e.id).sets.find((x) => x.id === id);
+    const stepper = (label, unit, key, st, min, dec, su = ids, lato = '') => {
+      const rif = su[0];
+      const input = h('input', { type: 'text', inputmode: dec ? 'decimal' : 'numeric', value: cur(rif)[key] ?? '', 'aria-label': `${label}${lato ? ` ${lato}` : ''} (${unit})`, placeholder: key === 'load' && e.usesBodyweight && bodyKg ? String(bodyKg).replace('.', ',') : '—',
         onChange: (ev) => {
           const v = parseFloat(String(ev.target.value).replace(',', '.'));
-          upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) }, { quiet: true });
+          upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) }, { quiet: true, su });
         } });
       const bump = (d) => {
-        const base = Number(cur()[key]) || 0;
+        const base = Number(cur(rif)[key]) || 0;
         // dal peso corporeo automatico si parte per aggiungere o togliere zavorra
-        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100), ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) });
+        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100), ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) }, { su });
       };
       return h('div', { class: 'stepper' },
-        h('button', { 'aria-label': `Diminuisci ${label}`, onClick: () => bump(-st) }, '−'),
+        h('button', { 'aria-label': `Diminuisci ${label}${lato ? ` ${lato}` : ''}`, onClick: () => bump(-st) }, '−'),
         h('div', { class: 'val' }, h('small', null, unit), input),
-        h('button', { 'aria-label': `Aumenta ${label}`, onClick: () => bump(st) }, '+'));
+        h('button', { 'aria-label': `Aumenta ${label}${lato ? ` ${lato}` : ''}`, onClick: () => bump(st) }, '+'));
     };
-    // per le serie di lavoro la precedente è l'ultima serie di lavoro (mai il riscaldamento); per il riscaldamento, la serie prima
-    const visibili = visibleSets(e);
-    const prevSet = s.warmup ? visibili[visibili.findIndex((x) => x.id === s.id) - 1] : i > 0 ? visibili.filter((x) => !x.warmup)[i - 1] : last?.sets?.[0];
+    const campi = (su, lato = '') => [
+      kg ? stepper('carico', 'kg', 'load', step, 0, true, su, lato) : null,
+      reps ? stepper('ripetizioni', 'ripetizioni', 'reps', 1, 0, false, su, lato) : null,
+      time ? stepper('durata', 'secondi', 'durationSec', 5, 0, false, su, lato) : null,
+    ];
+    // per le serie di lavoro la precedente è l'ultima serie di lavoro (mai il riscaldamento); per il riscaldamento, quella prima
+    const pos = unita.findIndex((x) => x.id === u.id);
+    const prevU = u.warmup ? unita[pos - 1] : i > 0 ? lavoroU[i - 1] : null;
+    const prevSet = prevU ? prevU.righe[0] : u.warmup ? undefined : last?.sets?.[0];
     const el = h('div', { class: 'panel' });
-    el.append(h('div', { class: 'head' }, h('span', null, s.warmup ? 'Riscaldamento' : `Serie ${i + 1} di ${total}`),
+    const titolo = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1} di ${total}`;
+    el.append(h('div', { class: 'head' }, h('span', null, titolo, u.coppia ? h('small', { class: 'muted fw-5' }, ' · Dx e Sx') : null),
       h('span', { class: 'row gap-2' },
-        unilateral ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
+        // il lato si sceglie solo per una riga sola di un lavoro unilaterale (la serie Dx + Sx li ha già tutti e due)
+        unilateral && !u.coppia && !u.warmup ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
         h('button', { class: 'iconbtn sm', 'aria-label': 'Togli questa serie', onClick: async () => {
-          if (s.done && !(await askConfirm({ title: 'Togliere la serie?', text: 'Non conterà più nelle statistiche, ma resta nello storico delle correzioni.', ok: 'Togli la serie', danger: true }))) return;
-          mutateEntry(e.id, (x) => removeSet(x, s.id, nowIso()));
-          active = active === s.id ? firstUndone() : active;
+          if (unitaFatta(u) && !(await askConfirm({ title: 'Togliere la serie?', text: 'Non conterà più nelle statistiche, ma resta nello storico delle correzioni.', ok: 'Togli la serie', danger: true }))) return;
+          mutateEntry(e.id, (x) => ids.reduce((acc, id) => removeSet(acc, id, nowIso()), x));
+          active = ids.includes(active) ? firstUndone() : active;
           redrawEntry(e.id); drawBar();
-          undoToast('Serie tolta', () => { mutateEntry(e.id, (x) => ({ ...x, sets: x.sets.map((z) => (z.id === s.id ? { ...z, deletedAt: null } : z)) })); redrawEntry(e.id); drawBar(); });
+          undoToast('Serie tolta', () => { mutateEntry(e.id, (x) => ({ ...x, sets: x.sets.map((z) => (ids.includes(z.id) ? { ...z, deletedAt: null } : z)) })); redrawEntry(e.id); drawBar(); });
         } }, icon('cestino')))));
-    if (kg) {
-      el.append(stepper('carico', 'kg', 'load', step, 0, true));
-      if (e.usesBodyweight) {
-        const nota = !bodyKg ? 'Inserisci il peso corporeo nel Profilo (Dati atleta) per usarlo in automatico.'
-          : s.autoBodyweight ? `Peso corporeo: ${kgFmt(s.load)} kg. Con una zavorra scrivi il carico totale.`
-            : `Se lasci vuoto vale il tuo peso corporeo (${kgFmt(bodyKg)} kg).`;
-        el.append(h('p', { class: 'foot', style: 'margin:calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-3)' }, nota));
-      }
+    if (split) {
+      for (const r of u.righe) el.append(h('div', { class: 'mb-2' }, h('div', { class: 'foot fw-6' }, r.side === 'dx' ? 'Destra' : 'Sinistra'), campi([r.id], r.side === 'dx' ? 'Dx' : 'Sx')));
+    } else {
+      el.append(...campi(ids).filter(Boolean));
     }
-    if (reps) el.append(stepper('ripetizioni', 'ripetizioni', 'reps', 1, 0, false));
-    if (time) el.append(stepper('durata', 'secondi', 'durationSec', 5, 0, false));
+    if (kg && e.usesBodyweight) {
+      const nota = !bodyKg ? 'Inserisci il peso corporeo nel Profilo (Dati atleta) per usarlo in automatico.'
+        : s.autoBodyweight ? `Peso corporeo: ${kgFmt(s.load)} kg. Con una zavorra scrivi il carico totale.`
+          : `Se lasci vuoto vale il tuo peso corporeo (${kgFmt(bodyKg)} kg).`;
+      el.append(h('p', { class: 'foot', style: 'margin:calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-3)' }, nota));
+    }
+    // Dx e Sx con valori diversi: serve di rado, ma deve essere a portata di tocco (le ripetizioni del lato debole sono spesso meno)
+    if (u.coppia) {
+      el.append(h('button', { class: 'btn plain sm pl-0 mb-2', onClick: () => {
+        if (split) { upd({ load: s.load ?? null, reps: s.reps ?? null, durationSec: s.durationSec ?? null, ...(s.autoLoad ? { autoLoad: true } : {}) }); latiAperti.delete(u.id); redrawEntry(e.id); } else { latiAperti.add(u.id); redrawEntry(e.id); }
+      } }, split ? 'Stessi valori per Dx e Sx' : 'Valori diversi per Dx e Sx'));
+    }
     const key = rpeMode;
     const opts = rpeMode === 'rpe' ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4];
     el.append(h('div', { class: 'rpe', role: 'group', 'aria-label': rpeMode === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)' },
       h('span', { class: 'lbl' }, rpeMode.toUpperCase()),
       opts.map((v) => h('button', { 'aria-pressed': String(s[key] === v && s[key] != null), onClick: () => upd({ [key]: s[key] === v ? null : v }) }, String(v)))));
-    // Nota, disagio e riscaldamento servono di rado: stanno dietro un tocco, così il pannello resta leggibile durante la serie.
-    // Si aprono da soli se la serie ne ha già uno.
+    // Nota e disagio servono di rado: stanno dietro un tocco, così il pannello resta leggibile durante la serie.
+    // Si aprono da soli se la serie ne ha già uno. Nota e disagio stanno sulla prima riga della serie (non si contano due volte).
     const extra = h('div', { class: 'extra' });
-    const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', value: s.note || '', 'aria-label': 'Nota sulla serie', onChange: (ev) => upd({ note: ev.target.value.trim() }, { quiet: true }) });
+    const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', value: s.note || '', 'aria-label': 'Nota sulla serie', onChange: (ev) => upd({ note: ev.target.value.trim() }, { quiet: true, su: [s.id] }) });
     extra.append(h('div', { class: 'row mb-3' }, h('div', { class: 'grow' }, note),
-      h('button', { class: 'chip', 'aria-pressed': String(!!s.flag), onClick: () => upd({ flag: !s.flag }) }, 'Disagio')));
-    extra.append(h('div', { class: 'row mb-3 gap-3' },
-      h('button', { class: 'chip', 'aria-pressed': String(!!s.warmup), onClick: () => upd({ warmup: !s.warmup }) }, 'Riscaldamento'),
-      s.warmup ? h('span', { class: 'foot' }, 'Non conta come serie di lavoro né nei massimali.') : null));
-    const aperto = !!(s.note || s.flag || s.warmup || extraAperti.has(s.id));
+      h('button', { class: 'chip', 'aria-pressed': String(flagAny), onClick: () => upd({ flag: !flagAny }, { su: flagAny ? ids : [s.id] }) }, 'Disagio')));
+    // Un riscaldamento messo per sbaglio si riporta tra le serie di lavoro. Il contrario non esiste: una serie di lavoro non si trasforma
+    // in riscaldamento (toglieva una serie dalla scheda); il riscaldamento si aggiunge come serie in più («Aggiungi riscaldamento»).
+    if (u.warmup) {
+      extra.append(h('div', { class: 'row mb-3 gap-3' },
+        h('button', { class: 'chip', onClick: () => upd({ warmup: false }) }, 'Non è un riscaldamento'),
+        h('span', { class: 'foot' }, 'Non conta come serie di lavoro né nei massimali.')));
+    }
+    const aperto = !!(s.note || flagAny || extraAperti.has(u.id));
     extra.hidden = !aperto;
     const altro = h('button', { class: 'btn plain sm altro', 'aria-expanded': String(aperto), onClick: (ev) => {
       extra.hidden = !extra.hidden;
-      if (extra.hidden) extraAperti.delete(s.id); else { extraAperti.add(s.id); compare(extra); }
+      if (extra.hidden) extraAperti.delete(u.id); else { extraAperti.add(u.id); compare(extra); }
       ev.currentTarget.setAttribute('aria-expanded', String(!extra.hidden));
-    } }, icon('regola'), h('span', null, 'Nota, disagio, riscaldamento'));
+    } }, icon('regola'), h('span', null, 'Nota e disagio'));
     el.append(altro, extra);
     // superset: dopo questa serie si passa subito all'altro esercizio, senza recupero
-    if (!s.done && !s.warmup && compagno(w.entries, e.id)) {
+    if (!unitaFatta(u) && !u.warmup && compagno(w.entries, e.id)) {
       const seq = sequenzaSerie(w.entries);
-      const k = seq.findIndex((x) => x.setId === s.id);
-      const dopo = k >= 0 && !seq[k].fineGiro ? w.entries.find((x) => x.id === seq[k + 1]?.entryId) : null;
+      const kk = seq.findIndex((x) => x.setId === u.righe[u.righe.length - 1].id);
+      const dopo = kk >= 0 && !seq[kk].fineGiro ? w.entries.find((x) => x.id === seq[kk + 1]?.entryId) : null;
       el.append(h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, dopo ? `Poi: ${dopo.exerciseName}, senza recupero.` : 'Fine del giro: poi il recupero.'));
     }
     const actions = h('div', { class: 'row' });
-    if (prevSet && !s.done) {
+    if (prevSet && !unitaFatta(u)) {
       actions.append(h('button', { class: 'btn gray', 'aria-label': 'Copia precedente', title: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', onClick: () => {
         upd({ load: prevSet.load ?? null, reps: prevSet.reps ?? null, durationSec: prevSet.durationSec ?? null });
         toast(i > 0 ? 'Valori della serie precedente' : 'Valori dell\'ultima volta');
       } }, icon('copia'), 'Copia'));
     }
-    if (s.done) actions.append(h('button', { class: 'btn gray grow', onClick: () => upd({ done: false }) }, 'Segna non fatta'), h('button', { class: 'btn primary grow', onClick: () => setActive(firstUndone(), true) }, 'Ok'));
-    else actions.append(h('button', { class: 'btn primary grow fs-title3 fatta', style: 'min-height:56px', onClick: (ev) => finishSet(e, s, ev) }, icon('spunta'), 'Fatta'));
+    if (unitaFatta(u)) actions.append(h('button', { class: 'btn gray grow', onClick: () => upd({ done: false }) }, 'Segna non fatta'), h('button', { class: 'btn primary grow', onClick: () => setActive(firstUndone(), true) }, 'Ok'));
+    else actions.append(h('button', { class: 'btn primary grow fs-title3 fatta', style: 'min-height:56px', onClick: (ev) => finishSet(e, u, ev) }, icon('spunta'), 'Fatta'));
     el.append(actions);
     return el;
   }
@@ -449,17 +496,20 @@ export async function view(ctx, { id }) {
   const doppioTocco = (ev) => adesso() - ultimaFatta.t < 400 && Math.hypot((ev?.clientX ?? 0) - ultimaFatta.x, (ev?.clientY ?? 0) - ultimaFatta.y) < 40;
   root.addEventListener('click', (ev) => { if (!ev.target.closest?.('.fatta, .setrow')) ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
   root.addEventListener('input', () => { ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
-  function finishSet(e, s, ev) {
+  // `u`: la serie che si conclude (core/lati.js): una riga, oppure Dx e Sx insieme, con un solo tocco.
+  function finishSet(e, u, ev) {
     if (doppioTocco(ev)) return;
     ultimaFatta = { t: adesso(), x: ev?.clientX ?? 0, y: ev?.clientY ?? 0 };
     unlockAudio();
     tocco();
+    const s = u.righe[0];
+    const ultimaRiga = u.righe[u.righe.length - 1];
     const restPrima = w.rest;
-    const numero = visibleSets(e).filter((x) => !x.warmup).findIndex((x) => x.id === s.id) + 1;
-    const sdNext = e.laterality === 'unilaterale' && s.side ? (s.side === 'dx' ? 'sx' : 'dx') : null;
+    const numero = unitaSerie(e).filter((x) => !x.warmup).findIndex((x) => x.id === u.id) + 1;
+    // una riga sola di un lavoro unilaterale (sedute vecchie, lato scelto a mano): la successiva propone l'altro lato
+    const sdNext = e.laterality === 'unilaterale' && !u.coppia && s.side ? (s.side === 'dx' ? 'sx' : 'dx') : null;
     // senza carico indicato, per gli esercizi a peso corporeo vale il peso corporeo del profilo
-    mutateEntry(e.id, (x) => propagateLoad(updateSet(x, s.id, { done: true, ...autoBodyweightPatch(x, x.sets.find((z) => z.id === s.id), bodyKg) }, nowIso()), s.id));
-    // la serie successiva propone l'altro lato: sui lavori unilaterali basta un tocco
+    mutateEntry(e.id, (x) => u.righe.reduce((acc, r) => propagateLoad(updateSet(acc, r.id, { done: true, ...autoBodyweightPatch(acc, acc.sets.find((z) => z.id === r.id), bodyKg) }, nowIso()), r.id), x));
     if (sdNext) {
       const en = w.entries.find((x) => x.id === e.id);
       const nxt = visibleSets(en).find((x) => !x.done);
@@ -472,8 +522,8 @@ export async function view(ctx, { id }) {
     if (nxtEntry && nxtEntry.id !== e.id) redrawEntry(nxtEntry.id);
     drawBar();
     // il recupero parte solo a fine giro: in un superset, dopo la serie del secondo esercizio (e dura quanto il più lungo dei due)
-    const fineGiro = sequenzaSerie(w.entries).find((x) => x.setId === s.id)?.fineGiro !== false;
-    if (settings.restAuto && active && !s.warmup && fineGiro) startRest(recuperoDelGiro(w.entries, e.id, s.id, settings.restDefaultSec || 90));
+    const fineGiro = sequenzaSerie(w.entries).find((x) => x.setId === ultimaRiga.id)?.fineGiro !== false;
+    if (settings.restAuto && active && !u.warmup && fineGiro) startRest(recuperoDelGiro(w.entries, e.id, ultimaRiga.id, settings.restDefaultSec || 90));
     if (active) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     else stopRest();
     // un tocco sbagliato su «Fatta» si annulla subito: la serie torna da fare e il recupero appena partito si ferma
@@ -481,24 +531,41 @@ export async function view(ctx, { id }) {
     const annulla = () => {
       if (!live()) return;
       ultimaFatta = { t: -1e9, x: 0, y: 0 }; // dopo «Annulla» il prossimo «Fatta» è voluto, anche se subito e nello stesso punto
-      mutateEntry(e.id, (x) => updateSet(x, s.id, { done: false }, nowIso()));
+      mutateEntry(e.id, (x) => u.righe.reduce((acc, r) => updateSet(acc, r.id, { done: false }, nowIso()), x));
       if (restNuovo && w.rest === restNuovo) stopRest();
       active = s.id;
       redrawAll(); drawBar();
       requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     };
-    const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : s.warmup ? 'Riscaldamento fatto' : `Serie ${numero} fatta`;
+    const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : u.warmup ? 'Riscaldamento fatto' : `Serie ${numero} fatta`;
     toast(testo, { action: { label: 'Annulla', fn: annulla }, soloQui: true });
   }
 
+  // «Aggiungi serie»: nei lavori unilaterali è una serie intera (Dx e Sx), negli altri una riga. I valori partono da quelli dell'ultima serie di lavoro.
   function addNewSet(e) {
-    const vis = visibleSets(e);
-    const ref = vis[vis.length - 1];
-    const lato = e.laterality === 'unilaterale' && ref?.side ? (ref.side === 'dx' ? 'sx' : 'dx') : null; // sui lavori unilaterali la serie nuova è sull'altro lato
-    mutateEntry(e.id, (x) => addSet(x, ref ? { load: ref.load, reps: ref.reps, durationSec: ref.durationSec, side: lato } : {}, nowIso()));
-    const en = w.entries.find((x) => x.id === e.id);
-    active = visibleSets(en)[visibleSets(en).length - 1].id;
+    const lavoro = unitaSerie(e).filter((x) => !x.warmup);
+    const ref = lavoro[lavoro.length - 1]?.righe[0] || visibleSets(e).filter((x) => !x.warmup).pop();
+    const vals = ref ? { load: ref.load, reps: ref.reps, durationSec: ref.durationSec } : {};
+    let primaId = null;
+    if (e.laterality === 'unilaterale') {
+      mutateEntry(e.id, (x) => { const y = addCoppia(x, vals, nowIso()); primaId = y.sets[y.sets.length - 2].id; return y; });
+    } else {
+      mutateEntry(e.id, (x) => { const y = addSet(x, vals, nowIso()); primaId = y.sets[y.sets.length - 1].id; return y; });
+    }
+    active = primaId;
     redrawAll(); drawBar();
+  }
+
+  // «Aggiungi riscaldamento»: una serie in più, mai una serie di lavoro trasformata. Si può ripetere quante volte serve, ognuna
+  // con il suo carico: la nuova parte dai valori dell'ultimo riscaldamento (da cambiare), oppure vuota la prima volta.
+  function addWarmup(e) {
+    const prec = unitaSerie(e).filter((x) => x.warmup).pop()?.righe[0];
+    const vals = prec ? { load: prec.load ?? null, reps: prec.reps ?? null } : {};
+    let nuovaId = null;
+    mutateEntry(e.id, (x) => { const r = addRiscaldamento(x, vals, nowIso()); nuovaId = r.nuova.id; return r.entry; });
+    active = nuovaId;
+    redrawAll(); drawBar();
+    requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: riduci() ? 'auto' : 'smooth' }));
   }
 
   async function entryMenu(e) {
@@ -507,19 +574,14 @@ export async function view(ctx, { id }) {
     const v = await chooseAction(e.exerciseName, [
       ex ? { label: 'Come si esegue (video e istruzioni)', value: 'info', icon: 'video' } : null,
       { label: 'Sostituisci esercizio', value: 'swap', icon: 'scambia' },
-      e.measure === 'kg_reps' && !e.skipped ? { label: 'Aggiungi riscaldamento', value: 'warm', icon: 'fiamma' } : null,
+      e.measure === 'kg_reps' && !e.skipped ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'fiamma' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
       e.skipped ? null : { label: 'Salta esercizio', value: 'skip', icon: 'salta' },
       !hasDone && !e.plan ? { label: 'Rimuovi dalla seduta', value: 'remove', icon: 'cestino', danger: true } : null,
     ].filter(Boolean));
     if (v === 'info') showExercise(ex);
     if (v === 'swap') substitute(e);
-    if (v === 'warm') {
-      // una serie di riscaldamento in testa all'esercizio: non conta nel volume, nei record né nelle stime
-      const nuova = newSet({ warmup: true }, nowIso());
-      mutateEntry(e.id, (x) => ({ ...x, sets: [nuova, ...x.sets] }));
-      active = nuova.id; redrawAll(); drawBar();
-    }
+    if (v === 'warm') addWarmup(e);
     if (v === 'rest') { unlockAudio(); startRest(e.plan?.restSec || settings.restDefaultSec || 90); }
     if (v === 'skip') { mutateEntry(e.id, (x) => ({ ...x, skipped: true, skipReason: 'saltato' })); active = firstUndone(); redrawAll(); drawBar(); }
     if (v === 'remove') { w = { ...w, entries: w.entries.filter((x) => x.id !== e.id) }; persist(); active = firstUndone(); redrawAll(); drawBar(); }
@@ -615,12 +677,13 @@ export async function view(ctx, { id }) {
   function confronto() {
     if (!['completata', 'parziale'].includes(w.status)) return null;
     const righe = w.entries.filter((e) => e.plan || visibleSets(e).some((x) => x.done)).map((e) => {
-      // nei lavori «per lato» si contano le righe (Dx e Sx a parte): una serie a metà non sparisce nell'arrotondamento
-      const perLato = e.laterality === 'unilaterale' && e.plan?.perLato;
-      const fatte = visibleSets(e).filter((x) => x.done && !x.warmup).length;
-      const previste = e.plan?.sets ? e.plan.sets * (perLato ? 2 : 1) : null;
-      const stato = e.skipped || !fatte ? 'saltata' : previste && fatte < previste ? 'parziale' : 'completata';
-      const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${fatte}${previste ? ` di ${previste}` : ''} serie${perLato ? ', Dx e Sx contate a parte' : ''}`;
+      // nei lavori unilaterali una serie comprende Dx e Sx (core/lati.js); le sedute con i lati scritti a mano contano le righe
+      const c = conteggioSerie(e);
+      const righeFatte = visibleSets(e).filter((x) => x.done && !x.warmup).length;
+      const fatte = c.fatte || (c.previste ? 0 : righeFatte);
+      const previste = c.previste || null;
+      const stato = e.skipped || !(c.fatte || righeFatte) ? 'saltata' : previste && fatte < previste ? 'parziale' : 'completata';
+      const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${fatte}${previste ? ` di ${previste}` : ''} serie`;
       return cell({ title: e.exerciseName, sub, right: badge(stato, stato === 'completata' ? 'Fatto' : stato === 'parziale' ? 'In parte' : 'Non fatto') });
     });
     return righe.length ? h('div', { class: 'mb-3' }, groupH('Previsto e svolto'), list(...righe)) : null;
@@ -630,9 +693,10 @@ export async function view(ctx, { id }) {
     if (live()) { replace(summaryBox); return; }
     const sum = workoutSummary(w);
     const recs = ['completata', 'parziale'].includes(w.status) ? workoutRecords(others.concat([w]), w) : [];
+    const cs = conteggioSeduta(w);
     replace(summaryBox,
       h('div', { class: 'grid2 mb-3' },
-        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Serie svolte'), h('div', { class: 'mid' }, String(sum.sets), sum.planned ? h('small', { class: 'muted fs-sub' }, ` / ${sum.planned}`) : null)),
+        h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Serie svolte'), h('div', { class: 'mid' }, String(cs.fatte), cs.previste ? h('small', { class: 'muted fs-sub' }, ` / ${cs.previste}`) : null)),
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Volume'), h('div', { class: 'mid' }, sum.volume ? kgFmt(Math.round(sum.volume)) : '—', sum.volume ? h('small', { class: 'muted fs-sub' }, ' kg') : null)),
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Durata'), h('div', { class: 'mid' }, w.durationMin ? String(w.durationMin) : '—', w.durationMin ? h('small', { class: 'muted fs-sub' }, ' min') : null)),
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo della seduta'), h('div', { class: 'mid' }, w.sessionRpe ? `${w.sessionRpe}/10` : '—'))),
