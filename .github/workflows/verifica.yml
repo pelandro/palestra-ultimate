@@ -14,8 +14,12 @@ jobs:
       # Nessuna dipendenza da installare: i test usano solo Node.
       - run: npm test
 
-  # Prova completa nel browser (Chromium via Playwright, solo in CI: l'app non ha dipendenze a runtime) a più
-  # dimensioni di schermo (320, 375, 390, 430, tablet, desktop), tema chiaro e scuro, offline, backup e aggiornamento.
+  # Prova nel browser con DUE motori, in due lavori separati: l'esito di Chromium e quello di WebKit si leggono distintamente.
+  # Playwright solo per questa verifica: non entra in package.json né nell'app.
+  # WebKit di Playwright è il motore di Safari, non Safari né un iPhone fisico: non sostituisce la prova su un iPhone vero.
+
+  # Chromium: prova completa a più dimensioni di schermo (320, 375, 390, 430, tablet, desktop), tema chiaro e scuro,
+  # offline, backup e aggiornamento, poi la prova «da iPhone» (profili iPhone, gesti, tastiera, area sicura, schermate).
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -26,15 +30,56 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Playwright solo per questa verifica: non entra in package.json né nell'app.
       - run: npm install --no-save --no-package-lock playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       # il contesto «runner» non esiste a livello di lavoro: la cartella degli screenshot si imposta nel passo
-      - run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser
-      - run: npm run test:aggiornamento
+      - name: Chromium — prova completa
+        run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser:chromium
+      - name: Chromium — prova da iPhone
+        run: SHOTS="$RUNNER_TEMP/iphone" npm run test:iphone:chromium
+      - name: Aggiornamento reale (Chromium)
+        run: npm run test:aggiornamento
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: schermate-prova-browser
+          name: schermate-prova-browser-chromium
           path: ${{ runner.temp }}/schermate
           retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schermate-iphone-chromium
+          path: ${{ runner.temp }}/iphone
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # WebKit: la stessa prova completa e la prova «da iPhone» con i profili iPhone di Playwright.
+  browser-webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps webkit
+      - name: WebKit — prova completa
+        run: SHOTS="$RUNNER_TEMP/schermate" npm run test:browser:webkit
+      - name: WebKit — prova da iPhone
+        run: SHOTS="$RUNNER_TEMP/iphone" npm run test:iphone:webkit
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: schermate-prova-browser-webkit
+          path: ${{ runner.temp }}/schermate
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schermate-iphone-webkit
+          path: ${{ runner.temp }}/iphone
+          retention-days: 7
+          if-no-files-found: ignore

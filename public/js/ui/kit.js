@@ -201,7 +201,9 @@ function trascinabile(sheet, scrim, { chiudi, annulla }) {
   sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) inizia(e.touches[0].clientY, e.target); else st = null; }, { passive: true });
   sheet.addEventListener('touchmove', (e) => { if (muovi(e.touches[0].clientY)) e.preventDefault(); }, { passive: false });
   sheet.addEventListener('touchend', termina);
-  sheet.addEventListener('touchcancel', termina);
+  // Il sistema ha interrotto il dito (chiamata, centro di controllo, gesto di sistema): non è una scelta dell'utente,
+  // quindi il pannello torna al suo posto senza chiudersi, anche se era stato trascinato oltre la soglia.
+  sheet.addEventListener('touchcancel', () => { const attivo = st?.attivo; st = null; if (attivo) torna(); });
   // con il mouse (computer, prove automatiche): stesso comportamento
   sheet.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;

@@ -1,156 +1,40 @@
 // Prova completa nel browser (Playwright) su schermo da telefono, con i flussi reali dell'app.
-// Uso: npm run test:browser — screenshot nella cartella indicata da SHOTS (predefinita: ./prova-schermate).
-const { chromium } = require('playwright');
+// Uso: npm run test:browser (Chromium) oppure npm run test:browser:webkit (motore WebKit) — la stessa prova per i due motori,
+// con risultati separati. Screenshot nella cartella indicata da SHOTS (predefinita: ./prova-schermate, ./prova-schermate/webkit per WebKit).
+// WebKit di Playwright è il motore di Safari, non Safari: non è una prova su iPhone fisico.
+const playwright = require('playwright');
 const path = require('path');
 const fs = require('fs');
 const assert = require('assert');
 
-const SHOTS = process.env.SHOTS || path.join(__dirname, '..', 'prova-schermate');
+const MOTORE = (process.env.MOTORE || 'chromium').toLowerCase();
+assert.ok(['chromium', 'webkit'].includes(MOTORE), `MOTORE deve essere chromium o webkit (ricevuto: ${MOTORE})`);
+const SHOTS = process.env.SHOTS || path.join(__dirname, '..', 'prova-schermate', MOTORE === 'chromium' ? '' : MOTORE);
 fs.mkdirSync(SHOTS, { recursive: true });
 const problemi = [];
 const nota = (m) => { problemi.push(m); console.log('  ! ' + m); };
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const giorno = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
 
-async function controlloLayout(page, nome) {
-  const r = await page.evaluate(() => {
-    const out = { overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 || document.getElementById('view').scrollWidth > document.getElementById('view').clientWidth + 1, piccoli: [], tagliati: [] };
-    const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('.sr'); };
-    for (const el of document.querySelectorAll('button, a.btn, a.cell, a.tab, a.chip, a.back, a.navbtn, a.iconbtn, input:not([type=file]):not([type=checkbox]), select, textarea')) {
-      if (!vis(el)) continue;
-      const b = el.getBoundingClientRect();
-      if (b.height < 40 || b.width < 36) out.piccoli.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 22)}" ${Math.round(b.width)}x${Math.round(b.height)}`);
-    }
-    for (const el of document.querySelectorAll('.back span')) if (vis(el) && el.scrollWidth > el.clientWidth + 1) out.tagliati.push(`indietro: ${el.textContent}`);
-    for (const el of document.querySelectorAll('.btn, .cell .t, .chip, .tab span')) {
-      if (vis(el) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && getComputedStyle(el).textOverflow !== 'ellipsis') out.tagliati.push((el.textContent || '').trim().slice(0, 30));
-    }
-    return out;
-  });
-  if (r.overflow) nota(`${nome}: scorrimento orizzontale`);
-  if (r.piccoli.length) nota(`${nome}: controlli piccoli: ${[...new Set(r.piccoli)].slice(0, 6).join(' | ')}`);
-  if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
-  await controlloBarre(page, nome);
-  await controlloSpazi(page, nome);
-  // di nuovo con la pagina scorsa: il titolo compatto compare accanto ai pulsanti
-  try {
-    const scorso = await page.evaluate(() => { const v = document.getElementById('view'); if (v.scrollHeight <= v.clientHeight + 200) return false; v.scrollTop = 300; return true; });
-    if (scorso) { await page.waitForTimeout(350); await controlloBarre(page, nome + ' (scorsa)'); await page.evaluate(() => { document.getElementById('view').scrollTop = 0; }); }
-  } catch (e) { console.log(`  (${nome}: controllo a pagina scorsa saltato: ${e.message.split('\n')[0]})`); }
-}
-
-// Spaziature e sovrapposizioni: schede, liste e avvisi uno sotto l'altro devono avere sempre lo stesso respiro (mai
-// attaccati), e nessun pulsante o campo deve coprirne un altro né stargli addosso nella stessa riga.
-async function controlloSpazi(page, nome) {
-  const r = await page.evaluate(() => {
-    const out = [];
-    const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.position !== 'fixed' && !el.closest('.sr, svg, #layer, .restpill, .banner-update'); };
-    const nom = (el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} «${(el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 22)}»`;
-    const BLOCCO = '.card, .list, .notice, .sec, section, .segmented, .chips, .hint, .empty, .btn.block, .stack, .grid2, .grid-wide, .ring-wrap';
-    // 1. blocchi consecutivi nello stesso contenitore
-    for (const parent of document.querySelectorAll('#view .page, #view .sec, #view .stack, #view .card')) {
-      const kids = [...parent.children].filter((c) => vis(c) && c.matches(BLOCCO) && getComputedStyle(c).position !== 'sticky');
-      for (let i = 1; i < kids.length; i++) {
-        const a = kids[i - 1].getBoundingClientRect(); const b = kids[i].getBoundingClientRect();
-        const gap = b.top - a.bottom;
-        if (gap < 6 && b.top >= a.top) out.push(`attaccati (${Math.round(gap)} px): ${nom(kids[i - 1])} e ${nom(kids[i])}`);
-      }
-    }
-    // 2. controlli che si coprono (esclusi i contenitori e i contenuti di uno stesso controllo)
-    const ctl = [...document.querySelectorAll('#view button, #view a[href], #view input:not([type=hidden]):not(.sr), #view select, #view textarea, #tabbar a')].filter((e) => vis(e) && !e.closest('.sr') && e.getAttribute('tabindex') !== '-1' || e.matches('input[type=checkbox]'));
-    const rects = ctl.map((e) => [e, e.getBoundingClientRect()]);
-    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
-      const [a, ra] = rects[i]; const [b, rb] = rects[j];
-      if (a.contains(b) || b.contains(a)) continue;
-      // barre fisse e barra delle schede: il contenuto scorre sotto di loro, non è una sovrapposizione
-      const fissa = (e) => e.closest('.nav, .sessionbar, #tabbar, .sheet');
-      if (!!fissa(a) !== !!fissa(b)) continue;
-      const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left); const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
-      if (w > 2 && h > 2) out.push(`si coprono: ${nom(a)} e ${nom(b)}`);
-    }
-    // 3. pulsanti nella stessa riga troppo vicini
-    for (const parent of document.querySelectorAll('#view .row, #view .stack, #view .grid2, #view .acts, #view .chips')) {
-      const kids = [...parent.children].filter((c) => vis(c) && c.matches('.btn, .chip, .iconbtn, button, .card.tap'));
-      for (let i = 1; i < kids.length; i++) {
-        const a = kids[i - 1].getBoundingClientRect(); const b = kids[i].getBoundingClientRect();
-        const stessaRiga = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
-        const gapX = b.left - a.right;
-        if (stessaRiga && gapX >= 0 && gapX < 5 && !parent.matches('.segmented')) out.push(`troppo vicini (${Math.round(gapX)} px): ${nom(kids[i - 1])} e ${nom(kids[i])}`);
-      }
-    }
-    return out;
-  });
-  for (const m of [...new Set(r)].slice(0, 6)) nota(`${nome}: ${m}`);
-}
-
-// Barre e pannelli: i pulsanti e il titolo non si devono sovrapporre (è già successo: «Salva» sopra «Nuova attività»),
-// il pulsante a destra deve stare a destra, il documento non deve scorrere e la barra delle schede deve toccare il fondo.
-async function controlloBarre(page, nome) {
-  const r = await page.evaluate(() => {
-    const out = [];
-    const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
-    const incrocia = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-    const nom = (el) => (el.getAttribute('aria-label') || el.textContent || el.className || el.tagName).toString().trim().slice(0, 24);
-    const gruppi = [];
-    for (const nav of document.querySelectorAll('.nav')) {
-      const t = nav.querySelector('.ctitle');
-      const voci = [...nav.querySelectorAll('.left > *, .right > *')].filter(vis);
-      if (t && vis(t) && +getComputedStyle(t).opacity > 0.5) voci.push(t);
-      gruppi.push({ voci, contenitore: nav, destra: nav.querySelector('.right'), tipo: 'barra' });
-    }
-    for (const bar of document.querySelectorAll('.sheet-bar')) gruppi.push({ voci: [...bar.children].filter((c) => vis(c) && (c.textContent || '').trim()), contenitore: bar, destra: bar.querySelector('.r'), tipo: 'pannello' });
-    for (const g of gruppi) {
-      const rr = g.voci.map((el) => [el, el.getBoundingClientRect()]);
-      for (let i = 0; i < rr.length; i++) for (let j = i + 1; j < rr.length; j++) if (incrocia(rr[i][1], rr[j][1])) out.push(`${g.tipo}: «${nom(rr[i][0])}» si sovrappone a «${nom(rr[j][0])}»`);
-      if (g.destra && vis(g.destra) && g.destra.children.length) {
-        const c = g.contenitore.getBoundingClientRect(); const d = g.destra.getBoundingClientRect();
-        if (d.right < c.right - 30 || d.left < c.left + c.width / 2 - 1) out.push(`${g.tipo}: i pulsanti a destra non stanno a destra (${Math.round(d.left)}–${Math.round(d.right)} su ${Math.round(c.width)})`);
-      }
-    }
-    const se = document.scrollingElement;
-    if (se.scrollTop !== 0 || se.scrollLeft !== 0) out.push(`il documento è scorso (${se.scrollTop})`);
-    const tb = document.getElementById('tabbar');
-    if (tb && vis(tb) && Math.abs(tb.getBoundingClientRect().bottom - innerHeight) > 1) out.push(`la barra delle schede non tocca il fondo (${Math.round(tb.getBoundingClientRect().bottom)} su ${innerHeight})`);
-    return out;
-  });
-  for (const m of [...new Set(r)].slice(0, 5)) nota(`${nome}: ${m}`);
-}
-
-// Controlli sui moduli: etichette su una riga, campi allineati, frecce dei menu, nessun segnaposto doppio,
-// caselle di spunta di dimensione normale, nessun contorno del browser sui campi.
-async function controlloModuli(page, nome) {
-  const r = await page.evaluate(() => {
-    const out = { vanno_a_capo: [], allineamento: [], senzaFreccia: 0, doppioni: 0, caselle: [], contorno: [] };
-    for (const l of document.querySelectorAll('.formcell:not(.col) > label')) if (l.getBoundingClientRect().height > 28) out.vanno_a_capo.push(l.textContent);
-    for (const g of document.querySelectorAll('.grid2, .row')) {
-      const campi = [...g.children].filter((c) => c.classList.contains('field')).map((c) => c.querySelector('input,select,textarea')).filter(Boolean);
-      if (campi.length > 1 && new Set(campi.map((c) => Math.round(c.getBoundingClientRect().top))).size > 1) out.allineamento.push(campi.map((c) => c.getAttribute('aria-label') || c.placeholder || c.tagName).join('/'));
-    }
-    for (const s of document.querySelectorAll('select')) if (getComputedStyle(s).backgroundImage === 'none') out.senzaFreccia += 1;
-    for (const i of document.querySelectorAll('.formcell input')) if (i.type !== 'checkbox' && i.placeholder && [...i.parentElement.querySelectorAll('.unit')].some((u) => u.textContent.trim() === i.placeholder)) out.doppioni += 1;
-    for (const c of document.querySelectorAll('input[type=checkbox]:not([role=switch])')) { const b = c.getBoundingClientRect(); if (b.width > 26 || b.height > 26) out.caselle.push(`${Math.round(b.width)}x${Math.round(b.height)}`); }
-    for (const i of document.querySelectorAll('input:not([type=checkbox]), textarea, select')) { i.focus(); if (getComputedStyle(i).outlineStyle !== 'none') out.contorno.push(i.getAttribute('aria-label') || i.tagName); i.blur(); }
-    return out;
-  });
-  if (r.vanno_a_capo.length) nota(`${nome}: etichette a capo: ${r.vanno_a_capo.join(' | ')}`);
-  if (r.allineamento.length) nota(`${nome}: campi non allineati: ${r.allineamento.slice(0, 3).join(' | ')}`);
-  if (r.senzaFreccia) nota(`${nome}: ${r.senzaFreccia} menu senza freccia`);
-  if (r.doppioni) nota(`${nome}: segnaposto uguale all'unità`);
-  if (r.caselle.length) nota(`${nome}: caselle di spunta fuori misura ${r.caselle[0]}`);
-  if (r.contorno.length) nota(`${nome}: contorno del browser sui campi: ${[...new Set(r.contorno)].slice(0, 3).join(', ')}`);
-}
+const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = require('./controlli-layout.cjs').creaControlli(nota);
 
 (async () => {
   const { creaServer } = await import('./serve.js');
   const server = creaServer();
   await new Promise((r) => server.listen(0, r));
   const base = `http://localhost:${server.address().port}/`;
-  const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true, locale: 'it-IT', permissions: ['clipboard-read', 'clipboard-write'] });
+  const browser = await playwright[MOTORE].launch();
+  console.log(`Motore: ${MOTORE} ${browser.version()}`);
+  // WebKit non ammette i permessi «clipboard-*» di Playwright: lì il contenuto degli appunti non si legge (si controlla solo l'avviso di copia)
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true, locale: 'it-IT', ...(MOTORE === 'chromium' ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
   const page = await ctx.newPage();
   const errori = [];
-  page.on('pageerror', (e) => errori.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errori.push('console: ' + m.text()); });
+  // gli errori della console dicono in quale sezione della prova sono comparsi
+  let sezione = '';
+  const stampa = console.log.bind(console);
+  console.log = (...a) => { const t = String(a[0]); if (/^\d+[a-z]?\. /.test(t)) sezione = t.slice(0, 40); stampa(...a); };
+  page.on('pageerror', (e) => errori.push(`pageerror [${sezione}]: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errori.push(`console [${sezione}]: ${m.text()}`); });
   const shot = async (nome) => { await page.waitForTimeout(300); await page.waitForFunction(() => document.getAnimations().filter((x) => x.playState === 'running' && !(x instanceof CSSTransition) && x.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 3000 }).catch(() => {}); await page.screenshot({ path: path.join(SHOTS, nome + '.png') }); await controlloLayout(page, nome); };
   const btn = (name, o = {}) => page.getByRole('button', { name, ...o }).first();
   // attende la fine delle animazioni finite (le entrate dei pannelli e delle schermate), non di quelle continue
@@ -469,7 +353,7 @@ async function controlloModuli(page, nome) {
   assert.ok(testoRichiesta.indexOf('BASE METODOLOGICA') < testoRichiesta.indexOf('DATI (JSON)'));
   await btn('Copia la richiesta').click();
   await page.waitForSelector('.toast:has-text("Copiato")');
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), testoRichiesta, 'gli appunti contengono esattamente il testo mostrato');
+  if (MOTORE === 'chromium') assert.equal(await page.evaluate(() => navigator.clipboard.readText()), testoRichiesta, 'gli appunti contengono esattamente il testo mostrato');
   await page.getByRole('switch', { name: 'Test atletici' }).click();
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"tests"'));
   await page.getByRole('switch', { name: 'Base metodologica' }).click();
@@ -1086,18 +970,35 @@ async function controlloModuli(page, nome) {
   if (!sw) nota('service worker non registrato'); else {
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.waitForTimeout(1200);
-    await ctx.setOffline(true);
+    // Chromium: rete spenta dal contesto. WebKit di Playwright con rete spenta e service worker dà un errore interno al ricaricamento
+    // (limite dello strumento, non dell'app): lì si spegne il server locale, e il service worker deve rispondere da solo.
+    const porta = server.address().port;
+    const rete = async (accesa) => {
+      if (MOTORE === 'chromium') return ctx.setOffline(!accesa);
+      if (accesa) await new Promise((r) => server.listen(porta, r));
+      else { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
+    };
+    await rete(false);
     await page.reload({ timeout: 15000 });
     await page.waitForSelector('.page', { timeout: 15000 });
     await page.goto(base + 'index.html', { timeout: 15000 });
     await page.waitForSelector('.page', { timeout: 15000 });
     console.log('   app caricata offline, anche da /index.html');
-    await ctx.setOffline(false);
+    await rete(true);
   }
 
   await browser.close(); server.close();
-  if (errori.length) { console.log('\nERRORI NELLA CONSOLE:'); [...new Set(errori)].forEach((e) => console.log(' - ' + e)); }
+  // Unico errore ammesso, e solo qui: nella sezione 10 la prova cancella di proposito l'archivio sotto i piedi dell'app, che si
+  // ricarica da sola (db.onversionchange). Se in quell'istante qualcosa sta ancora scrivendo, WebKit lo segnala con
+  // «InvalidStateError … connection is closing» (Chromium no). Succede solo per quella cancellazione voluta; ogni altro errore resta un fallimento.
+  const atteso = (e) => /^console \[10\. Backup, azzeramento e ripristino\]: InvalidStateError: .*database connection is closing/.test(e);
+  const veri = errori.filter((e) => !atteso(e));
+  const ammessi = errori.filter(atteso);
+  if (ammessi.length) console.log(`\n(Ammesso: ${new Set(ammessi).size} errore per la cancellazione volontaria dell'archivio nella sezione 10 — vedi il commento nel codice.)`);
+  if (veri.length) { console.log('\nERRORI NELLA CONSOLE:'); [...new Set(veri)].forEach((e) => console.log(' - ' + e)); }
   console.log(problemi.length ? `\nSegnalazioni (${problemi.length}):` : '\nNessuna segnalazione di impaginazione.');
   problemi.forEach((p) => console.log(' - ' + p));
-  process.exit(errori.length || problemi.length ? 1 : 0);
+  const esito = veri.length || problemi.length ? 'NON SUPERATO' : 'SUPERATO';
+  console.log(`\n${MOTORE.toUpperCase()} (prova completa): ${esito}${MOTORE === 'webkit' ? ' — verifica del motore WebKit, non equivale a Safari su iPhone fisico.' : ''}`);
+  process.exit(veri.length || problemi.length ? 1 : 0);
 })().catch((e) => { console.error('\nPROVA FALLITA:', e.message); process.exit(1); });

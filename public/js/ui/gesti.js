@@ -45,5 +45,13 @@ export function indietroConGesto() {
     anima(el, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 200, easing: CURVA });
   };
   document.addEventListener('touchend', termina);
-  document.addEventListener('touchcancel', termina);
+  // Un gesto interrotto dal sistema (touchcancel) non è un «indietro»: la schermata torna al suo posto senza cambiare.
+  document.addEventListener('touchcancel', () => {
+    stacca();
+    if (!st?.attivo) { st = null; return; }
+    const { el, dx } = st;
+    st = null;
+    el.style.transform = ''; el.style.opacity = '';
+    anima(el, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 200, easing: CURVA });
+  });
 }

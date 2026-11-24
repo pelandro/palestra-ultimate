@@ -28,11 +28,14 @@ Una PWA su iPhone può ricevere notifiche solo da un server (Web Push) e non pu�
 ```bash
 npm start            # app su http://localhost:8080
 npm test             # test (solo Node, nessuna dipendenza)
-npm run test:browser # prova completa nel browser (320, 375, 390, 430, tablet, desktop; serve Playwright; gira anche in CI)
+npm run test:browser # prova completa nel browser su Chromium (320, 375, 390, 430, tablet, desktop; serve Playwright; gira anche in CI)
+npm run test:browser:webkit  # la stessa prova sul motore WebKit (quello di Safari: non è Safari né un iPhone vero)
+npm run test:iphone:chromium # prova «da iPhone» (profili iPhone, gesti, tastiera, area sicura, schermate) su Chromium
+npm run test:iphone:webkit   # la stessa su WebKit
 npm run test:aggiornamento # verifica che l'aggiornamento da main non perda dati
 ```
 
-Pubblicazione su Cloudflare e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md`](docs/DISTRIBUZIONE.md).
+Pubblicazione su Cloudflare e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md`](docs/DISTRIBUZIONE.md). Prove nel browser con Chromium e WebKit, e che cosa non dimostrano: [`docs/PROVE_BROWSER.md`](docs/PROVE_BROWSER.md).
 
 ## Privacy e backup
 

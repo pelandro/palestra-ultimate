@@ -1,5 +1,16 @@
 # Cronologia delle modifiche
 
+## 0.9.1
+
+Seconda prova nel browser con il motore WebKit (quello di Safari), accanto a Chromium, e una correzione trovata proprio da quella prova. Nessun cambio ai dati.
+
+- **Gesto interrotto dal sistema (`touchcancel`)**: se iOS interrompe il dito a metà (una chiamata, il centro di controllo, un gesto di sistema), un pannello trascinato oltre la soglia non si chiude più e il gesto «indietro» dal bordo non cambia più schermata: pannello e schermata tornano al loro posto. Prima l'interruzione veniva trattata come un dito alzato.
+- **Prova nel browser con due motori, risultati separati**: `npm run test:browser:chromium` e `npm run test:browser:webkit` eseguono la stessa prova completa; in CI girano in due lavori distinti («browser» per Chromium, «browser-webkit» per WebKit).
+- **Nuova prova «da iPhone»** (`npm run test:iphone:webkit` e `test:iphone:chromium`): profili iPhone reali di Playwright (iPhone SE, 14, 15 Pro Max e 14 in orizzontale) con viewport, tocco e scala dello schermo; navigazione, gesti, `touchcancel`, pannelli trascinabili, tastiera, timer di recupero, completamento delle serie, area sicura, scorrimento, finestre, tema chiaro/scuro/automatico; screenshot di tutte le schermate principali nei due temi, con controllo di scorrimento orizzontale, sovrapposizioni, testi tagliati e contenuti coperti dalla barra.
+- **Limiti dichiarati**: WebKit di Playwright è il motore di Safari, non Safari né un iPhone fisico. Gesti, tastiera e area sicura sono simulati (eventi touch sintetici, `visualViewport` finta, variabili `--sat/--sab/--sal/--sar` impostate a mano): verificano che l'app usi quei valori, non il comportamento di iOS.
+- I controlli di impaginazione della prova nel browser sono ora in un modulo condiviso (`tools/controlli-layout.cjs`), con gli stessi criteri di prima. Gli errori della console dicono in quale sezione sono comparsi.
+- Nella prova completa su WebKit l'unico errore ammesso è l'`InvalidStateError … connection is closing` che compare quando la prova cancella di proposito l'archivio (sezione 10); ogni altro errore resta un fallimento. Nel recupero offline di WebKit si spegne il server locale invece della rete del contesto (limite di Playwright con il service worker).
+
 ## 0.9.0
 
 Sistema grafico consolidato: le schermate usano tutte la stessa scala di testi, spaziature, angoli e colori. Nessun cambio ai dati né alle funzioni.
