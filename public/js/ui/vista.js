@@ -12,3 +12,20 @@ export function proteggiVista() {
   window.visualViewport?.addEventListener('resize', piuTardi);
   window.visualViewport?.addEventListener('scroll', riallinea);
 }
+
+// Tastiera su iPhone: la finestra resta alta come prima e la tastiera copre il fondo. I pannelli che salgono dal
+// basso devono stare sopra la tastiera, quindi se ne misura l'altezza (`--kb`) dalla parte visibile della finestra.
+export function seguiTastiera() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const root = document.documentElement;
+  const misura = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    // sotto gli 80 px non è una tastiera (barre del browser, zoom): si ignora
+    root.style.setProperty('--kb', `${kb > 80 ? kb : 0}px`);
+    root.classList.toggle('kb-aperta', kb > 80);
+  };
+  vv.addEventListener('resize', misura);
+  vv.addEventListener('scroll', misura);
+  misura();
+}

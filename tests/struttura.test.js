@@ -114,3 +114,17 @@ test('programmazione: nessuna soglia fuori da parametri.js (i moduli del motore 
     assert.ok(!trovata, `${f}: soglia numerica nel codice («${trovata?.[0]}»): spostala in parametri.js`);
   }
 });
+
+test('movimento: le animazioni passano tutte da movimento.js (che con «Riduci movimento» non anima) e non ci sono librerie', () => {
+  const dir = path.join(root, 'js');
+  const files = [];
+  const giro = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) giro(p); else if (f.name.endsWith('.js')) files.push(p); } };
+  giro(dir);
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    if (!f.endsWith(path.join('ui', 'movimento.js'))) assert.ok(!/\.animate\(/.test(src), `${path.relative(root, f)}: usa .animate() direttamente (usa anima() di movimento.js)`);
+    assert.ok(!/from ['"](https?:|motion|@formkit)/.test(src), `${path.relative(root, f)}: importa una libreria esterna`);
+  }
+  const mov = fs.readFileSync(path.join(dir, 'ui', 'movimento.js'), 'utf8');
+  assert.match(mov, /prefers-reduced-motion: reduce/);
+});

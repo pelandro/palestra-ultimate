@@ -151,8 +151,10 @@ async function controlloModuli(page, nome) {
   const errori = [];
   page.on('pageerror', (e) => errori.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errori.push('console: ' + m.text()); });
-  const shot = async (nome) => { await page.waitForTimeout(300); await page.screenshot({ path: path.join(SHOTS, nome + '.png') }); await controlloLayout(page, nome); };
+  const shot = async (nome) => { await page.waitForTimeout(300); await page.waitForFunction(() => document.getAnimations().filter((x) => x.playState === 'running' && !(x instanceof CSSTransition) && x.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 3000 }).catch(() => {}); await page.screenshot({ path: path.join(SHOTS, nome + '.png') }); await controlloLayout(page, nome); };
   const btn = (name, o = {}) => page.getByRole('button', { name, ...o }).first();
+  // attende la fine delle animazioni finite (le entrate dei pannelli e delle schermate), non di quelle continue
+  const fermo = () => page.waitForFunction(() => document.getAnimations().filter((x) => x.playState === 'running' && !(x instanceof CSSTransition) && x.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 3000 });
   const sheet = () => page.locator('.sheet');
   const vai = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(250); };
 
@@ -935,13 +937,98 @@ async function controlloModuli(page, nome) {
   await page.waitForSelector('.entry:has(.namebtn:text-is("Panca con manubri")) .panel', { timeout: 3000 });
   await shot('64-superset-recupero-fine-giro');
 
+  console.log('10f. Movimento e gesti: annulla dopo «Fatta», pannello trascinato, ritorno al punto, tocco sulla sezione, movimento ridotto');
+  // un tocco sbagliato su «Fatta» si annulla dall'avviso: la serie torna da fare
+  const fatteprima = await page.locator('.setrow.done').count();
+  await page.locator('.panel button:has-text("Fatta")').first().click();
+  await page.waitForSelector('.toast:has-text("fatta")');
+  assert.equal(await page.locator('.setrow.done').count(), fatteprima + 1);
+  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForFunction((n) => document.querySelectorAll('.setrow.done').length === n, fatteprima);
+  assert.ok(await page.locator('.panel button:has-text("Fatta")').count(), 'la serie annullata torna attiva');
+  console.log('   ok: annulla dopo «Fatta»');
+  // il recupero resta visibile fuori dalla seduta e riporta alla seduta
+  await page.locator('.panel button:has-text("Fatta")').first().click();
+  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.getByText('Avvia recupero').click();
+  await vai('calendario');
+  await page.waitForSelector('#restmini');
+  await shot('65-recupero-fuori-dalla-seduta');
+  await page.locator('#restmini').click();
+  await page.waitForSelector('.sessionbar');
+  // anche mentre la seduta entra animata il timer resta in basso, dentro lo schermo
+  await page.waitForTimeout(80);
+  const rp = await page.locator('.restpill').boundingBox();
+  assert.ok(rp && rp.y > 500 && rp.y + rp.height <= 844, `timer al suo posto durante l'entrata (${rp && Math.round(rp.y)})`);
+  assert.equal(await page.locator('#restmini').count(), 0, 'sulla seduta c\'è il timer grande, non la pillola');
+  console.log('   ok: recupero fuori dalla seduta');
+  // un pannello si chiude trascinandolo verso il basso dalla maniglia
+  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.waitForSelector('.sheet .grab');
+  await fermo();
+  const gb = await page.locator('.sheet .grab').boundingBox();
+  await page.mouse.move(gb.x + gb.width / 2, gb.y + 2);
+  await page.mouse.down();
+  for (let k = 1; k <= 8; k++) await page.mouse.move(gb.x + gb.width / 2, gb.y + 2 + k * 40);
+  await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector('#layer .sheet'));
+  await page.waitForFunction(() => !document.querySelector('#layer .sh'), null, { timeout: 2000 });
+  assert.equal(await page.locator('#app[inert]').count(), 0, 'chiuso il pannello, l\'app torna utilizzabile');
+  console.log('   ok: pannello trascinato');
+  // un trascinamento corto non chiude: il pannello torna su
+  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.waitForSelector('.sheet .grab');
+  await fermo();
+  const gb2 = await page.locator('.sheet .grab').boundingBox();
+  await page.mouse.move(gb2.x + gb2.width / 2, gb2.y + 2); await page.mouse.down();
+  for (const dy of [10, 20, 30, 40]) { await page.mouse.move(gb2.x + gb2.width / 2, gb2.y + dy); await page.waitForTimeout(60); }
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#layer .sheet').count(), 1, 'trascinamento corto: il pannello resta aperto');
+  await sheet().getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForFunction(() => !document.querySelector('#layer .sh'));
+  console.log('   ok: trascinamento corto');
+  // tornando indietro si ritrova il punto della lista in cui si era
+  await vai('esercizi');
+  await page.waitForSelector('.list .cell');
+  await page.evaluate(() => { document.getElementById('view').scrollTop = 900; });
+  const scrollPrima = await page.evaluate(() => document.getElementById('view').scrollTop);
+  const voce = page.locator('a.cell[href^="#/esercizi/"]').filter({ has: page.locator('.t') });
+  const visibile = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.cell[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
+  await voce.nth(visibile).click();
+  await page.waitForSelector('.nav .back');
+  await page.locator('.nav .back').click();
+  await page.waitForSelector('.list .cell');
+  await page.waitForTimeout(150);
+  const scrollDopo = await page.evaluate(() => document.getElementById('view').scrollTop);
+  assert.ok(Math.abs(scrollDopo - scrollPrima) < 40, `ritorno al punto della lista (${scrollPrima} → ${scrollDopo})`);
+  console.log('   ok: ritorno al punto');
+  // toccare la sezione in cui si è riporta in cima
+  await vai('progressi');
+  await page.waitForSelector('.chart');
+  await page.evaluate(() => { document.getElementById('view').scrollTop = 500; });
+  await page.locator('#tabbar a.tab[aria-current="page"]').click();
+  await page.waitForFunction(() => document.getElementById('view').scrollTop < 5, null, { timeout: 3000 });
+  console.log('   ok: tocco sulla sezione');
+  // movimento ridotto: nessuna animazione in corso cambiando schermata o aprendo un pannello
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await vai('oggi');
+  await page.waitForSelector('.largetitle');
+  assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'nessuna animazione con «Riduci movimento»');
+  await page.locator('.nav .navbtn[aria-label^="Aggiungi"]').click();
+  await page.waitForSelector('.sheet');
+  assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'il pannello compare senza animazione');
+  await btn('Annulla').click();
+  assert.equal(await page.locator('#layer .sh').count(), 0, 'con il movimento ridotto il pannello sparisce subito');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
   for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/esercizio/back_squat']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)

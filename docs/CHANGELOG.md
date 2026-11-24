@@ -1,5 +1,41 @@
 # Cronologia delle modifiche
 
+## 0.8.0
+
+Revisione dell'interfaccia: più rapida da usare durante l'allenamento e più naturale su iPhone. Nessun dato cambia formato (archivio versione 4, backup formato 4) e nessuna libreria nuova: animazioni e gesti sono fatti con CSS e con le funzioni del browser.
+
+**Seduta**
+- **Annulla dopo «Fatta»**: un tocco sbagliato si recupera subito dall'avviso; la serie torna da fare e il recupero appena partito si ferma.
+- **Pannello della serie più leggero**: carico, ripetizioni, sforzo e «Fatta» restano in vista; nota, disagio e riscaldamento stanno dietro un tocco (si aprono da soli se la serie ne ha già uno).
+- **Riscaldamento riconoscibile anche dalla forma**: riga con contorno tratteggiato, non solo la lettera «R».
+- **Timer di recupero più chiaro**: una linea che si riempie e l'esercizio che viene dopo. Se si esce dalla seduta mentre il timer corre, una pillola in basso tiene il tempo e riporta alla seduta con un tocco.
+- **Fine seduta**: «Previsto e svolto» esercizio per esercizio, con stato a parole e con la forma.
+- Piccolo segno di conferma quando una serie è fatta e, dove il telefono lo permette, un leggero tocco.
+
+**Navigazione e pannelli**
+- **Le schermate si muovono nel verso giusto**: andando avanti arrivano da destra, tornando indietro da sinistra, cambiando sezione in dissolvenza.
+- **Tornando indietro si ritrova il punto** in cui si era in una lista.
+- **Toccare la sezione in cui si è** (in basso) riporta in cima.
+- **Gesto «indietro» dal bordo sinistro** con l'app installata sulla schermata Home (in Safari c'è già quello del sistema).
+- **I pannelli dal basso si chiudono trascinandoli** verso il basso (dalla maniglia, dalla barra o dal contenuto già in cima) e scendono invece di sparire. Se ci sono modifiche non salvate, il pannello torna su e chiede.
+- **Con la tastiera aperta** i pannelli restano sopra la tastiera.
+- Lo scheletro di caricamento compare solo se il caricamento è lento (prima lampeggiava a ogni cambio di schermata).
+
+**Oggi**
+- Ordine per importanza: prima il prossimo allenamento, poi le altre cose di oggi, la settimana, i **progressi recenti** (nuovi record di carico misurati), il **prossimo impegno sportivo** con i giorni che mancano, il recupero.
+- Il «+» in alto apre un menu (seduta libera, allenamento di Ultimate, torneo o partita, test, altra attività).
+
+**Progressi e grafici**
+- Il periodo si sceglie con pillole a parole («Settimana», «Mese», «6 mesi», «Anno») invece di lettere, e non sembra più una seconda barra di sezioni.
+- Grafici e anelli si animano solo arrivando sulla schermata, non a ogni aggiornamento; le etichette ai bordi dei grafici non vengono più tagliate.
+
+**Altro**
+- Spostando un esercizio o una seduta nell'editor della scheda gli elementi scivolano al loro posto.
+- Gli avvisi brevi non vanno più a capo a metà schermo e non scivolano di lato quando compaiono.
+- **Riduci movimento** (impostazione del telefono): nessuna animazione, in nessuna parte dell'app.
+
+Non verificabile senza un iPhone vero: il leggero tocco (funziona solo da iOS 18 in poi), il gesto dal bordo e la posizione con la tastiera; sono provati in Chromium solo per quello che Chromium può simulare.
+
 ## 0.7.0
 
 **Superset**, ma solo tra esercizi che ha senso abbinare. Dati e backup precedenti restano compatibili (archivio versione 4, backup formato 4: il campo `abbinato` è facoltativo).

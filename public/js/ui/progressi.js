@@ -19,7 +19,7 @@ import { blocchiRiferimento, NOTA_RIFERIMENTI } from './programmazione.js';
 
 export const progressiTabs = (cur) => segLinks([['#/progressi', 'Riepilogo', cur === 'r'], ['#/progressi/esercizi', 'Esercizi', cur === 'e'], ['#/progressi/test', 'Test', cur === 't'], ['#/progressi/storico', 'Storico', cur === 's']]);
 
-const PERIODI = [['S', 'S'], ['M', 'M'], ['6M', '6M'], ['A', 'A']];
+const PERIODI = [['S', 'Settimana'], ['M', 'Mese'], ['6M', '6 mesi'], ['A', 'Anno']];
 const NOME_PERIODO = { S: 'questa settimana', M: 'ultimi 30 giorni', '6M': 'ultimi 6 mesi', A: 'ultimo anno' };
 
 function monthEnd(mk) {
@@ -72,7 +72,7 @@ export async function riepilogo(ctx, params) {
   let period = ['S', 'M', '6M', 'A'].includes(params?.query?.get('p')) ? params.query.get('p') : 'M';
   const box = h('div');
   root.append(h('div', { class: 'sec', style: 'margin-bottom:14px' }, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Sto diventando un atleta migliore?', sub: 'Test, forza e costanza a confronto', href: '#/progressi/atleta' }))));
-  root.append(segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo'), box);
+  root.append(segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo', { piccolo: true }), box);
 
   function draw() {
     const bs = buckets(period, today);
@@ -264,7 +264,7 @@ export async function esercizio(ctx, { id, query }) {
 
   let range = ['3M', '6M', 'A', 'T'].includes(query?.get('p')) ? query.get('p') : 'T';
   const charts = h('div');
-  root.append(h('div', { style: 'margin-top:16px' }, segmented([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], range, (v) => { range = v; drawCharts(); }, 'Periodo')), charts);
+  root.append(h('div', { style: 'margin-top:16px' }, segmented([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], range, (v) => { range = v; drawCharts(); }, 'Periodo', { piccolo: true })), charts);
   function drawCharts() {
     const from = range === 'T' ? '0000' : addDays(dateStr(), range === '3M' ? -91 : range === '6M' ? -182 : -365);
     const hist = allHist.filter((p) => p.date >= from);

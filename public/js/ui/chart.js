@@ -3,6 +3,7 @@
 import { h } from './dom.js';
 import { enoughForTrend } from '../core/calc.js';
 import { formatDate } from '../core/dates.js';
+import { anima, inEntrata } from './movimento.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name, attrs = {}, ...kids) => {
@@ -30,10 +31,12 @@ export function rings(list, { size = 112, stroke = 13, label = '' } = {}) {
     const frac = r.max > 0 ? Math.min(r.value / r.max, 1) : 0;
     const common = { cx: size / 2, cy: size / 2, r: rad, fill: 'none', 'stroke-width': stroke, style: `stroke:${r.color}` };
     svg.append(el('circle', { ...common, class: 'track' }));
-    const arc = el('circle', { ...common, class: 'arc', 'stroke-linecap': 'round', 'stroke-dasharray': c, 'stroke-dashoffset': c, transform: `rotate(-90 ${size / 2} ${size / 2})` });
+    const finale = String(c * (1 - frac) + (frac > 0 && frac < 0.02 ? -2 : 0));
+    const entra = inEntrata();
+    const arc = el('circle', { ...common, class: 'arc', 'stroke-linecap': 'round', 'stroke-dasharray': c, 'stroke-dashoffset': entra ? c : finale, transform: `rotate(-90 ${size / 2} ${size / 2})` });
     svg.append(arc);
-    // piccola animazione d'ingresso, come gli anelli di Fitness
-    requestAnimationFrame(() => requestAnimationFrame(() => arc.setAttribute('stroke-dashoffset', String(c * (1 - frac) + (frac > 0 && frac < 0.02 ? -2 : 0)))));
+    // piccola animazione d'ingresso, come gli anelli di Fitness: solo arrivando sulla schermata, non a ogni aggiornamento
+    if (entra) requestAnimationFrame(() => requestAnimationFrame(() => arc.setAttribute('stroke-dashoffset', finale)));
   });
   return svg;
 }
@@ -58,7 +61,10 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
   const bw = Math.max(4, Math.min(26, step * 0.62));
   const y = (v) => T + (1 - v / max) * (H - T - B);
   const svg = el('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': describe || `${summary?.k || ''} ${summary?.v ?? ''} ${unit}` });
-  for (const v of [0, max / 2, max]) svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }), txt(W - R + 4, y(v) + 4, fmt(v)));
+  // con valori interi (sedute, serie) la riga di mezzo è un intero: «2,5 sedute» non ha senso
+  const interi = points.every((p) => p.segments.every((s) => Number.isInteger(s.v || 0)));
+  const mezzo = interi ? Math.round(max / 2) : max / 2;
+  for (const v of [...new Set([0, mezzo, max])]) svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }), txt(W - R + 4, y(v) + 4, fmt(v)));
   const values = points.map(tot).filter((v) => v > 0);
   if (avg && values.length) {
     const m = values.reduce((a, b) => a + b, 0) / points.length;
@@ -66,6 +72,7 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
   }
   const sel = el('rect', { x: 0, y: T, width: step, height: H - T - B, rx: 6, style: 'fill:var(--fill)', opacity: 0 });
   svg.append(sel);
+  const barre = [];
   points.forEach((p, i) => {
     const cx = L + step * i + step / 2;
     // il previsto è un contorno attorno alla barra svolta
@@ -74,11 +81,14 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
     for (const s of p.segments) {
       if (!s.v) continue;
       const y0 = y(acc + s.v);
-      svg.append(el('rect', { x: cx - bw / 2, y: y0, width: bw, height: Math.max(1.5, y(acc) - y0 - (acc ? 1.5 : 0)), rx: Math.min(5, bw / 2), style: `fill:${s.color}` }));
+      const bar = el('rect', { x: cx - bw / 2, y: y0, width: bw, height: Math.max(1.5, y(acc) - y0 - (acc ? 1.5 : 0)), rx: Math.min(5, bw / 2), style: `fill:${s.color}` });
+      svg.append(bar);
+      barre.push(bar);
       acc += s.v;
     }
     const lab = points.length <= 8 || i % Math.ceil(points.length / 6) === 0 || i === points.length - 1;
-    if (lab) svg.append(txt(cx, H - 6, p.label, 'middle'));
+    // le etichette ai bordi si allineano verso l'interno: centrate verrebbero tagliate («25» diventava «5»)
+    if (lab) svg.append(txt(cx < 14 ? Math.max(1, cx - bw / 2) : cx, H - 6, p.label, cx < 14 ? 'start' : 'middle'));
   });
   const co = callout(summary || {});
   let cur = -1;
@@ -92,6 +102,8 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
     return i;
   };
   interact(svg, (vx) => Math.max(0, Math.min(points.length - 1, Math.floor((vx - L) / step))), pick, points.length);
+  // entrata: le barre crescono dal basso, una dopo l'altra (solo arrivando sulla schermata)
+  if (inEntrata()) barre.forEach((b, k) => { b.style.transformBox = 'fill-box'; b.style.transformOrigin = 'bottom'; anima(b, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 360, delay: Math.min(240, k * 14), fill: 'backwards' }); });
   const tabella = dataTable(points.map((p) => [p.sub || p.label, `${fmt(tot(p))}${unit ? ` ${unit}` : ''}`, p.detail || '']), ['Periodo', 'Valore', 'Dettaglio'], describe || summary?.k || 'Dati del grafico');
   return h('div', null, co.box, svg, tabella);
 }
@@ -114,7 +126,10 @@ export function lineChart(points, { unit = '', color = 'var(--accent-text)', sum
   }
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ');
   svg.append(el('path', { class: 'area', d: `${d} L${x(points.length - 1)},${H - B} L${x(0)},${H - B} Z`, style: `fill:${color}` }));
-  svg.append(el('path', { class: 'line', d, style: `stroke:${color}` }));
+  const linea = el('path', { class: 'line', d, style: `stroke:${color}`, pathLength: '1' });
+  svg.append(linea);
+  // entrata: la linea si disegna da sinistra a destra
+  if (inEntrata()) { linea.style.strokeDasharray = '1'; anima(linea, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 520, easing: 'ease-out', fill: 'backwards' })?.finished.then(() => { linea.style.strokeDasharray = ''; }).catch(() => {}); }
   const dots = points.map((p, i) => { const c = el('circle', { class: 'dot', cx: x(i), cy: y(p.y), r: points.length > 24 ? 2.5 : 4, style: `fill:${color}` }); svg.append(c); return c; });
   svg.append(txt(L, H - 6, points[0].label), txt(W - R, H - 6, points[points.length - 1].label, 'end'));
   if (points.length >= 5) svg.append(txt(x(Math.floor((points.length - 1) / 2)), H - 6, points[Math.floor((points.length - 1) / 2)].label, 'middle'));
