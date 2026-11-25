@@ -1057,7 +1057,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
       };
     });
     await page.locator('a.cell', { hasText: 'Collegamento Garmin' }).click();
-    await page.waitForSelector('text=In prova.');
+    await page.waitForSelector('text=Qui vedi quali dati arrivano da Garmin');
     // token sbagliato: messaggio chiaro, nessun dato
     await page.getByLabel('Indirizzo del Worker').fill('prova-worker.workers.dev');
     await page.getByLabel('Token', { exact: true }).fill('token-sbagliato-ma-abbastanza-lungo');
