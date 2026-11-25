@@ -192,10 +192,11 @@ export function buildSummary(input, optIn = {}) {
 
   // ---- com'è andata la scheda attuale nel periodo, e recupero recente (numeri dell'orologio già confrontati con la media personale)
   let previousProgramReport = null;
-  if (o.resoconto && cur) {
+  // il resoconto si ricava dalle sedute: senza «Sedute recenti» non c'è; senza «Test» o «Tornei» non li contiene
+  if (o.resoconto && o.storico && cur) {
     const per = periodoScheda(cur, workouts, today);
     if (per) {
-      const rr = resocontoPeriodo({ program: cur, programs, workouts: live, events, exercises, tests, testTypes, recovery: o.recupero ? recovery : [], garmin: o.recupero ? garmin : [], from: per.from > daGiorno ? per.from : daGiorno, to: today, today });
+      const rr = resocontoPeriodo({ program: cur, programs, workouts: live, events: o.eventi ? events : [], exercises, tests: o.test ? tests : [], testTypes, recovery: o.recupero ? recovery : [], garmin: o.recupero ? garmin : [], from: per.from > daGiorno ? per.from : daGiorno, to: today, today });
       previousProgramReport = rr.vuoto ? null : resocontoPerAI(rr);
     }
   }

@@ -96,6 +96,10 @@ test('richiesta a Claude: resoconto e recupero opzionali, periodo a scelta, rego
   // si possono escludere
   const senza = buildSummary(input, { resoconto: false, recupero: false });
   assert.equal(senza.previousProgramReport, undefined); assert.equal(senza.recentRecovery, undefined);
+  assert.equal(buildSummary(input, { storico: false }).previousProgramReport, undefined, 'senza le sedute non c\'è resoconto');
+  const conTest = { ...input, tests: [{ id: 't1', typeId: 'cmj', date: '2026-10-10', value: 30, createdAt: NOW, deletedAt: null }, { id: 't2', typeId: 'cmj', date: '2026-11-10', value: 33, createdAt: NOW, deletedAt: null }], testTypes: [{ id: 'cmj', label: 'CMJ', unit: 'cm', better: 'higher', dec: 1 }] };
+  assert.ok(buildSummary(conTest, {}).previousProgramReport.tests, 'con i test inclusi il resoconto li riporta');
+  assert.equal(buildSummary(conTest, { test: false }).previousProgramReport.tests, undefined, 'escludendo i test non compaiono nemmeno nel resoconto');
   const soloResoconto = buildSummary(input, { recupero: false });
   assert.equal(soloResoconto.previousProgramReport.recovery, undefined, 'senza recupero il resoconto non contiene né sensazioni né orologio');
   // periodo: «dalla scheda» parte da quando si segue la scheda
