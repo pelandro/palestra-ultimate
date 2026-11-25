@@ -3,18 +3,14 @@ const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/toke
 const MAX_DAYS = 31;
 
 function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
-  });
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
 }
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  if (!origin || origin !== env.APP_ORIGIN) return {};
-  return { "access-control-allow-origin": origin, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "Authorization, Content-Type", "access-control-max-age": "86400", "vary": "Origin" };
+  return origin === env.APP_ORIGIN ? { "access-control-allow-origin": origin, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "Authorization, Content-Type", "access-control-max-age": "86400", "vary": "Origin" } : {};
 }
 function validDate(value) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value || "")) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
   const d = new Date(value + "T00:00:00Z");
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
@@ -28,13 +24,14 @@ function dateRange(from, to) {
 async function getGarminToken(env) {
   const response = await fetch(GARMIN_BASE + TOKEN_PATH, { method: "POST", headers: { "Authorization": "ApiKey " + env.GARMIN_PERSONAL_API_KEY } });
   if (!response.ok) throw new Error("Garmin token endpoint: HTTP " + response.status);
-  const body = await response.json();
-  if (!body.access_token) throw new Error("Garmin non ha restituito un access token valido");
-  return body.access_token;
+  // Garmin restituisce il token come testo semplice, non come JSON.
+  const token = (await response.text()).trim().replace(/^"|"$/g, "");
+  if (!token || token.startsWith("{")) throw new Error("Risposta token Garmin non valida");
+  return token;
 }
 async function garminGet(token, path) {
-  const response = await fetch(GARMIN_BASE + path, { headers: { "Authorization": "Bearer " + token, "Accept": "application/json" } });
-  if (!response.ok) { const error = new Error("Garmin API: HTTP " + response.status); error.status = response.status; throw error; }
+  const response = await fetch(GARMIN_BASE + path, { headers: { "Authorization": "Bearer " + token, "Accept": "*/*" } });
+  if (!response.ok) throw new Error("Garmin API: HTTP " + response.status);
   if (response.status === 204) return null;
   return response.json();
 }
@@ -64,7 +61,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "palestra-ultimate-garmin" }, 200, cors);
     if (!env.GARMIN_PERSONAL_API_KEY || !env.GARMIN_APP_TOKEN || !env.APP_ORIGIN) return json({ error: "Servizio non configurato" }, 503, cors);
-    if (request.headers.get("Origin") !== env.APP_ORIGIN) return json({ error: "Origine non autorizzata" }, 403);
+    if (request.headers.get("Origin") !== env.APP_ORIGIN) return json({ error: "Origine non autorizzata" }, 403, cors);
     if ((request.headers.get("Authorization") || "") !== "Bearer " + env.GARMIN_APP_TOKEN) return json({ error: "Non autorizzato" }, 401, cors);
     if (url.pathname === "/api/garmin/sync" && request.method === "POST") {
       try {
