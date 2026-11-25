@@ -162,7 +162,7 @@ test('vetro liquido: materiale, accessibilità e niente librerie', () => {
   assert.match(leggi('public/js/ui/movimento.js'), /export function installaMolle/);
 });
 
-test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo intero, nessuna integrazione Garmin simulata', () => {
+test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo intero, collegamento Garmin solo tramite il Worker', () => {
   const seduta = leggi('public/js/ui/seduta.js');
   assert.doesNotMatch(seduta, /warmup: !s\.warmup/, 'nessun tasto che trasforma una serie di lavoro in riscaldamento (toglieva serie dalla scheda)');
   assert.match(seduta, /addRiscaldamento\(/, 'il riscaldamento si aggiunge come serie in più');
@@ -174,13 +174,21 @@ test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo i
   assert.match(css, /#tabbar\.trascina \.tab::before \{ opacity: 0;/, 'nessun alone sulla scheda di partenza durante la trascinata');
   assert.match(leggi('public/js/ui/vetro.js'), /querySelectorAll\('\.premuto'\)\.forEach/, 'la luce del tocco si toglie appena inizia la trascinata');
   assert.match(leggi('public/js/ui/profilo.js'), /title: 'Schermo'/, 'Informazioni mostra le misure dello schermo');
-  // Garmin: nessun codice, nessuna chiave, nessuna rete: solo il documento di fattibilità
+  // Garmin (0.15.0, in prova): il browser parla solo col Worker dell'utente, mai con Garmin; nessuna chiave Garmin nel codice;
+  // il core non usa rete né archivio; i riferimenti stanno solo nei file del collegamento.
   const garmin = leggi('docs/GARMIN.md');
-  assert.match(garmin, /nell'app non c'è nessuna integrazione Garmin/i);
-  assert.match(garmin, /non indicato|non si può dire/i, 'dice che cosa non si è potuto verificare');
+  assert.match(garmin, /in prova/i);
+  assert.match(garmin, /non indicato|non si può dire|non verificat/i, 'dice che cosa non si è potuto verificare');
   const dir = path.join(radice, 'public');
   const files = [];
   const giro = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) giro(p); else if (/\.(js|html|css)$/.test(f.name)) files.push(p); } };
   giro(dir);
-  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /garmin/i, `${path.relative(radice, f)}: nessun riferimento a Garmin nel codice (non integrato)`);
+  const consentiti = ['core/garmin.js', 'ui/garmin.js', 'main.js', 'ui/profilo.js'].map((x) => path.join(dir, 'js', x));
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    if (!consentiti.includes(f)) assert.doesNotMatch(src, /garmin/i, `${path.relative(radice, f)}: riferimento a Garmin fuori dai file del collegamento`);
+    assert.doesNotMatch(src, /GARMIN_PERSONAL_API_KEY|personalapitoken|connectapi\.garmin|ApiKey /i, `${path.relative(radice, f)}: nessuna chiave né indirizzo di Garmin nel browser (si passa dal Worker)`);
+  }
+  const core = fs.readFileSync(path.join(dir, 'js', 'core', 'garmin.js'), 'utf8');
+  assert.doesNotMatch(core, /\bfetch\(|localStorage|document\.|window\./, 'core/garmin.js: nessuna rete né archivio');
 });

@@ -6,6 +6,9 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 0000. Collegamento Garmin (0.15.0, in prova)
+- [ ] Profilo → Collegamento Garmin: i campi si compilano con la tastiera senza zoom; il token è nascosto; «Prova» mostra lo stato di ogni categoria; se manca la rete o il token è sbagliato compare un messaggio chiaro; «Copia la struttura» incolla il testo senza valori; «Scollega» toglie indirizzo e token.
+
 ## 000. Novità della 0.14.0 (da provare per prime)
 Interfaccia rivista: nessuna di queste voci è stata provata su un iPhone vero (solo WebKit simulato).
 - [ ] **Oggi**: «Inizia»/«Riprendi» è la prima cosa che si vede; il «+» in alto apre il menu (seduta libera, Ultimate, torneo o partita, test, altro) e si raggiunge con una mano sola; «Registra altro» compare nelle card senza seduta da iniziare; «Mostra altro» e «Mostra un altro suggerimento» aprono e chiudono senza scatti; la pagina non è troppo lunga a 320–390 pt e con testo grande.

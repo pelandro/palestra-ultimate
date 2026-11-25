@@ -185,7 +185,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForTimeout(500);
   await page.waitForSelector('text=I tuoi test');
   // la lista si ridisegna dopo il salvataggio: si aspetta il risultato appena scritto (con la macchina lenta 500 ms non bastano)
-  await page.locator('.cell', { hasText: '40,5 cm' }).first().waitFor({ timeout: 5000 });
+  await page.locator('.cell', { hasText: '40,5 cm' }).first().waitFor({ timeout: 20000 });
   assert.match(await page.locator('.cell', { hasText: 'CMJ' }).first().textContent(), /40,5 cm/);
   await shot('16-test');
 
@@ -1037,13 +1037,66 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('#layer .sh').count(), 0, 'con il movimento ridotto il pannello sparisce subito');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
+  console.log('10h. Collegamento Garmin (in prova): schermata, Worker simulato, nessun dato salvato');
+  {
+    // Worker simulato dalla prova: si sostituisce fetch nella pagina (il WebKit di Playwright non permette di simulare il «preflight» CORS
+    // di un altro dominio). La politica di sicurezza (connect-src) è controllata a parte, nei test statici.
+    await vai('profilo');
+    await page.evaluate(() => {
+      const originale = window.fetch.bind(window);
+      window.__garminRichiesta = null;
+      window.fetch = async (url, opzioni = {}) => {
+        if (!String(url).startsWith('https://prova-worker.workers.dev/')) return originale(url, opzioni);
+        const corpo = JSON.parse(opzioni.body || '{}');
+        window.__garminRichiesta = { auth: opzioni.headers?.Authorization, corpo, metodo: opzioni.method };
+        const risposta = (stato, json) => new Response(JSON.stringify(json), { status: stato, headers: { 'content-type': 'application/json' } });
+        if (opzioni.headers?.Authorization !== 'Bearer token-di-prova-molto-lungo-123') return risposta(401, { error: 'Non autorizzato' });
+        return risposta(200, { source: 'garmin-connect-personal-api', from: corpo.from, to: corpo.to, retrievedAt: new Date().toISOString(),
+          data: { hrv: [{ calendarDate: '2026-11-24', lastNightAvg: 61 }, { calendarDate: '2026-11-25', lastNightAvg: 58 }], sleep: null, stress: [], heartRate: [{ date: '2026-11-25', data: { restingHeartRate: 49 } }] }, errors: { stress: 'Garmin API: HTTP 404' } });
+      };
+    });
+    await page.locator('a.cell', { hasText: 'Collegamento Garmin' }).click();
+    await page.waitForSelector('text=In prova.');
+    // token sbagliato: messaggio chiaro, nessun dato
+    await page.getByLabel('Indirizzo del Worker').fill('prova-worker.workers.dev');
+    await page.getByLabel('Token', { exact: true }).fill('token-sbagliato-ma-abbastanza-lungo');
+    await page.getByRole('button', { name: /Prova: ultimi 7 giorni/ }).click();
+    await page.waitForSelector('.notice.danger:has-text("Token non valido")');
+    // token giusto: stato di ogni categoria
+    await page.getByLabel('Token', { exact: true }).fill('token-di-prova-molto-lungo-123');
+    await page.getByRole('button', { name: /Prova: ultimi 7 giorni/ }).click();
+    await page.waitForSelector('.card:has(h3:text-is("HRV")):has-text("Ricevuto")');
+    assert.ok(await page.locator('.card:has(h3:text-is("Sonno")):has-text("Nessun dato")').count(), 'sonno: nessun dato');
+    assert.ok(await page.locator('.card:has(h3:text-is("Stress")):has-text("Errore")').count(), 'stress: errore dichiarato');
+    assert.ok(await page.locator('.card:has(h3:text-is("Body Battery")):has-text("Non arrivato")').count(), 'ciò che manca resta «non arrivato»');
+    const richiesta = await page.evaluate(() => window.__garminRichiesta);
+    assert.equal(richiesta.corpo.to, giorno(0), 'la prova arriva fino a oggi');
+    assert.equal(richiesta.metodo, 'POST');
+    await page.locator('.card:has(h3:text-is("HRV")) button:has-text("Mostra i campi")').click();
+    assert.ok(await page.locator('.cell:has-text("[].lastNightAvg")').count(), 'si vedono i campi veri della risposta');
+    await shot('56-garmin-prova');
+    // nessun dato di Garmin nell'archivio dell'app né nel backup; indirizzo e token solo sul dispositivo
+    const salvato = await page.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+      const backup = JSON.stringify(await createRepo(await openBackend()).exportBackup());
+      return { nelBackup: /garmin|lastNightAvg|token-di-prova/i.test(backup), locale: Object.keys(localStorage).filter((k) => /garmin/i.test(k)) };
+    });
+    assert.equal(salvato.nelBackup, false, 'nel backup non c\'è nulla di Garmin');
+    assert.equal(salvato.locale.length, 1, 'solo la configurazione sta sul dispositivo');
+    // scollega: indirizzo e token spariscono
+    await page.getByRole('button', { name: /Scollega/ }).click();
+    await page.getByRole('button', { name: 'Scollega', exact: true }).last().click();
+    await page.waitForFunction(() => !Object.keys(localStorage).some((k) => /garmin/i.test(k)));
+    await page.reload(); await page.waitForSelector('.page'); // toglie la simulazione di fetch
+  }
+
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
-  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'profilo/garmin', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'profilo/garmin', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)

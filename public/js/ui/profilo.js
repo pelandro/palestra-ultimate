@@ -41,6 +41,7 @@ export async function hub(ctx) {
     cell({ icon: 'cuore', tint: 't-ultimate', title: 'Diario del recupero', sub: 'Sonno, stanchezza, indolenzimento (facoltativo)', onClick: () => recoverySheet(ctx, dateStr()) })));
   root.append(groupH('App'), list(
     cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
+    cell({ icon: 'cuore', tint: 't-info', title: 'Collegamento Garmin', sub: 'In prova: vedi quali dati arrivano dal tuo orologio', href: '#/profilo/garmin' }),
     cell({ icon: 'orologio', tint: 't-ultimate', title: 'Promemoria', sub: 'Sedute, tornei, test e backup nel Calendario del telefono', href: '#/profilo/promemoria' }),
     cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultimo backup oggi' : `Ultimo backup ${days} giorni fa`, href: '#/profilo/backup' })));
   root.append(groupH('Programmazione con Claude'), list(cell({ icon: 'lampadina', tint: 't-ultimate', title: 'Chiedi una scheda a Claude', sub: 'L\'app prepara un riepilogo dei tuoi dati; incolli la proposta e la approvi tu', href: '#/schede/claude' })),

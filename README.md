@@ -4,7 +4,7 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 
 > Le schede e le indicazioni dell'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.
 
-## Cosa fa (versione 0.14.0)
+## Cosa fa (versione 0.15.0)
 
 - **Oggi**: in cima la seduta prevista con un solo gesto per iniziarla (o riprenderla); poi ciò che c'è anche oggi, gli anelli della settimana, il diario del recupero, pochi suggerimenti motivati (mai applicati da soli), le attività recenti e i prossimi appuntamenti. Tutto ciò che si può registrare (seduta libera, Ultimate, torneo o partita, test, riposo) sta in un solo menu: il «+» in alto, ripetuto dal pulsante «Registra altro» quando non c'è una seduta da iniziare.
 - **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riapertura (il tempo conta solo quando la seduta è aperta), cambio data (resta collegata alla seduta prevista), sostituzione di un esercizio anche a metà. Nei lavori unilaterali una serie comprende Dx e Sx con un solo «Fatta». Il **riscaldamento** si aggiunge (quante serie servono, ognuna col suo carico o la sua durata) dove ha senso, e non conta mai come lavoro.
@@ -18,7 +18,7 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 - **Chiedi una scheda a Claude**: l'app prepara un riepilogo dei tuoi dati (mai il nome; scegli tu cosa includere) da incollare in Claude; incolli la risposta, l'app la controlla, la confronta con la scheda attuale e la approvi o la rifiuti. Nulla viene inviato dall'app e le schede cambiano solo se approvi.
 - **Promemoria**: file di calendario (.ics) per sedute, tornei, test e backup; gli avvisi li dà il Calendario del telefono (vedi sotto).
 - **Profilo**: dati atleta (vuoti finché non li compili, con controlli sui valori), impostazioni, **backup e ripristino** in JSON (preferiti compresi), esportazione CSV.
-- **Garmin**: non integrato. [`docs/GARMIN.md`](docs/GARMIN.md) spiega che cosa risulta dalla documentazione ufficiale e che cosa non si è potuto verificare.
+- **Garmin** (in prova): Profilo → Collegamento Garmin mostra quali dati (battito, HRV, sonno, stress) arrivano dal tuo account tramite un Worker Cloudflare tuo; per ora non salva nulla. [`docs/GARMIN.md`](docs/GARMIN.md).
 
 La cronologia delle versioni è in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 

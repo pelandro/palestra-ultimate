@@ -425,7 +425,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 /* nelle righe a due colonne le etichette stanno su una riga, così i campi restano allineati */
 .grid2 > .field > span, .row > .field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field small { display: block; color: var(--label-2); margin: 6px 16px 0; font-size: var(--fs-foot); line-height: 1.4; }
-input[type='text'], input[type='number'], input[type='search'], input[type='url'], input[type='date'], input[type='time'], select, textarea {
+input[type='text'], input[type='number'], input[type='search'], input[type='url'], input[type='password'], input[type='date'], input[type='time'], select, textarea {
   width: 100%; min-height: 48px; padding: 11px 16px; border-radius: var(--r-sm); border: 0;
   background: var(--surface); color: var(--label); font-size: max(16px, var(--fs-body)); /* ≥16px: niente zoom su iPhone */
   -webkit-appearance: none; appearance: none;
