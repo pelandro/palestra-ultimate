@@ -179,3 +179,15 @@ test('la politica di sicurezza lascia chiamare solo il proprio dominio e i Worke
   const h = fs.readFileSync(path.join(root, 'public/_headers'), 'utf8');
   assert.match(h, /connect-src 'self' https:\/\/\*\.workers\.dev;/);
 });
+
+test('aggiornamento automatico: solo se collegato, attivo, vecchio e senza tentativi recenti; mai un avviso se fallisce', () => {
+  const ui = fs.readFileSync(path.join(root, 'public/js/ui/garmin.js'), 'utf8');
+  const f = ui.slice(ui.indexOf('export async function aggiornaSeServe'), ui.indexOf('function schedaCategoria'));
+  assert.match(f, /!config \|\| !config\.auto \|\| inCorso \|\| navigator\.onLine === false/);
+  assert.match(f, /p\('garmin\.minutiTraTentativi'\)/);
+  assert.match(f, /p\('garmin\.oreAggiornamento'\)/);
+  assert.ok(!/toast\(/.test(f), 'nessun avviso se l\'aggiornamento automatico fallisce');
+  const main = fs.readFileSync(path.join(root, 'public/js/main.js'), 'utf8');
+  assert.match(main, /garminAuto\(\);/); assert.match(main, /visibilitychange/);
+  assert.match(main, /!document\.querySelector\('#layer \.sheet'\)/, 'non ridisegna la pagina sotto un pannello aperto');
+});

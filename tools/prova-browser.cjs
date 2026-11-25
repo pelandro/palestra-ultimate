@@ -1042,11 +1042,12 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     // Worker simulato dalla prova: si sostituisce fetch nella pagina (il WebKit di Playwright non permette di simulare il «preflight» CORS
     // di un altro dominio). La politica di sicurezza (connect-src) è controllata a parte, nei test statici.
     await vai('profilo');
-    await page.evaluate(() => {
+    const mockWorker = () => {
       const originale = window.fetch.bind(window);
-      window.__garminRichiesta = null;
+      window.__garminRichiesta = null; window.__garminChiamate = 0;
       window.fetch = async (url, opzioni = {}) => {
         if (!String(url).startsWith('https://prova-worker.workers.dev/')) return originale(url, opzioni);
+        window.__garminChiamate += 1;
         const corpo = JSON.parse(opzioni.body || '{}');
         window.__garminRichiesta = { auth: opzioni.headers?.Authorization, corpo, metodo: opzioni.method };
         const risposta = (stato, json) => new Response(JSON.stringify(json), { status: stato, headers: { 'content-type': 'application/json' } });
@@ -1055,7 +1056,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
         return risposta(200, { source: 'garmin-connect-personal-api', from: corpo.from, to: corpo.to, retrievedAt: new Date().toISOString(),
           data: { hrv: { hrvSummaries: [{ calendarDate: giorno(1), lastNightAvg: 61, status: 'BALANCED' }, { calendarDate: giorno(0), lastNightAvg: 58 }] }, sleep: null, stress: [], heartRate: [{ date: giorno(0), data: { restingHeartRate: 49 } }] }, errors: { stress: 'Garmin API: HTTP 404' } });
       };
-    });
+    };
+    await page.evaluate(mockWorker);
     await page.locator('a.cell', { hasText: 'Collegamento Garmin' }).click();
     await page.waitForSelector('text=Qui vedi quali dati arrivano da Garmin');
     // token sbagliato: messaggio chiaro, nessun dato
@@ -1108,6 +1110,28 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await page.getByRole('button', { name: /Scollega/ }).click();
     await page.getByRole('button', { name: 'Scollega', exact: true }).last().click();
     await page.waitForFunction(() => !Object.keys(localStorage).some((k) => /garmin/i.test(k)));
+    // aggiornamento automatico: all'apertura, solo se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento è vecchio
+    const chiamate = () => page.evaluate(() => window.__garminChiamate);
+    const giorniSalvati = () => page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).listGarminGiorni()).length; });
+    await page.evaluate(() => localStorage.setItem('pu-garmin-collegamento', JSON.stringify({ url: 'https://prova-worker.workers.dev', token: 'token-di-prova-molto-lungo-123', auto: true })));
+    await page.addInitScript(mockWorker);
+    await page.reload(); await page.waitForSelector('.page');
+    await page.waitForFunction(() => window.__garminChiamate >= 1, null, { timeout: 15000 });
+    await page.waitForTimeout(800);
+    assert.equal(await chiamate(), 1, 'all\'apertura i dati si aggiornano da soli, una volta');
+    assert.equal(await giorniSalvati(), 2, 'e i giorni sono stati salvati');
+    // riaprendo subito non si riscarica: l'ultimo aggiornamento è recente e l'ultimo tentativo pure
+    await page.reload(); await page.waitForSelector('.page'); await page.waitForTimeout(1500);
+    assert.equal(await chiamate(), 0, 'riaprendo entro poco tempo non parte nessuna chiamata');
+    // opzione spenta: nessun aggiornamento automatico, nemmeno con dati vecchi
+    await page.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+      await createRepo(await openBackend()).deleteGarminGiorni();
+      localStorage.setItem('pu-garmin-collegamento', JSON.stringify({ url: 'https://prova-worker.workers.dev', token: 'token-di-prova-molto-lungo-123', auto: false }));
+    });
+    await page.reload(); await page.waitForSelector('.page'); await page.waitForTimeout(1500);
+    assert.equal(await chiamate(), 0, 'con «Aggiorna da solo» spento non si scarica nulla');
+    await page.evaluate(() => localStorage.removeItem('pu-garmin-collegamento'));
     await page.reload(); await page.waitForSelector('.page'); // toglie la simulazione di fetch
   }
 

@@ -198,6 +198,8 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `garmin.minimoRecenti` | 4 | scelta applicata | Servono almeno 4 giorni con il dato negli ultimi 7 per parlarne. |
 | `garmin.minimoBase` | 7 | scelta applicata | Servono almeno 7 giorni precedenti con il dato per confrontare con la tua media. |
 | `garmin.sogliaDeviazioni` | 1 | scelta applicata | Una media recente entro 1 deviazione standard dalla tua media è «in linea»; oltre si dice più alta o più bassa, senza giudizio. |
+| `garmin.oreAggiornamento` | 6 | scelta applicata | L'aggiornamento automatico parte solo se l'ultimo è più vecchio di 6 ore. |
+| `garmin.minutiTraTentativi` | 30 | scelta applicata | Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti. |
 | `garmin.giorniAggiornamento` | 14 | scelta applicata | Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31). |
 | `prestazione.minimoMisure` | 2 | scelta applicata | Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test. |
 | `prestazione.giorniLatiVicini` | 14 | scelta applicata | Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza. |
@@ -237,3 +239,4 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
 - **Pochi dati**: sotto i minimi dei parametri `garmin.*` si dice che servono più giorni invece di concludere.
 - I punteggi e i testi di interpretazione di Garmin (punteggio del sonno, frasi di feedback) **non si salvano né si mostrano**: l'app usa solo i numeri misurati.
 - Il diario del recupero (sensazioni 1–5) resta separato e solo contesto.
+- **Aggiornamento automatico**: all'apertura dell'app e al ritorno in primo piano, se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento ha più di 6 ore, i dati si scaricano da soli (ultimi 14 giorni, senza duplicati). Senza rete o con un errore non succede nulla di visibile e si riprova non prima di 30 minuti. Una PWA **non può aggiornarsi con l'app chiusa** (iPhone non lo permette senza un server): i dati si aggiornano quando l'app si apre.
