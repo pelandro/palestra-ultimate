@@ -33,14 +33,15 @@ function rigaEsercizio(e, { apri, preferito, onStella, nota = '' }) {
  * @param {(id:string, attivo:boolean)=>Promise} o.salvaPreferito
  * @param {string[]} [o.prefer]       ID da mostrare per primi («Equivalenti e alternative»)
  * @param {string} [o.vista]          vista iniziale
+ * @param {string} [o.etichettaRicerca] nome accessibile del campo di ricerca
  */
-export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti' }) {
+export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti', etichettaRicerca = 'Cerca un esercizio' }) {
   const f = { ...FILTRI_VUOTI, vista };
   let fav = [...preferiti];
   let pannelloAperto = false;
   const haAttrezzatura = attrezzaturaPresente(profilo);
 
-  const cerca = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca un esercizio', onInput: (ev) => { f.query = ev.target.value; disegna(); } });
+  const cerca = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': etichettaRicerca, onInput: (ev) => { f.query = ev.target.value; disegna(); } });
   const vistaBox = h('div');
   const barra = h('div', { class: 'filtribar' });
   const pannello = h('div', { class: 'card filtripanel', hidden: true });
@@ -94,11 +95,11 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     disegnaPannello();
     // conteggio e spiegazioni: nessun esercizio sparisce senza dirlo
     const n = risultato.items.length;
-    const nome = f.vista === 'preferiti' ? ' tra i preferiti' : f.vista === 'recenti' ? ' tra i recenti' : '';
+    const nome = f.query.trim() ? '' : f.vista === 'preferiti' ? ' tra i preferiti' : f.vista === 'recenti' ? ' tra i recenti' : '';
     const parti = [`${n} ${n === 1 ? 'esercizio' : 'esercizi'}${nome}`];
     replace(conteggio, parti.join(' · '),
       risultato.nascostiAttrezzatura ? [' · ', h('button', { class: 'linkbtn', onClick: () => { f.attrezzatura = false; disegna(); } }, `${risultato.nascostiAttrezzatura} nascosti dall'attrezzatura: mostrali`)] : null,
-      f.vista !== 'tutti' && f.query ? [' · ', h('button', { class: 'linkbtn', onClick: () => { f.vista = 'tutti'; disegna(); } }, 'cerca in tutti')] : null);
+      f.vista !== 'tutti' && f.query.trim() ? ' · la ricerca vale su tutti gli esercizi' : null);
     // elenco
     const filtrato = attivi.length > 0 || !!f.query;
     if (!n) {
@@ -137,7 +138,7 @@ export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], ex
     openSheet((close) => {
       const el = elencoEsercizi({
         all, preferiti: preferitiValidi(settings.preferiti), recenti, profilo: profile.attrezzatura || [], prefer,
-        vista: !prefer.length && recenti.length ? 'recenti' : 'tutti',
+        vista: !prefer.length && recenti.length ? 'recenti' : 'tutti', etichettaRicerca: 'Cerca esercizio',
         apri: (e) => ({ onClick: () => { decided = true; resolve(e); close(); } }),
         salvaPreferito: (id, attivo) => repo.setPreferito(id, attivo),
       });

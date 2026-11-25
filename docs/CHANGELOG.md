@@ -1,5 +1,37 @@
 # Cronologia delle modifiche
 
+## 0.14.0
+
+Revisione di interfaccia e usabilità quotidiana. Nessun cambio di `FORMATO` né di `DB_VERSION`: l'unico dato nuovo è l'elenco `preferiti` nelle impostazioni (facoltativo, finisce nel backup; un backup senza l'elenco si importa come prima). Il motore dell'allenamento, i calcoli, i carichi e le progressioni non cambiano.
+
+**Oggi**
+- Un solo sistema per aggiungere: il «+» in alto apre il menu con seduta libera, Ultimate, torneo o partita, test e altra attività; la griglia «Registra» in fondo, che ripeteva le stesse quattro azioni, non c'è più. Dove non c'è una seduta da iniziare compare «Registra altro», che apre lo stesso menu.
+- Ordine delle sezioni: la seduta di oggi (Inizia/Riprendi sempre in cima), ciò che c'è anche oggi, la settimana, il recupero, i suggerimenti, le attività recenti e i prossimi appuntamenti.
+- Pagina più corta: un solo suggerimento in vista (l'altro a richiesta), l'ultima seduta in vista con record e altre sedute dietro «Mostra altro», gare e prossimi giorni in un'unica sezione «Prossimi appuntamenti».
+
+**Catalogo e selettore degli esercizi**
+- **Preferiti**: stella su ogni esercizio (anche nella sua scheda), salvata nelle impostazioni e nel backup; vista «Preferiti».
+- **Recenti**: gli ultimi 12 esercizi usati nelle sedute, senza duplicati (si ricavano dalle sedute: nessun dato in più).
+- Catalogo e selettore (schede, seduta, sostituzioni, test) sono lo stesso componente: ricerca sempre in vista, vista Tutti / Preferiti / Recenti, filtri (tipo, muscoli, categoria, attrezzatura) in un pannello compatto, filtri attivi visibili e azzerabili, conteggio dei risultati. La ricerca per testo vale sempre su tutti gli esercizi.
+- **Attrezzatura**: «Con la mia attrezzatura» usa quella indicata nel Profilo. Nasconde solo gli esercizi che richiedono attrezzi tutti assenti, mostra quanti ne ha nascosti (con un tocco si rivedono) e segna «forse serve altra attrezzatura» dove ne manca una parte. Con il profilo vuoto, o con attrezzi che il profilo non permette di indicare, non esclude nulla.
+
+**Progressi**
+- «Sto diventando un atleta migliore?» è ora in cima alla pagina, con i conteggi dei test (migliorati, stabili, peggiorati, con protocollo diverso, con un solo risultato, non recenti): solo test registrati, mai un punteggio.
+- Quattro numeri del periodo in alto; volume, serie per gruppo, carico e recupero si aprono a richiesta.
+- **Confronto tra due periodi** (nuova schermata): ultime 4, 8 o 12 settimane contro le precedenti, oppure date a scelta. Sedute, costanza, serie e volume (anche per gruppo muscolare), carichi degli stessi esercizi (sempre la stessa metrica), test atletici e attività di Ultimate, con differenze assolute e percentuali dove hanno senso, dati mancanti e periodi di lunghezza diversa dichiarati e nessuna conclusione sulle cause.
+
+**Schede, riscaldamento e test**
+- Nell'editor delle schede «Sposta su» è disattivato sul primo elemento e «Sposta giù» sull'ultimo, per sedute ed esercizi.
+- **Riscaldamento** anche per gli esercizi a tempo e a corpo libero di forza, core e prevenzione (una serie più breve o più leggera); mai per mobilità, condizionamento, pliometria e potenza né per esercizi saltati. Come prima non conta in volume, record, stime e conteggio delle serie.
+- **Test atletici**: un solo comando «Registra un risultato» (il «+» in alto, che faceva la stessa cosa, è stato tolto).
+
+**Documentazione**
+- `README.md` allineato alla 0.14.0 (descriveva la 0.6).
+
+**Prove**
+- Nuovi test in `tests/revisioneUx.test.js`; la prova nel browser apre le sedute libere dal menu «+»; il controllo sulla ricerca senza correzione automatica ora riguarda il componente unico dell'elenco.
+- Nessuna prova su un iPhone vero: restano da fare le voci nuove della checklist (`docs/CHECKLIST_IPHONE.md`).
+
 ## 0.13.0
 
 Correzioni dal telefono (schermo, cursore, serie) e monitoraggio del carico più preciso. Nessun cambio di `FORMATO` né di `DB_VERSION`: i campi nuovi (`coppia`) sono facoltativi.

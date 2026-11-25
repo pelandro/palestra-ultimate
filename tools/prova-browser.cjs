@@ -53,7 +53,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [cerca, nome] of [['goblet', 'Goblet squat'], ['plank laterale', 'Plank laterale']]) {
     await btn('Aggiungi esercizio').click();
     await page.getByLabel('Cerca esercizio').fill(cerca);
-    await sheet().locator('button.cell', { hasText: nome }).first().click();
+    await sheet().locator('.rowmain', { hasText: nome }).first().click();
     await page.waitForSelector(`.sheet .sheet-bar .ttl:text("${nome}")`);
     if (nome === 'Goblet squat') await shot('02-prescrizione');
     await sheet().getByRole('button', { name: 'Fine' }).click();
@@ -195,7 +195,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await sheet().locator('select').selectOption({ label: 'Ripetizioni massime (a corpo libero)' });
   await sheet().locator('.field', { hasText: 'Esercizio' }).getByRole('button').click();
   await page.getByLabel('Cerca esercizio').fill('trazioni');
-  await page.locator('.sheet button.cell', { hasText: 'Trazioni alla sbarra' }).first().click();
+  await page.locator('.sheet .rowmain', { hasText: 'Trazioni alla sbarra' }).first().click();
   await page.waitForSelector('.sheet .ttl:text("Nuovo risultato")');
   await sheet().locator('label.field', { hasText: 'Risultato' }).locator('input').fill('12');
   await sheet().getByRole('button', { name: 'Salva' }).click();
@@ -208,11 +208,12 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await createRepo(await openBackend()).saveProfile({ pesoKg: 76 });
   });
   await vai('oggi');
-  await page.locator('button.card', { hasText: 'Seduta libera' }).click();
+  await page.getByRole('button', { name: 'Aggiungi: seduta o attività' }).click();
+  await sheet().getByRole('button', { name: 'Seduta libera in palestra' }).click();
   await page.waitForSelector('.sessionbar');
   await btn('Aggiungi esercizio').click();
   await page.getByLabel('Cerca esercizio').fill('trazioni');
-  await page.locator('.sheet button.cell', { hasText: 'Trazioni alla sbarra' }).first().click();
+  await page.locator('.sheet .rowmain', { hasText: 'Trazioni alla sbarra' }).first().click();
   await page.waitForSelector('.panel');
   await page.waitForSelector('text=Se lasci vuoto vale il tuo peso corporeo (76 kg)');
   await page.getByLabel('ripetizioni (ripetizioni)').fill('12');
@@ -323,7 +324,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.waitForSelector('.toast:has-text("Data aggiornata")');
   await vai('oggi');
-  await page.locator('button.card', { hasText: 'Seduta libera' }).click();
+  await page.getByRole('button', { name: 'Aggiungi: seduta o attività' }).click();
+  await sheet().getByRole('button', { name: 'Seduta libera in palestra' }).click();
   await page.waitForSelector('.sessionbar .status, .sessionbar button:has-text("Termina")');
   const urlLibera = page.url();
   await page.goto(urlSeduta); await page.waitForTimeout(300);
@@ -570,7 +572,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('Azioni per Back squat').click();
   await sheet().locator('button.cell', { hasText: 'Sostituisci esercizio' }).click();
   await page.getByLabel('Cerca esercizio').fill('goblet');
-  await page.locator('.sheet button.cell', { hasText: 'Goblet squat' }).first().click();
+  await page.locator('.sheet .rowmain', { hasText: 'Goblet squat' }).first().click();
   await page.waitForSelector('text=restano 2 serie');
   await page.waitForSelector('text=Salvato');
   const dopo = await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const w = await (await openBackend()).get('workouts', id); return w.entries.map((e) => ({ id: e.exerciseId, plan: e.plan?.sets, visibili: e.sets.filter((s) => !s.deletedAt).length, fatte: e.sets.filter((s) => s.done && !s.deletedAt).length })); }, wid);
@@ -638,7 +640,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('schede/nuova');
   await btn('Aggiungi esercizio').click();
   await sheet().getByRole('button', { name: 'Braccia', exact: true }).click();
-  await sheet().locator('button.cell', { hasText: 'Curl con bilanciere' }).first().click();
+  await sheet().locator('.rowmain', { hasText: 'Curl con bilanciere' }).first().click();
   await page.waitForSelector('.sheet .ttl:text("Curl con bilanciere")');
   assert.equal(await sheet().locator('label.field:has-text("Rip. min") input').inputValue(), '8');
   assert.equal(await sheet().locator('label.field:has-text("Rip. max") input').inputValue(), '12');
@@ -792,7 +794,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   const aggiungi = async (cerca, nome) => {
     await btn('Aggiungi esercizio').click();
     await page.getByLabel('Cerca esercizio').fill(cerca);
-    await sheet().locator('button.cell', { hasText: nome }).first().click();
+    await sheet().locator('.rowmain', { hasText: nome }).first().click();
     await page.waitForSelector(`.sheet .sheet-bar .ttl:text("${nome}")`);
   };
   await aggiungi('panca con manubri', 'Panca con manubri');
@@ -963,7 +965,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('schede/nuova');
   await btn('Aggiungi esercizio').click();
   await page.getByLabel('Cerca esercizio').fill('goblet');
-  await sheet().locator('button.cell', { hasText: 'Goblet squat' }).first().click();
+  await sheet().locator('.rowmain', { hasText: 'Goblet squat' }).first().click();
   await page.waitForSelector('.sheet .ttl:text("Goblet squat")');
   await controlloModuli(page, '28-pannello-prescrizione');
   await sheet().getByRole('button', { name: 'Fine' }).click();

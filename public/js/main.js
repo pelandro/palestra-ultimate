@@ -14,6 +14,7 @@ import * as profilo from './ui/profilo.js';
 import * as seduta from './ui/seduta.js';
 import * as progressione from './ui/progressione.js';
 import * as prestazione from './ui/prestazione.js';
+import * as confronto from './ui/confronto.js';
 import { applyTheme } from './ui/tema.js';
 import { proteggiVista, seguiTastiera } from './ui/vista.js';
 import { entraPagina, segnaEntrata, installaMolle } from './ui/movimento.js';
@@ -56,6 +57,7 @@ const ROUTES = [
   ['progressi/esercizi', progressi.elencoEsercizi, 'progressi', true],
   ['progressi/esercizio/:id', progressi.esercizio, 'progressi', true],
   ['progressi/atleta', prestazione.view, 'progressi', true],
+  ['progressi/confronto', confronto.view, 'progressi', true],
   ['progressi/test', test.elenco, 'progressi', true],
   ['progressi/test/:chiave', test.serie, 'progressi', true],
   ['seduta/:id', seduta.view, 'oggi', false],

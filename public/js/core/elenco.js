@@ -63,11 +63,14 @@ export const FILTRI_VUOTI = Object.freeze({ query: '', vista: 'tutti', ambito: '
 
 // Applica ricerca e filtri. `vista`: tutti | preferiti | recenti. Restituisce anche quanti esercizi sono stati
 // nascosti solo dal filtro attrezzatura, così la schermata può dirlo (nessun esercizio sparisce senza spiegazione).
+// La ricerca per testo vale sempre su tutti gli esercizi (la vista «preferiti» o «recenti» non la restringe).
 export function applicaFiltri(all, f, { preferiti = [], recenti = [], profilo = [] } = {}) {
   const fav = new Set(preferiti);
   let base = all;
-  if (f.vista === 'preferiti') base = all.filter((e) => fav.has(e.id));
-  else if (f.vista === 'recenti') {
+  // Chi cerca per nome vuole trovare l'esercizio, ovunque sia: con un testo nella ricerca la vista (preferiti o recenti) non restringe
+  const vista = f.query && f.query.trim() ? 'tutti' : f.vista;
+  if (vista === 'preferiti') base = all.filter((e) => fav.has(e.id));
+  else if (vista === 'recenti') {
     const byId = new Map(all.map((e) => [e.id, e]));
     base = recenti.map((id) => byId.get(id)).filter(Boolean); // l'ordine è quello d'uso
   }

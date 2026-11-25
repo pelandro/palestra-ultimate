@@ -6,6 +6,14 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 000. Novità della 0.14.0 (da provare per prime)
+Interfaccia rivista: nessuna di queste voci è stata provata su un iPhone vero (solo WebKit simulato).
+- [ ] **Oggi**: «Inizia»/«Riprendi» è la prima cosa che si vede; il «+» in alto apre il menu (seduta libera, Ultimate, torneo o partita, test, altro) e si raggiunge con una mano sola; «Registra altro» compare nelle card senza seduta da iniziare; «Mostra altro» e «Mostra un altro suggerimento» aprono e chiudono senza scatti; la pagina non è troppo lunga a 320–390 pt e con testo grande.
+- [ ] **Catalogo e selettore**: la stella si tocca senza aprire l'esercizio (bersaglio ≥ 44 pt), resta dopo aver chiuso e riaperto l'app; «Preferiti» e «Recenti» funzionano anche aggiungendo un esercizio a una seduta o a una scheda; la ricerca con la tastiera aperta non copre l'elenco; il pannello «Filtri» si apre e si chiude senza far perdere il testo cercato; «Con la mia attrezzatura» (con attrezzatura nel Profilo) dice quanti esercizi nasconde.
+- [ ] **Progressi**: la card «Sto diventando un atleta migliore?» è in cima e leggibile; «Confronta due periodi» mostra A e B, le date si scelgono con il selettore di data di iOS, le righe lunghe vanno a capo senza uscire dallo schermo.
+- [ ] **Editor schede**: le frecce su/giù appaiono spente sul primo e sull'ultimo elemento e non si toccano per sbaglio.
+- [ ] **Riscaldamento a tempo**: in un esercizio a tempo (per esempio plank) «Aggiungi riscaldamento» aggiunge una serie con durata; non cambia il conteggio «x/y serie».
+
 ## 00. Novità della 0.13.0 (da provare per prime)
 - [ ] **Schermo intero** (app installata, tema scuro e chiaro, e anche dopo tastiera, cambio app, blocco schermo, rotazione): la pagina e la barra delle schede arrivano fino al fondo vero dello schermo, **senza taglio squadrato e senza fascia nera** sotto le card; la barra galleggia sopra la barra Home. Apri **Profilo → Informazioni → Schermo** e annota (o fotografa) la riga: «Pagina 393×792 · schermo 393×852 · area sicura 59/34 · estesa di 60 · installata» dice se l'app ha riconosciuto la pagina più corta dello schermo. Se la fascia resta, fotografa **anche** quella riga.
 - [ ] **Cursore della barra** (premi e trascina): mentre sposti il dito la lente segue il dito e **sulla scheda di partenza non resta nessun alone**; rilasciando si va alla scheda sotto il dito.

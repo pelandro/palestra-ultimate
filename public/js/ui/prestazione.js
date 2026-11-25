@@ -1,7 +1,7 @@
 // «Sto diventando un atleta migliore per giocare a Ultimate?» Solo ciò che l'app misura davvero: test confrontabili,
 // forza stimata dalle sedute, differenza tra i lati e costanza in palestra, uno accanto all'altro e senza dire che uno
 // causa l'altro. Non misura il gioco, la velocità massima né le decisioni in campo.
-import { h, icon, page, section, list, cell, empty, segmented, groupF, notice, cardHead } from './kit.js';
+import { h, page, section, list, cell, empty, segmented, groupF, notice, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { progressiTabs } from './progressi.js';
 import { allTestTypes, formatTestValue } from '../core/testAtletici.js';
@@ -19,6 +19,43 @@ const STATO = {
   'protocollo-diverso': ['≠ Protocollo diverso', 't-info'], 'dati-insufficienti': ['… Un solo risultato', 't-gray'], 'nessun-dato-nel-periodo': ['Nessun test nel periodo', 't-gray'],
 };
 const num = (n, dec = 1) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace('.', ',');
+
+
+// Riassunto per la pagina «Progressi»: la stessa lettura della pagina di dettaglio, sugli ultimi 3 mesi, con i conteggi per stato.
+// Distingue ciò che è migliorato (misurato), ciò che è stabile o peggiorato, i dati insufficienti, i test non confrontabili
+// (protocolli diversi) e i test non recenti. Nessun punteggio: solo i test registrati dall'utente.
+export async function cardAtleta(ctx, data) {
+  const { repo } = ctx;
+  const [tests, types, profHist, profile] = await Promise.all([repo.listTests(), repo.testTypes(), repo.profileHistory(), repo.getProfile()]);
+  const oggi = dateStr();
+  const giorni = PERIODI[0][2];
+  const from = addDays(oggi, -giorni);
+  const conf = confrontoTest({ tests, types, from, to: oggi, events: data.events, pesi: pesiDaStorico(profHist, profile.pesoKg) });
+  const plan = planFor(data, from, oggi, oggi);
+  const costanza = adherence(plan.items, from, oggi, oggi);
+  const l = lettura(conf, { costanza: costanza.planned ? { previste: costanza.planned, svolte: costanza.completed + costanza.partial } : null, periodoGiorni: giorni });
+  const conta = (s) => conf.filter((c) => c.stato === s).length;
+  const etichette = [
+    [conta('migliorato'), '↑', 'migliorat', 'o', 'i', 't-gym'],
+    [conta('stabile'), '=', 'stabil', 'e', 'i', 't-gray'],
+    [conta('peggiorato'), '↓', 'peggiorat', 'o', 'i', 't-danger'],
+  ].filter(([n]) => n > 0).map(([n, sim, rad, s1, sn, cls]) => h('span', { class: `tag ${cls}` }, `${sim} ${n} ${rad}${n === 1 ? s1 : sn}`));
+  const nonConf = conta('protocollo-diverso');
+  const pochi = conta('dati-insufficienti');
+  const fuori = conta('nessun-dato-nel-periodo');
+  if (nonConf) etichette.push(h('span', { class: 'tag' }, `≠ ${nonConf} con protocollo diverso`));
+  if (pochi) etichette.push(h('span', { class: 'tag' }, `… ${pochi} con un solo risultato`));
+  if (fuori) etichette.push(h('span', { class: 'tag' }, `${fuori} senza test negli ultimi 3 mesi`));
+  const ultimi = tests.length ? tests.reduce((a, t) => (t.date > a ? t.date : a), '') : null;
+  const vecchio = ultimi && daysBetween(ultimi, oggi) > p('prestazione.testVecchioGiorni');
+  return h('a', { class: 'card tap', href: '#/progressi/atleta' },
+    cardHead('tendenza', 'Sto diventando un atleta migliore?', { tint: 't-gym', when: 'ultimi 3 mesi' }),
+    h('h3', null, l.titolo),
+    h('p', { class: 'mt-1', style: 'line-height:1.45' }, l.testo),
+    etichette.length ? h('div', { class: 'tags mt-3' }, etichette) : null,
+    vecchio ? h('p', { class: 'foot mt-2' }, `L'ultimo test è del ${formatDate(ultimi)}: per rispondere serve ripeterli di tanto in tanto.`) : null,
+    h('p', { class: 'foot mt-2' }, 'Solo test registrati dello stesso tipo e con lo stesso metodo. Tocca per i dettagli.'));
+}
 
 export async function view(ctx, { query }) {
   const { repo } = ctx;

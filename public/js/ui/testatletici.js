@@ -91,7 +91,8 @@ export async function elenco(ctx, params) {
   const [tests, types, exercises] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true })]);
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const tmap = new Map(types.map((t) => [t.id, t]));
-  const root = page({ title: 'Progressi', actions: [navButton('piu', { label: 'Registra un risultato', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) })] }, progressiTabs('t'));
+  // un solo comando per registrare un risultato: il pulsante qui sotto (niente «+» in alto che fa la stessa cosa)
+  const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const groups = groupSeries(tests);
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
   root.append(section(null, {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Sto diventando un atleta migliore?', sub: 'I test a confronto in un periodo, con la forza e la costanza in palestra', href: '#/progressi/atleta' }))));
@@ -107,7 +108,7 @@ export async function elenco(ctx, params) {
     root.append(h('div', { class: 'card mt-3' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
       h('p', { class: 'foot mt-2' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
   }
-  root.append(section('Test disponibili', {}, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) })))));
+  root.append(section('Test disponibili', {}, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))), groupF('Tocca un test per registrarne subito un risultato.')));
   if (params?.query?.get('nuovo')) requestAnimationFrame(() => openTestForm(ctx, { date: params.query.get('data') || undefined, onSaved: () => { history.replaceState(null, '', '#/progressi/test'); ctx.render(); } }));
   return root;
 }

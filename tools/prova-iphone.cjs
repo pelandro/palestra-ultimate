@@ -641,7 +641,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await vai(p3, `seduta/${d3}`);
       await p3.getByRole('button', { name: 'Aggiungi esercizio' }).first().tap();
       await p3.getByLabel('Cerca esercizio').fill('goblet');
-      await p3.locator('#layer .sheet button.cell', { hasText: 'Goblet squat' }).first().tap();
+      await p3.locator('#layer .sheet .rowmain', { hasText: 'Goblet squat' }).first().tap();
       await p3.waitForSelector('.panel'); await animazioniFinite(p3);
       await p3.evaluate((px) => window.__tastiera(px), KB);
       await p3.getByLabel('carico (kg)').tap();
