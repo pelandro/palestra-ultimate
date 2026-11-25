@@ -1048,7 +1048,9 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const c = await apri(browser, base, PRINCIPALE, { movimentoRidotto: true });
     try {
       const p = c.page;
-      const animazioni = () => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+      // Con «Riduci movimento» le animazioni durano un istante: su una macchina lenta possono risultare «in corso» fino al fotogramma
+      // successivo. Si aspettano due fotogrammi prima di contare: una vera animazione (anche solo di 100 ms) è ancora in corso e fa fallire la prova.
+      const animazioni = () => p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(document.getAnimations().filter((a) => a.playState === 'running').length)))));
       assert.equal(await p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true, 'la preferenza è attiva');
       await vai(p, 'oggi'); assert.equal(await animazioni(), 0, 'cambio di schermata');
       await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet');
