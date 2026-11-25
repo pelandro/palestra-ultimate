@@ -1,6 +1,6 @@
-# Garmin: collegamento in prova (0.15.0)
+# Garmin: collegamento (0.16.0)
 
-**Stato: in prova.** L'app ha una schermata **Profilo → Collegamento Garmin** che mostra *quali dati arrivano davvero* da Garmin. Non salva nulla di Garmin, non calcola nulla e non propone nulla basato su questi dati: serve a vedere i campi veri prima di decidere che cosa farne.
+**Stato: collegato e provato con dati veri** (le cinque categorie arrivano: HRV, sonno, stress, Body Battery e frequenza cardiaca). L'app ha una schermata **Profilo → Collegamento Garmin** che mostra *quali dati arrivano davvero* e permette di **salvarli nell'app**; i dati si leggono nella card **Recupero** di Progressi (`docs/PROGRAMMAZIONE.md`, sezione «Dati dell'orologio»). Non propongono nulla: non c'è nessun punteggio di prontezza né indicazione di allenamento.
 
 ## Come funziona
 ```
@@ -12,14 +12,25 @@ PWA (browser) ──token──▶ Worker Cloudflare (garmin-worker) ──chiav
 - La politica di sicurezza della pagina (`public/_headers`) permette le chiamate solo all'app stessa e ai Worker (`connect-src 'self' https://*.workers.dev`).
 
 ## Che cosa mostra la schermata
-Per ogni categoria: **ricevuta**, **errore** (con il messaggio), **nessun dato** o **non arrivata**; l'elenco dei campi trovati (percorso, tipo, in quanti elementi hanno un valore, un esempio visibile solo sullo schermo) e un pulsante che copia la **struttura senza valori** (nomi dei campi e tipi), da incollare in chat senza condividere dati personali.
+Per ogni categoria: **ricevuta**, **errore** (con il messaggio), **nessun dato** o **non arrivata**; l'elenco dei campi trovati (percorso, tipo, in quanti elementi hanno un valore, un esempio visibile solo sullo schermo) e un pulsante che copia la **struttura senza valori**, da incollare in chat senza condividere dati personali. «Salva questi giorni nell'app» conserva i dati utili; «Cancella i dati Garmin salvati» li toglie (il collegamento resta).
+
+## Che cosa si salva
+Un record per giorno (`garmin-AAAA-MM-GG` nell'archivio `kv`; riscaricare lo stesso giorno lo aggiorna, mai un duplicato; un valore che manca non cancella quello già salvato). Solo numeri **misurati**:
+- frequenza cardiaca a riposo (`heartRate[].data.restingHeartRate`);
+- HRV notturna e media settimanale (`hrv.hrvSummaries[].lastNightAvg`, `weeklyAvg`);
+- sonno: durata totale e fasi in secondi (`sleep[].sleepTimeSeconds`, `deep/light/rem/awakeSleepSeconds`);
+- stress medio (`stress[].values.overallStressLevel`; i valori −1 e 0 = non misurato non contano);
+- Body Battery: ricarica e consumo (`bodyBattery[].charged`, `drained`).
+
+**Non si salvano** i punteggi e i testi di interpretazione di Garmin (punteggio del sonno, frasi di feedback, stato dell'HRV), né le serie al minuto del battito. I dati dei giorni salvati finiscono nel **backup** come il resto; indirizzo e token del Worker no.
 
 ## Che cosa è verificato e che cosa no
-- **Verificato** (test in `tests/garmin.test.js`): controlli dell'indirizzo e del token, intervallo di date, lettura della risposta, struttura senza valori, nessun dato salvato né nel backup, nessuna chiave Garmin nel browser.
-- **Non verificato**: gli endpoint che il Worker chiama a Garmin e i campi che restituiscono *non sono stati controllati con dati veri* nel momento della scrittura (la documentazione ufficiale raggiunta non li elenca: pagine `developer.garmin.com/gc-developer-program/personal/…`). Se un endpoint risponde con errore o un dato manca, la schermata lo mostra e non si sostituisce con un valore inventato.
-- Non si sa, finché non si provano dati veri, quali tra **battito, HRV, sonno e stress** siano davvero restituiti per l'account dell'utente.
+- **Verificato con dati veri** (dall'utente, 25 novembre 2026): le cinque categorie arrivano con i campi elencati sopra.
+- **Verificato con test** (`tests/garmin.test.js`, prova nel browser con un Worker simulato): controlli dell'indirizzo e del token, lettura della risposta, salvataggio senza duplicati, backup e ripristino, confronto con la propria media, nessuna chiave Garmin nel browser.
+- **Non verificato**: la documentazione ufficiale raggiunta non elenca gli endpoint (pagine `developer.garmin.com/gc-developer-program/personal/…`): si è visto cosa risponde l'account dell'utente, non cosa Garmin garantisce per tutti. Se un giorno un dato manca, resta mancante e non si sostituisce con un valore inventato.
+- Non verificato su un **iPhone vero**.
 
-## Regole (valgono per ciò che verrà dopo)
+## Regole
 - Nessuna password Garmin salvata; token solo sul dispositivo e fuori dai backup.
 - Sincronizzazione senza duplicati (chiave giorno + tipo di dato), con l'ora dell'ultima.
 - Dati mancanti dichiarati, mai stimati; errori senza bloccare l'app.

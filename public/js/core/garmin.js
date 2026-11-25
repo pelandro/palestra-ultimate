@@ -4,6 +4,7 @@
 // Regole del progetto (CLAUDE.md): niente campi inventati — della risposta si descrive solo ciò che c'è davvero (percorsi, tipi,
 // quante volte compare un valore); i dati mancanti restano mancanti; nessun dato di Garmin viene salvato in questa versione.
 import { addDays } from './dates.js';
+import { p } from './parametri.js';
 
 export const CATEGORIE = {
   hrv: 'HRV',
@@ -109,3 +110,77 @@ export function leggiRisposta(res) {
   });
   return { ok: true, da: res.from || null, a: res.to || null, scaricatoIl: res.retrievedAt || null, categorie };
 }
+
+// ---------------------------------------------------------------- dati per giorno
+// Dalla risposta del Worker si ricava, per ogni giorno, solo ciò che Garmin ha MISURATO: numeri positivi e finiti. Un dato che manca
+// resta `null` (mai stimato). I punteggi e i testi di interpretazione di Garmin non si prendono.
+const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const numero = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+const CAMPI_GIORNO = ['restingHr', 'hrvNotte', 'hrvSettimana', 'sonnoSec', 'profondoSec', 'leggeroSec', 'remSec', 'svegliSec', 'stress', 'bbCarica', 'bbScarica'];
+
+export const giornoGarminValido = (g) => !!g && typeof g.id === 'string' && g.id === `garmin-${g.date}` && DATA_RE.test(g.date || '') && g.tipo === 'garmin-giorno';
+
+export function giorniDaRisposta(res, adesso = new Date().toISOString()) {
+  const giorni = new Map();
+  const dato = (data) => {
+    if (typeof data !== 'string' || !DATA_RE.test(data)) return null;
+    if (!giorni.has(data)) giorni.set(data, { id: `garmin-${data}`, tipo: 'garmin-giorno', date: data, ...Object.fromEntries(CAMPI_GIORNO.map((k) => [k, null])), aggiornatoAl: adesso });
+    return giorni.get(data);
+  };
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  const d = res?.data || {};
+  for (const x of lista(d.hrv?.hrvSummaries)) { const g = dato(x?.calendarDate); if (g) { g.hrvNotte = numero(x.lastNightAvg); g.hrvSettimana = numero(x.weeklyAvg); } }
+  for (const x of lista(d.sleep)) {
+    const g = dato(x?.calendarDate); if (!g) continue;
+    g.sonnoSec = numero(x.sleepTimeSeconds); g.profondoSec = numero(x.deepSleepSeconds); g.leggeroSec = numero(x.lightSleepSeconds); g.remSec = numero(x.remSleepSeconds); g.svegliSec = numero(x.awakeSleepSeconds);
+  }
+  for (const x of lista(d.stress)) { const g = dato(x?.calendarDate); if (g) g.stress = numero(x.values?.overallStressLevel); } // -1 e 0 = non misurato
+  for (const x of lista(d.bodyBattery)) { const g = dato(x?.date); if (g) { g.bbCarica = numero(x.charged); g.bbScarica = numero(x.drained); } }
+  for (const x of lista(d.heartRate)) { if (x?.error) continue; const g = dato(x?.date); if (g) g.restingHr = numero(x.data?.restingHeartRate); }
+  // un giorno senza nessun numero non si salva
+  return [...giorni.values()].filter((g) => CAMPI_GIORNO.some((k) => g[k] !== null)).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// Riscaricare un giorno lo aggiorna: un valore nuovo sostituisce il vecchio, un valore mancante NON cancella quello già salvato.
+export function unisciGiorno(vecchio, nuovo) {
+  if (!vecchio) return { ...nuovo };
+  const out = { ...vecchio, ...nuovo };
+  for (const k of CAMPI_GIORNO) out[k] = nuovo[k] ?? vecchio[k] ?? null;
+  return out;
+}
+
+// ---------------------------------------------------------------- confronto con la propria media
+export const METRICHE = [
+  { id: 'riposo', nome: 'Frequenza a riposo', unita: 'bpm', dec: 0, leggi: (g) => g.restingHr },
+  { id: 'hrv', nome: 'HRV notturna', unita: 'ms', dec: 0, leggi: (g) => g.hrvNotte },
+  { id: 'sonno', nome: 'Sonno', unita: 'h', dec: 1, leggi: (g) => (g.sonnoSec ? g.sonnoSec / 3600 : null) },
+  { id: 'stress', nome: 'Stress medio', unita: '', dec: 0, leggi: (g) => g.stress },
+  { id: 'bb', nome: 'Ricarica Body Battery', unita: '', dec: 0, leggi: (g) => g.bbCarica },
+];
+
+const media = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+const deviazione = (v) => (v.length < 2 ? 0 : Math.sqrt(v.reduce((a, b) => a + (b - media(v)) ** 2, 0) / (v.length - 1)));
+
+// Per ogni dato: la media degli ultimi giorni e, se ci sono abbastanza giorni precedenti, il confronto con la propria media.
+// Stati: 'pochi-dati' (meno giorni recenti del minimo), 'senza-confronto' (recenti ok, ma pochi giorni precedenti), 'confronto'.
+// Esito del confronto: 'in-linea' | 'piu-alta' | 'piu-bassa' — descrizione, mai un giudizio.
+export function confrontoRecupero(giorni, oggi) {
+  const nRecenti = p('garmin.giorniRecenti');
+  const daR = addDays(oggi, -(nRecenti - 1));
+  const daB = addDays(daR, -p('garmin.giorniBase'));
+  return METRICHE.map((m) => {
+    const valori = (da, a) => giorni.filter((g) => g.date >= da && g.date <= a).map((g) => ({ date: g.date, v: m.leggi(g) })).filter((x) => x.v !== null && x.v !== undefined);
+    const recenti = valori(daR, oggi); const base = valori(daB, addDays(daR, -1));
+    const out = { ...m, recenti: recenti.length, base: base.length, serie: valori(daB, oggi).map((x) => x.v) };
+    if (recenti.length < p('garmin.minimoRecenti')) return { ...out, stato: 'pochi-dati' };
+    const mr = media(recenti.map((x) => x.v));
+    if (base.length < p('garmin.minimoBase')) return { ...out, stato: 'senza-confronto', mediaRecente: mr };
+    const bv = base.map((x) => x.v); const mb = media(bv); const sd = deviazione(bv);
+    const diff = mr - mb;
+    const esito = Math.abs(diff) <= sd * p('garmin.sogliaDeviazioni') ? 'in-linea' : diff > 0 ? 'piu-alta' : 'piu-bassa';
+    return { ...out, stato: 'confronto', mediaRecente: mr, mediaBase: mb, deviazione: sd, esito };
+  });
+}
+
+// Ultimo aggiornamento dei dati salvati (il più recente tra i giorni).
+export const ultimoAggiornamento = (giorni) => giorni.reduce((a, g) => (g.aggiornatoAl && g.aggiornatoAl > a ? g.aggiornatoAl : a), '') || null;

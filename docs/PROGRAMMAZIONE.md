@@ -193,6 +193,14 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `fase.rpeAlto` | 9 | scelta applicata | RPE medio da 9 in su: il documento invita a evitare il cedimento sistematico (MB7) ma non dà una soglia. |
 | `variazione.motivoMinCaratteri` | 5 | scelta applicata | Il motivo di una variazione si scrive in almeno 5 caratteri: non può essere vuoto. |
 | `fase.settimaneMinime` | 2 | scelta applicata | Servono almeno 2 settimane precedenti con carico sportivo registrato per dire che questa è più alta del solito. |
+| `garmin.giorniRecenti` | 7 | scelta applicata | I dati dell'orologio recenti si guardano sugli ultimi 7 giorni, come il carico: mai un valore solo. |
+| `garmin.giorniBase` | 28 | scelta applicata | La «tua media» è quella dei 28 giorni che precedono gli ultimi 7. |
+| `garmin.minimoRecenti` | 4 | scelta applicata | Servono almeno 4 giorni con il dato negli ultimi 7 per parlarne. |
+| `garmin.minimoBase` | 7 | scelta applicata | Servono almeno 7 giorni precedenti con il dato per confrontare con la tua media. |
+| `garmin.sogliaDeviazioni` | 1 | scelta applicata | Una media recente entro 1 deviazione standard dalla tua media è «in linea»; oltre si dice più alta o più bassa, senza giudizio. |
+| `garmin.oreAggiornamento` | 6 | scelta applicata | L'aggiornamento automatico parte solo se l'ultimo è più vecchio di 6 ore. |
+| `garmin.minutiTraTentativi` | 30 | scelta applicata | Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti. |
+| `garmin.giorniAggiornamento` | 14 | scelta applicata | Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31). |
 | `prestazione.minimoMisure` | 2 | scelta applicata | Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test. |
 | `prestazione.giorniLatiVicini` | 14 | scelta applicata | Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza. |
 | `prestazione.periodoBreveGiorni` | 21 | scelta applicata | Sotto 21 giorni il periodo è breve: i risultati possono variare per errore di misura o per il giorno. |
@@ -222,3 +230,13 @@ Le ricerche integrative (`docs/kit/04_ricerche_integrative.md`, punti MB20–MB3
 - Il volume «giusto» per gruppo muscolare e le durate delle fasi non esistono nelle fonti: l'app non li inventa.
 - L'app non misura velocità del bilanciere, velocità massima di corsa né prestazione di gioco.
 - Nessuna diagnosi né riabilitazione: con dolore o infortuni ci si rivolge a un professionista.
+
+## Dati dell'orologio (Garmin)
+
+Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, compaiono cinque dati che arrivano dal suo account Garmin (tramite il Worker, `docs/GARMIN.md`): **frequenza a riposo**, **HRV notturna**, **durata del sonno**, **stress medio** e **ricarica della Body Battery**. Si salvano per giorno (`garmin-AAAA-MM-GG`, un solo record per giorno: riscaricare lo stesso giorno aggiorna, non duplica) e **non vengono mai stimati**: un dato che Garmin non manda resta mancante.
+
+- **Mai un valore solo, mai un giudizio** (`core/garmin.js`, `confrontoRecupero`): si confronta la media degli **ultimi 7 giorni** con la **media personale** dei 28 giorni precedenti; con la deviazione standard di quei giorni si dice «in linea», «più alta» o «più bassa» della propria media. Non si dice «meglio» o «peggio», non c'è un punteggio di prontezza o di rischio e non si dà nessuna indicazione di allenamento.
+- **Pochi dati**: sotto i minimi dei parametri `garmin.*` si dice che servono più giorni invece di concludere.
+- I punteggi e i testi di interpretazione di Garmin (punteggio del sonno, frasi di feedback) **non si salvano né si mostrano**: l'app usa solo i numeri misurati.
+- Il diario del recupero (sensazioni 1–5) resta separato e solo contesto.
+- **Aggiornamento automatico**: all'apertura dell'app e al ritorno in primo piano, se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento ha più di 6 ore, i dati si scaricano da soli (ultimi 14 giorni, senza duplicati). Senza rete o con un errore non succede nulla di visibile e si riprova non prima di 30 minuti. Una PWA **non può aggiornarsi con l'app chiusa** (iPhone non lo permette senza un server): i dati si aggiornano quando l'app si apre.

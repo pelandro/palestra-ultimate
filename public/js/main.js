@@ -261,6 +261,10 @@ async function boot() {
   restMini.avvia(app);
   registraSW();
   await render();
+  // Dati Garmin: aggiornamento automatico (solo se collegato e se serve); la pagina Progressi si ridisegna se è aperta e senza pannelli
+  const garminAuto = () => garmin.aggiornaSeServe({ repo: app.repo }, { dopo: () => { if (location.hash.startsWith('#/progressi') && !document.querySelector('#layer .sheet')) render(); } });
+  garminAuto();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') garminAuto(); });
 }
 
 boot();

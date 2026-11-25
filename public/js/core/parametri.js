@@ -61,6 +61,14 @@ export const PARAMETRI = {
   'prestazione.mdcSprint10': { v: 0.044, fonte: 'documento', rif: 'MB26', nota: 'Variazione minima rilevabile (MDC95) dello sprint 0–10 m con fotocellule, in secondi.' },
   'prestazione.mdcSprint20': { v: 0.057, fonte: 'documento', rif: 'MB26', nota: 'Variazione minima rilevabile (MDC95) dello sprint 0–20 m con fotocellule, in secondi.' },
   'prestazione.giorniMinimiTest': { v: 7, fonte: 'documento', rif: 'MB26', nota: 'La finestra tra due test dello stesso tipo più usata negli studi è di 7 giorni: più ravvicinati si segnalano.' },
+  'garmin.giorniRecenti': { v: 7, fonte: 'scelta', nota: 'I dati dell\'orologio recenti si guardano sugli ultimi 7 giorni, come il carico: mai un valore solo.' },
+  'garmin.giorniBase': { v: 28, fonte: 'scelta', nota: 'La «tua media» è quella dei 28 giorni che precedono gli ultimi 7.' },
+  'garmin.minimoRecenti': { v: 4, fonte: 'scelta', nota: 'Servono almeno 4 giorni con il dato negli ultimi 7 per parlarne.' },
+  'garmin.minimoBase': { v: 7, fonte: 'scelta', nota: 'Servono almeno 7 giorni precedenti con il dato per confrontare con la tua media.' },
+  'garmin.sogliaDeviazioni': { v: 1, fonte: 'scelta', nota: 'Una media recente entro 1 deviazione standard dalla tua media è «in linea»; oltre si dice più alta o più bassa, senza giudizio.' },
+  'garmin.oreAggiornamento': { v: 6, fonte: 'scelta', nota: 'L\'aggiornamento automatico parte solo se l\'ultimo è più vecchio di 6 ore.' },
+  'garmin.minutiTraTentativi': { v: 30, fonte: 'scelta', nota: 'Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti.' },
+  'garmin.giorniAggiornamento': { v: 14, fonte: 'scelta', nota: 'Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31).' },
   'prestazione.cambioMinimoPct': { v: 2.5, fonte: 'scelta', nota: 'Soglia di partenza per i test senza dati di affidabilità (505, pro-agility, squat jump, salto in lungo): sotto il 2,5% un risultato è «stabile», ma non è una soglia validata.' },
 };
 
