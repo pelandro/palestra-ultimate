@@ -1,48 +1,30 @@
-# Garmin: analisi di fattibilità (0.13.0)
+# Garmin: collegamento in prova (0.15.0)
 
-**Esito: nell'app non c'è nessuna integrazione Garmin.** Non per scelta di principio, ma perché con le informazioni ufficiali oggi raggiungibili non si può dimostrare che sia realizzabile da una web app senza server, e le regole del progetto vietano di simulare, di usare scorciatoie o di aggiungere campi manuali al posto dei dati Garmin.
+**Stato: in prova.** L'app ha una schermata **Profilo → Collegamento Garmin** che mostra *quali dati arrivano davvero* da Garmin. Non salva nulla di Garmin, non calcola nulla e non propone nulla basato su questi dati: serve a vedere i campi veri prima di decidere che cosa farne.
 
-Questa pagina riporta **solo ciò che è scritto nella documentazione ufficiale Garmin che si è potuta leggere** (data della lettura: 24 novembre 2026) e dice con precisione che cosa non si è potuto verificare. Non ci sono dati inventati.
+## Come funziona
+```
+PWA (browser) ──token──▶ Worker Cloudflare (garmin-worker) ──chiave Garmin──▶ Garmin Personal API
+```
+- La **chiave personale Garmin** sta solo nel Worker, come *secret* di Cloudflare. Non è mai nel browser, nel repository o nei backup.
+- Il browser conosce solo l'**indirizzo del Worker** e un **token dell'app** (`GARMIN_APP_TOKEN`: una password lunga scelta dall'utente, diversa dalla chiave Garmin). Restano su questo dispositivo (`localStorage`), fuori dall'archivio che si esporta.
+- Il Worker (`garmin-worker/`, pubblicato a parte) accetta solo l'origine della PWA (`APP_ORIGIN`) con il token, risponde senza conservare nulla (`Cache-Control: no-store`) e chiede a Garmin un intervallo di date (massimo 31 giorni): HRV, riepiloghi del sonno, stress, Body Battery e frequenza cardiaca giornaliera.
+- La politica di sicurezza della pagina (`public/_headers`) permette le chiamate solo all'app stessa e ai Worker (`connect-src 'self' https://*.workers.dev`).
 
-## Che cosa si è letto (e che cosa no)
+## Che cosa mostra la schermata
+Per ogni categoria: **ricevuta**, **errore** (con il messaggio), **nessun dato** o **non arrivata**; l'elenco dei campi trovati (percorso, tipo, in quanti elementi hanno un valore, un esempio visibile solo sullo schermo) e un pulsante che copia la **struttura senza valori** (nomi dei campi e tipi), da incollare in chat senza condividere dati personali.
 
-Fonte: pagina ufficiale **Garmin Connect Developer Program → Overview**, <https://developer.garmin.com/gc-developer-program/overview/> (raggiungibile).
+## Che cosa è verificato e che cosa no
+- **Verificato** (test in `tests/garmin.test.js`): controlli dell'indirizzo e del token, intervallo di date, lettura della risposta, struttura senza valori, nessun dato salvato né nel backup, nessuna chiave Garmin nel browser.
+- **Non verificato**: gli endpoint che il Worker chiama a Garmin e i campi che restituiscono *non sono stati controllati con dati veri* nel momento della scrittura (la documentazione ufficiale raggiunta non li elenca: pagine `developer.garmin.com/gc-developer-program/personal/…`). Se un endpoint risponde con errore o un dato manca, la schermata lo mostra e non si sostituisce con un valore inventato.
+- Non si sa, finché non si provano dati veri, quali tra **battito, HRV, sonno e stress** siano davvero restituiti per l'account dell'utente.
 
-Ciò che dice la pagina, in sintesi:
+## Regole (valgono per ciò che verrà dopo)
+- Nessuna password Garmin salvata; token solo sul dispositivo e fuori dai backup.
+- Sincronizzazione senza duplicati (chiave giorno + tipo di dato), con l'ora dell'ultima.
+- Dati mancanti dichiarati, mai stimati; errori senza bloccare l'app.
+- **Mai un valore solo**: tendenze su più giorni rispetto alla media personale, come contesto del carico (`docs/PROGRAMMAZIONE.md`), senza punteggi di «prontezza» né diagnosi.
+- Nessuno scraping, nessuna API non ufficiale, nessun campo manuale al posto dei dati Garmin.
 
-| Percorso | Per chi / come si accede | Dati inclusi | Consegna dei dati |
-|---|---|---|---|
-| **Personal** | «Secure access to your own Garmin Connect data for individuals who want to explore, analyze, and build personalized experiences using their own data.» Si accede dal sito Garmin Connect: «Log in to the Garmin Connect website to retrieve your personal API key and generate access tokens for Garmin Connect API requests.» | Activity Data (JSON e .FIT), **Health Data (JSON)**, Women's Health Data (JSON) | «Pull only» |
-| **Business (Starter)** | Si chiede l'accesso con un modulo di richiesta («Apply for the Garmin Connect Developer Program and create an app with Starter Access») | Activity API, Courses API, **Health API**, Training API, Women's Health API; storico: «Not included»; utenti: «Limited» | «Push only» |
-| **Enterprise** | Accesso su contatto | Come Business, più Golf API; storico «1 month +»; utenti «Unlimited» | «Push or Ping/Pull» |
-
-Pagine ufficiali **non raggiungibili o senza contenuto** (verificate più volte): `…/gc-developer-program/health-api/`, `…/program-faq/`, `…/activity-api/`, `…/personal-api/`, `…/health-data/`, `…/faq/`, `…/getting-started/` (errore 404); `…/gc-developer-program/`, `…/personal/`, `…/enterprise/` (rispondono ma senza testo, perché generate da JavaScript). Il portale `developerportal.garmin.com` mostra solo un accesso con credenziali. La pagina «Terms of Use» a cui rimanda l'Overview è quella generale di garmin.com, senza clausole su API o sviluppatori. La pagina per generare la chiave personale (`connect.garmin.com/app/settings/personalApiToken`) richiede l'accesso con l'account dell'utente e non è stata aperta.
-
-## Che cosa non si può dire (non indicato nelle pagine lette)
-
-- Quali **dati di salute** contiene «Health Data» nel percorso Personal: **sonno e durata, HRV, frequenza cardiaca a riposo, stress** — per nessuno dei quattro è scritto che ci sia.
-- Gli **endpoint**, le intestazioni delle richieste, la **durata dei token**, il tipo di autenticazione (OAuth 1.0a o 2.0).
-- Se le richieste si possono fare **dal browser** (regole CORS) o solo da un server.
-- I **costi**, i **limiti di frequenza** e di storico per il percorso Personal, le **condizioni d'uso** (uso personale, redistribuzione).
-- Per il percorso Business: i tempi e i requisiti dell'approvazione, e se serve un indirizzo pubblico dello sviluppatore (la consegna «push» di norma lo richiede: non è scritto nelle pagine lette).
-
-## Perché non si implementa nulla
-
-1. **Non è dimostrabile che i quattro dati richiesti siano disponibili.** Senza sapere che cosa contiene «Health Data» e con quali campi, scrivere il collegamento sarebbe indovinare. Le regole del progetto: niente API non documentate, niente scraping di Garmin Connect, niente connessioni simulate.
-2. **L'app è statica e senza server.** Il percorso Business/Starter consegna i dati solo in «push»: serve un indirizzo HTTPS pubblico che li riceva, cioè un server (e relativi costi e manutenzione) che qui non esiste. Il percorso Personal è «pull», quindi in teoria compatibile con un'app senza server, **ma** non è verificabile se il browser può chiamarlo (CORS) né come si gestiscono i token.
-3. **Serve un'azione che solo l'utente può fare.** La chiave personale e i token si generano accedendo al proprio account Garmin Connect: nessuno strumento qui può farlo al posto suo, e le password Garmin non si salvano mai.
-4. **Nessun sostituto.** Per regola non si aggiungono campi manuali per sonno, HRV, stress o frequenza a riposo, né integrazioni alternative (Apple Salute, HealthKit, Google Fit): quindi **la parte «recupero con dati Garmin» non è stata realizzata**, e l'app non propone nulla basato su dati che non possiede. Il «Diario del recupero» esistente resta quello di prima (sensazioni dell'utente, solo contesto).
-
-## Che cosa serve per realizzarlo in futuro
-
-1. Che l'utente apra Garmin Connect → impostazioni → chiave API personale (la pagina «SET UP NOW» dell'Overview), e legga lì (o nei documenti che Garmin mostra a chi è autenticato) la **documentazione tecnica del percorso Personal**: elenco dei dati di salute, endpoint, autenticazione e durata dei token, limiti.
-2. Verificare che **sonno (durata), HRV, frequenza cardiaca a riposo e stress** siano tra i dati restituiti, e che le chiamate siano permesse **da un browser**. Se non lo sono:
-   - **Server intermedio** che custodisce il token e inoltra le richieste: ha costi e manutenzione propri, e dati personali di salute che passano da lì (da trattare come sensibili).
-   - Oppure il percorso **Business** con approvazione Garmin e un server che riceve i dati in push.
-3. Solo allora si potrebbe aggiungere un modulo (`core/garmin.js`, senza rete nel core, come per l'AI) con queste regole, già decise:
-   - **mai** salvare password; il token resta sul dispositivo e **non entra nei backup né nel repository**;
-   - sincronizzazione che non duplica i dati (chiave giorno + tipo di dato) e mostra **l'ora dell'ultima sincronizzazione**;
-   - errori e assenza temporanea di dati gestiti senza bloccare l'app;
-   - **nessuna decisione da un solo valore**: si leggono le tendenze su più giorni rispetto alla media personale (HRV, frequenza a riposo, sonno, stress), con segnalazioni non allarmistiche, come contesto del carico (`docs/PROGRAMMAZIONE.md`) e mai come sostituto della programmazione.
-
-Se, leggendo la documentazione tecnica, qualcuno dei punti sopra risultasse non realizzabile, questo file va aggiornato con il motivo preciso.
+## Pubblicare il Worker
+Vedi `garmin-worker/README.md` (anche dal sito Cloudflare, senza installare nulla; la cartella e il ramo di produzione vanno impostati nelle impostazioni dei build).

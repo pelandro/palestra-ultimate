@@ -11,6 +11,7 @@ import * as esercizi from './ui/esercizi.js';
 import * as progressi from './ui/progressi.js';
 import * as test from './ui/testatletici.js';
 import * as profilo from './ui/profilo.js';
+import * as garmin from './ui/garmin.js';
 import * as seduta from './ui/seduta.js';
 import * as progressione from './ui/progressione.js';
 import * as prestazione from './ui/prestazione.js';
@@ -65,6 +66,7 @@ const ROUTES = [
   ['profilo/dati', profilo.dati, 'profilo', true],
   ['profilo/impostazioni', profilo.impostazioni, 'profilo', true],
   ['profilo/backup', profilo.backup, 'profilo', true],
+  ['profilo/garmin', garmin.view, 'profilo', true],
   ['profilo/promemoria', profilo.promemoria, 'profilo', true],
 ];
 

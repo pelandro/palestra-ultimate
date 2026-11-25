@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.15.0
+
+Collegamento Garmin **in prova** (`docs/GARMIN.md`). Nessun cambio di `FORMATO` né di `DB_VERSION`: nessun dato di Garmin viene salvato.
+
+- **Profilo → Collegamento Garmin**: si inseriscono l'indirizzo del Worker Cloudflare (`garmin-worker/`) e il token; il pulsante «Prova» scarica gli ultimi 7 giorni e mostra, per HRV, sonno, stress, Body Battery e frequenza cardiaca, se i dati sono arrivati, i campi trovati e gli errori. «Copia la struttura (senza valori)» permette di condividere la forma dei dati senza dati personali.
+- Indirizzo e token restano su questo dispositivo, fuori dal backup; la chiave Garmin resta nel Worker.
+- La politica di sicurezza della pagina ammette le chiamate ai Worker (`connect-src 'self' https://*.workers.dev`).
+- **Non verificato**: gli endpoint del Worker verso Garmin non sono stati provati con dati veri al momento della scrittura.
+- Test: `tests/garmin.test.js`; il vecchio controllo «nessun riferimento a Garmin» è diventato «il browser parla solo con il Worker, nessuna chiave Garmin nel codice».
+
 ## 0.14.0
 
 Revisione di interfaccia e usabilità quotidiana. Nessun cambio di `FORMATO` né di `DB_VERSION`: l'unico dato nuovo è l'elenco `preferiti` nelle impostazioni (facoltativo, finisce nel backup; un backup senza l'elenco si importa come prima). Il motore dell'allenamento, i calcoli, i carichi e le progressioni non cambiano.

@@ -921,6 +921,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p.locator('#layer .sheet label.field', { hasText: 'Risultato' }).locator('input').fill('44');
       await p.evaluate(() => { location.hash = '#/oggi'; });
       await p.locator('#layer .sheet', { hasText: 'Scartare le modifiche?' }).waitFor();
+      // il passo nella cronologia si annulla un istante dopo la domanda: su una macchina lenta si aspetta che sia tornato, poi si controlla
+      await p.waitForFunction(() => location.hash === '#/progressi/test', null, { timeout: 5000 }).catch(() => {});
       assert.equal(await hash(p), '#/progressi/test', 'con modifiche non salvate la schermata non cambia finché non si sceglie');
       await p.locator('#layer .sheet', { hasText: 'Scartare le modifiche?' }).getByRole('button', { name: 'Scarta' }).tap();
       await p.waitForFunction(() => location.hash === '#/oggi');
