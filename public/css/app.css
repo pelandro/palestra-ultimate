@@ -923,3 +923,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
   .nav.solid, .nav.compact, .sessionbar { background: var(--bar-solid); }
   #tabbar::before, #tabbar::after { display: none; }
 }
+
+/* Grafici con la «tua media»: fascia (± deviazione standard) e riga tratteggiata dietro la linea */
+.chart .ref-band { fill: var(--label-3); opacity: 0.16; }
+.chart .ref-line { stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.8; }

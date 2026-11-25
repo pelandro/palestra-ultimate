@@ -1100,6 +1100,17 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.ok(await page.locator('.card:has-text("Non dicono se stai bene o male")').count(), 'nessun giudizio');
     assert.equal(await page.locator('.card:has-text("Dall\'orologio (Garmin)"):has-text("Aggiorna da Garmin")').count(), 1, 'c\'è il pulsante per aggiornare');
     await shot('57-recupero-garmin');
+    // schermata «Recupero»: giorno per giorno con sensazioni e orologio; il foglio del diario mostra i numeri dell'orologio di quel giorno
+    await page.getByRole('link', { name: /Grafici e giorno per giorno/ }).click();
+    await page.waitForSelector('h1:text-is("Recupero")');
+    await page.waitForSelector('.cell:has-text("Orologio: HRV")');
+    assert.ok(await page.locator('.card:has-text("Servono almeno 3 giorni con il dato")').count(), 'con pochi giorni il grafico non si disegna e lo dice');
+    await shot('58-recupero-schermata');
+    await page.locator('.cell:has-text("Orologio: HRV")').first().click();
+    await page.waitForSelector('.sheet .card:has-text("Dall\'orologio quel giorno")');
+    assert.ok(await page.locator('.sheet .card:has-text("Dall\'orologio quel giorno")').first().textContent().then((t) => /HRV \d+/.test(t)), 'nel foglio del diario ci sono i numeri dell\'orologio');
+    await page.getByRole('button', { name: 'Annulla' }).first().click();
+    await page.waitForFunction(() => !document.querySelector('#layer .sh'));
     // cancellazione dei soli dati salvati
     await vai('profilo/garmin');
     await page.getByRole('button', { name: /Cancella i dati Garmin salvati/ }).click();
@@ -1137,11 +1148,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
-  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'profilo/garmin', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'profilo/garmin', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)

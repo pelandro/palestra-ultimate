@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizzaIndirizzo, validaToken, intervalloProva, messaggioErrore, campi, strutturaSenzaValori, leggiRisposta, MAX_GIORNI, giorniDaRisposta, giornoGarminValido, unisciGiorno, confrontoRecupero } from '../public/js/core/garmin.js';
+import { normalizzaIndirizzo, validaToken, intervalloProva, messaggioErrore, campi, strutturaSenzaValori, leggiRisposta, MAX_GIORNI, giorniDaRisposta, giornoGarminValido, unisciGiorno, confrontoRecupero, testoGiorno, serieMetrica, riferimentoPersonale } from '../public/js/core/garmin.js';
 import { memoryBackend } from '../public/js/data/backends.js';
 import { createRepo } from '../public/js/data/repo.js';
 import { addDays } from '../public/js/core/dates.js';
@@ -190,4 +190,23 @@ test('aggiornamento automatico: solo se collegato, attivo, vecchio e senza tenta
   const main = fs.readFileSync(path.join(root, 'public/js/main.js'), 'utf8');
   assert.match(main, /garminAuto\(\);/); assert.match(main, /visibilitychange/);
   assert.match(main, /!document\.querySelector\('#layer \.sheet'\)/, 'non ridisegna la pagina sotto un pannello aperto');
+});
+
+test('testo di un giorno e serie per i grafici: solo i dati che ci sono, il sonno in ore', () => {
+  const g = { id: 'garmin-2026-11-25', tipo: 'garmin-giorno', date: '2026-11-25', restingHr: 49, hrvNotte: 58, sonnoSec: 27000, stress: null, bbCarica: 62 };
+  assert.equal(testoGiorno(g), 'Riposo 49 bpm · HRV 58 ms · Sonno 7,5 h · Body Battery 62');
+  assert.equal(testoGiorno(null), '');
+  const giorni = serie(5, (i) => 50 + i);
+  const s = serieMetrica(giorni, 'riposo', '2026-11-21', '2026-11-25');
+  assert.deepEqual(s.map((x) => x.date), ['2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25'], 'in ordine di data');
+  assert.deepEqual(serieMetrica(giorni, 'hrv', '2026-11-21', '2026-11-25'), [], 'nessun dato = nessun punto, mai un valore inventato');
+  assert.equal(serieMetrica(giorni, 'inesistente', 'a', 'b').length, 0);
+});
+
+test('propria media per i grafici: solo con abbastanza giorni precedenti, con la fascia di variazione', () => {
+  assert.equal(riferimentoPersonale(serie(9, () => 50), 'riposo', '2026-11-25'), null, 'pochi giorni precedenti');
+  const giorni = serie(35, (i) => (i < 7 ? 60 : [48, 50, 52, 50, 49, 51][(i - 7) % 6]));
+  const r = riferimentoPersonale(giorni, 'riposo', '2026-11-25');
+  assert.equal(r.giorni, 28);
+  assert.ok(r.media > 49 && r.media < 51 && r.sd > 0 && r.da < r.media && r.a > r.media);
 });
