@@ -733,7 +733,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .starbtn[aria-pressed='true'], .navbtn.starnav[aria-pressed='true'] { color: var(--c-torneo); }
 .starbtn[aria-pressed='true'] svg, .navbtn.starnav[aria-pressed='true'] svg { fill: currentColor; }
 .filtribar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
-.filtribar .chip { min-height: 36px; }
+.tag.tagwrap { white-space: normal; max-width: 100%; text-align: left; line-height: 1.3; padding-top: 4px; padding-bottom: 4px; }
 .filtribar .chip svg { width: 14px; height: 14px; }
 .filtripanel { margin-bottom: 12px; }
 .filtricount { margin: 0 var(--sp-1) var(--sp-2); }

@@ -191,9 +191,9 @@ export async function riepilogo(ctx, params) {
     const serieLavoro = vg ? vg.serie : 0;
     const tiles = h('div', { class: 'grid2 mb-3' },
       statTile(String(counted.length + evs.length), 'Allenamenti', { icon: 'schede', tint: 't-gym' }),
-      statTile(adh.planned ? `${adh.pct}%` : '—', adh.planned ? 'Costanza' : 'Costanza: nessuna prevista', { icon: 'anelli', tint: 't-ultimate' }),
+      statTile(adh.planned ? `${adh.pct}%` : '—', adh.planned ? 'Costanza' : 'Costanza (nessuna prevista)', { icon: 'anelli', tint: 't-ultimate' }),
       statTile(serieLavoro ? String(Math.round(serieLavoro)) : '—', 'Serie di lavoro', { icon: 'progressi', tint: 't-gym' }),
-      statTile(totLoad ? kgFmt(totLoad) : '—', 'Carico registrato', { icon: 'fiamma', tint: 't-torneo', unit: totLoad ? 'RPE×min' : undefined }));
+      statTile(totLoad ? kgFmt(totLoad) : '—', 'Carico (RPE × minuti)', { icon: 'fiamma', tint: 't-torneo' }));
     replace(box, tiles, h('div', { class: 'grid-wide' }, cards),
       volCards.length ? approfondimento('volume', 'Volume e serie per gruppo muscolare', 'Kg sollevati e serie di lavoro', volCards) : null,
       caricoCards.length ? approfondimento('carico', 'Carico e recupero', 'RPE × minuti, gare e diario del recupero', caricoCards) : null,

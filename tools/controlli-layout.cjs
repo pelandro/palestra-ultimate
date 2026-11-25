@@ -15,9 +15,11 @@ function creaControlli(nota) {
       for (const el of document.querySelectorAll('.btn, .cell .t, .chip, .tab span')) {
         if (vis(el) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && getComputedStyle(el).textOverflow !== 'ellipsis') out.tagliati.push((el.textContent || '').trim().slice(0, 30));
       }
+      // per capire da dove viene lo scorrimento: gli elementi che escono dal bordo destro
+      out.largi = out.overflow ? [...document.querySelectorAll('#view *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.right > document.documentElement.clientWidth + 1 && !el.closest('svg, .sr'); }).slice(0, 4).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} «${(el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24)}»`) : [];
       return out;
     });
-    if (r.overflow) nota(`${nome}: scorrimento orizzontale`);
+    if (r.overflow) nota(`${nome}: scorrimento orizzontale${r.largi?.length ? ` (escono dal bordo: ${r.largi.join(' | ')})` : ''}`);
     if (r.piccoli.length) nota(`${nome}: controlli piccoli: ${[...new Set(r.piccoli)].slice(0, 6).join(' | ')}`);
     if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
     await controlloBarre(page, nome);

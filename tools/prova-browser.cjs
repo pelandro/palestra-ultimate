@@ -538,7 +538,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.card:has-text("Carico del torneo"):has-text("760")');
   await shot('41-torneo-giornate');
   await vai('progressi');
-  await page.waitForSelector('text=Carico registrato');
+  await page.getByRole('button', { name: /Carico e recupero/ }).click(); // il carico sta in una sezione da aprire
+  await page.waitForSelector('.card:has-text("Carico registrato")');
   assert.equal(await page.locator('text=ripartito in parti uguali').count(), 0, 'con le giornate registrate nessun carico è stimato');
 
   // profilo: valori impossibili bloccati con il messaggio accanto al campo
@@ -622,13 +623,14 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   console.log('10c. Catalogo esteso: ricerca per muscolo, filtri, «come proporlo», scheda con i valori di partenza');
   await vai('esercizi');
   await page.getByLabel('Cerca un esercizio').fill('bicipiti');
-  await page.waitForSelector('a.cell:has-text("Curl con bilanciere")');
-  assert.ok(await page.locator('a.cell:has-text("Trazioni supine")').count(), 'la ricerca per muscolo trova anche le trazioni supine');
+  await page.waitForSelector('a.rowmain:has-text("Curl con bilanciere")');
+  assert.ok(await page.locator('a.rowmain:has-text("Trazioni supine")').count(), 'la ricerca per muscolo trova anche le trazioni supine');
   await page.getByLabel('Cerca un esercizio').fill('');
+  await page.getByRole('button', { name: 'Filtri' }).click(); // i filtri stanno in un pannello compatto
   await page.getByRole('button', { name: 'Generali', exact: true }).click();
   await page.getByRole('button', { name: 'Schiena', exact: true }).click();
-  await page.waitForSelector('a.cell:has-text("Rematore con bilanciere")');
-  assert.equal(await page.locator('a.cell:has-text("Pliometria")').count(), 0, 'tra i generali non compaiono esercizi di pliometria');
+  await page.waitForSelector('a.rowmain:has-text("Rematore con bilanciere")');
+  assert.equal(await page.locator('a.rowmain:has-text("Pliometria")').count(), 0, 'tra i generali non compaiono esercizi di pliometria');
   assert.ok(await page.locator('.foot:text-matches("^\\\\d+ esercizi$")').count(), 'il numero di esercizi trovati');
   await shot('46-esercizi-schiena');
   await vai('esercizi/barbell_row');
@@ -639,6 +641,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // l'esercizio entra in una scheda con i valori di partenza della proposta (e il gruppo muscolare si può filtrare nel selettore)
   await vai('schede/nuova');
   await btn('Aggiungi esercizio').click();
+  await sheet().getByRole('button', { name: 'Filtri' }).click();
   await sheet().getByRole('button', { name: 'Braccia', exact: true }).click();
   await sheet().locator('.rowmain', { hasText: 'Curl con bilanciere' }).first().click();
   await page.waitForSelector('.sheet .ttl:text("Curl con bilanciere")');
@@ -648,6 +651,98 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('48-prescrizione-curl');
   await sheet().getByRole('button', { name: 'Fine' }).click();
 
+
+  console.log('10c2. Revisione dell\'interfaccia: editor, preferiti, recenti, filtri, attrezzatura, Oggi, Progressi e confronto');
+  // editor: i comandi di spostamento si spengono ai bordi (qui ci sono una seduta e un esercizio)
+  assert.equal(await page.locator('button[aria-label="Sposta seduta su"]').first().isDisabled(), true, 'prima seduta: «Sposta seduta su» spento');
+  assert.equal(await page.locator('button[aria-label="Sposta seduta giù"]').first().isDisabled(), true, 'unica seduta: «Sposta seduta giù» spento');
+  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta su"]').isDisabled(), true, 'primo esercizio: «Sposta su» spento');
+  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta giù"]').isDisabled(), true, 'unico esercizio: «Sposta giù» spento');
+  await btn('Aggiungi esercizio').click();
+  await page.getByLabel('Cerca esercizio').fill('goblet');
+  await sheet().locator('.rowmain', { hasText: 'Goblet squat' }).first().click();
+  await sheet().getByRole('button', { name: 'Fine' }).click();
+  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta giù"]').isDisabled(), false, 'ora il primo si può spostare giù');
+  assert.equal(await page.locator('.cell:has-text("Goblet squat") button[aria-label="Sposta giù"]').isDisabled(), true, 'ultimo: «Sposta giù» spento');
+  assert.equal(await page.locator('.cell:has-text("Goblet squat") button[aria-label="Sposta su"]').isDisabled(), false);
+  await shot('49-editor-frecce-spente');
+  // Oggi: un solo menu per aggiungere (niente griglia «Registra» che lo ripete)
+  await vai('oggi');
+  assert.equal(await page.locator('h2:text-is("Registra")').count(), 0, 'nessuna sezione «Registra» che ripete il «+»');
+  await page.getByRole('button', { name: 'Aggiungi: seduta o attività' }).click();
+  for (const voce of ['Seduta libera in palestra', 'Allenamento di Ultimate', 'Torneo o partita', 'Risultato di un test', 'Altra attività o riposo']) assert.ok(await sheet().getByRole('button', { name: voce }).count(), `il menu «+» contiene «${voce}»`);
+  await sheet().getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForFunction(() => !document.querySelector('#layer .sh'));
+  // preferiti: la stella resta dopo aver ricaricato l'app, entra nel backup e si vede nella vista «Preferiti»
+  await vai('esercizi');
+  assert.equal(await page.locator('button.starbtn[aria-pressed="true"]').count(), 0, 'all\'inizio nessun preferito');
+  await page.locator('button.starbtn[aria-label="Aggiungi Goblet squat ai preferiti"]').first().click();
+  await page.waitForSelector('button.starbtn[aria-label="Togli Goblet squat dai preferiti"]');
+  await page.reload(); await page.waitForSelector('.page');
+  await page.getByRole('button', { name: /Preferiti/ }).click();
+  assert.equal(await page.locator('.rowmain:has-text("Goblet squat")').count(), 1, 'dopo il ricaricamento il preferito c\'è');
+  assert.ok(await page.locator('.filtricount:text("1 esercizio tra i preferiti")').count(), 'il conteggio dice dove si guarda');
+  await shot('50-preferiti');
+  const bk = await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const b = await createRepo(await openBackend()).exportBackup(); return JSON.stringify(b); });
+  assert.ok(bk.includes('"preferiti":["goblet_squat"]'), 'i preferiti sono nel backup');
+  // recenti: dagli esercizi usati nelle sedute, al massimo 12
+  await page.getByRole('button', { name: 'Recenti' }).click();
+  const nRecenti = await page.locator('.rowmain').count();
+  assert.ok(nRecenti >= 1 && nRecenti <= 12, `recenti: ${nRecenti} esercizi (tra 1 e 12)`);
+  // ricerca per nome: vale su tutti gli esercizi anche stando in «Recenti»
+  await page.getByLabel('Cerca un esercizio').fill('curl con bilanciere');
+  assert.ok(await page.locator('.rowmain:has-text("Curl con bilanciere")').count(), 'la ricerca trova anche ciò che non è tra i recenti');
+  await page.getByLabel('Cerca un esercizio').fill('');
+  await page.getByRole('button', { name: 'Tutti', exact: true }).click();
+  // filtri: compatti, visibili quando sono attivi, azzerabili
+  assert.equal(await page.locator('.filtripanel:not([hidden])').count(), 0, 'il pannello dei filtri è chiuso di default');
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  await page.getByRole('button', { name: 'Schiena', exact: true }).click();
+  await page.getByRole('button', { name: 'Generali', exact: true }).click();
+  assert.ok(await page.locator('.filtribar button:has-text("Filtri (2)")').count(), 'i filtri attivi si contano');
+  assert.ok(await page.locator('button[aria-label="Togli il filtro Schiena"]').count(), 'ogni filtro attivo si vede e si toglie');
+  assert.ok(await page.locator('.filtricount:text-matches("^\\\\d+ esercizi")').count(), 'il conteggio dei risultati');
+  await shot('51-filtri-attivi');
+  await page.locator('.filtribar button:text-is("Azzera")').click();
+  assert.equal(await page.locator('button[aria-label^="Togli il filtro"]').count(), 0, 'azzerando non resta nessun filtro');
+  // attrezzatura: con il profilo vuoto non esclude nulla; con un'attrezzatura indicata nasconde solo ciò che manca e lo dice
+  await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ attrezzatura: [] }); });
+  await page.reload(); await page.waitForSelector('.page');
+  const totale = await page.locator('.rowmain').count();
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  assert.equal(await page.locator('.filtrattr input').isDisabled(), true, 'senza attrezzatura nel Profilo il filtro è spento e lo spiega');
+  await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ attrezzatura: ['manubri'] }); });
+  await page.reload(); await page.waitForSelector('.page');
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  await page.getByRole('switch', { name: 'Con la mia attrezzatura' }).click();
+  const conAttr = await page.locator('.rowmain').count();
+  assert.ok(conAttr > 0 && conAttr < totale, `con i soli manubri: ${conAttr} su ${totale} esercizi`);
+  assert.ok(await page.locator('.filtricount:has-text("nascosti dall\'attrezzatura")').count(), 'dice quanti esercizi ha nascosto');
+  await page.locator('.filtricount .linkbtn').click();
+  assert.equal(await page.locator('.rowmain').count(), totale, 'un tocco e gli esercizi nascosti tornano');
+  await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ attrezzatura: [] }); });
+  // selettore: preferiti e recenti sopra l'elenco completo (che resta completo)
+  await vai('schede/nuova');
+  await btn('Aggiungi esercizio').click();
+  assert.ok(await sheet().locator('.group-h:text-is("Preferiti")').count(), 'il selettore mostra i preferiti');
+  assert.ok(await sheet().locator('.group-h:text-is("Recenti")').count(), 'il selettore mostra i recenti');
+  assert.ok(await sheet().locator('.group-h:text-is("Tutti gli esercizi")').count(), 'e sotto l\'elenco completo');
+  await shot('52-selettore');
+  await sheet().getByRole('button', { name: 'Annulla' }).click();
+  await page.waitForFunction(() => !document.querySelector('#layer .sh'));
+  // Progressi: la valutazione «atleta migliore» è nella pagina principale; il confronto tra due periodi si apre e si cambia
+  await vai('progressi');
+  await page.waitForSelector('a.card:has-text("Sto diventando un atleta migliore?")');
+  await shot('53-progressi-in-cima');
+  await page.getByRole('link', { name: /Confronta due periodi/ }).click();
+  await page.waitForSelector('span.fw-6:text-is("Periodo A")');
+  assert.ok(await page.locator('span.fw-6:text-is("Periodo B")').count(), 'i due periodi sono nominati');
+  assert.ok(await page.locator('.group-f:has-text("non dicono quale causa")').count(), 'nessuna conclusione sulle cause');
+  await shot('54-confronto');
+  await page.getByRole('button', { name: '4 + 4' }).click();
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  assert.ok(await page.locator('input[type=date]').count() >= 4, 'date a scelta per i due periodi');
+  await shot('55-confronto-date');
 
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
   await vai('oggi');
@@ -909,8 +1004,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.list .cell');
   await page.evaluate(() => { document.getElementById('view').scrollTop = 900; });
   const scrollPrima = await page.evaluate(() => document.getElementById('view').scrollTop);
-  const voce = page.locator('a.cell[href^="#/esercizi/"]').filter({ has: page.locator('.t') });
-  const visibile = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.cell[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
+  const voce = page.locator('a.rowmain[href^="#/esercizi/"]').filter({ has: page.locator('.t') });
+  const visibile = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.rowmain[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
   await voce.nth(visibile).click();
   await page.waitForSelector('.nav .back');
   await page.locator('.nav .back').click();
@@ -943,11 +1038,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
-  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)

@@ -39,13 +39,13 @@ export async function cardAtleta(ctx, data) {
     [conta('migliorato'), '↑', 'migliorat', 'o', 'i', 't-gym'],
     [conta('stabile'), '=', 'stabil', 'e', 'i', 't-gray'],
     [conta('peggiorato'), '↓', 'peggiorat', 'o', 'i', 't-danger'],
-  ].filter(([n]) => n > 0).map(([n, sim, rad, s1, sn, cls]) => h('span', { class: `tag ${cls}` }, `${sim} ${n} ${rad}${n === 1 ? s1 : sn}`));
+  ].filter(([n]) => n > 0).map(([n, sim, rad, s1, sn, cls]) => h('span', { class: `tag tagwrap ${cls}` }, `${sim} ${n} ${rad}${n === 1 ? s1 : sn}`));
   const nonConf = conta('protocollo-diverso');
   const pochi = conta('dati-insufficienti');
   const fuori = conta('nessun-dato-nel-periodo');
-  if (nonConf) etichette.push(h('span', { class: 'tag' }, `≠ ${nonConf} con protocollo diverso`));
-  if (pochi) etichette.push(h('span', { class: 'tag' }, `… ${pochi} con un solo risultato`));
-  if (fuori) etichette.push(h('span', { class: 'tag' }, `${fuori} senza test negli ultimi 3 mesi`));
+  if (nonConf) etichette.push(h('span', { class: 'tag tagwrap' }, `≠ ${nonConf} con protocollo diverso`));
+  if (pochi) etichette.push(h('span', { class: 'tag tagwrap' }, `… ${pochi} con un solo risultato`));
+  if (fuori) etichette.push(h('span', { class: 'tag tagwrap' }, `${fuori} senza test negli ultimi 3 mesi`));
   const ultimi = tests.length ? tests.reduce((a, t) => (t.date > a ? t.date : a), '') : null;
   const vecchio = ultimi && daysBetween(ultimi, oggi) > p('prestazione.testVecchioGiorni');
   return h('a', { class: 'card tap', href: '#/progressi/atleta' },

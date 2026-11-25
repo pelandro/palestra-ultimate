@@ -34,8 +34,9 @@ function rigaEsercizio(e, { apri, preferito, onStella, nota = '' }) {
  * @param {string[]} [o.prefer]       ID da mostrare per primi («Equivalenti e alternative»)
  * @param {string} [o.vista]          vista iniziale
  * @param {string} [o.etichettaRicerca] nome accessibile del campo di ricerca
+ * @param {boolean} [o.inCima]        nella vista «Tutti», senza ricerca né filtri: preferiti e recenti (pochi) sopra l'elenco completo
  */
-export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti', etichettaRicerca = 'Cerca un esercizio' }) {
+export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti', etichettaRicerca = 'Cerca un esercizio', inCima = false }) {
   const f = { ...FILTRI_VUOTI, vista };
   let fav = [...preferiti];
   let pannelloAperto = false;
@@ -110,10 +111,23 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
         filtrato || f.vista !== 'tutti' ? h('button', { class: 'btn sm gray mt-3', onClick: azzeraTutto }, 'Mostra tutti gli esercizi') : null));
       return;
     }
-    const suggeriti = f.vista === 'tutti' && !f.query && !attivi.length ? risultato.items.filter((e) => prefer.includes(e.id)) : [];
-    const resto = risultato.items.filter((e) => !suggeriti.includes(e));
+    // vista «Tutti» senza ricerca né filtri: prima gli equivalenti (se si cerca un'alternativa), i preferiti e i recenti (pochi),
+    // poi l'elenco COMPLETO (nulla è nascosto: gli stessi esercizi compaiono anche in basso)
+    const completo = f.vista === 'tutti' && !f.query.trim() && !attivi.length;
+    const suggeriti = completo ? risultato.items.filter((e) => prefer.includes(e.id)) : [];
+    const byId = new Map(all.map((e) => [e.id, e]));
+    const blocchi = [];
+    if (suggeriti.length) blocchi.push(['Equivalenti e alternative', suggeriti]);
+    if (completo && inCima) {
+      const stelle = fav.map((id) => byId.get(id)).filter(Boolean).slice(0, 5);
+      const rec = recenti.map((id) => byId.get(id)).filter(Boolean).slice(0, 5);
+      if (stelle.length) blocchi.push(['Preferiti', stelle]);
+      if (rec.length) blocchi.push(['Recenti', rec]);
+    }
+    const resto = suggeriti.length ? risultato.items.filter((e) => !suggeriti.includes(e)) : risultato.items;
     replace(corpo,
-      suggeriti.length ? [h('div', { class: 'group-h' }, 'Equivalenti e alternative'), h('div', { class: 'list' }, ...suggeriti.map(riga)), h('div', { class: 'group-h' }, 'Tutti gli esercizi')] : null,
+      blocchi.map(([titolo, voci]) => [h('div', { class: 'group-h' }, titolo), h('div', { class: 'list' }, ...voci.map(riga))]),
+      blocchi.length ? h('div', { class: 'group-h' }, 'Tutti gli esercizi') : null,
       h('div', { class: 'list' }, ...resto.map(riga)));
   }
   disegna();
@@ -126,8 +140,8 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
 }
 
 
-// Selettore di esercizio (schede, seduta, test). Parte dai «Recenti» se ci sono e se non si cercano alternative a un esercizio
-// preciso; altrimenti da «Tutti». `prefer`: ID suggeriti mostrati per primi (per esempio gli equivalenti).
+// Selettore di esercizio (schede, seduta, test). Parte da «Tutti», con in cima gli equivalenti (se si cerca un'alternativa),
+// i preferiti e i recenti. `prefer`: ID suggeriti mostrati per primi (per esempio gli equivalenti).
 export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], exclude = [] } = {}) {
   return new Promise(async (resolve) => {
     const [tutti, settings, workouts, profile] = await Promise.all([repo.listExercises(), repo.getSettings(), repo.listWorkouts(), repo.getProfile()]);
@@ -138,7 +152,7 @@ export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], ex
     openSheet((close) => {
       const el = elencoEsercizi({
         all, preferiti: preferitiValidi(settings.preferiti), recenti, profilo: profile.attrezzatura || [], prefer,
-        vista: !prefer.length && recenti.length ? 'recenti' : 'tutti', etichettaRicerca: 'Cerca esercizio',
+        etichettaRicerca: 'Cerca esercizio', inCima: true,
         apri: (e) => ({ onClick: () => { decided = true; resolve(e); close(); } }),
         salvaPreferito: (id, attivo) => repo.setPreferito(id, attivo),
       });
