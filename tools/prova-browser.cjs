@@ -1051,8 +1051,9 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
         window.__garminRichiesta = { auth: opzioni.headers?.Authorization, corpo, metodo: opzioni.method };
         const risposta = (stato, json) => new Response(JSON.stringify(json), { status: stato, headers: { 'content-type': 'application/json' } });
         if (opzioni.headers?.Authorization !== 'Bearer token-di-prova-molto-lungo-123') return risposta(401, { error: 'Non autorizzato' });
+        const giorno = (indietro) => { const d = new Date(); d.setDate(d.getDate() - indietro); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
         return risposta(200, { source: 'garmin-connect-personal-api', from: corpo.from, to: corpo.to, retrievedAt: new Date().toISOString(),
-          data: { hrv: [{ calendarDate: '2026-11-24', lastNightAvg: 61 }, { calendarDate: '2026-11-25', lastNightAvg: 58 }], sleep: null, stress: [], heartRate: [{ date: '2026-11-25', data: { restingHeartRate: 49 } }] }, errors: { stress: 'Garmin API: HTTP 404' } });
+          data: { hrv: { hrvSummaries: [{ calendarDate: giorno(1), lastNightAvg: 61, status: 'BALANCED' }, { calendarDate: giorno(0), lastNightAvg: 58 }] }, sleep: null, stress: [], heartRate: [{ date: giorno(0), data: { restingHeartRate: 49 } }] }, errors: { stress: 'Garmin API: HTTP 404' } });
       };
     });
     await page.locator('a.cell', { hasText: 'Collegamento Garmin' }).click();
@@ -1073,16 +1074,36 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.equal(richiesta.corpo.to, giorno(0), 'la prova arriva fino a oggi');
     assert.equal(richiesta.metodo, 'POST');
     await page.locator('.card:has(h3:text-is("HRV")) button:has-text("Mostra i campi")').click();
-    assert.ok(await page.locator('.cell:has-text("[].lastNightAvg")').count(), 'si vedono i campi veri della risposta');
+    assert.ok(await page.locator('.cell:has-text("hrvSummaries[].lastNightAvg")').count(), 'si vedono i campi veri della risposta');
     await shot('56-garmin-prova');
-    // nessun dato di Garmin nell'archivio dell'app né nel backup; indirizzo e token solo sul dispositivo
-    const salvato = await page.evaluate(async () => {
-      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
-      const backup = JSON.stringify(await createRepo(await openBackend()).exportBackup());
-      return { nelBackup: /garmin|lastNightAvg|token-di-prova/i.test(backup), locale: Object.keys(localStorage).filter((k) => /garmin/i.test(k)) };
-    });
-    assert.equal(salvato.nelBackup, false, 'nel backup non c\'è nulla di Garmin');
-    assert.equal(salvato.locale.length, 1, 'solo la configurazione sta sul dispositivo');
+    // prima di salvare nulla di Garmin è nell'archivio né nel backup; indirizzo e token mai nel backup
+    const nelBackup = () => page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return JSON.stringify(await createRepo(await openBackend()).exportBackup()); });
+    assert.equal(/garmin|lastNightAvg/i.test(await nelBackup()), false, 'finché non si salva, nel backup non c\'è nulla di Garmin');
+    assert.equal((await page.evaluate(() => Object.keys(localStorage).filter((k) => /garmin/i.test(k)))).length, 1, 'solo la configurazione sta sul dispositivo');
+    // salvataggio nell'app: un record per giorno, senza duplicati se si salva due volte
+    await page.getByRole('button', { name: /Salva questi giorni nell'app/ }).click();
+    await page.waitForSelector('text=Nell\'app: 2 giorni di dati Garmin');
+    await page.getByRole('button', { name: /Salva questi giorni nell'app/ }).click();
+    await page.waitForTimeout(400);
+    assert.ok(await page.locator('text=Nell\'app: 2 giorni di dati Garmin').count(), 'salvare due volte non duplica i giorni');
+    const dopo = await nelBackup();
+    assert.ok(/garmin-\d{4}-\d{2}-\d{2}/.test(dopo), 'i giorni salvati sono nel backup');
+    assert.equal(/token-di-prova|prova-worker/.test(dopo), false, 'token e indirizzo non sono nel backup');
+    assert.equal(/BALANCED/.test(dopo), false, 'le interpretazioni di Garmin non si salvano');
+    // la card «Recupero» di Progressi mostra i dati dell'orologio senza giudizi e dice che servono più giorni
+    await vai('progressi');
+    await page.getByRole('button', { name: /Carico e recupero/ }).click();
+    await page.waitForSelector('.card:has-text("Dall\'orologio (Garmin)")');
+    assert.ok(await page.locator('.card:has-text("Dall\'orologio (Garmin)"):has-text("ne servono almeno")').count(), 'con pochi giorni non si conclude');
+    assert.ok(await page.locator('.card:has-text("Non dicono se stai bene o male")').count(), 'nessun giudizio');
+    assert.equal(await page.locator('.card:has-text("Dall\'orologio (Garmin)"):has-text("Aggiorna da Garmin")').count(), 1, 'c\'è il pulsante per aggiornare');
+    await shot('57-recupero-garmin');
+    // cancellazione dei soli dati salvati
+    await vai('profilo/garmin');
+    await page.getByRole('button', { name: /Cancella i dati Garmin salvati/ }).click();
+    await page.getByRole('button', { name: 'Cancella', exact: true }).last().click();
+    await page.waitForFunction(() => !document.body.textContent.includes('Nell\'app: 2 giorni'));
+    assert.equal(/garmin-\d{4}/.test(await nelBackup()), false, 'dopo la cancellazione non resta nulla');
     // scollega: indirizzo e token spariscono
     await page.getByRole('button', { name: /Scollega/ }).click();
     await page.getByRole('button', { name: 'Scollega', exact: true }).last().click();

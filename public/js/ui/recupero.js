@@ -5,6 +5,9 @@ import { CAMPI_RECUPERO, MAX_NOTA_RECUPERO, recoverySummary } from '../core/recu
 import { formatDate, dateStr } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { sparkline } from './chart.js';
+import { confrontoRecupero, ultimoAggiornamento } from '../core/garmin.js';
+import { collegamentoGarmin, aggiornaDaGarmin } from './garmin.js';
+import { p } from '../core/parametri.js';
 
 // «Non oggi» vale solo per oggi e solo su questo telefono: non è un dato da conservare né da esportare.
 const nascosto = (date) => { try { return localStorage.getItem('pu-recupero-no') === date; } catch { return false; } };
@@ -65,19 +68,57 @@ export function recoveryToday(ctx, data) {
 }
 
 // Riepilogo per i progressi: medie dei giorni registrati e andamento giornaliero, senza interpretazioni.
+const fmtN = (v, dec = 0) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',');
+const ESITO = { 'in-linea': ['= In linea con', 'la tua media'], 'piu-alta': ['↑ Più alta della', 'tua media'], 'piu-bassa': ['↓ Più bassa della', 'tua media'] };
+
+// Dati dell'orologio (Garmin): cinque numeri misurati, confrontati con la MEDIA PERSONALE (core/garmin.js). Mai un valore solo, mai un giudizio.
+function bloccoGarmin(ctx, data) {
+  const collegato = !!collegamentoGarmin();
+  const giorni = data.garmin || [];
+  if (!collegato && !giorni.length) return null;
+  const conf = giorni.length ? confrontoRecupero(giorni, dateStr()) : [];
+  const righe = conf.map((c) => {
+    const u = c.unita ? ` ${c.unita}` : '';
+    let sub; let destra = null;
+    if (c.stato === 'pochi-dati') sub = c.recenti ? `Solo ${c.recenti} ${c.recenti === 1 ? 'giorno' : 'giorni'} con il dato negli ultimi ${p('garmin.giorniRecenti')}: ne servono almeno ${p('garmin.minimoRecenti')}.` : 'Nessun dato recente.';
+    else if (c.stato === 'senza-confronto') { sub = `Per confrontarla con la tua media servono almeno ${p('garmin.minimoBase')} giorni precedenti con il dato (finora ${c.base}).`; destra = `${fmtN(c.mediaRecente, c.dec)}${u}`; }
+    else { sub = `${ESITO[c.esito][0]} ${ESITO[c.esito][1]}: ${fmtN(c.mediaBase, c.dec)}${u} (± ${fmtN(c.deviazione, c.dec)}) nei ${p('garmin.giorniBase')} giorni precedenti.`; destra = `${fmtN(c.mediaRecente, c.dec)}${u}`; }
+    return h('div', { class: 'row between', style: 'padding:var(--sp-2) 0' },
+      h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.nome), h('div', { class: 'foot' }, sub)),
+      c.serie.length >= 2 ? sparkline(c.serie) : null,
+      destra ? h('b', { class: 'num', style: 'min-width:64px;text-align:right' }, destra) : null);
+  });
+  const aggiornato = ultimoAggiornamento(giorni);
+  const bottone = collegato ? h('button', { class: 'btn sm gray mt-2', onClick: async (ev) => {
+    const b = ev.currentTarget; b.disabled = true; b.textContent = 'Scarico…';
+    const r = await aggiornaDaGarmin(ctx);
+    if (!r.ok) { toast(r.errore, { duration: 5200 }); b.disabled = false; b.textContent = 'Aggiorna da Garmin'; return; }
+    toast(`Aggiornati ${r.giorni} ${r.giorni === 1 ? 'giorno' : 'giorni'}`); ctx.render();
+  } }, giorni.length ? 'Aggiorna da Garmin' : 'Scarica i dati da Garmin') : h('a', { class: 'btn sm gray mt-2', href: '#/profilo/garmin' }, 'Collega Garmin');
+  return h('div', { class: 'mt-3' },
+    h('div', { class: 'flabel ml-0' }, 'Dall\'orologio (Garmin)'),
+    ...righe,
+    giorni.length ? h('p', { class: 'foot mt-2' }, `Numeri misurati dal tuo orologio: la media degli ultimi ${p('garmin.giorniRecenti')} giorni, confrontata con la tua media. Non dicono se stai bene o male né come allenarti.${aggiornato ? ` Aggiornato il ${formatDate(aggiornato.slice(0, 10))}.` : ''}` ) : h('p', { class: 'foot' }, 'Nessun giorno salvato: scaricalo da Garmin.'),
+    bottone);
+}
+
 export function recoveryProgress(ctx, data, from, to) {
   const rs = (data.recovery || []).filter((r) => !r.deletedAt && r.date >= from && r.date <= to);
-  if (!rs.length) return null;
-  const sum = recoverySummary(rs, from, to);
-  const ordered = [...rs].sort((a, b) => a.date.localeCompare(b.date));
-  const rows = CAMPI_RECUPERO.filter((c) => sum[c.key].giorni).map((c) => {
-    const vals = ordered.map((r) => r[c.key]).filter((v) => v != null);
-    return h('div', { class: 'row between', style: 'padding:var(--sp-2) 0' },
-      h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.label), h('div', { class: 'foot' }, `${sum[c.key].giorni} ${sum[c.key].giorni === 1 ? 'giorno' : 'giorni'} · 1 = ${c.min.toLowerCase()}, 5 = ${c.max.toLowerCase()}`)),
-      vals.length >= 2 ? sparkline(vals) : null,
-      h('b', { class: 'num', style: 'min-width:44px;text-align:right' }, kgFmt(sum[c.key].media), h('span', { class: 'muted fw-5' }, '/5')));
-  });
-  return h('div', { class: 'card' }, cardHead('cuore', 'Recupero (le tue sensazioni)', { tint: 't-ultimate' }),
-    ...rows,
-    h('p', { class: 'foot mt-2' }, `Media dei ${sum.giorni} ${sum.giorni === 1 ? 'giorno registrato' : 'giorni registrati'} nel periodo. Sono percezioni tue: servono a leggere l'andamento accanto al carico, non sono una diagnosi e non indicano cosa fare.`));
+  const garmin = bloccoGarmin(ctx, data);
+  if (!rs.length && !garmin) return null;
+  let diario = [];
+  if (rs.length) {
+    const sum = recoverySummary(rs, from, to);
+    const ordered = [...rs].sort((a, b) => a.date.localeCompare(b.date));
+    const rows = CAMPI_RECUPERO.filter((c) => sum[c.key].giorni).map((c) => {
+      const vals = ordered.map((r) => r[c.key]).filter((v) => v != null);
+      return h('div', { class: 'row between', style: 'padding:var(--sp-2) 0' },
+        h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.label), h('div', { class: 'foot' }, `${sum[c.key].giorni} ${sum[c.key].giorni === 1 ? 'giorno' : 'giorni'} · 1 = ${c.min.toLowerCase()}, 5 = ${c.max.toLowerCase()}`)),
+        vals.length >= 2 ? sparkline(vals) : null,
+        h('b', { class: 'num', style: 'min-width:44px;text-align:right' }, kgFmt(sum[c.key].media), h('span', { class: 'muted fw-5' }, '/5')));
+    });
+    diario = [garmin ? h('div', { class: 'flabel ml-0' }, 'Le tue sensazioni') : null, ...rows,
+      h('p', { class: 'foot mt-2' }, `Media dei ${sum.giorni} ${sum.giorni === 1 ? 'giorno registrato' : 'giorni registrati'} nel periodo. Sono percezioni tue: servono a leggere l'andamento accanto al carico, non sono una diagnosi e non indicano cosa fare.`)];
+  }
+  return h('div', { class: 'card' }, cardHead('cuore', garmin ? 'Recupero' : 'Recupero (le tue sensazioni)', { tint: 't-ultimate' }), ...diario, garmin);
 }

@@ -10,6 +10,7 @@ import { emptyWorkout, finishWorkout, reopenedWorkout } from '../core/workout.js
 import { dateStr, addDays } from '../core/dates.js';
 import { sedutePerNuovaVersione } from '../core/proposteAI.js';
 import { conPreferito } from '../core/elenco.js';
+import { unisciGiorno, giornoGarminValido } from '../core/garmin.js';
 import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
@@ -390,6 +391,26 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     },
 
     // ---- Diario del recupero: un record al giorno (ID stabile), facoltativo, eliminazione recuperabile
+    // ---- Dati dell'orologio (Garmin): un record per giorno in `kv` (`garmin-AAAA-MM-GG`). Riscaricare un giorno lo aggiorna, mai un duplicato:
+    // un valore nuovo sostituisce il vecchio, un valore che manca non cancella quello già salvato. Una sola transazione.
+    async saveGarminGiorni(giorni) {
+      return exclusive(async () => {
+        const validi = (giorni || []).filter(giornoGarminValido);
+        const esistenti = new Map((await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno').map((x) => [x.id, x]));
+        await batch(validi.map((g) => put('kv', unisciGiorno(esistenti.get(g.id), g))));
+        return validi.length;
+      });
+    },
+    async listGarminGiorni() {
+      return (await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno').sort((a, b) => a.date.localeCompare(b.date));
+    },
+    async deleteGarminGiorni() {
+      return exclusive(async () => {
+        const ids = (await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno').map((x) => x.id);
+        await batch(ids.map((id) => ({ store: 'kv', delete: id })));
+        return ids.length;
+      });
+    },
     async listRecovery({ withDeleted = false } = {}) {
       return (await backend.getAll('recovery')).filter((r) => withDeleted || !r.deletedAt).sort((a, b) => b.date.localeCompare(a.date));
     },

@@ -6,7 +6,11 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
-## 0000. Collegamento Garmin (0.15.0, in prova)
+## 00000. Dati Garmin nella card Recupero (0.16.0)
+- [ ] Progressi → «Carico e recupero» → card «Recupero»: sotto le sensazioni c'è «Dall'orologio (Garmin)» con cinque righe leggibili a 320–390 pt e con testo grande; «Aggiorna da Garmin» scarica e mostra l'ora dell'ultimo aggiornamento; con pochi giorni compare il testo «ne servono almeno…»; nessuna riga dice «meglio/peggio».
+- [ ] Profilo → Collegamento Garmin: «Salva questi giorni nell'app» e «Cancella i dati Garmin salvati» funzionano; il backup esportato non contiene token né indirizzo.
+
+## 0000. Collegamento Garmin (0.15.0)
 - [ ] Profilo → Collegamento Garmin: i campi si compilano con la tastiera senza zoom; il token è nascosto; «Prova» mostra lo stato di ogni categoria; se manca la rete o il token è sbagliato compare un messaggio chiaro; «Copia la struttura» incolla il testo senza valori; «Scollega» toglie indirizzo e token.
 
 ## 000. Novità della 0.14.0 (da provare per prime)

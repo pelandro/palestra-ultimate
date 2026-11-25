@@ -7,8 +7,8 @@ import { startFromProgram } from '../data/sessione.js';
 import { conControlloSeduta, undoToast } from './comuni.js';
 
 export async function loadData(repo) {
-  const [workouts, events, programs, settings, recovery] = await Promise.all([repo.listWorkouts(), repo.listEvents(), repo.listProgramsFull(), repo.getSettings(), repo.listRecovery()]);
-  return { workouts, events, programs, settings, recovery };
+  const [workouts, events, programs, settings, recovery, garmin] = await Promise.all([repo.listWorkouts(), repo.listEvents(), repo.listProgramsFull(), repo.getSettings(), repo.listRecovery(), repo.listGarminGiorni()]);
+  return { workouts, events, programs, settings, recovery, garmin };
 }
 
 export function planFor(data, from, to, today = dateStr()) {

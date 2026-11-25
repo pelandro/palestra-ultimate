@@ -177,13 +177,14 @@ test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo i
   // Garmin (0.15.0, in prova): il browser parla solo col Worker dell'utente, mai con Garmin; nessuna chiave Garmin nel codice;
   // il core non usa rete né archivio; i riferimenti stanno solo nei file del collegamento.
   const garmin = leggi('docs/GARMIN.md');
-  assert.match(garmin, /in prova/i);
+  assert.match(garmin, /collegato e provato con dati veri/i, 'lo stato del collegamento è dichiarato');
+  assert.match(garmin, /Non si salvano\*\* i punteggi/, 'si dice che cosa non si salva');
   assert.match(garmin, /non indicato|non si può dire|non verificat/i, 'dice che cosa non si è potuto verificare');
   const dir = path.join(radice, 'public');
   const files = [];
   const giro = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) giro(p); else if (/\.(js|html|css)$/.test(f.name)) files.push(p); } };
   giro(dir);
-  const consentiti = ['core/garmin.js', 'ui/garmin.js', 'main.js', 'ui/profilo.js'].map((x) => path.join(dir, 'js', x));
+  const consentiti = ['core/garmin.js', 'ui/garmin.js', 'main.js', 'ui/profilo.js', 'ui/recupero.js', 'ui/azioni.js', 'data/repo.js', 'core/parametri.js'].map((x) => path.join(dir, 'js', x));
   for (const f of files) {
     const src = fs.readFileSync(f, 'utf8');
     if (!consentiti.includes(f)) assert.doesNotMatch(src, /garmin/i, `${path.relative(radice, f)}: riferimento a Garmin fuori dai file del collegamento`);

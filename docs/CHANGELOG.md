@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.16.0
+
+Dati Garmin nella card «Recupero» di Progressi. Nessun cambio di `FORMATO` né di `DB_VERSION`: i giorni stanno nell'archivio `kv` (`garmin-AAAA-MM-GG`) e finiscono nel backup; indirizzo e token del Worker no.
+
+- **Salvataggio**: in Profilo → Collegamento Garmin, «Salva questi giorni nell'app» (e «Aggiorna da Garmin» nella card) conserva per giorno solo numeri misurati: frequenza a riposo, HRV notturna, durata del sonno, stress medio, ricarica della Body Battery. Un record per giorno: riscaricare aggiorna senza duplicare; un valore che manca non cancella quello salvato. Punteggi e testi di interpretazione di Garmin non si salvano.
+- **Card «Recupero»**: sotto le sensazioni scritte da te, «Dall'orologio (Garmin)»: per ogni dato la media degli ultimi 7 giorni confrontata con la tua media dei 28 giorni precedenti, in parole («in linea», «più alta», «più bassa») e con una piccola linea. Con pochi giorni lo dice invece di concludere. Nessun giudizio, punteggio di prontezza o indicazione di allenamento.
+- «Cancella i dati Garmin salvati» toglie solo i giorni salvati; l'ultimo aggiornamento è indicato.
+- Parametri `garmin.*` in `parametri.js` e sezione «Dati dell'orologio» in `docs/PROGRAMMAZIONE.md`.
+- **Non verificato su un iPhone vero.**
+
 ## 0.15.0
 
 Collegamento Garmin **in prova** (`docs/GARMIN.md`). Nessun cambio di `FORMATO` né di `DB_VERSION`: nessun dato di Garmin viene salvato.
