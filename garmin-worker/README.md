@@ -23,6 +23,16 @@ La Personal API è personale e read-only. La chiave Garmin viene conservata come
 
 GARMIN_APP_TOKEN è una password casuale lunga, generata dal proprietario e conservata sul proprio dispositivo/app. Non usare la Personal API Key Garmin come token dell'app. La protezione Origin è una difesa aggiuntiva, non sostituisce GARMIN_APP_TOKEN.
 
+## Pubblicazione dal sito Cloudflare (senza installare nulla)
+
+In alternativa ai comandi sopra, il Worker si può pubblicare collegando il repository dal sito Cloudflare:
+
+1. Workers & Pages → Create → collega `pelandro/palestra-ultimate` con nome `palestra-ultimate-garmin` (diverso da quello della PWA).
+2. Impostazioni → Builds: ramo di produzione `feat/garmin-personal-api` (finché la cartella non è in `main`), cartella radice `garmin-worker`, comando di pubblicazione `npx wrangler deploy`.
+3. Un «Retry build» riprova il vecchio commit: il build parte da un nuovo aggiornamento del ramo di produzione.
+4. Dopo la prima pubblicazione: Settings → Variables and secrets, aggiungi `GARMIN_PERSONAL_API_KEY` e `GARMIN_APP_TOKEN` come **Secret** (mai come variabili di build né nel repository).
+5. Non attivare «Protect with Cloudflare Access»: la PWA non potrebbe chiamare il Worker.
+
 ## Endpoint
 
 POST /api/garmin/sync
