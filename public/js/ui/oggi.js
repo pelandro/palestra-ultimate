@@ -9,6 +9,7 @@ import { buildSuggestions } from '../core/suggerimenti.js';
 import { recentRecords } from '../core/tendenze.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { workoutSummary, isCounted, kgFmt } from '../core/calc.js';
+import { conteggioSeduta } from '../core/lati.js';
 import { workoutLoad } from '../core/carico.js';
 import { eventLoadInRange } from '../core/eventi.js';
 import { startFromProgram, startFree } from '../data/sessione.js';
@@ -48,7 +49,7 @@ export function agendaCell(ctx, item, { showDate = false } = {}) {
   }
   if (item.kind === 'workout') {
     const w = item.w;
-    const s = workoutSummary(w);
+    const s = { sets: conteggioSeduta(w).fatte }; // serie come in seduta: Dx + Sx sono una serie
     return cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: [showDate ? formatDate(w.date) : null, isCounted(w) ? `${s.sets} serie` : w.status === 'spostata' ? `spostata al ${formatDate(w.movedTo)}` : null, w.source ? 'fuori programma' : null].filter(Boolean).join(' · ') || 'Palestra', href: `#/seduta/${w.id}`, right: badge(w.status) });
   }
   const o = item.occ;
@@ -102,7 +103,7 @@ function heroOggi(ctx, { today, plan, data, exMap }) {
   const nextTxt = next ? `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.` : null;
   if (done.length) {
     shown.push(...done.map((o) => o.key));
-    const sets = done.reduce((t, o) => { const w = data.workouts.find((x) => x.id === o.workoutId); return t + (w ? workoutSummary(w).sets : 0); }, 0);
+    const sets = done.reduce((t, o) => { const w = data.workouts.find((x) => x.id === o.workoutId); return t + (w ? conteggioSeduta(w).fatte : 0); }, 0);
     return { shown, node: h('div', { class: 'card hero done' },
       cardHead('spunta', 'Fatto per oggi', { tint: 't-gym' }),
       h('h3', null, done.map((o) => o.sessionName).join(' · ')),
@@ -172,11 +173,11 @@ export async function view(ctx) {
   }
 
   if (running) {
-    const sum = workoutSummary(running);
+    const sum = conteggioSeduta(running);
     root.append(h('a', { class: 'card tap mb-3', href: `#/seduta/${running.id}`, style: 'box-shadow:inset 0 0 0 2px var(--accent)' },
       h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Seduta in corso'), h('span', { class: 'when' }, formatDate(running.date))),
       h('h3', null, running.name),
-      h('p', { class: 'muted mt-1' }, `${sum.sets} serie svolte${sum.planned ? ` su ${sum.planned}` : ''}`),
+      h('p', { class: 'muted mt-1' }, `${sum.fatte} serie svolte${sum.previste ? ` su ${sum.previste}` : ''}`),
       h('div', { class: 'btn primary block mt-4' }, icon('play'), 'Riprendi')));
   }
 
@@ -276,7 +277,7 @@ export async function view(ctx) {
   const recent = data.workouts.filter((w) => isCounted(w)).slice(0, 3);
   if (recent.length) {
     root.append(section('Ultime sedute', { action: h('a', { href: '#/progressi/storico' }, 'Storico') }, list(...recent.map((w) => {
-      const s = workoutSummary(w);
+      const s = { ...workoutSummary(w), sets: conteggioSeduta(w).fatte };
       return cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: `${formatDate(w.date)} · ${s.sets} serie${s.volume ? ` · ${kgFmt(Math.round(s.volume))} kg` : ''}`, href: `#/seduta/${w.id}`, right: badge(w.status) });
     }))));
   }

@@ -53,9 +53,9 @@ export function addCoppia(entry, vals, now) {
 
 // Serie svolte e previste, contate come le vede chi si allena: nei lavori unilaterali Dx + Sx sono UNA serie.
 // Una serie a metà (solo un lato fatto) non è ancora una serie fatta. Senza serie accoppiate (bilaterali, o vecchie sedute
-// con i lati scritti a mano) si contano le righe, come sempre.
+// con i lati scritti a mano) si contano le righe, come sempre. Un esercizio saltato resta tra le previste (come prima).
 export function conteggioSerie(entry) {
-  if (!entry || entry.skipped) return { fatte: 0, previste: 0 };
+  if (!entry) return { fatte: 0, previste: 0 };
   const lavoro = unitaSerie(entry).filter((u) => !u.warmup);
   const accoppiata = lavoro.some((u) => u.coppia);
   const righe = righePreviste(entry.plan, entry.laterality);

@@ -6,6 +6,7 @@ import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt } fr
 import { trendsFor, recentRecords, exerciseTrend, sparkValues } from '../core/tendenze.js';
 import { recoveryProgress } from './recupero.js';
 import { adherence } from '../core/pianificazione.js';
+import { conteggioSeduta } from '../core/lati.js';
 import { workoutLoad, sommaCarico, settimaneConfrontate, gareDellaSettimana } from '../core/carico.js';
 import { eventLoad, eventLoadInRange, eventTitle, TIPI_EVENTO, isActive, eventDays } from '../core/eventi.js';
 import { CATEGORIE, GRUPPI } from '../core/catalog.js';
@@ -207,7 +208,7 @@ export async function storico(ctx, params) {
       const d = parseDate(`${m}-01`);
       return section(`${capitalize(nomeMese(d.getMonth()))} ${d.getFullYear()}`, {}, list(...its.map((it) => {
         if (it.w) {
-          const s = workoutSummary(it.w);
+          const s = { ...workoutSummary(it.w), sets: conteggioSeduta(it.w).fatte }; // serie come in seduta (Dx + Sx = una)
           return cell({ icon: 'schede', tint: 't-gym', title: it.w.name, sub: `${formatDate(it.date)}${isCounted(it.w) ? ` · ${s.sets} serie${s.volume ? ` · ${kgFmt(Math.round(s.volume))} kg` : ''}` : ''}`, href: `#/seduta/${it.w.id}`, right: badge(it.w.status) });
         }
         const t = TIPI_EVENTO[it.e.type];

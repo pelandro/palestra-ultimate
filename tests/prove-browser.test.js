@@ -169,6 +169,7 @@ test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo i
   assert.match(seduta, /'Aggiungi riscaldamento'/, 'pulsante visibile sotto le serie');
   assert.match(seduta, /import \{[^}]*unitaSerie[^}]*\} from '\.\.\/core\/lati\.js'/, 'la seduta lavora per serie (Dx + Sx insieme)');
   assert.match(seduta, /u\.righe\.reduce\(\(acc, r\) => propagateLoad\(updateSet\(acc, r\.id, \{ done: true/, '«Fatta» chiude tutte le righe della serie');
+  assert.match(seduta, /const u = e \? unitaDi\(e, active\) : null;[\s\S]{0,120}finishSet\(e, u, ev\)/, 'anche «Fatta» sopra la tastiera chiude la serie intera, non una riga');
   const css = leggi('public/css/app.css');
   assert.match(css, /#tabbar\.trascina \.tab::before \{ opacity: 0;/, 'nessun alone sulla scheda di partenza durante la trascinata');
   assert.match(leggi('public/js/ui/vetro.js'), /querySelectorAll\('\.premuto'\)\.forEach/, 'la luce del tocco si toglie appena inizia la trascinata');

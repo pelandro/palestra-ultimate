@@ -4,7 +4,7 @@ import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
-import { unitaSerie, unitaFatta, addCoppia, addRiscaldamento, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../core/lati.js';
+import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../core/lati.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
@@ -679,10 +679,10 @@ export async function view(ctx, { id }) {
     const righe = w.entries.filter((e) => e.plan || visibleSets(e).some((x) => x.done)).map((e) => {
       // nei lavori unilaterali una serie comprende Dx e Sx (core/lati.js); le sedute con i lati scritti a mano contano le righe
       const c = conteggioSerie(e);
-      const righeFatte = visibleSets(e).filter((x) => x.done && !x.warmup).length;
-      const fatte = c.fatte || (c.previste ? 0 : righeFatte);
+      const righeFatte = visibleSets(e).filter((x) => x.done && !x.warmup).length; // anche un solo lato di una serie conta come «in parte»
+      const fatte = c.fatte;
       const previste = c.previste || null;
-      const stato = e.skipped || !(c.fatte || righeFatte) ? 'saltata' : previste && fatte < previste ? 'parziale' : 'completata';
+      const stato = e.skipped || !righeFatte ? 'saltata' : previste && fatte < previste ? 'parziale' : 'completata';
       const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${fatte}${previste ? ` di ${previste}` : ''} serie`;
       return cell({ title: e.exerciseName, sub, right: badge(stato, stato === 'completata' ? 'Fatto' : stato === 'parziale' ? 'In parte' : 'Non fatto') });
     });
@@ -786,8 +786,8 @@ export async function view(ctx, { id }) {
     h('button', { class: 'btn primary grow', onPointerdown: ricorda, onClick: (ev) => {
       confermaCampo(campo());
       const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
-      const s = e?.sets.find((z) => z.id === active);
-      if (e && s && live()) finishSet(e, s, ev);
+      const u = e ? unitaDi(e, active) : null; // la serie intera (Dx e Sx insieme, se è una serie unilaterale)
+      if (e && u && live()) finishSet(e, u, ev);
     } }, icon('spunta'), 'Fatta'));
   document.querySelectorAll('body > .barra-tastiera').forEach((n) => n.remove());
   document.body.append(barraTastiera);
