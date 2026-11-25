@@ -3,4 +3,4 @@ main = "src/index.js"
 compatibility_date = "2026-11-25"
 
 [vars]
-APP_ORIGIN = "https://TUO-DOMINIO.example"
+APP_ORIGIN = "https://palestra-ultimate.ale-spiritigliozzi.workers.dev"
