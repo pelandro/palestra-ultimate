@@ -1,11 +1,12 @@
 // Diario del recupero: scheda in «Oggi», foglio di registrazione e riepilogo nei progressi.
 // Sono sensazioni dell'utente (1–5): nessun punteggio complessivo, nessun consiglio automatico, nessuna diagnosi.
-import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead } from './kit.js';
+import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead, page, section, list, segmented, groupF } from './kit.js';
+import { replace } from './dom.js';
 import { CAMPI_RECUPERO, MAX_NOTA_RECUPERO, recoverySummary } from '../core/recupero.js';
-import { formatDate, dateStr } from '../core/dates.js';
+import { formatDate, formatShort, dateStr, addDays, capitalize } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
-import { sparkline } from './chart.js';
-import { confrontoRecupero, ultimoAggiornamento } from '../core/garmin.js';
+import { sparkline, lineChart } from './chart.js';
+import { confrontoRecupero, ultimoAggiornamento, testoGiorno, METRICHE, serieMetrica, riferimentoPersonale } from '../core/garmin.js';
 import { collegamentoGarmin, aggiornaDaGarmin } from './garmin.js';
 import { p } from '../core/parametri.js';
 
@@ -18,6 +19,9 @@ export async function recoverySheet(ctx, date, esistente = null) {
   const cur = esistente || (await ctx.repo.getRecovery(date)) || {};
   const a = { note: cur.note || '' };
   for (const c of CAMPI_RECUPERO) a[c.key] = cur[c.key] ?? null;
+  // i numeri dell'orologio di quel giorno, accanto alle sensazioni (solo se Garmin li ha mandati)
+  const dellOrologio = testoGiorno((await ctx.repo.listGarminGiorni().catch(() => [])).find((g) => g.date === date));
+  const orologioBox = dellOrologio ? h('div', { class: 'card mb-3' }, h('div', { class: 'flabel ml-0' }, 'Dall\'orologio quel giorno'), h('p', { class: 'num' }, dellOrologio), h('p', { class: 'foot mt-1' }, 'Numeri misurati: le tue sensazioni sotto sono un\'altra cosa e possono non coincidere.')) : null;
   return new Promise((resolve) => {
     openSheet((close, cancel) => {
       const err = h('p', { class: 'foot', role: 'alert', style: 'color:var(--danger);min-height:18px' });
@@ -40,6 +44,7 @@ export async function recoverySheet(ctx, date, esistente = null) {
         ctx.render(); resolve(null);
       };
       return h('div', null, sheetBar(date === dateStr() ? 'Come stai oggi?' : formatDate(date), { onCancel: () => { cancel(); }, onDone: () => write({ ...Object.fromEntries(CAMPI_RECUPERO.map((c) => [c.key, a[c.key]])), note: a.note }, 'Registrato'), doneLabel: 'Salva' }),
+        orologioBox,
         h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Tutto facoltativo. Sono tue sensazioni, non misure: servono a leggere il tuo andamento accanto al carico, non sono una diagnosi.'),
         ...rows, h('label', { class: 'field' }, h('span', null, 'Nota'), note), err,
         cur.id && !cur.deletedAt ? h('button', { class: 'btn danger block', onClick: remove }, 'Togli questa registrazione') : null);
@@ -55,13 +60,15 @@ export function recoveryToday(ctx, data) {
   if (data.settings.recoveryPrompt === false) return null;
   const today = dateStr();
   const rec = (data.recovery || []).find((r) => r.date === today && !r.deletedAt);
+  const orologio = testoGiorno((data.garmin || []).find((g) => g.date === today));
   if (rec) {
-    return cell({ icon: 'cuore', tint: 't-gym', title: 'Recupero di oggi', sub: riga(rec) || 'Solo una nota', onClick: () => recoverySheet(ctx, today, rec) });
+    return cell({ icon: 'cuore', tint: 't-gym', title: 'Recupero di oggi', sub: [riga(rec) || 'Solo una nota', orologio ? `Orologio: ${orologio}` : null].filter(Boolean).join(' · '), onClick: () => recoverySheet(ctx, today, rec) });
   }
   if (nascosto(today)) return null;
   return h('div', { class: 'card' },
     cardHead('cuore', 'Come stai oggi?', { tint: 't-ultimate' }),
     h('p', { class: 'muted small' }, 'Sonno, stanchezza, indolenzimento: pochi tocchi, facoltativo. Ti aiuta a leggere l\'andamento accanto agli allenamenti.'),
+    orologio ? h('p', { class: 'foot mt-1' }, `Dall'orologio oggi: ${orologio}`) : null,
     h('div', { class: 'row mt-3' },
       h('button', { class: 'btn sm primary grow', onClick: () => recoverySheet(ctx, today) }, 'Registra'),
       h('button', { class: 'btn sm gray', onClick: () => { nascondi(today); ctx.render(); } }, 'Non oggi')));
@@ -120,5 +127,60 @@ export function recoveryProgress(ctx, data, from, to) {
     diario = [garmin ? h('div', { class: 'flabel ml-0' }, 'Le tue sensazioni') : null, ...rows,
       h('p', { class: 'foot mt-2' }, `Media dei ${sum.giorni} ${sum.giorni === 1 ? 'giorno registrato' : 'giorni registrati'} nel periodo. Sono percezioni tue: servono a leggere l'andamento accanto al carico, non sono una diagnosi e non indicano cosa fare.`)];
   }
-  return h('div', { class: 'card' }, cardHead('cuore', garmin ? 'Recupero' : 'Recupero (le tue sensazioni)', { tint: 't-ultimate' }), ...diario, garmin);
+  return h('div', { class: 'card' }, cardHead('cuore', garmin ? 'Recupero' : 'Recupero (le tue sensazioni)', { tint: 't-ultimate' }), ...diario, garmin,
+    h('a', { class: 'btn sm gray mt-3', href: '#/progressi/recupero' }, icon('tendenza'), 'Grafici e giorno per giorno'));
+}
+
+
+// ---------------------------------------------------------------- schermata «Recupero»: grafici dei dati dell'orologio e giorno per giorno
+const PERIODI_REC = [['14', '14 giorni'], ['30', '30 giorni'], ['90', '3 mesi']];
+
+export async function schermata(ctx, { query }) {
+  const { repo } = ctx;
+  const [recovery, garmin] = await Promise.all([repo.listRecovery(), repo.listGarminGiorni()]);
+  let giorni = ['14', '30', '90'].includes(query?.get('g')) ? Number(query.get('g')) : 30;
+  const root = page({ title: 'Recupero', back: { href: '#/progressi', label: 'Progressi' } });
+  const corpo = h('div');
+  root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Le tue sensazioni e i numeri dell\'orologio, uno accanto all\'altro. Descrivono come stanno cambiando: non dicono se stai bene o male né come allenarti.'),
+    segmented(PERIODI_REC, String(giorni), (v) => { giorni = Number(v); history.replaceState(null, '', `#/progressi/recupero?g=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
+
+  function disegna() {
+    const oggi = dateStr();
+    const da = addDays(oggi, -(giorni - 1));
+    const blocchi = [];
+    // 1. grafici dell'orologio, con la propria media (riga) e la fascia di variazione abituale
+    if (!garmin.length) {
+      blocchi.push(h('div', { class: 'card' }, cardHead('cuore', 'Dall\'orologio (Garmin)', { tint: 't-ultimate' }),
+        h('p', { class: 'muted' }, 'Nessun dato dell\'orologio salvato. Collega Garmin in Profilo e salva i giorni: qui compariranno i grafici.'),
+        h('a', { class: 'btn gray block mt-3', href: '#/profilo/garmin' }, 'Collegamento Garmin')));
+    } else {
+      const confronto = new Map(confrontoRecupero(garmin, oggi).map((c) => [c.id, c]));
+      const grafici = METRICHE.map((m) => {
+        const punti = serieMetrica(garmin, m.id, da, oggi).map((x) => ({ date: x.date, label: formatShort(x.date), y: Math.round(x.y * 10) / 10 }));
+        const rif = riferimentoPersonale(garmin, m.id, oggi);
+        const c = confronto.get(m.id);
+        const grafico = lineChart(punti, { unit: m.unita, color: 'var(--c-ultimate)', riferimento: rif ? { media: rif.media, da: rif.da, a: rif.a } : null, fmt: (v) => fmtN(v, m.dec === 0 ? 0 : 1),
+          summary: { k: m.nome, v: fmtN(punti[punti.length - 1]?.y ?? 0, m.dec), unit: m.unita, d: punti.length ? formatDate(punti[punti.length - 1].date) : '' }, describe: `${m.nome}: ${punti.length} giorni` });
+        return h('div', { class: 'card' }, cardHead('cuore', m.nome, { tint: 't-ultimate', when: m.unita || '' }),
+          grafico || h('p', { class: 'muted small' }, `Servono almeno 3 giorni con il dato nel periodo per mostrare un grafico (finora ${punti.length}).`),
+          grafico && rif ? h('p', { class: 'foot mt-2' }, `Riga tratteggiata: la tua media (${fmtN(rif.media, m.dec === 0 ? 0 : 1)}${m.unita ? ` ${m.unita}` : ''}) sui ${rif.giorni} giorni che precedono gli ultimi ${p('garmin.giorniRecenti')}; fascia: la tua variazione abituale (± 1 deviazione standard).`) : null,
+          grafico && !rif ? h('p', { class: 'foot mt-2' }, `Per la tua media servono almeno ${p('garmin.minimoBase')} giorni precedenti con il dato.`) : null,
+          c && c.stato === 'confronto' ? h('p', { class: 'foot mt-1' }, `Ultimi ${p('garmin.giorniRecenti')} giorni: ${fmtN(c.mediaRecente, m.dec)}${m.unita ? ` ${m.unita}` : ''}, ${ESITO[c.esito][0].replace(/^[=↑↓] /, '').toLowerCase()} ${ESITO[c.esito][1]}.`) : null);
+      });
+      blocchi.push(section('Dall\'orologio (Garmin)', {}, h('div', { class: 'grid-wide' }, grafici)));
+    }
+    // 2. giorno per giorno: sensazioni e numeri dell'orologio nello stesso posto (tocca per scrivere o correggere le sensazioni)
+    const date = new Set([...recovery.filter((r) => !r.deletedAt && r.date >= da).map((r) => r.date), ...garmin.filter((g) => g.date >= da).map((g) => g.date)]);
+    const righe = [...date].sort((a, b) => b.localeCompare(a)).slice(0, 14).map((d) => {
+      const r = recovery.find((x) => x.date === d && !x.deletedAt);
+      const g = garmin.find((x) => x.date === d);
+      return cell({ title: capitalize(formatDate(d, { weekday: true })), sub: [r ? `Sensazioni: ${riga(r) || 'solo una nota'}` : 'Sensazioni: non registrate', g ? `Orologio: ${testoGiorno(g)}` : 'Orologio: nessun dato'].join(' · '), onClick: () => recoverySheet(ctx, d, r || null) });
+    });
+    blocchi.push(section('Giorno per giorno', {}, righe.length ? list(...righe) : h('div', { class: 'card muted' }, 'Nessun giorno nel periodo.'),
+      groupF('Tocca un giorno per scrivere o correggere le tue sensazioni. I numeri dell\'orologio arrivano da Garmin e non si modificano qui.'),
+      h('button', { class: 'btn gray block mt-3', onClick: () => recoverySheet(ctx, oggi) }, icon('cuore'), 'Come stai oggi?')));
+    replace(corpo, ...blocchi);
+  }
+  disegna();
+  return root;
 }

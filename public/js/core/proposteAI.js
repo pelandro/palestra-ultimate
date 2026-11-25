@@ -9,7 +9,7 @@ import { occurrences, resolvePlan, adherence } from './pianificazione.js';
 import { isCounted, countedSets } from './calc.js';
 import { describePlan } from './programs.js';
 import { eventDays, isActive } from './eventi.js';
-import { addDays } from './dates.js';
+import { addDays, daysBetween } from './dates.js';
 import { uid } from './ids.js';
 import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
 import { RUOLI } from './catalogoNucleo.js';
@@ -18,6 +18,9 @@ import { riferimentoCarico } from './carichi.js';
 import { faseDelGiorno } from './fase.js';
 import { continuita } from './progressione.js';
 import { normalizza } from './superset.js';
+import { periodoScheda, resocontoPeriodo, resocontoPerAI } from './resoconto.js';
+import { confrontoRecupero } from './garmin.js';
+import { recoverySummary } from './recupero.js';
 
 const RUOLI_VALIDI = Object.keys(RUOLI);
 
@@ -51,7 +54,10 @@ export const OPZIONI_PREDEFINITE = {
   test: true, // test atletici
   base: true, // base metodologica dalle ricerche dell'utente (testo fisso, nessun dato personale)
   generali: false, // anche gli esercizi generali (schiena, braccia, petto…): di default solo quelli per l'Ultimate
+  resoconto: true, // com'è andata la scheda attuale nel periodo (sedute, volume, carichi, test, recupero)
+  recupero: true, // sensazioni di recupero e dati dell'orologio (solo numeri, già confrontati con la media personale)
   periodoGiorni: 84,
+  periodoScheda: false, // se vero il periodo analizzato parte da quando si segue la scheda attuale (al posto di periodoGiorni)
   richiestaUtente: '',
 };
 
@@ -77,8 +83,12 @@ export function sedutaPerAI(s, exMap = new Map()) {
 
 export function buildSummary(input, optIn = {}) {
   const o = { ...OPZIONI_PREDEFINITE, ...optIn };
-  const { today, profile = {}, programs = [], workouts = [], events = [], tests = [], testTypes = [], exercises = [], versioneApp = '' } = input;
-  const daGiorno = addDays(today, -o.periodoGiorni);
+  const { today, profile = {}, programs = [], workouts = [], events = [], tests = [], testTypes = [], exercises = [], recovery = [], garmin = [], versioneApp = '' } = input;
+  // periodo analizzato: gli ultimi N giorni oppure, a scelta, da quando si segue la scheda attuale (almeno 4 settimane, al massimo un anno)
+  const schedaAtt = programs.find((p) => p.isCurrent && !p.archived) || null;
+  const perScheda = o.periodoScheda && schedaAtt ? periodoScheda(schedaAtt, workouts, today) : null;
+  const giorniPeriodo = perScheda ? Math.min(365, Math.max(28, daysBetween(perScheda.from, today) + 1)) : o.periodoGiorni;
+  const daGiorno = addDays(today, -giorniPeriodo);
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const tipiTest = new Map(testTypes.map((t) => [t.id, t]));
 
@@ -110,7 +120,7 @@ export function buildSummary(input, optIn = {}) {
   if (o.storico) {
     const plan = resolvePlan(occurrences(programs, daGiorno, today), live, today);
     const a = adherence(plan.items, daGiorno, today, today);
-    adh = a.planned ? { days: o.periodoGiorni, planned: a.planned, completed: a.completed, partial: a.partial, skipped: a.skipped, noOutcome: a.missing } : null;
+    adh = a.planned ? { days: giorniPeriodo, planned: a.planned, completed: a.completed, partial: a.partial, skipped: a.skipped, noOutcome: a.missing } : null;
     recentWorkouts = live
       .filter((w) => w.date >= daGiorno && w.date <= today && ['completata', 'parziale', 'saltata'].includes(w.status))
       .sort((a, b) => (a.date + (a.startedAt || '')).localeCompare(b.date + (b.startedAt || '')))
@@ -180,6 +190,28 @@ export function buildSummary(input, optIn = {}) {
     phase = senzaVuoti({ phase: f.fase, daysToEvent: f.giorni ?? undefined, canIncreaseLoads: f.consentiAumenti });
   }
 
+  // ---- com'è andata la scheda attuale nel periodo, e recupero recente (numeri dell'orologio già confrontati con la media personale)
+  let previousProgramReport = null;
+  // il resoconto si ricava dalle sedute: senza «Sedute recenti» non c'è; senza «Test» o «Tornei» non li contiene
+  if (o.resoconto && o.storico && cur) {
+    const per = periodoScheda(cur, workouts, today);
+    if (per) {
+      const rr = resocontoPeriodo({ program: cur, programs, workouts: live, events: o.eventi ? events : [], exercises, tests: o.test ? tests : [], testTypes, recovery: o.recupero ? recovery : [], garmin: o.recupero ? garmin : [], from: per.from > daGiorno ? per.from : daGiorno, to: today, today });
+      previousProgramReport = rr.vuoto ? null : resocontoPerAI(rr);
+    }
+  }
+  let recentRecovery = null;
+  if (o.recupero) {
+    const sens = recoverySummary(recovery, addDays(today, -13), today);
+    const orologio = confrontoRecupero(garmin, today).filter((c) => c.stato !== 'pochi-dati').map((c) => senzaVuoti({
+      metric: { riposo: 'resting_heart_rate_bpm', hrv: 'overnight_hrv_ms', sonno: 'sleep_hours', stress: 'avg_stress', bb: 'body_battery_charge' }[c.id],
+      lastDaysAverage: tondo(c.mediaRecente), earlierAverage: c.stato === 'confronto' ? tondo(c.mediaBase) : undefined,
+      result: c.stato === 'confronto' ? { 'in-linea': 'in_line', 'piu-alta': 'higher', 'piu-bassa': 'lower' }[c.esito] : undefined,
+    }));
+    const auto = sens.giorni ? senzaVuoti({ days: sens.giorni, sleepQuality: tondo(sens.sonno.media), fatigue: tondo(sens.stanchezza.media), soreness: tondo(sens.indolenzimento.media), recovery: tondo(sens.recupero.media) }) : null;
+    recentRecovery = auto || orologio.length ? senzaVuoti({ selfRated1to5Last14Days: auto || undefined, watchLast7DaysVersusEarlier28: orologio.length ? orologio : undefined }) : null;
+  }
+
   // ---- dati mancanti
   const missingData = [];
   const criticalMissing = [];
@@ -210,6 +242,8 @@ export function buildSummary(input, optIn = {}) {
     athlete,
     currentProgram,
     adherence: adh,
+    previousProgramReport,
+    recentRecovery,
     recentWorkouts,
     events: evs,
     tests: testi,
@@ -231,6 +265,8 @@ export function riassuntoContenuto(summary, testo, { base = false } = {}) {
   else righe.push('Dati atleta: non inclusi');
   righe.push(summary.currentProgram ? `Scheda attuale: «${summary.currentProgram.name}», ${n(summary.currentProgram.sessions)} sedute` : 'Scheda attuale: nessuna');
   righe.push(`Sedute recenti: ${n(summary.recentWorkouts)}`);
+  if (summary.previousProgramReport) righe.push(`Com'è andata la scheda attuale: dal ${summary.previousProgramReport.period.from} al ${summary.previousProgramReport.period.to} (sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test)`);
+  if (summary.recentRecovery) righe.push(`Recupero: ${summary.recentRecovery.selfRated1to5Last14Days ? `sensazioni di ${summary.recentRecovery.selfRated1to5Last14Days.days} giorni` : 'nessuna sensazione scritta'}${summary.recentRecovery.watchLast7DaysVersusEarlier28 ? `, ${summary.recentRecovery.watchLast7DaysVersusEarlier28.length} dati dell'orologio (medie, confrontate con la tua)` : ''}`);
   righe.push(`Tornei e attività: ${n(summary.events)}`);
   righe.push(`Risultati dei test: ${n(summary.tests)}`);
   righe.push(`Riferimenti di carico: ${n(summary.loadReferences)} esercizi (massimali provati e stimati, con data e affidabilità)`);
@@ -296,6 +332,7 @@ REGOLE DI METODO
 15. SUPERSET. Di norma NON proporli: un esercizio alla volta è la regola. Se vuoi risparmiare tempo, abbina ("pairedWithPrevious": true sul SECONDO esercizio della coppia, sempre l'esercizio subito dopo il primo) solo lavori leggeri o complementari su gruppi muscolari e movimenti diversi, per esempio spinta e tirata complementari (panca con manubri e rematore con petto appoggiato) o un lavoro principale con mobilità o prevenzione leggera. Mai in superset: salti, lanci e potenza (qualità massima, recupero completo), esercizi di condizionamento, due lavori impegnativi (principali o con recupero di 2 minuti o più, salvo spinta e tirata complementari), due esercizi dello stesso gruppo o movimento, due lavori che impegnano molto la presa, core pesante dopo squat o stacco. Solo coppie, mai tre esercizi di fila. Le regole sono scelte prudenti dell'app, non risultati di ricerche: l'app toglie le coppie non compatibili e le segnala.
 16. ADATTAMENTO. Se le serie risultano facili (RPE sotto l'obiettivo) proponi progressioni; se difficili (RPE sopra l'obiettivo) o con segnalazioni di fastidio, riduci. Se un esercizio è stato saltato spesso, chiedi il motivo o proponi un'alternativa: non presumerlo.${base ? `
 17. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}${ci.length ? `
+18. COM'È ANDATA E RECUPERO. "previousProgramReport" descrive com'è andata la scheda attuale nel periodo (sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test, recupero): usalo per capire cosa mantenere (esercizi principali che funzionano) e cosa cambiare, senza attribuire cause certe a ciò che è cambiato. "recentRecovery" e il recupero dentro il resoconto sono sensazioni dell'utente (1-5) e numeri dell'orologio (frequenza a riposo, HRV, sonno, stress, Body Battery) confrontati con la sua media: sono SOLO contesto, mai una diagnosi né un giudizio sulla salute; un valore più alto o più basso della sua media non è di per sé un problema e da solo non giustifica di cambiare la scheda. Se questi dati mancano o sono pochi, dillo tra le incertezze.
 
 DATI NECESSARI CHE MANCANO (campo "criticalMissing"): ${ci.join('; ')}.
 Poiché mancano, NON proporre ancora la scheda: rispondi SOLO con il JSON di tipo "questions" qui sotto, con al massimo ${LIMITI.domande} domande brevi e mirate. L'utente risponderà nella stessa conversazione e poi potrai proporre la scheda.` : `

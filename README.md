@@ -4,7 +4,7 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 
 > Le schede e le indicazioni dell'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.
 
-## Cosa fa (versione 0.16.0)
+## Cosa fa (versione 0.17.0)
 
 - **Oggi**: in cima la seduta prevista con un solo gesto per iniziarla (o riprenderla); poi ciò che c'è anche oggi, gli anelli della settimana, il diario del recupero, pochi suggerimenti motivati (mai applicati da soli), le attività recenti e i prossimi appuntamenti. Tutto ciò che si può registrare (seduta libera, Ultimate, torneo o partita, test, riposo) sta in un solo menu: il «+» in alto, ripetuto dal pulsante «Registra altro» quando non c'è una seduta da iniziare.
 - **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riapertura (il tempo conta solo quando la seduta è aperta), cambio data (resta collegata alla seduta prevista), sostituzione di un esercizio anche a metà. Nei lavori unilaterali una serie comprende Dx e Sx con un solo «Fatta». Il **riscaldamento** si aggiunge (quante serie servono, ognuna col suo carico o la sua durata) dove ha senso, e non conta mai come lavoro.
@@ -17,6 +17,7 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 - **Diario del recupero** (facoltativo): sonno, stanchezza, indolenzimento e recupero da 1 a 5, senza punteggi né diagnosi.
 - **Chiedi una scheda a Claude**: l'app prepara un riepilogo dei tuoi dati (mai il nome; scegli tu cosa includere) da incollare in Claude; incolli la risposta, l'app la controlla, la confronta con la scheda attuale e la approvi o la rifiuti. Nulla viene inviato dall'app e le schede cambiano solo se approvi.
 - **Promemoria**: file di calendario (.ics) per sedute, tornei, test e backup; gli avvisi li dà il Calendario del telefono (vedi sotto).
+- **Recupero e resoconto**: la schermata «Recupero» (da Progressi) mostra con grafici come cambiano i dati dell'orologio rispetto alla tua media e, giorno per giorno, le tue sensazioni accanto ai numeri. «Com'è andata» (dal dettaglio di una scheda, e quando la cambi) riassume ciò che hai registrato seguendola: sedute, volume, carichi, test, recupero. Nella richiesta a Claude scegli il periodo da analizzare e se includere resoconto e recupero (solo numeri).
 - **Profilo**: dati atleta (vuoti finché non li compili, con controlli sui valori), impostazioni, **backup e ripristino** in JSON (preferiti compresi), esportazione CSV.
 - **Garmin**: collega il tuo account tramite un Worker Cloudflare tuo (Profilo → Collegamento Garmin) e porta nella card «Recupero» di Progressi frequenza a riposo, HRV, sonno, stress e Body Battery, confrontati con la tua media (mai un giudizio né un punteggio). [`docs/GARMIN.md`](docs/GARMIN.md).
 

@@ -109,11 +109,12 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
 }
 
 // points: [{date, label, y, detail}] in ordine. Restituisce null con meno di `minPoints` misure.
-export function lineChart(points, { unit = '', color = 'var(--accent-text)', summary, minPoints = 3, fmt = fmtNum, describe } = {}) {
+// `riferimento`: { media, da, a, etichetta } = una riga (la tua media) e una fascia (± deviazione standard) disegnate dietro la linea.
+export function lineChart(points, { unit = '', color = 'var(--accent-text)', summary, minPoints = 3, fmt = fmtNum, describe, riferimento = null } = {}) {
   if (!enoughForTrend(points, minPoints)) return null;
   const W = 340, H = 170, L = 6, R = 34, T = 12, B = 22;
   const ys = points.map((p) => p.y);
-  let lo = Math.min(...ys), hi = Math.max(...ys);
+  let lo = Math.min(...ys, ...(riferimento ? [riferimento.da, riferimento.a] : [])), hi = Math.max(...ys, ...(riferimento ? [riferimento.da, riferimento.a] : []));
   if (lo === hi) { lo -= 1; hi += 1; }
   const pad = (hi - lo) * 0.18;
   lo = Math.max(0, lo - pad); hi += pad;
@@ -123,6 +124,10 @@ export function lineChart(points, { unit = '', color = 'var(--accent-text)', sum
   for (let i = 0; i <= 2; i++) {
     const v = lo + ((hi - lo) * i) / 2;
     svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }), txt(W - R + 4, y(v) + 4, fmt(Math.round(v * 10) / 10)));
+  }
+  if (riferimento) {
+    svg.append(el('rect', { class: 'ref-band', x: L, width: W - L - R, y: y(riferimento.a), height: Math.max(1, y(riferimento.da) - y(riferimento.a)) }),
+      el('line', { class: 'ref-line', x1: L, x2: W - R, y1: y(riferimento.media), y2: y(riferimento.media) }));
   }
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ');
   svg.append(el('path', { class: 'area', d: `${d} L${x(points.length - 1)},${H - B} L${x(0)},${H - B} Z`, style: `fill:${color}` }));

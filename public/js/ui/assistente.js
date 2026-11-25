@@ -28,10 +28,10 @@ export async function copiaNegliAppunti(testo) {
 }
 
 async function dati(repo) {
-  const [profile, programs, workouts, events, tests, testTypes, exercises] = await Promise.all([
-    repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(),
+  const [profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin] = await Promise.all([
+    repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(), repo.listRecovery(), repo.listGarminGiorni(),
   ]);
-  return { today: dateStr(), profile, programs, workouts, events, tests, testTypes, exercises, versioneApp: VERSIONE_APP };
+  return { today: dateStr(), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, versioneApp: VERSIONE_APP };
 }
 
 // ================================================================== schermata principale
@@ -90,12 +90,17 @@ export async function hub(ctx) {
   root.append(section('1. Prepara la richiesta', {},
     h('label', { class: 'field' }, h('span', null, 'Che cosa vuoi? (facoltativo)'),
       h('textarea', { placeholder: 'Per esempio: più potenza in vista dei Nazionali', maxlength: '500', 'aria-label': 'La tua richiesta a Claude', style: 'min-height:72px', onChange: async (e) => { noteRichiesta.v = e.target.value; await salva(); aggiorna(); } }, noteRichiesta.v)),
+    groupH('Periodo da analizzare'),
+    segmented([['28', '4 sett.'], ['56', '8 sett.'], ['84', '12 sett.'], ['scheda', 'Dalla scheda']], opz.periodoScheda ? 'scheda' : String(opz.periodoGiorni), async (v) => { if (v === 'scheda') opz.periodoScheda = true; else { opz.periodoScheda = false; opz.periodoGiorni = Number(v); } await salva(); aggiorna(); }, 'Periodo da analizzare', { piccolo: true }),
+    groupF('Sedute, volume e resoconto riguardano questo periodo. «Dalla scheda» parte da quando segui la scheda attuale (da 4 settimane a un anno).'),
     groupH('Cosa includere'),
     list(
       sw('profilo', 'Dati atleta', 'Esperienza, disponibilità, attrezzatura, obiettivi (senza nome)'),
       sw('limitazioni', 'Limitazioni e infortuni', 'Solo se li hai scritti nel profilo: servono a evitare esercizi'),
       sw('note', 'Note libere del profilo', 'Di solito non servono'),
-      sw('storico', 'Sedute recenti', 'Ultime 12 settimane: carichi, serie, sforzo, sedute saltate'),
+      sw('storico', 'Sedute recenti', 'Nel periodo scelto: carichi, serie, sforzo, sedute saltate'),
+      sw('resoconto', 'Com\'è andata la scheda attuale', 'Sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test: un riassunto, non i dati grezzi'),
+      sw('recupero', 'Recupero e orologio', 'Sensazioni scritte da te e numeri dell\'orologio (battito a riposo, HRV, sonno, stress), confrontati con la tua media: solo numeri, nessuna nota'),
       sw('eventi', 'Tornei e attività', 'Calendario di gare e allenamenti di Ultimate'),
       sw('test', 'Test atletici', 'Risultati con protocollo e lato')),
     groupH('Metodo'),

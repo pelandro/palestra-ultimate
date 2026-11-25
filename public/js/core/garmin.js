@@ -184,3 +184,42 @@ export function confrontoRecupero(giorni, oggi) {
 
 // Ultimo aggiornamento dei dati salvati (il più recente tra i giorni).
 export const ultimoAggiornamento = (giorni) => giorni.reduce((a, g) => (g.aggiornatoAl && g.aggiornatoAl > a ? g.aggiornatoAl : a), '') || null;
+
+// ---------------------------------------------------------------- per i grafici e per il diario
+const fmtV = (v, dec) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',');
+
+// I valori di un giorno in una riga di testo (solo quelli che ci sono): «Riposo 49 bpm · HRV 58 ms · Sonno 7,5 h · …».
+export function testoGiorno(g) {
+  if (!g) return '';
+  const parti = METRICHE.map((m) => { const v = m.leggi(g); return v === null || v === undefined ? null : `${m.nome.replace('Frequenza a riposo', 'Riposo').replace('Ricarica Body Battery', 'Body Battery').replace('HRV notturna', 'HRV').replace('Stress medio', 'Stress')} ${fmtV(v, m.dec)}${m.unita ? ` ${m.unita}` : ''}`; });
+  return parti.filter(Boolean).join(' · ');
+}
+
+// Punti per un grafico di una metrica: solo i giorni con il dato, in ordine di data. y è in unità della metrica (il sonno in ore).
+export function serieMetrica(giorni, metricaId, from, to) {
+  const m = METRICHE.find((x) => x.id === metricaId);
+  if (!m) return [];
+  return giorni.filter((g) => g.date >= from && g.date <= to).map((g) => ({ date: g.date, y: m.leggi(g) })).filter((x) => x.y !== null && x.y !== undefined).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// La «propria media» disegnata nel grafico: media e deviazione standard dei giorni di riferimento (quelli che precedono gli ultimi giorni
+// recenti, come nel confronto). Null se i giorni sono pochi.
+export function riferimentoPersonale(giorni, metricaId, oggi) {
+  const m = METRICHE.find((x) => x.id === metricaId);
+  if (!m) return null;
+  const daR = addDays(oggi, -(p('garmin.giorniRecenti') - 1));
+  const base = serieMetrica(giorni, metricaId, addDays(daR, -p('garmin.giorniBase')), addDays(daR, -1)).map((x) => x.y);
+  if (base.length < p('garmin.minimoBase')) return null;
+  const mb = media(base); const sd = deviazione(base);
+  return { media: mb, sd, giorni: base.length, da: mb - sd * p('garmin.sogliaDeviazioni'), a: mb + sd * p('garmin.sogliaDeviazioni') };
+}
+
+// Confronto di due gruppi di valori (per esempio il periodo di una scheda e i giorni prima): stesse regole del confronto recente/propria media.
+// Stati: 'pochi-dati' | 'senza-confronto' | 'confronto' con esito 'in-linea' | 'piu-alta' | 'piu-bassa' (descrizione, mai un giudizio).
+export function confrontaValori(recenti, base) {
+  if (recenti.length < p('garmin.minimoRecenti')) return { stato: 'pochi-dati', recenti: recenti.length, base: base.length };
+  const mr = media(recenti);
+  if (base.length < p('garmin.minimoBase')) return { stato: 'senza-confronto', recenti: recenti.length, base: base.length, mediaRecente: mr };
+  const mb = media(base); const sd = deviazione(base); const diff = mr - mb;
+  return { stato: 'confronto', recenti: recenti.length, base: base.length, mediaRecente: mr, mediaBase: mb, deviazione: sd, esito: Math.abs(diff) <= sd * p('garmin.sogliaDeviazioni') ? 'in-linea' : diff > 0 ? 'piu-alta' : 'piu-bassa' };
+}

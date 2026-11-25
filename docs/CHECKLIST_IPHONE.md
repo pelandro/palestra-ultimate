@@ -6,6 +6,11 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 000000. Recupero, resoconto e richiesta a Claude (0.17.0)
+- [ ] Progressi → card «Recupero» → «Grafici e giorno per giorno»: i grafici si leggono a 320–390 pt (riga della tua media e fascia), il tocco legge il valore, l'elenco giorno per giorno non esce dallo schermo e ogni giorno si apre.
+- [ ] Dettaglio di una scheda → «Com'è andata»: il grafico delle serie per settimana e le righe si leggono con testo grande; il cambio di scheda («Imposta come attuale») mostra il riassunto e si può annullare.
+- [ ] Chiedi a Claude: «Periodo da analizzare» e i due interruttori nuovi si toccano con una mano; «Cosa viene copiato» riporta le righe del resoconto e del recupero.
+
 ## 00000. Dati Garmin nella card Recupero (0.16.0)
 - [ ] Progressi → «Carico e recupero» → card «Recupero»: sotto le sensazioni c'è «Dall'orologio (Garmin)» con cinque righe leggibili a 320–390 pt e con testo grande; «Aggiorna da Garmin» scarica e mostra l'ora dell'ultimo aggiornamento; con pochi giorni compare il testo «ne servono almeno…»; nessuna riga dice «meglio/peggio».
 - [ ] Profilo → Collegamento Garmin: «Salva questi giorni nell'app» e «Cancella i dati Garmin salvati» funzionano; il backup esportato non contiene token né indirizzo.
