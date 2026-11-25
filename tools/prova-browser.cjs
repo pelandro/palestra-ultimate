@@ -724,6 +724,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // selettore: preferiti e recenti sopra l'elenco completo (che resta completo)
   await vai('schede/nuova');
   await btn('Aggiungi esercizio').click();
+  await sheet().locator('.group-h:text-is("Preferiti")').waitFor({ timeout: 8000 }).catch(() => {}); // il pannello si apre dopo aver letto i dati
   assert.ok(await sheet().locator('.group-h:text-is("Preferiti")').count(), 'il selettore mostra i preferiti');
   assert.ok(await sheet().locator('.group-h:text-is("Recenti")').count(), 'il selettore mostra i recenti');
   assert.ok(await sheet().locator('.group-h:text-is("Tutti gli esercizi")').count(), 'e sotto l\'elenco completo');

@@ -18,7 +18,8 @@ function cellaRiga(r, tipiTest) {
   const t = r.tipo === 'test' ? tipiTest.find((x) => r.id.startsWith(`test-${x.id}-`)) : null;
   const fmt = (v) => (v == null ? '—' : t ? formatTestValue(v, t) : `${num(v, r.dec ?? 1)}${r.unit ? ` ${r.unit}` : ''}`);
   if (r.stato !== 'ok') {
-    return cell({ title: r.label, sub: [r.stato === 'nessun-dato' ? 'Nessun dato nei due periodi.' : `A ${fmt(r.a)} · B ${fmt(r.b)}`, r.nota].filter(Boolean).join(' · '), right: h('span', { class: 'tag' }, r.stato === 'nessun-dato' ? 'Nessun dato' : 'Non confrontabile'), chevron: false });
+    const valori = r.stato === 'nessun-dato' ? 'Nessun dato nei due periodi.' : r.a == null && r.b == null ? null : `A ${fmt(r.a)} · B ${fmt(r.b)}`;
+    return cell({ title: r.label, sub: [valori, r.nota].filter(Boolean).join(' · '), right: h('span', { class: 'tag' }, r.stato === 'nessun-dato' ? 'Nessun dato' : 'Non confrontabile'), chevron: false });
   }
   const forma = r.esito === 'migliorato' ? '↑ ' : r.esito === 'peggiorato' ? '↓ ' : r.esito === 'stabile' ? '= ' : r.delta > 0 ? '↑ ' : r.delta < 0 ? '↓ ' : '= ';
   const cls = r.esito === 'migliorato' ? 'up' : r.esito === 'peggiorato' ? 'down' : 'flat';
