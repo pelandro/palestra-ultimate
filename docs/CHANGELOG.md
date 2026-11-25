@@ -1,5 +1,38 @@
 # Cronologia delle modifiche
 
+## 0.13.0
+
+Correzioni dal telefono (schermo, cursore, serie) e monitoraggio del carico più preciso. Nessun cambio di `FORMATO` né di `DB_VERSION`: i campi nuovi (`coppia`) sono facoltativi.
+
+**Schermo intero su iPhone**
+- **Segnalazione**: con l'app installata la pagina finiva circa 60 px prima del fondo dello schermo, con il contenuto tagliato in modo squadrato e una fascia nera sotto. Le misure dalle schermate (barra a 42 px dal bordo della pagina, titolo alla stessa altezza di una simulazione corretta) dicono che l'area di impaginazione (`innerHeight`) è più corta dello schermo di una quantità pari all'area sicura in alto (59 px su un iPhone con Dynamic Island).
+- **Correzione**: solo su iPhone installato (`navigator.standalone`, schermo stretto) l'app misura la differenza (`--fondo-extra`) e l'altezza dello schermo (`--schermo-h`); app, livello dei pannelli e documento arrivano al fondo vero e la barra delle schede, il timer e il timer piccolo si ancorano al bordo vero (`--sab-fix`). Si rimisura a ogni rotazione e ritorno in primo piano. La tastiera si misura dallo stesso fondo.
+- **Non verificato su un iPhone vero**: le prove simulano la geometria (sezione 28), non il modo in cui iOS dipinge quella fascia. **Profilo → Informazioni → Schermo** ora mostra le misure (pagina, schermo, area sicura, estensione) per capire a distanza che cosa succede se la fascia resta.
+
+**Cursore della barra delle schede**
+- Premendo e trascinando, sulla scheda da cui si parte restava la luce del tocco (un alone a pastiglia) mentre la lente era già altrove. Ora la luce si spegne appena inizia la trascinata; resta una sola pastiglia, che segue il dito.
+
+**Serie di riscaldamento**
+- **Perché toglievano serie**: nel pannello della serie c'era un tasto «Riscaldamento» che **trasformava** quella serie di lavoro in riscaldamento: la scheda ne perdeva una. Il tasto non c'è più.
+- **Aggiungi riscaldamento** (visibile sotto le serie, e nel menu dell'esercizio): aggiunge una serie in più, **quante ne servono**, ognuna con il suo carico (la nuova parte dai valori dell'ultimo riscaldamento). Stanno in testa all'esercizio, nell'ordine in cui si fanno, e non contano nel volume, nei record né nel conteggio «x/y serie».
+- Un riscaldamento messo per sbaglio si riporta tra le serie di lavoro con «Non è un riscaldamento».
+
+**Serie unilaterali**
+- **Una serie comprende Dx e Sx insieme**: una riga, un pannello, un solo «Fatta» (e un solo recupero). «Valori diversi per Dx e Sx» mostra i due lati separati (si apre da solo se i valori già differiscono). «Aggiungi serie», «Togli questa serie», «Annulla» e «Segna non fatta» agiscono sulla serie intera. Il conteggio è «1/6 serie» e il riepilogo a fine seduta «2 di 3 serie».
+- Nei dati ogni lato resta una riga: volume, record, storico, backup e CSV non cambiano. Le due righe di una serie hanno lo stesso `coppia`; le sedute già iniziate si riconoscono a due a due. Le prescrizioni vecchie (senza «per lato») non cambiano.
+
+**Carico complessivo** (analisi: la maggior parte esisteva già — durata automatica, sforzo della seduta facoltativo, Ultimate/partite/tornei per giornata, grafico palestra + campo, fase dal calendario)
+- **Lacuna corretta**: «il carico dello sport è più alto del solito» usava la settimana di calendario, che di lunedì, dopo un fine settimana duro, era ancora vuota. Ora confronta gli **ultimi 7 giorni** con la media dei 3 periodi uguali precedenti (parametri `carico.giorniFinestra`, `carico.finestrePrecedenti`), solo con dati sufficienti. Con pochi dati l'app non conclude e non penalizza.
+- **Progressi → Carico registrato**: sotto il grafico la scomposizione «Palestra · Ultimate e gare (di cui stimato …)» e, solo se c'è, la settimana più carica rispetto alle tue settimane precedenti, con le gare vicine. È un confronto, non una soglia di rischio. **Calendario → settimana**: stessa scomposizione.
+- Nessuna schermata nuova, nessun dato in più da inserire.
+
+**Garmin**: non integrato. `docs/GARMIN.md` riporta che cosa dice la documentazione ufficiale raggiunta e che cosa non si è potuto verificare (dati di salute inclusi, endpoint, token, regole del browser), e che cosa servirebbe.
+
+**Prove**
+- Nuove sezioni della prova da iPhone: 28 (pagina più corta dello schermo) e 29 (serie Dx + Sx e riscaldamento con tocchi veri); la 26 controlla l'assenza dell'alone durante la trascinata. La prova completa verifica due riscaldamenti con carichi diversi e le serie di lavoro intatte. Nuovi test: `tests/lati.test.js`, `tests/caricoTotale.test.js`.
+- Sezione 22: dopo «indietro» la prova aspetta il ripristino dell'indirizzo prima di controllarlo (la richiesta compare subito, l'indirizzo un attimo dopo; il controllo è lo stesso).
+- Prova completa: se «nessuna animazione con Riduci movimento» fallisce, il messaggio dice quali animazioni sono in corso (su Chromium è comparso una volta in CI, senza riprodursi in locale).
+
 ## 0.12.1
 
 Correzione emersa dalle prove su `main` dopo la 0.12.0.

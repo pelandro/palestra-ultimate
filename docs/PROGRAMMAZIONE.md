@@ -13,9 +13,20 @@ calendario), lo mostra con il perché, e lascia le decisioni all'utente. Quando 
   (serie segnata «Riscaldamento») non è mai lavoro: non entra in volume, record, massimali stimati, carichi riproposti né nei
   conteggi «serie fatte».
 - **Previste e svolte** si tengono separate: le previste vengono dalla scheda (e dai giorni scelti), le svolte dalle sedute.
-- **Unilaterali**: nelle prescrizioni nuove le serie sono **per lato** (3 serie = 3 per gamba = 6 righe in seduta, Dx e Sx a turno).
+- **Unilaterali**: nelle prescrizioni nuove le serie sono **per lato** (3 serie = 3 per gamba = 6 righe nei dati, Dx e Sx a turno).
   Le prescrizioni scritte prima della 0.6 non hanno il segno «per lato» e contano le righe, come sempre. Per il volume, due righe
   (Dx e Sx) sono una serie per lato.
+- **Una serie unilaterale comprende Dx e Sx insieme** (0.13.0, `core/lati.js`): in seduta è **una riga, un pannello e un solo «Fatta»**
+  («Serie 1 di 3 · Dx e Sx»), con carico e ripetizioni uguali per i due lati. «Valori diversi per Dx e Sx» mostra i due lati
+  separati (si apre da solo se i valori sono già diversi). Nei dati nulla cambia: ogni lato resta una riga (`side`), legata all'altra
+  dal campo facoltativo `coppia`, quindi volume, record, storico, backup e CSV contano come prima. Le sedute già iniziate, senza
+  `coppia`, si riconoscono a due a due (righe 1-2, 3-4…); una serie con un lato solo fatto resta a righe separate. «Aggiungi serie»,
+  «Togli questa serie», «Annulla» e «Segna non fatta» agiscono sulla serie intera. Le prescrizioni vecchie (senza «per lato») non
+  si accoppiano. Nel conteggio della seduta (`1/6 serie`) Dx + Sx sono una serie; per il volume restano una serie per lato.
+- **Riscaldamento** (0.13.0): si **aggiunge** con «Aggiungi riscaldamento» (anche più volte, ognuna con il suo carico: la nuova parte dai
+  valori dell'ultimo riscaldamento, o vuota la prima volta) e sta in testa all'esercizio, nell'ordine in cui si fa. **Non toglie mai
+  serie di lavoro**: prima della 0.13.0 un tasto nel pannello trasformava una serie di lavoro in riscaldamento, e la scheda ne perdeva una.
+  Ora quel tasto non c'è; un riscaldamento messo per sbaglio si riporta tra le serie di lavoro con «Non è un riscaldamento».
 - **Gruppo muscolare**: serie *dirette* (gruppo principale dell'esercizio) e *indirette* (altri gruppi coinvolti, solo per spinte e
   tirate): si mostrano separate, mai sommate e senza pesi inventati. Si vede anche il volume **per capacità** (forza, potenza,
   pliometria, core, prevenzione…) e i **contatti pliometrici** (ripetizioni di salto su tutte le righe).
@@ -85,6 +96,28 @@ Lo stesso vale con sforzo percepito molto alto nelle ultime sedute o carico spor
 Nei tornei si usa il carico reale di ogni giornata (mai un valore ripartito presentato come reale). Il **diario del recupero** è
 solo contesto: nessuna soglia, nessun consiglio automatico.
 
+### Carico complessivo (palestra + Ultimate + partite + tornei)
+
+Tutto sta già nelle schermate esistenti; non c'è una schermata nuova. Il **carico** è sempre sforzo (RPE) × minuti, **solo se
+l'utente li ha registrati**: durata e sforzo della seduta, o durata e sforzo dell'attività (per i tornei, giornata per giornata).
+
+- **Durata** delle sedute: automatica (solo il tempo con la seduta aperta, `activeMs`); alla chiusura è già scritta e si può
+  correggere. **Sforzo della seduta**: un valore facoltativo, distinto dall'RPE delle singole serie.
+- **Registrato, stimato, mancante** restano distinti: il registrato è un dato dell'utente; un torneo registrato in un unico blocco
+  su più giorni è **ripartito** in parti uguali e dichiarato «stimato» (lo si vede anche come «di cui stimato» sotto il grafico);
+  le sedute o attività senza durata o sforzo **non si stimano**, si contano a parte e non entrano nei totali né nelle medie.
+- **Ogni giornata conta una volta**, nella sua settimana (un torneo a cavallo di due settimane si divide tra le due).
+- **Finestra mobile, non settimana di calendario** (0.13.0): «il carico dello sport degli ultimi giorni è più alto del solito»
+  confronta gli ultimi **7 giorni** con la media dei **3** periodi uguali precedenti (parametri `carico.giorniFinestra` e
+  `carico.finestrePrecedenti`), e solo con almeno 2 periodi precedenti con carico registrato (`fase.settimaneMinime`). Prima si usava
+  la settimana di calendario: di lunedì, dopo un fine settimana duro, risultava ancora vuota e non diceva nulla. Con troppo pochi
+  dati l'app **non conclude e non penalizza**.
+- La soglia («oltre 1,5 volte», `fase.saltoCarico`) è una **scelta applicata** dichiarata tale, **non un indicatore validato del
+  rischio** (MB28); l'unico effetto è che *non è il momento di aumentare i carichi* e che compare un «valuta di ridurre il volume».
+- **Progressi → Carico registrato**: grafico a barre (palestra e Ultimate/gare), sotto la scomposizione per fonte e, solo se c'è, la
+  **settimana più carica rispetto alle tue settimane precedenti** (stessa regola), con le gare vicine; è un confronto, non un limite.
+  **Calendario → settimana**: il totale con la scomposizione palestra / Ultimate e gare.
+
 ## Prestazione atletica
 
 «Sto diventando un atleta migliore?» (`prestazione.js`): si confronta l'ultimo risultato del periodo con il precedente **dello
@@ -152,6 +185,8 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
+| `carico.giorniFinestra` | 7 | scelta applicata | Il carico recente si guarda sugli ultimi 7 giorni (non sulla settimana di calendario): di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota. |
+| `carico.finestrePrecedenti` | 3 | scelta applicata | Il «solito» dell'atleta è la media dei 3 periodi di 7 giorni precedenti (o delle 3 settimane precedenti nei Progressi), contando solo quelli con carico registrato. |
 | `fase.saltoCarico` | 1,5 | scelta applicata | Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28). |
 | `fase.minSerieRpe` | 4 | scelta applicata | Servono almeno 4 serie con RPE registrato nelle ultime sedute per parlare di sforzo medio. |
 | `fase.caricoAltoSedute` | 2 | scelta applicata | Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti. |

@@ -69,7 +69,9 @@ Usa i profili iPhone di Playwright (iPhone SE 3ª gen, 14, 15 Pro Max e 14 in or
     - `pointercancel` e ritorno sulla scheda di partenza: nessun cambio, nessuno stato rimasto;
     - tocco semplice, barra ridotta scorrendo e intera risalendo o cambiando schermata, ultimo contenuto sopra la barra, movimento ridotto.
 27. **Vetro fuori dalla barra**: pannello flottante (staccato da bordi e fondo, angoli concentrici, sfocato ma quasi pieno), avviso e timer in vetro, card piene, luce dal punto del tocco, cursore dei segmentati che scivola e poi sparisce, «indietro» in vetro, «Aumenta contrasto» (superfici piene, dove il motore lo simula), movimento ridotto.
-28. Nessun errore nella console.
+28. **Pagina più corta dello schermo** (0.13.0, segnalato dal telefono): pagina di 792 px su uno schermo di 852 (simulato con `screen.height`), app installata. L'app, il livello dei pannelli e il documento arrivano al fondo vero, la barra delle schede sta 8 px sopra la barra Home vera e un pannello si appoggia allo stesso fondo; Profilo → Informazioni riporta le misure. Senza estensione quando la pagina è alta quanto lo schermo, in Safari (non installata) e su iPad. **Non prova che iOS dipinga quella fascia**: va verificato sul telefono (`docs/CHECKLIST_IPHONE.md`).
+29. **Seduta: Dx + Sx e riscaldamento** (0.13.0), con tocchi veri: una serie unilaterale è una riga e un solo «Fatta» chiude i due lati (`1/6 serie`); «Annulla» li riapre; «Valori diversi per Dx e Sx» salva valori diversi sulle due righe; «Aggiungi serie» aggiunge la coppia; «Togli questa serie» e «Annulla» tolgono e rimettono entrambe le righe; due riscaldamenti con carichi diversi non toccano le serie di lavoro né il conteggio; dopo la ricarica i dati sono quelli di prima.
+30. Nessun errore nella console.
 
 Le schermate della sezione 12 coprono 375, 390, 402 e 430 px e un iPad; la sezione 19 copre a 320 px, con testo normale e grande, tutte le 24 schermate dell'app.
 

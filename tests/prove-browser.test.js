@@ -101,9 +101,16 @@ test('fondo dello schermo e navigazione con modifiche non salvate: le regole res
   assert.doesNotMatch(css, /html\.con-tabbar \{/, 'con la barra flottante (0.12.0) sotto la capsula c\'è la pagina: nessun fondo del colore della barra');
   assert.doesNotMatch(css, /#tabbar::after \{[^}]*top: 100%/, 'nessuna estensione sotto la barra flottante (dipingerebbe una striscia sotto la capsula)');
   assert.match(css, /#app \{[^}]*background: var\(--bg\)/, 'l\'app dipinge il proprio sfondo');
-  assert.match(css, /#tabbar \{\n  position: fixed;[^}]*bottom: calc\(var\(--sab\) \+ var\(--tab-gap\)\)/, 'la barra delle schede galleggia sopra la barra Home');
+  // --sab-fix = area sicura meno quanto la pagina è più corta dello schermo (di norma 0): la barra galleggia sopra la barra Home vera
+  assert.match(css, /--sab-fix: calc\(var\(--sab\) - var\(--fondo-extra\)\)/, 'distanza dal fondo per gli elementi fissi');
+  assert.match(css, /#tabbar \{\n  position: fixed;[^}]*bottom: calc\(var\(--sab-fix\) \+ var\(--tab-gap\)\)/, 'la barra delle schede galleggia sopra la barra Home');
+  assert.match(css, /\.restpill \{[^}]*bottom: calc\(var\(--sab-fix\) \+ 14px\)/, 'il timer segue lo stesso fondo');
   assert.match(css, /\.no-tabs #view \{ padding-bottom: calc\(var\(--sab\) \+ 32px\); \}/, 'senza barra delle schede il fondo della pagina lascia libera la barra Home');
-  assert.match(css, /html\.installata #app \{[^}]*100lvh/, 'app installata: almeno l\'altezza intera dello schermo');
+  assert.match(css, /html\.installata #app, html\.installata #layer \{[^}]*100lvh[^}]*var\(--schermo-h/, 'app installata: almeno l\'altezza intera dello schermo');
+  assert.match(css, /html\.installata, html\.installata body \{ height: max\(/, 'anche il documento arriva fino al fondo vero');
+  const tema = leggi('public/js/tema-iniziale.js');
+  assert.match(tema, /navigator\.standalone === true && Math\.min\(w\.screen\.width, w\.screen\.height\) < 500/, 'solo iPhone installato');
+  assert.match(tema, /--schermo-h/);
   assert.match(main, /disegnaBarra\(bar, TABS, active, visible, tocca\)/);
   assert.match(leggi('public/js/tema-iniziale.js'), /classList\.add\('installata'\)/, 'l\'app installata si riconosce prima del primo disegno');
   assert.match(leggi('public/js/ui/vista.js'), /vv\.offsetTop > 1/, 'la vista spostata (visualViewport) si riallinea');
@@ -153,4 +160,27 @@ test('vetro liquido: materiale, accessibilità e niente librerie', () => {
   assert.match(vetro, /setPointerCapture/);
   assert.doesNotMatch(vetro, /\.animate\(/, 'le animazioni passano da movimento.js');
   assert.match(leggi('public/js/ui/movimento.js'), /export function installaMolle/);
+});
+
+test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo intero, nessuna integrazione Garmin simulata', () => {
+  const seduta = leggi('public/js/ui/seduta.js');
+  assert.doesNotMatch(seduta, /warmup: !s\.warmup/, 'nessun tasto che trasforma una serie di lavoro in riscaldamento (toglieva serie dalla scheda)');
+  assert.match(seduta, /addRiscaldamento\(/, 'il riscaldamento si aggiunge come serie in più');
+  assert.match(seduta, /'Aggiungi riscaldamento'/, 'pulsante visibile sotto le serie');
+  assert.match(seduta, /import \{[^}]*unitaSerie[^}]*\} from '\.\.\/core\/lati\.js'/, 'la seduta lavora per serie (Dx + Sx insieme)');
+  assert.match(seduta, /u\.righe\.reduce\(\(acc, r\) => propagateLoad\(updateSet\(acc, r\.id, \{ done: true/, '«Fatta» chiude tutte le righe della serie');
+  assert.match(seduta, /const u = e \? unitaDi\(e, active\) : null;[\s\S]{0,120}finishSet\(e, u, ev\)/, 'anche «Fatta» sopra la tastiera chiude la serie intera, non una riga');
+  const css = leggi('public/css/app.css');
+  assert.match(css, /#tabbar\.trascina \.tab::before \{ opacity: 0;/, 'nessun alone sulla scheda di partenza durante la trascinata');
+  assert.match(leggi('public/js/ui/vetro.js'), /querySelectorAll\('\.premuto'\)\.forEach/, 'la luce del tocco si toglie appena inizia la trascinata');
+  assert.match(leggi('public/js/ui/profilo.js'), /title: 'Schermo'/, 'Informazioni mostra le misure dello schermo');
+  // Garmin: nessun codice, nessuna chiave, nessuna rete: solo il documento di fattibilità
+  const garmin = leggi('docs/GARMIN.md');
+  assert.match(garmin, /nell'app non c'è nessuna integrazione Garmin/i);
+  assert.match(garmin, /non indicato|non si può dire/i, 'dice che cosa non si è potuto verificare');
+  const dir = path.join(radice, 'public');
+  const files = [];
+  const giro = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) giro(p); else if (/\.(js|html|css)$/.test(f.name)) files.push(p); } };
+  giro(dir);
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /garmin/i, `${path.relative(radice, f)}: nessun riferimento a Garmin nel codice (non integrato)`);
 });

@@ -6,6 +6,13 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 00. Novità della 0.13.0 (da provare per prime)
+- [ ] **Schermo intero** (app installata, tema scuro e chiaro, e anche dopo tastiera, cambio app, blocco schermo, rotazione): la pagina e la barra delle schede arrivano fino al fondo vero dello schermo, **senza taglio squadrato e senza fascia nera** sotto le card; la barra galleggia sopra la barra Home. Apri **Profilo → Informazioni → Schermo** e annota (o fotografa) la riga: «Pagina 393×792 · schermo 393×852 · area sicura 59/34 · estesa di 60 · installata» dice se l'app ha riconosciuto la pagina più corta dello schermo. Se la fascia resta, fotografa **anche** quella riga.
+- [ ] **Cursore della barra** (premi e trascina): mentre sposti il dito la lente segue il dito e **sulla scheda di partenza non resta nessun alone**; rilasciando si va alla scheda sotto il dito.
+- [ ] **Serie unilaterali**: in una seduta con un esercizio per lato (per esempio split squat bulgaro) ogni serie è **una riga sola** («Serie 1 di 3 · Dx e Sx»), un solo «Fatta» chiude destra e sinistra, il recupero parte una volta; «Valori diversi per Dx e Sx» permette ripetizioni o carico diversi; «Annulla» dopo «Fatta» riapre la serie intera.
+- [ ] **Riscaldamento**: «Aggiungi riscaldamento» sotto le serie aggiunge una serie in più (anche due o tre, con carichi diversi); le serie di lavoro restano **tutte** e il contatore «x/y serie» non cambia.
+- [ ] **Carico**: dopo qualche settimana di dati, Progressi → «Carico registrato» mostra la scomposizione palestra / Ultimate e gare; solo se una settimana è più carica del tuo solito compare un avviso informativo.
+
 ## 0. Vetro liquido (0.12.0)
 - [ ] **Barra delle schede**, in Safari e installata, nei temi chiaro e scuro:
   - è una capsula che galleggia sopra la barra Home, senza fascia sotto né bordo spezzato;

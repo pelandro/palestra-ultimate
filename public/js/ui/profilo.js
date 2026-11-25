@@ -13,6 +13,13 @@ import { schermoAccesoDisponibile } from './schermo.js';
 import { isInstalled } from './oggi.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { FORMATO } from '../core/backup.js';
+import { misureSchermo } from './vista.js';
+
+// «Schermo» in Informazioni: misure per capire a distanza perché la pagina non arrivi in fondo (vedi vista.js)
+function schermoTesto() {
+  const m = misureSchermo();
+  return `Pagina ${m.pagina} · schermo ${m.schermo} · area sicura ${m.areaSicura}${m.extra ? ` · estesa di ${m.extra}` : ''}${m.installata ? ' · installata' : ''}`;
+}
 
 const initials = (name) => (name || '').trim().split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
@@ -45,6 +52,7 @@ export async function hub(ctx) {
     cell({ icon: 'info', tint: 't-info', title: 'Versione', value: VERSIONE_APP }),
     cell({ icon: 'lista', tint: 't-gray', title: 'Identificativo dei file', right: build }),
     cell({ icon: 'archivio', tint: 't-gray', title: 'Formato dei dati', value: String(FORMATO) }),
+    cell({ icon: 'info', tint: 't-gray', title: 'Schermo', sub: schermoTesto() }),
     cell({ icon: 'carica', tint: 't-gym', title: 'Controlla aggiornamenti', cls: 'accent', chevron: false, onClick: () => controllaAggiornamenti() })),
   groupF('Palestra Ultimate. I dati restano su questo dispositivo. Le indicazioni dell\'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.'));
   if (app.persisted === false && !isInstalled()) root.append(groupF('Archiviazione non ancora protetta: aggiungi l\'app alla schermata Home e fai backup regolari.'));

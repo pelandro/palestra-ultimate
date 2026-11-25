@@ -42,6 +42,8 @@ export const PARAMETRI = {
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },
   'fase.giorniDopoTorneo': { v: 4, fonte: 'scelta', nota: 'Nei 4 giorni dopo un torneo si valuta il rientro.' },
+  'carico.giorniFinestra': { v: 7, fonte: 'scelta', nota: 'Il carico recente si guarda sugli ultimi 7 giorni (non sulla settimana di calendario): di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota.' },
+  'carico.finestrePrecedenti': { v: 3, fonte: 'scelta', nota: 'Il «solito» dell\'atleta è la media dei 3 periodi di 7 giorni precedenti (o delle 3 settimane precedenti nei Progressi), contando solo quelli con carico registrato.' },
   'fase.saltoCarico': { v: 1.5, fonte: 'scelta', nota: 'Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28).' },
   'fase.minSerieRpe': { v: 4, fonte: 'scelta', nota: 'Servono almeno 4 serie con RPE registrato nelle ultime sedute per parlare di sforzo medio.' },
   'fase.caricoAltoSedute': { v: 2, fonte: 'scelta', nota: 'Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti.' },

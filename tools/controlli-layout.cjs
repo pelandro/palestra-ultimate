@@ -102,8 +102,10 @@ function creaControlli(nota) {
       const tb = document.getElementById('tabbar');
       // barra delle schede flottante (0.12.0): sta dove dice il suo stile (sopra la barra Home, staccata dal fondo), tutta dentro lo schermo
       if (tb && vis(tb)) {
-        const r = tb.getBoundingClientRect(); const distanza = parseFloat(getComputedStyle(tb).bottom) || 0;
-        if (Math.abs(innerHeight - distanza - r.bottom) > 1) out.push(`la barra delle schede non è al suo posto (fondo a ${Math.round(r.bottom)}, atteso ${Math.round(innerHeight - distanza)})`);
+        // iPhone installato con la pagina più corta dello schermo (--fondo-extra): la barra si misura dal fondo vero dello schermo
+        const extra = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fondo-extra')) || 0;
+        const r = tb.getBoundingClientRect(); const distanza = (parseFloat(getComputedStyle(tb).bottom) || 0) + extra;
+        if (Math.abs(innerHeight + extra - distanza - r.bottom) > 1) out.push(`la barra delle schede non è al suo posto (fondo a ${Math.round(r.bottom)}, atteso ${Math.round(innerHeight + extra - distanza)})`);
         if (distanza < 4) out.push(`la barra delle schede tocca il fondo invece di galleggiare (${distanza} px)`);
         if (r.left < 0 || r.right > innerWidth) out.push(`la barra delle schede esce dallo schermo (${Math.round(r.left)}–${Math.round(r.right)} su ${innerWidth})`);
       }

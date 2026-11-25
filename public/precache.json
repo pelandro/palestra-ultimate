@@ -19,6 +19,7 @@
   "js/core/eventi.js",
   "js/core/fase.js",
   "js/core/ids.js",
+  "js/core/lati.js",
   "js/core/parametri.js",
   "js/core/pianificazione.js",
   "js/core/prestazione.js",
