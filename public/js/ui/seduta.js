@@ -4,7 +4,7 @@ import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
-import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../core/lati.js';
+import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, riscaldamentoPossibile, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../core/lati.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
@@ -15,7 +15,8 @@ import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
 import { restMini } from './restmini.js';
 import { schermoAcceso } from './schermo.js';
 import { spiegaProposta } from './programmazione.js';
-import { setText, effortText, pickExercise, showExercise, undoToast, avvisoFase } from './comuni.js';
+import { setText, effortText, showExercise, undoToast, avvisoFase } from './comuni.js';
+import { pickExercise } from './elencoEsercizi.js';
 
 const nowIso = () => new Date().toISOString();
 const clock = (ms) => {
@@ -270,7 +271,7 @@ export async function view(ctx, { id }) {
     });
     card.append(box, h('div', { class: 'row wrap gap-3 mt-2' },
       h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
-      e.measure === 'kg_reps' ? h('button', { class: 'btn sm plain pl-0', onClick: () => addWarmup(e) }, icon('fiamma'), 'Aggiungi riscaldamento') : null));
+      riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', onClick: () => addWarmup(e) }, icon('fiamma'), 'Aggiungi riscaldamento') : null));
     return card;
   }
   // Rispetto all'ultima volta: solo con almeno una serie di lavoro già fatta oggi; a parole, non solo con un colore.
@@ -560,7 +561,7 @@ export async function view(ctx, { id }) {
   // con il suo carico: la nuova parte dai valori dell'ultimo riscaldamento (da cambiare), oppure vuota la prima volta.
   function addWarmup(e) {
     const prec = unitaSerie(e).filter((x) => x.warmup).pop()?.righe[0];
-    const vals = prec ? { load: prec.load ?? null, reps: prec.reps ?? null } : {};
+    const vals = prec ? { load: prec.load ?? null, reps: prec.reps ?? null, durationSec: prec.durationSec ?? null } : {};
     let nuovaId = null;
     mutateEntry(e.id, (x) => { const r = addRiscaldamento(x, vals, nowIso()); nuovaId = r.nuova.id; return r.entry; });
     active = nuovaId;
@@ -574,7 +575,7 @@ export async function view(ctx, { id }) {
     const v = await chooseAction(e.exerciseName, [
       ex ? { label: 'Come si esegue (video e istruzioni)', value: 'info', icon: 'video' } : null,
       { label: 'Sostituisci esercizio', value: 'swap', icon: 'scambia' },
-      e.measure === 'kg_reps' && !e.skipped ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'fiamma' } : null,
+      riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'fiamma' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
       e.skipped ? null : { label: 'Salta esercizio', value: 'skip', icon: 'salta' },
       !hasDone && !e.plan ? { label: 'Rimuovi dalla seduta', value: 'remove', icon: 'cestino', danger: true } : null,

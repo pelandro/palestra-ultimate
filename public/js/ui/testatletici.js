@@ -5,7 +5,8 @@ import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue }
 import { formatDate, formatShort, dateStr } from '../core/dates.js';
 import { lineChart, sparkline } from './chart.js';
 import { progressiTabs } from './progressi.js';
-import { pickExercise, undoToast } from './comuni.js';
+import { undoToast } from './comuni.js';
+import { pickExercise } from './elencoEsercizi.js';
 
 const sideLabel = (s) => (s === 'dx' ? 'destra' : s === 'sx' ? 'sinistra' : '');
 

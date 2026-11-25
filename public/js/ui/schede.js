@@ -3,7 +3,8 @@ import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, 
 import { replace } from './dom.js';
 import { emptySession, newPrescription, describePlan, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
-import { pickExercise, showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
+import { showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
+import { pickExercise } from './elencoEsercizi.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { ruoloDi } from '../core/catalog.js';
@@ -130,8 +131,8 @@ export async function editor(ctx, params) {
     replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card mt-3', 'data-flip': `s-${s.id}` },
       h('div', { class: 'row' },
         h('input', { type: 'text', class: 'grow fw-7', value: s.name, style: 'background:var(--surface-2)', 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } }),
-        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta su', onClick: () => move(draft.sessions, si, -1) }, icon('su')),
-        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta giù', onClick: () => move(draft.sessions, si, 1) }, icon('giu')),
+        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta su', disabled: si === 0, onClick: () => move(draft.sessions, si, -1) }, icon('su')),
+        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta giù', disabled: si === draft.sessions.length - 1, onClick: () => move(draft.sessions, si, 1) }, icon('giu')),
         h('button', { class: 'iconbtn sm', 'aria-label': 'Elimina seduta', onClick: async () => {
           if (s.exercises.length && !(await askConfirm({ title: `Eliminare «${s.name}»?`, text: 'Le sedute già registrate non cambiano.', ok: 'Elimina', danger: true }))) return;
           draft.sessions.splice(si, 1); touch(); draw();
@@ -146,8 +147,8 @@ export async function editor(ctx, params) {
         return h('div', { class: 'cell pr-2', 'data-flip': `e-${pe.id}` },
           h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:var(--sp-1) 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, describePlan(pe, ex?.measure))),
-          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta su', onClick: () => move(s.exercises, ei, -1) }, icon('su')),
-          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta giù', onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
+          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta su', disabled: ei === 0, onClick: () => move(s.exercises, ei, -1) }, icon('su')),
+          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta giù', disabled: ei === s.exercises.length - 1, onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
           h('button', { class: 'iconbtn sm ghost', style: 'color:var(--danger)', 'aria-label': `Togli ${ex?.name}`, onClick: () => { s.exercises.splice(ei, 1); touch(); draw(); } }, icon('chiudi')));
       })),
       h('button', { class: 'btn sm plain mt-2 pl-0', onClick: async () => {

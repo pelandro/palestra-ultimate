@@ -89,6 +89,18 @@ export function posizioneRiscaldamento(entry) {
   return ultimo + 1;
 }
 
+// Per quali esercizi ha senso «Aggiungi riscaldamento»: dove si lavora con un carico che si può avvicinare per gradi
+// (kg × ripetizioni, kg × tempo) e, a carico zero, nella forza, nel core e nella prevenzione (una serie più facile).
+// Mai per mobilità, condizionamento, pliometria e potenza (si fanno già «a freddo» con la loro progressione) né per esercizi saltati.
+const SENZA_RISCALDAMENTO = ['mobilita', 'condizionamento', 'pliometria', 'potenza'];
+export function riscaldamentoPossibile(entry, exercise) {
+  if (!entry || entry.skipped) return false;
+  if (exercise && SENZA_RISCALDAMENTO.includes(exercise.categoria)) return false;
+  if (entry.measure === 'kg_reps' || entry.measure === 'kg_time') return true;
+  if (entry.measure === 'reps' || entry.measure === 'time') return !!exercise && ['forza', 'core', 'prevenzione'].includes(exercise.categoria);
+  return false;
+}
+
 export function addRiscaldamento(entry, vals, now) {
   const nuova = newSet({ ...vals, warmup: true }, now);
   const i = posizioneRiscaldamento(entry);

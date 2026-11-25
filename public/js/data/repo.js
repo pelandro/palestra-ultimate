@@ -9,6 +9,7 @@ import { newTestResult, validateTestResult, allTestTypes } from '../core/testAtl
 import { emptyWorkout, finishWorkout, reopenedWorkout } from '../core/workout.js';
 import { dateStr, addDays } from '../core/dates.js';
 import { sedutePerNuovaVersione } from '../core/proposteAI.js';
+import { conPreferito } from '../core/elenco.js';
 import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
@@ -22,6 +23,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   restSound: true,
   schermoAcceso: true, // durante la seduta il telefono non si blocca (dove il browser lo consente)
   dismissedHints: [], // suggerimenti chiusi dall'utente
+  preferiti: [], // ID degli esercizi con la stella (catalogo e selettore); i «recenti» si ricavano dalle sedute
   recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)
 };
 
@@ -63,6 +65,15 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     async getSettings() {
       const d = await kvGet('settings', { id: 'settings' });
       return { ...IMPOSTAZIONI_PREDEFINITE, ...d, id: 'settings' };
+    },
+    // Stella sugli esercizi: un solo elenco di ID nelle impostazioni (backup compreso). Una alla volta, per non perdere due tocchi vicini.
+    async setPreferito(exerciseId, attivo) {
+      return exclusive(async () => {
+        const cur = await this.getSettings();
+        const preferiti = conPreferito(cur.preferiti, exerciseId, !!attivo);
+        await backend.put('kv', { ...cur, preferiti, updatedAt: now() });
+        return preferiti;
+      });
     },
     async saveSettings(patch) {
       const cur = await this.getSettings();

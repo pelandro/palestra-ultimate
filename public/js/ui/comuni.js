@@ -1,6 +1,6 @@
 // Componenti condivisi tra le schermate.
 import { h, icon, openSheet, append, tile, list, cell, sheetBar, toast, notice } from './kit.js';
-import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, searchExercises, ruoloDi } from '../core/catalog.js';
+import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, ruoloDi } from '../core/catalog.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { describePlan } from '../core/programs.js';
 import { kgFmt } from '../core/calc.js';
@@ -89,44 +89,6 @@ export function showExercise(ex) {
     sheetBar(ex.name, { onDone: () => close(), doneLabel: 'Fine' }),
     exerciseInfoBody(ex),
     h('a', { class: 'btn block gray mt-4', href: `#/esercizi/${ex.id}`, onClick: () => close() }, 'Scheda completa dell\'esercizio')), { label: ex.name });
-}
-
-// Selettore di esercizio. `prefer`: ID suggeriti mostrati per primi (per esempio gli equivalenti).
-export function pickExercise(repo, { title = 'Scegli esercizio', prefer = [], exclude = [] } = {}) {
-  return new Promise(async (resolve) => {
-    const all = (await repo.listExercises()).filter((e) => !exclude.includes(e.id));
-    let query = '';
-    let cat = '';
-    let grp = '';
-    let decided = false;
-    openSheet((close) => {
-      const box = h('div');
-      const search = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca per nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca esercizio', onInput: (e) => { query = e.target.value; draw(); } });
-      const chips = h('div', { class: 'chips' });
-      const chipsGrp = h('div', { class: 'chips' });
-      const choose = (e) => { decided = true; resolve(e); close(); };
-      const row = (e) => cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: `${GRUPPI[e.gruppo] || CATEGORIE[e.categoria]} · ${PATTERN[e.pattern]}${e.source === 'personale' ? ' · tuo' : ''}`, onClick: () => choose(e) });
-      function draw() {
-        let items = searchExercises(all, query);
-        if (cat) items = items.filter((e) => e.categoria === cat);
-        if (grp) items = items.filter((e) => e.gruppo === grp);
-        const sug = !query && !cat && !grp ? items.filter((e) => prefer.includes(e.id)) : [];
-        const rest = items.filter((e) => !sug.includes(e));
-        box.replaceChildren();
-        if (sug.length) append(box, [h('div', { class: 'group-h' }, 'Equivalenti e alternative'), list(...sug.map(row)), h('div', { class: 'group-h' }, 'Tutti gli esercizi')]);
-        if (!items.length) box.append(h('p', { class: 'muted', style: 'text-align:center;padding:var(--sp-5)' }, 'Nessun esercizio trovato.'));
-        else box.append(list(...rest.map(row)));
-        chipsGrp.replaceChildren(
-          h('button', { class: 'chip', 'aria-pressed': String(!grp), onClick: () => { grp = ''; draw(); } }, 'Tutti i muscoli'),
-          ...Object.entries(GRUPPI).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(grp === k), onClick: () => { grp = grp === k ? '' : k; draw(); } }, v)));
-        chips.replaceChildren(
-          h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Tutti'),
-          ...Object.entries(CATEGORIE).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
-      }
-      draw();
-      return h('div', null, sheetBar(title, { onCancel: () => close() }), h('div', { class: 'field' }, search), chipsGrp, chips, box);
-    }, { onClose: () => { if (!decided) resolve(null); }, label: title });
-  });
 }
 
 export function statTile(value, label, { unit, icon: ic, tint } = {}) {

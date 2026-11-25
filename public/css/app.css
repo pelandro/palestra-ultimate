@@ -722,6 +722,24 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 body:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--tab-gap) + var(--tab-h) + 24px); }
 body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--tab-gap) + var(--tab-h) + 84px); }
 .chip, .iconbtn, .navbtn, .daypick button, .rpe button, .segmented button, .segmented a { transition: transform var(--dur-s), background var(--dur); }
+
+/* Elenco esercizi: stella dei preferiti, barra dei filtri e pannello compatto */
+.chips.wrap { flex-wrap: wrap; overflow: visible; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+.favrow { padding-right: 4px; }
+.favrow .rowmain { flex: 1; min-width: 0; background: none; border: 0; padding: 0; color: inherit; text-align: left; text-decoration: none; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+.starbtn, .navbtn.starnav { flex-shrink: 0; min-width: 44px; min-height: 44px; display: grid; place-items: center; background: none; border: 0; color: var(--label-3); position: relative; }
+.starbtn svg { width: 22px; height: 22px; }
+.navbtn.starnav svg { width: 20px; height: 20px; }
+.starbtn[aria-pressed='true'], .navbtn.starnav[aria-pressed='true'] { color: var(--c-torneo); }
+.starbtn[aria-pressed='true'] svg, .navbtn.starnav[aria-pressed='true'] svg { fill: currentColor; }
+.filtribar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.filtribar .chip { min-height: 36px; }
+.filtribar .chip svg { width: 14px; height: 14px; }
+.filtripanel { margin-bottom: 12px; }
+.filtricount { margin: 0 var(--sp-1) var(--sp-2); }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent-text); font: inherit; text-decoration: underline; min-height: 24px; }
+.iconbtn[disabled] { opacity: 0.35; pointer-events: none; }
+
 .chip:active, .iconbtn:active, .daypick button:active, .rpe button:active { transform: scale(0.94); }
 
 /* ---------- Pannelli a comparsa, conferme, avvisi brevi */
