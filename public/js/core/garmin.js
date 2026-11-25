@@ -213,3 +213,13 @@ export function riferimentoPersonale(giorni, metricaId, oggi) {
   const mb = media(base); const sd = deviazione(base);
   return { media: mb, sd, giorni: base.length, da: mb - sd * p('garmin.sogliaDeviazioni'), a: mb + sd * p('garmin.sogliaDeviazioni') };
 }
+
+// Confronto di due gruppi di valori (per esempio il periodo di una scheda e i giorni prima): stesse regole del confronto recente/propria media.
+// Stati: 'pochi-dati' | 'senza-confronto' | 'confronto' con esito 'in-linea' | 'piu-alta' | 'piu-bassa' (descrizione, mai un giudizio).
+export function confrontaValori(recenti, base) {
+  if (recenti.length < p('garmin.minimoRecenti')) return { stato: 'pochi-dati', recenti: recenti.length, base: base.length };
+  const mr = media(recenti);
+  if (base.length < p('garmin.minimoBase')) return { stato: 'senza-confronto', recenti: recenti.length, base: base.length, mediaRecente: mr };
+  const mb = media(base); const sd = deviazione(base); const diff = mr - mb;
+  return { stato: 'confronto', recenti: recenti.length, base: base.length, mediaRecente: mr, mediaBase: mb, deviazione: sd, esito: Math.abs(diff) <= sd * p('garmin.sogliaDeviazioni') ? 'in-linea' : diff > 0 ? 'piu-alta' : 'piu-bassa' };
+}

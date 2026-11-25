@@ -13,6 +13,7 @@ import * as test from './ui/testatletici.js';
 import * as profilo from './ui/profilo.js';
 import * as garmin from './ui/garmin.js';
 import * as recupero from './ui/recupero.js';
+import * as resoconto from './ui/resoconto.js';
 import * as seduta from './ui/seduta.js';
 import * as progressione from './ui/progressione.js';
 import * as prestazione from './ui/prestazione.js';
@@ -50,6 +51,7 @@ const ROUTES = [
   ['schede/:id', schede.detail, 'schede', true],
   ['schede/:id/modifica', schede.editor, 'schede', false],
   ['schede/:id/progressione', progressione.view, 'schede', true],
+  ['schede/:id/resoconto', resoconto.view, 'schede', true],
   ['esercizi', esercizi.list, 'schede', true],
   ['esercizi/nuovo', esercizi.form, 'schede', false],
   ['esercizi/:id', esercizi.detail, 'schede', true],

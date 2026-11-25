@@ -4,6 +4,7 @@ import { replace } from './dom.js';
 import { emptySession, newPrescription, describePlan, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
 import { showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
+import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
@@ -72,9 +73,15 @@ export async function detail(ctx, { id }) {
       h('p', { class: 'small' }, anyDays ? (open ? `Le sedute sono in programma nel calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.')));
   } else {
     root.append(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario. Le sedute previste della scheda precedente restano nella storia fino a ieri.'),
-      h('button', { class: 'btn primary block mt-3', onClick: async () => { await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render(); } }, 'Imposta come attuale')));
+      h('button', { class: 'btn primary block mt-3', onClick: async () => {
+        // cambiando scheda si vede com'è andata quella che si lascia (e si può ancora annullare)
+        const attuale = (await repo.listProgramsFull()).find((x) => x.isCurrent && !x.archived && x.id !== prog.id);
+        if (attuale && (await resocontoPrimaDelCambio(ctx, attuale, prog)) !== 'cambia') return;
+        await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render();
+      } }, 'Imposta come attuale')));
   }
   if (v.note) root.append(h('div', { class: 'notice info mt-3' }, icon('info'), h('div', null, v.note)));
+  if ((await repo.listWorkouts()).some((w) => w.source?.programId === prog.id && w.status !== 'annullata')) root.append(h('div', { class: 'sec' }, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Com\'è andata', sub: 'Sedute, volume, carichi, test e recupero di questa scheda', href: `#/schede/${prog.id}/resoconto` }))));
 
   for (const s of v.sessions) {
     root.append(section(s.name, { action: !prog.archived ? h('button', { onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, 'Inizia') : null },

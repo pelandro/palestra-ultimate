@@ -884,6 +884,42 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('.cell:has-text("Massimale testato")').count() && await page.locator('.cell:has-text("Massimale stimato")').count() && await page.locator('.cell:has-text("Ultimo carico usato")').count());
   await shot('59-esercizio-massimali');
 
+  console.log('10d2. Com\'è andata la scheda: resoconto, cambio di scheda e richiesta a Claude');
+  await vai(`schede/${seme.id}`);
+  await page.locator('a.cell', { hasText: 'Com\'è andata' }).click();
+  await page.waitForSelector('h1:text-is("Com\'è andata")');
+  assert.ok(await page.locator('.card:has-text("Sedute")').count(), 'il resoconto mostra le sedute');
+  assert.ok(await page.locator('text=non dà voti e non dice perché le cose sono andate così').count(), 'descrive, non giudica');
+  await shot('59-resoconto-scheda');
+  // cambiando scheda attuale si vede com'è andata quella che si lascia, e si può annullare
+  const altra = await page.evaluate(async () => {
+    const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+    const repo = createRepo(await openBackend());
+    const { program } = await repo.createProgram({ name: 'Scheda di ripiego', goal: 'prova', sessions: [{ id: 'sesZ', name: 'Z', order: 0, weekdays: [], exercises: [{ id: 'peZ', exerciseId: 'goblet_squat', sets: 3, repsMin: 8, repsMax: 10, alternatives: [] }] }] });
+    return program.id;
+  });
+  await vai(`schede/${altra}`);
+  await page.getByRole('button', { name: 'Imposta come attuale' }).click();
+  await page.waitForSelector('.sheet:has-text("Com\'è andata «Forza e potenza»")');
+  assert.ok(await page.locator('.sheet:has-text("sedute svolte")').count(), 'il riassunto della scheda che si lascia');
+  await shot('60-resoconto-cambio-scheda');
+  await sheet().getByRole('button', { name: 'Annulla' }).last().click();
+  await page.waitForFunction(() => !document.querySelector('#layer .sh'));
+  assert.ok(await page.getByRole('button', { name: 'Imposta come attuale' }).count(), 'annullando la scheda attuale non cambia');
+  await page.getByRole('button', { name: 'Imposta come attuale' }).click();
+  await page.waitForSelector('.sheet:has-text("Com\'è andata «Forza e potenza»")');
+  await sheet().getByRole('button', { name: /Passa a «Scheda di ripiego»/ }).click();
+  await page.waitForSelector('.toast:has-text("Impostata come scheda attuale")');
+  await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).setCurrentProgram(id); }, seme.id); // si rimette quella di prima
+  // richiesta a Claude: periodo da analizzare e blocchi opzionali
+  await vai('schede/claude');
+  await page.waitForSelector('text=Periodo da analizzare');
+  assert.ok(await page.locator('text=Com\'è andata la scheda attuale').count(), 'interruttore del resoconto');
+  assert.ok(await page.locator('text=Recupero e orologio').count(), 'interruttore del recupero');
+  await page.getByRole('button', { name: 'Dalla scheda' }).click();
+  await page.waitForSelector('.card:has-text("Com\'è andata la scheda attuale: dal")');
+  await shot('61-richiesta-periodo');
+
   console.log('10e. Superset: solo coppie compatibili, editor, seduta a giri, recupero a fine giro');
   await vai('schede/nuova');
   await page.getByLabel('Nome della scheda').fill('Prova superset');
@@ -1148,11 +1184,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
-  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)

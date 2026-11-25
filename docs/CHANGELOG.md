@@ -1,5 +1,16 @@
 # Cronologia delle modifiche
 
+## 0.17.0
+
+Grafici del recupero, resoconto della scheda e richiesta a Claude con periodo. Nessun cambio di `FORMATO` né di `DB_VERSION`.
+
+- **Schermata Recupero** (Progressi → «Grafici e giorno per giorno»): un grafico per ogni dato dell'orologio (14 giorni, 30 giorni o 3 mesi) con la tua media (riga tratteggiata) e la tua variazione abituale (fascia ± 1 deviazione standard); sotto, giorno per giorno le tue sensazioni accanto ai numeri dell'orologio (tocca un giorno per scrivere o correggere).
+- **Diario del recupero**: il foglio di un giorno mostra i numeri dell'orologio di quel giorno; la card di Oggi ne mostra la riga.
+- **Com'è andata la scheda**: dal dettaglio di una scheda, con periodo a scelta (tutto, ultime 8 o 4 settimane): sedute svolte e previste, volume con grafico per settimana, sforzo, come sono cambiati i carichi degli esercizi (prima e ultima seduta, stessa misura), test, carico, recupero e orologio rispetto ai giorni prima, variazioni applicate. Descrive, non dà voti e non dice perché.
+- **Cambio di scheda**: «Imposta come attuale» mostra prima com'è andata la scheda che si lascia (si può annullare).
+- **Richiesta a Claude**: si sceglie il periodo da analizzare (4, 8, 12 settimane o dalla scheda attuale); due blocchi opzionali «Com'è andata la scheda attuale» e «Recupero e orologio» (solo numeri, mai note né nome, già confrontati con la tua media); nuova regola 18: contesto, mai diagnosi.
+- Nuove prove in `tests/resoconto.test.js` e nella prova nel browser; **non verificato su un iPhone vero**.
+
 ## 0.16.0
 
 Dati Garmin nella card «Recupero» di Progressi. Nessun cambio di `FORMATO` né di `DB_VERSION`: i giorni stanno nell'archivio `kv` (`garmin-AAAA-MM-GG`) e finiscono nel backup; indirizzo e token del Worker no.

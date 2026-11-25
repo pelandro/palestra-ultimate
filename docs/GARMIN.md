@@ -14,6 +14,11 @@ PWA (browser) ──token──▶ Worker Cloudflare (garmin-worker) ──chiav
 ## Che cosa mostra la schermata
 Per ogni categoria: **ricevuta**, **errore** (con il messaggio), **nessun dato** o **non arrivata**; l'elenco dei campi trovati (percorso, tipo, in quanti elementi hanno un valore, un esempio visibile solo sullo schermo) e un pulsante che copia la **struttura senza valori**, da incollare in chat senza condividere dati personali. «Salva questi giorni nell'app» conserva i dati utili; «Cancella i dati Garmin salvati» li toglie (il collegamento resta).
 
+## Dove si vedono
+- **Progressi → «Carico e recupero» → «Recupero»** e la schermata **Recupero** (Progressi → «Grafici e giorno per giorno»): un grafico per ogni dato (14 giorni, 30 giorni o 3 mesi) con la **tua media** (riga tratteggiata) e la tua variazione abituale (fascia, ± 1 deviazione standard), e un elenco giorno per giorno con le tue sensazioni accanto ai numeri dell'orologio.
+- **Diario del recupero**: aprendo un giorno si vedono i numeri dell'orologio di quel giorno sopra le sensazioni da scrivere; nella card di Oggi compare la riga dell'orologio.
+- **Richiesta a Claude** e **resoconto della scheda**: come contesto (`docs/PROGRAMMAZIONE.md`).
+
 ## Che cosa si salva
 Un record per giorno (`garmin-AAAA-MM-GG` nell'archivio `kv`; riscaricare lo stesso giorno lo aggiorna, mai un duplicato; un valore che manca non cancella quello già salvato). Solo numeri **misurati**:
 - frequenza cardiaca a riposo (`heartRate[].data.restingHeartRate`);
