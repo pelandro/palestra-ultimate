@@ -4,20 +4,23 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 
 > Le schede e le indicazioni dell'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.
 
-## Cosa fa (versione 0.6)
+## Cosa fa (versione 0.14.0)
 
-- **Oggi**: parte da «Oggi tocca a te» (la seduta prevista, con un solo gesto per iniziarla), mostra ciò che hai già fatto, gli anelli della settimana, le gare in arrivo, pochi suggerimenti motivati (mai applicati da soli) e il diario del recupero.
-- **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riapertura (il tempo conta solo quando la seduta è aperta), cambio data (resta collegata alla seduta prevista), sostituzione di un esercizio anche a metà.
+- **Oggi**: in cima la seduta prevista con un solo gesto per iniziarla (o riprenderla); poi ciò che c'è anche oggi, gli anelli della settimana, il diario del recupero, pochi suggerimenti motivati (mai applicati da soli), le attività recenti e i prossimi appuntamenti. Tutto ciò che si può registrare (seduta libera, Ultimate, torneo o partita, test, riposo) sta in un solo menu: il «+» in alto, ripetuto dal pulsante «Registra altro» quando non c'è una seduta da iniziare.
+- **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riapertura (il tempo conta solo quando la seduta è aperta), cambio data (resta collegata alla seduta prevista), sostituzione di un esercizio anche a metà. Nei lavori unilaterali una serie comprende Dx e Sx con un solo «Fatta». Il **riscaldamento** si aggiunge (quante serie servono, ognuna col suo carico o la sua durata) dove ha senso, e non conta mai come lavoro.
 - **Calendario**: vista mese e settimana, dettaglio del giorno. Palestra, Ultimate, partite, tornei di più giorni, riposi e test, con sedute previste, svolte, parziali, saltate o spostate.
 - **Attività e tornei**: allenamenti di Ultimate, partite e tornei. Per i tornei di più giorni si registra ogni giornata (partite, durata del gioco, RPE, note: tutto facoltativo) e il carico è quello reale di ogni giornata.
-- **Allenamento**: schede (creazione, versioni, giorni della settimana, importazione da testo) ed esercizi: un catalogo di oltre 120 esercizi (62 per l'Ultimate e 60 generali per schiena, braccia, petto, spalle, gambe, core e mobilità), cercabile per nome o muscolo, ognuno con esecuzione, errori, cautele e «come proporlo»; esercizi tuoi, video curati e sostituibili.
-- **Progressi**: costanza, volume, carico registrato, tendenze e record per esercizio (una sola metrica per grafico, il peso corporeo automatico non è un carico), grafici leggibili con il tocco o con le frecce e con la tabella dei dati.
-- **Programmazione adattiva**: massimali testati e stimati (con data e affidabilità), carichi proposti dai dati, progressione dalle sedute svolte, volume per gruppo muscolare, continuità degli esercizi principali, fase rispetto a tornei e partite, «Sto diventando un atleta migliore?». Propone sempre con il perché e non applica mai da sola; come decide: [`docs/PROGRAMMAZIONE.md`](docs/PROGRAMMAZIONE.md).
-- **Test atletici**: CMJ, squat jump, salto in lungo, sprint, 505, pro-agility, prove di forza, ripetizioni massime e test personalizzati, con confronto solo tra risultati omogenei.
+- **Allenamento**: schede (creazione, versioni, giorni della settimana, importazione da testo, riordino con comandi che si disattivano ai bordi) ed esercizi: un catalogo di 122 esercizi (62 per l'Ultimate e 60 generali per schiena, braccia, petto, spalle, gambe, core e mobilità), con esecuzione, errori, cautele e «come proporlo». La ricerca è sempre in vista (nome, muscolo, movimento); i **preferiti** (stella) e i **recenti** (gli ultimi esercizi usati nelle sedute) sono a un tocco, anche quando si aggiunge un esercizio a una scheda o a una seduta; i filtri (tipo, muscoli, categoria, attrezzatura) stanno in un pannello compatto, si vedono quando sono attivi e si azzerano con un tocco. Il filtro **«Con la mia attrezzatura»** usa quella indicata nel Profilo e nasconde solo ciò che manca del tutto: dice sempre quanti esercizi ha nascosto e non esclude nulla se il profilo è vuoto.
+- **Progressi**: in cima «Sto diventando un atleta migliore?» (test, sempre con lo stesso metodo, confrontati sugli ultimi 3 mesi: migliorati, stabili, peggiorati, con protocollo diverso, con un solo risultato o non recenti), quattro numeri del periodo, costanza e allenamenti; volume, serie per gruppo, carico e recupero si aprono a richiesta. **Confronto tra due periodi** (per esempio le ultime 8 settimane e le 8 precedenti, o date a scelta): sedute, costanza, serie e volume per gruppo, carichi degli stessi esercizi, test e attività di Ultimate, con dati mancanti dichiarati e senza conclusioni sulle cause. Tendenze e record per esercizio (una sola metrica per grafico, il peso corporeo automatico non è un carico), grafici leggibili con il tocco o con le frecce e con la tabella dei dati.
+- **Programmazione adattiva**: massimali testati e stimati (con data e affidabilità), carichi proposti dai dati, progressione dalle sedute svolte, volume per gruppo muscolare, continuità degli esercizi principali, fase rispetto a tornei e partite. Propone sempre con il perché e non applica mai da sola; come decide: [`docs/PROGRAMMAZIONE.md`](docs/PROGRAMMAZIONE.md). Il **carico complessivo** (RPE × minuti registrati, palestra e Ultimate separati) si confronta con le tue settimane, mai con un limite.
+- **Test atletici**: CMJ, squat jump, salto in lungo, sprint, 505, pro-agility, prove di forza, ripetizioni massime e test personalizzati, con confronto solo tra risultati omogenei (stesso test, lato, esercizio e protocollo).
 - **Diario del recupero** (facoltativo): sonno, stanchezza, indolenzimento e recupero da 1 a 5, senza punteggi né diagnosi.
 - **Chiedi una scheda a Claude**: l'app prepara un riepilogo dei tuoi dati (mai il nome; scegli tu cosa includere) da incollare in Claude; incolli la risposta, l'app la controlla, la confronta con la scheda attuale e la approvi o la rifiuti. Nulla viene inviato dall'app e le schede cambiano solo se approvi.
 - **Promemoria**: file di calendario (.ics) per sedute, tornei, test e backup; gli avvisi li dà il Calendario del telefono (vedi sotto).
-- **Profilo**: dati atleta (vuoti finché non li compili, con controlli sui valori), impostazioni, **backup e ripristino** in JSON, esportazione CSV.
+- **Profilo**: dati atleta (vuoti finché non li compili, con controlli sui valori), impostazioni, **backup e ripristino** in JSON (preferiti compresi), esportazione CSV.
+- **Garmin**: non integrato. [`docs/GARMIN.md`](docs/GARMIN.md) spiega che cosa risulta dalla documentazione ufficiale e che cosa non si è potuto verificare.
+
+La cronologia delle versioni è in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
 ## Promemoria e notifiche
 
@@ -28,9 +31,11 @@ Una PWA su iPhone può ricevere notifiche solo da un server (Web Push) e non pu�
 ```bash
 npm start            # app su http://localhost:8080
 npm test             # test (solo Node, nessuna dipendenza)
+npm run precache     # dopo ogni modifica in public/: aggiorna l'elenco dei file e la versione della cache offline
 npm run test:browser   # prova completa nel browser su WebKit, il motore principale (320, 375, 390, 430, tablet, desktop; serve Playwright; gira anche in CI)
 npm run test:iphone    # prova «da iPhone» (profili iPhone, gesti, timer, tastiera, area sicura, schermate) su WebKit
 npm run test:aggiornamento # verifica che l'aggiornamento da main non perda dati (WebKit)
+npm run test:browser:ci   # la prova completa con i caratteri di GitHub (più larghi), per vedere in locale i problemi di impaginazione della CI
 npm run test:browser:chromium  # le stesse prove su Chromium, secondario: per i cambiamenti maggiori (anche test:iphone:chromium)
 ```
 

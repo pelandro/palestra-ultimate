@@ -9,7 +9,8 @@ import { passoPer } from '../core/carichi.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { dateStr } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
-import { pickExercise, avvisoFase } from './comuni.js';
+import { avvisoFase } from './comuni.js';
+import { pickExercise } from './elencoEsercizi.js';
 
 const AZIONI = {
   aumenta: ['↑ Sali', 't-gym'], mantieni: ['= Resta', 't-gray'], riduci: ['↓ Scendi', 't-danger'], varia: ['↻ Varia', 't-info'], chiedi: ['? Chiedi', 't-info'], dati: ['… Pochi dati', 't-gray'],

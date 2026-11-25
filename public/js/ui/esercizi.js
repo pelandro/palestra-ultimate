@@ -1,44 +1,24 @@
 // Catalogo esercizi: elenco, scheda dettagliata con video, esercizi personali.
-import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section, switchEl, segmented } from './kit.js';
+import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section, switchEl } from './kit.js';
 import { replace } from './dom.js';
-import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, AMBITI, searchExercises, cleanVideoUrl } from '../core/catalog.js';
+import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, cleanVideoUrl } from '../core/catalog.js';
+import { elencoEsercizi } from './elencoEsercizi.js';
+import { esercizioRecenti, preferitiValidi } from '../core/elenco.js';
 import { exerciseHistory } from '../core/calc.js';
 import { schedeTabs } from './schede.js';
-import { tagsFor, equipmentText, videoBlock, proposalBlock, CAT_ICON } from './comuni.js';
+import { tagsFor, equipmentText, videoBlock, proposalBlock } from './comuni.js';
 import { formatDate } from '../core/dates.js';
 
 export async function list_(ctx) {
   const { repo } = ctx;
-  const all = await repo.listExercises();
-  let query = '';
-  let cat = '';
-  let grp = '';
-  let amb = ''; // '' = tutti, 'ultimate', 'generale'
-  const box = h('div');
-  const chips = h('div', { class: 'chips' });
-  const chipsGrp = h('div', { class: 'chips' });
-  const ambito = h('div');
-  const count = h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-2)' });
-  function draw() {
-    let items = searchExercises(all, query);
-    if (amb) items = items.filter((e) => e.ambito === amb);
-    if (grp) items = items.filter((e) => e.gruppo === grp);
-    if (cat && amb !== 'generale') items = items.filter((e) => e.categoria === cat);
-    count.textContent = `${items.length} ${items.length === 1 ? 'esercizio' : 'esercizi'}`;
-    replace(box, items.length ? list(...items.map((e) => cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: `${GRUPPI[e.gruppo] || CATEGORIE[e.categoria]} · ${PATTERN[e.pattern]}${e.source === 'personale' ? ' · tuo' : ''}`, href: `#/esercizi/${e.id}` })))
-      : h('div', { class: 'card muted', style: 'text-align:center' }, 'Nessun esercizio corrisponde alla ricerca.'));
-    replace(ambito, segmented([['', 'Tutti'], ['ultimate', AMBITI.ultimate], ['generale', AMBITI.generale]], amb, (v) => { amb = v; if (v === 'generale') cat = ''; draw(); }, 'Tipo di esercizi'));
-    replace(chipsGrp, h('button', { class: 'chip', 'aria-pressed': String(!grp), onClick: () => { grp = ''; draw(); } }, 'Tutti i muscoli'),
-      ...Object.entries(GRUPPI).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(grp === k), onClick: () => { grp = grp === k ? '' : k; draw(); } }, v)));
-    // categorie (forza, potenza, pliometria…): hanno senso soprattutto per gli esercizi per l'Ultimate
-    replace(chips, ...(amb === 'generale' ? [] : [h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Ogni categoria'),
-      ...Object.entries(CATEGORIE).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v))]));
-  }
-  draw();
-  return page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] },
-    schedeTabs('esercizi'),
-    h('div', { class: 'field' }, h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': 'Cerca un esercizio', onInput: (e) => { query = e.target.value; draw(); } })),
-    h('div', { style: 'margin:var(--sp-1) 0 var(--sp-3)' }, ambito), chipsGrp, chips, count, box);
+  const [all, settings, workouts, profile] = await Promise.all([repo.listExercises(), repo.getSettings(), repo.listWorkouts(), repo.getProfile()]);
+  const ammessi = new Set(all.map((e) => e.id));
+  const el = elencoEsercizi({
+    all, preferiti: preferitiValidi(settings.preferiti), recenti: esercizioRecenti(workouts).filter((id) => ammessi.has(id)), profilo: profile.attrezzatura || [],
+    apri: (e) => ({ href: `#/esercizi/${e.id}` }),
+    salvaPreferito: (id, attivo) => repo.setPreferito(id, attivo),
+  });
+  return page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] }, schedeTabs('esercizi'), el.controlli, el.corpo);
 }
 export { list_ as list };
 
@@ -49,7 +29,14 @@ export async function detail(ctx, { id }) {
   if (!ex) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Esercizi' } }, empty('info', 'Non trovato', 'Questo esercizio non è nel catalogo.'));
   const byId = new Map(all.map((e) => [e.id, e]));
   const hist = exerciseHistory(await repo.listWorkouts(), ex.id);
-  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: { href: '#/esercizi', label: 'Esercizi' }, actions: ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [] });
+  let preferito = preferitiValidi((await repo.getSettings()).preferiti).includes(ex.id);
+  const stellaNav = h('button', { class: 'navbtn starnav', 'aria-pressed': String(preferito), 'aria-label': preferito ? 'Togli dai preferiti' : 'Aggiungi ai preferiti', onClick: async () => {
+    preferito = !preferito;
+    stellaNav.setAttribute('aria-pressed', String(preferito));
+    stellaNav.setAttribute('aria-label', preferito ? 'Togli dai preferiti' : 'Aggiungi ai preferiti');
+    try { await repo.setPreferito(ex.id, preferito); toast(preferito ? 'Aggiunto ai preferiti' : 'Tolto dai preferiti'); } catch { preferito = !preferito; stellaNav.setAttribute('aria-pressed', String(preferito)); toast('Non riesco a salvare: riprova'); }
+  } }, icon('stella'));
+  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: { href: '#/esercizi', label: 'Esercizi' }, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
   root.append(tagsFor(ex));
   if (ex.archived) root.append(h('div', { class: 'notice warn mt-3' }, icon('archivio'), h('div', null, 'Esercizio archiviato: non compare nelle ricerche, ma resta nello storico.')));
   if (ex.equipment?.length) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));

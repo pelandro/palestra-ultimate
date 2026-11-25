@@ -129,7 +129,7 @@ test('fondo dello schermo e navigazione con modifiche non salvate: le regole res
 });
 
 test('iPhone: ricerca senza correzione automatica, schermo acceso in seduta, «Fatta» sopra la tastiera', () => {
-  for (const f of ['public/js/ui/comuni.js', 'public/js/ui/esercizi.js']) {
+  for (const f of ['public/js/ui/elencoEsercizi.js']) { // la ricerca di catalogo e selettore sta in un solo componente
     const s = leggi(f);
     assert.match(s, /type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false'/, `${f}: la ricerca degli esercizi non corregge né mette maiuscole`);
   }

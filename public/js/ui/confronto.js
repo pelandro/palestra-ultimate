@@ -1,0 +1,100 @@
+// Confronto tra due periodi di allenamento (per esempio le ultime 8 settimane e le 8 precedenti).
+// Descrive che cosa è cambiato, non perché. La logica è in core/confrontoBlocchi.js.
+import { h, page, section, list, cell, segmented, groupF, notice, empty } from './kit.js';
+import { replace } from './dom.js';
+import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, SETTIMANE_PREDEFINITE } from '../core/confrontoBlocchi.js';
+import { adherence } from '../core/pianificazione.js';
+import { formatTestValue } from '../core/testAtletici.js';
+import { formatDate, dateStr } from '../core/dates.js';
+import { loadData, planFor } from './azioni.js';
+
+const num = (v, dec = 1) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',');
+const segno = (d, dec) => (d > 0 ? `+${num(d, dec)}` : d < 0 ? `−${num(Math.abs(d), dec)}` : '0');
+const PREDEFINITI = SETTIMANE_PREDEFINITE.map((n) => [String(n), `${n} + ${n}`]);
+const MAX_RIGHE = 6;
+
+// Valori dei due periodi e differenza di una riga. Le quantità sono neutre (più volume non è «meglio»); solo i test hanno un esito.
+function cellaRiga(r, tipiTest) {
+  const t = r.tipo === 'test' ? tipiTest.find((x) => r.id.startsWith(`test-${x.id}-`)) : null;
+  const fmt = (v) => (v == null ? '—' : t ? formatTestValue(v, t) : `${num(v, r.dec ?? 1)}${r.unit ? ` ${r.unit}` : ''}`);
+  if (r.stato !== 'ok') {
+    const valori = r.stato === 'nessun-dato' ? 'Nessun dato nei due periodi.' : r.a == null && r.b == null ? null : `A ${fmt(r.a)} · B ${fmt(r.b)}`;
+    return cell({ title: r.label, sub: [valori, r.nota].filter(Boolean).join(' · '), right: h('span', { class: 'tag' }, r.stato === 'nessun-dato' ? 'Nessun dato' : 'Non confrontabile'), chevron: false });
+  }
+  const forma = r.esito === 'migliorato' ? '↑ ' : r.esito === 'peggiorato' ? '↓ ' : r.esito === 'stabile' ? '= ' : r.delta > 0 ? '↑ ' : r.delta < 0 ? '↓ ' : '= ';
+  const cls = r.esito === 'migliorato' ? 'up' : r.esito === 'peggiorato' ? 'down' : 'flat';
+  const diff = `${forma}${segno(r.delta, r.dec ?? 1)}${r.pct != null ? ` (${r.pct > 0 ? '+' : r.pct < 0 ? '−' : ''}${num(Math.abs(r.pct))}%)` : ''}`;
+  const parole = r.esito === 'migliorato' ? 'Migliorato' : r.esito === 'peggiorato' ? 'Peggiorato' : r.esito === 'stabile' ? 'Stabile' : '';
+  return cell({ title: r.label, sub: [`A ${fmt(r.a)} → B ${fmt(r.b)}`, r.sub, r.nota].filter(Boolean).join(' · '),
+    right: h('span', { class: `delta ${cls}`, 'aria-label': `${parole ? `${parole}, ` : ''}${diff}` }, parole ? `${parole} ` : '', diff), chevron: false });
+}
+
+export async function view(ctx, { query }) {
+  const { repo } = ctx;
+  const today = dateStr();
+  const [data, exercises, tests, customTypes] = await Promise.all([loadData(repo), repo.listExercises({ withArchived: true }), repo.listTests(), repo.testTypes()]);
+  const tipiTest = customTypes; // tutti i test: quelli dell'app e i tuoi
+  const root = page({ title: 'Confronto', back: { href: '#/progressi', label: 'Progressi' } });
+
+  const hasAny = data.workouts.some((w) => w.status === 'completata' || w.status === 'parziale') || data.events.some((e) => e.status === 'svolto');
+  if (!hasAny) {
+    root.append(empty('progressi', 'Ancora nessun dato', 'Per confrontare due periodi servono sedute o attività svolte in tutti e due. Dopo qualche settimana di allenamento potrai vedere che cosa è cambiato.', h('a', { class: 'btn primary block', href: '#/oggi' }, 'Vai a Oggi')));
+    return root;
+  }
+
+  // scelta dei periodi: ultime N settimane contro le N precedenti, oppure date a scelta
+  let modo = query?.get('a1') ? 'custom' : SETTIMANE_PREDEFINITE.includes(Number(query?.get('n'))) ? String(Number(query.get('n'))) : '8';
+  const custom = { a: { from: query?.get('a1') || '', to: query?.get('a2') || '' }, b: { from: query?.get('b1') || '', to: query?.get('b2') || '' } };
+  const pre = periodiPredefiniti(today, 8);
+  if (!custom.a.from) { custom.a = { ...pre.a }; custom.b = { ...pre.b }; }
+
+  const corpo = h('div');
+  const pannelloDate = h('div', { class: 'card mb-3', hidden: modo !== 'custom' });
+  const errore = h('p', { class: 'foot', role: 'alert', style: 'color:var(--danger);min-height:18px' });
+  const campo = (etichetta, r, k) => h('label', { class: 'field' }, h('span', null, etichetta), h('input', { type: 'date', value: r[k], max: today, onChange: (e) => { r[k] = e.target.value; } }));
+  replace(pannelloDate,
+    h('div', { class: 'flabel ml-0' }, 'Periodo A (di partenza)'), h('div', { class: 'grid2' }, campo('Dal', custom.a, 'from'), campo('Al', custom.a, 'to')),
+    h('div', { class: 'flabel ml-0' }, 'Periodo B (più recente)'), h('div', { class: 'grid2' }, campo('Dal', custom.b, 'from'), campo('Al', custom.b, 'to')),
+    errore, h('button', { class: 'btn primary block', onClick: () => { const e = validaPeriodi(custom.a, custom.b); errore.textContent = e || ''; if (!e) { history.replaceState(null, '', `#/progressi/confronto?a1=${custom.a.from}&a2=${custom.a.to}&b1=${custom.b.from}&b2=${custom.b.to}`); disegna(); } } }, 'Confronta'));
+
+  root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Che cosa è cambiato tra un periodo e l\'altro. Descrive i numeri, non dice perché sono cambiati.'),
+    segmented([...PREDEFINITI, ['custom', 'Date']], modo, (v) => {
+      modo = v;
+      pannelloDate.hidden = v !== 'custom';
+      if (v !== 'custom') { history.replaceState(null, '', `#/progressi/confronto?n=${v}`); disegna(); } else { disegna(); }
+    }, 'Periodi da confrontare (settimane del periodo A e del periodo B)', { piccolo: true }),
+    pannelloDate, corpo);
+
+  function disegna() {
+    let a; let b;
+    if (modo === 'custom') {
+      const e = validaPeriodi(custom.a, custom.b);
+      if (e) { replace(corpo, notice('info', 'Scegli le date dei due periodi e premi «Confronta».')); return; }
+      ({ a, b } = custom);
+    } else ({ a, b } = periodiPredefiniti(today, Number(modo)));
+    const costanzaDi = (r) => { const piano = planFor(data, r.from, r.to, today); const x = adherence(piano.items, r.from, r.to, today); return { previste: x.planned, svolte: x.completed + x.partial }; };
+    const res = confrontaBlocchi({ workouts: data.workouts, events: data.events, exercises, tests, testTypes: tipiTest, a, b, costanza: { a: costanzaDi(a), b: costanzaDi(b) } });
+    const blocchi = [
+      h('div', { class: 'card' },
+        h('div', { class: 'row between' }, h('span', { class: 'fw-6' }, 'Periodo A'), h('span', { class: 'muted' }, `${formatDate(a.from)} – ${formatDate(a.to)}`)),
+        h('p', { class: 'foot' }, `${res.giorniA} giorni · ${res.nA} ${res.nA === 1 ? 'seduta svolta' : 'sedute svolte'}`),
+        h('div', { class: 'row between mt-3' }, h('span', { class: 'fw-6' }, 'Periodo B'), h('span', { class: 'muted' }, `${formatDate(b.from)} – ${formatDate(b.to)}`)),
+        h('p', { class: 'foot' }, `${res.giorniB} giorni · ${res.nB} ${res.nB === 1 ? 'seduta svolta' : 'sedute svolte'}`)),
+      ...res.avvisi.map((x) => notice('warn', x)),
+    ];
+    for (const g of res.gruppi) {
+      if (!g.righe.length) continue;
+      const celle = g.righe.map((r) => cellaRiga(r, tipiTest));
+      const visibili = celle.slice(0, MAX_RIGHE); const altre = celle.slice(MAX_RIGHE);
+      const altreBox = h('div', { class: 'mt-3', hidden: true }, altre.length ? list(...altre) : null);
+      blocchi.push(section(g.titolo, {}, list(...visibili), altreBox,
+        altre.length ? h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', onClick: (ev) => { altreBox.hidden = !altreBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altreBox.hidden)); ev.currentTarget.textContent = altreBox.hidden ? `Mostra tutti (${celle.length})` : 'Mostra meno'; } }, `Mostra tutti (${celle.length})`) : null,
+        g.nota ? groupF(g.nota) : null));
+    }
+    if (!blocchi.some((x) => x.classList?.contains('sec'))) blocchi.push(notice('info', 'Nessun dato da confrontare in questi periodi.'));
+    blocchi.push(groupF('Le differenze descrivono quello che hai registrato: non dicono quale causa le abbia prodotte (la stagione, gli impegni, la scheda, il caso). Più volume o più carico non sono di per sé «meglio». Solo i test hanno un verso, e si confrontano solo con lo stesso protocollo.'));
+    replace(corpo, ...blocchi);
+  }
+  disegna();
+  return root;
+}

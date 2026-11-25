@@ -305,7 +305,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     }
     // dentro una schermata e indietro con il pulsante a sinistra (tocco)
     await vai(page, 'esercizi');
-    await page.locator('a.cell[href^="#/esercizi/"]').first().tap();
+    await page.locator('a.rowmain[href^="#/esercizi/"]').first().tap();
     await page.waitForSelector('.nav .back');
     await page.locator('.nav .back').tap();
     await page.waitForFunction(() => location.hash === '#/esercizi');
@@ -467,8 +467,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     await vai(page, 'esercizi');
     await page.evaluate(() => { document.getElementById('view').scrollTop = 900; });
     const scrollPrima = await page.evaluate(() => document.getElementById('view').scrollTop);
-    const i = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.cell[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
-    await page.locator('a.cell[href^="#/esercizi/"]').nth(i).tap();
+    const i = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.rowmain[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
+    await page.locator('a.rowmain[href^="#/esercizi/"]').nth(i).tap();
     await page.waitForSelector('.nav .back'); await page.locator('.nav .back').tap();
     await page.waitForSelector('.list .cell'); await page.waitForTimeout(200);
     assert.ok(Math.abs((await page.evaluate(() => document.getElementById('view').scrollTop)) - scrollPrima) < 40, 'ritorno al punto della lista');
@@ -641,7 +641,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await vai(p3, `seduta/${d3}`);
       await p3.getByRole('button', { name: 'Aggiungi esercizio' }).first().tap();
       await p3.getByLabel('Cerca esercizio').fill('goblet');
-      await p3.locator('#layer .sheet button.cell', { hasText: 'Goblet squat' }).first().tap();
+      await p3.locator('#layer .sheet .rowmain', { hasText: 'Goblet squat' }).first().tap();
       await p3.waitForSelector('.panel'); await animazioniFinite(p3);
       await p3.evaluate((px) => window.__tastiera(px), KB);
       await p3.getByLabel('carico (kg)').tap();
@@ -657,7 +657,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const { ctx: c4, page: p4, errori: e4 } = await apri(browser, base, PRINCIPALE, { standalone: true });
     try {
       const L = p4.viewportSize().width;
-      const alla = async (rotta) => { await vai(p4, 'esercizi'); await p4.waitForSelector('.list .cell'); await p4.locator('a.cell[href^="#/esercizi/"]').first().tap(); await p4.waitForSelector('.nav .back'); await animazioniFinite(p4); return hash(p4); };
+      const alla = async (rotta) => { await vai(p4, 'esercizi'); await p4.waitForSelector('.list .cell'); await p4.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p4.waitForSelector('.nav .back'); await animazioniFinite(p4); return hash(p4); };
       const dettaglio = await alla();
       const trasforma = () => p4.evaluate(() => { const e = document.querySelector('#view > .page'); return { t: e?.style.transform || '', o: e?.style.opacity || '' }; });
       // a) dal bordo, oltre un terzo dello schermo: torna indietro
@@ -689,7 +689,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     } finally { raccogli({ errori: e4 }); await c4.close(); }
     const { ctx: c5, page: p5, errori: e5 } = await apri(browser, base, PRINCIPALE, { standalone: false });
     try {
-      await vai(p5, 'esercizi'); await p5.waitForSelector('.list .cell'); await p5.locator('a.cell[href^="#/esercizi/"]').first().tap(); await p5.waitForSelector('.nav .back'); await animazioniFinite(p5);
+      await vai(p5, 'esercizi'); await p5.waitForSelector('.list .cell'); await p5.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p5.waitForSelector('.nav .back'); await animazioniFinite(p5);
       const h0 = await hash(p5);
       await trascina(p5, [6, 400], [Math.round(p5.viewportSize().width * 0.7), 405], { passi: 10 });
       await p5.waitForTimeout(400);
@@ -860,7 +860,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
 
       // e) gesto «indietro» con un secondo dito: la schermata torna al suo posto e non si cambia pagina
       await vai(p, 'esercizi'); await p.waitForSelector('.list .cell');
-      await p.locator('a.cell[href^="#/esercizi/"]').first().tap(); await p.waitForSelector('.nav .back'); await animazioniFinite(p);
+      await p.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p.waitForSelector('.nav .back'); await animazioniFinite(p);
       const dett = await hash(p);
       const L = p.viewportSize().width;
       await dito(p, 'touchstart', 6, 400);
@@ -1048,7 +1048,9 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const c = await apri(browser, base, PRINCIPALE, { movimentoRidotto: true });
     try {
       const p = c.page;
-      const animazioni = () => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+      // Con «Riduci movimento» le animazioni durano un istante: su una macchina lenta possono risultare «in corso» fino al fotogramma
+      // successivo. Si aspettano due fotogrammi prima di contare: una vera animazione (anche solo di 100 ms) è ancora in corso e fa fallire la prova.
+      const animazioni = () => p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(document.getAnimations().filter((a) => a.playState === 'running').length)))));
       assert.equal(await p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true, 'la preferenza è attiva');
       await vai(p, 'oggi'); assert.equal(await animazioni(), 0, 'cambio di schermata');
       await p.locator('.nav .navbtn[aria-label^="Aggiungi"]').tap(); await p.waitForSelector('#layer .sheet');
