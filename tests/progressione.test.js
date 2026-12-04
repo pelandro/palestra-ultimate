@@ -194,3 +194,23 @@ test('stallo documentato in fase di gara: niente novità, si riprende dopo', () 
   assert.match(d.motivo, /non è il momento di introdurre novità/);
   assert.equal(valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: w, fase: { consentiAumenti: true, motivi: [] } }).azione, 'varia');
 });
+
+test('due voci dello stesso esercizio nella stessa seduta non valgono due allenamenti', () => {
+  const w = seduta('2026-10-05', 'back_squat', tre(100), { plan: piano });
+  w.entries.push({ ...w.entries[0] });
+  assert.equal(seduteEsercizio([w], 'back_squat', piano).length, 0);
+  assert.notEqual(valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: [w] }).azione, 'aumenta');
+});
+
+test('il massimo della fascia storica non basta quando la prescrizione attuale è più esigente', () => {
+  const workouts = ['2026-10-05', '2026-10-12'].map((d) => seduta(d, 'back_squat', tre(100), { plan: piano }));
+  const d = valutaEsercizio({ pe: pe('back_squat', { ...piano, repsMax: 8 }), ex: ex('back_squat'), workouts });
+  assert.notEqual(d.azione, 'aumenta');
+});
+
+test('il suggerimento di riduzione non aumenta un carico sotto il passo disponibile', () => {
+  const workouts = ['2026-10-05', '2026-10-12'].map((d) => seduta(d, 'back_squat', tre(1, { reps: 2 }), { plan: piano }));
+  const d = valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts });
+  assert.equal(d.azione, 'riduci');
+  assert.equal(d.carico, null);
+});

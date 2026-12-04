@@ -36,14 +36,10 @@ export function arrotonda(kg, passo) {
 // Per ogni seduta svolta, la migliore stima delle sue serie di lavoro (riscaldamento escluso, solo carichi scritti).
 // `side`: per i lavori unilaterali si può chiedere un solo lato; se quel lato non ha dati si usano entrambi.
 export function stimePerSeduta(workouts, exerciseId, { side = null } = {}) {
-  const raccolte = [];
-  for (const w of [...workouts].filter(isCounted).sort(byDate)) {
-    for (const e of w.entries || []) {
-      if (e.exerciseId !== exerciseId) continue;
-      const tutte = countedSets(e).filter(isWrittenLoad);
-      raccolte.push({ w, tutte });
-    }
-  }
+  const raccolte = [...workouts].filter(isCounted).sort(byDate).map((w) => ({
+    w,
+    tutte: (w.entries || []).filter((e) => e.exerciseId === exerciseId).flatMap(countedSets).filter(isWrittenLoad),
+  }));
   const conLato = side ? raccolte.filter((r) => r.tutte.some((s) => s.side === side)) : [];
   const usa = side && conLato.length ? conLato.map((r) => ({ ...r, tutte: r.tutte.filter((s) => s.side === side) })) : raccolte;
   const out = [];

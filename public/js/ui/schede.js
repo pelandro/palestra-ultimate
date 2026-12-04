@@ -1,13 +1,14 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
 import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile, switchEl, cardHead } from './kit.js';
 import { replace } from './dom.js';
-import { emptySession, newPrescription, describePlan, validateProgramDraft } from '../core/programs.js';
+import { emptySession, newPrescription, describePlan, erroreCampiPrescrizione, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
 import { showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
+import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { ruoloDi } from '../core/catalog.js';
 import { compatibili, normalizza } from '../core/superset.js';
 import { flip } from './movimento.js';
@@ -184,16 +185,29 @@ export async function editor(ctx, params) {
       h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, c.ok ? 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' : `Non più valido: ${c.motivo} Verrà sciolto.`));
   }
 
+  const prescrizioniSalvate = new Map((existing?.active.sessions || []).flatMap((s) => s.exercises.map((pe) => [pe.id, pe])));
+
+  function errorePrescrizione(pe, ex) {
+    const precedente = prescrizioniSalvate.get(pe.id);
+    const campi = ['sets', 'repsMin', 'repsMax', 'durationMin', 'durationMax', 'restSec'];
+    if (precedente && campi.every((k) => pe[k] === precedente[k])) return null;
+    return erroreCampiPrescrizione(pe, ex?.measure === 'time' || ex?.measure === 'kg_time');
+  }
+
   function editPrescription(pe, ex, redraw) {
     const time = ex?.measure === 'time' || ex?.measure === 'kg_time';
     openSheet((close) => {
-      const num = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe[key] ?? '', onInput: (e) => { const v = parseInt(e.target.value, 10); pe[key] = Number.isFinite(v) ? v : null; touch(); } }));
+      const num = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe[key] ?? '', onInput: (e) => { const testo = e.target.value.trim(); pe[key] = testo ? Number(testo) : null; touch(); } }));
       const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: pe[key] || '', placeholder: ph, onInput: (e) => { pe[key] = e.target.value; touch(); } }, area ? pe[key] || '' : null));
       const alts = h('div', { class: 'tags' });
       const drawAlts = () => replace(alts, ...pe.alternatives.map((a, i) => h('button', { class: 'chip', onClick: () => { pe.alternatives.splice(i, 1); touch(); drawAlts(); }, 'aria-label': `Togli alternativa ${exMap.get(a)?.name}` }, exMap.get(a)?.name || a, icon('chiudi'))));
       drawAlts();
       const rpeSel = h('select', { 'aria-label': 'RPE obiettivo', onChange: (e) => { pe.rpe = e.target.value ? Number(e.target.value) : null; touch(); } }, h('option', { value: '' }, 'Nessuno'), [6, 7, 8, 9, 10].map((v) => h('option', { value: String(v), selected: pe.rpe === v }, String(v))));
-      const done = () => { if (!(pe.sets >= 1)) pe.sets = 1; close(); redraw(); };
+      const done = () => {
+        const errore = errorePrescrizione(pe, ex);
+        if (errore) { toast(errore); return; }
+        close(); redraw();
+      };
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
         h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
         ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
@@ -216,9 +230,35 @@ export async function editor(ctx, params) {
     }, { label: ex?.name });
   }
 
+  function erroreScheda(sedute) {
+    for (const s of sedute) {
+      for (const pe of s.exercises) {
+        const ex = exMap.get(pe.exerciseId);
+        const errore = errorePrescrizione(pe, ex);
+        if (errore) return `${ex?.name || pe.exerciseId}: ${errore}`;
+      }
+    }
+    return null;
+  }
+
+  async function controlla() {
+    const sessions = draft.sessions.filter((s) => s.exercises.length);
+    if (!sessions.length) { toast('Aggiungi almeno un esercizio'); return; }
+    const errore = erroreScheda(sessions);
+    if (errore) { toast(errore); return; }
+    const controlli = controlliProgramma({ version: { sessions }, exMap, profile: await repo.getProfile() });
+    openSheet((close) => h('div', null, sheetBar('Controlli sulla scheda', { onDone: close, doneLabel: 'Chiudi' }),
+      controlli.length ? list(...controlli.map((c) => cell({
+        icon: c.livello === 'attenzione' ? 'attenzione' : 'info', title: c.testo, sub: c.perche, chevron: false,
+      }))) : h('p', { class: 'foot' }, 'Nessuna incongruenza nei controlli disponibili.')),
+    { label: 'Controlli sulla scheda' });
+  }
+
   async function save() {
     if (!draft.name.trim()) { toast('Dai un nome alla scheda'); name.focus(); return; }
     if (!draft.sessions.some((s) => s.exercises.length)) { toast('Aggiungi almeno un esercizio'); return; }
+    const errore = erroreScheda(draft.sessions);
+    if (errore) { toast(errore); return; }
     draft.sessions = draft.sessions.filter((s) => s.exercises.length || draft.sessions.length === 1);
     try {
       if (existing) {
@@ -242,7 +282,8 @@ export async function editor(ctx, params) {
     h('label', { class: 'field' }, h('span', null, 'Obiettivo'), goal),
     existing ? groupF('Se la versione attuale è già stata usata in una seduta, salvando nasce una nuova versione: le sedute passate non cambiano.') : null,
     sessionsBox,
-    h('button', { class: 'btn primary block mt-5', onClick: save }, 'Salva scheda'));
+    h('button', { class: 'btn gray block mt-5', onClick: controlla }, 'Controlla la scheda'),
+    h('button', { class: 'btn primary block mt-3', onClick: save }, 'Salva scheda'));
   draw();
   return root;
 }
@@ -253,7 +294,7 @@ const ESEMPIO = {
   goal: 'Esempio: non è una scheda consigliata',
   sessions: [{ name: 'Seduta A', weekdays: [1, 4], exercises: [
     { exerciseId: 'goblet_squat', sets: 3, repsMin: 6, repsMax: 8, rpe: 7, restSec: 120, rationale: 'Forza di base degli arti inferiori' },
-    { exerciseId: 'side_plank', sets: 2, durationMin: 20, durationMax: 30, note: 'Per lato' },
+    { exerciseId: 'side_plank', sets: 2, perLato: true, durationMin: 20, durationMax: 30 },
   ] }],
 };
 
@@ -273,8 +314,6 @@ export async function importa(ctx) {
     try { obj = JSON.parse(raw); } catch { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, 'Il testo non è un JSON valido. Controlla di averlo copiato per intero.'))); return; }
     const r = validateProgramDraft(obj, known, exMap);
     if (!r.ok) { replace(out, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, h('b', null, 'Non posso importarla:'), h('ul', { class: 'pl-4', style: 'margin:var(--sp-2) 0 0' }, r.errors.map((e) => h('li', null, e)))))); return; }
-    // giorni della settimana facoltativi nel testo
-    r.program.sessions.forEach((s, i) => { const wd = obj.sessions[i]?.weekdays; s.weekdays = Array.isArray(wd) ? wd.filter((x) => Number.isInteger(x) && x >= 1 && x <= 7) : []; });
     result = r.program;
     const nEx = r.program.sessions.reduce((t, s) => t + s.exercises.length, 0);
     replace(out, h('div', { class: 'card' }, h('h3', null, r.program.name), h('p', { class: 'muted mt-1' }, `${r.program.sessions.length} sedute · ${nEx} esercizi`),

@@ -35,6 +35,15 @@ calendario), lo mostra con il perché, e lascia le decisioni all'utente. Quando 
   salto brusco del volume rispetto alle ultime settimane (solo con dati reali). Il volume «giusto» per gruppo non esiste nelle
   fonti: l'app non lo dichiara.
 
+## Controllo della scheda
+
+Nell'editor, «Controlla la scheda» valuta la bozza prima del salvataggio. Il dettaglio della scheda e la revisione delle proposte di Claude usano le stesse verifiche su struttura, disponibilità e attrezzatura. I giorni fissati vengono confrontati con quelli disponibili. Le sedute senza giorno possono essere fatte a rotazione. Con un profilo senza attrezzatura, il controllo lascia la dotazione indeterminata.
+
+Il tempo indicato dai controlli è un limite inferiore calcolato sul lavoro a tempo e sui recuperi espliciti tra serie o giri. Le prescrizioni a tempo per lato coprono entrambi i lati. Riscaldamento, durata delle ripetizioni, transizioni e recuperi impliciti restano fuori dal calcolo. Se il limite inferiore supera il tempo disponibile, l'app invita a rivedere la scheda senza rimuovere esercizi.
+
+Per proporre un aumento, la progressione richiede allenamenti distinti e confronta le serie svolte sia con la prescrizione storica sia con quella attuale. Se la stessa seduta contiene più voci dello stesso esercizio, il confronto le lascia fuori. La stima del massimale usa una sola stima per allenamento, dalla serie migliore tra tutte le sue voci. Un carico pari o inferiore al passo di regolazione non produce un consiglio numerico di riduzione.
+
+
 ## Massimali e carichi
 
 Tre cose distinte, sempre con data, origine e affidabilità, mai mescolate:
@@ -175,8 +184,8 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
 | `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
 | `volume.contattiPlioSeduta` | 80 | scelta applicata | Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21). |
-| `volume.serieMinPrincipale` | 2 | documento di partenza (MB20) | Per i lavori principali 2–3 serie per esercizio e per seduta bastano per la forza; sotto le 2 serie lo stimolo può essere scarso. |
-| `volume.serieMaxPrincipale` | 5 | documento di partenza (MB6) | Per i lavori principali il documento di partenza riporta fino a 5 serie; 4–6 serie non risultano superiori a 2–3 (MB20). |
+| `volume.serieMinPrincipale` | 2 | documento di partenza (MB20) | Riferimento orientativo per i lavori principali. Lo stimolo sotto le 2 serie dipende dallo scopo, dal volume totale e dal periodo. |
+| `volume.serieMaxPrincipale` | 5 | documento di partenza (MB6) | Il documento di partenza riporta fino a 5 serie. MB20 riassume confronti su adulti allenati, con effetti simili in alcuni confronti a dosi diverse. |
 | `volume.saltoSettimana` | 1,5 | scelta applicata | Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28). |
 | `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |

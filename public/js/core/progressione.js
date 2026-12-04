@@ -38,8 +38,9 @@ export const MOTIVI_IDS = MOTIVI_VARIAZIONE.map((m) => m.id);
 export function seduteEsercizio(workouts, exerciseId, pe) {
   const out = [];
   for (const w of [...workouts].filter(isCounted).sort(byDate)) {
-    for (const e of w.entries || []) {
-      if (e.exerciseId !== exerciseId) continue;
+    const pertinenti = (w.entries || []).filter((e) => e.exerciseId === exerciseId && !(e.skipped && (e.skipReason === 'sostituito' || e.replacedFrom)));
+    // Se lo stesso esercizio ha prescrizioni diverse nella stessa seduta, non attribuirle a questa voce.
+    for (const e of pertinenti.length === 1 ? pertinenti : []) {
       const saltato = !!e.skipped && e.skipReason !== 'sostituito' && !e.replacedFrom;
       if (e.skipped && !saltato) continue; // sostituito: non è né fatto né saltato
       const piano = e.plan || pe || {};
@@ -47,14 +48,16 @@ export function seduteEsercizio(workouts, exerciseId, pe) {
       const tempo = e.measure === 'time' || e.measure === 'kg_time';
       const kg = righe.filter(isWrittenLoad).map((s) => s.load);
       const caricoTop = kg.length ? Math.max(...kg) : null;
-      const alTop = (s) => (tempo ? (s.durationSec || 0) >= (piano.durationMax || piano.durationMin || Infinity) : (s.reps || 0) >= (piano.repsMax || piano.repsMin || Infinity));
+      const alTop = (s, obiettivo) => tempo
+        ? (s.durationSec || 0) >= (obiettivo.durationMax || obiettivo.durationMin || Infinity)
+        : (s.reps || 0) >= (obiettivo.repsMax || obiettivo.repsMin || Infinity);
       const sottoFascia = (s) => !tempo && piano.repsMin > 0 && (s.reps || 0) < piano.repsMin;
       const sforzi = righe.map((s) => (s.rpe > 0 ? s.rpe : Number.isFinite(s.rir) && s.rir >= 0 ? 10 - s.rir : null)).filter((v) => v != null);
-      const previste = righePreviste(piano, e.laterality);
+      const previste = Math.max(righePreviste(piano, e.laterality), righePreviste(pe, e.laterality));
       out.push({
         workoutId: w.id, date: w.date, saltato, righe: righe.length,
         tutteFatte: righe.length > 0 && (previste ? righe.length >= previste : true),
-        caricoTop, repsOkTop: righe.length > 0 && righe.every(alTop), sottoFascia: righe.some(sottoFascia),
+        caricoTop, repsOkTop: righe.length > 0 && righe.every((s) => alTop(s, piano) && alTop(s, pe || piano)), sottoFascia: righe.some(sottoFascia),
         sforzoNoto: righe.length > 0 && sforzi.length >= righe.length / 2,
         sforzoMedio: sforzi.length ? round1(sforzi.reduce((a, b) => a + b, 0) / sforzi.length) : null,
         disagio: righe.some((s) => s.flag), piano,
@@ -107,8 +110,8 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     const sotto = ultime.every((s) => s.sottoFascia);
     if (sforzoAlto || sotto) {
       const perche = sotto && !sforzoAlto ? 'ripetizioni sotto la fascia prevista' : 'sforzo oltre l\'obiettivo';
-      const a = conCarico ? Math.max(passo, round1(carico - passo)) : null;
-      return fin('riduci', `Per ${ultime.length} sedute di fila: ${perche}. ${conCarico ? `Prova a scendere a ${fmt(a)} kg (da ${fmt(carico)} kg)` : 'Valuta di ridurre una serie o di passare a una variante più semplice'} e recupera la qualità.`, { carico: conCarico ? { da: carico, a } : null, dettagli, alternative: (ex?.regress || []).slice(0, 3) });
+      const a = conCarico && carico > passo ? round1(carico - passo) : null;
+      return fin('riduci', `Per ${ultime.length} sedute di fila: ${perche}. ${a != null ? `Prova a scendere a ${fmt(a)} kg (da ${fmt(carico)} kg)` : 'Valuta di ridurre una serie o di passare a una variante più semplice'} e recupera la qualità.`, { carico: a != null ? { da: carico, a } : null, dettagli, alternative: (ex?.regress || []).slice(0, 3) });
     }
   }
 

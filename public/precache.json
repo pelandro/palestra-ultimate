@@ -31,6 +31,7 @@
   "js/core/progressione.js",
   "js/core/promemoria.js",
   "js/core/proposteAI.js",
+  "js/core/qualitaProgramma.js",
   "js/core/recupero.js",
   "js/core/resoconto.js",
   "js/core/suggerimenti.js",
