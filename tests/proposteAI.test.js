@@ -9,6 +9,7 @@ import { memoryBackend } from '../public/js/data/backends.js';
 import { createRepo } from '../public/js/data/repo.js';
 import { CATALOGO, mergeExercises } from '../public/js/core/catalog.js';
 import { buildSummary, buildRequestText, riassuntoContenuto, estraiJson, validaRisposta, confrontaConAttuale, controlliApp, sedutePerNuovaVersione, LIMITI, SCHEMA_RISPOSTA } from '../public/js/core/proposteAI.js';
+import { countedSets } from '../public/js/core/calc.js';
 import { migrateBackup, validateBackup, FORMATO } from '../public/js/core/backup.js';
 import { emptyWorkout, newEntry, addSet, finishWorkout } from '../public/js/core/workout.js';
 
@@ -180,7 +181,7 @@ test('controlli dell\'app: giorni, attrezzatura, pliometria, tempo', () => {
   assert.ok(senzaAttrezzi.some((x) => x.testo.includes('Goblet squat') && x.testo.includes('attrezzatura')));
   const plio = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'P', exercises: [{ exerciseId: 'box_jump', sets: 10, repsMin: 9, repsMax: 9, rationale: 'xxxxxx' }] }] })), ctxV());
   assert.ok(controlliApp(plio.proposta, ctxV()).some((x) => x.testo.includes('pliometrici')));
-  const lunga = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'L', exercises: Array.from({ length: 9 }, () => ({ exerciseId: 'rdl', sets: 4, repsMin: 5, rationale: 'xxxxxx' })) }] })), ctxV({ minutiSeduta: 45 }));
+  const lunga = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'L', exercises: Array.from({ length: 9 }, () => ({ exerciseId: 'rdl', sets: 4, repsMin: 5, restSec: 120, rationale: 'xxxxxx' })) }] })), ctxV({ minutiSeduta: 45 }));
   assert.ok(controlliApp(lunga.proposta, ctxV({ minutiSeduta: 45 })).some((x) => x.testo.includes('45 minuti')));
 });
 
@@ -372,4 +373,41 @@ test('riepilogo: una prescrizione unilaterale vecchia dice che le sue serie sono
   const testo = buildRequestText(s, { base: false });
   assert.ok(testo.includes('total_rows_both_sides'), 'il testo spiega il significato');
   assert.ok(!testo.includes('"flag"'), 'nessun riferimento a dati di disagio che non si inviano');
+});
+
+test('la proposta AI rifiuta una prescrizione che la seduta non può registrare', () => {
+  const plan = planValido();
+  Object.assign(plan.sessions[0].exercises[1], { durationMin: null, durationMax: null, repsMin: 5 });
+  const result = validaRisposta(JSON.stringify(plan), ctxV());
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join(), /si registra a tempo/);
+});
+
+test('la richiesta con profilo completo include le regole per recupero, distribuzione e test', async () => {
+  const { r } = await scenario();
+  const summary = buildSummary(await input(r));
+  assert.equal(summary.criticalMissing, undefined);
+  const testo = buildRequestText(summary, { base: false });
+  assert.match(testo, /COM'È ANDATA E RECUPERO/);
+  assert.match(testo, /DISTRIBUZIONE/);
+  assert.match(testo, /stesso test, protocollo, lato, esercizio e unità/);
+  assert.doesNotMatch(testo, /DATI NECESSARI CHE MANCANO/);
+});
+
+test('la fase esportata rispetta la selezione dello storico e distingue il rientro dopo gara', async () => {
+  const { r, w } = await scenario();
+  const dati = await input(r);
+  const set = countedSets(w.entries[0])[0];
+  const intensa = (date) => ({
+    ...w, id: date, date,
+    entries: [{ ...w.entries[0], sets: [1, 2].map((id) => ({ ...set, id: String(id), rpe: 10 })) }],
+  });
+  const workouts = ['2026-10-10', '2026-10-11'].map(intensa);
+  assert.equal(buildSummary({ ...dati, workouts }).phase.canIncreaseLoads, false);
+  assert.equal(buildSummary({ ...dati, workouts }, { storico: false }).phase.canIncreaseLoads, undefined);
+  const rientro = buildSummary({ ...dati, today: '2026-11-23' }, { storico: false }).phase;
+  assert.equal(rientro.phase, 'dopo-torneo');
+  assert.equal(rientro.canIncreaseLoads, false);
+  assert.equal(rientro.daysSinceEvent, 1);
+  assert.equal(rientro.daysToEvent, undefined);
 });

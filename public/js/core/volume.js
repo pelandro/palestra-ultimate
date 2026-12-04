@@ -169,15 +169,15 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
     const contatti = esercizi.reduce((t, { pe, ex }) => t + contattiPrevisti(pe, ex), 0);
     if (contatti > p('volume.contattiPlioSeduta')) out.push({ id: `plio:${s.id}`, livello: 'attenzione', testo: `«${s.name}»: circa ${contatti} contatti pliometrici.`, perche: 'Il documento di partenza suggerisce poche ripetizioni, con qualità e intenzione più importanti del volume (MB8), e più salti non danno effetti maggiori (MB21): valuta di ridurre o di salire più gradualmente.' });
     // 3) ordine: salti e potenza prima della forza pesante
-    const idxForza = esercizi.findIndex(({ ex }) => ex.categoria === 'forza' && ruoloDi(ex) === 'principale');
+    const idxForza = esercizi.findIndex(({ pe, ex }) => ex.categoria === 'forza' && (pe.ruolo || ruoloDi(ex)) === 'principale');
     const dopo = esercizi.filter(({ ex }, i) => idxForza >= 0 && i > idxForza && (ex.categoria === 'pliometria' || (ex.categoria === 'potenza' && ex.pattern === 'jump')));
     if (dopo.length) out.push({ id: `ordine:${s.id}`, livello: 'info', testo: `«${s.name}»: ${dopo.map(({ ex }) => ex.name).join(', ')} dopo la forza principale.`, perche: 'Il documento indica di eseguire i salti dopo il riscaldamento e prima del lavoro pesante, quando si è freschi (MB8).' });
     // 4) serie degli esercizi principali fuori fascia
     for (const { pe, ex } of esercizi) {
-      if (ruoloDi(ex) !== 'principale' || ex.measure !== 'kg_reps') continue;
+      if ((pe.ruolo || ruoloDi(ex)) !== 'principale' || ex.measure !== 'kg_reps') continue;
       const serie = serieDiPrescrizione(pe, ex.laterality);
       if (serie < p('volume.serieMinPrincipale')) out.push({ id: `poche:${s.id}:${pe.exerciseId}`, livello: 'info', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} ${serie === 1 ? 'serie' : 'serie'}.`, perche: 'Nelle ricerche su uomini allenati 2–3 serie per esercizio bastano per la forza (MB20): con meno di 2 serie lo stimolo può essere scarso, ma dipende dall\'obiettivo e dal periodo.' });
-      if (serie > p('volume.serieMaxPrincipale')) out.push({ id: `molte:${s.id}:${pe.exerciseId}`, livello: 'attenzione', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} serie.`, perche: 'Oltre le 5 serie dei lavori principali (MB6) la fatica cresce più dello stimolo: 4–6 serie non risultano superiori a 2–3 (MB20). Valuta.' });
+      if (serie > p('volume.serieMaxPrincipale')) out.push({ id: `molte:${s.id}:${pe.exerciseId}`, livello: 'attenzione', testo: `«${s.name}»: ${nome(pe.exerciseId)} ha ${serie} serie.`, perche: 'La scheda supera il riferimento orientativo per i lavori principali (MB6). MB20 riporta risultati simili in alcuni confronti tra volumi per la forza: valuta lo scopo e il recupero prima di ridurre.' });
     }
     // 4b) superset che non reggono (scheda scritta a mano o importata): si fanno comunque un esercizio alla volta
     for (const r of normalizza(s.exercises || [], exMap).rimossi) {
@@ -186,7 +186,6 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
     }
   }
   // 5) capacità senza nessun lavoro diretto nella scheda (solo informativo)
-  const prev = volumePrevisto(version, exMap);
   const mancano = [];
   const ha = (f) => version.sessions.some((s) => (s.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex && f(ex); }));
   if (!ha((ex) => ex.categoria === 'forza' && ['squat', 'hinge'].includes(ex.pattern) && ex.laterality !== 'unilaterale')) mancano.push('forza di gambe e anche con carichi alti (squat o stacchi)');
@@ -209,6 +208,5 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
       }
     }
   }
-  void prev;
   return out;
 }

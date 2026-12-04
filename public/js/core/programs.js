@@ -49,8 +49,31 @@ export function describePlan(p, measure = 'kg_reps') {
 }
 
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
-const optInt = (v, min, max) => v == null || v === '' || isInt(v, min, max);
+const optInt = (v, min, max) => v == null || isInt(v, min, max);
 const optStr = (v) => v == null || typeof v === 'string';
+
+// Il modulo manuale ammette una serie aperta senza obiettivo di durata o ripetizioni.
+export function erroreCampiPrescrizione(pe, aTempo) {
+  if (!isInt(pe.sets, 1, 20)) return 'Le serie devono essere un numero intero da 1 a 20.';
+  const [min, max, limite, nome] = aTempo
+    ? [pe.durationMin, pe.durationMax, 3600, 'durata']
+    : [pe.repsMin, pe.repsMax, 100, 'ripetizioni'];
+  if (!optInt(min, 1, limite) || !optInt(max, 1, limite)) return `Valori di ${nome} non validi.`;
+  if (min != null && max != null && min > max) return `Controlla ${nome}: il minimo supera il massimo.`;
+  if (!optInt(pe.restSec, 0, 1800)) return 'Il recupero deve essere un numero intero da 0 a 1800 secondi.';
+  return null;
+}
+
+// I valori devono corrispondere a quelli che la seduta può effettivamente registrare.
+export function erroriMisura(prescrizione, misura) {
+  const { repsMin, repsMax, durationMin, durationMax } = prescrizione;
+  const ripetizioni = repsMin != null || repsMax != null;
+  const durata = durationMin != null || durationMax != null;
+  if (ripetizioni && durata) return 'Indica solo ripetizioni o solo durata.';
+  if (misura === 'time' || misura === 'kg_time') return ripetizioni ? 'Questo esercizio si registra a tempo.' : null;
+  if (misura === 'reps' || misura === 'kg_reps') return durata ? 'Questo esercizio si registra in ripetizioni.' : null;
+  return null;
+}
 
 // Valida una scheda proposta (importata a mano oggi, generata dall'AI in futuro).
 // Non importa nulla: restituisce errori oppure una scheda normalizzata con ID nuovi.
@@ -69,6 +92,10 @@ export function validateProgramDraft(obj, knownExerciseIds, exMap = null) {
     const where = `Seduta ${i + 1}`;
     if (!s || typeof s.name !== 'string' || !s.name.trim()) { errors.push(`${where}: manca il nome.`); return; }
     if (!Array.isArray(s.exercises) || !s.exercises.length) { errors.push(`${where}: nessun esercizio.`); return; }
+    const weekdays = s.weekdays ?? [];
+    if (!Array.isArray(weekdays) || weekdays.some((d) => !isInt(d, 1, 7)) || new Set(weekdays).size !== weekdays.length) {
+      errors.push(`${where}: i giorni devono essere numeri distinti da 1 (lunedì) a 7 (domenica).`);
+    }
     const exercises = [];
     s.exercises.forEach((e, j) => {
       const w = `${where}, esercizio ${j + 1}`;
@@ -77,10 +104,13 @@ export function validateProgramDraft(obj, knownExerciseIds, exMap = null) {
       if (!isInt(e.sets, 1, 20)) errors.push(`${w}: le serie devono essere un numero da 1 a 20.`);
       const hasReps = e.repsMin != null || e.repsMax != null;
       const hasDur = e.durationMin != null || e.durationMax != null;
+      const misura = erroriMisura(e, exMap?.get(e.exerciseId)?.measure);
+      if (misura) errors.push(`${w}: ${misura}`);
       if (!hasReps && !hasDur) errors.push(`${w}: mancano ripetizioni o durata.`);
       if (!optInt(e.repsMin, 1, 100) || !optInt(e.repsMax, 1, 100)) errors.push(`${w}: ripetizioni non valide.`);
       if (e.repsMin != null && e.repsMax != null && e.repsMin > e.repsMax) errors.push(`${w}: il minimo supera il massimo.`);
       if (!optInt(e.durationMin, 1, 3600) || !optInt(e.durationMax, 1, 3600)) errors.push(`${w}: durata non valida.`);
+      if (e.durationMin != null && e.durationMax != null && e.durationMin > e.durationMax) errors.push(`${w}: la durata minima supera la massima.`);
       if (e.rpe != null && !(typeof e.rpe === 'number' && e.rpe >= 1 && e.rpe <= 10)) errors.push(`${w}: RPE da 1 a 10.`);
       if (!optInt(e.restSec, 0, 1800)) errors.push(`${w}: recupero non valido.`);
       for (const k of ['intent', 'loadCriterion', 'note', 'progression', 'rationale']) if (!optStr(e[k])) errors.push(`${w}: «${k}» deve essere un testo.`);
@@ -99,7 +129,7 @@ export function validateProgramDraft(obj, knownExerciseIds, exMap = null) {
       esercizi = n.exercises;
       for (const r of n.rimossi) avvisi.push(`${where}, esercizio ${r.indice + 1}: superset non applicato. ${r.motivo}`);
     } else esercizi = exercises.map(({ abbinato, ...r }) => r);
-    sessions.push({ id: uid('ses'), name: s.name.trim(), order: i, exercises: esercizi });
+    sessions.push({ id: uid('ses'), name: s.name.trim(), order: i, weekdays: Array.isArray(weekdays) ? [...weekdays].sort() : [], exercises: esercizi });
   });
   if (errors.length) return { ok: false, errors: errors.slice(0, 8) };
   return { ok: true, errors: [], avvisi, program: { name, goal: (obj.goal || '').trim(), sessions } };

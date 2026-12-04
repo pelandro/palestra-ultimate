@@ -1,10 +1,11 @@
+import { controlliProgramma } from '../core/qualitaProgramma.js';
 // Pezzi di interfaccia della programmazione: massimali (provato, stimato, ultimo usato), motivazione di una proposta,
 // volume settimanale, revisione della progressione. Si usano i componenti di kit.js: niente stili inventati qui.
 import { h, icon, cell, list, section, groupF, groupH, openSheet, sheetBar, notice } from './kit.js';
 import { formatDate, dateStr, addDays, weekStart } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { GRUPPI, CATEGORIE } from '../core/catalog.js';
-import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte, controlliVolume } from '../core/volume.js';
+import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte } from '../core/volume.js';
 import { conflittiCalendario } from '../core/fase.js';
 import { occurrences } from '../core/pianificazione.js';
 
@@ -105,7 +106,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     if (scorsaBlocco) out.push(scorsaBlocco);
   }
   const workouts = await repo.listWorkouts();
-  const controlli = controlliVolume({ version: v, exMap, settimane: volumeSettimane(workouts, exMap, dateStr(), 6) });
+  const controlli = controlliProgramma({ version: v, exMap, profile: await repo.getProfile(), settimane: volumeSettimane(workouts, exMap, dateStr(), 6) });
   // coincidenze con il calendario nelle prossime due settimane (solo per la scheda attuale): forza pesante e campo nello stesso giorno
   if (prog.isCurrent) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);

@@ -239,3 +239,12 @@ test('ogni parametro ha una provenienza dichiarata: documento (con riferimento) 
     assert.equal(typeof x.v, 'number', k);
   }
 });
+
+test('più voci dello stesso esercizio danno una sola stima per allenamento', () => {
+  const w = seduta('2026-10-05', [serie(80, 5, { rpe: 8 })]);
+  w.entries.push({ exerciseId: 'back_squat', sets: [serie(100, 5, { rpe: 8 })] });
+  const righe = stimePerSeduta([w], 'back_squat');
+  assert.equal(righe.length, 1);
+  assert.equal(righe[0].load, 100);
+  assert.equal(stimaCorrente([w], 'back_squat').affidabilita, 'bassa');
+});

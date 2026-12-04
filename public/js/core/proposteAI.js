@@ -7,13 +7,14 @@
 import { PROFILE_FIELDS } from './profile.js';
 import { occurrences, resolvePlan, adherence } from './pianificazione.js';
 import { isCounted, countedSets } from './calc.js';
-import { describePlan } from './programs.js';
+import { describePlan, erroriMisura } from './programs.js';
 import { eventDays, isActive } from './eventi.js';
 import { addDays, daysBetween } from './dates.js';
 import { uid } from './ids.js';
 import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
 import { RUOLI } from './catalogoNucleo.js';
-import { contattiPrevisti, controlliVolume, volumeSettimane, volumePrevisto } from './volume.js';
+import { contattiPrevisti, volumeSettimane, volumePrevisto } from './volume.js';
+import { controlliProgramma } from './qualitaProgramma.js';
 import { riferimentoCarico } from './carichi.js';
 import { faseDelGiorno } from './fase.js';
 import { continuita } from './progressione.js';
@@ -186,8 +187,13 @@ export function buildSummary(input, optIn = {}) {
   }
   let phase = null;
   if (o.eventi) {
-    const f = faseDelGiorno({ today, events, workouts: live });
-    phase = senzaVuoti({ phase: f.fase, daysToEvent: f.giorni ?? undefined, canIncreaseLoads: f.consentiAumenti });
+    const f = faseDelGiorno({ today, events, workouts: o.storico ? live.filter((w) => w.date <= today) : [] });
+    phase = senzaVuoti({
+      phase: f.fase,
+      daysToEvent: f.fase === 'dopo-torneo' ? undefined : f.giorni ?? undefined,
+      daysSinceEvent: f.fase === 'dopo-torneo' ? f.giorni : undefined,
+      canIncreaseLoads: o.storico || !f.consentiAumenti ? f.consentiAumenti : undefined,
+    });
   }
 
   // ---- com'è andata la scheda attuale nel periodo, e recupero recente (numeri dell'orologio già confrontati con la media personale)
@@ -215,13 +221,13 @@ export function buildSummary(input, optIn = {}) {
   // ---- dati mancanti
   const missingData = [];
   const criticalMissing = [];
-  for (const k of CRITICI) {
+  for (const k of o.profilo ? CRITICI : []) {
     if (vuoto(profile[k])) {
       criticalMissing.push(ETICHETTA[k]);
       missingData.push(`Profilo: ${ETICHETTA[k]}`);
     }
   }
-  if (!workouts.some(isCounted)) missingData.push('Nessuna seduta registrata: i carichi di partenza non sono noti');
+  if (o.storico && !live.some((w) => isCounted(w) && w.date <= today)) missingData.push('Nessuna seduta registrata: i carichi di partenza non sono noti');
   if (o.eventi && !evs.length) missingData.push('Nessun torneo o evento inserito nel calendario');
   if (o.test && !testi.length) missingData.push('Nessun test atletico registrato');
   if (!o.profilo) criticalMissing.push('Dati atleta (non inclusi per scelta dell\'utente)');
@@ -327,12 +333,14 @@ REGOLE DI METODO
 10. NON inventare i dati mancanti.
 11. CONTINUITÀ. Gli esercizi con "role" principale, potenza o prevenzione restano gli stessi da una versione all'altra della scheda: cambiali solo per un motivo concreto (cambio di fase, nuova capacità da sviluppare, stallo documentato nei dati, tolleranza o tecnica, attrezzatura, esigenze dell'atleta) e, se li cambi, scrivilo in "changes" citando il nome dell'esercizio. Gli esercizi complementari possono variare di più, sempre con un motivo. Non variare per il gusto della varietà.
 12. CARICHI. Distingui sempre il dato MISURATO ("tested"), quello STIMATO ("estimated", con data e affidabilità) e l'ultimo carico usato ("lastUsed") in "loadReferences". Indica un carico in kg solo se questi dati bastano; altrimenti descrivi il criterio con RPE o ripetizioni in riserva in "loadCriterion". Non inventare massimali. Non aumentare i carichi a ogni seduta: scrivi in "progression" la condizione per salire (per esempio tutte le serie al massimo della fascia con RPE entro l'obiettivo, per almeno due sedute).
-13. SERIE E VOLUME. Per gli esercizi unilaterali ("laterality": "unilaterale") "sets" sono serie PER LATO (3 serie = 3 per gamba); il riscaldamento non è incluso. Nella scheda attuale ("currentProgram") un esercizio unilaterale con "setsMeaning": "total_rows_both_sides" ha serie TOTALI (Dx e Sx insieme, quindi la metà per lato): quando lo riproponi, scrivi le serie per lato. Tieni conto del volume svolto e previsto ("weeklyVolume", "plannedWeeklyVolume": serie dirette per gruppo e contatti pliometrici) e non aggiungerne se i dati mostrano sforzo alto o carico sportivo elevato. Per i lavori principali 2–3 serie per esercizio e per seduta possono bastare e più serie non risultano superiori; non esiste un volume settimanale ottimale dimostrato per atleti di Ultimate (dichiaralo in "uncertainties"). "start" negli esercizi consentiti è solo una proposta di partenza dell'app: adattala ai dati.
+13. SERIE E VOLUME. Per gli esercizi unilaterali ("laterality": "unilaterale") "sets" sono serie PER LATO (3 serie = 3 per gamba); il riscaldamento non è incluso. Nella scheda attuale ("currentProgram") un esercizio unilaterale con "setsMeaning": "total_rows_both_sides" ha serie TOTALI (Dx e Sx insieme, quindi la metà per lato): quando lo riproponi, scrivi le serie per lato. Tieni conto del volume svolto e previsto ("weeklyVolume", "plannedWeeklyVolume": serie dirette per gruppo e contatti pliometrici) e non aggiungerne se i dati mostrano sforzo alto o carico sportivo elevato. Per i lavori principali 2–3 serie per esercizio e per seduta possono bastare in alcuni contesti; non assumere che sia la dose ottimale per tutti; non esiste un volume settimanale ottimale dimostrato per atleti di Ultimate (dichiaralo in "uncertainties"). "start" negli esercizi consentiti è solo una proposta di partenza dell'app: adattala ai dati.
 14. CALENDARIO. Usa "phase" ed "events": con una gara vicina o un torneo in corso mantieni la qualità sui lavori principali e di potenza, riduci il complementare, non introdurre novità e non aumentare i carichi; evita forza pesante e salti intensi nelle 48 ore prima di una gara (la pratica più comune tra i tecnici, non una regola dimostrata per l'Ultimate); dopo un torneo prevedi un rientro graduale. Non fissare durate o percentuali valide per tutti.
 15. SUPERSET. Di norma NON proporli: un esercizio alla volta è la regola. Se vuoi risparmiare tempo, abbina ("pairedWithPrevious": true sul SECONDO esercizio della coppia, sempre l'esercizio subito dopo il primo) solo lavori leggeri o complementari su gruppi muscolari e movimenti diversi, per esempio spinta e tirata complementari (panca con manubri e rematore con petto appoggiato) o un lavoro principale con mobilità o prevenzione leggera. Mai in superset: salti, lanci e potenza (qualità massima, recupero completo), esercizi di condizionamento, due lavori impegnativi (principali o con recupero di 2 minuti o più, salvo spinta e tirata complementari), due esercizi dello stesso gruppo o movimento, due lavori che impegnano molto la presa, core pesante dopo squat o stacco. Solo coppie, mai tre esercizi di fila. Le regole sono scelte prudenti dell'app, non risultati di ricerche: l'app toglie le coppie non compatibili e le segnala.
-16. ADATTAMENTO. Se le serie risultano facili (RPE sotto l'obiettivo) proponi progressioni; se difficili (RPE sopra l'obiettivo) o con segnalazioni di fastidio, riduci. Se un esercizio è stato saltato spesso, chiedi il motivo o proponi un'alternativa: non presumerlo.${base ? `
-17. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}${ci.length ? `
+16. ADATTAMENTO. Basa una progressione su più sedute confrontabili alla prescrizione attuale (serie previste, fascia, tecnica e sforzo). Una singola seduta difficile invita a verificare il contesto. Con fastidio, sospendi l'aumento e proponi una verifica della tolleranza. Se un esercizio è stato saltato spesso, chiedi il motivo. Se "phase.canIncreaseLoads" è false, mantieni o adatta al ribasso. Per proporre un aumento servono comunque riscontri positivi nello storico.${base ? `
+17. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}
 18. COM'È ANDATA E RECUPERO. "previousProgramReport" descrive com'è andata la scheda attuale nel periodo (sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test, recupero): usalo per capire cosa mantenere (esercizi principali che funzionano) e cosa cambiare, senza attribuire cause certe a ciò che è cambiato. "recentRecovery" e il recupero dentro il resoconto sono sensazioni dell'utente (1-5) e numeri dell'orologio (frequenza a riposo, HRV, sonno, stress, Body Battery) confrontati con la sua media: sono SOLO contesto, mai una diagnosi né un giudizio sulla salute; un valore più alto o più basso della sua media non è di per sé un problema e da solo non giustifica di cambiare la scheda. Se questi dati mancano o sono pochi, dillo tra le incertezze.
+19. DISTRIBUZIONE. Usa i giorni e i minuti disponibili come vincoli. Confronta le sedute impegnative con gli allenamenti sul campo e le gare in calendario. Chiedi i giorni effettivi se ti servono per risolvere un conflitto. Stima il tempo includendo riscaldamento, lavoro, recuperi e cambi di attrezzo. Se serve accorciare, conserva i lavori prioritari e indica quali complementari puoi ridurre. Per ogni esercizio verifica l'attrezzatura dichiarata e il livello tecnico.
+20. TEST ATLETICI. Confronta solo prove con stesso test, protocollo, lato, esercizio e unità quando applicabili. Se mancano protocollo o errore di misura, descrivi soltanto ciò che è stato registrato. Usa cambiamenti ripetuti e rilevanti per scegliere una priorità, insieme a obiettivo, calendario e storico. Una misura isolata o una prova svolta con un altro protocollo richiede cautela in "uncertainties".${ci.length ? `
 
 DATI NECESSARI CHE MANCANO (campo "criticalMissing"): ${ci.join('; ')}.
 Poiché mancano, NON proporre ancora la scheda: rispondi SOLO con il JSON di tipo "questions" qui sotto, con al massimo ${LIMITI.domande} domande brevi e mirate. L'utente risponderà nella stessa conversazione e poi potrai proporre la scheda.` : `
@@ -488,6 +496,8 @@ export function validaRisposta(testoIncollato, ctx = {}) {
             else for (const b of e.basis) { if (!BASE_IDS.has(b)) errors.push(`${w}: punto della base sconosciuto «${b}» (ID validi: MB1…MB${BASE.length}).`); else if (!basis.includes(b)) basis.push(b); }
           }
           const exInfo = ctx.esercizi?.get?.(e.exerciseId);
+          const misura = erroriMisura(e, exInfo?.measure);
+          if (misura) errors.push(`${w}: ${misura}`);
           let ruolo = null;
           if (e.role != null) { if (RUOLI_VALIDI.includes(e.role)) ruolo = e.role; else errors.push(`${w}: «role» deve essere uno tra ${RUOLI_VALIDI.join(', ')}.`); }
           if (e.pairedWithPrevious != null && typeof e.pairedWithPrevious !== 'boolean') errors.push(`${w}: «pairedWithPrevious» deve essere true o false.`);
@@ -522,32 +532,8 @@ export function validaRisposta(testoIncollato, ctx = {}) {
 export function controlliApp(proposta, ctx = {}) {
   const out = [];
   const { profile = {}, esercizi = new Map() } = ctx;
-  const giorni = new Set(proposta.sessions.flatMap((s) => s.weekdays));
-  const disponibili = Number(profile.giorniSettimana);
-  if (disponibili > 0 && giorni.size > disponibili) out.push({ livello: 'attenzione', testo: `La scheda usa ${giorni.size} giorni diversi, ma ne hai indicati ${disponibili} a settimana.` });
-  if (disponibili > 0 && proposta.sessions.length > disponibili) out.push({ livello: 'attenzione', testo: `Ci sono ${proposta.sessions.length} sedute: più dei ${disponibili} giorni che hai indicato.` });
-  const minuti = Number(profile.minutiSeduta);
-  const attrezzi = Array.isArray(profile.attrezzatura) ? profile.attrezzatura : [];
-  for (const s of proposta.sessions) {
-    const visti = new Set();
-    let serie = 0;
-    for (const pe of s.exercises) {
-      const ex = esercizi.get(pe.exerciseId);
-      serie += pe.sets;
-      if (visti.has(pe.exerciseId)) out.push({ livello: 'info', testo: `«${s.name}»: ${ex?.name || pe.exerciseId} compare più volte.` });
-      visti.add(pe.exerciseId);
-      if (attrezzi.length && ex) {
-        const manca = (ex.equipment || []).filter((q) => q !== 'corpo-libero' && !attrezzi.includes(q));
-        // basta una delle attrezzature elencate dall'esercizio (sono alternative)
-        const alternative = (ex.equipment || []).some((q) => q === 'corpo-libero' || attrezzi.includes(q));
-        if (manca.length && !alternative) out.push({ livello: 'attenzione', testo: `«${s.name}»: ${ex.name} richiede attrezzatura che non hai indicato (${manca.map((q) => q).join(', ')}).` });
-      }
-    }
-    if (minuti > 0 && serie > 0 && serie * 3.5 > minuti) out.push({ livello: 'info', testo: `«${s.name}»: ${serie} serie potrebbero superare i ${minuti} minuti che hai indicato (stima prudente di circa 3,5 minuti a serie, recuperi compresi).` });
-  }
+  for (const c of controlliProgramma({ version: proposta, exMap: esercizi, profile })) out.push({ livello: c.livello, testo: `${c.testo} ${c.perche}` });
   for (const x of proposta.supersetScartati || []) out.push({ livello: 'attenzione', testo: `«${x.seduta}»: il superset proposto per ${x.esercizio} non è stato applicato (si farà un esercizio alla volta). ${x.motivo}` });
-  // volume e struttura delle sedute (contatti pliometrici, ordine, serie dei lavori principali, esercizi simili, capacità mancanti)
-  for (const c of controlliVolume({ version: proposta, exMap: esercizi })) out.push({ livello: c.livello, testo: `${c.testo} ${c.perche}` });
   // continuità: un esercizio principale, di potenza o di prevenzione tolto o sostituito deve essere spiegato nei cambiamenti
   if (ctx.attuale?.sessions?.length) {
     const spiega = (c) => (proposta.changes || []).some((ch) => norm(ch.what).includes(norm(c.nome)) || norm(ch.what).includes(norm(c.exerciseId)));

@@ -1,5 +1,12 @@
 # Cronologia delle modifiche
 
+## 0.18.0
+
+- L’editor e gli import controllano la coerenza delle prescrizioni. L’import JSON conserva i giorni settimanali validi.
+- Il dettaglio delle schede e le proposte di Claude condividono i controlli su disponibilità, attrezzatura, tempi espliciti e struttura della seduta.
+- La progressione verifica anche la prescrizione attuale e richiede sedute distinte. Una riduzione non propone un carico maggiore di quello usato. Il massimale stimato usa un solo valore per allenamento anche con più voci dello stesso esercizio.
+- La richiesta per Claude usa soltanto lo storico selezionato, distingue i giorni dopo un torneo da quelli prima della gara e include sempre indicazioni su recupero, distribuzione e confrontabilità dei test.
+
 ## 0.17.0
 
 Grafici del recupero, resoconto della scheda e richiesta a Claude con periodo. Nessun cambio di `FORMATO` né di `DB_VERSION`.
