@@ -27,7 +27,9 @@ export async function list_(ctx) {
   const archived = all.filter((p) => p.archived);
   const root = page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
-  root.append(list(cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' })), h('div', { style: 'height:12px' }));
+  root.append(list(
+    cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' }),
+    cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Quattro scelte, una bozza da modificare: senza AI', href: '#/schede/guidata' })), h('div', { style: 'height:12px' }));
   if (!programs.length) {
     root.append(empty('schede', 'Nessuna scheda', 'Crea la tua prima scheda o importala da un testo. Puoi anche allenarti con una seduta libera dalla schermata Oggi.',
       h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda'),
@@ -108,20 +110,26 @@ export async function detail(ctx, { id }) {
 }
 
 // ---- Modifica / creazione
+// Bozza dalla creazione guidata (ui/guidata.js): l'editor la prende una volta sola, come scheda nuova non ancora salvata.
+let bozzaGuidata = null;
+export function apriBozza(bozza) { bozzaGuidata = bozza; }
+
 export async function editor(ctx, params) {
   const { repo, go } = ctx;
   const id = params.id;
   const existing = id ? await repo.getProgram(id) : null;
   if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', ''));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
+  const guidata = !existing ? bozzaGuidata : null;
+  bozzaGuidata = null;
   const draft = existing
     ? { name: existing.name, goal: existing.goal, sessions: JSON.parse(JSON.stringify(existing.active.sessions)) }
-    : { name: '', goal: '', sessions: [emptySession(0, 'Seduta A')] };
-  let dirty = false;
+    : guidata ? JSON.parse(JSON.stringify(guidata.draft)) : { name: '', goal: '', sessions: [emptySession(0, 'Seduta A')] };
+  let dirty = !!guidata;
   const touch = () => { dirty = true; };
   const profiloEditor = await repo.getProfile();
   // perché la prescrizione proposta ha quei numeri (solo per gli esercizi aggiunti ora: non si salva nella scheda)
-  const perche = new Map();
+  const perche = new Map(Object.entries(guidata?.perche || {}));
 
   const sessionsBox = h('div');
   const name = h('input', { type: 'text', value: draft.name, placeholder: 'Per esempio: Blocco di forza', 'aria-label': 'Nome della scheda', onInput: (e) => { draft.name = e.target.value; touch(); } });
@@ -302,6 +310,7 @@ export async function editor(ctx, params) {
     h('label', { class: 'field' }, h('span', null, 'Nome'), name),
     h('label', { class: 'field' }, h('span', null, 'Obiettivo'), goal),
     existing ? groupF('Se la versione attuale è già stata usata in una seduta, salvando nasce una nuova versione: le sedute passate non cambiano.') : null,
+    guidata ? h('div', { class: 'notice info mt-2' }, icon('info'), h('div', null, h('b', null, 'Bozza dalla creazione guidata. '), 'Non è ancora salvata: cambia esercizi, serie e giorni come vuoi, poi tocca «Salva». Sotto ogni esercizio, «Perché questi numeri» spiega la proposta.')) : null,
     sessionsBox,
     h('button', { class: 'btn gray block mt-5', onClick: controlla }, 'Controlla la scheda'),
     h('button', { class: 'btn primary block mt-3', onClick: save }, 'Salva scheda'));
