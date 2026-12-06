@@ -1,6 +1,7 @@
 // Base metodologica: sintesi, punto per punto, di docs/kit/01_base_scientifica_metodologica.md (MB1–MB19) e di
 // docs/kit/04_ricerche_integrative.md (MB20–MB31, campo `doc: '04'`), che organizzano i risultati delle ricerche
-// fornite dall'utente (Consensus e Perplexity), e di docs/kit/05_verifica_fonti.md (MB32 in poi, `doc: '05'`):
+// fornite dall'utente (Consensus e Perplexity), di docs/kit/05_verifica_fonti.md (MB32–MB40, `doc: '05'`) e di
+// docs/kit/06_motore_schede_fonti.md (MB41 in poi, `doc: '06'`):
 // fonti cercate e verificate direttamente (titolo, autori, anno, DOI e abstract; non il testo completo).
 //
 // Regole di questo file:
@@ -147,6 +148,33 @@ export const BASE = [
   { id: 'MB40', doc: '05', tema: 'Test di velocità e resistenza intermittente', ev: 'ricerca', fonte: 'Krustrup 2003, Thron 2024, Altmann 2019, Holmberg 2025',
     testo: 'Yo-Yo IR1: coefficiente di variazione 4,9%. Velocità massima valida solo con fotocellule, radar o video su sprint lineari di 20–70 m (il GPS di solito no). I tempi di sprint, cambio di direzione e sprint ripetuti sono affidabili; gli indici di affaticamento (percentuale di calo) no.',
     riscontri: ['coefficiente di variazione test-retest **4,9%**', 'gli **indici di affaticamento** (percentuale di calo) no'] },
+  { id: 'MB41', doc: '06', tema: 'Volume: conteggio frazionario e dose-risposta', ev: 'ricerca', fonte: 'Pelland 2026, Sports Med, doi 10.1007/s40279-025-02344-w; Schoenfeld 2017, J Sports Sci (abstract verificati)',
+    testo: 'Contare le serie indirette come mezza serie (metodo frazionario) ha avuto l\'evidenza più forte. Ipertrofia e forza crescono con il volume, con rendimenti decrescenti molto più marcati per la forza. Per l\'ipertrofia c\'è una relazione graduale tra serie settimanali e crescita (categoria 10+ serie per muscolo: tendenza). Nessun volume «ottimale» per livello.',
+    riscontri: ['il metodo **frazionario** ha avuto l\'evidenza relativa più forte', 'molto più marcati per la forza'] },
+  { id: 'MB42', doc: '06', tema: 'Frequenza settimanale', ev: 'ricerca', fonte: 'Grgic 2018, Schoenfeld 2018, Cuthbert 2021 (abstract verificati)',
+    testo: 'A parità di volume la frequenza non cambia in modo significativo né la forza né l\'ipertrofia: serve soprattutto a distribuire il volume. In persone allenate, in 6–12 settimane, frequenze diverse danno forza simile: con un calendario congestionato si può dividere il lavoro in sedute più brevi.',
+    riscontri: ['a parità di volume la frequenza non conta', 'nessuna differenza chiara'] },
+  { id: 'MB43', doc: '06', tema: 'Stagione e mantenimento negli sport di squadra', ev: 'indiretta', fonte: 'Weldon 2022 (pratiche dei preparatori), Byrkjedal 2023 (calcio, via Consensus), Clemente 2025, Hartmann 2015',
+    testo: 'I preparatori riducono il volume in stagione. In calciatori professionisti circa una seduta a settimana di circa 6 serie per le gambe ha mantenuto sprint, salto e forza (un solo studio). Una dose minima non è stabilita (certezza molto bassa). Alternare sedute più pesanti e più voluminose è un\'opzione degli esperti.',
+    riscontri: ['volume ridotto in stagione', 'circa una seduta a settimana di circa 6 serie'] },
+  { id: 'MB44', doc: '06', tema: 'Periodizzazione', ev: 'ricerca', fonte: 'Moesgaard 2022, Sports Med (abstract verificato)',
+    testo: 'A parità di volume la periodizzazione aumenta un po\' di più il massimale; l\'ondulata più della lineare solo nelle persone allenate. Per l\'ipertrofia nessuna differenza. ACSM 2026 non trova effetti consistenti della periodizzazione (MB32): le differenze sono piccole.',
+    riscontri: ['ma **solo nelle persone allenate**', 'nessuna differenza per l\'ipertrofia'] },
+  { id: 'MB45', doc: '06', tema: 'Autoregolazione', ev: 'ricerca', fonte: 'Huang 2025, Bao 2026, Zhang 2022 (abstract verificati)',
+    testo: 'APRE e allenamento basato sulla velocità risultano più efficaci dei carichi a percentuale fissa per massimale e salto; l\'RPE in modo meno costante (in una rete non differisce dai carichi fissi per lo squat). L\'app non misura la velocità del bilanciere: usa ripetizioni e RPE registrati, senza dichiararli superiori.',
+    riscontri: ['l\'**rpe non differisce** dai carichi fissi', 'l\'app **non misura la velocità** del bilanciere'] },
+  { id: 'MB46', doc: '06', tema: 'Cambio di direzione e decelerazione', ev: 'indiretta', fonte: 'Liu 2020, Chen 2025, Falch 2019, Marvin 2024',
+    testo: 'Il sovraccarico eccentrico migliora il tempo del cambio di direzione (meta-analisi, anche in adolescenti). Tutte le forme di allenamento migliorano il cambio di direzione ma nessuna è chiaramente la migliore: è un\'abilità specifica. Sulle misure specifiche di decelerazione l\'allenamento non ha mostrato un effetto chiaro.',
+    riscontri: ['**nessuna è chiaramente la migliore**', '**nessun effetto chiaro** dell\'allenamento sulle misure specifiche di decelerazione'] },
+  { id: 'MB47', doc: '06', tema: 'Lavoro unilaterale e bilaterale', ev: 'ricerca', fonte: 'Zhang 2025, Tao 2025 (abstract verificati)',
+    testo: 'La pliometria su una gamba migliora di più il salto su una gamba, lo sprint e il cambio di direzione; quella su due gambe il salto a due gambe (effetti piccoli). Tra allenamento unilaterale e bilaterale nessuna differenza significativa sulla prestazione: sono complementari.',
+    riscontri: ['unilaterale e bilaterale sono **complementari**'] },
+  { id: 'MB48', doc: '06', tema: 'Uomini e donne', ev: 'ricerca', fonte: 'Roberts 2020, J Strength Cond Res (abstract verificato)',
+    testo: 'Con lo stesso programma ipertrofia e forza della parte bassa sono simili tra uomini e donne; la forza relativa della parte alta è aumentata di più nelle donne. Il sesso non cambia la prescrizione: l\'app non lo chiede.',
+    riscontri: ['ipertrofia e forza della parte bassa **simili** tra uomini e donne', '**il questionario non lo chiede**'] },
+  { id: 'MB49', doc: '06', tema: 'Carico e variabilità cardiaca', ev: 'coach', fonte: 'Soligard 2016 (consenso CIO) e Manresa-Rocamora 2021 (abstract verificati)',
+    testo: 'Il consenso del CIO indica la cattiva gestione del carico (cambi rapidi, calendario congestionato) come importante fattore di rischio negli atleti d\'élite. L\'allenamento guidato dalla HRV migliora gli indici vagali ma non in modo significativo la prestazione; scelta dell\'indice e media di riferimento sono ancora da studiare. Nessuna decisione da un singolo valore di HRV.',
+    riscontri: ['cambi rapidi del carico di allenamento e gara', 'nessuna decisione del motore si basa su un valore di hrv'] },
 ];
 
 export const BASE_IDS = new Set(BASE.map((b) => b.id));
@@ -156,7 +184,7 @@ export const baseById = (id) => BASE.find((b) => b.id === id) || null;
 export function testoBase() {
   const righe = BASE.map((b) => `${b.id} [${b.ev}] ${b.tema} (${b.fonte}): ${b.testo}`);
   return `BASE METODOLOGICA (sintesi delle ricerche fornite dall'utente, Consensus e Perplexity, più fonti verificate su PubMed)
-Non è una verifica indipendente degli studi, tranne i punti dal documento 05 (MB32 in poi), controllati sugli abstract con titolo, autori e DOI, non sul testo completo. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
+Non è una verifica indipendente degli studi, tranne i punti dei documenti 05 e 06 (MB32 in poi), controllati sugli abstract con titolo, autori e DOI, non sul testo completo. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
 
 ${righe.join('\n\n')}
 `;

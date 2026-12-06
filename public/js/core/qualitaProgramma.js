@@ -202,7 +202,9 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
   if (consecutivi.length) add({ id: 'gambe-consecutive', livello: 'suggerimento', area: 'calendario', testo: `Gambe pesanti in giorni consecutivi (${nomiGiorni(consecutivi.map((d) => giornoPrima(d)).concat(consecutivi).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b))}).`, perche: 'Due sedute pesanti per le gambe di fila lasciano poco recupero tra l\'una e l\'altra.', affidabilita: 'scelta applicata', soluzione: 'Separa le sedute di gambe con almeno un giorno, o alterna gambe pesanti e parte alta.', voluto: 'Con sedute leggere o di tecnica può essere voluto.' });
 
   // ---- volume, ordine dei salti, superset, copertura, salto del volume (core/volume.js)
-  out.push(...controlliVolume({ version: { sessions }, exMap, settimane }).map(arricchisci));
+  // chi ha dichiarato di non praticare uno sport di campo non riceve il controllo delle capacità per l'Ultimate
+  const senzaCampo = ['Sport senza corsa né salti', 'Nessuno sport'].includes(profile.sport);
+  out.push(...controlliVolume({ version: { sessions }, exMap, settimane }).map(arricchisci).filter((c) => !(senzaCampo && c.id === 'copertura')));
 
   const ign = new Map((ignorati || []).map((x) => [x.id, x]));
   return out

@@ -29,7 +29,7 @@ export async function list_(ctx) {
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
   root.append(list(
     cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' }),
-    cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Quattro scelte, una bozza da modificare: senza AI', href: '#/schede/guidata' })), h('div', { style: 'height:12px' }));
+    cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Poche domande, una bozza da modificare: senza AI', href: '#/schede/guidata' })), h('div', { style: 'height:12px' }));
   if (!programs.length) {
     root.append(empty('schede', 'Nessuna scheda', 'Crea la tua prima scheda o importala da un testo. Puoi anche allenarti con una seduta libera dalla schermata Oggi.',
       h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda'),

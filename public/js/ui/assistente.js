@@ -97,7 +97,7 @@ export async function hub(ctx) {
     groupH('Cosa includere'),
     list(
       sw('profilo', 'Dati atleta', 'Esperienza, disponibilità, attrezzatura, obiettivi (senza nome)'),
-      sw('limitazioni', 'Limitazioni e infortuni', 'Solo se li hai scritti nel profilo: servono a evitare esercizi'),
+      sw('limitazioni', 'Limitazioni, infortuni e zone delicate', 'Solo se li hai scritti nel profilo: servono a evitare esercizi'),
       sw('note', 'Note libere del profilo', 'Di solito non servono'),
       sw('storico', 'Sedute recenti', 'Nel periodo scelto: carichi, serie, sforzo, sedute saltate'),
       sw('resoconto', 'Com\'è andata la scheda attuale', 'Sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test: un riassunto, non i dati grezzi'),
