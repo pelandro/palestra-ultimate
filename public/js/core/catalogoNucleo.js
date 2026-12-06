@@ -28,7 +28,7 @@ export const PROPOSTE_NUCLEO = {
   goblet_squat: P(3, 8, 12, 7, 90, ORI, 'Versione base per imparare lo squat e arrivare ai carichi pesanti. Il documento non dà una fascia per questa variante: valore orientativo.'),
   trap_bar_deadlift: P(4, 3, 5, 8, 180, DOC, 'Forza principale di anca e gambe, in alternativa o in aggiunta allo squat (MB6: catena posteriore 3–5 × 3–6).'),
   deadlift: P(3, 3, 5, 8, 180, DOC, 'Forza principale per chi ha già la tecnica: poche serie, mai a cedimento (MB6: catena posteriore 3–5 × 3–6).'),
-  rdl: P(3, 5, 8, 7, 120, DOC, 'Catena posteriore dopo la forza principale; con RPE 7 resta una riserva di 3 ripetizioni (MB6: stacco su una gamba circa 3 × 6–10).'),
+  rdl: P(3, 5, 6, 7, 120, DOC, 'Catena posteriore dopo la forza principale; con RPE 7 resta una riserva di circa 3 ripetizioni (MB6: catena posteriore 3–5 × 3–6).'),
   hip_thrust: P(3, 6, 10, 8, 120, ORI, 'Complemento per i glutei, non sostituisce squat e stacchi (MB5). Il documento non dà una fascia: valore orientativo.'),
   bulgarian_split_squat: P(3, 5, 8, 8, 120, DOC, 'Forza su una gamba, dopo la forza principale. Serie per lato (MB6: 3–4 serie da 5–8 ripetizioni per gamba).'),
   walking_lunge: P(3, 6, 10, 7, 90, ORI, 'Forza e controllo su una gamba con più ripetizioni. Serie per lato; il documento non dà una fascia per questa variante.'),
@@ -59,7 +59,7 @@ export const PROPOSTE_NUCLEO = {
   depth_jump: P(3, 2, 3, null, 180, DOC, 'Esercizio avanzato: solo con una base di forza e buoni atterraggi. Pochissimi contatti (MB8: poca pliometria ad alta intensità).'),
   // ---- potenza
   trap_bar_jump: P(3, 3, 3, null, 150, DOC, 'Potenza dell\'anca con carico leggero: massima velocità, nessun cedimento (MB8: 3–5 serie da 2–4 ripetizioni).'),
-  kb_swing: P(3, 8, 12, 7, 90, ORI, 'Potenza dell\'anca con kettlebell, anche per iniziare. Fermati quando cala la velocità. Valore orientativo.'),
+  kb_swing: P(3, 5, 8, 7, 90, ORI, 'Potenza dell\'anca con kettlebell, anche per iniziare. Fermati quando cala la velocità. Al massimo 24 ripetizioni in tutto, come per la potenza nella position stand ACSM 2026 (MB32). Valore orientativo.'),
   medball_rotational_throw: P(3, 3, 6, null, 90, DOC, 'Potenza rotazionale, serie per lato: lanci veloci con poche ripetizioni (MB11: rotazione 3–5 serie da 3–6 per lato).'),
   medball_scoop_toss: P(3, 3, 5, null, 90, DOC, 'Lancio dal basso verso l\'alto e in avanti, serie per lato: potenza dell\'anca e del tronco (MB8).'),
   hang_power_clean: P(4, 2, 3, 7, 150, ORI, 'Derivato olimpico: serve una buona tecnica e non è indispensabile (MB5). Poche ripetizioni, mai a cedimento.'),

@@ -114,7 +114,9 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     // vista «Tutti» senza ricerca né filtri: prima gli equivalenti (se si cerca un'alternativa), i preferiti e i recenti (pochi),
     // poi l'elenco COMPLETO (nulla è nascosto: gli stessi esercizi compaiono anche in basso)
     const completo = f.vista === 'tutti' && !f.query.trim() && !attivi.length;
-    const suggeriti = completo ? risultato.items.filter((e) => prefer.includes(e.id)) : [];
+    // nell'ordine di `prefer` (dal più vicino al meno vicino), non in quello alfabetico
+    const inElenco = new Map(risultato.items.map((e) => [e.id, e]));
+    const suggeriti = completo ? prefer.map((id) => inElenco.get(id)).filter(Boolean) : [];
     const byId = new Map(all.map((e) => [e.id, e]));
     const blocchi = [];
     if (suggeriti.length) blocchi.push(['Equivalenti e alternative', suggeriti]);

@@ -6,6 +6,7 @@ import { startFromProgram } from '../data/sessione.js';
 import { showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
+import { preferitiPerSostituzione } from '../core/alternative.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
@@ -224,7 +225,7 @@ export async function editor(ctx, params) {
         txt('Note tecniche', 'note', '', true),
         h('div', { class: 'flabel' }, 'Alternative'), alts,
         h('button', { class: 'btn sm plain pl-1 mt-1', onClick: async () => {
-          const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: ex?.equivalents || [], exclude: [pe.exerciseId, ...pe.alternatives] });
+          const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: preferitiPerSostituzione(ex, [...exMap.values()]), exclude: [pe.exerciseId, ...pe.alternatives] });
           if (a) { exMap.set(a.id, a); pe.alternatives.push(a.id); touch(); drawAlts(); }
         } }, icon('piu'), 'Aggiungi alternativa'));
     }, { label: ex?.name });

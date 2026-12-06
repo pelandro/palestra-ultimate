@@ -17,6 +17,7 @@ import { schermoAcceso } from './schermo.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, showExercise, undoToast, avvisoFase } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
+import { preferitiPerSostituzione } from '../core/alternative.js';
 
 const nowIso = () => new Date().toISOString();
 const clock = (ms) => {
@@ -70,7 +71,8 @@ export async function view(ctx, { id }) {
   const others = (await repo.listWorkouts()).filter((x) => x.id !== w.id);
   const settings = await repo.getSettings();
   app.settings = settings;
-  const bodyKg = Number((await repo.getProfile()).pesoKg) || null; // peso corporeo del profilo
+  const profiloSeduta = await repo.getProfile();
+  const bodyKg = Number(profiloSeduta.pesoKg) || null; // peso corporeo del profilo
   const rpeMode = settings.effort === 'rir' ? 'rir' : 'rpe';
   const step = Number(settings.weightStep) || 2.5;
   const live = () => w.status === 'in_corso';
@@ -596,7 +598,8 @@ export async function view(ctx, { id }) {
       return;
     }
     const ex = exMap.get(e.exerciseId);
-    const prefer = [...(ex?.equivalents || []), ...(e.plan?.alternatives || [])];
+    // prima le alternative scritte nella scheda, poi quelle tipizzate del catalogo (simili, stesso movimento, più facili…)
+    const prefer = preferitiPerSostituzione(ex, [...exMap.values()], { alternativeScheda: e.plan?.alternatives || [], attrezzi: profiloSeduta.attrezzatura || [], evita: profiloSeduta.eserciziEvitati || [] });
     const pick = await pickExercise(repo, { title: 'Sostituisci con…', prefer, exclude: [e.exerciseId] });
     if (!pick) return;
     exMap.set(pick.id, pick);
