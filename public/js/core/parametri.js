@@ -22,6 +22,7 @@ export const PARAMETRI = {
   // ---- Progressione
   'progressione.sedute': { v: 2, fonte: 'scelta', nota: 'Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola.' },
   'progressione.eccessoRpe': { v: 1, fonte: 'scelta', nota: 'Sforzo oltre l\'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre.' },
+  'progressione.seduteQualita': { v: 4, fonte: 'scelta', nota: "Salti, lanci senza carico e mobilità: dopo 4 sedute con tutte le serie completate si propone una variante più impegnativa (da semplice a complesso). Si valutano dalla qualità, non dalle ripetizioni: le ricerche non danno un numero di sedute." },
   'stallo.sedute': { v: 4, fonte: 'scelta', nota: 'Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l\'ottava e la dodicesima (MB24).' },
   'saltato.finestra': { v: 3, fonte: 'scelta', nota: 'Finestra delle ultime 3 sedute in cui era previsto l\'esercizio, per contare quante volte è stato saltato.' },
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
@@ -103,6 +104,7 @@ export const PARAMETRI = {
   'adattamento.quotaSforzoAltoPct': { v: 50, fonte: 'scelta', nota: "Sforzo oltre l'obiettivo nella maggior parte (almeno metà) delle sedute del periodo: si propone una settimana più leggera, solo se anche un altro segnale va nella stessa direzione." },
 
   // ---- Test di velocità e resistenza intermittente
+  'adattamento.segnaliConcordi': { v: 2, fonte: 'scelta', nota: "Una settimana più leggera si propone solo se almeno 2 segnali vanno nella stessa direzione (sforzo alto, progressione ferma, campo più carico): mai per un segnale solo." },
   'prestazione.cvYoyo': { v: 4.9, fonte: 'documento', rif: 'MB40', nota: "Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura." },
 };
 

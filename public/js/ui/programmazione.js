@@ -8,7 +8,8 @@ import { formatDate, dateStr, addDays, weekStart } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { GRUPPI, CATEGORIE } from '../core/catalog.js';
 import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte } from '../core/volume.js';
-import { conflittiCalendario } from '../core/fase.js';
+import { conflittiCalendario, faseDelGiorno } from '../core/fase.js';
+import { adattamentoScheda } from '../core/adattamento.js';
 import { occurrences } from '../core/pianificazione.js';
 
 const livello = { bassa: 'bassa', media: 'media', alta: 'alta' };
@@ -130,6 +131,19 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
   if (durate.length) out.push(section('Durata stimata', {}, list(...durate.map(({ s, d }) => cell({ title: s.name, value: `≈ ${d.minuti} min`, sub: minuti ? (d.minuti > minuti ? `oltre i ${minuti} minuti disponibili` : `entro i ${minuti} minuti disponibili`) : undefined, chevron: false }))), groupF(NOTA_DURATA)));
   out.push(section('Controlli sulla scheda', {}, elencoControlli(controlli, { repo, programId: prog.id, aggiorna: () => ctx.render() }),
     groupF('Sono segnalazioni, non divieti: la scheda è tua. Puoi ignorarne una scrivendo il motivo.')));
+  // andamento della scheda intera nelle ultime settimane: segnali e proposte, mai applicati da soli
+  if (prog.isCurrent) {
+    const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);
+    const events = await repo.listEvents();
+    const fase = faseDelGiorno({ today: dateStr(), events, workouts, recovery: await repo.listRecovery() });
+    const ad = adattamentoScheda({ program: pf, workouts, exMap, profile: profilo, today: dateStr(), fase });
+    const righe = [
+      ...ad.segnali.map((x) => cell({ icon: 'info', tint: 't-info', title: x.testo, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
+      ...ad.proposte.map((x) => cell({ icon: 'lampadina', tint: 't-ultimate', title: `Proposta: ${x.testo}`, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
+    ];
+    out.push(section('Andamento della scheda', {}, righe.length ? list(...righe) : h('p', { class: 'foot' }, ad.datiInsufficienti ? 'Ancora pochi dati per valutare la scheda intera: servono alcune settimane di sedute.' : 'Nessun segnale che chieda di rivedere la scheda.'),
+      groupF(`Ultime settimane (dal ${formatDate(ad.periodo.from)}). Le proposte non si applicano da sole e non nascono da una seduta sola: se ti convincono, modifica la scheda.`)));
+  }
   out.push(section('Progressione', {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa dicono le sedute svolte, esercizio per esercizio', href: `#/schede/${prog.id}/progressione` }))));
   return out;
 }
