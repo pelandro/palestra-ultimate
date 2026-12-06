@@ -1,12 +1,13 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
 import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile, switchEl, cardHead } from './kit.js';
 import { replace } from './dom.js';
-import { emptySession, newPrescription, describePlan, erroreCampiPrescrizione, validateProgramDraft } from '../core/programs.js';
+import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
 import { showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
+import { prescrizioneConsigliata } from '../core/prescrizione.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
@@ -117,6 +118,9 @@ export async function editor(ctx, params) {
     : { name: '', goal: '', sessions: [emptySession(0, 'Seduta A')] };
   let dirty = false;
   const touch = () => { dirty = true; };
+  const profiloEditor = await repo.getProfile();
+  // perché la prescrizione proposta ha quei numeri (solo per gli esercizi aggiunti ora: non si salva nella scheda)
+  const perche = new Map();
 
   const sessionsBox = h('div');
   const name = h('input', { type: 'text', value: draft.name, placeholder: 'Per esempio: Blocco di forza', 'aria-label': 'Nome della scheda', onInput: (e) => { draft.name = e.target.value; touch(); } });
@@ -164,7 +168,10 @@ export async function editor(ctx, params) {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });
         if (!ex) return;
         exMap.set(ex.id, ex);
-        const pe = newPrescription(ex);
+        // prescrizione nel contesto del profilo (esperienza, fase, priorità): una proposta con il suo perché, sempre modificabile
+        const consigliata = prescrizioneConsigliata(ex, { profilo: profiloEditor });
+        const pe = consigliata.pe;
+        perche.set(pe.id, consigliata);
         s.exercises.push(pe); touch(); draw();
         editPrescription(pe, ex, draw);
       } }, icon('piu'), 'Aggiungi esercizio'))),
@@ -184,6 +191,15 @@ export async function editor(ctx, params) {
     return h('div', { style: 'margin:var(--sp-2) 0' },
       h('div', { class: 'row between' }, h('span', null, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}`), switchEl(!!pe.abbinato, (v) => { if (v) pe.abbinato = true; else delete pe.abbinato; touch(); }, 'Superset con l\'esercizio sopra')),
       h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, c.ok ? 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' : `Non più valido: ${c.motivo} Verrà sciolto.`));
+  }
+
+  // «Perché questi numeri»: le ragioni della proposta, con la provenienza di ciascuna, e gli avvisi
+  function perchePrescrizione(c) {
+    return h('details', { class: 'chart-data' },
+      h('summary', null, `Perché questi numeri (${c.affidabilita === 'documento' ? 'base dai documenti' : 'base orientativa'})`),
+      h('ul', { class: 'foot', style: 'margin:var(--sp-2) 0 0;padding-left:var(--sp-4)' }, c.motivi.map((m) => h('li', null, `${m.testo} `, h('span', { class: 'fs-cap' }, `[${m.fonte}]`)))),
+      c.avvisi.length ? h('div', { class: 'notice warn mt-2' }, icon('attenzione'), h('div', null, c.avvisi.map((a) => a.testo).join(' '))) : null,
+      h('p', { class: 'foot mt-2' }, 'È una proposta di partenza: cambia pure i valori.'));
   }
 
   const prescrizioniSalvate = new Map((existing?.active.sessions || []).flatMap((s) => s.exercises.map((pe) => [pe.id, pe])));
@@ -211,6 +227,7 @@ export async function editor(ctx, params) {
       };
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
         h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
+        perche.has(pe.id) ? perchePrescrizione(perche.get(pe.id)) : null,
         ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
           h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),

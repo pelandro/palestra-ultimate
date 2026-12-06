@@ -70,6 +70,40 @@ export const PARAMETRI = {
   'garmin.minutiTraTentativi': { v: 30, fonte: 'scelta', nota: 'Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti.' },
   'garmin.giorniAggiornamento': { v: 14, fonte: 'scelta', nota: 'Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31).' },
   'prestazione.cambioMinimoPct': { v: 2.5, fonte: 'scelta', nota: 'Soglia di partenza per i test senza dati di affidabilità (505, pro-agility, squat jump, salto in lungo): sotto il 2,5% un risultato è «stabile», ma non è una soglia validata.' },
+
+  // ---- Prescrizione consigliata (core/prescrizione.js)
+  'prescrizione.rpeMaxPrincipiante': { v: 7, fonte: 'scelta', nota: "Con esperienza breve (meno di 1 anno) lo sforzo obiettivo di forza e potenza non supera RPE 7, circa 3 ripetizioni in riserva. Scelta prudente: i guadagni di forza risultano simili con riserve diverse (MB33) e la priorità è la tecnica." },
+  'prescrizione.serieMaxPrincipiante': { v: 3, fonte: 'documento', rif: 'MB32', nota: "Con esperienza breve i lavori principali partono da al massimo 3 serie: per la forza 2–3 serie per esercizio bastano (position stand ACSM 2026, adulti sani)." },
+  'prescrizione.livelloAvanzato': { v: 3, fonte: 'scelta', nota: "Esercizi di livello 3 (avanzati) con esperienza breve: si suggerisce una versione più facile, senza toglierli." },
+  'prescrizione.riduzioneSerieStagione': { v: 1, fonte: 'scelta', nota: "In stagione i lavori principali e complementari perdono una serie (mai sotto 2), con stessi carichi e ripetizioni. Scelta applicata ispirata al mantenimento con meno volume e intensità mantenuta (MB36, calciatori: trasferimento all'Ultimate non stabilito)." },
+  'prescrizione.seriePriorita': { v: 1, fonte: 'scelta', nota: "Un esercizio che allena una priorità del profilo riceve una serie in più (fino al massimo di 5). Le ricerche non dicono come distribuire le priorità: è una scelta dell'app." },
+  'prescrizione.riduzioneVolumeGaraPct': { v: 50, fonte: 'documento', rif: 'MB36', nota: "Vicino a una gara le serie scendono circa della metà, senza ridurre carico né ripetizioni: nel taper il volume scende del 41–60% mantenendo intensità e frequenza (sport prevalentemente individuali; trasferimento all'Ultimate non stabilito)." },
+  'prescrizione.ripetizioniMaxPotenza': { v: 24, fonte: 'documento', rif: 'MB32', nota: "Negli esercizi di potenza con carico al massimo circa 24 ripetizioni in tutto per esercizio (volume basso-moderato e fase concentrica veloce, ACSM 2026)." },
+
+  // ---- Controllo della scheda (core/qualitaProgramma.js) e durata stimata (core/durata.js)
+  'qualita.oreDistanzaCampo': { v: 3, fonte: 'documento', rif: 'MB35', nota: "Palestra esplosiva e allenamento di campo nello stesso giorno: si suggerisce di separarli di almeno 3 ore. Nello studio l'interferenza con la forza esplosiva non era significativa con almeno 3 ore di distanza; l'aerobico studiato non equivale a un allenamento di Ultimate." },
+  'qualita.orePrimaGara': { v: 48, fonte: 'documento', rif: 'MB25', nota: "Tra una seduta di forza o potenza per le gambe e una partita si lasciano almeno 48 ore: è il recupero più usato dai tecnici, non una soglia sperimentale." },
+  'qualita.frequenzaForza': { v: 2, fonte: 'documento', rif: 'MB32', nota: "Se la forza è una priorità, la scheda la allena in almeno 2 sedute a settimana (ACSM 2026: almeno 2 sedute a settimana per la forza)." },
+  'qualita.prevenzioneSettimana': { v: 1, fonte: 'documento', rif: 'MB38', nota: "Almeno una seduta a settimana con un lavoro per ischiocrurali o adduttori: i protocolli studiati in stagione scendono a 1 volta a settimana e funzionano con la continuità." },
+  'qualita.squilibrioRapporto': { v: 2, fonte: 'scelta', nota: "Serie di spinta oltre il doppio di quelle di tirata (o viceversa), o di ginocchio oltre il doppio di quelle d'anca: si chiede se è voluto. Non è un limite: le ricerche fornite non danno un rapporto ideale." },
+  'qualita.squilibrioMinSerie': { v: 6, fonte: 'scelta', nota: "Lo squilibrio si guarda solo se le due parti insieme hanno almeno 6 serie nella settimana: con pochi esercizi il rapporto non dice nulla." },
+  'durata.secondiRipetizione': { v: 4, fonte: 'scelta', nota: "Tempo stimato per una ripetizione (discesa controllata e salita), per stimare la durata di una seduta." },
+  'durata.secondiPreparazioneSerie': { v: 20, fonte: 'scelta', nota: "Tempo stimato per prepararsi a ogni serie (posizione, carico, respirazione)." },
+  'durata.secondiCambioEsercizio': { v: 90, fonte: 'scelta', nota: "Tempo stimato per passare da un esercizio al successivo (attrezzi e carichi)." },
+  'durata.minutiRiscaldamento': { v: 10, fonte: 'documento', rif: 'MB16', nota: "Riscaldamento e mobilità inclusi nella durata stimata: il documento di partenza indica 8–12 minuti (indicazione di coach)." },
+  'durata.recuperoPredefinitoSec': { v: 90, fonte: 'scelta', nota: "Recupero usato nella stima quando la prescrizione non lo indica (come il recupero predefinito delle impostazioni)." },
+
+  // ---- Adattamento della scheda intera (core/adattamento.js)
+  'adattamento.settimane': { v: 4, fonte: 'scelta', nota: "L'andamento della scheda si guarda sulle ultime 4 settimane: abbastanza per non reagire a una seduta sola." },
+  'adattamento.minSedutePreviste': { v: 4, fonte: 'scelta', nota: "Servono almeno 4 sedute previste nel periodo per parlare di aderenza." },
+  'adattamento.aderenzaBassaPct': { v: 60, fonte: 'scelta', nota: "Meno del 60% delle sedute previste svolte: si propone una scheda più sostenibile (meno sedute o più brevi), mai di recuperare quelle saltate." },
+  'adattamento.minSeduteDurata': { v: 3, fonte: 'scelta', nota: "Servono almeno 3 sedute svolte con la durata registrata per confrontarla con il tempo disponibile." },
+  'adattamento.durataOltrePct': { v: 15, fonte: 'scelta', nota: "Durata mediana delle sedute oltre il tempo disponibile del 15%: si propone di accorciare partendo da ciò che non è prioritario." },
+  'adattamento.quotaStalliPct': { v: 50, fonte: 'scelta', nota: "Almeno metà degli esercizi principali in stallo nello stesso periodo: si propone di rivedere il blocco (non lo si cambia da soli)." },
+  'adattamento.quotaSforzoAltoPct': { v: 50, fonte: 'scelta', nota: "Sforzo oltre l'obiettivo nella maggior parte (almeno metà) delle sedute del periodo: si propone una settimana più leggera, solo se anche un altro segnale va nella stessa direzione." },
+
+  // ---- Test di velocità e resistenza intermittente
+  'prestazione.cvYoyo': { v: 4.9, fonte: 'documento', rif: 'MB40', nota: "Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura." },
 };
 
 export const p = (chiave) => {

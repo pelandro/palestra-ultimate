@@ -220,6 +220,32 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `prestazione.mdcSprint20` | 0,057 | documento di partenza (MB26) | Variazione minima rilevabile (MDC95) dello sprint 0–20 m con fotocellule, in secondi. |
 | `prestazione.giorniMinimiTest` | 7 | documento di partenza (MB26) | La finestra tra due test dello stesso tipo più usata negli studi è di 7 giorni: più ravvicinati si segnalano. |
 | `prestazione.cambioMinimoPct` | 2,5 | scelta applicata | Soglia di partenza per i test senza dati di affidabilità (505, pro-agility, squat jump, salto in lungo): sotto il 2,5% un risultato è «stabile», ma non è una soglia validata. |
+| `prescrizione.rpeMaxPrincipiante` | 7 | scelta applicata | Con esperienza breve (meno di 1 anno) lo sforzo obiettivo di forza e potenza non supera RPE 7, circa 3 ripetizioni in riserva. Scelta prudente: i guadagni di forza risultano simili con riserve diverse (MB33) e la priorità è la tecnica. |
+| `prescrizione.serieMaxPrincipiante` | 3 | documento di partenza (MB32) | Con esperienza breve i lavori principali partono da al massimo 3 serie: per la forza 2–3 serie per esercizio bastano (position stand ACSM 2026, adulti sani). |
+| `prescrizione.livelloAvanzato` | 3 | scelta applicata | Esercizi di livello 3 (avanzati) con esperienza breve: si suggerisce una versione più facile, senza toglierli. |
+| `prescrizione.riduzioneSerieStagione` | 1 | scelta applicata | In stagione i lavori principali e complementari perdono una serie (mai sotto 2), con stessi carichi e ripetizioni. Scelta applicata ispirata al mantenimento con meno volume e intensità mantenuta (MB36, calciatori: trasferimento all'Ultimate non stabilito). |
+| `prescrizione.seriePriorita` | 1 | scelta applicata | Un esercizio che allena una priorità del profilo riceve una serie in più (fino al massimo di 5). Le ricerche non dicono come distribuire le priorità: è una scelta dell'app. |
+| `prescrizione.riduzioneVolumeGaraPct` | 50 | documento di partenza (MB36) | Vicino a una gara le serie scendono circa della metà, senza ridurre carico né ripetizioni: nel taper il volume scende del 41–60% mantenendo intensità e frequenza (sport prevalentemente individuali; trasferimento all'Ultimate non stabilito). |
+| `prescrizione.ripetizioniMaxPotenza` | 24 | documento di partenza (MB32) | Negli esercizi di potenza con carico al massimo circa 24 ripetizioni in tutto per esercizio (volume basso-moderato e fase concentrica veloce, ACSM 2026). |
+| `qualita.oreDistanzaCampo` | 3 | documento di partenza (MB35) | Palestra esplosiva e allenamento di campo nello stesso giorno: si suggerisce di separarli di almeno 3 ore. Nello studio l'interferenza con la forza esplosiva non era significativa con almeno 3 ore di distanza; l'aerobico studiato non equivale a un allenamento di Ultimate. |
+| `qualita.orePrimaGara` | 48 | documento di partenza (MB25) | Tra una seduta di forza o potenza per le gambe e una partita si lasciano almeno 48 ore: è il recupero più usato dai tecnici, non una soglia sperimentale. |
+| `qualita.frequenzaForza` | 2 | documento di partenza (MB32) | Se la forza è una priorità, la scheda la allena in almeno 2 sedute a settimana (ACSM 2026: almeno 2 sedute a settimana per la forza). |
+| `qualita.prevenzioneSettimana` | 1 | documento di partenza (MB38) | Almeno una seduta a settimana con un lavoro per ischiocrurali o adduttori: i protocolli studiati in stagione scendono a 1 volta a settimana e funzionano con la continuità. |
+| `qualita.squilibrioRapporto` | 2 | scelta applicata | Serie di spinta oltre il doppio di quelle di tirata (o viceversa), o di ginocchio oltre il doppio di quelle d'anca: si chiede se è voluto. Non è un limite: le ricerche fornite non danno un rapporto ideale. |
+| `qualita.squilibrioMinSerie` | 6 | scelta applicata | Lo squilibrio si guarda solo se le due parti insieme hanno almeno 6 serie nella settimana: con pochi esercizi il rapporto non dice nulla. |
+| `durata.secondiRipetizione` | 4 | scelta applicata | Tempo stimato per una ripetizione (discesa controllata e salita), per stimare la durata di una seduta. |
+| `durata.secondiPreparazioneSerie` | 20 | scelta applicata | Tempo stimato per prepararsi a ogni serie (posizione, carico, respirazione). |
+| `durata.secondiCambioEsercizio` | 90 | scelta applicata | Tempo stimato per passare da un esercizio al successivo (attrezzi e carichi). |
+| `durata.minutiRiscaldamento` | 10 | documento di partenza (MB16) | Riscaldamento e mobilità inclusi nella durata stimata: il documento di partenza indica 8–12 minuti (indicazione di coach). |
+| `durata.recuperoPredefinitoSec` | 90 | scelta applicata | Recupero usato nella stima quando la prescrizione non lo indica (come il recupero predefinito delle impostazioni). |
+| `adattamento.settimane` | 4 | scelta applicata | L'andamento della scheda si guarda sulle ultime 4 settimane: abbastanza per non reagire a una seduta sola. |
+| `adattamento.minSedutePreviste` | 4 | scelta applicata | Servono almeno 4 sedute previste nel periodo per parlare di aderenza. |
+| `adattamento.aderenzaBassaPct` | 60 | scelta applicata | Meno del 60% delle sedute previste svolte: si propone una scheda più sostenibile (meno sedute o più brevi), mai di recuperare quelle saltate. |
+| `adattamento.minSeduteDurata` | 3 | scelta applicata | Servono almeno 3 sedute svolte con la durata registrata per confrontarla con il tempo disponibile. |
+| `adattamento.durataOltrePct` | 15 | scelta applicata | Durata mediana delle sedute oltre il tempo disponibile del 15%: si propone di accorciare partendo da ciò che non è prioritario. |
+| `adattamento.quotaStalliPct` | 50 | scelta applicata | Almeno metà degli esercizi principali in stallo nello stesso periodo: si propone di rivedere il blocco (non lo si cambia da soli). |
+| `adattamento.quotaSforzoAltoPct` | 50 | scelta applicata | Sforzo oltre l'obiettivo nella maggior parte (almeno metà) delle sedute del periodo: si propone una settimana più leggera, solo se anche un altro segnale va nella stessa direzione. |
+| `prestazione.cvYoyo` | 4,9 | documento di partenza (MB40) | Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura. |
 
 ## Che cosa dicono le ricerche (e che cosa no)
 
