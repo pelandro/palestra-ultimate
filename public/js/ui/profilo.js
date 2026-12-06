@@ -3,7 +3,9 @@ import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segment
 import { recoverySheet } from './recupero.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
-import { PROFILE_FIELDS, isProfileEmpty, validaProfilo } from '../core/profile.js';
+import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, isProfileEmpty, validaProfilo } from '../core/profile.js';
+import { GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
+import { pickExercise } from './elencoEsercizi.js';
 import { ATTREZZI } from '../core/catalog.js';
 import { validateBackup, migrateBackup, setsToCsv } from '../core/backup.js';
 import { formatDate, dateStr, daysBetween, addDays } from '../core/dates.js';
@@ -109,7 +111,38 @@ export async function dati(ctx) {
     for (const f of g.items) {
       const lunga = f.label.length > LUNGA;
       const unita = f.unit ? ` (${f.unit})` : '';
-      if (f.type === 'equipment') {
+      if (f.type === 'priorities') {
+        const box = h('div', { class: 'checks', style: 'padding:var(--sp-2) 0', role: 'group', 'aria-label': f.label });
+        const disegna = () => {
+          const pieno = draft.priorita.length >= PRIORITA_MAX;
+          box.replaceChildren(...Object.entries(PRIORITA).map(([k, v]) => {
+            const attivo = draft.priorita.includes(k);
+            return h('label', null, h('input', { type: 'checkbox', checked: attivo, disabled: pieno && !attivo, onChange: (e) => { draft.priorita = e.target.checked ? [...draft.priorita, k] : draft.priorita.filter((x) => x !== k); checkOne(f.key); disegna(); } }), v);
+          }));
+        };
+        disegna();
+        cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
+      } else if (f.type === 'weekdays') {
+        const box = h('div', { class: 'daypick', role: 'group', 'aria-label': f.label, style: 'padding:var(--sp-2) 0' });
+        const disegna = () => box.replaceChildren(...GIORNI_BREVI.map((g, gi) => {
+          const wd = gi + 1;
+          const attivo = (draft[f.key] || []).includes(wd);
+          return h('button', { type: 'button', 'aria-pressed': String(attivo), 'aria-label': GIORNI_NOMI[gi], onClick: () => { draft[f.key] = attivo ? draft[f.key].filter((x) => x !== wd) : [...(draft[f.key] || []), wd].sort((a, b) => a - b); disegna(); } }, g);
+        }));
+        disegna();
+        cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
+      } else if (f.type === 'exercises') {
+        const box = h('div', { class: 'chips', style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
+        const nomi = new Map((await ctx.repo.listExercises({ withArchived: true })).map((e) => [e.id, e.name]));
+        const disegna = () => box.replaceChildren(
+          ...(draft[f.key] || []).map((id) => h('button', { type: 'button', class: 'chip', 'aria-label': `Togli ${nomi.get(id) || id} dagli esercizi da evitare`, onClick: () => { draft[f.key] = draft[f.key].filter((x) => x !== id); disegna(); } }, `${nomi.get(id) || id} ✕`)),
+          h('button', { type: 'button', class: 'chip', onClick: async () => {
+            const e = await pickExercise(ctx.repo, { title: 'Esercizio da evitare', exclude: draft[f.key] || [] });
+            if (e) { nomi.set(e.id, e.name); draft[f.key] = [...(draft[f.key] || []), e.id]; checkOne(f.key); disegna(); }
+          } }, '+ Aggiungi'));
+        disegna();
+        cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
+      } else if (f.type === 'equipment') {
         cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label),
           h('div', { class: 'checks', style: 'padding:var(--sp-2) 0' }, Object.entries(ATTREZZI).map(([k, v]) => h('label', null, h('input', { type: 'checkbox', checked: draft.attrezzatura.includes(k), onChange: (e) => { draft.attrezzatura = e.target.checked ? [...draft.attrezzatura, k] : draft.attrezzatura.filter((x) => x !== k); } }), v)))));
       } else if (f.type === 'select') {
@@ -131,7 +164,7 @@ export async function dati(ctx) {
       }
     }
     root.append(groupH(g.group), h('div', { class: 'list' }, cells));
-    const hints = g.items.filter((f) => f.hint && f.type !== 'textarea').map((f) => f.hint);
+    const hints = g.items.filter((f) => f.hint && f.type !== 'textarea').map((f) => f.hint); // i campi a scelta mettono la spiegazione sotto il gruppo
     if (hints.length) root.append(groupF(hints.join(' ')));
   }
   root.append(h('button', { class: 'btn primary block mt-5', onClick: save }, 'Salva profilo'));

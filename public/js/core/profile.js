@@ -1,5 +1,23 @@
 // Profilo atleta: campi predisposti ma VUOTI. Nessun valore inventato né predefinito.
+// 0.19.0: campi strutturati facoltativi (priorità, giorni di campo e di partita, esercizi da evitare) che il motore delle
+// prescrizioni, il controllo della scheda e la creazione guidata possono leggere; i testi liberi restano.
+// I profili salvati prima non li hanno: valgono come vuoti (nessun cambio di formato).
 import { ATTREZZI } from './catalog.js';
+
+// Priorità di allenamento che l'app sa usare (al massimo PRIORITA_MAX). Sono capacità complementari, non alternative:
+// sceglierne alcune dice dove mettere più serie e più frequenza, non che le altre spariscano.
+export const PRIORITA = {
+  forza: 'Forza',
+  potenza: 'Salti e potenza',
+  velocita: 'Accelerazione e velocità',
+  frenata: 'Frenate e cambi di direzione',
+  resistenza: 'Resistenza nel gioco (sprint ripetuti)',
+  prevenzione: 'Robustezza e prevenzione',
+  massa: 'Massa muscolare',
+  mobilita: 'Mobilità',
+};
+export const PRIORITA_MAX = 3;
+export const EVITATI_MAX = 40;
 
 export const PROFILE_FIELDS = [
   { group: 'Dati di base', items: [
@@ -18,13 +36,17 @@ export const PROFILE_FIELDS = [
     { key: 'faseStagione', label: 'Fase della stagione', type: 'select', options: ['', 'Fuori stagione', 'Preparazione', 'In stagione', 'Pausa o recupero'] },
   ] },
   { group: 'Obiettivi e disponibilità', items: [
-    { key: 'obiettivi', label: 'Obiettivi e priorità', type: 'textarea' },
+    { key: 'priorita', label: 'Priorità (fino a 3)', type: 'priorities', hint: 'Dove mettere più lavoro. Le altre capacità restano, con meno serie.' },
+    { key: 'obiettivi', label: 'Obiettivi in parole', type: 'textarea' },
     { key: 'giorniSettimana', label: 'Giorni di palestra a settimana', type: 'number', min: 0, max: 7, int: true },
     { key: 'minutiSeduta', label: 'Durata massima di una seduta', type: 'number', unit: 'min', min: 10, max: 240, int: true },
     { key: 'attrezzatura', label: 'Attrezzatura disponibile', type: 'equipment' },
+    { key: 'giorniCampo', label: 'Giorni di allenamento di Ultimate', type: 'weekdays', hint: 'Allenamenti in campo abituali: servono a non mettere gambe pesanti o salti il giorno prima.' },
+    { key: 'giorniPartita', label: 'Giorni di partita abituali', type: 'weekdays', hint: 'Partite di campionato o amichevoli ricorrenti. Tornei e partite singole si segnano nel calendario.' },
   ] },
   { group: 'Limitazioni (facoltativo)', items: [
     { key: 'limitazioni', label: 'Limitazioni, esercizi non tollerati, infortuni passati', type: 'textarea', hint: 'Solo se vuoi inserirli. L\'app non fa diagnosi né propone riabilitazione.' },
+    { key: 'eserciziEvitati', label: 'Esercizi da evitare', type: 'exercises', hint: 'Non verranno proposti dalla creazione guidata né tra le alternative. Restano nel catalogo e puoi sempre usarli a mano.' },
   ] },
   { group: 'Note', items: [
     { key: 'note', label: 'Note libere', type: 'textarea' },
@@ -32,10 +54,12 @@ export const PROFILE_FIELDS = [
 ];
 
 export const PROFILE_KEYS = PROFILE_FIELDS.flatMap((g) => g.items.map((i) => i.key));
+const ARRAY_TYPES = new Set(['equipment', 'priorities', 'weekdays', 'exercises']);
+const ARRAY_KEYS = new Set(PROFILE_FIELDS.flatMap((g) => g.items.filter((i) => ARRAY_TYPES.has(i.type)).map((i) => i.key)));
 
 export function emptyProfile() {
   const f = {};
-  for (const k of PROFILE_KEYS) f[k] = k === 'attrezzatura' ? [] : '';
+  for (const k of PROFILE_KEYS) f[k] = ARRAY_KEYS.has(k) ? [] : '';
   return f;
 }
 
@@ -100,6 +124,23 @@ export function validaProfilo(fields) {
         if (!Array.isArray(raw) && raw != null && raw !== '') errors[f.key] = `${f.label}: elenco non valido.`;
         else if (sconosciuti.length) errors[f.key] = `${f.label}: voce non riconosciuta (${sconosciuti[0]}).`;
         else out[f.key] = [...new Set(arr)];
+      } else if (f.type === 'priorities' || f.type === 'weekdays' || f.type === 'exercises') {
+        const arr = raw == null || raw === '' ? [] : raw;
+        if (!Array.isArray(arr)) { errors[f.key] = `${f.label}: elenco non valido.`; continue; }
+        const unici = [...new Set(arr)];
+        if (f.type === 'priorities') {
+          const x = unici.find((k) => !(k in PRIORITA));
+          if (x != null) errors[f.key] = `${f.label}: voce non riconosciuta (${x}).`;
+          else if (unici.length > PRIORITA_MAX) errors[f.key] = `${f.label}: al massimo ${PRIORITA_MAX}.`;
+          else out[f.key] = unici;
+        } else if (f.type === 'weekdays') {
+          if (unici.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) errors[f.key] = `${f.label}: giorni da 1 (lunedì) a 7 (domenica).`;
+          else out[f.key] = unici.sort((a, b) => a - b);
+        } else {
+          if (unici.some((id) => typeof id !== 'string' || !id.trim() || id.length > 80)) errors[f.key] = `${f.label}: elenco non valido.`;
+          else if (unici.length > EVITATI_MAX) errors[f.key] = `${f.label}: al massimo ${EVITATI_MAX}.`;
+          else out[f.key] = unici;
+        }
       } else {
         const t = String(raw ?? '').trim();
         const max = f.type === 'textarea' ? LIMITE_TESTO_LUNGO : LIMITE_TESTO;
