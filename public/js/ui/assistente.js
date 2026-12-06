@@ -105,7 +105,7 @@ export async function hub(ctx) {
       sw('test', 'Test atletici', 'Risultati con protocollo e lato')),
     groupH('Metodo'),
     list(sw('generali', 'Anche esercizi generali', 'Schiena, braccia, petto, spalle: di norma no, così la scheda resta specifica per l\'Ultimate')),
-    list(sw('base', 'Base metodologica', `${BASE.length} punti dalle tue ricerche (Consensus e Perplexity), con il livello di evidenza di ciascuno`)),
+    list(sw('base', 'Base metodologica', `${BASE.length} punti dalle tue ricerche (Consensus e Perplexity) e da fonti verificate su PubMed, con il livello di evidenza di ciascuno`)),
     groupF('Meno dati invii, meno precisa sarà la proposta. La base metodologica non contiene dati personali: senza, Claude si affida solo alle sue conoscenze generali. Le informazioni di salute non vengono mai interpretate dall\'app.'),
     anteprima, bottoni));
   aggiorna();
