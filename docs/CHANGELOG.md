@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.20.0
+
+Nuovo motore di creazione delle schede («Crea con la guida»), senza AI e senza cambi del formato dei dati.
+
+- **Fonti**: nuovo documento `docs/kit/06_motore_schede_fonti.md` (Pelland 2026 sul volume, frequenza, mantenimento in stagione, periodizzazione, autoregolazione, cambio di direzione, lavoro unilaterale, uomini e donne, carico e variabilità cardiaca), abstract verificati, e nove punti nuovi della base metodologica (MB41–MB49). Ciò che le fonti non dicono è dichiarato scelta dell'app.
+- **Questionario adattivo**: obiettivo principale e fino a due secondari, capacità su cui insistere, sport, fase della stagione, giorni di campo e di partita (solo con uno sport di campo), sedute, minuti e giorni disponibili, esperienza, familiarità con l'RPE (solo con un po' di esperienza), zone delicate senza diagnosi. Tutto facoltativo; le risposte partono dal profilo e lo aggiornano solo se lo scegli.
+- **Riepilogo dei dati** con l'origine di ognuno: dichiarato, misurato, scelta dell'app o mancante.
+- **Motore**: muscoli diretti e indiretti per ogni esercizio, volume per muscolo in serie frazionarie (le indirette contano metà) confrontato con un riferimento per obiettivo e livello; scelta degli esercizi con criteri in ordine e non con punteggi; scopo di ogni esercizio (forza, moderata, massa) con ripetizioni, sforzo e recupero; metodo di progressione per profilo (lineare, doppia, ondulata, mantenimento), sempre con la regola delle 2 sedute; giorni lontani dalle partite; correzioni automatiche spiegate (forza in almeno 2 sedute, equilibrio tra movimenti, volume, tempo).
+- **Anteprima**: focus di ogni seduta, «Cambia» su ogni esercizio con alternative dello stesso scopo, «Altri esercizi», volume per muscolo, correzioni, zone delicate e controlli. Le sostituzioni fatte a mano restano anche dopo una rigenerazione.
+- **Profilo**: campi facoltativi nuovi (obiettivo principale e secondari, sport, familiarità con l'RPE, giorni disponibili, zone delicate).
+- **Richiesta a Claude**: spiega i campi nuovi; le zone delicate seguono la stessa scelta delle limitazioni.
+- Prove: profili di prova A–J e casi limite (`tests/motore.test.js`).
+
 ## 0.19.0
 
 Revisione della preparazione atletica e del motore delle schede.

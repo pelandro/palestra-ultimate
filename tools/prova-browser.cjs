@@ -368,7 +368,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('BASE METODOLOGICA'));
   await page.getByRole('switch', { name: 'Base metodologica' }).click(); // si rimette
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('MB19 ['));
-  await page.getByRole('switch', { name: 'Limitazioni e infortuni' }).click();
+  await page.getByRole('switch', { name: 'Limitazioni, infortuni e zone delicate' }).click();
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"limitazioni"'));
   await shot('31-richiesta-mostrata');
   // risposte non valide: nulla viene importato
@@ -750,15 +750,36 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await page.setViewportSize({ width: w, height: hgt });
     await vai('schede');
     await page.getByRole('link', { name: /Crea con la guida/ }).click();
-    await page.waitForSelector('h2:text("1. Sedute a settimana")');
+    await page.waitForSelector('h2:text("1. Obiettivo")');
+    // domanda adattiva: la familiarità con l'RPE compare solo con un po' di esperienza
+    await page.getByRole('combobox', { name: 'Esperienza in palestra' }).selectOption('Nessuna o quasi');
+    assert.equal(await page.getByRole('combobox', { name: /Usi RPE/ }).count(), 0, 'senza esperienza non si chiede l\'RPE');
+    await page.getByRole('combobox', { name: 'Esperienza in palestra' }).selectOption('1–3 anni');
+    assert.equal(await page.getByRole('combobox', { name: /Usi RPE/ }).count(), 1, 'con esperienza si chiede l\'RPE');
+    // senza sport di campo spariscono i giorni di campo e di partita
+    await page.getByRole('combobox', { name: 'Sport praticato' }).selectOption('Nessuno sport');
+    assert.equal(await page.getByRole('group', { name: 'Giorni di partita abituali' }).count(), 0, 'senza sport niente giorni di partita');
+    await page.getByRole('combobox', { name: 'Sport praticato' }).selectOption('Ultimate');
+    assert.equal(await page.getByRole('group', { name: 'Giorni di partita abituali' }).count(), 1, 'con l\'Ultimate i giorni di partita');
     await page.getByRole('group', { name: 'Sedute a settimana' }).getByRole('button', { name: '3' }).click();
     await btn('Mostra la bozza').click();
     await page.waitForSelector('h2:text("Bozza")');
     assert.equal(await page.locator('.card .card-h:has-text("Seduta")').count(), 3, 'tre sedute nella bozza');
+    assert.ok(await page.locator('h2:text("Riepilogo dei dati")').count(), 'riepilogo con l\'origine dei dati');
+    assert.ok(await page.locator('h2:text("Volume per muscolo")').count(), 'volume per muscolo');
     assert.ok(await page.locator('h2:text("Perché così")').count(), 'la bozza spiega le scelte');
     assert.ok(await page.locator('text=scelte dell\'app').count(), 'modelli dichiarati come scelte applicate');
     await shot(`55b-guidata-${w}`);
   }
+  // sostituzione di un esercizio: resta dopo «Altri esercizi»
+  await page.locator('.card .cell:has-text("Cambia")').first().click();
+  await page.waitForSelector('.sheet h2:text-matches("Al posto di")');
+  const sceltaNome = (await page.locator('.sheet .list .cell .t').first().textContent()).trim();
+  await page.locator('.sheet .list .cell').first().click();
+  await page.waitForSelector('text=scelto da te');
+  await btn('Altri esercizi').click();
+  await page.waitForSelector('text=scelto da te');
+  assert.ok(await page.locator(`.card .cell .t:text-is("${sceltaNome}")`).count(), 'la sostituzione fatta a mano resta dopo la rigenerazione');
   await page.setViewportSize({ width: 390, height: 844 });
   await btn('Apri nell\'editor').click();
   await page.waitForSelector('text=Bozza dalla creazione guidata.');

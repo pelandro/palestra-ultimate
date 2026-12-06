@@ -19,6 +19,18 @@ export const PRIORITA = {
 export const PRIORITA_MAX = 3;
 export const EVITATI_MAX = 40;
 
+// 0.20.0: obiettivi (uno primario e fino a due secondari), sport praticato, familiarità con RPE/RIR, giorni disponibili e
+// zone delicate. Ognuno cambia una decisione del motore di creazione (core/obiettivi.js, core/generatore.js); ciò che non
+// cambierebbe nulla non si chiede (per esempio il sesso: con lo stesso programma gli adattamenti sono simili, MB48).
+// Le scelte a tendina salvano il testo mostrato (come l'esperienza); gli elenchi salvano le chiavi.
+export const OBIETTIVI_SECONDARI = {
+  forza: 'Forza', massa: 'Massa muscolare', atletismo: 'Potenza e velocità', sport: 'Prestazione nello sport', forma: 'Forma fisica generale',
+};
+export const SECONDARI_MAX = 2;
+export const ZONE_DELICATE = {
+  spalla: 'Spalla', gomito: 'Gomito o polso', schiena: 'Schiena bassa', anca: 'Anca o inguine', ginocchio: 'Ginocchio', caviglia: 'Caviglia o piede',
+};
+
 export const PROFILE_FIELDS = [
   { group: 'Dati di base', items: [
     { key: 'nome', label: 'Nome o soprannome', type: 'text' },
@@ -28,24 +40,30 @@ export const PROFILE_FIELDS = [
   ] },
   { group: 'Esperienza', items: [
     { key: 'esperienzaPalestra', label: 'Esperienza in palestra', type: 'select', options: ['', 'Nessuna o quasi', 'Meno di 1 anno', '1–3 anni', 'Più di 3 anni'] },
+    { key: 'familiaritaRpe', label: 'Usi RPE o ripetizioni in riserva?', type: 'select', options: ['', 'Sì, abitualmente', 'Un po\'', 'No'], hint: 'RPE: quanto è stata dura una serie da 1 a 10; ripetizioni in riserva: quante ne avresti fatte ancora. Se non li usi, la scheda si regola sulle ripetizioni.' },
     { key: 'livelloTecnico', label: 'Livello tecnico degli esercizi', type: 'textarea', hint: 'Quali esercizi sai eseguire bene, quali vuoi imparare.' },
   ] },
-  { group: 'Ultimate', items: [
+  { group: 'Sport', items: [
+    { key: 'sport', label: 'Sport praticato', type: 'select', options: ['', 'Ultimate', 'Altro sport con corsa, salti e cambi di direzione', 'Sport senza corsa né salti', 'Nessuno sport'], hint: 'Decide se la scheda comprende salti, frenate, sprint e la prevenzione per chi corre.' },
     { key: 'ruoli', label: 'Ruolo o ruoli', type: 'text', hint: 'Per esempio handler, cutter, difesa.' },
     { key: 'caratteristiche', label: 'Caratteristiche di gioco', type: 'textarea' },
     { key: 'faseStagione', label: 'Fase della stagione', type: 'select', options: ['', 'Fuori stagione', 'Preparazione', 'In stagione', 'Pausa o recupero'] },
   ] },
   { group: 'Obiettivi e disponibilità', items: [
+    { key: 'obiettivoPrimario', label: 'Obiettivo principale', type: 'select', options: ['', 'Forza', 'Massa muscolare', 'Potenza e velocità', 'Prestazione nello sport', 'Forma fisica generale'], hint: 'Decide volume, ripetizioni, sforzo e recuperi della scheda.' },
+    { key: 'obiettiviSecondari', label: 'Obiettivi secondari (fino a 2)', type: 'multi', options: OBIETTIVI_SECONDARI, max: SECONDARI_MAX },
     { key: 'priorita', label: 'Priorità (fino a 3)', type: 'priorities', hint: 'Dove mettere più lavoro. Le altre capacità restano, con meno serie.' },
     { key: 'obiettivi', label: 'Obiettivi in parole', type: 'textarea' },
     { key: 'giorniSettimana', label: 'Giorni di palestra a settimana', type: 'number', min: 0, max: 7, int: true },
     { key: 'minutiSeduta', label: 'Durata massima di una seduta', type: 'number', unit: 'min', min: 10, max: 240, int: true },
+    { key: 'giorniDisponibili', label: 'Giorni in cui puoi andare in palestra', type: 'weekdays' },
     { key: 'attrezzatura', label: 'Attrezzatura disponibile', type: 'equipment' },
     { key: 'giorniCampo', label: 'Giorni di allenamento di Ultimate', type: 'weekdays', hint: 'Allenamenti in campo abituali: servono a non mettere gambe pesanti o salti il giorno prima.' },
     { key: 'giorniPartita', label: 'Giorni di partita abituali', type: 'weekdays', hint: 'Partite di campionato o amichevoli ricorrenti. Tornei e partite singole si segnano nel calendario.' },
   ] },
   { group: 'Limitazioni (facoltativo)', items: [
     { key: 'limitazioni', label: 'Limitazioni, esercizi non tollerati, infortuni passati', type: 'textarea', hint: 'Solo se vuoi inserirli. L\'app non fa diagnosi né propone riabilitazione.' },
+    { key: 'zoneDelicate', label: 'Zone delicate', type: 'multi', options: ZONE_DELICATE, hint: 'Facoltativo e senza diagnosi: la creazione guidata segnala gli esercizi della bozza che caricano molto quelle zone, così decidi tu (anche con chi ti segue).' },
     { key: 'eserciziEvitati', label: 'Esercizi da evitare', type: 'exercises', hint: 'Non verranno proposti dalla creazione guidata né tra le alternative. Restano nel catalogo e puoi sempre usarli a mano.' },
   ] },
   { group: 'Note', items: [
@@ -54,7 +72,7 @@ export const PROFILE_FIELDS = [
 ];
 
 export const PROFILE_KEYS = PROFILE_FIELDS.flatMap((g) => g.items.map((i) => i.key));
-const ARRAY_TYPES = new Set(['equipment', 'priorities', 'weekdays', 'exercises']);
+const ARRAY_TYPES = new Set(['equipment', 'priorities', 'weekdays', 'exercises', 'multi']);
 const ARRAY_KEYS = new Set(PROFILE_FIELDS.flatMap((g) => g.items.filter((i) => ARRAY_TYPES.has(i.type)).map((i) => i.key)));
 
 export function emptyProfile() {
@@ -124,6 +142,14 @@ export function validaProfilo(fields) {
         if (!Array.isArray(raw) && raw != null && raw !== '') errors[f.key] = `${f.label}: elenco non valido.`;
         else if (sconosciuti.length) errors[f.key] = `${f.label}: voce non riconosciuta (${sconosciuti[0]}).`;
         else out[f.key] = [...new Set(arr)];
+      } else if (f.type === 'multi') {
+        const arr = raw == null || raw === '' ? [] : raw;
+        if (!Array.isArray(arr)) { errors[f.key] = `${f.label}: elenco non valido.`; continue; }
+        const unici = [...new Set(arr)];
+        const x = unici.find((k) => !(k in f.options));
+        if (x != null) errors[f.key] = `${f.label}: voce non riconosciuta (${x}).`;
+        else if (f.max && unici.length > f.max) errors[f.key] = `${f.label}: al massimo ${f.max}.`;
+        else out[f.key] = unici;
       } else if (f.type === 'priorities' || f.type === 'weekdays' || f.type === 'exercises') {
         const arr = raw == null || raw === '' ? [] : raw;
         if (!Array.isArray(arr)) { errors[f.key] = `${f.label}: elenco non valido.`; continue; }

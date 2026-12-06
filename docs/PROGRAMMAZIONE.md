@@ -102,22 +102,89 @@ velocità, frenata, resistenza, prevenzione, massa e mobilità), `giorniCampo` e
 sempre senza diagnosi). Si escludono gli esercizi da evitare e, se l'attrezzatura è indicata, quelli che non si possono fare.
 La sostituzione in seduta e «Aggiungi alternativa» nell'editor usano lo stesso ordine (`preferitiPerSostituzione`).
 
-## Creazione guidata
+## Creazione guidata (motore di creazione)
 
-«Crea con la guida» (`generatore.js`, `ui/guidata.js`) è facoltativa e non usa l'AI: quattro scelte (sedute a settimana, minuti, priorità,
-giorni) e una **bozza** che si apre nell'editor normale, dove si cambia tutto prima di salvarla. La bozza:
+«Crea con la guida» (`obiettivi.js`, `muscoli.js`, `generatore.js`, `ui/guidata.js`) è facoltativa e non usa l'AI. Produce una
+**bozza** che si apre nell'editor normale, dove si cambia tutto prima di salvarla. Le fonti nuove sono in
+`docs/kit/06_motore_schede_fonti.md` (MB41–MB49, abstract verificati); ciò che le fonti non dicono è dichiarato **scelta applicata**.
 
-- segue modelli di seduta per 1–4 sedute nell'ordine del documento di partenza (salti e potenza, forza principale, una gamba, parte
-  alta, core, prevenzione: MB16) e copre le capacità complementari (MB4, MB11). **Modelli e distribuzione sono scelte applicate**, non
-  risultati di ricerca;
-- sceglie dal catalogo solo esercizi compatibili con attrezzatura, esercizi da evitare ed esperienza (fino al livello 2 per chi inizia
-  o non l'ha indicata, preferendo i più semplici);
-- aggiunge un posto per ogni priorità (al massimo in due sedute);
-- prende serie e ripetizioni da `prescrizioneConsigliata` (con il perché di ogni numero);
-- per stare nei minuti toglie prima i posti facoltativi che non allenano una priorità, poi serie dei complementari e dei principali
-  sopra il minimo; mai la prevenzione. Se non basta lo dice;
-- assegna i giorni scelti evitando, se possibile, i giorni di partita e quelli prima;
-- dichiara i posti che non ha potuto riempire invece di inventare, e passa dal controllo di qualità.
+**Questionario adattivo.** Poche domande, tutte facoltative, che partono dal profilo e lo aggiornano solo con «Salva le risposte nel
+profilo» (si salvano solo le risposte cambiate, con `repo.saveProfile`). Ogni domanda decide qualcosa:
+
+| Domanda | Che cosa decide |
+|---|---|
+| Obiettivo principale (`obiettivoPrimario`) | volume di riferimento, ripetizioni, sforzo, recuperi, metodo di progressione |
+| Obiettivi secondari (`obiettiviSecondari`, fino a 2) | metà del volume di riferimento (`dose.secondarioPct`) |
+| Capacità su cui insistere (`priorita`) | un posto e una serie in più dove servono |
+| Sport (`sport`) | salti, frenate, sprint e prevenzione per chi corre solo con uno sport di campo; senza sport di campo il controllo di copertura per l'Ultimate non compare |
+| Fase della stagione (`faseStagione`, nascosta senza sport) | mantenimento in stagione e in pausa (MB43), sforzo limitato in pausa |
+| Giorni di campo e di partita (nascosti senza sport di campo) | giorni delle sedute: niente forza pesante o salti nelle 48 ore prima di una partita, niente gambe pesanti il giorno prima del campo |
+| Sedute, minuti, giorni disponibili | struttura della settimana, quanto lavoro entra, distribuzione |
+| Esperienza (`esperienzaPalestra`) | livello degli esercizi e metodo di progressione |
+| RPE e ripetizioni in riserva (`familiaritaRpe`, chiesta solo con un po' di esperienza) | sforzo come obiettivo o solo come guida |
+| Zone delicate (`zoneDelicate`) | a parità di scopo si preferiscono esercizi che le caricano meno; quelli che le caricano molto si segnalano (mai una diagnosi) |
+
+Una domanda nascosta non decide nulla (il suo valore nel profilo resta, ma la bozza non lo usa). Il riepilogo mostra ogni dato con
+l'**origine**: dichiarato, misurato, stimato, scelta dell'app (valore predefinito) o mancante. Il sesso non si chiede: le differenze di
+adattamento relativo tra uomini e donne sono piccole o nulle (MB48). Massimali e test non decidono la bozza (il carico si propone in
+seduta, `carichi.js`).
+
+**Attributi degli esercizi** (`muscoli.js`, ricavati dal catalogo senza cambiarne gli ID): muscoli allenati direttamente e
+indirettamente (da movimento, gruppo e piano, con eccezioni per esercizio), monoarticolare o multiarticolare, fatica (alta, media,
+bassa), tipo di contrazione, zone caricate.
+
+**Volume per muscolo.** Si conta in serie **frazionarie**: 1 per i muscoli diretti, `volume.pesoIndiretto` per gli indiretti (MB41);
+una serie unilaterale vecchia (senza `perLato`) vale metà. Il riferimento minimo a settimana (`volumeRiferimento`) dipende
+dall'obiettivo: massa `dose.ipertrofiaMin` (MB32) o `dose.ipertrofiaAllenato` con almeno un anno di esperienza (scelta); forza e
+forma `dose.forzaEsposizioni` × `dose.forzaSerieEsposizione` per gambe e parte alta; sport e potenza lo stesso per le gambe e metà
+per la parte alta; in stagione o in pausa non oltre `dose.mantenimentoSerie` (MB43). È un **minimo orientativo**, non un obbligo, e
+non conta il lavoro in campo.
+
+**Selezione senza punteggi.** Per ogni posto della seduta i candidati (attrezzatura, esercizi da evitare, livello massimo per
+esperienza) si ordinano con criteri in ordine, dove il primo che distingue decide: non già nella scheda; non carica una zona delicata;
+allena direttamente un muscolo ancora sotto il riferimento; del nucleo per l'Ultimate se lo sport è di campo; livello più vicino a
+quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha almeno un anno di
+esperienza, dove serve un esercizio caricabile); preferito; del catalogo prima dei personali; nome. «Altri esercizi»
+ruota le scelte a parità di criteri. **L'ordine dei criteri è una scelta applicata.**
+
+**Ordine e prescrizione.** Ordine del documento di partenza (salti e potenza, forza principale, una gamba, parte alta, core,
+prevenzione: MB16). Gli esercizi nei posti di forza principale sono `ruolo: 'principale'`. Lo scopo di ogni esercizio
+(`scopoEsercizio`) dà ripetizioni, sforzo e recupero (`SCOPI` in `prescrizione.js`): forza `scopo.forzaRepsMin`–`scopo.forzaRepsMax`
+a `scopo.forzaRpe` con `scopo.forzaRecuperoSec`; massa `scopo.ipertrofiaRepsMin`–`scopo.ipertrofiaRepsMax` a `scopo.ipertrofiaRpe`
+(`scopo.ipertrofiaRpeIsolamento` per i monoarticolari) con `scopo.ipertrofiaRecuperoSec` o `scopo.isolamentoRecuperoSec`. Mai il
+cedimento come regola (MB7, MB33). Con obiettivo principale forza le spinte e le tirate con carico che non sono il lavoro
+principale vanno nella fascia moderata (scelta dell'app). In pausa lo sforzo non supera `stagione.rpeMaxPausa`.
+
+**Metodo di progressione** (`metodoProgressione`): mantenimento in stagione o in pausa (MB43); lineare per chi inizia o non ha
+indicato l'esperienza, con ripetizioni fisse `metodo.repsLineareForza` o `metodo.repsLineareIpertrofia` (MB44); ondulata con almeno un
+anno di esperienza, obiettivo di forza o atletico e almeno 2 sedute (seconda seduta dello stesso movimento a
+`scopo.moderataRepsMin`–`scopo.moderataRepsMax`, MB44); altrimenti doppia progressione. In tutti i casi il carico sale solo con la
+regola delle 2 sedute (`progressione.js`): mai aumenti automatici a ogni seduta.
+
+**Correzioni automatiche** (ognuna scritta nel «Perché così»): con obiettivo forza e almeno 2 sedute, forza a dominante di ginocchio
+e d'anca in almeno `dose.forzaEsposizioni` sedute (MB32); prevenzione per chi corre una volta a settimana; serie aggiunte dove un
+muscolo è sotto il riferimento, prima ai complementari e monoarticolari, fino a `dose.serieMaxComplementare` per esercizio e
+`dose.serieMaxMuscoloSeduta` per muscolo e seduta, mai alla prevenzione, mai oltre il tempo; con obiettivo massa un esercizio in più
+per il muscolo scoperto; equilibrio tra spinta e tirata e tra ginocchio e anca e serie fuori fascia con lo stesso controllo di qualità
+delle schede manuali, al massimo `motore.iterazioniCorrezione` passaggi.
+
+**Tempo.** Per stare nei minuti si tolgono prima i posti facoltativi che non servono a priorità od obiettivi, poi gli altri
+facoltativi (tenendone uno), poi serie dei complementari e dei principali sopra il minimo, infine un complementare intero (mai
+principale, di prevenzione o legato a una priorità). La prevenzione non scende mai sotto le serie proposte. Se non basta lo dice.
+
+**Giorni.** Si provano tutte le combinazioni dei giorni disponibili e si sceglie con un confronto in ordine: meno sedute pesanti o
+esplosive il giorno della partita o nelle 48 ore prima; meno gambe pesanti il giorno del campo o prima; meno gambe in giorni
+consecutivi; sedute più distanziate. Ciò che resta inevitabile finisce nei controlli.
+
+**Interfaccia.** Riepilogo dei dati con origine; bozza con focus di ogni seduta e durata stimata; «Cambia» su ogni esercizio
+(alternative con lo stesso posto e gli stessi filtri, fino a `motore.alternativePosto`); «Altri esercizi»; volume per muscolo con
+stato (✓ raggiunto, ▲ sotto, colore e forma); metodo di progressione; correzioni; zone delicate; controlli. **Le sostituzioni fatte a
+mano restano** anche dopo «Altri esercizi» o dopo aver cambiato una risposta; quelle non più valide si dichiarano. La bozza dichiara
+i posti non riempiti invece di inventare.
+
+**Limiti dichiarati.** Nessuna fonte dice come combinare più obiettivi, quale volume sia ottimale per livello, quale ordine di criteri
+usare o quanti esercizi mettere per seduta: sono scelte applicate. Le evidenze sull'Ultimate sono indirette (altri sport di squadra:
+MB43, MB46). L'app non misura la velocità del bilanciere e non riceve dati che non le vengono dati.
 
 ## Adattamento della scheda intera
 
@@ -259,7 +326,7 @@ Si possono abbinare solo due esercizi che stanno uno dopo l'altro nella scheda e
 ## Parametri
 
 Ogni numero è in `parametri.js` con la provenienza: *documento di partenza* (con il punto MB), *scelta applicata* (scelta prudente
-dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`, `superset`) non contengano confronti con soglie numeriche o finestre fisse.
+dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`, `superset`, `prescrizione`, `adattamento`, `durata`, `qualitaProgramma`, `muscoli`, `obiettivi`, `generatore`) non contengano confronti con soglie numeriche o finestre fisse.
 
 | Parametro | Valore | Provenienza | Significato |
 |---|---|---|---|
@@ -342,6 +409,32 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `adattamento.quotaStalliPct` | 50 | scelta applicata | Almeno metà degli esercizi principali in stallo nello stesso periodo: si propone di rivedere il blocco (non lo si cambia da soli). |
 | `adattamento.quotaSforzoAltoPct` | 50 | scelta applicata | Sforzo oltre l'obiettivo nella maggior parte (almeno metà) delle sedute del periodo: si propone una settimana più leggera, solo se anche un altro segnale va nella stessa direzione. |
 | `adattamento.segnaliConcordi` | 2 | scelta applicata | Una settimana più leggera si propone solo se almeno 2 segnali vanno nella stessa direzione (sforzo alto, progressione ferma, campo più carico): mai per un segnale solo. |
+| `volume.pesoIndiretto` | 0,5 | documento di partenza (MB41) | Nel volume per muscolo una serie conta 1 per i muscoli allenati direttamente e 0,5 per quelli coinvolti indirettamente: il conteggio «frazionario» ha avuto l'evidenza più forte nelle meta-regressioni di Pelland 2026. |
+| `dose.ipertrofiaMin` | 10 | documento di partenza (MB32) | Con obiettivo massa muscolare il riferimento minimo è di 10 serie (frazionarie) a settimana per muscolo: ACSM 2026 indica volumi più alti (≥ 10 serie a settimana) per l'ipertrofia; la dose-risposta è graduale (MB41). |
+| `dose.ipertrofiaAllenato` | 14 | scelta applicata | Per chi si allena da almeno un anno il riferimento sale a 14 serie a settimana per muscolo: più volume dà più crescita ma con rendimenti decrescenti (MB41). Il valore preciso è una scelta dell'app: le ricerche non danno un volume ottimale per livello. |
+| `dose.forzaEsposizioni` | 2 | documento di partenza (MB32) | Con obiettivo forza ogni movimento principale (squat, stacco, spinta, tirata) compare in almeno 2 sedute a settimana, se le sedute sono almeno 2 (ACSM 2026; a parità di volume la frequenza serve soprattutto a distribuirlo, MB42). |
+| `dose.forzaSerieEsposizione` | 3 | documento di partenza (MB32) | Per la forza 2–3 serie per esercizio e per seduta: con 2 esposizioni il riferimento per i gruppi principali è di circa 6 serie a settimana. |
+| `dose.mantenimentoSerie` | 6 | documento di partenza (MB43) | In stagione o in pausa il volume di riferimento dei gruppi principali non supera circa 6 serie a settimana: in calciatori professionisti circa una seduta a settimana di circa 6 serie per le gambe ha mantenuto sprint, salto e forza (un solo studio, trasferimento all'Ultimate non stabilito). |
+| `dose.secondarioPct` | 50 | scelta applicata | Un obiettivo secondario riceve metà del volume di riferimento del primario; per lo sport e la potenza la parte alta del corpo è trattata come secondaria. Le ricerche non dicono come combinare più obiettivi: è una scelta dell'app. |
+| `dose.serieMaxComplementare` | 4 | scelta applicata | Per avvicinarsi al volume di riferimento il motore aggiunge serie agli esercizi complementari e monoarticolari fino a 4 per seduta; oltre, conviene un secondo esercizio o un'altra seduta (rendimenti decrescenti, MB41). |
+| `dose.serieMaxMuscoloSeduta` | 10 | scelta applicata | Il motore non mette più di 10 serie (frazionarie) per lo stesso muscolo nella stessa seduta: il resto va in un'altra seduta. Le ricerche indicano rendimenti decrescenti (MB41) ma non un limite per seduta: è una scelta dell'app. |
+| `scopo.forzaRepsMin` | 3 | documento di partenza (MB6) | Lavori principali con scopo forza: 3–6 ripetizioni con carichi alti (documento di partenza; ACSM 2026 indica carichi ≥ 80% 1RM per la forza, MB32). |
+| `scopo.forzaRepsMax` | 6 | documento di partenza (MB6) | Limite alto della fascia di forza (3–6 ripetizioni). |
+| `scopo.forzaRpe` | 8 | documento di partenza (MB33) | Per la forza sforzo obiettivo RPE 8 (circa 2 ripetizioni in riserva): i guadagni di forza sono simili con riserve diverse, quindi non serve avvicinarsi al cedimento. |
+| `scopo.forzaRecuperoSec` | 180 | scelta applicata | Recupero di 3 minuti tra le serie dei lavori di forza: i recuperi lunghi sono prudenti per i lavori principali (Grgic 2017, docs/kit/05); il valore è una scelta applicata. |
+| `scopo.moderataRepsMin` | 6 | scelta applicata | Nella progressione ondulata la seconda seduta dello stesso movimento è «moderata»: 6–8 ripetizioni. La fascia è una scelta dell'app; l'ondulata ha dato più forza della lineare nelle persone allenate (MB44). |
+| `scopo.moderataRepsMax` | 8 | scelta applicata | Limite alto della seduta moderata (6–8 ripetizioni). |
+| `scopo.ipertrofiaRepsMin` | 6 | scelta applicata | Esercizi con scopo massa muscolare: 6–12 ripetizioni. Con carichi diversi l'ipertrofia risulta simile (Currier 2023, docs/kit/05): la fascia è una scelta pratica dell'app. |
+| `scopo.ipertrofiaRepsMax` | 12 | scelta applicata | Limite alto della fascia per la massa muscolare (6–12 ripetizioni); le stime dello sforzo sono più precise sotto le 12 ripetizioni (Halperin 2022). |
+| `scopo.ipertrofiaRpe` | 8 | scelta applicata | Per la massa muscolare negli esercizi multiarticolari sforzo obiettivo RPE 8: più vicino al cedimento l'ipertrofia aumenta (MB33), ma il cedimento sistematico va evitato (MB7). Scelta dell'app. |
+| `scopo.ipertrofiaRpeIsolamento` | 9 | scelta applicata | Negli esercizi monoarticolari, poco affaticanti, lo sforzo obiettivo sale a RPE 9 (circa 1 ripetizione in riserva), mai al cedimento come regola. Scelta dell'app basata su MB33. |
+| `scopo.ipertrofiaRecuperoSec` | 120 | scelta applicata | Recupero di 2 minuti negli esercizi multiarticolari con scopo massa muscolare (recuperi lunghi con un possibile vantaggio negli allenati, Grgic 2017). |
+| `scopo.isolamentoRecuperoSec` | 90 | scelta applicata | Recupero di 90 secondi negli esercizi monoarticolari. |
+| `metodo.repsLineareForza` | 5 | scelta applicata | Progressione lineare (per chi inizia): stesse ripetizioni in tutte le serie, 5 per i lavori di forza. Il carico sale solo dopo 2 sedute coerenti (regola del progetto). Nei non allenati lineare e ondulata danno risultati simili (MB44). |
+| `metodo.repsLineareIpertrofia` | 10 | scelta applicata | Progressione lineare con scopo massa muscolare: 10 ripetizioni in tutte le serie. |
+| `stagione.rpeMaxPausa` | 7 | scelta applicata | In pausa o recupero lo sforzo obiettivo non supera RPE 7: si mantiene l'abitudine senza cercare il limite. Scelta dell'app. |
+| `motore.iterazioniCorrezione` | 4 | scelta applicata | Il motore corregge la bozza al massimo 4 volte (controllo, correzione, nuovo controllo): ciò che resta si mostra all'utente con la soluzione. |
+| `motore.alternativePosto` | 6 | scelta applicata | Per sostituire un esercizio della bozza si mostrano fino a 6 alternative con lo stesso scopo. |
 | `prestazione.cvYoyo` | 4,9 | documento di partenza (MB40) | Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura. |
 
 ## Che cosa dicono le ricerche (e che cosa no)

@@ -27,6 +27,8 @@
   "js/core/generatore.js",
   "js/core/ids.js",
   "js/core/lati.js",
+  "js/core/muscoli.js",
+  "js/core/obiettivi.js",
   "js/core/parametri.js",
   "js/core/pianificazione.js",
   "js/core/prescrizione.js",

@@ -1,10 +1,13 @@
-// Creazione guidata di una scheda (facoltativa): quattro scelte, poi un'anteprima con il perché delle scelte e i controlli di
-// qualità. Niente si salva qui: «Apri nell'editor» porta la bozza nell'editor normale, dove si cambia tutto e si salva.
-// Le scelte partono dal profilo ma non lo modificano.
-import { h, icon, page, section, segmented, groupF, cardHead } from './kit.js';
+// Creazione guidata di una scheda (facoltativa, senza AI): un questionario breve che si adatta alle risposte, un riepilogo
+// dei dati con la loro origine (dichiarato, misurato, scelta dell'app, mancante) e un'anteprima della bozza con il perché.
+// Niente si salva qui: «Apri nell'editor» porta la bozza nell'editor normale, dove si cambia tutto e si salva.
+// Le risposte partono dal profilo e lo aggiornano solo con «Salva le risposte nel profilo».
+// Le sostituzioni fatte a mano restano anche quando si chiedono altri esercizi o si cambia una risposta.
+import { h, icon, page, section, segmented, groupF, cardHead, list, cell, chooseAction, toast } from './kit.js';
 import { replace } from './dom.js';
-import { generaBozza } from '../core/generatore.js';
-import { PRIORITA, PRIORITA_MAX } from '../core/profile.js';
+import { generaBozza, alternativePosto, sostituisciInBozza } from '../core/generatore.js';
+import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo } from '../core/obiettivi.js';
+import { PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, PROFILE_FIELDS } from '../core/profile.js';
 import { GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { describePlan } from '../core/programs.js';
 import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
@@ -12,70 +15,214 @@ import { elencoControlli } from './controlli.js';
 import { apriBozza } from './schede.js';
 
 const MINUTI = [[45, '45′'], [60, '60′'], [75, '75′'], [90, '90′']];
+const SEDUTE = [[1, '1'], [2, '2'], [3, '3'], [4, '4']];
+const CAMPI = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items).map((f) => [f.key, f]));
+const opzioniDi = (k) => CAMPI[k]?.options || [''];
+const ESPERIENZA_INIZIO = 'Nessuna o quasi';
+const SENZA_STAGIONE = 'Nessuno sport';
+const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'priorita', 'sport', 'faseStagione', 'giorniCampo', 'giorniPartita',
+  'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate'];
+const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
 
 export async function view(ctx) {
   const { repo, go } = ctx;
   const profilo = await repo.getProfile();
   const esercizi = await repo.listExercises();
+  const impostazioni = await repo.getSettings();
+  const test = await repo.listTests().catch(() => []);
+  const misure = test.length ? { test: `${test.length}` } : {};
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const vicino = (v, lista) => lista.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-  const scelte = {
-    sedute: Math.min(4, Math.max(1, Number(profilo.giorniSettimana) || 2)),
-    minuti: profilo.minutiSeduta ? vicino(Number(profilo.minutiSeduta), MINUTI.map((m) => m[0])) : 60,
-    priorita: [...(profilo.priorita || [])].slice(0, PRIORITA_MAX),
-    giorni: [],
-  };
-  const anteprima = h('div');
+
+  // risposte con le stesse chiavi e gli stessi formati del profilo
+  const r = {};
+  for (const k of CHIAVI) r[k] = Array.isArray(profilo[k]) ? [...profilo[k]] : (profilo[k] ?? '');
+  r.giorniSettimana = vicino(Number(profilo.giorniSettimana) || 2, SEDUTE.map((s) => s[0]));
+  r.minutiSeduta = profilo.minutiSeduta ? vicino(Number(profilo.minutiSeduta), MINUTI.map((m) => m[0])) : 60;
+  const toccate = new Set(); // solo queste si possono salvare nel profilo
+  let variante = 0;
+  let manuali = []; // [{seduta, posto, exerciseId, nome}]: sostituzioni fatte a mano, da rimettere a ogni rigenerazione
   let risultato = null;
 
-  const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
+  const sportCampo = () => sportDiCampo(SPORT_DA_TESTO[r.sport] || 'ultimate');
+  const conStagione = () => r.sport !== SENZA_STAGIONE;
+  const chiediRpe = () => !!r.esperienzaPalestra && r.esperienzaPalestra !== ESPERIENZA_INIZIO;
+  // il profilo usato per la bozza: le domande nascoste non decidono nulla
+  const profiloBozza = () => ({
+    ...profilo, ...r,
+    faseStagione: conStagione() ? r.faseStagione : '',
+    giorniCampo: sportCampo() ? r.giorniCampo : [],
+    giorniPartita: sportCampo() ? r.giorniPartita : [],
+    familiaritaRpe: chiediRpe() ? r.familiaritaRpe : '',
+  });
 
-  const prioritaBox = h('div', { class: 'checks', role: 'group', 'aria-label': 'Priorità' });
-  const disegnaPriorita = () => {
-    const pieno = scelte.priorita.length >= PRIORITA_MAX;
-    prioritaBox.replaceChildren(...Object.entries(PRIORITA).map(([k, v]) => {
-      const attivo = scelte.priorita.includes(k);
-      return h('label', null, h('input', { type: 'checkbox', checked: attivo, disabled: pieno && !attivo, onChange: (e) => { scelte.priorita = e.target.checked ? [...scelte.priorita, k] : scelte.priorita.filter((x) => x !== k); disegnaPriorita(); azzera(); } }), v);
-    }));
-  };
-  const giorniBox = h('div', { class: 'daypick', role: 'group', 'aria-label': 'Giorni disponibili' });
-  const disegnaGiorni = () => giorniBox.replaceChildren(...GIORNI_BREVI.map((g, gi) => {
-    const wd = gi + 1;
-    const attivo = scelte.giorni.includes(wd);
-    const partita = (profilo.giorniPartita || []).includes(wd);
-    return h('button', { type: 'button', 'aria-pressed': String(attivo), 'aria-label': `${GIORNI_NOMI[gi]}${partita ? ' (giorno di partita)' : ''}`, onClick: () => { scelte.giorni = attivo ? scelte.giorni.filter((x) => x !== wd) : [...scelte.giorni, wd].sort((a, b) => a - b); disegnaGiorni(); azzera(); } }, g);
-  }));
-  disegnaPriorita(); disegnaGiorni();
-
+  const domande = h('div');
+  const anteprima = h('div');
   function azzera() { if (risultato) { risultato = null; replace(anteprima); } }
+  const cambia = (k, v, { ridisegna = false } = {}) => {
+    r[k] = v; toccate.add(k);
+    // l'obiettivo principale non può essere anche secondario
+    const prim = PRIMARIO_DA_TESTO[r.obiettivoPrimario];
+    if (k === 'obiettivoPrimario' && prim && (r.obiettiviSecondari || []).includes(prim)) { r.obiettiviSecondari = r.obiettiviSecondari.filter((x) => x !== prim); toccate.add('obiettiviSecondari'); }
+    azzera(); if (ridisegna) disegnaDomande();
+  };
+
+  // ---- controlli del questionario (stessi componenti del profilo)
+  const scelta = (k, label, { ridisegna = false } = {}) => h('div', { class: 'formcell col' }, h('label', null, label),
+    h('select', { 'aria-label': label, onChange: (e) => cambia(k, e.target.value, { ridisegna }) }, opzioniDi(k).map((o) => h('option', { value: o, selected: r[k] === o }, o || 'Non indicato'))));
+  const spunte = (k, label, voci, max, { escludi = [] } = {}) => {
+    const box = h('div', { class: 'checks', style: 'padding:var(--sp-2) 0', role: 'group', 'aria-label': label });
+    const disegna = () => {
+      const scelti = (r[k] || []).filter((x) => !escludi.includes(x));
+      const pieno = max && scelti.length >= max;
+      box.replaceChildren(...Object.entries(voci).filter(([v]) => !escludi.includes(v)).map(([v, l]) => {
+        const attivo = scelti.includes(v);
+        return h('label', null, h('input', { type: 'checkbox', checked: attivo, disabled: pieno && !attivo, onChange: (e) => { cambia(k, e.target.checked ? [...scelti, v] : scelti.filter((x) => x !== v)); disegna(); } }), l);
+      }));
+    };
+    disegna();
+    return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), box);
+  };
+  const giorni = (k, label, { segna = [] } = {}) => {
+    const box = h('div', { class: 'daypick', role: 'group', 'aria-label': label, style: 'padding:var(--sp-2) 0' });
+    const disegna = () => box.replaceChildren(...GIORNI_BREVI.map((g, gi) => {
+      const wd = gi + 1;
+      const attivo = (r[k] || []).includes(wd);
+      const nota = segna.find(([, lista]) => lista.includes(wd));
+      return h('button', { type: 'button', 'aria-pressed': String(attivo), 'aria-label': `${GIORNI_NOMI[gi]}${nota ? ` (${nota[0]})` : ''}`, onClick: () => { cambia(k, attivo ? r[k].filter((x) => x !== wd) : [...(r[k] || []), wd].sort((a, b) => a - b)); disegna(); } }, g);
+    }));
+    disegna();
+    return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), box);
+  };
+
+  function disegnaDomande() {
+    const primarioK = PRIMARIO_DA_TESTO[r.obiettivoPrimario];
+    const campo = sportCampo();
+    const evitati = (profilo.eserciziEvitati || []).length;
+    replace(domande,
+      section('1. Obiettivo', {},
+        h('div', { class: 'list' },
+          scelta('obiettivoPrimario', 'Obiettivo principale', { ridisegna: true }),
+          spunte('obiettiviSecondari', `Obiettivi secondari (fino a ${SECONDARI_MAX})`, OBIETTIVI_SECONDARI, SECONDARI_MAX, { escludi: primarioK ? [primarioK] : [] }),
+          spunte('priorita', `Capacità su cui insistere (fino a ${PRIORITA_MAX})`, PRIORITA, PRIORITA_MAX)),
+        groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Le capacità aggiungono un esercizio e una serie dove servono.`)),
+      section('2. Sport e stagione', {},
+        h('div', { class: 'list' },
+          scelta('sport', 'Sport praticato', { ridisegna: true }),
+          conStagione() ? scelta('faseStagione', 'Fase della stagione') : null,
+          campo ? giorni('giorniCampo', 'Giorni di allenamento in campo') : null,
+          campo ? giorni('giorniPartita', 'Giorni di partita abituali') : null),
+        groupF(campo
+          ? `Con uno sport di campo${r.sport ? '' : ' (se non lo indichi, l\'Ultimate)'} la bozza comprende salti, frenate e prevenzione per chi corre e tiene gambe pesanti e salti lontano dalle partite. In stagione il volume scende al mantenimento (MB43).`
+          : 'Senza corsa né salti la bozza non comprende lavoro di salto e frenata.')),
+      section('3. Tempo', {},
+        h('div', { class: 'list' },
+          h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, 'Sedute di palestra a settimana'), segmented(SEDUTE, r.giorniSettimana, (v) => cambia('giorniSettimana', v), 'Sedute a settimana')),
+          h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, 'Tempo per seduta'), segmented(MINUTI, r.minutiSeduta, (v) => cambia('minutiSeduta', v), 'Minuti per seduta')),
+          giorni('giorniDisponibili', 'Giorni in cui puoi andare in palestra', { segna: campo ? [['partita', r.giorniPartita || []], ['campo', r.giorniCampo || []]] : [] })),
+        groupF('Riscaldamento compreso. Se il tempo non basta, la bozza toglie prima gli esercizi accessori e mai la prevenzione. I giorni sono facoltativi: se non li scegli, li indichi poi nell\'editor.')),
+      section('4. Esperienza', {},
+        h('div', { class: 'list' },
+          scelta('esperienzaPalestra', 'Esperienza in palestra', { ridisegna: true }),
+          chiediRpe() ? scelta('familiaritaRpe', 'Usi RPE o ripetizioni in riserva?') : null),
+        groupF(chiediRpe()
+          ? 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. RPE: quanto è stata dura una serie da 1 a 10; ripetizioni in riserva: quante ne avresti fatte ancora. Se non li usi, la scheda si regola sulle ripetizioni.'
+          : 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. All\'inizio la scheda si regola sulle ripetizioni, senza chiedere l\'RPE (scelta dell\'app).')),
+      section('5. Attenzioni', {},
+        h('div', { class: 'list' },
+          spunte('zoneDelicate', 'Zone delicate', ZONE_DELICATE, 0),
+          cell({ title: 'Esercizi da evitare', sub: evitati ? `${evitati} nel profilo: esclusi dalla bozza` : 'Nessuno indicato: si scelgono nel profilo', href: '#/profilo/dati', chevron: true })),
+        groupF('Facoltativo e senza diagnosi: la bozza preferisce esercizi che caricano meno quelle zone e segnala quelli che le caricano molto, così decidi tu (anche con chi ti segue). Con dolore, rivolgiti a un professionista sanitario.')),
+      h('button', { class: 'btn primary block mt-4', onClick: () => mostra() }, 'Mostra la bozza'));
+  }
+
+  // ---- bozza
+  const genera = () => {
+    const pb = profiloBozza();
+    const predefiniti = ['giorniSettimana', 'minutiSeduta'].filter((k) => !toccate.has(k) && !profilo[k]);
+    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: impostazioni.preferiti || [], variante, predefiniti }, misure });
+    const nonRimesse = [];
+    for (const m of manuali) {
+      const s = ris.draft.sessions[m.seduta];
+      const pe = s?.exercises.find((x) => ris.meta.posti[x.id] === m.posto);
+      if (pe?.exerciseId === m.exerciseId) continue;
+      const ex = exMap.get(m.exerciseId);
+      // si rimette solo se è ancora un'alternativa valida per quel posto (stessi filtri del profilo, non già nella seduta)
+      if (!pe || !ex || !alternativePosto(ris, pe.id, { profilo: pb, esercizi: [ex] }).length) { nonRimesse.push(m.nome); continue; }
+      ris = sostituisciInBozza(ris, pe.id, ex, { profilo: pb, esercizi });
+    }
+    return { ...ris, nonRimesse };
+  };
+
+  const testoValore = (d) => (Array.isArray(d.valore) ? d.valore.map((g) => GIORNI_BREVI[g - 1]).join(' ') : String(d.valore));
+
+  async function sostituisci(pe, si) {
+    const alternative = alternativePosto(risultato, pe.id, { profilo: profiloBozza(), esercizi });
+    if (!alternative.length) { toast('Nessuna alternativa adatta per questo posto'); return; }
+    const scelto = await chooseAction(`Al posto di ${exMap.get(pe.exerciseId)?.name || pe.exerciseId}`, alternative.map((e) => ({ label: e.name, value: e.id })), 'Stesso scopo nella seduta, con i filtri del tuo profilo.');
+    const ex = scelto && exMap.get(scelto);
+    if (!ex || !risultato) return;
+    const posto = risultato.meta.posti[pe.id];
+    manuali = manuali.filter((m) => !(m.seduta === si && m.posto === posto)).concat({ seduta: si, posto, exerciseId: ex.id, nome: ex.name });
+    risultato = { ...sostituisciInBozza(risultato, pe.id, ex, { profilo: profiloBozza(), esercizi }), nonRimesse: [] };
+    disegnaAnteprima();
+  }
 
   function mostra() {
-    risultato = generaBozza({ profilo, esercizi, opzioni: { ...scelte } });
-    const { draft, spiegazione, controlli } = risultato;
-    replace(anteprima,
-      section('Bozza', {},
-        ...draft.sessions.map((s) => h('div', { class: 'card' },
-          cardHead('schede', s.name, { when: [s.weekdays?.length ? GIORNI_NOMI[s.weekdays[0] - 1] : 'senza giorno', `~${durataSeduta(s, exMap).minuti} min`].join(' · ') }),
-          h('ol', { class: 'mt-2 pl-4' }, s.exercises.map((pe) => {
-            const ex = exMap.get(pe.exerciseId);
-            return h('li', { class: 'mb-1' }, h('span', { class: 'fw-6' }, ex?.name || pe.exerciseId), h('span', { class: 'foot num' }, ` · ${describePlan(pe, ex?.measure)}`));
-          })))),
-        groupF(NOTA_DURATA)),
-      section('Perché così', {}, h('div', { class: 'card' }, h('ul', { class: 'pl-4' }, spiegazione.map((t) => h('li', { class: 'mb-1 foot' }, t))),
-        h('p', { class: 'fs-cap muted mt-2' }, 'Modelli di seduta e distribuzione sono scelte dell\'app basate sul documento di partenza, non una scheda personale definitiva: controlla, cambia e decidi tu.'))),
-      section('Controlli', {}, elencoControlli(controlli)),
-      h('button', { class: 'btn primary block mt-4', onClick: () => { apriBozza(risultato); go('#/schede/nuova'); } }, icon('matita'), 'Apri nell\'editor'),
-      groupF('Nell\'editor la bozza non è ancora salvata: puoi cambiare esercizi, serie, giorni e nome prima di salvarla.'));
+    risultato = genera();
+    disegnaAnteprima();
     anteprima.querySelector('.sec')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
+  function disegnaAnteprima() {
+    const { draft, spiegazione, correzioni, controlli, contesto, volume, avvisiZone, sedute, nonRimesse } = risultato;
+    const focus = new Map(sedute.map((s) => [s.id, s.focus]));
+    const daSalvare = [...toccate].filter((k) => JSON.stringify(r[k]) !== JSON.stringify(profilo[k] ?? (Array.isArray(r[k]) ? [] : '')));
+    replace(anteprima,
+      section('Riepilogo dei dati', {},
+        list(...contesto.map((d) => cell({ title: d.etichetta, sub: `${testoValore(d)} · ${ORIGINE[d.origine] || d.origine}` }))),
+        groupF('Per ogni dato: il valore usato e da dove viene. «Scelta dell\'app» è un valore predefinito, «mancante» un dato non indicato: la bozza è più generica.'),
+        daSalvare.length ? h('button', { class: 'btn sm gray mt-2', onClick: async () => {
+          try {
+            const { fields } = await repo.saveProfile(Object.fromEntries(daSalvare.map((k) => [k, r[k]])));
+            Object.assign(profilo, fields); toccate.clear();
+            toast('Risposte salvate nel profilo'); disegnaAnteprima();
+          } catch (e) { toast(e?.message ? `Non salvate: ${e.message}` : 'Non riesco a salvare: riprova'); }
+        } }, icon('profilo'), `Salva le risposte nel profilo (${daSalvare.length})`) : null),
+      section('Bozza', {},
+        ...draft.sessions.map((s, si) => h('div', { class: 'card' },
+          cardHead('schede', s.name, { when: [s.weekdays?.length ? GIORNI_NOMI[s.weekdays[0] - 1] : 'senza giorno', `~${durataSeduta(s, exMap).minuti} min`].join(' · ') }),
+          focus.get(s.id) ? h('p', { class: 'foot muted mt-1' }, focus.get(s.id)) : null,
+          h('div', { class: 'list mt-2' }, s.exercises.map((pe) => {
+            const ex = exMap.get(pe.exerciseId);
+            const manuale = manuali.some((m) => m.seduta === si && m.exerciseId === pe.exerciseId);
+            return cell({ title: ex?.name || pe.exerciseId, sub: `${describePlan(pe, ex?.measure)}${manuale ? ' · scelto da te' : ''}`, value: 'Cambia', onClick: () => sostituisci(pe, si), chevron: true });
+          })))),
+        groupF(NOTA_DURATA),
+        manuali.length ? groupF(`Le tue sostituzioni (${manuali.length}) restano anche se chiedi altri esercizi o cambi una risposta.${nonRimesse?.length ? ` Non più applicabili: ${nonRimesse.join(', ')}.` : ''}`) : null,
+        h('div', { class: 'row wrap mt-3' },
+          h('button', { class: 'btn sm gray grow', onClick: () => { variante += 1; risultato = genera(); disegnaAnteprima(); toast('Altri esercizi, stessa struttura'); } }, icon('ripristina'), 'Altri esercizi'),
+          manuali.length ? h('button', { class: 'btn sm gray grow', onClick: () => { manuali = []; risultato = genera(); disegnaAnteprima(); } }, 'Togli le mie scelte') : null)),
+      section('Volume per muscolo', {},
+        list(...volume.map((v) => cell({ title: v.nome, sub: v.perche, value: `${String(v.previsto).replace('.', ',')} su ${v.obiettivo} ${v.mancano > 0 ? '▲' : '✓'}` }))),
+        groupF('Serie a settimana; quelle in cui il muscolo lavora solo in parte contano metà (MB41). ✓ raggiunto, ▲ sotto il riferimento: è un minimo orientativo, non un obbligo, e non tiene conto del lavoro in campo.')),
+      section('Perché così', {}, h('div', { class: 'card' },
+        h('ul', { class: 'pl-4' }, spiegazione.map((t) => h('li', { class: 'mb-1 foot' }, t))),
+        correzioni.length ? h('p', { class: 'fw-6 mt-3' }, 'Correzioni automatiche') : null,
+        correzioni.length ? h('ul', { class: 'pl-4 mt-1' }, correzioni.map((t) => h('li', { class: 'mb-1 foot' }, t))) : null,
+        h('p', { class: 'fs-cap muted mt-2' }, 'Modelli di seduta, ordine dei criteri e distribuzione sono scelte dell\'app basate sui documenti di partenza, non una scheda personale definitiva: controlla, cambia e decidi tu.'))),
+      avvisiZone.length ? section('Zone delicate', {}, list(...avvisiZone.map((a) => cell({ icon: 'attenzione', tint: 't-accent', title: a.esercizio, sub: `${a.seduta} · carica: ${a.zone.join(', ')}${a.piuFacili.length ? ` · più semplici: ${a.piuFacili.join(', ')}` : ''}` }))),
+        groupF('Segnalazione, non un divieto né una diagnosi: puoi cambiare l\'esercizio qui sopra o tenerlo.')) : null,
+      section('Controlli', {}, elencoControlli(controlli)),
+      h('button', { class: 'btn primary block mt-4', onClick: () => { apriBozza(risultato); go('#/schede/nuova'); } }, icon('matita'), 'Apri nell\'editor'),
+      groupF('Nell\'editor la bozza non è ancora salvata: puoi cambiare esercizi, serie, giorni e nome prima di salvarla.'));
+  }
+
+  disegnaDomande();
+  const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
   return page({ title: 'Crea con la guida', large: false, back: { href: '#/schede', label: 'Schede' } },
-    h('p', { class: 'foot mt-2' }, 'Quattro scelte per una bozza di scheda. Parte dal tuo profilo (esperienza, attrezzatura, esercizi da evitare, giorni di partita), ma qui non lo modifichi. Puoi sempre creare una scheda a mano o chiederla a Claude.'),
+    h('p', { class: 'foot mt-2' }, 'Poche domande, tutte facoltative, per una bozza di scheda da modificare. Le risposte partono dal tuo profilo; lo cambi solo se scegli di salvarle. Puoi sempre creare una scheda a mano o chiederla a Claude.'),
     mancanti.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, `Nel profilo mancano: ${mancanti.join(' e ')}. La bozza sarà più generica. `, h('a', { href: '#/profilo/dati' }, 'Completa il profilo'))) : null,
-    section('1. Sedute a settimana', {}, segmented([[1, '1'], [2, '2'], [3, '3'], [4, '4']], scelte.sedute, (v) => { scelte.sedute = v; azzera(); }, 'Sedute a settimana')),
-    section('2. Tempo per seduta', {}, segmented(MINUTI, scelte.minuti, (v) => { scelte.minuti = v; azzera(); }, 'Minuti per seduta'), groupF('Riscaldamento compreso. Se non basta, la bozza toglie prima gli esercizi accessori.')),
-    section(`3. Priorità (fino a ${PRIORITA_MAX})`, {}, h('div', { class: 'card' }, prioritaBox), groupF('Facoltative: una priorità aggiunge un esercizio che la allena e una serie in più dove serve.')),
-    section('4. Giorni disponibili', {}, h('div', { class: 'card' }, giorniBox), groupF((profilo.giorniPartita || []).length ? 'Facoltativi. Dove possibile si evitano i giorni di partita e quelli prima.' : 'Facoltativi: se non li scegli, li indichi poi nell\'editor.')),
-    h('button', { class: 'btn primary block mt-4', onClick: mostra }, 'Mostra la bozza'),
+    domande,
     anteprima);
 }

@@ -122,6 +122,18 @@ export async function dati(ctx) {
         };
         disegna();
         cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
+      } else if (f.type === 'multi') {
+        const box = h('div', { class: 'checks', style: 'padding:var(--sp-2) 0', role: 'group', 'aria-label': f.label });
+        const disegna = () => {
+          const scelti = draft[f.key] || [];
+          const pieno = f.max && scelti.length >= f.max;
+          box.replaceChildren(...Object.entries(f.options).map(([k, v]) => {
+            const attivo = scelti.includes(k);
+            return h('label', null, h('input', { type: 'checkbox', checked: attivo, disabled: pieno && !attivo, onChange: (e) => { draft[f.key] = e.target.checked ? [...scelti, k] : scelti.filter((x) => x !== k); checkOne(f.key); disegna(); } }), v);
+          }));
+        };
+        disegna();
+        cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
       } else if (f.type === 'weekdays') {
         const box = h('div', { class: 'daypick', role: 'group', 'aria-label': f.label, style: 'padding:var(--sp-2) 0' });
         const disegna = () => box.replaceChildren(...GIORNI_BREVI.map((g, gi) => {
