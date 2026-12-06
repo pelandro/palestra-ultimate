@@ -13,9 +13,10 @@ import { p } from './parametri.js';
 
 export const CAPACITA = {
   salto: { label: 'Salto', test: ['cmj', 'squat_jump', 'broad_jump', 'sl_broad_jump', 'rsi_dj'] },
-  velocita: { label: 'Accelerazione e velocità', test: ['sprint_10', 'sprint_20'] },
+  velocita: { label: 'Accelerazione e velocità', test: ['sprint_10', 'sprint_20', 'sprint_lanciato'] },
   direzione: { label: 'Cambio di direzione e agilità', test: ['cod_505', 'pro_agility'] },
   forza: { label: 'Forza', test: ['forza', 'max_reps'] },
+  resistenza: { label: 'Resistenza intermittente', test: ['yoyo_ir1'] },
 };
 export const capacitaDi = (typeId) => Object.keys(CAPACITA).find((k) => CAPACITA[k].test.includes(typeId)) || 'altro';
 
@@ -23,10 +24,13 @@ export const capacitaDi = (typeId) => Object.keys(CAPACITA).find((k) => CAPACITA
 // variazione; sprint 10 e 20 m dalla variazione minima rilevabile con fotocellule (solo se il protocollo lo indica);
 // per gli altri test una soglia di partenza non validata.
 const CON_FOTOCELLULE = /fotocell|photocell|timing gate|cancelletti/i;
+const CON_STRUMENTO = /fotocell|photocell|timing gate|cancelletti|radar|laser|video/i;
 export function sogliaCambio(typeId, protocol = '') {
   if (typeId === 'cmj') return { pct: p('prestazione.cmjVariabilitaPct'), fonte: 'coefficiente di variazione del CMJ (MB26)' };
   if (typeId === 'sprint_10' && CON_FOTOCELLULE.test(protocol)) return { assoluta: p('prestazione.mdcSprint10'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
   if (typeId === 'sprint_20' && CON_FOTOCELLULE.test(protocol)) return { assoluta: p('prestazione.mdcSprint20'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
+  if (typeId === 'yoyo_ir1') return { pct: p('prestazione.cvYoyo'), fonte: 'coefficiente di variazione dello Yo-Yo IR1 (MB40)' };
+  if (typeId === 'sprint_lanciato') return { pct: p('prestazione.cambioMinimoPct'), fonte: CON_STRUMENTO.test(protocol) ? 'soglia di partenza, non validata (con strumenti validi la ricerca riporta una variabilità sotto il 2,5%: documento 05)' : 'soglia di partenza: indica fotocellule, radar o video, senza i quali la velocità massima non è affidabile (MB40)' };
   return { pct: p('prestazione.cambioMinimoPct'), fonte: 'soglia di partenza, non validata per questo test' };
 }
 

@@ -55,7 +55,7 @@ export async function view(ctx) {
     replace(anteprima,
       section('Bozza', {},
         ...draft.sessions.map((s) => h('div', { class: 'card' },
-          cardHead('schede', s.name, { when: [s.weekdays?.length ? GIORNI_NOMI[s.weekdays[0] - 1] : 'giorno da scegliere', `~${durataSeduta(s, exMap).minuti} min`].join(' · ') }),
+          cardHead('schede', s.name, { when: [s.weekdays?.length ? GIORNI_NOMI[s.weekdays[0] - 1] : 'senza giorno', `~${durataSeduta(s, exMap).minuti} min`].join(' · ') }),
           h('ol', { class: 'mt-2 pl-4' }, s.exercises.map((pe) => {
             const ex = exMap.get(pe.exerciseId);
             return h('li', { class: 'mb-1' }, h('span', { class: 'fw-6' }, ex?.name || pe.exerciseId), h('span', { class: 'foot num' }, ` · ${describePlan(pe, ex?.measure)}`));

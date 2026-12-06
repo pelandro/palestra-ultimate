@@ -15,6 +15,7 @@ import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
 import { RUOLI } from './catalogoNucleo.js';
 import { contattiPrevisti, volumeSettimane, volumePrevisto } from './volume.js';
 import { controlliProgramma } from './qualitaProgramma.js';
+import { durataSeduta } from './durata.js';
 import { riferimentoCarico } from './carichi.js';
 import { faseDelGiorno } from './fase.js';
 import { continuita } from './progressione.js';
@@ -109,7 +110,9 @@ export function buildSummary(input, optIn = {}) {
     currentProgram = {
       name: cur.name, goal: cur.goal || undefined, version: v?.number,
       versions: cur.versions.map((x) => ({ number: x.number, createdAt: x.createdAt?.slice(0, 10), origin: x.origin, sessions: x.sessions.length })),
-      sessions: (v?.sessions || []).map((x) => sedutaPerAI(x, exMap)),
+      // durata stimata dall'app (tempi medi dichiarati in durata.js) e controlli di qualità non ignorati: solo il testo, mai i motivi scritti dall'utente
+      sessions: (v?.sessions || []).map((x) => ({ ...sedutaPerAI(x, exMap), estimatedMin: x.exercises?.length ? durataSeduta(x, exMap).minuti : undefined })),
+      qualityChecks: v ? controlliProgramma({ version: v, exMap, profile, ignorati: cur.controlliIgnorati || [] }).filter((c) => !c.ignorato).slice(0, 12).map((c) => ({ level: c.livello, text: c.testo })) : undefined,
     };
     currentProgram = senzaVuoti(currentProgram);
   }
@@ -234,7 +237,9 @@ export function buildSummary(input, optIn = {}) {
 
   // Di default alla richiesta vanno solo gli esercizi del nucleo per l'Ultimate (gli esercizi personali dell'utente sì): quelli
   // generali si includono solo se lo chiede (`generali`), così le schede restano specifiche per l'Ultimate.
-  const allowedExercises = exercises.filter((e) => !e.archived && (o.generali || e.ambito !== 'generale')).map((e) => senzaVuoti({
+  // gli esercizi che l'utente ha scelto di evitare (profilo) non si offrono a Claude
+  const evitati = new Set(o.profilo ? profile.eserciziEvitati || [] : []);
+  const allowedExercises = exercises.filter((e) => !e.archived && !evitati.has(e.id) && (o.generali || e.ambito !== 'generale')).map((e) => senzaVuoti({
     id: e.id, name: e.name, category: e.categoria, group: e.gruppo, pattern: e.pattern, measure: e.measure, laterality: e.laterality, level: e.level, equipment: e.equipment,
     role: e.ruolo, start: e.proposta ? `${describePlan(e.proposta, e.measure)}${e.laterality === 'unilaterale' ? ' (serie per lato)' : ''}` : undefined,
   }));
@@ -340,7 +345,8 @@ REGOLE DI METODO
 17. Appoggia le scelte alla BASE METODOLOGICA riportata qui sotto, prima dei dati (ricerche fornite dall'utente), rispettandone i livelli di evidenza; per ogni esercizio, se ti appoggi a un punto, citalo in "basis" con il suo ID (per esempio "MB6").` : ''}
 18. COM'È ANDATA E RECUPERO. "previousProgramReport" descrive com'è andata la scheda attuale nel periodo (sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test, recupero): usalo per capire cosa mantenere (esercizi principali che funzionano) e cosa cambiare, senza attribuire cause certe a ciò che è cambiato. "recentRecovery" e il recupero dentro il resoconto sono sensazioni dell'utente (1-5) e numeri dell'orologio (frequenza a riposo, HRV, sonno, stress, Body Battery) confrontati con la sua media: sono SOLO contesto, mai una diagnosi né un giudizio sulla salute; un valore più alto o più basso della sua media non è di per sé un problema e da solo non giustifica di cambiare la scheda. Se questi dati mancano o sono pochi, dillo tra le incertezze.
 19. DISTRIBUZIONE. Usa i giorni e i minuti disponibili come vincoli. Confronta le sedute impegnative con gli allenamenti sul campo e le gare in calendario. Chiedi i giorni effettivi se ti servono per risolvere un conflitto. Stima il tempo includendo riscaldamento, lavoro, recuperi e cambi di attrezzo. Se serve accorciare, conserva i lavori prioritari e indica quali complementari puoi ridurre. Per ogni esercizio verifica l'attrezzatura dichiarata e il livello tecnico.
-20. TEST ATLETICI. Confronta solo prove con stesso test, protocollo, lato, esercizio e unità quando applicabili. Se mancano protocollo o errore di misura, descrivi soltanto ciò che è stato registrato. Usa cambiamenti ripetuti e rilevanti per scegliere una priorità, insieme a obiettivo, calendario e storico. Una misura isolata o una prova svolta con un altro protocollo richiede cautela in "uncertainties".${ci.length ? `
+20. TEST ATLETICI. Confronta solo prove con stesso test, protocollo, lato, esercizio e unità quando applicabili. Se mancano protocollo o errore di misura, descrivi soltanto ciò che è stato registrato. Usa cambiamenti ripetuti e rilevanti per scegliere una priorità, insieme a obiettivo, calendario e storico. Una misura isolata o una prova svolta con un altro protocollo richiede cautela in "uncertainties".
+21. PRIORITÀ E VINCOLI DELL'ATLETA. In "athlete": "priorita" (al massimo 3, tra forza, potenza, velocita, frenata, resistenza, prevenzione, massa, mobilita) dice che cosa l'atleta vuole sviluppare di più: dagli più spazio senza togliere le altre capacità complementari; "giorniCampo" e "giorniPartita" sono i giorni della settimana (1=lunedì) con allenamento di Ultimate o partita: evita forza pesante e salti intensi lo stesso giorno e nelle 48 ore prima di una partita, se puoi; "eserciziEvitati" sono già esclusi da "allowedExercises": non riproporli. In "currentProgram" ogni seduta ha "estimatedMin" (stima dell'app con tempi medi) e "qualityChecks" sono i controlli dell'app ancora aperti: tienine conto, ma sono segnalazioni, non verità. La tua proposta passerà dagli stessi controlli.${ci.length ? `
 
 DATI NECESSARI CHE MANCANO (campo "criticalMissing"): ${ci.join('; ')}.
 Poiché mancano, NON proporre ancora la scheda: rispondi SOLO con il JSON di tipo "questions" qui sotto, con al massimo ${LIMITI.domande} domande brevi e mirate. L'utente risponderà nella stessa conversazione e poi potrai proporre la scheda.` : `
