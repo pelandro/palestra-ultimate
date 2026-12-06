@@ -104,6 +104,21 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
   const ultima = fatte[fatte.length - 1];
   if (ultima.disagio) return fin('mantieni', 'Nell\'ultima seduta hai segnalato disagio: non aumentare. Se si ripete, valuta una variante più semplice o chiedi a chi ti segue.', { dettagli });
 
+  // 3b) salti, lanci senza carico e mobilità: non si progrediscono aggiungendo ripetizioni né chiedendo un RPE che il catalogo
+  // non prevede. Si valutano dalla qualità (altezza, atterraggio, velocità, ampiezza comoda): si mantiene il dosaggio e, dopo
+  // diverse sedute complete, si propone una variante più impegnativa (da semplice a complesso), che decide l'utente.
+  const qualitativo = ex?.categoria === 'mobilita' || ex?.categoria === 'pliometria' || (ex?.categoria === 'potenza' && ex?.measure === 'reps');
+  if (qualitativo) {
+    const dettQ = fatte.slice(-N).map((s) => `${s.date}: ${s.righe} serie${s.tutteFatte ? ', tutte fatte' : ''}`);
+    if (ex.categoria === 'mobilita') return fin('mantieni', 'La mobilità non si progredisce come la forza: si cerca un movimento comodo e controllato. Mantieni il dosaggio; amplia il movimento solo se resta senza dolore.', { dettagli: dettQ });
+    const k = p('progressione.seduteQualita');
+    const complete = fatte.slice(-k).filter((s) => s.tutteFatte && !s.disagio);
+    if (fatte.length >= k && complete.length >= k) {
+      return fin('mantieni', `Salti e lanci si valutano dalla qualità, non dal numero di ripetizioni. In ${k} sedute hai completato tutte le serie: se l'esecuzione è stata sempre pulita (atterraggi stabili e silenziosi, altezza o distanza costanti), puoi passare a una variante più impegnativa.`, { dettagli: dettQ, alternative: (ex?.progress || []).slice(0, 3) });
+    }
+    return fin('mantieni', 'Salti e lanci si valutano dalla qualità (altezza, atterraggio, velocità), non dal numero di ripetizioni: mantieni il dosaggio e fermati quando la qualità cala.', { dettagli: dettQ });
+  }
+
   // 4) troppo difficile: sforzo oltre l'obiettivo o ripetizioni sotto la fascia, per 2 sedute di fila
   if (ultime.length >= N) {
     const sforzoAlto = rpeObiettivo != null && ultime.every((s) => s.sforzoNoto && s.sforzoMedio >= rpeObiettivo + p('progressione.eccessoRpe'));

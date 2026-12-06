@@ -202,7 +202,7 @@ test('Chiedi a Claude: la coppia valida si tiene, quella non valida si toglie co
   assert.equal(cattiva.ok, true, 'la proposta resta valida');
   assert.equal(cattiva.proposta.sessions[0].exercises[1].abbinato, undefined);
   assert.equal(cattiva.proposta.supersetScartati.length, 1);
-  assert.ok(cattiva.controlli.some((c) => c.livello === 'attenzione' && /superset/i.test(c.testo)), JSON.stringify(cattiva.controlli));
+  assert.ok(cattiva.controlli.some((c) => c.livello === 'avviso' && /superset/i.test(c.testo)), JSON.stringify(cattiva.controlli));
   const storta = validaRisposta(JSON.stringify(rispostaConCoppia('chest_supported_row', { pairedWithPrevious: 'si' })), ctxV);
   assert.equal(storta.ok, false);
 });

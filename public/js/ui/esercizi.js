@@ -4,6 +4,7 @@ import { replace } from './dom.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, cleanVideoUrl } from '../core/catalog.js';
 import { elencoEsercizi } from './elencoEsercizi.js';
 import { esercizioRecenti, preferitiValidi } from '../core/elenco.js';
+import { alternativeTipizzate } from '../core/alternative.js';
 import { exerciseHistory } from '../core/calc.js';
 import { schedeTabs } from './schede.js';
 import { tagsFor, equipmentText, videoBlock, proposalBlock } from './comuni.js';
@@ -45,8 +46,12 @@ export async function detail(ctx, { id }) {
   root.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
   if (ex.proposta) root.append(groupH('Come proporlo'), proposalBlock(ex));
   if (ex.caution) root.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, ex.caution)));
-  const rel = (title, ids) => (ids?.length ? [groupH(title), h('div', { class: 'chips', style: 'flex-wrap:wrap' }, ids.filter((i) => byId.has(i)).map((i) => h('a', { class: 'chip', href: `#/esercizi/${i}` }, byId.get(i).name)))] : []);
-  root.append(...rel('Versione più semplice', ex.regress), ...rel('Progressione', ex.progress), ...rel('Equivalenti per funzione', ex.equivalents));
+  // Alternative tipizzate (core/alternative.js): ogni gruppo dice perché quegli esercizi possono prenderne il posto
+  const profilo = await repo.getProfile();
+  const gruppiAlt = alternativeTipizzate(ex, all, { attrezzi: profilo.attrezzatura || [], evita: profilo.eserciziEvitati || [] });
+  for (const g of gruppiAlt) {
+    root.append(groupH(g.titolo), h('div', { class: 'chips', style: 'flex-wrap:wrap' }, g.esercizi.map((e) => h('a', { class: 'chip', href: `#/esercizi/${e.id}` }, e.name))), groupF(g.perche));
+  }
 
   // ---- video
   const vbox = h('div');

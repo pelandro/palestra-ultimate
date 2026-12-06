@@ -1,7 +1,7 @@
 // Prestazione atletica: confronto tra periodi dello stesso test, forza relativa, lati, forza stimata, lettura prudente.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { confrontoTest, differenzaLati, forzaStimata, lettura, pesiDaStorico, pesoAl, capacitaDi } from '../public/js/core/prestazione.js';
+import { confrontoTest, differenzaLati, forzaStimata, lettura, pesiDaStorico, pesoAl, capacitaDi, sogliaCambio } from '../public/js/core/prestazione.js';
 import { allTestTypes } from '../public/js/core/testAtletici.js';
 import { CATALOGO_MAP } from '../public/js/core/catalog.js';
 
@@ -139,4 +139,17 @@ test('l\'RSI da drop jump è un test di salto, con protocollo da indicare', () =
   assert.equal(c[0].capacita, 'salto');
   assert.equal(c[0].stato, 'migliorato');
   assert.equal(capacitaDi('rsi_dj'), 'salto');
+});
+
+test('Yo-Yo IR1 e sprint lanciato: capacità e soglia dal loro errore di misura', () => {
+  assert.equal(capacitaDi('yoyo_ir1'), 'resistenza');
+  assert.equal(capacitaDi('sprint_lanciato'), 'velocita');
+  assert.equal(sogliaCambio('yoyo_ir1').pct, 4.9);
+  assert.match(sogliaCambio('sprint_lanciato', 'fotocellule').fonte, /non validata/);
+  assert.match(sogliaCambio('sprint_lanciato', 'cronometro').fonte, /fotocellule, radar o video/);
+  // +4% nello Yo-Yo resta sotto il coefficiente di variazione (4,9%): stabile; +10% è un miglioramento
+  const stabile = confronto([t('yoyo_ir1', '2026-09-10', 1000), t('yoyo_ir1', '2026-11-10', 1040)]);
+  assert.equal(stabile[0].stato, 'stabile');
+  const meglio = confronto([t('yoyo_ir1', '2026-09-10', 1000), t('yoyo_ir1', '2026-11-10', 1100)]);
+  assert.equal(meglio[0].stato, 'migliorato');
 });

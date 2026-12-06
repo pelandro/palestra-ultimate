@@ -26,14 +26,18 @@ export const PATTERN = {
   rotation: 'Rotazione',
   'anti-rotation': 'Anti-rotazione',
   'anti-extension': 'Anti-estensione',
+  flexion: 'Flessione del tronco',
   'lateral-core': 'Core laterale',
   calf: 'Polpaccio',
+  tibialis: 'Tibiale anteriore (caviglia)',
   hamstring: 'Ischiocrurali',
   adductor: 'Adduttori',
+  abductor: 'Abduttori',
   shoulder: 'Spalla',
   knee: 'Ginocchio',
   mobility: 'Mobilità',
   conditioning: 'Condizionamento',
+  decel: 'Frenata (decelerazione)',
   curl: 'Bicipiti (flessione del gomito)',
   triceps: 'Tricipiti (estensione del gomito)',
   raise: 'Alzate per le spalle',
@@ -87,7 +91,7 @@ export const MISURE = {
 };
 
 // Gruppo muscolare degli esercizi del nucleo, dal movimento (con poche eccezioni per ID).
-const GRUPPO_PER_PATTERN = { squat: 'gambe', hinge: 'gambe', lunge: 'gambe', push: 'petto', pull: 'schiena', carry: 'core', jump: 'gambe', rotation: 'core', 'anti-rotation': 'core', 'anti-extension': 'core', 'lateral-core': 'core', calf: 'gambe', hamstring: 'gambe', adductor: 'gambe', shoulder: 'spalle', knee: 'gambe', mobility: 'corpo-intero', conditioning: 'corpo-intero', curl: 'braccia', triceps: 'braccia', raise: 'spalle', fly: 'petto', forearm: 'braccia' };
+const GRUPPO_PER_PATTERN = { squat: 'gambe', hinge: 'gambe', lunge: 'gambe', push: 'petto', pull: 'schiena', carry: 'core', jump: 'gambe', rotation: 'core', 'anti-rotation': 'core', 'anti-extension': 'core', flexion: 'core', 'lateral-core': 'core', calf: 'gambe', tibialis: 'gambe', hamstring: 'gambe', adductor: 'gambe', abductor: 'gambe', shoulder: 'spalle', knee: 'gambe', mobility: 'corpo-intero', conditioning: 'corpo-intero', decel: 'gambe', curl: 'braccia', triceps: 'braccia', raise: 'spalle', fly: 'petto', forearm: 'braccia' };
 const GRUPPO_PER_ID = { db_shoulder_press: 'spalle', landmine_press: 'spalle', kb_swing: 'gambe', hang_power_clean: 'corpo-intero', trap_bar_jump: 'gambe', sled_push: 'corpo-intero', farmer_carry: 'corpo-intero' };
 
 function ex(id, name, categoria, pattern, o) {
@@ -159,12 +163,12 @@ export const CATALOGO = [
   ex('rdl', 'Stacco rumeno', 'forza', 'hinge', {
     aliases: ['RDL', 'Romanian deadlift'], capacita: 'Catena posteriore', equipment: ['bilanciere', 'manubri'], level: 2,
     instructions: 'Ginocchia leggermente flesse, spingi il bacino indietro facendo scendere il peso lungo le gambe, poi risali contraendo i glutei.',
-    errors: 'Schiena che si arrotonda, ginocchia che si piegano troppo (diventa uno squat).', stop: STOP_GEN, progress: ['single_leg_rdl'], equivalents: ['trap_bar_deadlift', 'hip_thrust'],
+    errors: 'Schiena che si arrotonda, ginocchia che si piegano troppo (diventa uno squat).', stop: STOP_GEN, progress: ['single_leg_rdl'], equivalents: ['trap_bar_deadlift', 'good_morning'],
   }),
   ex('hip_thrust', 'Hip thrust', 'forza', 'hinge', {
     aliases: ['Ponte con carico'], capacita: 'Estensione d\'anca', equipment: ['bilanciere', 'panca'], level: 2,
     instructions: 'Schiena alta sulla panca, carico sul bacino. Spingi i fianchi in alto fino ad allineare busto e cosce, senza inarcare la zona lombare.',
-    errors: 'Zona lombare iperestesa, piedi troppo vicini o lontani.', stop: STOP_GEN, equivalents: ['rdl'],
+    errors: 'Zona lombare iperestesa, piedi troppo vicini o lontani.', stop: STOP_GEN, regress: ['glute_bridge'], equivalents: ['glute_bridge'],
     caution: 'Complemento utile, non sostituisce squat e stacchi.',
   }),
   // ---- Unilaterale
@@ -304,6 +308,9 @@ export const CATALOGO = [
   // Lacune vere rispetto al documento di partenza (MB8: orizzontale con bounding e single-leg broad jump) e alla frenata: l'atterraggio
   // senza rimbalzo è la tappa prima del depth jump e allena a decelerare. Nessun altro esercizio è stato aggiunto: i rimanenti elencati
   // dal documento sono già coperti (lateral bound-to-stick, jump squat, derivati olimpici non indispensabili, anti-rotazione con il Pallof).
+  // 0.19.0: aggiunti pogo (citati in docs/kit/04 negli esempi di World Rugby), push press (derivato olimpico citato in docs/kit/01),
+  // frenata da corsa (docs/kit/01 distingue forza, frenata e cambio di direzione; docs/kit/04 non ha trovato dosaggi: valori
+  // orientativi) e sprint ripetuti (l'Ultimate è intermittente: docs/kit/05, Krustrup e Mohr 2015).
   ex('single_leg_broad_jump', 'Salto in lungo su una gamba', 'pliometria', 'jump', {
     aliases: ['Single-leg broad jump'], capacita: 'Potenza orizzontale su una gamba', laterality: 'unilaterale', measure: 'reps', level: 3,
     muscoli: 'Glutei, quadricipiti, polpacci, stabilizzatori di anca e caviglia',
@@ -334,6 +341,26 @@ export const CATALOGO = [
     ruolo: 'prevenzione',
     proposta: { sets: 3, repsMin: 3, repsMax: 5, rpe: null, restSec: 90, fonte: 'orientativo', nota: 'Allena a frenare e ad atterrare con controllo (MB8: atterraggi controllati e silenziosi), prima di introdurre depth jump e balzi su una gamba. Valore orientativo.' },
   }),
+  ex('pogo_jump', 'Pogo (saltelli di caviglia)', 'pliometria', 'jump', {
+    aliases: ['Pogo jump', 'Pogos', 'Saltelli sulle punte'], capacita: 'Rigidità e reattività di caviglia e piede', measure: 'reps', level: 1,
+    muscoli: 'Polpacci (gastrocnemio e soleo), tendine d\'Achille, muscoli del piede',
+    instructions: 'In piedi, ginocchia quasi tese. Saltella sul posto sul davanti del piede con contatti brevi e rapidi, come una molla, usando soprattutto le caviglie; braccia rilassate e busto alto.',
+    errors: 'Piegare molto le ginocchia (diventa un salto normale), atterrare sui talloni, contatti lunghi e pesanti.', stop: STOP_LAND,
+    progress: ['single_leg_hop_hold', 'depth_jump'], equivalents: ['single_leg_calf_raise'],
+    caution: 'Contatti leggeri ma numerosi: se compare fastidio al tendine d\'Achille o allo stinco, interrompi.',
+    ruolo: 'potenza',
+    proposta: { sets: 2, repsMin: 8, repsMax: 10, rpe: null, restSec: 90, fonte: 'orientativo', nota: 'Pliometria di bassa intensità per caviglia e piede, all\'inizio della seduta. Gli esempi di World Rugby riportati in docs/kit/04 usano 3 × 10 per atleti avanzati: qui si parte da 2 serie. Valore orientativo.' },
+  }),
+  ex('decel_stick', 'Frenata da corsa (decelerazione)', 'pliometria', 'decel', {
+    aliases: ['Deceleration drill', 'Sprint e frenata', 'Stop and stick'], capacita: 'Frenata e controllo della decelerazione', measure: 'reps', level: 2,
+    muscoli: 'Quadricipiti (in frenata), glutei, ischiocrurali, polpacci, stabilizzatori del tronco',
+    instructions: 'Corri 5–10 metri accelerando, poi frena in 2–3 passi abbassando il baricentro, con busto leggermente avanti e piedi alla larghezza delle anche; fermati e tieni la posizione due secondi. Ogni frenata è una ripetizione.',
+    errors: 'Frenare su una gamba tesa, busto all\'indietro, ginocchio che cede verso l\'interno, fermarsi in troppi passi piccoli.', stop: STOP_LAND,
+    regress: ['drop_landing'], progress: ['lateral_bound'], equivalents: ['drop_landing'],
+    caution: 'Serve spazio libero e un fondo che non scivoli. Prepara a frenare, ma non sostituisce frenate e tagli in campo.',
+    ruolo: 'potenza',
+    proposta: { sets: 3, repsMin: 3, repsMax: 4, rpe: null, restSec: 120, fonte: 'orientativo', nota: 'Le ricerche dell\'utente non hanno trovato dosaggi per la decelerazione (docs/kit/04): poche frenate di qualità, a inizio seduta, con recupero completo. Valore orientativo.' },
+  }),
   ex('trap_bar_jump', 'Salto con trap bar', 'potenza', 'jump', {
     aliases: ['Trap bar jump'], capacita: 'Potenza dell\'anca', equipment: ['trap-bar'], level: 2,
     instructions: 'Con un carico leggero, salta in verticale con la trap bar tenuta lungo i fianchi; atterra morbido.',
@@ -347,7 +374,7 @@ export const CATALOGO = [
   ex('medball_rotational_throw', 'Lancio rotatorio con palla medica', 'potenza', 'rotation', {
     aliases: ['Med-ball rotational throw'], capacita: 'Potenza rotazionale', laterality: 'unilaterale', plane: 'trasversale', equipment: ['palla-medica'], level: 1,
     instructions: 'Ruota da piedi e anche, non solo dalle braccia, e lancia la palla contro un muro; recupera la palla e ripeti.',
-    errors: 'Solo braccia, piedi fermi, palla troppo pesante.', stop: STOP_GEN, equivalents: ['medball_scoop_toss', 'cable_chop'],
+    errors: 'Solo braccia, piedi fermi, palla troppo pesante.', stop: STOP_GEN, equivalents: ['medball_scoop_toss'],
     caution: 'Capacità complementare: non è dimostrato che migliori da sola il lancio del disco.',
   }),
   ex('medball_scoop_toss', 'Scoop toss con palla medica', 'potenza', 'rotation', {
@@ -361,6 +388,16 @@ export const CATALOGO = [
     instructions: 'Dal bilanciere all\'altezza delle ginocchia, estendi con forza anche, ginocchia e caviglie e porta il bilanciere sulle spalle.',
     errors: 'Tirare con le braccia troppo presto, schiena inarcata.', stop: STOP_GEN, equivalents: ['trap_bar_jump', 'kb_swing'],
     caution: 'Richiede istruzione tecnica: i derivati olimpici non sono indispensabili.',
+  }),
+  ex('push_press', 'Push press', 'potenza', 'push', {
+    aliases: ['Spinta con slancio'], capacita: 'Potenza di gambe e spalle in spinta verticale', equipment: ['bilanciere', 'rack'], level: 3,
+    muscoli: 'Quadricipiti, glutei, deltoidi, tricipiti, tronco',
+    instructions: 'Bilanciere appoggiato davanti alle spalle. Piega leggermente le ginocchia e spingi in alto con le gambe in modo esplosivo, finendo la spinta con le braccia fino a bloccare il bilanciere sopra la testa; riportalo alle spalle con controllo.',
+    errors: 'Piegarsi troppo (diventa uno squat), inarcare la schiena, spingere solo con le braccia, gomiti bassi.', stop: STOP_GEN,
+    regress: ['db_shoulder_press', 'landmine_press'], equivalents: ['hang_power_clean'],
+    caution: 'Richiede spalle che tollerano il lavoro sopra la testa e una tecnica appresa: non è indispensabile.',
+    gruppo: 'corpo-intero', ruolo: 'potenza',
+    proposta: { sets: 3, repsMin: 3, repsMax: 5, rpe: 7, restSec: 150, fonte: 'orientativo', nota: 'Derivato olimpico per la spinta (citato in docs/kit/01): poche ripetizioni veloci, mai a cedimento, al massimo 24 in tutto come per la potenza (MB32). Valore orientativo.' },
   }),
   // ---- Core
   ex('pallof_press', 'Pallof press', 'core', 'anti-rotation', {
@@ -408,10 +445,10 @@ export const CATALOGO = [
     instructions: 'In piedi, porta l\'estremità del bilanciere da un lato all\'altro ruotando busto e fianchi.',
     errors: 'Solo braccia, ginocchia bloccate.', stop: STOP_GEN, equivalents: ['cable_chop'],
   }),
-  ex('hanging_knee_raise', 'Sollevamento ginocchia alla sbarra', 'core', 'anti-extension', {
+  ex('hanging_knee_raise', 'Sollevamento ginocchia alla sbarra', 'core', 'flexion', {
     capacita: 'Controllo del tronco', measure: 'reps', equipment: ['sbarra'], level: 2,
     instructions: 'In sospensione, porta le ginocchia verso il petto senza dondolare e scendi con controllo.',
-    errors: 'Dondolio, slancio dalle gambe.', stop: STOP_GEN, equivalents: ['dead_bug'],
+    errors: 'Dondolio, slancio dalle gambe.', stop: STOP_GEN, regress: ['crunch'], progress: ['hanging_leg_raise'], equivalents: ['cable_crunch'],
   }),
   // ---- Prevenzione
   ex('nordic_curl', 'Nordic hamstring curl', 'prevenzione', 'hamstring', {
@@ -458,7 +495,7 @@ export const CATALOGO = [
   ex('step_down_controlled', 'Step-down controllato', 'prevenzione', 'knee', {
     capacita: 'Controllo del ginocchio in discesa', laterality: 'unilaterale', measure: 'reps', equipment: ['box'], level: 1,
     instructions: 'Su un box, scendi lentamente con una gamba toccando il suolo con il tallone dell\'altra, poi risali.',
-    errors: 'Ginocchio che cede all\'interno, discesa veloce.', stop: STOP_GEN, equivalents: ['single_leg_hop_hold'],
+    errors: 'Ginocchio che cede all\'interno, discesa veloce.', stop: STOP_GEN, progress: ['lateral_step_up'], equivalents: ['step_up'],
   }),
   // ---- Mobilità
   ex('hip_9090', '90/90 hip switch', 'mobilita', 'mobility', {
@@ -476,6 +513,16 @@ export const CATALOGO = [
     aliases: ['Sled push'], capacita: 'Potenza in accelerazione', measure: 'kg_time', equipment: ['sled'], level: 1,
     instructions: 'Busto inclinato, braccia tese sul slittino; spingi con passi potenti per la distanza scelta.',
     errors: 'Busto troppo eretto, passi corti.', stop: STOP_GEN,
+  }),
+  ex('repeated_sprint', 'Sprint ripetuti', 'condizionamento', 'conditioning', {
+    aliases: ['Repeated sprint', 'Ripetute brevi'], capacita: 'Capacità di ripetere sprint (gioco intermittente)', measure: 'reps', level: 2,
+    muscoli: 'Glutei, ischiocrurali, quadricipiti, polpacci; sistema cardiovascolare',
+    instructions: 'Su un tratto di 20–30 metri, fai uno sprint al massimo, torna camminando o corricchiando e riparti dopo circa 20–30 secondi. Ogni sprint è una ripetizione; tra una serie e l\'altra recupera completamente.',
+    errors: 'Partire senza riscaldamento, continuare quando la velocità cala molto, accorciare i recuperi fino a correre piano.', stop: 'Interrompi se la velocità cala molto o compare un dolore muscolare improvviso (soprattutto dietro la coscia).',
+    equivalents: ['sled_push'],
+    caution: 'Si fa su campo o pista, dopo un riscaldamento completo. Non sostituisce l\'allenamento di Ultimate, che ha già molti sprint.',
+    ruolo: 'complementare',
+    proposta: { sets: 2, repsMin: 5, repsMax: 6, rpe: 9, restSec: 180, fonte: 'orientativo', nota: 'L\'Ultimate alterna sprint e recuperi brevi (docs/kit/05, Krustrup e Mohr 2015). Solo se il campo non basta già: 2 serie da 5–6 sprint. Valore orientativo.' },
   }),
 ];
 

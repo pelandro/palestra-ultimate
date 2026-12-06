@@ -11,6 +11,8 @@ export const TIPI_TEST = [
   { id: 'sl_broad_jump', label: 'Salto in lungo su una gamba', breve: 'Lungo 1 gamba', unit: 'cm', better: 'higher', dec: 0, sided: true },
   { id: 'sprint_10', label: 'Sprint 10 m', breve: 'Sprint 10 m', unit: 's', better: 'lower', dec: 2, hint: 'Indica come misuri il tempo (fotocellule, video, cronometro): i risultati con metodi diversi non sono confrontabili.' },
   { id: 'sprint_20', label: 'Sprint 20 m', breve: 'Sprint 20 m', unit: 's', better: 'lower', dec: 2 },
+  { id: 'sprint_lanciato', label: 'Sprint lanciato (velocità massima)', breve: 'Sprint lanciato', unit: 's', better: 'lower', dec: 2, hint: 'Tempo su un tratto cronometrato preceduto da una rincorsa (per esempio 10 m lanciati dopo 20 m di avvio). Valido solo con fotocellule, radar o video: il GPS di solito non basta e il cronometro a mano non è confrontabile. Indica rincorsa, tratto e strumento: confronta solo prove uguali.' },
+  { id: 'yoyo_ir1', label: 'Yo-Yo IR1 (resistenza intermittente)', breve: 'Yo-Yo IR1', unit: 'm', better: 'higher', dec: 0, hint: 'Distanza totale percorsa nello Yo-Yo intermittent recovery test livello 1 (navette di 2 × 20 m con 10 secondi di recupero attivo, a velocità crescente). Indica superficie e scarpe: cambiarle cambia il risultato.' },
   { id: 'cod_505', label: 'Test 505 (cambio di direzione)', breve: '505', unit: 's', better: 'lower', dec: 2, sided: true },
   { id: 'pro_agility', label: 'Pro-agility 5-10-5', breve: 'Pro-agility', unit: 's', better: 'lower', dec: 2 },
   { id: 'forza', label: 'Prova di forza (carico misurato)', breve: 'Forza', unit: 'kg', better: 'higher', dec: 1, needsExercise: true, needsReps: true, hint: 'Il carico più alto sollevato con quel numero di ripetizioni (da 1 a 50).' },

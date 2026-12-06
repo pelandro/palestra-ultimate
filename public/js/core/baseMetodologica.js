@@ -1,10 +1,12 @@
 // Base metodologica: sintesi, punto per punto, di docs/kit/01_base_scientifica_metodologica.md (MB1–MB19) e di
 // docs/kit/04_ricerche_integrative.md (MB20–MB31, campo `doc: '04'`), che organizzano i risultati delle ricerche
-// fornite dall'utente (Consensus e Perplexity).
+// fornite dall'utente (Consensus e Perplexity), e di docs/kit/05_verifica_fonti.md (MB32 in poi, `doc: '05'`):
+// fonti cercate e verificate direttamente (titolo, autori, anno, DOI e abstract; non il testo completo).
 //
 // Regole di questo file:
 //  - ogni punto riporta SOLO ciò che il documento dice, con la sua provenienza e il livello di evidenza;
-//  - NON è una verifica indipendente degli studi: il documento stesso lo dichiara;
+//  - MB1–MB31 NON sono una verifica indipendente degli studi (il documento stesso lo dichiara); MB32+ sì, ma solo
+//    sugli abstract;
 //  - i frammenti in `riscontri` devono comparire nel documento indicato (lo verifica un test): se il documento
 //    cambia, questo file va aggiornato.
 //
@@ -117,6 +119,34 @@ export const BASE = [
   { id: 'MB31', doc: '04', tema: 'Programmi pubblicati e contatti pliometrici', ev: 'indiretta', fonte: 'Perplexity (World Rugby, linee guida NSCA citate in una revisione)',
     testo: 'Non sono stati trovati programmi completi e verificabili di federazioni o università specifici per l\'Ultimate. I più completi sono di World Rugby, per atleti avanzati e per il rugby (per esempio in pre-stagione squat 5×3, stacco rumeno 3×8, box jump 3×4, squat jump 4×3): non trasferibili senza adattamento a un giocatore di 19 anni con 1–3 anni di palestra. Potenza (World Rugby): sforzo singolo 1–2 ripetizioni, 3–5 serie, 80–90% 1RM; sforzo multiplo 3–5 ripetizioni, 3–5 serie, 75–85% 1RM; recupero 2–5 minuti. Contatti pliometrici (linea guida NSCA citata in una revisione, non uno studio): circa 80–100 a seduta per i principianti, 100–120 per gli intermedi, 120–140 per gli avanzati; la stessa ricerca raccomanda di partire molto sotto e aumentare gradualmente. Le fonti non accademiche trovate non sono state usate.',
     riscontri: ['non sono stati trovati programmi completi e verificabili', 'circa 80–100 contatti a seduta per i principianti', 'è una linea guida, non uno studio', 'non sono state usate come base di raccomandazioni'] },
+  // ---- Fonti verificate direttamente (docs/kit/05): titolo, autori, anno e DOI letti su PubMed o Consensus, con l'abstract (non il testo completo).
+  { id: 'MB32', doc: '05', tema: 'Forza, potenza e ipertrofia: position stand ACSM 2026', ev: 'ricerca', fonte: 'Currier 2026, Med Sci Sports Exerc, doi 10.1249/MSS.0000000000003897 (adulti sani; abstract verificato)',
+    testo: 'Overview di 137 revisioni: la forza migliora con carichi ≥ 80% 1RM, 2–3 serie, esercizio all\'inizio della seduta e almeno 2 sedute a settimana; l\'ipertrofia con ≥ 10 serie a settimana; la potenza con carichi del 30–70% 1RM, volume basso-moderato (al massimo circa 24 ripetizioni × serie) e fase concentrica veloce. Cedimento e periodizzazione non hanno effetti consistenti. Popolazione: adulti sani, non atleti di Ultimate.',
+    riscontri: ['all\'inizio della seduta', '≤ 24 ripetizioni × serie', 'almeno 2 sedute a settimana'] },
+  { id: 'MB33', doc: '05', tema: 'Cedimento e ripetizioni in riserva', ev: 'ricerca', fonte: 'Robinson 2024 e Halperin 2022, Sports Med (abstract verificati)',
+    testo: 'I guadagni di forza sono simili in un\'ampia gamma di ripetizioni in riserva; l\'ipertrofia cresce avvicinandosi al cedimento (analisi esplorativa). Le ripetizioni possibili si sottostimano in media di circa 1; la stima è più precisa vicino al cedimento e con serie da 12 ripetizioni o meno, indipendentemente dall\'esperienza.',
+    riscontri: ['sottostimano le ripetizioni possibili di circa 0,95', '12 ripetizioni o meno'] },
+  { id: 'MB34', doc: '05', tema: 'Forza e sprint; pliometria negli sport di squadra', ev: 'ricerca', fonte: 'Seitz 2014 e Ramirez-Campillo 2022 (abstract verificati)',
+    testo: 'Gli aumenti di forza nello squat si associano a miglioramenti dello sprint (in media 3,1%), come associazione tra gruppi e non garanzia individuale. Nella pallacanestro la pliometria migliora salto, sprint, cambio di direzione, equilibrio e forza, e durata, frequenza e numero di sedute non predicono l\'entità degli effetti.',
+    riscontri: ['miglioramento medio dello sprint 3,11%', 'non predicono'] },
+  { id: 'MB35', doc: '05', tema: 'Allenamento concorrente', ev: 'ricerca', fonte: 'Schumann 2022, Sports Med (abstract verificato)',
+    testo: 'L\'allenamento aerobico insieme alla forza non riduce forza massima e ipertrofia, ma attenua la forza esplosiva, soprattutto nella stessa seduta; con almeno 3 ore di distanza l\'effetto non è significativo. L\'aerobico studiato non equivale a un allenamento di Ultimate.',
+    riscontri: ['stessa seduta', 'almeno 3 ore'] },
+  { id: 'MB36', doc: '05', tema: 'Taper e mantenimento in stagione', ev: 'indiretta', fonte: 'Bosquet 2007 (sport individuali) e Rønnestad 2011 (calcio), abstract verificati',
+    testo: 'Taper più efficace: circa 2 settimane con volume ridotto del 41–60% senza ridurre intensità né frequenza (sport prevalentemente individuali). In stagione una seduta di forza a settimana ha mantenuto forza e sprint per 12 settimane in calciatori professionisti; una ogni due settimane no (14 giocatori).',
+    riscontri: ['senza ridurre intensità né frequenza', 'una seduta a settimana ha mantenuto forza e sprint'] },
+  { id: 'MB37', doc: '05', tema: 'Scarico (deload)', ev: 'coach', fonte: 'Bell 2023, Sports Med Open (consenso Delphi, abstract verificato)',
+    testo: 'Lo scarico è definito dal consenso di allenatori di forza e culturismo come un periodo di stress ridotto per attenuare la fatica e preparare l\'allenamento successivo; non ci sono confronti sperimentali sufficienti per fissarne frequenza e durata. L\'app non programma scarichi automatici.',
+    riscontri: ['non programma scarichi automatici', 'opinione di esperti'] },
+  { id: 'MB38', doc: '05', tema: 'Prevenzione: continuità settimanale', ev: 'indiretta', fonte: 'van Dyk 2019, Harøy 2019, Webster e Hewett 2018 (abstract verificati)',
+    testo: 'I programmi con il Nordic dimezzano circa le lesioni degli ischiocrurali in molti sport (RR 0,49); il Copenhagen adduction, 3 volte a settimana in pre-stagione e 1 in stagione, ha ridotto i problemi all\'inguine nel calcio (OR 0,59); i programmi per il crociato dimezzano il rischio, con dati insufficienti negli uomini. Funzionano con continuità; non sono studi sull\'Ultimate.',
+    riscontri: ['3 volte a settimana in pre-stagione (6–8 settimane) e 1 volta a settimana in stagione', 'insufficienti negli uomini'] },
+  { id: 'MB39', doc: '05', tema: 'Richieste dell\'Ultimate e decelerazioni', ev: 'ricerca', fonte: 'Krustrup e Mohr 2015 (diretta, 13 giocatori), Harper 2019 (sport di squadra), Fajardo Pulido 2020',
+    testo: 'Ultimate: sport intermittente ad alta intensità, con calo della corsa intensa verso la fine di ogni tempo; lo Yo-Yo IR1 correlava con la distanza in sprint. Negli sport di squadra studiati le decelerazioni intense sono più frequenti delle accelerazioni. Sulla situazione degli infortuni le sintesi disponibili sono discordanti: l\'app non la usa per decidere.',
+    riscontri: ['le decelerazioni intense sono più frequenti delle accelerazioni', 'la discordanza resta aperta'] },
+  { id: 'MB40', doc: '05', tema: 'Test di velocità e resistenza intermittente', ev: 'ricerca', fonte: 'Krustrup 2003, Thron 2024, Altmann 2019, Holmberg 2025',
+    testo: 'Yo-Yo IR1: coefficiente di variazione 4,9%. Velocità massima valida solo con fotocellule, radar o video su sprint lineari di 20–70 m (il GPS di solito no). I tempi di sprint, cambio di direzione e sprint ripetuti sono affidabili; gli indici di affaticamento (percentuale di calo) no.',
+    riscontri: ['coefficiente di variazione test-retest **4,9%**', 'gli **indici di affaticamento** (percentuale di calo) no'] },
 ];
 
 export const BASE_IDS = new Set(BASE.map((b) => b.id));
@@ -125,8 +155,8 @@ export const baseById = (id) => BASE.find((b) => b.id === id) || null;
 // Testo da inserire nella richiesta a Claude.
 export function testoBase() {
   const righe = BASE.map((b) => `${b.id} [${b.ev}] ${b.tema} (${b.fonte}): ${b.testo}`);
-  return `BASE METODOLOGICA (sintesi delle ricerche fornite dall'utente: Consensus e Perplexity)
-Non è una verifica indipendente degli studi. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
+  return `BASE METODOLOGICA (sintesi delle ricerche fornite dall'utente, Consensus e Perplexity, più fonti verificate su PubMed)
+Non è una verifica indipendente degli studi, tranne i punti dal documento 05 (MB32 in poi), controllati sugli abstract con titolo, autori e DOI, non sul testo completo. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
 
 ${righe.join('\n\n')}
 `;

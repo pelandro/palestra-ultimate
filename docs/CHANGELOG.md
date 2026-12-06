@@ -1,5 +1,22 @@
 # Cronologia delle modifiche
 
+## 0.19.0
+
+Revisione della preparazione atletica e del motore delle schede.
+
+- **Base scientifica verificata**: nuovo documento `docs/kit/05_verifica_fonti.md` con 22 fonti controllate su PubMed (abstract, PMID, DOI) e nove punti nuovi della base metodologica (MB32–MB40: ACSM 2026, RIR, sprint e pliometria, allenamento concorrente, taper, scarico, prevenzione, richieste dell'Ultimate, test).
+- **Catalogo**: classificazioni corrette (flessione del tronco, abduttori, tibiale, piani di movimento), alternative ripulite e quattro esercizi nuovi (pogo jump, frenata da corsa, push press, sprint ripetuti). Alternative divise per tipo: molto simile, più facile, più difficile, stesso schema, stessa capacità, altra attrezzatura, più leggera.
+- **Profilo**: priorità (fino a 3), giorni di campo e di partita, esercizi da evitare. Tutti facoltativi.
+- **Prescrizione per scopo e contesto**: serie, ripetizioni e sforzo proposti secondo esperienza, fase, priorità e gara vicina, con «Perché questi numeri» e la fonte di ogni modifica.
+- **Controllo di qualità della scheda intera**: livelli importante, avviso e suggerimento, con perché, provenienza e soluzione concreta; un controllo si può ignorare con un motivo e ripristinare. Vale per schede manuali, guidate e proposte di Claude.
+- **Durata stimata** di ogni seduta (riscaldamento, lavoro, recuperi, cambi) e proposte su che cosa togliere per primo, mai la prevenzione.
+- **Progressione**: salti, lanci senza carico e mobilità si valutano dalla qualità (niente «aggiungi ripetizioni»); dopo alcune sedute complete si propone la variante più impegnativa.
+- **Andamento della scheda intera**: aderenza, durata reale, stalli diffusi, sforzo e carico del campo; una settimana più leggera solo con più segnali concordi, mai per una seduta sola né in automatico.
+- **Crea con la guida**: bozza di scheda da quattro scelte (sedute, minuti, priorità, giorni), senza AI, che si apre nell'editor per essere modificata e salvata.
+- **Test atletici**: sprint lanciato (solo con fotocellule, radar o video) e Yo-Yo IR1 (soglia dal suo coefficiente di variazione, 4,9%).
+- **Richiesta a Claude**: priorità, giorni di campo e partita, durata stimata e controlli aperti della scheda attuale; gli esercizi da evitare non vengono offerti. Le proposte passano dallo stesso controllo di qualità.
+- Nessun cambio del formato dei dati: i campi nuovi sono facoltativi.
+
 ## 0.18.0
 
 - L’editor e gli import controllano la coerenza delle prescrizioni. L’import JSON conserva i giorni settimanali validi.

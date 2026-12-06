@@ -1,9 +1,37 @@
+// Controllo di qualità dell'intera scheda. Sono SEGNALAZIONI, non divieti: la scheda resta dell'utente, che può ignorarne
+// una scrivendo il motivo (si salva sulla scheda, `controlliIgnorati`, e si può ripristinare).
+//
+// Ogni controllo: {id, livello, area, testo, perche, affidabilita, soluzione, voluto?}
+//  livello      importante (la scheda così non si può fare: per esempio manca l'attrezzatura), avviso (probabile problema),
+//               suggerimento (da valutare: spesso può essere voluto)
+//  area         di che cosa parla (AREE)
+//  perche       la ragione, con la fonte quando c'è
+//  affidabilita da dove viene la regola: «documento di partenza (MBx)», «scelta applicata» o «calcolo» (un fatto della scheda)
+//  soluzione    che cosa si può fare in concreto
+//  voluto       quando lo squilibrio può essere una scelta (per esempio una scheda solo per la parte alta): lo si dice
+// Dati puri.
 import { righePreviste } from './calc.js';
 import { statoAttrezzatura } from './elenco.js';
 import { normalizza } from './superset.js';
-import { controlliVolume } from './volume.js';
+import { controlliVolume, volumePrevisto } from './volume.js';
+import { p, provenienza } from './parametri.js';
+import { ruoloDi } from './catalog.js';
+import { qualitaDi } from './qualitaAtletiche.js';
+import { PRIORITA } from './profile.js';
+import { livelloAtleta } from './prescrizione.js';
+import { durataSeduta, proposteRiduzione } from './durata.js';
+import { alternativeTipizzate } from './alternative.js';
+import { GIORNI_NOMI } from './dates.js';
 
-// Somma solo i tempi quantificabili: lavoro a tempo e recuperi espliciti tra serie.
+export const LIVELLI_CONTROLLO = { importante: 'Importante', avviso: 'Avviso', suggerimento: 'Suggerimento' };
+export const AREE = {
+  tempo: 'Tempo e giorni', attrezzatura: 'Attrezzatura', ordine: 'Ordine nella seduta', volume: 'Volume', equilibrio: 'Equilibrio',
+  priorita: 'Priorità', calendario: 'Campo e partite', livello: 'Livello tecnico', copertura: 'Capacità allenate', superset: 'Superset', scelte: 'Scelte personali',
+};
+const ORDINE_LIVELLI = ['importante', 'avviso', 'suggerimento'];
+const CALCOLO = 'calcolo sulla scheda';
+
+// Somma solo i tempi quantificabili: lavoro a tempo e recuperi espliciti tra serie (il limite più basso possibile).
 export function tempoMinimoSeduta(seduta, exMap) {
   const { exercises } = normalizza(seduta.exercises, exMap);
   const dati = exercises.map((pe) => {
@@ -32,39 +60,158 @@ export function tempoMinimoSeduta(seduta, exMap) {
   return secondi;
 }
 
-export function controlliProgramma({ version, exMap, profile = {}, settimane = [] }) {
+// I controlli del volume (core/volume.js) nel formato completo: livello, area, affidabilità e soluzione.
+const DA_VOLUME = {
+  simili: { area: 'volume', fonte: 'volume.similiSeduta', soluzione: 'Tieni uno o due esercizi di quel movimento e, se vuoi varietà, scegli tra «Stessa capacità» nel catalogo.' },
+  plio: { area: 'volume', fonte: 'volume.contattiPlioSeduta', soluzione: 'Riduci serie o ripetizioni dei salti, oppure distribuiscili su due sedute.' },
+  ordine: { area: 'ordine', affidabilita: 'documento di partenza (MB8)', soluzione: 'Sposta i salti all\'inizio, dopo il riscaldamento e prima della forza principale.' },
+  poche: { area: 'volume', fonte: 'volume.serieMinPrincipale', soluzione: 'Se lo scopo è la forza, porta l\'esercizio a 2–3 serie.' },
+  molte: { area: 'volume', fonte: 'volume.serieMaxPrincipale', soluzione: 'Valuta 3–4 serie; se vuoi più volume, aggiungilo con un esercizio complementare o un\'altra seduta.' },
+  superset: { area: 'superset', affidabilita: 'scelta applicata', soluzione: 'Si farà un esercizio alla volta. Per un superset abbina esercizi compatibili (per esempio una spinta e una tirata).' },
+  copertura: { area: 'copertura', affidabilita: 'documento di partenza (MB4, MB11)', soluzione: 'Aggiungi un esercizio per ogni capacità mancante, se la scheda è per l\'Ultimate.', voluto: 'Se la scheda ha un altro scopo, può essere voluto.' },
+  salto: { area: 'volume', fonte: 'volume.saltoSettimana', soluzione: 'Se non è voluto, riporta le serie vicine a quelle delle settimane precedenti e sali più gradualmente.' },
+};
+const LIVELLO_VECCHIO = { attenzione: 'avviso', info: 'suggerimento' };
+
+function arricchisci(c) {
+  const tipo = String(c.id || '').split(':')[0];
+  const d = DA_VOLUME[tipo] || {};
+  return { ...c, livello: LIVELLO_VECCHIO[c.livello] || c.livello, area: d.area || c.area || 'volume', affidabilita: d.affidabilita || (d.fonte ? provenienza(d.fonte) : CALCOLO), soluzione: d.soluzione || '', ...(d.voluto ? { voluto: d.voluto } : {}) };
+}
+
+const gambePesanti = (s, exMap) => (s.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex?.gruppo === 'gambe' && ex.categoria === 'forza' && (pe.ruolo || ruoloDi(ex)) === 'principale'; });
+const esplosiva = (s, exMap) => (s.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex && (ex.categoria === 'pliometria' || ex.categoria === 'potenza'); });
+const giornoPrima = (d, n = 1) => ((d - 1 - n + 7 * 4) % 7) + 1; // giorni da 1 (lunedì) a 7 (domenica)
+const nomiGiorni = (ds) => ds.map((d) => GIORNI_NOMI[d - 1]).join(', ');
+
+// `version`: {sessions}. `profile`: profilo (anche vuoto). `settimane`: volumeSettimane per il confronto con lo storico.
+// `ignorati`: [{id, motivo, at}] della scheda: i controlli ignorati restano nell'elenco con `ignorato` (la schermata li
+// mostra a parte, con il motivo e la possibilità di ripristinarli).
+export function controlliProgramma({ version, exMap, profile = {}, settimane = [], ignorati = [], recuperoPredefinito } = {}) {
   const out = [];
-  const sessions = version.sessions || [];
+  const add = (c) => out.push(c);
+  const sessions = (version?.sessions || []).filter((s) => s);
+  const nome = (id) => exMap.get(id)?.name || id;
   const giorni = new Set(sessions.flatMap((s) => s.weekdays || []));
   const disponibili = profile.giorniSettimana === '' ? null : Number(profile.giorniSettimana ?? NaN);
   const minuti = Number(profile.minutiSeduta);
+  const priorita = (profile.priorita || []).filter((k) => k in PRIORITA);
+  const evitati = new Set(profile.eserciziEvitati || []);
+  const tutti = [...exMap.values()];
+
+  // ---- tempo e giorni
   const rotazioni = sessions.filter((s) => !s.weekdays?.length).length;
-  if (Number.isInteger(disponibili) && disponibili >= 0 && giorni.size > disponibili) out.push({
-    livello: 'attenzione', testo: `La scheda usa ${giorni.size} giorni diversi, ma ne hai indicati ${disponibili} a settimana.`,
-    perche: 'Confronta i giorni fissati con la tua disponibilità.',
+  if (Number.isInteger(disponibili) && disponibili >= 0 && giorni.size > disponibili) add({
+    id: 'giorni', livello: 'avviso', area: 'tempo', testo: `La scheda usa ${giorni.size} giorni diversi, ma ne hai indicati ${disponibili} a settimana.`,
+    perche: 'Una scheda che non sta nella settimana porta a saltare sedute, e le sedute saltate non si recuperano.', affidabilita: CALCOLO,
+    soluzione: disponibili > 0 ? `Riduci a ${disponibili} sedute (unisci le più brevi) o aggiorna i giorni disponibili nel profilo.` : 'Aggiorna i giorni disponibili nel profilo.',
   });
-  if (rotazioni) out.push({
-    livello: 'info', testo: 'Alcune sedute non hanno un giorno assegnato.',
-    perche: 'Puoi ruotarle liberamente. Il calendario e il confronto con la disponibilità considerano soltanto i giorni fissati.',
+  if (rotazioni) add({
+    id: 'senza-giorno', livello: 'suggerimento', area: 'tempo', testo: 'Alcune sedute non hanno un giorno assegnato.',
+    perche: 'Puoi ruotarle liberamente. Il calendario, la disponibilità e i controlli su campo e partite considerano soltanto i giorni fissati.', affidabilita: CALCOLO,
+    soluzione: 'Se hai giorni fissi, assegnali nell\'editor: così l\'app può controllare campo, partite e giorni consecutivi.',
   });
+
+  // ---- per seduta: attrezzatura, esercizi da evitare, livello, ordine, durata
+  const esperto = livelloAtleta(profile);
   for (const s of sessions) {
     const visti = new Set();
-    for (const pe of s.exercises) {
-      const ex = exMap.get(pe.exerciseId);
-      const nome = ex?.name || pe.exerciseId;
-      if (visti.has(pe.exerciseId)) out.push({
-        livello: 'info', testo: `«${s.name}»: ${nome} compare più volte.`, perche: 'Verifica se la ripetizione è voluta.',
-      });
+    const voci = (s.exercises || []).map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) }));
+    for (const { pe, ex } of voci) {
+      const n = ex?.name || pe.exerciseId;
+      if (visti.has(pe.exerciseId)) add({ id: `doppio:${s.id}:${pe.exerciseId}`, livello: 'suggerimento', area: 'volume', testo: `«${s.name}»: ${n} compare più volte.`, perche: 'Può essere voluto (per esempio con carichi diversi), ma spesso è una ripetizione per errore.', affidabilita: CALCOLO, soluzione: 'Se non è voluto, togli la seconda voce o aggiungi serie alla prima.' });
       visti.add(pe.exerciseId);
-      if (ex && statoAttrezzatura(ex, profile.attrezzatura) === 'manca') out.push({
-        livello: 'attenzione', testo: `«${s.name}»: per ${nome} manca l’attrezzatura nel profilo.`,
-        perche: 'Verifica l’attrezzatura o scegli un esercizio adatto.',
-      });
+      if (!ex) continue;
+      if (statoAttrezzatura(ex, profile.attrezzatura) === 'manca') {
+        const alt = alternativeTipizzate(ex, tutti, { attrezzi: profile.attrezzatura, evita: [...evitati] }).find((g) => g.tipo === 'attrezzatura');
+        add({ id: `attrezzi:${s.id}:${pe.exerciseId}`, livello: 'importante', area: 'attrezzatura', testo: `«${s.name}»: per ${n} manca l'attrezzatura indicata nel profilo.`, perche: 'Con l\'attrezzatura che hai indicato questo esercizio non si può fare.', affidabilita: CALCOLO,
+          soluzione: alt?.esercizi.length ? `Sostituiscilo, per esempio con ${alt.esercizi.slice(0, 3).map((e) => e.name).join(', ')}; oppure aggiorna l'attrezzatura nel profilo.` : 'Scegli un esercizio con lo stesso scopo che puoi fare, o aggiorna l\'attrezzatura nel profilo.' });
+      }
+      if (evitati.has(pe.exerciseId)) {
+        const alt = alternativeTipizzate(ex, tutti, { attrezzi: profile.attrezzatura, evita: [...evitati], max: 3 }).filter((g) => g.tipo !== 'progressione').flatMap((g) => g.esercizi).slice(0, 3);
+        add({ id: `evitato:${s.id}:${pe.exerciseId}`, livello: 'avviso', area: 'scelte', testo: `«${s.name}»: ${n} è tra gli esercizi che hai scelto di evitare.`, perche: 'Lo hai indicato nel profilo.', affidabilita: CALCOLO,
+          soluzione: alt.length ? `Valuta ${alt.map((e) => e.name).join(', ')}.` : 'Scegli un esercizio con lo stesso scopo.', voluto: 'Se ora lo vuoi fare, ignora pure la segnalazione o toglilo dagli esercizi da evitare.' });
+      }
+      if (esperto === 'principiante' && (ex.level || 1) >= p('prescrizione.livelloAvanzato')) {
+        const piuFacili = (ex.regress || []).map(nome);
+        add({ id: `livello:${s.id}:${pe.exerciseId}`, livello: 'suggerimento', area: 'livello', testo: `«${s.name}»: ${n} è un esercizio avanzato e l'esperienza indicata è breve.`, perche: 'Gli esercizi avanzati chiedono una tecnica già sicura; con poca esperienza una versione più semplice dà lo stesso stimolo con meno rischio di errori.', affidabilita: provenienza('prescrizione.livelloAvanzato'),
+          soluzione: piuFacili.length ? `Parti da ${piuFacili.join(' o ')} e passa a ${n} quando la tecnica è sicura.` : 'Parti con carichi leggeri e chiedi un controllo della tecnica.', voluto: 'Se lo sai già eseguire bene, ignoralo.' });
+      }
     }
-    if (minuti > 0 && tempoMinimoSeduta(s, exMap) > minuti * 60) out.push({
-      livello: 'attenzione', testo: `«${s.name}»: i tempi prescritti superano già i ${minuti} minuti disponibili.`,
-      perche: 'Il calcolo comprende solo lavoro a tempo e recuperi espliciti. Serie a ripetizioni, riscaldamento e cambi di esercizio richiedono altro tempo.',
-    });
+    // core o condizionamento affaticanti prima della forza principale
+    const iForza = voci.findIndex(({ pe, ex }) => ex && ex.categoria === 'forza' && (pe.ruolo || ruoloDi(ex)) === 'principale');
+    const prima = iForza > 0 ? voci.slice(0, iForza).filter(({ ex }) => ex && (ex.categoria === 'condizionamento' || (ex.categoria === 'core' && (ex.level || 1) > 1))) : [];
+    if (prima.length) add({ id: `ordine-core:${s.id}`, livello: 'suggerimento', area: 'ordine', testo: `«${s.name}»: ${prima.map(({ ex }) => ex.name).join(', ')} prima della forza principale.`, perche: 'La sequenza del documento di partenza mette core e condizionamento dopo potenza e forza: un tronco già stanco sostiene peggio i carichi alti.', affidabilita: 'documento di partenza (MB16)', soluzione: 'Sposta core e condizionamento dopo la forza principale.' });
+    // durata stimata
+    if (minuti > 0 && voci.some((v) => v.ex)) {
+      const d = durataSeduta(s, exMap, { recuperoPredefinito });
+      if (d.secondi > minuti * 60) {
+        const rid = proposteRiduzione(s, exMap, { minuti, priorita, recuperoPredefinito });
+        add({ id: `durata:${s.id}`, livello: 'avviso', area: 'tempo', testo: `«${s.name}»: durata stimata circa ${d.minuti} minuti, oltre i ${minuti} minuti disponibili.`, perche: 'La stima comprende riscaldamento, lavoro, recuperi e cambi di esercizio, con tempi medi: è indicativa.', affidabilita: provenienza('durata.secondiRipetizione'),
+          soluzione: rid.proposte.slice(0, 3).map((x) => x.testo).join(' ') || 'Riduci serie o esercizi complementari.' });
+      }
+    }
   }
-  return [...out, ...controlliVolume({ version, exMap, settimane })];
+
+  // ---- equilibrio della settimana tipo (serie previste per movimento)
+  const vol = volumePrevisto({ sessions }, exMap).pattern || {};
+  const confronto = (id, aN, a, bN, b, perche) => {
+    if (a + b < p('qualita.squilibrioMinSerie')) return;
+    const [maggiore, minore, nM, nm] = a >= b ? [a, b, aN, bN] : [b, a, bN, aN];
+    if (maggiore > Math.max(minore, 0.5) * p('qualita.squilibrioRapporto')) add({ id, livello: 'suggerimento', area: 'equilibrio', testo: `Serie di ${nM} (${maggiore}) molto più numerose di quelle di ${nm} (${minore}) nella settimana.`, perche, affidabilita: provenienza('qualita.squilibrioRapporto'),
+      soluzione: `Se non è voluto, aggiungi qualche serie di ${nm} o toglile a ${nM}.`, voluto: 'Uno squilibrio può essere voluto (per esempio per una priorità o una limitazione): in quel caso ignoralo con il motivo.' });
+  };
+  const r1 = (x) => Math.round((x || 0) * 10) / 10;
+  confronto('equilibrio:spinta-tirata', 'spinta', r1(vol.push), 'tirata', r1(vol.pull), 'Spinta e tirata per la parte alta del corpo sono di solito bilanciate; un forte squilibrio dovrebbe essere una scelta, non una dimenticanza.');
+  confronto('equilibrio:ginocchio-anca', 'squat e affondi', r1((vol.squat || 0) + (vol.lunge || 0)), 'stacchi e anca', r1(vol.hinge), 'Esercizi dominanti di ginocchio e di anca allenano catene muscolari diverse (quadricipiti; glutei e ischiocrurali): entrambe servono a correre, saltare e frenare.');
+
+  // ---- priorità
+  const sedutePer = (k) => sessions.filter((s) => (s.exercises || []).some((pe) => qualitaDi(exMap.get(pe.exerciseId)).has(k))).length;
+  for (const k of priorita) {
+    const n = sedutePer(k);
+    if (!n) {
+      const esempi = tutti.filter((e) => !e.archived && e.ambito === 'ultimate' && qualitaDi(e).has(k) && !evitati.has(e.id) && statoAttrezzatura(e, profile.attrezzatura) !== 'manca' && (e.level || 1) <= (esperto === 'principiante' ? 1 : 2)).slice(0, 3);
+      add({ id: `priorita:${k}`, livello: 'avviso', area: 'priorita', testo: `«${PRIORITA[k]}» è tra le tue priorità, ma nessun esercizio della scheda la allena.`, perche: 'Le priorità del profilo dicono dove mettere più lavoro.', affidabilita: CALCOLO,
+        soluzione: esempi.length ? `Aggiungi per esempio ${esempi.map((e) => e.name).join(', ')}.` : 'Aggiungi un esercizio che la alleni.' });
+    } else if (k === 'forza' && n < p('qualita.frequenzaForza') && sessions.length >= p('qualita.frequenzaForza')) {
+      add({ id: 'priorita:forza-frequenza', livello: 'avviso', area: 'priorita', testo: `La forza è una tua priorità, ma la allena solo ${n} seduta su ${sessions.length}.`, perche: 'Per la forza la position stand ACSM 2026 indica almeno 2 sedute a settimana (adulti sani).', affidabilita: provenienza('qualita.frequenzaForza'), soluzione: 'Metti un esercizio di forza principale in almeno due sedute.' });
+    }
+  }
+
+  // ---- prevenzione: continuità settimanale per ischiocrurali e adduttori
+  const haPrev = sessions.some((s) => (s.exercises || []).some((pe) => exMap.get(pe.exerciseId)?.categoria === 'prevenzione'));
+  const haIschiAdd = sessions.some((s) => (s.exercises || []).some((pe) => ['hamstring', 'adductor'].includes(exMap.get(pe.exerciseId)?.pattern)));
+  if (sessions.length && haPrev && !haIschiAdd) add({ id: 'prevenzione-settimana', livello: 'suggerimento', area: 'copertura', testo: 'Nella scheda non c\'è un lavoro per ischiocrurali o adduttori.', perche: 'I programmi con il Nordic e con il Copenhagen adduction hanno ridotto i problemi a ischiocrurali e inguine in altri sport, con almeno una seduta a settimana in stagione (non sono studi sull\'Ultimate).', affidabilita: provenienza('qualita.prevenzioneSettimana'), soluzione: 'Aggiungi Nordic hamstring curl o Copenhagen adduction (o una loro versione più facile) in almeno una seduta.' });
+
+  // ---- campo e partite (giorni abituali del profilo) e giorni consecutivi
+  const campo = new Set(profile.giorniCampo || []);
+  const partite = new Set(profile.giorniPartita || []);
+  const giorniDistanza = Math.ceil(p('qualita.orePrimaGara') / 24);
+  for (const s of sessions) {
+    const pesante = gambePesanti(s, exMap);
+    const espl = esplosiva(s, exMap);
+    for (const d of s.weekdays || []) {
+      if ((pesante || espl) && partite.has(d)) add({ id: `partita-stesso:${s.id}:${d}`, livello: 'avviso', area: 'calendario', testo: `«${s.name}» (${pesante ? 'gambe pesanti' : 'salti o potenza'}) cade il ${GIORNI_NOMI[d - 1]}, giorno abituale di partita.`, perche: 'Tra forza o potenza e una partita i tecnici lasciano di solito almeno 48 ore.', affidabilita: provenienza('qualita.orePrimaGara'), soluzione: `Sposta la seduta ad almeno ${giorniDistanza} giorni dalla partita.` });
+      else if (pesante && [...Array(giorniDistanza - 1)].some((_, i) => partite.has(((d + i) % 7) + 1))) add({ id: `partita-prima:${s.id}:${d}`, livello: 'avviso', area: 'calendario', testo: `«${s.name}» (gambe pesanti) il ${GIORNI_NOMI[d - 1]}, a meno di ${p('qualita.orePrimaGara')} ore da una partita abituale.`, perche: 'Il recupero di 48 ore tra forza o potenza e gara è il più usato dai tecnici (indicazione pratica, non una soglia sperimentale).', affidabilita: provenienza('qualita.orePrimaGara'), soluzione: 'Sposta la seduta prima nella settimana o alleggerisci le gambe in quella seduta.' });
+      if ((pesante || espl) && campo.has(d)) add({ id: `campo-stesso:${s.id}:${d}`, livello: 'suggerimento', area: 'calendario', testo: `«${s.name}» e l'allenamento di Ultimate nello stesso giorno (${GIORNI_NOMI[d - 1]}).`, perche: 'Nello studio l\'allenamento di resistenza nella stessa seduta attenuava la forza esplosiva; con almeno 3 ore di distanza l\'effetto non era significativo. Il campo non equivale all\'aerobico studiato.', affidabilita: provenienza('qualita.oreDistanzaCampo'), soluzione: `Se possibile separa palestra e campo di almeno ${p('qualita.oreDistanzaCampo')} ore, o metti la seduta in un altro giorno.`, voluto: 'Concentrare il lavoro nello stesso giorno lascia altri giorni liberi per recuperare: può essere una scelta.' });
+      if (pesante && campo.has((d % 7) + 1) && !partite.has((d % 7) + 1)) add({ id: `campo-prima:${s.id}:${d}`, livello: 'suggerimento', area: 'calendario', testo: `«${s.name}» (gambe pesanti) il giorno prima dell'allenamento di Ultimate.`, perche: 'Le gambe possono arrivare stanche al campo, dove si corre, si salta e si frena.', affidabilita: 'scelta applicata', soluzione: 'Se al campo vuoi essere fresco, sposta la seduta o mettila dopo il campo.', voluto: 'Se il campo di quel giorno è leggero, va bene così.' });
+    }
+  }
+  const giorniPesanti = [...new Set(sessions.filter((s) => gambePesanti(s, exMap)).flatMap((s) => s.weekdays || []))].sort((a, b) => a - b);
+  const consecutivi = giorniPesanti.filter((d) => giorniPesanti.includes(giornoPrima(d)));
+  if (consecutivi.length) add({ id: 'gambe-consecutive', livello: 'suggerimento', area: 'calendario', testo: `Gambe pesanti in giorni consecutivi (${nomiGiorni(consecutivi.map((d) => giornoPrima(d)).concat(consecutivi).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b))}).`, perche: 'Due sedute pesanti per le gambe di fila lasciano poco recupero tra l\'una e l\'altra.', affidabilita: 'scelta applicata', soluzione: 'Separa le sedute di gambe con almeno un giorno, o alterna gambe pesanti e parte alta.', voluto: 'Con sedute leggere o di tecnica può essere voluto.' });
+
+  // ---- volume, ordine dei salti, superset, copertura, salto del volume (core/volume.js)
+  out.push(...controlliVolume({ version: { sessions }, exMap, settimane }).map(arricchisci));
+
+  const ign = new Map((ignorati || []).map((x) => [x.id, x]));
+  return out
+    .map((c) => (ign.has(c.id) ? { ...c, ignorato: { motivo: ign.get(c.id).motivo, at: ign.get(c.id).at } } : c))
+    .sort((a, b) => ORDINE_LIVELLI.indexOf(a.livello) - ORDINE_LIVELLI.indexOf(b.livello));
+}
+
+// Riassunto per la schermata: quanti per livello (esclusi gli ignorati).
+export function riassuntoControlli(controlli) {
+  const attivi = controlli.filter((c) => !c.ignorato);
+  return Object.fromEntries(ORDINE_LIVELLI.map((l) => [l, attivi.filter((c) => c.livello === l).length]));
 }

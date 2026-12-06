@@ -745,6 +745,29 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('input[type=date]').count() >= 4, 'date a scelta per i due periodi');
   await shot('55-confronto-date');
 
+  console.log('10c3. Crea con la guida: scelte, bozza con perché e controlli, apertura nell\'editor senza salvare');
+  for (const [w, hgt] of [[390, 844], [320, 568]]) {
+    await page.setViewportSize({ width: w, height: hgt });
+    await vai('schede');
+    await page.getByRole('link', { name: /Crea con la guida/ }).click();
+    await page.waitForSelector('h2:text("1. Sedute a settimana")');
+    await page.getByRole('group', { name: 'Sedute a settimana' }).getByRole('button', { name: '3' }).click();
+    await btn('Mostra la bozza').click();
+    await page.waitForSelector('h2:text("Bozza")');
+    assert.equal(await page.locator('.card .card-h:has-text("Seduta")').count(), 3, 'tre sedute nella bozza');
+    assert.ok(await page.locator('h2:text("Perché così")').count(), 'la bozza spiega le scelte');
+    assert.ok(await page.locator('text=scelte dell\'app').count(), 'modelli dichiarati come scelte applicate');
+    await shot(`55b-guidata-${w}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await btn('Apri nell\'editor').click();
+  await page.waitForSelector('text=Bozza dalla creazione guidata.');
+  assert.ok(await page.locator('.cell .t').count() >= 12, 'la bozza arriva nell\'editor con i suoi esercizi');
+  await shot('55c-guidata-editor');
+  await page.getByRole('button', { name: /Indietro: Annulla/ }).click();
+  await btn('Esci senza salvare').click();
+  await page.waitForFunction(() => location.hash === '#/schede');
+
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
   await vai('oggi');
   const seme = await page.evaluate(async () => {
@@ -1184,11 +1207,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('11. Tema chiaro e dimensioni di schermo');
   await vai('profilo/impostazioni'); await btn('Chiaro').click();
-  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
+  for (const r of ['oggi', 'calendario', 'progressi', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, 'schede/guidata', `seduta/${w1.id}`]) { await vai(r); await shot(`25-chiaro-${r.replace(/\//g, '-')}`); }
   await vai('profilo/impostazioni'); await btn('Scuro').click();
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
+    for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, 'schede/guidata', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
     for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)

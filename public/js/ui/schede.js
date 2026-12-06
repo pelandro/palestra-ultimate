@@ -1,14 +1,17 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
 import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile, switchEl, cardHead } from './kit.js';
 import { replace } from './dom.js';
-import { emptySession, newPrescription, describePlan, erroreCampiPrescrizione, validateProgramDraft } from '../core/programs.js';
+import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
 import { showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
+import { preferitiPerSostituzione } from '../core/alternative.js';
+import { prescrizioneConsigliata } from '../core/prescrizione.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
+import { elencoControlli } from './controlli.js';
 import { ruoloDi } from '../core/catalog.js';
 import { compatibili, normalizza } from '../core/superset.js';
 import { flip } from './movimento.js';
@@ -24,7 +27,9 @@ export async function list_(ctx) {
   const archived = all.filter((p) => p.archived);
   const root = page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
-  root.append(list(cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' })), h('div', { style: 'height:12px' }));
+  root.append(list(
+    cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' }),
+    cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Quattro scelte, una bozza da modificare: senza AI', href: '#/schede/guidata' })), h('div', { style: 'height:12px' }));
   if (!programs.length) {
     root.append(empty('schede', 'Nessuna scheda', 'Crea la tua prima scheda o importala da un testo. Puoi anche allenarti con una seduta libera dalla schermata Oggi.',
       h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda'),
@@ -105,17 +110,26 @@ export async function detail(ctx, { id }) {
 }
 
 // ---- Modifica / creazione
+// Bozza dalla creazione guidata (ui/guidata.js): l'editor la prende una volta sola, come scheda nuova non ancora salvata.
+let bozzaGuidata = null;
+export function apriBozza(bozza) { bozzaGuidata = bozza; }
+
 export async function editor(ctx, params) {
   const { repo, go } = ctx;
   const id = params.id;
   const existing = id ? await repo.getProgram(id) : null;
   if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', ''));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
+  const guidata = !existing ? bozzaGuidata : null;
+  bozzaGuidata = null;
   const draft = existing
     ? { name: existing.name, goal: existing.goal, sessions: JSON.parse(JSON.stringify(existing.active.sessions)) }
-    : { name: '', goal: '', sessions: [emptySession(0, 'Seduta A')] };
-  let dirty = false;
+    : guidata ? JSON.parse(JSON.stringify(guidata.draft)) : { name: '', goal: '', sessions: [emptySession(0, 'Seduta A')] };
+  let dirty = !!guidata;
   const touch = () => { dirty = true; };
+  const profiloEditor = await repo.getProfile();
+  // perché la prescrizione proposta ha quei numeri (solo per gli esercizi aggiunti ora: non si salva nella scheda)
+  const perche = new Map(Object.entries(guidata?.perche || {}));
 
   const sessionsBox = h('div');
   const name = h('input', { type: 'text', value: draft.name, placeholder: 'Per esempio: Blocco di forza', 'aria-label': 'Nome della scheda', onInput: (e) => { draft.name = e.target.value; touch(); } });
@@ -163,7 +177,10 @@ export async function editor(ctx, params) {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });
         if (!ex) return;
         exMap.set(ex.id, ex);
-        const pe = newPrescription(ex);
+        // prescrizione nel contesto del profilo (esperienza, fase, priorità): una proposta con il suo perché, sempre modificabile
+        const consigliata = prescrizioneConsigliata(ex, { profilo: profiloEditor });
+        const pe = consigliata.pe;
+        perche.set(pe.id, consigliata);
         s.exercises.push(pe); touch(); draw();
         editPrescription(pe, ex, draw);
       } }, icon('piu'), 'Aggiungi esercizio'))),
@@ -183,6 +200,15 @@ export async function editor(ctx, params) {
     return h('div', { style: 'margin:var(--sp-2) 0' },
       h('div', { class: 'row between' }, h('span', null, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}`), switchEl(!!pe.abbinato, (v) => { if (v) pe.abbinato = true; else delete pe.abbinato; touch(); }, 'Superset con l\'esercizio sopra')),
       h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, c.ok ? 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' : `Non più valido: ${c.motivo} Verrà sciolto.`));
+  }
+
+  // «Perché questi numeri»: le ragioni della proposta, con la provenienza di ciascuna, e gli avvisi
+  function perchePrescrizione(c) {
+    return h('details', { class: 'chart-data' },
+      h('summary', null, `Perché questi numeri (${c.affidabilita === 'documento' ? 'base dai documenti' : 'base orientativa'})`),
+      h('ul', { class: 'foot', style: 'margin:var(--sp-2) 0 0;padding-left:var(--sp-4)' }, c.motivi.map((m) => h('li', null, `${m.testo} `, h('span', { class: 'fs-cap' }, `[${m.fonte}]`)))),
+      c.avvisi.length ? h('div', { class: 'notice warn mt-2' }, icon('attenzione'), h('div', null, c.avvisi.map((a) => a.testo).join(' '))) : null,
+      h('p', { class: 'foot mt-2' }, 'È una proposta di partenza: cambia pure i valori.'));
   }
 
   const prescrizioniSalvate = new Map((existing?.active.sessions || []).flatMap((s) => s.exercises.map((pe) => [pe.id, pe])));
@@ -210,6 +236,7 @@ export async function editor(ctx, params) {
       };
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
         h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
+        perche.has(pe.id) ? perchePrescrizione(perche.get(pe.id)) : null,
         ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
           h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
@@ -224,7 +251,7 @@ export async function editor(ctx, params) {
         txt('Note tecniche', 'note', '', true),
         h('div', { class: 'flabel' }, 'Alternative'), alts,
         h('button', { class: 'btn sm plain pl-1 mt-1', onClick: async () => {
-          const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: ex?.equivalents || [], exclude: [pe.exerciseId, ...pe.alternatives] });
+          const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: preferitiPerSostituzione(ex, [...exMap.values()]), exclude: [pe.exerciseId, ...pe.alternatives] });
           if (a) { exMap.set(a.id, a); pe.alternatives.push(a.id); touch(); drawAlts(); }
         } }, icon('piu'), 'Aggiungi alternativa'));
     }, { label: ex?.name });
@@ -246,11 +273,13 @@ export async function editor(ctx, params) {
     if (!sessions.length) { toast('Aggiungi almeno un esercizio'); return; }
     const errore = erroreScheda(sessions);
     if (errore) { toast(errore); return; }
-    const controlli = controlliProgramma({ version: { sessions }, exMap, profile: await repo.getProfile() });
+    // gli stessi controlli della scheda salvata (e delle proposte di Claude); quelli ignorati restano a parte con il motivo
+    const salvata = existing ? await repo.getProgram(existing.id) : null;
+    const settings = await repo.getSettings();
+    const controlli = controlliProgramma({ version: { sessions }, exMap, profile: await repo.getProfile(), ignorati: salvata?.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec });
     openSheet((close) => h('div', null, sheetBar('Controlli sulla scheda', { onDone: close, doneLabel: 'Chiudi' }),
-      controlli.length ? list(...controlli.map((c) => cell({
-        icon: c.livello === 'attenzione' ? 'attenzione' : 'info', title: c.testo, sub: c.perche, chevron: false,
-      }))) : h('p', { class: 'foot' }, 'Nessuna incongruenza nei controlli disponibili.')),
+      elencoControlli(controlli, existing ? { repo, programId: existing.id, aggiorna: () => { close(); controlla(); } } : {}),
+      existing ? null : h('p', { class: 'foot mt-2' }, 'Per ignorare un controllo con un motivo, salva prima la scheda.')),
     { label: 'Controlli sulla scheda' });
   }
 
@@ -281,6 +310,7 @@ export async function editor(ctx, params) {
     h('label', { class: 'field' }, h('span', null, 'Nome'), name),
     h('label', { class: 'field' }, h('span', null, 'Obiettivo'), goal),
     existing ? groupF('Se la versione attuale è già stata usata in una seduta, salvando nasce una nuova versione: le sedute passate non cambiano.') : null,
+    guidata ? h('div', { class: 'notice info mt-2' }, icon('info'), h('div', null, h('b', null, 'Bozza dalla creazione guidata. '), 'Non è ancora salvata: cambia esercizi, serie e giorni come vuoi, poi tocca «Salva». Sotto ogni esercizio, «Perché questi numeri» spiega la proposta.')) : null,
     sessionsBox,
     h('button', { class: 'btn gray block mt-5', onClick: controlla }, 'Controlla la scheda'),
     h('button', { class: 'btn primary block mt-3', onClick: save }, 'Salva scheda'));
