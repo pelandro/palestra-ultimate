@@ -146,6 +146,11 @@ export function conflittiCalendario({ occs = [], events = [], exMap, versioni = 
     if (!sess) continue;
     const pesante = (sess.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex?.gruppo === 'gambe' && ex.categoria === 'forza' && (ex.ruolo === 'principale' || pe.ruolo === 'principale'); });
     if (!pesante) continue;
+    // partita o torneo a meno di 48 ore dalla seduta di gambe pesanti (indicazione pratica dei tecnici, MB25)
+    const giorniGara = Math.ceil(p('qualita.orePrimaGara') / 24);
+    for (const e of events.filter((x) => isActive(x) && ['partita', 'torneo'].includes(x.type) && x.date > o.date && daysBetween(o.date, x.date) < giorniGara)) {
+      out.push({ id: `prima-gara:${o.key}:${e.id}`, livello: 'attenzione', date: o.date, testo: `${formatDate(o.date)}: «${o.sessionName}» (lavoro pesante per le gambe) a meno di ${p('qualita.orePrimaGara')} ore da «${eventTitle(e)}».`, perche: 'Tra forza o potenza e una gara i tecnici lasciano di solito almeno 48 ore (indicazione pratica, non una soglia sperimentale).' });
+    }
     const stessoGiorno = events.filter((e) => isActive(e) && e.type === 'ultimate' && e.date === o.date);
     for (const e of stessoGiorno) {
       out.push({ id: `stesso-giorno:${o.key}:${e.id}`, livello: 'info', date: o.date, testo: `${formatDate(o.date)}: «${o.sessionName}» (lavoro pesante per le gambe) e «${eventTitle(e)}» nello stesso giorno.`, perche: 'Forza pesante e campo nello stesso giorno si sommano: valuta di separarli, di alleggerire la palestra o di spostarla. Dipende da quanto è impegnativo il campo.' });

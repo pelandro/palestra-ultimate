@@ -6,6 +6,7 @@ import { replace } from './dom.js';
 import { fornitore } from '../core/assistente.js';
 import { buildSummary, riassuntoContenuto, confrontaConAttuale, OPZIONI_PREDEFINITE } from '../core/proposteAI.js';
 import { BASE, baseById, EVIDENZE } from '../core/baseMetodologica.js';
+import { LIVELLI_CONTROLLO as LIVELLI_TESTO } from '../core/qualitaProgramma.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr, GIORNI_NOMI } from '../core/dates.js';
 import { VERSIONE_APP } from '../core/versione.js';
@@ -191,8 +192,9 @@ export async function proposta(ctx, { id }) {
   }
 
   // controlli dell'app (indipendenti da ciò che dice la proposta)
-  const ico = { ok: ['spunta', 't-gym'], info: ['info', 't-info'], attenzione: ['attenzione', 't-danger'] };
-  root.append(section('Controlli dell\'app', {}, list(...rec.controlli.map((c) => cell({ icon: ico[c.livello][0], tint: ico[c.livello][1], title: c.testo, chevron: false }))),
+  // livelli nuovi (importante, avviso, suggerimento) e quelli delle proposte archiviate prima della 0.19 (attenzione, info)
+  const ico = { ok: ['spunta', 't-gym'], suggerimento: ['info', 't-info'], info: ['info', 't-info'], avviso: ['attenzione', 't-torneo'], attenzione: ['attenzione', 't-danger'], importante: ['attenzione', 't-danger'] };
+  root.append(section('Controlli dell\'app', {}, list(...rec.controlli.map((c) => { const [ic, tint] = ico[c.livello] || ico.info; return cell({ icon: ic, tint, title: `${LIVELLI_TESTO[c.livello] ? `${LIVELLI_TESTO[c.livello]} · ` : ''}${c.testo}`, sub: c.soluzione ? `Cosa fare: ${c.soluzione}` : undefined, chevron: false }); })),
     groupF('Confronto automatico con i dati del tuo profilo. Sono segnalazioni, non divieti.')));
 
   const lv = { bassa: 'lv-bassa', media: 'lv-media', alta: 'lv-alta' };

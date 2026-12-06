@@ -11,6 +11,7 @@ import { prescrizioneConsigliata } from '../core/prescrizione.js';
 import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
+import { elencoControlli } from './controlli.js';
 import { ruoloDi } from '../core/catalog.js';
 import { compatibili, normalizza } from '../core/superset.js';
 import { flip } from './movimento.js';
@@ -264,11 +265,13 @@ export async function editor(ctx, params) {
     if (!sessions.length) { toast('Aggiungi almeno un esercizio'); return; }
     const errore = erroreScheda(sessions);
     if (errore) { toast(errore); return; }
-    const controlli = controlliProgramma({ version: { sessions }, exMap, profile: await repo.getProfile() });
+    // gli stessi controlli della scheda salvata (e delle proposte di Claude); quelli ignorati restano a parte con il motivo
+    const salvata = existing ? await repo.getProgram(existing.id) : null;
+    const settings = await repo.getSettings();
+    const controlli = controlliProgramma({ version: { sessions }, exMap, profile: await repo.getProfile(), ignorati: salvata?.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec });
     openSheet((close) => h('div', null, sheetBar('Controlli sulla scheda', { onDone: close, doneLabel: 'Chiudi' }),
-      controlli.length ? list(...controlli.map((c) => cell({
-        icon: c.livello === 'attenzione' ? 'attenzione' : 'info', title: c.testo, sub: c.perche, chevron: false,
-      }))) : h('p', { class: 'foot' }, 'Nessuna incongruenza nei controlli disponibili.')),
+      elencoControlli(controlli, existing ? { repo, programId: existing.id, aggiorna: () => { close(); controlla(); } } : {}),
+      existing ? null : h('p', { class: 'foot mt-2' }, 'Per ignorare un controllo con un motivo, salva prima la scheda.')),
     { label: 'Controlli sulla scheda' });
   }
 

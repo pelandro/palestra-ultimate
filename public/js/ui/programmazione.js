@@ -1,4 +1,6 @@
 import { controlliProgramma } from '../core/qualitaProgramma.js';
+import { elencoControlli } from './controlli.js';
+import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
 // Pezzi di interfaccia della programmazione: massimali (provato, stimato, ultimo usato), motivazione di una proposta,
 // volume settimanale, revisione della progressione. Si usano i componenti di kit.js: niente stili inventati qui.
 import { h, icon, cell, list, section, groupF, groupH, openSheet, sheetBar, notice } from './kit.js';
@@ -68,7 +70,6 @@ export function spiegaProposta(entry, { nome } = {}) {
 }
 
 // ---------------------------------------------------------------- scheda: volume della settimana tipo e controlli
-const ICONA_CONTROLLO = { info: ['info', 't-info'], attenzione: ['attenzione', 't-danger'] };
 
 // Settimana scorsa gruppo per gruppo: serie svolte e, se la scheda ha dei giorni, previste a confronto.
 async function settimanaScorsa(repo, exMap, fmt) {
@@ -106,20 +107,29 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     if (scorsaBlocco) out.push(scorsaBlocco);
   }
   const workouts = await repo.listWorkouts();
-  const controlli = controlliProgramma({ version: v, exMap, profile: await repo.getProfile(), settimane: volumeSettimane(workouts, exMap, dateStr(), 6) });
+  const settings = await repo.getSettings();
+  const profilo = await repo.getProfile();
+  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec });
   // coincidenze con il calendario nelle prossime due settimane (solo per la scheda attuale): forza pesante e campo nello stesso giorno
   if (prog.isCurrent) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);
     if (pf) {
       const oggi = dateStr();
       const occs = occurrences([pf], oggi, addDays(oggi, 14));
-      controlli.push(...conflittiCalendario({ occs, events: await repo.listEvents(), exMap, versioni: new Map(pf.versions.map((x) => [x.id, x])) }).map((c) => ({ livello: c.livello, testo: c.testo, perche: c.perche })));
+      const ign = new Map((prog.controlliIgnorati || []).map((x) => [x.id, x]));
+      controlli.push(...conflittiCalendario({ occs, events: await repo.listEvents(), exMap, versioni: new Map(pf.versions.map((x) => [x.id, x])) }).map((c) => ({
+        id: c.id, livello: c.livello === 'attenzione' ? 'avviso' : 'suggerimento', area: 'calendario', testo: c.testo, perche: c.perche, affidabilita: c.livello === 'attenzione' ? 'documento di partenza (MB25)' : 'scelta applicata',
+        soluzione: c.livello === 'attenzione' ? 'Sposta la seduta prima o alleggerisci le gambe in quella seduta.' : 'Separa palestra e campo di qualche ora, alleggerisci le gambe in palestra o sposta la seduta.',
+        ...(ign.has(c.id) ? { ignorato: ign.get(c.id) } : {}),
+      })));
     }
   }
-  if (controlli.length) {
-    out.push(section('Controlli sulla scheda', {}, list(...controlli.map((c) => { const [ic, tint] = ICONA_CONTROLLO[c.livello] || ICONA_CONTROLLO.info; return cell({ icon: ic, tint, title: c.testo, sub: c.perche, chevron: false }); })),
-      groupF('Sono segnalazioni, non divieti: la scheda è tua.')));
-  }
+  // durata stimata di ogni seduta, confrontata con il tempo disponibile del profilo
+  const minuti = Number(profilo.minutiSeduta) || null;
+  const durate = (v.sessions || []).filter((s) => s.exercises?.length).map((s) => ({ s, d: durataSeduta(s, exMap, { recuperoPredefinito: settings.restDefaultSec }) }));
+  if (durate.length) out.push(section('Durata stimata', {}, list(...durate.map(({ s, d }) => cell({ title: s.name, value: `≈ ${d.minuti} min`, sub: minuti ? (d.minuti > minuti ? `oltre i ${minuti} minuti disponibili` : `entro i ${minuti} minuti disponibili`) : undefined, chevron: false }))), groupF(NOTA_DURATA)));
+  out.push(section('Controlli sulla scheda', {}, elencoControlli(controlli, { repo, programId: prog.id, aggiorna: () => ctx.render() }),
+    groupF('Sono segnalazioni, non divieti: la scheda è tua. Puoi ignorarne una scrivendo il motivo.')));
   out.push(section('Progressione', {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa dicono le sedute svolte, esercizio per esercizio', href: `#/schede/${prog.id}/progressione` }))));
   return out;
 }

@@ -174,9 +174,9 @@ test('controlli dell\'app: giorni, attrezzatura, pliometria, tempo', () => {
   const base = validaRisposta(JSON.stringify(planValido()), ctxV());
   const livelli = (c) => c.map((x) => x.livello);
   // nessuna segnalazione di attenzione (le note informative sulle capacità mancanti sono ammesse)
-  assert.ok(!livelli(controlliApp(base.proposta, ctxV({ giorniSettimana: 3, attrezzatura: ['manubri', 'box', 'corpo-libero'], minutiSeduta: 90 }))).includes('attenzione'));
+  assert.ok(!livelli(controlliApp(base.proposta, ctxV({ giorniSettimana: 3, attrezzatura: ['manubri', 'box', 'corpo-libero'], minutiSeduta: 90 }))).some((l) => l === 'avviso' || l === 'importante'));
   const pochiGiorni = controlliApp(base.proposta, ctxV({ giorniSettimana: 1 }));
-  assert.ok(pochiGiorni.some((x) => x.testo.includes('2 giorni diversi') && x.livello === 'attenzione'));
+  assert.ok(pochiGiorni.some((x) => x.testo.includes('2 giorni diversi') && x.livello === 'avviso'));
   const senzaAttrezzi = controlliApp(base.proposta, ctxV({ attrezzatura: ['banda'] }));
   assert.ok(senzaAttrezzi.some((x) => x.testo.includes('Goblet squat') && x.testo.includes('attrezzatura')));
   const plio = validaRisposta(JSON.stringify(planValido({ sessions: [{ name: 'P', exercises: [{ exerciseId: 'box_jump', sets: 10, repsMin: 9, repsMax: 9, rationale: 'xxxxxx' }] }] })), ctxV());
@@ -300,17 +300,17 @@ test('validazione: nei lavori unilaterali le serie sono per lato; il ruolo, se i
   assert.equal(sbagliato.ok, false);
 });
 
-test('controlli: un esercizio principale sostituito senza spiegazione è un\'attenzione; spiegato è solo un\'informazione', () => {
+test('controlli: un esercizio principale sostituito senza spiegazione è un avviso; spiegato è solo un suggerimento', () => {
   const attuale = { sessions: [{ id: 's1', name: 'Seduta A', exercises: [{ id: 'p1', exerciseId: 'back_squat', sets: 4, repsMin: 3, repsMax: 6 }, { id: 'p2', exerciseId: 'db_bench_press', sets: 3, repsMin: 6, repsMax: 10 }] }] };
   const senza = validaRisposta(JSON.stringify(planValido({ sessions: sess('front_squat', 'db_shoulder_press') })), ctxV());
   const c1 = controlliApp(senza.proposta, { ...ctxV(), attuale });
   const squat = c1.find((x) => /Back squat/.test(x.testo));
-  assert.equal(squat.livello, 'attenzione');
+  assert.equal(squat.livello, 'avviso');
   assert.match(squat.testo, /senza una spiegazione/);
   assert.ok(!c1.some((x) => /Panca con manubri/.test(x.testo)), 'un complementare cambiato non serve spiegarlo');
   const con = validaRisposta(JSON.stringify(planValido({ sessions: sess('front_squat', 'db_shoulder_press'), changes: [{ what: 'Back squat sostituito con front squat', why: 'Stallo da quattro sedute a 100 kg' }] })), ctxV());
   const c2 = controlliApp(con.proposta, { ...ctxV(), attuale });
-  assert.equal(c2.find((x) => /Back squat/.test(x.testo)).livello, 'info');
+  assert.equal(c2.find((x) => /Back squat/.test(x.testo)).livello, 'suggerimento');
 });
 
 test('confronto con la scheda attuale: «per lato» e «righe» non sono la stessa prescrizione', () => {

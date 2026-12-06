@@ -192,6 +192,19 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       await backend.put('programs', { ...p, archived, planPeriods, isCurrent: archived ? false : p.isCurrent, updatedAt: now() });
     },
     async getVersion(id) { return backend.get('programVersions', id); },
+    // Controlli della scheda ignorati con un motivo (core/qualitaProgramma.js): stanno sulla scheda, valgono per tutte le sue
+    // versioni e si ripristinano. `motivo` null = ripristina. Non tocca versioni né sedute.
+    ignoraControllo(programId, controlloId, motivo) {
+      return exclusive(async () => {
+        const prog = await backend.get('programs', programId);
+        if (!prog) throw new Error('Scheda non trovata');
+        const altri = (prog.controlliIgnorati || []).filter((x) => x.id !== controlloId);
+        const testo = motivo == null ? null : String(motivo).trim();
+        const controlliIgnorati = testo ? [...altri, { id: controlloId, motivo: testo, at: now() }] : altri;
+        await backend.put('programs', { ...prog, controlliIgnorati });
+        return controlliIgnorati;
+      });
+    },
 
     // ---- Sedute
     async listWorkouts() {

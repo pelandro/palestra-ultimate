@@ -532,16 +532,17 @@ export function validaRisposta(testoIncollato, ctx = {}) {
 export function controlliApp(proposta, ctx = {}) {
   const out = [];
   const { profile = {}, esercizi = new Map() } = ctx;
-  for (const c of controlliProgramma({ version: proposta, exMap: esercizi, profile })) out.push({ livello: c.livello, testo: `${c.testo} ${c.perche}` });
-  for (const x of proposta.supersetScartati || []) out.push({ livello: 'attenzione', testo: `«${x.seduta}»: il superset proposto per ${x.esercizio} non è stato applicato (si farà un esercizio alla volta). ${x.motivo}` });
+  // lo stesso controllo di qualità delle schede scritte a mano: le proposte di Claude non hanno sconti
+  for (const c of controlliProgramma({ version: proposta, exMap: esercizi, profile, settimane: ctx.settimane || [] })) out.push({ livello: c.livello, area: c.area, testo: `${c.testo} ${c.perche}`, soluzione: c.soluzione, affidabilita: c.affidabilita });
+  for (const x of proposta.supersetScartati || []) out.push({ livello: 'avviso', testo: `«${x.seduta}»: il superset proposto per ${x.esercizio} non è stato applicato (si farà un esercizio alla volta). ${x.motivo}` });
   // continuità: un esercizio principale, di potenza o di prevenzione tolto o sostituito deve essere spiegato nei cambiamenti
   if (ctx.attuale?.sessions?.length) {
     const spiega = (c) => (proposta.changes || []).some((ch) => norm(ch.what).includes(norm(c.nome)) || norm(ch.what).includes(norm(c.exerciseId)));
     for (const c of continuita(ctx.attuale, proposta, esercizi)) {
       const cosa = c.tipo === 'sostituito' ? `sostituito${c.con ? ` con «${c.con}»` : ''}` : 'tolto';
       out.push(spiega(c)
-        ? { livello: 'info', testo: `«${c.nome}» (${RUOLI[c.ruolo].toLowerCase()}) è stato ${cosa}: la proposta ne spiega il motivo, valuta se ti convince.` }
-        : { livello: 'attenzione', testo: `«${c.nome}» (${RUOLI[c.ruolo].toLowerCase()}) è stato ${cosa} senza una spiegazione nei cambiamenti. Gli esercizi principali si cambiano solo per un motivo concreto (cambio di fase, stallo, tolleranza, attrezzatura): chiedi a Claude il perché.` });
+        ? { livello: 'suggerimento', testo: `«${c.nome}» (${RUOLI[c.ruolo].toLowerCase()}) è stato ${cosa}: la proposta ne spiega il motivo, valuta se ti convince.` }
+        : { livello: 'avviso', testo: `«${c.nome}» (${RUOLI[c.ruolo].toLowerCase()}) è stato ${cosa} senza una spiegazione nei cambiamenti. Gli esercizi principali si cambiano solo per un motivo concreto (cambio di fase, stallo, tolleranza, attrezzatura): chiedi a Claude il perché.` });
     }
   }
   if (!out.length) out.push({ livello: 'ok', testo: 'Nessuna incongruenza evidente con i dati del tuo profilo.' });
