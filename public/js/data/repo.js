@@ -12,6 +12,7 @@ import { sedutePerNuovaVersione } from '../core/proposteAI.js';
 import { conPreferito } from '../core/elenco.js';
 import { unisciGiorno, giornoGarminValido } from '../core/garmin.js';
 import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
+import { compattaScheda } from '../core/programs.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
@@ -190,6 +191,28 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       if (!p) return;
       const planPeriods = archived ? closePeriod(p.planPeriods || [], dateStr()) : p.planPeriods || [];
       await backend.put('programs', { ...p, archived, planPeriods, isCurrent: archived ? false : p.isCurrent, updatedAt: now() });
+    },
+    // Elimina una scheda ARCHIVIATA. Sedute, serie, carichi, record, test, eventi e recupero non si toccano (stanno in archivi
+    // propri e la seduta contiene già la sua prescrizione). Della scheda resta solo la traccia minima (`compattaScheda`) che
+    // tiene uguali calendario, costanza e volume previsto del passato. Restituisce l'originale per «Annulla» (`ripristinaEliminata`).
+    eliminaScheda(id) {
+      return exclusive(async () => {
+        const p = await backend.get('programs', id);
+        if (!p) throw new Error('Scheda non trovata');
+        if (p.eliminata) return null;
+        if (!p.archived || p.isCurrent) throw new Error('Si può eliminare solo una scheda archiviata');
+        const versions = (await backend.getAll('programVersions')).filter((v) => v.programId === id);
+        const t = compattaScheda(p, versions);
+        t.program.eliminataIl = now();
+        await batch([put('programs', t.program), ...t.versions.map((v) => put('programVersions', v))]);
+        return { program: p, versions };
+      });
+    },
+    ripristinaEliminata(originale) {
+      return exclusive(async () => {
+        if (!originale?.program) return;
+        await batch([put('programs', { ...originale.program, updatedAt: now() }), ...originale.versions.map((v) => put('programVersions', v))]);
+      });
     },
     async getVersion(id) { return backend.get('programVersions', id); },
     // Controlli della scheda ignorati con un motivo (core/qualitaProgramma.js): stanno sulla scheda, valgono per tutte le sue

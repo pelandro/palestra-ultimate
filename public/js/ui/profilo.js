@@ -264,7 +264,7 @@ export async function backup(ctx) {
   if (app.warn) root.append(notice('danger', app.warn));
   root.append(h('div', { class: 'card' },
     h('div', { class: 'grid2', style: 'grid-template-columns:repeat(4,1fr);text-align:center' },
-      ...[[workouts.length, 'sedute'], [programs.length, 'schede'], [events.length, 'attività'], [tests.length, 'test']].map(([n, l]) => h('div', null, h('div', { class: 'mid' }, String(n)), h('div', { class: 'foot' }, l)))),
+      ...[[workouts.length, 'sedute'], [programs.filter((p) => !p.eliminata).length, 'schede'], [events.length, 'attività'], [tests.length, 'test']].map(([n, l]) => h('div', null, h('div', { class: 'mid' }, String(n)), h('div', { class: 'foot' }, l)))),
     h('p', { class: 'foot mt-3', style: 'text-align:center' }, days === null ? 'Non hai ancora fatto nessun backup.' : `Ultimo backup: ${formatDate(settings.lastBackupAt.slice(0, 10))}${days ? ` (${days} giorni fa)` : ' (oggi)'}.`)));
   root.append(h('div', { class: 'stack mt-4' },
     h('button', { class: 'btn primary block', onClick: () => esportaFile(fileBackup, ctx) }, icon('scarica'), 'Esporta backup completo'),

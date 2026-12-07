@@ -164,3 +164,18 @@ export function prefillSets(plan, measure, last) {
   }
   return out;
 }
+
+// Traccia minima di una scheda eliminata. Le sedute svolte non dipendono dalla scheda (la prescrizione è copiata nella seduta),
+// ma calendario, costanza e volume previsto delle settimane passate si calcolano da giorni e serie previste: per non cambiare
+// quello storico restano solo questi dati. Si perdono motivazioni, note, criteri di carico, alternative e cronologia delle modifiche.
+const CAMPI_PRESCRIZIONE_TRACCIA = ['id', 'exerciseId', 'sets', 'repsMin', 'repsMax', 'durationMin', 'durationMax', 'perLato', 'abbinato', 'ruolo'];
+export function compattaScheda(program, versions) {
+  const pick = (o, chiavi) => Object.fromEntries(chiavi.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
+  return {
+    program: { ...pick(program, ['id', 'name', 'createdAt', 'planPeriods', 'activeVersionId']), archived: true, isCurrent: false, eliminata: true, updatedAt: program.updatedAt },
+    versions: versions.map((v) => ({
+      ...pick(v, ['id', 'programId', 'number', 'createdAt']),
+      sessions: (v.sessions || []).map((x) => ({ ...pick(x, ['id', 'name', 'order', 'weekdays']), exercises: (x.exercises || []).map((e) => pick(e, CAMPI_PRESCRIZIONE_TRACCIA)) })),
+    })),
+  };
+}

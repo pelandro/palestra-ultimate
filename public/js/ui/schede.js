@@ -24,7 +24,7 @@ export async function list_(ctx) {
   const { repo } = ctx;
   const all = await repo.listProgramsFull();
   const programs = all.filter((p) => !p.archived);
-  const archived = all.filter((p) => p.archived);
+  const archived = all.filter((p) => p.archived && !p.eliminata);
   const root = page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
   // modi per creare una scheda (oltre al «+», che apre l'editor vuoto): prima la scheda attuale, che si usa ogni giorno
@@ -68,7 +68,7 @@ function mostraVariazioni(ver) {
 export async function detail(ctx, { id }) {
   const { repo, go } = ctx;
   const prog = await repo.getProgram(id);
-  if (!prog) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
+  if (!prog || prog.eliminata) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const v = prog.active;
   const isCurrent = !!prog.isCurrent;
@@ -105,6 +105,12 @@ export async function detail(ctx, { id }) {
     root.append(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver) : undefined }))),
       groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
   }
+  if (prog.archived) root.append(h('div', { class: 'sec' }, list(cell({ title: 'Elimina scheda', cls: 'danger', chevron: false, onClick: async () => {
+    if (!(await askConfirm({ title: `Eliminare «${prog.name}»?`, text: 'Le sedute svolte, i carichi, i record, i test e i progressi restano com\'erano. Si elimina la scheda con le sue note e motivazioni. Resta solo una traccia minima (giorni e serie previste) perché calendario, costanza e volume delle settimane passate non cambino. Subito dopo potrai annullare; poi non si recupera più (salvo un backup).', ok: 'Elimina', danger: true }))) return;
+    const originale = await repo.eliminaScheda(prog.id);
+    go('#/schede');
+    if (originale) undoToast('Scheda eliminata', async () => { await repo.ripristinaEliminata(originale); ctx.render(); });
+  } }))));
   if (!prog.archived) root.append(h('div', { class: 'sec' }, list(cell({ title: 'Archivia scheda', cls: 'danger', chevron: false, onClick: async () => {
     if (!(await askConfirm({ title: 'Archiviare la scheda?', text: 'Non viene cancellata e lo storico resta intatto. Le sedute previste si fermano a ieri. Potrai ripristinarla.', ok: 'Archivia', danger: true }))) return;
     await repo.archiveProgram(prog.id); go('#/schede');

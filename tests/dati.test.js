@@ -204,3 +204,47 @@ test('seduta libera e aggiunta di esercizio', async () => {
   assert.equal(e.sets.length, 3);
   assert.equal(e.plan, null);
 });
+
+import { occurrences } from '../public/js/core/pianificazione.js';
+import { volumePrevistoSettimana } from '../public/js/core/volume.js';
+import { CATALOGO_MAP } from '../public/js/core/catalog.js';
+
+test('eliminare una scheda archiviata: sedute e dati restano, il passato nel calendario non cambia, si può annullare', async () => {
+  const r = mk();
+  const { program, version } = await r.createProgram({ name: 'Da eliminare', goal: 'Un obiettivo', sessions: [{ ...sess('sA')[0], weekdays: [1], exercises: [{ ...sess('sA')[0].exercises[0], rationale: 'Motivazione lunga', note: 'Nota mia', alternatives: ['front_squat'] }] }] });
+  await r.setCurrentProgram(program.id);
+  const w1 = await startFromProgram(r, program.id, version.id, 'sA', { date: '2026-03-02', now: '2026-03-02T10:00:00.000Z' });
+  await r.saveWorkout({ ...w1, status: 'completata', entries: [{ ...w1.entries[0], sets: w1.entries[0].sets.map((s) => ({ ...s, load: 100, reps: 5, done: true })) }] });
+  await assert.rejects(() => r.eliminaScheda(program.id), /archiviata/); // non si elimina una scheda attuale
+  await r.archiveProgram(program.id);
+  const prima = await r.listProgramsFull();
+  const occPrima = occurrences(prima, '2026-03-02', '2026-03-08');
+  const exMap = CATALOGO_MAP;
+  const volPrima = volumePrevistoSettimana(prima, exMap, '2026-03-02');
+  const originale = await r.eliminaScheda(program.id);
+  assert.ok(originale);
+  // le sedute svolte sono intatte, con nome della scheda e prescrizione copiata
+  const ws = await r.listWorkouts();
+  assert.equal(ws.length, 1);
+  assert.equal(ws[0].entries[0].sets[0].load, 100);
+  assert.equal(ws[0].source.programName, 'Da eliminare');
+  assert.equal(ws[0].entries[0].plan.repsMax, 5);
+  // la scheda non compare più, ma giorni e serie previste del passato sono uguali
+  const dopo = await r.listProgramsFull();
+  const tr = dopo.find((p) => p.id === program.id);
+  assert.equal(tr.eliminata, true);
+  assert.equal(tr.goal, undefined);
+  assert.equal(tr.versions[0].sessions[0].exercises[0].rationale, undefined);
+  assert.equal(tr.versions[0].sessions[0].exercises[0].note, undefined);
+  assert.deepEqual(occurrences(dopo, '2026-03-02', '2026-03-08').map((o) => o.key), occPrima.map((o) => o.key));
+  assert.deepEqual(volumePrevistoSettimana(dopo, exMap, '2026-03-02'), volPrima);
+  // una seconda eliminazione non fa nulla; il backup resta valido
+  assert.equal(await r.eliminaScheda(program.id), null);
+  assert.ok(validateBackup(await r.exportBackup()).ok);
+  // «Annulla» riporta la scheda com'era
+  await r.ripristinaEliminata(originale);
+  const rip = await r.getProgram(program.id);
+  assert.equal(rip.eliminata, undefined);
+  assert.equal(rip.goal, 'Un obiettivo');
+  assert.equal(rip.versions[0].sessions[0].exercises[0].rationale, 'Motivazione lunga');
+});

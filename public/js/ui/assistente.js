@@ -176,7 +176,7 @@ export async function proposta(ctx, { id }) {
 
   root.append(h('div', { class: 'row mb-3' }, statoBadge(rec.status), h('span', { class: 'foot' }, `Ricevuta il ${formatDate(rec.createdAt.slice(0, 10))}`)));
   if (rec.deletedAt) root.append(notice('warn', h('span', null, 'Proposta eliminata. ', h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreProposal(id); ctx.render(); } }, 'Ripristina'))));
-  if (rec.status === 'approvata') root.append(notice('info', h('span', null, `Approvata il ${formatDate(rec.decidedAt.slice(0, 10))}: `, h('a', { class: 'fw-6', href: `#/schede/${rec.result.programId}` }, `apri la scheda (versione ${rec.result.versionNumber})`), '.')));
+  if (rec.status === 'approvata') root.append(notice('info', h('span', null, `Approvata il ${formatDate(rec.decidedAt.slice(0, 10))}: `, (await repo.getProgram(rec.result.programId))?.eliminata ? 'la scheda è stata eliminata (le sedute svolte restano)' : h('a', { class: 'fw-6', href: `#/schede/${rec.result.programId}` }, `apri la scheda (versione ${rec.result.versionNumber})`), '.')));
   if (rec.status === 'rifiutata') root.append(notice('info', 'Rifiutata: non ha cambiato nulla nelle tue schede.'));
 
   root.append(h('div', { class: 'card' }, cardHead('lampadina', 'Perché questa scheda', { tint: 't-ultimate' }), h('p', { style: 'line-height:1.45' }, p.rationale)));

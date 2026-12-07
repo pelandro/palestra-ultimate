@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.22.0
+
+- **Elimina una scheda archiviata** (dettaglio della scheda archiviata → «Elimina scheda»). Le sedute svolte, le serie, i carichi, i record, i test, le attività e il recupero **non si toccano**: stanno in archivi propri e ogni seduta contiene già la sua prescrizione e il nome della scheda. Della scheda resta solo una **traccia minima** (giorni, serie e ripetizioni previste) così calendario, costanza e volume previsto delle settimane passate non cambiano; si perdono motivazioni, note, criteri di carico, alternative e cronologia delle modifiche. Subito dopo c'è «Annulla»; poi non si recupera più (salvo un backup). Si elimina solo una scheda già archiviata e non attuale. Nuovo campo facoltativo `eliminata`: nessun cambio di formato dei dati.
+
+## 0.21.1
+
+- **Richiesta a Claude**: ora dice subito i limiti che l'app controlla alla risposta: al massimo 4 punti della base metodologica in «basis» per esercizio e 300 caratteri per ogni testo breve (2000 per la motivazione generale). Prima il limite compariva solo come errore dopo l'incolla. Nessun cambio dei dati.
+
 ## 0.21.0
 
 Revisione dell'interfaccia secondo le linee guida Apple (HIG), senza cambi della logica di allenamento né del formato dei dati.
