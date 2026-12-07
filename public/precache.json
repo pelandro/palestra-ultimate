@@ -26,6 +26,7 @@
   "js/core/garmin.js",
   "js/core/generatore.js",
   "js/core/ids.js",
+  "js/core/insieme.js",
   "js/core/lati.js",
   "js/core/muscoli.js",
   "js/core/obiettivi.js",

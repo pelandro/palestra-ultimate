@@ -13,6 +13,7 @@ const PER_ID = {
   drop_landing: ['frenata', 'prevenzione'], single_leg_hop_hold: ['frenata', 'potenza'], decel_stick: ['frenata'], lateral_bound: ['frenata', 'potenza'],
   step_down_controlled: ['frenata', 'prevenzione'], pogo_jump: ['potenza', 'prevenzione'], nordic_curl: ['prevenzione', 'velocita'],
   bulgarian_split_squat: ['forza', 'frenata'], reverse_nordic: ['prevenzione', 'frenata'],
+  acceleration_sprint: ['velocita'], iso_split_squat: ['forza'],
 };
 
 export function qualitaDi(ex) {

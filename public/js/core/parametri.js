@@ -43,6 +43,7 @@ export const PARAMETRI = {
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },
   'fase.giorniDopoTorneo': { v: 4, fonte: 'scelta', nota: 'Nei 4 giorni dopo un torneo si valuta il rientro.' },
+  'campo.giorniPromemoria': { v: 2, fonte: 'scelta', nota: "Un allenamento di Ultimate abituale (giorni di campo del profilo) non registrato si ricorda in Oggi nei 2 giorni successivi, poi il promemoria sparisce: dopo, minuti e fatica sono difficili da ricordare." },
   'carico.giorniFinestra': { v: 7, fonte: 'scelta', nota: 'Il carico recente si guarda sugli ultimi 7 giorni (non sulla settimana di calendario): di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota.' },
   'carico.finestrePrecedenti': { v: 3, fonte: 'scelta', nota: 'Il «solito» dell\'atleta è la media dei 3 periodi di 7 giorni precedenti (o delle 3 settimane precedenti nei Progressi), contando solo quelli con carico registrato.' },
   'fase.saltoCarico': { v: 1.5, fonte: 'scelta', nota: 'Carico sportivo della settimana oltre 1,5 volte la media delle precedenti: si invita a ridurre la palestra. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28).' },
@@ -132,6 +133,9 @@ export const PARAMETRI = {
   'stagione.rpeMaxPausa': { v: 7, fonte: 'scelta', nota: "In pausa o recupero lo sforzo obiettivo non supera RPE 7: si mantiene l'abitudine senza cercare il limite. Scelta dell'app." },
   'motore.iterazioniCorrezione': { v: 4, fonte: 'scelta', nota: "Il motore corregge la bozza al massimo 4 volte (controllo, correzione, nuovo controllo): ciò che resta si mostra all'utente con la soluzione." },
   'motore.alternativePosto': { v: 6, fonte: 'scelta', nota: "Per sostituire un esercizio della bozza si mostrano fino a 6 alternative con lo stesso scopo." },
+  'motore.stagioneFuturaGiorni': { v: 42, fonte: 'scelta', nota: "Se la fase della stagione non è indicata, si stima dal calendario: tornei o partite nei prossimi 42 giorni (circa la durata di una scheda) dicono che la stagione è vicina o in corso. È una stima, dichiarata tale, che la risposta dell'utente sostituisce." },
+  'motore.stagionePassataGiorni': { v: 28, fonte: 'scelta', nota: "Stima della fase: con gare anche negli ultimi 28 giorni la stagione è «in corso» (volume di mantenimento); con gare solo in arrivo è «preparazione»." },
+  'motore.cavigliaSedute': { v: 1, fonte: 'scelta', rif: 'MB53', nota: "Per chi gioca uno sport di campo la creazione guidata mette l'equilibrio su una gamba in almeno 1 seduta a settimana: le prove sulle distorsioni vengono dal calcio (docs/kit/07), la frequenza minima è una scelta applicata." },
   'prestazione.cvYoyo': { v: 4.9, fonte: 'documento', rif: 'MB40', nota: "Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura." },
 };
 

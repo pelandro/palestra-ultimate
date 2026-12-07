@@ -927,5 +927,8 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 }
 
 /* Grafici con la «tua media»: fascia (± deviazione standard) e riga tratteggiata dietro la linea */
+.insieme-riga + .insieme-riga { margin-top: var(--sp-2); }
+.insieme-valori { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.insieme-valori:empty { display: none; }
 .chart .ref-band { fill: var(--label-3); opacity: 0.16; }
 .chart .ref-line { stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.8; }

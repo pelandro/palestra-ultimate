@@ -1,14 +1,15 @@
 // Suggerimenti sulla programmazione: SOLO proposte, con il perché e il grado di incertezza.
 // Nessuna modifica automatica: ogni azione richiede un tocco e una conferma dell'utente.
 // Non si usano regole rigide («niente palestra X giorni prima»): si invita a valutare.
-import { addDays, daysBetween, formatDate } from './dates.js';
+import { addDays, daysBetween, formatDate, isoWeekday, GIORNI_NOMI } from './dates.js';
+import { p } from './parametri.js';
 import { eventTitle, isActive } from './eventi.js';
 import { isCounted, countedSets } from './calc.js';
 import { trendsFor } from './tendenze.js';
 
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [] }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
@@ -78,6 +79,25 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       why: 'Accumulare le sedute arretrate aumenta il carico senza criterio. Il motivo (impegni, stanchezza, dolore, altro) cambia la scelta giusta, e l\'app non lo presume.',
       uncertainty: 'media',
       actions: [],
+    });
+  }
+
+  // 3b. Allenamento di Ultimate abituale (giorni di campo del profilo) non ancora registrato: nei giorni dopo, un promemoria per
+  // scrivere minuti e fatica (il carico è solo RPE × minuti registrati: niente stime al posto dell'utente). Uno per giorno, chiudibile.
+  const campo = new Set(giorniCampo.filter(Number.isInteger));
+  for (let n = 1; campo.size && n <= p('campo.giorniPromemoria'); n++) {
+    const d = addDays(today, -n);
+    if (!campo.has(isoWeekday(d))) continue;
+    const registrato = events.some((e) => isActive(e) && ['ultimate', 'torneo', 'partita', 'riposo'].includes(e.type) && e.date <= d && (e.endDate || e.date) >= d);
+    if (registrato) continue;
+    out.push({
+      id: `campo:${d}`,
+      level: 'info',
+      title: `Allenamento di Ultimate di ${GIORNI_NOMI[isoWeekday(d) - 1].toLowerCase()} ${formatDate(d)}`,
+      text: 'Se l\'hai fatto, registra quanti minuti e quanto è stato faticoso: entra nel carico della settimana insieme alla palestra. Se non l\'hai fatto, chiudi il promemoria.',
+      why: 'Il carico complessivo si calcola da fatica × minuti che scrivi tu: senza registrazione l\'allenamento di campo manca e la settimana sembra più leggera di com\'è. Il promemoria segue i giorni di campo del profilo.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Registra', kind: 'nav', href: `#/attivita/nuova?data=${d}&tipo=ultimate` }],
     });
   }
 

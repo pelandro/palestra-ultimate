@@ -250,7 +250,7 @@ export async function view(ctx) {
   if (rec) root.append(section(null, {}, rec.classList?.contains('cell') ? list(rec) : rec)); // dentro una sezione: stesso respiro delle altre
 
   // ---- suggerimenti: il primo si legge subito, l'altro sta dietro un tocco (la pagina non si allunga)
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [] });
   if (hints.length) {
     const altri = hints.slice(1, 2);
     const altriBox = h('div', { class: 'stack mt-3', hidden: true }, altri.map((s) => hintCard(ctx, s)));

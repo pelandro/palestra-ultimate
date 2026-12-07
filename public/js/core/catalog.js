@@ -30,6 +30,8 @@ export const PATTERN = {
   'lateral-core': 'Core laterale',
   calf: 'Polpaccio',
   tibialis: 'Tibiale anteriore (caviglia)',
+  balance: 'Equilibrio (caviglia)',
+  sprint: 'Sprint (accelerazione)',
   hamstring: 'Ischiocrurali',
   adductor: 'Adduttori',
   abductor: 'Abduttori',
@@ -91,7 +93,7 @@ export const MISURE = {
 };
 
 // Gruppo muscolare degli esercizi del nucleo, dal movimento (con poche eccezioni per ID).
-const GRUPPO_PER_PATTERN = { squat: 'gambe', hinge: 'gambe', lunge: 'gambe', push: 'petto', pull: 'schiena', carry: 'core', jump: 'gambe', rotation: 'core', 'anti-rotation': 'core', 'anti-extension': 'core', flexion: 'core', 'lateral-core': 'core', calf: 'gambe', tibialis: 'gambe', hamstring: 'gambe', adductor: 'gambe', abductor: 'gambe', shoulder: 'spalle', knee: 'gambe', mobility: 'corpo-intero', conditioning: 'corpo-intero', decel: 'gambe', curl: 'braccia', triceps: 'braccia', raise: 'spalle', fly: 'petto', forearm: 'braccia' };
+const GRUPPO_PER_PATTERN = { squat: 'gambe', hinge: 'gambe', lunge: 'gambe', push: 'petto', pull: 'schiena', carry: 'core', jump: 'gambe', rotation: 'core', 'anti-rotation': 'core', 'anti-extension': 'core', flexion: 'core', 'lateral-core': 'core', calf: 'gambe', tibialis: 'gambe', balance: 'gambe', sprint: 'gambe', hamstring: 'gambe', adductor: 'gambe', abductor: 'gambe', shoulder: 'spalle', knee: 'gambe', mobility: 'corpo-intero', conditioning: 'corpo-intero', decel: 'gambe', curl: 'braccia', triceps: 'braccia', raise: 'spalle', fly: 'petto', forearm: 'braccia' };
 const GRUPPO_PER_ID = { db_shoulder_press: 'spalle', landmine_press: 'spalle', kb_swing: 'gambe', hang_power_clean: 'corpo-intero', trap_bar_jump: 'gambe', sled_push: 'corpo-intero', farmer_carry: 'corpo-intero' };
 
 function ex(id, name, categoria, pattern, o) {
@@ -177,6 +179,18 @@ export const CATALOGO = [
     instructions: 'Piede posteriore su una panca. Scendi in verticale sulla gamba anteriore e risali spingendo sul piede davanti.',
     errors: 'Piede anteriore troppo vicino alla panca, ginocchio che cede all\'interno.', stop: STOP_GEN, regress: ['reverse_lunge'], equivalents: ['walking_lunge', 'reverse_lunge'],
   }),
+  ex('iso_split_squat', 'Tenuta in affondo con carico', 'forza', 'lunge', {
+    aliases: ['Isometric split squat', 'Affondo isometrico'], capacita: 'Forza isometrica su una gamba, con poca fatica', laterality: 'unilaterale', measure: 'kg_time',
+    equipment: ['manubri', 'corpo-libero'], level: 2,
+    muscoli: 'Quadricipiti e glutei della gamba davanti, adduttori; polpacci e tronco per la stabilità',
+    instructions: 'In posizione di affondo, con i manubri in mano, scendi finché il ginocchio posteriore è a pochi centimetri da terra e resta fermo. Spingi forte con il piede davanti come se volessi risalire, senza muoverti. Ogni tenuta è una serie per lato.',
+    errors: 'Carico troppo leggero (diventa una prova di resistenza), ginocchio davanti che cede verso l\'interno, busto che si piega, trattenere il fiato per tutta la tenuta.',
+    stop: 'Interrompi se non riesci più a tenere la posizione bassa o se compare dolore al ginocchio.',
+    regress: ['reverse_lunge'], equivalents: ['bulgarian_split_squat'],
+    caution: 'Affianca il lavoro dinamico, non lo sostituisce: è utile soprattutto quando serve forza con poca fatica (settimana di gara, molto campo).',
+    ruolo: 'complementare',
+    proposta: { sets: 3, durationMin: 20, durationMax: 30, rpe: 8, restSec: 90, fonte: 'orientativo', nota: 'Tenuta pesante in posizione bassa (muscolo allungato), serie per lato: le revisioni (docs/kit/07, MB50) indicano carichi alti e posizioni allungate per trasferire alla prestazione dinamica, con meno fatica. Valore orientativo.' },
+  }),
   ex('walking_lunge', 'Affondi camminati', 'forza', 'lunge', {
     aliases: ['Walking lunge'], capacita: 'Forza su una gamba', laterality: 'unilaterale', equipment: ['manubri', 'corpo-libero'], level: 2,
     instructions: 'Passo lungo in avanti, scendi con il ginocchio posteriore verso terra e spingi per portare avanti l\'altra gamba.',
@@ -216,6 +230,17 @@ export const CATALOGO = [
     capacita: 'Polpaccio e caviglia', laterality: 'unilaterale', equipment: ['corpo-libero', 'manubri'], level: 1,
     instructions: 'Su un piede, sali sulle punte con controllo e scendi lentamente; tieniti a un appoggio solo per l\'equilibrio.',
     errors: 'Rimbalzi, fretta nella discesa.', stop: STOP_GEN, regress: ['standing_calf_raise'], equivalents: ['standing_calf_raise'],
+  }),
+  ex('iso_calf_hold', 'Tenuta pesante sulle punte', 'prevenzione', 'calf', {
+    aliases: ['Isometric calf raise', 'Calf isometrico'], capacita: 'Polpaccio e tendine d\'Achille sotto carico', laterality: 'unilaterale', measure: 'kg_time',
+    equipment: ['manubri', 'macchina', 'corpo-libero'], level: 1,
+    muscoli: 'Polpacci (gastrocnemio e soleo), muscoli del piede',
+    instructions: 'Su una gamba, con un manubrio in mano o alla macchina, sali a metà altezza sulle punte e resta fermo spingendo forte verso terra. Tieniti a un appoggio solo per l\'equilibrio. Ogni tenuta è una serie per lato.',
+    errors: 'Carico troppo leggero, caviglia che cade verso l\'esterno, ginocchio che si piega per compensare.',
+    stop: 'Interrompi se compare dolore al tendine d\'Achille o alla pianta del piede.',
+    regress: ['standing_calf_raise'], equivalents: ['single_leg_calf_raise'],
+    caution: 'Per i tendini conta l\'intensità del carico (MB51): serve un peso che renda la tenuta impegnativa.',
+    proposta: { sets: 3, durationMin: 20, durationMax: 30, rpe: 8, restSec: 60, fonte: 'orientativo', nota: 'Tenuta pesante per polpaccio e tendine d\'Achille, serie per lato, a fine seduta. Le ricerche indicano che il tendine si adatta all\'intensità del carico, non al tipo di contrazione (docs/kit/07, MB51). Valore orientativo.' },
   }),
   // ---- Spinta e tirata
   ex('db_bench_press', 'Panca con manubri', 'forza', 'push', {
@@ -361,6 +386,17 @@ export const CATALOGO = [
     ruolo: 'potenza',
     proposta: { sets: 3, repsMin: 3, repsMax: 4, rpe: null, restSec: 120, fonte: 'orientativo', nota: 'Le ricerche dell\'utente non hanno trovato dosaggi per la decelerazione (docs/kit/04): poche frenate di qualità, a inizio seduta, con recupero completo. Valore orientativo.' },
   }),
+  ex('acceleration_sprint', 'Sprint di accelerazione', 'potenza', 'sprint', {
+    aliases: ['Acceleration sprint', 'Partenze', 'Sprint brevi'], capacita: 'Accelerazione nei primi metri', measure: 'reps', level: 1,
+    muscoli: 'Glutei, ischiocrurali, quadricipiti, polpacci, flessori dell\'anca',
+    instructions: 'Su un tratto di 10–20 metri, parti da fermo (in piedi o da tre appoggi) e accelera al massimo; poi rallenta con calma oltre la linea. Torna camminando e riparti solo quando ti senti completamente recuperato. Ogni sprint è una serie da una ripetizione, così il recupero del timer è quello completo.',
+    errors: 'Partire senza riscaldamento, accorciare il recupero (diventa condizionamento), frenare di colpo sulla linea, correre al 90% invece che al massimo.',
+    stop: 'Interrompi se la velocità cala chiaramente o compare un dolore improvviso dietro la coscia.',
+    progress: ['repeated_sprint'], equivalents: ['sled_push'],
+    caution: 'Si fa su campo o pista, dopo un riscaldamento completo, da freschi e a inizio seduta. Gli allenamenti di Ultimate hanno già molti sprint, ma di rado al massimo e con recupero completo.',
+    ruolo: 'potenza',
+    proposta: { sets: 4, repsMin: 1, repsMax: 1, rpe: null, restSec: 120, fonte: 'orientativo', nota: 'Per la priorità velocità: l\'accelerazione migliora correndo veloce, con o senza slittino (docs/kit/07, MB52). 4–6 sprint brevi al massimo, uno per serie, con circa 2 minuti di recupero completo. La dose non viene dalle ricerche: valore orientativo.' },
+  }),
   ex('trap_bar_jump', 'Salto con trap bar', 'potenza', 'jump', {
     aliases: ['Trap bar jump'], capacita: 'Potenza dell\'anca', equipment: ['trap-bar'], level: 2,
     instructions: 'Con un carico leggero, salta in verticale con la trap bar tenuta lungo i fianchi; atterra morbido.',
@@ -496,6 +532,16 @@ export const CATALOGO = [
     capacita: 'Controllo del ginocchio in discesa', laterality: 'unilaterale', measure: 'reps', equipment: ['box'], level: 1,
     instructions: 'Su un box, scendi lentamente con una gamba toccando il suolo con il tallone dell\'altra, poi risali.',
     errors: 'Ginocchio che cede all\'interno, discesa veloce.', stop: STOP_GEN, progress: ['lateral_step_up'], equivalents: ['step_up'],
+  }),
+  ex('single_leg_balance', 'Equilibrio su una gamba', 'prevenzione', 'balance', {
+    aliases: ['Single-leg balance', 'Propriocezione della caviglia'], capacita: 'Equilibrio e controllo della caviglia', laterality: 'unilaterale', measure: 'time', level: 1,
+    muscoli: 'Muscoli della caviglia e del piede (peronieri, tibiali, polpacci), glutei e stabilizzatori dell\'anca',
+    instructions: 'In piedi su una gamba, ginocchio leggermente piegato, resta in equilibrio. Quando diventa facile, rendilo più difficile un passo alla volta: occhi chiusi, braccia che si muovono, un compagno che ti lancia il disco, un cuscino morbido o un salto prima della tenuta. Ogni tenuta è una serie per lato.',
+    errors: 'Ginocchio bloccato teso, anca che cade di lato, piede che rotola verso l\'esterno, passare alla variante difficile prima di controllare quella facile.',
+    stop: 'Appoggia l\'altro piede se perdi il controllo; interrompi se compare dolore alla caviglia.',
+    progress: ['single_leg_hop_hold'],
+    caution: 'Va bene anche a inizio seduta o come parte del riscaldamento: richiede pochi minuti e nessuna fatica. Le prove di efficacia sugli infortuni vengono dal calcio (MB53).',
+    proposta: { sets: 2, durationMin: 20, durationMax: 30, rpe: null, restSec: 15, fonte: 'orientativo', nota: 'Prevenzione per la caviglia, una o due volte a settimana, a inizio seduta: nel calcio gli esercizi di equilibrio riducono le distorsioni (docs/kit/07, MB53). La dose non viene dalle ricerche: valore orientativo.' },
   }),
   // ---- Mobilità
   ex('hip_9090', '90/90 hip switch', 'mobilita', 'mobility', {

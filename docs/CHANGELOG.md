@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.23.0
+
+Revisione critica del metodo di creazione delle schede, con fonti nuove verificate su PubMed (`docs/kit/07_isometrie_sprint_caviglia.md`, punti MB50–MB54). Nessun cambio del formato dei dati.
+
+- **Caviglia**: nuovo esercizio «Equilibrio su una gamba». Per chi gioca uno sport di campo la creazione guidata lo mette una volta a settimana a inizio seduta (nel calcio gli esercizi di equilibrio riducono le distorsioni di caviglia; nell'Ultimate la caviglia è tra le zone più colpite). Con una sola seduta entra solo se c'è tempo, altrimenti la spiegazione propone di farlo nel riscaldamento in campo.
+- **Velocità**: nuovo «Sprint di accelerazione» (10–20 m, uno per serie, recupero completo), proposto solo con la priorità velocità: le meta-analisi dicono che l'accelerazione migliora correndo veloce, con o senza slittino. Dose orientativa, dichiarata tale.
+- **Tenute isometriche**: due tenute pesanti nuove («Tenuta in affondo con carico», «Tenuta pesante sulle punte»), utili con poca fatica e per il carico sui tendini; affiancano la forza dinamica e non la sostituiscono: nella creazione guidata stanno tra le alternative, non come prima scelta.
+- **Continuità**: la creazione guidata, a parità di scopo, tiene gli esercizi della scheda attuale, così carichi e progressi restano confrontabili (si cambiano con «Altri esercizi» o sostituendoli).
+- **Fase della stagione stimata**: se non la indichi, la creazione guidata la stima dal calendario delle gare (in arrivo e recenti = in stagione; solo in arrivo = preparazione) e la dichiara «stimata»; la tua risposta ha sempre la precedenza.
+- **Promemoria del campo**: il giorno dopo un allenamento di Ultimate abituale (giorni di campo del profilo) non registrato, Oggi propone di scrivere minuti e fatica, così il carico della settimana è completo. Si chiude con la ×.
+- **Recupero → «Tutto insieme»**: carico del giorno e numeri dell'orologio uno sotto l'altro sugli stessi giorni (un tocco seleziona il giorno in tutti i grafici, con la tabella dei dati). Nessuna correlazione calcolata: con pochi giorni e tanti fattori un numero sembrerebbe una prova senza esserlo. I grafici prima mettevano i punti in fila senza tenere conto dei giorni mancanti; qui ogni giorno ha il suo posto.
+- **Controlli**: nuova prova del contesto di ogni esercizio (misura, carico, lato, sforzo e recuperi coerenti) e una matrice di 360 scenari (esperienza, obiettivo, sport, sedute, minuti, stagione) senza doppioni, volumi eccessivi, livelli troppo alti o durate taciute.
+
 ## 0.22.0
 
 - **Elimina una scheda archiviata** (dettaglio della scheda archiviata → «Elimina scheda»). Le sedute svolte, le serie, i carichi, i record, i test, le attività e il recupero **non si toccano**: stanno in archivi propri e ogni seduta contiene già la sua prescrizione e il nome della scheda. Della scheda resta solo una **traccia minima** (giorni, serie e ripetizioni previste) così calendario, costanza e volume previsto delle settimane passate non cambiano; si perdono motivazioni, note, criteri di carico, alternative e cronologia delle modifiche. Subito dopo c'è «Annulla»; poi non si recupera più (salvo un backup). Si elimina solo una scheda già archiviata e non attuale. Nuovo campo facoltativo `eliminata`: nessun cambio di formato dei dati.

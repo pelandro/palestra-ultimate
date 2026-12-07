@@ -184,7 +184,7 @@ test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo i
   const files = [];
   const giro = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) giro(p); else if (/\.(js|html|css)$/.test(f.name)) files.push(p); } };
   giro(dir);
-  const consentiti = ['core/garmin.js', 'ui/garmin.js', 'main.js', 'ui/profilo.js', 'ui/recupero.js', 'ui/azioni.js', 'data/repo.js', 'core/parametri.js', 'core/resoconto.js', 'core/proposteAI.js', 'ui/resoconto.js', 'ui/assistente.js'].map((x) => path.join(dir, 'js', x));
+  const consentiti = ['core/garmin.js', 'ui/garmin.js', 'main.js', 'ui/profilo.js', 'ui/recupero.js', 'ui/azioni.js', 'data/repo.js', 'core/parametri.js', 'core/resoconto.js', 'core/proposteAI.js', 'ui/resoconto.js', 'ui/assistente.js', 'core/insieme.js'].map((x) => path.join(dir, 'js', x));
   for (const f of files) {
     const src = fs.readFileSync(f, 'utf8');
     if (!consentiti.includes(f)) assert.doesNotMatch(src, /garmin/i, `${path.relative(radice, f)}: riferimento a Garmin fuori dai file del collegamento`);

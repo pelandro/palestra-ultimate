@@ -145,7 +145,9 @@ non conta il lavoro in campo.
 
 **Selezione senza punteggi.** Per ogni posto della seduta i candidati (attrezzatura, esercizi da evitare, livello massimo per
 esperienza) si ordinano con criteri in ordine, dove il primo che distingue decide: non già nella scheda; non carica una zona delicata;
-allena direttamente un muscolo ancora sotto il riferimento; del nucleo per l'Ultimate se lo sport è di campo; livello più vicino a
+allena direttamente un muscolo ancora sotto il riferimento; del nucleo per l'Ultimate se lo sport è di campo; movimento dinamico
+prima della tenuta isometrica (le tenute pesanti affiancano la forza dinamica e restano tra le alternative, MB50); già nella
+**scheda attuale** (continuità: carichi e progressi restano confrontabili; il «Perché così» lo dice); livello più vicino a
 quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha almeno un anno di
 esperienza, dove serve un esercizio caricabile); preferito; del catalogo prima dei personali; nome. «Altri esercizi»
 ruota le scelte a parità di criteri. **L'ordine dei criteri è una scelta applicata.**
@@ -163,6 +165,19 @@ indicato l'esperienza, con ripetizioni fisse `metodo.repsLineareForza` o `metodo
 anno di esperienza, obiettivo di forza o atletico e almeno 2 sedute (seconda seduta dello stesso movimento a
 `scopo.moderataRepsMin`–`scopo.moderataRepsMax`, MB44); altrimenti doppia progressione. In tutti i casi il carico sale solo con la
 regola delle 2 sedute (`progressione.js`): mai aumenti automatici a ogni seduta.
+
+**Caviglia e sprint (0.23.0, `docs/kit/07`).** Per chi gioca uno sport di campo i modelli da 2, 3 e 4 sedute mettono
+l'**equilibrio su una gamba** una volta a settimana, a inizio seduta (MB53: nel calcio gli esercizi di equilibrio riducono le
+distorsioni; nell'Ultimate c'è solo uno studio piccolo sull'equilibrio). Con una seduta sola si aggiunge fino a
+`motore.cavigliaSedute` solo se c'è tempo, altrimenti il «Perché così» propone di farlo nel riscaldamento in campo: non si toglie
+altro lavoro. La priorità velocità aggiunge lo **sprint di accelerazione** (10–20 m, una ripetizione per serie con recupero
+completo) in al massimo `dose.forzaEsposizioni` sedute: l'accelerazione migliora correndo veloce, con o senza slittino (MB52); la
+dose è orientativa. Senza priorità velocità non si propone: l'allenamento di campo contiene già molti sprint.
+
+**Fase della stagione stimata.** Se l'utente non indica la fase e pratica uno sport di campo, la si stima dal calendario
+(`gareVicine` in `fase.js`): tornei o partite nei prossimi `motore.stagioneFuturaGiorni` giorni e anche negli ultimi
+`motore.stagionePassataGiorni` = «in stagione», solo in arrivo = «preparazione», nessuna = mancante. Il riepilogo la dichiara
+«stimato» con il numero di gare, la spiegazione dice come cambiarla; la risposta dell'utente ha sempre la precedenza.
 
 **Correzioni automatiche** (ognuna scritta nel «Perché così»): con obiettivo forza e almeno 2 sedute, forza a dominante di ginocchio
 e d'anca in almeno `dose.forzaEsposizioni` sedute (MB32); prevenzione per chi corre una volta a settimana; serie aggiunte dove un
@@ -305,6 +320,11 @@ percentuale di calo (non affidabile): per ora non c'è un test dedicato.
 Ogni esercizio, per l'Ultimate o generale, ha la stessa informazione: **proposta di partenza** (serie, ripetizioni o durata,
 RPE dove ha senso, recupero) con la sua **fonte** — «documento» se cade dentro una fascia del documento di partenza (punto MB
 citato) oppure «orientativo» — e il suo **ruolo**. La proposta è un riferimento modificabile, non la prescrizione personale.
+Un test controlla la coerenza del contesto di ogni esercizio: la proposta usa la stessa misura dell'esercizio, un carico in kg ha
+attrezzi o il peso corporeo, gli unilaterali dicono il lato, mobilità e salti non hanno RPE, i lavori esplosivi e i principali hanno
+recuperi lunghi. Le **tenute isometriche** del catalogo sono di due tipi: leggere e lunghe (plank, Copenhagen, squat profondo:
+resistenza locale e controllo) e **pesanti** (tenuta in affondo con carico, tenuta pesante sulle punte: forza con poca fatica e
+carico sui tendini, MB50–MB51).
 
 ## Superset
 
@@ -438,6 +458,10 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `stagione.rpeMaxPausa` | 7 | scelta applicata | In pausa o recupero lo sforzo obiettivo non supera RPE 7: si mantiene l'abitudine senza cercare il limite. Scelta dell'app. |
 | `motore.iterazioniCorrezione` | 4 | scelta applicata | Il motore corregge la bozza al massimo 4 volte (controllo, correzione, nuovo controllo): ciò che resta si mostra all'utente con la soluzione. |
 | `motore.alternativePosto` | 6 | scelta applicata | Per sostituire un esercizio della bozza si mostrano fino a 6 alternative con lo stesso scopo. |
+| `campo.giorniPromemoria` | 2 | scelta applicata | Allenamento di Ultimate abituale (giorni di campo) non registrato: promemoria in Oggi nei 2 giorni successivi, per scrivere minuti e fatica. |
+| `motore.stagioneFuturaGiorni` | 42 | scelta applicata | Fase della stagione non indicata: si stima dal calendario se ci sono tornei o partite nei prossimi 42 giorni. Stima dichiarata, la risposta dell'utente la sostituisce. |
+| `motore.stagionePassataGiorni` | 28 | scelta applicata | Con gare anche negli ultimi 28 giorni la stagione stimata è «in corso», con gare solo in arrivo «preparazione». |
+| `motore.cavigliaSedute` | 1 | scelta applicata (MB53) | Sport di campo: equilibrio su una gamba in almeno 1 seduta a settimana (prove dal calcio, docs/kit/07). |
 | `prestazione.cvYoyo` | 4,9 | documento di partenza (MB40) | Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura. |
 
 ## Che cosa dicono le ricerche (e che cosa no)
@@ -452,6 +476,12 @@ Le ricerche integrative (`docs/kit/04_ricerche_integrative.md`, punti MB20–MB3
 - **Non stabilito dalle ricerche** (quindi resta «scelta applicata»): volume settimanale ottimale per atleti di Ultimate, durata del taper per tornei di più giorni, definizione di stallo, deload, valori di riferimento dei test per maschi di 18–25 anni, protocolli ufficiali WFDF o USA Ultimate di prevenzione e recupero.
 - **Rapporto acuto/cronico (ACWR):** contestato; l'app non lo usa per prevedere infortuni e lo dice nelle segnalazioni sul volume.
 
+Il documento `docs/kit/07_isometrie_sprint_caviglia.md` (MB50–MB54, dicembre 2026) aggiunge: tenute isometriche pesanti e
+allungate utili con poca fatica ma non sostitutive della forza dinamica (MB50); tendini che si adattano all'intensità del carico, non
+al tipo di contrazione (MB51); sprint normali efficaci quanto quelli con slittino per l'accelerazione (MB52); equilibrio su una gamba
+per la caviglia, con prove dal calcio e una sola prova diretta, piccola, nell'Ultimate (MB53); Nordic a volume basso sufficiente per
+la forza eccentrica, con risultati discordanti sull'architettura del muscolo (MB54).
+
 ## Limiti noti
 
 - I massimali stimati sono stime: senza RPE o RIR registrati possono risultare per difetto.
@@ -462,6 +492,7 @@ Le ricerche integrative (`docs/kit/04_ricerche_integrative.md`, punti MB20–MB3
 - Il volume «giusto» per gruppo muscolare e le durate delle fasi non esistono nelle fonti: l'app non li inventa.
 - L'app non misura velocità del bilanciere né prestazione di gioco; la velocità massima solo se la registri con uno strumento valido.
 - Esercizi e dosaggi di decelerazione (frenata da corsa, atterraggi) restano orientativi: le ricerche fornite non danno dosaggi.
+- Equilibrio, sprint di accelerazione e tenute isometriche hanno dosi orientative: le ricerche (docs/kit/07) dicono che cosa funziona, non quanto ne serve a chi gioca già due volte a settimana.
 - Modelli della creazione guidata, tempi medi della durata e soglie di equilibrio e adattamento sono scelte applicate, dichiarate in `parametri.js`.
 - Nessuna diagnosi né riabilitazione: con dolore o infortuni ci si rivolge a un professionista.
 

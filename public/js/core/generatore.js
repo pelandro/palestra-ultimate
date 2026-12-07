@@ -34,6 +34,8 @@ import { muscoliDi, volumeFrazionario, zoneCaricate } from './muscoli.js';
 // Posti: che cosa serve in quel punto della seduta. `ordine` segue MB16; `facoltativo` si toglie per primo se manca il tempo.
 export const POSTI = {
   mobilita: { ordine: 0, titolo: 'mobilità', breve: 'mobilità', filtro: (e) => e.categoria === 'mobilita', facoltativo: true },
+  caviglia: { ordine: 0, titolo: 'prevenzione: equilibrio e caviglia', breve: 'caviglia', filtro: (e) => e.pattern === 'balance' },
+  accelerazione: { ordine: 1, titolo: 'sprint di accelerazione', breve: 'sprint', filtro: (e) => e.pattern === 'sprint', facoltativo: true },
   saltoVerticale: { ordine: 1, titolo: 'salto verticale', breve: 'salti', filtro: (e) => e.categoria === 'pliometria' && e.pattern === 'jump' && (e.plane || 'sagittale') === 'sagittale' && e.laterality !== 'unilaterale' && !qualitaDi(e).has('velocita') },
   saltoOrizzontale: { ordine: 1, titolo: 'salto orizzontale', breve: 'salti in avanti', filtro: (e) => (e.categoria === 'pliometria' || e.categoria === 'potenza') && qualitaDi(e).has('velocita') && e.measure !== 'kg_time' },
   frenata: { ordine: 1, titolo: 'frenata e piano laterale', breve: 'frenate', filtro: (e) => e.categoria === 'pliometria' && qualitaDi(e).has('frenata') },
@@ -58,22 +60,23 @@ export const POSTI = {
 };
 
 // Modelli per chi pratica uno sport di campo (corsa, salti, cambi di direzione): alternano gli stimoli (verticale e
-// orizzontale, squat e stacco, spinta e tirata) e mettono la prevenzione in più sedute.
+// orizzontale, squat e stacco, spinta e tirata) e mettono la prevenzione in più sedute; l'equilibrio su una gamba (caviglia,
+// MB53) una volta a settimana, a inizio seduta. Con una sola seduta si aggiunge solo se c'è tempo (vedi sotto).
 const MODELLI_CAMPO = {
   1: [['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'spinta', 'core', 'ischio', 'adduttori']],
   2: [
-    ['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'core', 'adduttori', 'polpaccio'],
+    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'core', 'adduttori'],
     ['saltoOrizzontale', 'forzaAnca', 'laterale', 'spinta', 'core', 'ischio', 'spalla'],
   ],
   3: [
-    ['saltoVerticale', 'forzaGinocchio', 'tirata', 'core', 'adduttori'],
+    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'tirata', 'core', 'adduttori'],
     ['frenata', 'forzaAnca', 'unilaterale', 'spinta', 'ischio', 'polpaccio'],
     ['saltoOrizzontale', 'potenzaAnca', 'laterale', 'tirata', 'core', 'spalla'],
   ],
   4: [
     ['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'core', 'ischio'],
     ['spinta', 'tirata', 'spinta', 'tirata', 'spalla', 'core'],
-    ['frenata', 'forzaAnca', 'laterale', 'adduttori', 'polpaccio'],
+    ['caviglia', 'frenata', 'forzaAnca', 'laterale', 'adduttori', 'polpaccio'],
     ['saltoOrizzontale', 'tirata', 'spinta', 'accessorio', 'core'],
   ],
 };
@@ -99,8 +102,8 @@ const MODELLI_PALESTRA = {
 
 // Posti aggiunti per le priorità e per gli obiettivi (nella prima seduta che non li ha già, fino a due sedute).
 const PER_PRIORITA = {
-  forza: ['forzaAnca', 'forzaGinocchio'], potenza: ['potenzaAnca', 'saltoOrizzontale'], velocita: ['saltoOrizzontale'], frenata: ['frenata', 'laterale'],
-  resistenza: ['sprint'], prevenzione: ['ischio', 'adduttori', 'polpaccio'], massa: ['curl', 'tricipiti', 'alzate'], mobilita: ['mobilita'],
+  forza: ['forzaAnca', 'forzaGinocchio'], potenza: ['potenzaAnca', 'saltoOrizzontale'], velocita: ['accelerazione', 'saltoOrizzontale'], frenata: ['frenata', 'laterale'],
+  resistenza: ['sprint'], prevenzione: ['ischio', 'adduttori', 'polpaccio', 'caviglia'], massa: ['curl', 'tricipiti', 'alzate'], mobilita: ['mobilita'],
 };
 const CAPACITA_OBIETTIVO = { forza: ['forza'], massa: ['massa'], atletismo: ['potenza', 'velocita'], sport: [], forma: [] };
 const OBIETTIVO_DI_CAPACITA = { forza: 'forza', massa: 'massa', potenza: 'atletismo', velocita: 'atletismo' };
@@ -122,10 +125,12 @@ const esplosiva = (s) => s.esercizi.some((x) => x.ex.categoria === 'pliometria' 
 // ---------------------------------------------------------------- scelta degli esercizi
 // Criteri in ordine (il primo che distingue decide), dichiarati: non già nella scheda; non carica una zona delicata;
 // allena direttamente un muscolo ancora sotto il volume di riferimento; del nucleo per l'Ultimate se lo sport è di campo;
-// livello più vicino a quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha
-// esperienza); preferito; del catalogo prima dei
-// personali; nome.
-function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), posto = null }) {
+// movimento dinamico prima della tenuta isometrica (l'isometria affianca la forza dinamica, MB50: le tenute restano tra le
+// alternative); già nella scheda attuale (continuità: i progressi restano confrontabili); livello più vicino a quello adatto
+// all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha esperienza); preferito; del catalogo
+// prima dei personali; nome.
+const tenuta = (e) => e.measure === 'kg_time' && e.categoria !== 'condizionamento';
+function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), posto = null, continuita = new Set() }) {
   const ideale = LIVELLO_IDEALE[ctx.livello] || 1;
   const campo = sportDiCampo(ctx.sport);
   const criteri = [
@@ -133,6 +138,8 @@ function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), p
     (e) => (ctx.zone.length && zoneCaricate(e).some((z) => ctx.zone.includes(z)) ? 1 : 0),
     (e) => (mancanti.size && !muscoliDi(e).diretti.some((m) => mancanti.has(m)) ? 1 : 0),
     (e) => (campo && e.ambito !== 'ultimate' ? 1 : 0),
+    (e) => (tenuta(e) ? 1 : 0),
+    (e) => (continuita.size && !continuita.has(e.id) ? 1 : 0),
     (e) => Math.abs((e.level || 1) - ideale),
     // a pari distanza: il più semplice, salvo la forza principale di chi ha già esperienza (serve un esercizio caricabile)
     (e) => (POSTI_PRINCIPALI.has(posto) && ctx.livello && ctx.livello !== 'principiante' ? -(e.level || 1) : (e.level || 1)),
@@ -256,6 +263,8 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const riferimento = volumeRiferimento(ctx);
   const evitati = new Set(ctx.evitati);
   const preferiti = new Set(opzioni.preferiti || []);
+  // esercizi della scheda attuale (facoltativo): a parità di scopo si tengono, così carichi e progressi restano confrontabili
+  const continuita = new Set(opzioni.continuita || []);
   const variante = Math.max(0, Number(opzioni.variante) || 0);
   const livelloMax = LIVELLO_MAX[ctx.livello] || 2;
   const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && statoAttrezzatura(e, ctx.attrezzatura) !== 'manca');
@@ -267,14 +276,15 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const spiegazione = [
     `Obiettivo principale: ${OBIETTIVI[ctx.primario].toLowerCase()}${ctx.secondari.length ? `; secondari: ${ctx.secondari.map((k) => OBIETTIVI[k].toLowerCase()).join(', ')}` : ''}. Decide volume, ripetizioni, sforzo e recuperi.`,
     `${n} ${n === 1 ? 'seduta' : 'sedute'} a settimana, con l'ordine del documento di partenza: salti e potenza da freschi, poi forza principale, lavoro su una gamba, parte alta, core e prevenzione (MB16).`,
-    campo ? 'Sport con corsa, salti e cambi di direzione: la scheda comprende salti, frenate, lavoro su una gamba e la prevenzione per ischiocrurali e adduttori (MB4, MB11, MB38, MB47).' : 'Senza uno sport di campo: forza generale senza salti né sprint, se non li chiedi con le priorità o con l\'obiettivo potenza e velocità.',
+    campo ? 'Sport con corsa, salti e cambi di direzione: la scheda comprende salti, frenate, lavoro su una gamba e la prevenzione per ischiocrurali, adduttori e caviglia (MB4, MB11, MB38, MB47, MB53).' : 'Senza uno sport di campo: forza generale senza salti né sprint, se non li chiedi con le priorità o con l\'obiettivo potenza e velocità.',
     ctx.livello ? `Esperienza «${profilo.esperienzaPalestra}»: esercizi fino al livello ${livelloMax}${ctx.livello === 'principiante' ? ', scegliendo i più semplici' : ''}.` : 'Esperienza non indicata: esercizi di livello base e intermedio.',
     ctx.attrezzatura.length ? 'Solo esercizi che puoi fare con l\'attrezzatura indicata.' : 'Attrezzatura non indicata: nessun esercizio escluso per questo, controlla tu che cosa hai.',
     `Metodo di progressione: ${METODI[metodo.tipo].toLowerCase()}. ${metodo.perche}`,
     testoAutoregolazione(ctx),
   ];
-  if (ctx.stagione) spiegazione.push(`Fase della stagione: ${STAGIONI[ctx.stagione]}.${ctx.stagione === 'in' || ctx.stagione === 'pausa' ? ' Volume di mantenimento, stessi carichi.' : ''}`);
+  if (ctx.stagione) spiegazione.push(`Fase della stagione: ${STAGIONI[ctx.stagione]}${ctx.stagioneStimata ? ' (stimata dal calendario delle gare: rispondi alla domanda per cambiarla)' : ''}.${ctx.stagione === 'in' || ctx.stagione === 'pausa' ? ' Volume di mantenimento, stessi carichi.' : ''}`);
   if (evitati.size) spiegazione.push(`Esclusi ${evitati.size} esercizi che hai scelto di evitare.`);
+  if (continuita.size) spiegazione.push('A parità di scopo si tengono gli esercizi della scheda attuale: carichi e progressi restano confrontabili. Per cambiarli usa «Altri esercizi» o sostituiscili.');
   if (variante) spiegazione.push('Altri esercizi: a parità di scopo sono stati scelti esercizi diversi, dove ce ne sono.');
 
   // ---- posti per seduta
@@ -320,7 +330,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     const voci = [];
     sessions.push({ id: uid('ses'), name: `Seduta ${LETTERE[i]}`, order: i, weekdays: [], esercizi: voci });
     for (const posto of ordinati) {
-      const possibili = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto }).filter((e) => !voci.some((x) => x.ex.id === e.id));
+      const possibili = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto, continuita }).filter((e) => !voci.some((x) => x.ex.id === e.id));
       if (!possibili.length) { vuoti.push(POSTI[posto].titolo); continue; }
       const nuovi = possibili.filter((e) => !usati.has(e.id));
       const tra = nuovi.length ? nuovi : possibili;
@@ -330,7 +340,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     }
   });
   const aggiungiInSeduta = (posto, s, { entroTempo = false } = {}) => {
-    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto }).filter((e) => !s.esercizi.some((x) => x.ex.id === e.id));
+    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto, continuita }).filter((e) => !s.esercizi.some((x) => x.ex.id === e.id));
     if (!lista.length) return null;
     const voce = prescrivi(lista[0], posto);
     s.esercizi.push(voce);
@@ -360,6 +370,22 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   if (campo && !sessions.some((s) => s.esercizi.some((x) => ['ischio', 'adduttori'].includes(x.posto)))) {
     const s = [...sessions].sort((a, b) => durata(a) - durata(b))[0];
     if (aggiungiInSeduta('ischio', s) || aggiungiInSeduta('adduttori', s)) correzioni.push(`${s.name}: aggiunto un lavoro per ischiocrurali o adduttori, almeno una volta a settimana (MB38).`);
+  }
+
+  // caviglia: la zona più colpita nell'Ultimate insieme al ginocchio; l'equilibrio su una gamba ha la prova più chiara (calcio,
+  // MB53). Poco tempo e nessuna fatica: si aggiunge prima delle serie in più per il volume, nelle sedute più brevi e solo se ci sta,
+  // fino a `motore.cavigliaSedute`; se non ci sta non si toglie altro lavoro: lo si dice e si propone di farlo nel riscaldamento.
+  if (campo) {
+    const conCaviglia = () => sessions.filter((x) => x.esercizi.some((y) => y.posto === 'caviglia')).length;
+    for (const s of [...sessions].sort((a, b) => durata(a) - durata(b))) {
+      if (conCaviglia() >= p('motore.cavigliaSedute')) break;
+      if (s.esercizi.some((y) => y.posto === 'caviglia')) continue;
+      const voce = aggiungiInSeduta('caviglia', s, { entroTempo: true });
+      if (voce) correzioni.push(`${s.name}: aggiunto ${voce.ex.name} a inizio seduta: la caviglia è tra le zone più colpite nell'Ultimate e nel calcio gli esercizi di equilibrio riducono le distorsioni (MB53).`);
+    }
+    if (conCaviglia() < p('motore.cavigliaSedute') && candidatiPosto('caviglia', candidati, livelloMax).length) {
+      spiegazione.push(`Equilibrio su una gamba non aggiunto perché le sedute sono già piene per i ${ctx.minuti} minuti: puoi farlo nel riscaldamento in campo, pochi minuti una volta a settimana (MB53).`);
+    }
   }
 
   // ---- volume per muscolo

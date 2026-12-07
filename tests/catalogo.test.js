@@ -151,3 +151,32 @@ test('catalogo: i ruoli dicono dove la continuità è la regola', async () => {
   for (const id of ['nordic_curl', 'copenhagen_plank']) assert.equal(CATALOGO_MAP.get(id).ruolo, 'prevenzione', id);
   assert.equal(CATALOGO_MAP.get('hip_9090').ruolo, 'mobilita');
 });
+
+test('catalogo: contesto coerente (misura, carico, lato, sforzo e recuperi della proposta)', () => {
+  const PESI = ['bilanciere', 'manubri', 'kettlebell', 'trap-bar', 'macchina', 'cavo'];
+  for (const e of CATALOGO) {
+    const pr = e.proposta || {};
+    const tempo = e.measure === 'time' || e.measure === 'kg_time';
+    assert.ok(tempo ? pr.repsMin == null : pr.durationMin == null, `${e.id}: la proposta usa la stessa misura dell'esercizio`);
+    if (e.measure.startsWith('kg')) assert.ok(e.pesoCorporeo || e.equipment.some((x) => x !== 'corpo-libero'), `${e.id}: carico senza attrezzi né peso corporeo`);
+    else if (e.categoria !== 'mobilita') assert.ok(!e.equipment.some((x) => PESI.includes(x)), `${e.id}: attrezzi con carico ma misura senza kg`);
+    if (e.laterality === 'unilaterale') assert.match(e.instructions + (pr.nota || ''), /lato|gamba|braccio|piede|mano|cambia/i, `${e.id}: unilaterale senza indicare il lato`);
+    if (['mobilita', 'pliometria'].includes(e.categoria)) assert.equal(pr.rpe ?? null, null, `${e.id}: niente RPE per mobilità e salti`);
+    if (['pliometria', 'potenza'].includes(e.categoria) && pr.restSec != null) assert.ok(pr.restSec >= 60, `${e.id}: recupero lungo per il lavoro esplosivo`);
+    if (e.categoria === 'forza' && e.ruolo === 'principale' && pr.restSec != null) assert.ok(pr.restSec >= 90, `${e.id}: recupero lungo per i principali`);
+    assert.ok(![...(e.regress || []), ...(e.progress || []), ...(e.equivalents || [])].includes(e.id), `${e.id}: relazione con se stesso`);
+  }
+});
+
+test('catalogo: esercizi 0.23.0 (equilibrio, sprint di accelerazione, tenute pesanti) con fonte in docs/kit/07', () => {
+  for (const id of ['single_leg_balance', 'acceleration_sprint', 'iso_split_squat', 'iso_calf_hold']) {
+    const e = CATALOGO_MAP.get(id);
+    assert.ok(e, id);
+    assert.equal(e.ambito, 'ultimate');
+    assert.equal(e.proposta.fonte, 'orientativo', `${id}: dose orientativa, non presa dalle ricerche`);
+    assert.match(e.proposta.nota, /docs\/kit\/07/);
+    assert.ok(e.caution.length > 20 && e.stop.length > 20, id);
+  }
+  assert.match(CATALOGO_MAP.get('single_leg_balance').caution, /calcio/, 'si dice che le prove vengono dal calcio');
+  assert.match(CATALOGO_MAP.get('iso_split_squat').caution, /non lo sostituisce/);
+});

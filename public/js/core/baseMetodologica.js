@@ -175,6 +175,21 @@ export const BASE = [
   { id: 'MB49', doc: '06', tema: 'Carico e variabilità cardiaca', ev: 'coach', fonte: 'Soligard 2016 (consenso CIO) e Manresa-Rocamora 2021 (abstract verificati)',
     testo: 'Il consenso del CIO indica la cattiva gestione del carico (cambi rapidi, calendario congestionato) come importante fattore di rischio negli atleti d\'élite. L\'allenamento guidato dalla HRV migliora gli indici vagali ma non in modo significativo la prestazione; scelta dell\'indice e media di riferimento sono ancora da studiare. Nessuna decisione da un singolo valore di HRV.',
     riscontri: ['cambi rapidi del carico di allenamento e gara', 'nessuna decisione del motore si basa su un valore di hrv'] },
+  { id: 'MB50', doc: '07', tema: 'Tenute isometriche', ev: 'ricerca', fonte: 'Oranchuk 2019, Lum 2019, James 2026 (abstract verificati)',
+    testo: 'Le tenute isometriche pesanti, soprattutto a muscolo allungato, aumentano forza e massa e trasferiscono in parte alla prestazione dinamica, con meno fatica; per i tendini servono contrazioni intense. La forza dinamica pesante resta un po\' più legata a salto e sprint: l\'isometria la affianca, non la sostituisce. Le tenute leggere e lunghe allenano la resistenza locale.',
+    riscontri: ['trasferiscono di più** alla prestazione dinamica', '**induce meno fatica**', 'l\'isometria **affianca** la forza dinamica, non la sostituisce'] },
+  { id: 'MB51', doc: '07', tema: 'Tendini e carico', ev: 'ricerca', fonte: 'Bohm 2015, Sports Med Open (abstract verificato)',
+    testo: 'La rigidità dei tendini d\'Achille e rotuleo aumenta con l\'allenamento e dipende dall\'intensità del carico, non dal tipo di contrazione; gli effetti sono un po\' maggiori dopo 12 settimane o più.',
+    riscontri: ['**dipende dall\'intensità del carico, non dal tipo di contrazione**'] },
+  { id: 'MB52', doc: '07', tema: 'Sprint e accelerazione', ev: 'ricerca', fonte: 'Alcaraz 2018, Ward 2024, Myrvang 2024 (abstract verificati)',
+    testo: 'Negli sport di squadra lo sprint con slittino migliora l\'accelerazione ma non più dello sprint normale: l\'accelerazione migliora soprattutto correndo veloce, su distanze brevi e con recupero completo. La dose per chi gioca già più volte a settimana non è nota: quella dell\'app è orientativa.',
+    riscontri: ['**nessuna differenza** tra sprint con resistenza e **sprint normali**', 'nessuna ricerca la dà per chi gioca già due volte a settimana'] },
+  { id: 'MB53', doc: '07', tema: 'Caviglia ed equilibrio', ev: 'indiretta', fonte: 'Al Attar 2022, Berkey 2024, Sharifi 2025 (abstract verificati)',
+    testo: 'Nel calcio gli esercizi di equilibrio riducono gli infortuni alla caviglia (da soli del 42%, nei programmi del 36%); nei giovani i programmi con più componenti e alta adesione funzionano meglio. Nell\'Ultimate un piccolo studio su giocatori con caviglia instabile mostra un miglioramento dell\'equilibrio, non degli infortuni. Ricerche recenti indicano la caviglia tra le zone più colpite nell\'Ultimate.',
+    riscontri: ['**l\'equilibrio da solo del 42%**', '**migliorano equilibrio, senso di posizione della caviglia e salto**', 'soprattutto **caviglia** (17,7%)'] },
+  { id: 'MB54', doc: '07', tema: 'Nordic: volume', ev: 'ricerca', fonte: 'Cuthbert 2020, Cholp 2025 (abstract verificati)',
+    testo: 'Un volume basso di Nordic (1–2 serie da 3–5) aumenta la forza eccentrica quanto un volume alto; per l\'architettura del muscolo le meta-analisi non concordano (una la trova anche con volumi bassi, l\'altra solo con volumi alti).',
+    riscontri: ['**volumi bassi** danno aumenti di forza eccentrica', '**non cambia l\'architettura del muscolo**'] },
 ];
 
 export const BASE_IDS = new Set(BASE.map((b) => b.id));
@@ -184,7 +199,7 @@ export const baseById = (id) => BASE.find((b) => b.id === id) || null;
 export function testoBase() {
   const righe = BASE.map((b) => `${b.id} [${b.ev}] ${b.tema} (${b.fonte}): ${b.testo}`);
   return `BASE METODOLOGICA (sintesi delle ricerche fornite dall'utente, Consensus e Perplexity, più fonti verificate su PubMed)
-Non è una verifica indipendente degli studi, tranne i punti dei documenti 05 e 06 (MB32 in poi), controllati sugli abstract con titolo, autori e DOI, non sul testo completo. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
+Non è una verifica indipendente degli studi, tranne i punti dei documenti 05, 06 e 07 (MB32 in poi), controllati sugli abstract con titolo, autori e DOI, non sul testo completo. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
 
 ${righe.join('\n\n')}
 `;

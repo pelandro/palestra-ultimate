@@ -63,6 +63,15 @@ export function indicazioneRuolo(fase, ruolo) {
 }
 
 // Fase in un certo giorno. `events`: tutti gli eventi; `workouts`: per lo sforzo recente; `recovery`: solo contesto.
+// Gare (tornei e partite non saltati) vicine a una data: quante nei prossimi `motore.stagioneFuturaGiorni` giorni e quante
+// negli ultimi `motore.stagionePassataGiorni`. Serve a STIMARE la fase della stagione quando l'utente non la indica.
+export function gareVicine(events = [], today) {
+  const valide = events.filter((e) => gara(e) && e.status !== 'saltato');
+  const future = valide.filter((e) => e.date >= today && daysBetween(today, e.date) <= p('motore.stagioneFuturaGiorni')).length;
+  const passate = valide.filter((e) => fine(e) < today && daysBetween(fine(e), today) <= p('motore.stagionePassataGiorni')).length;
+  return { future, passate };
+}
+
 export function faseDelGiorno({ today, events = [], workouts = [], recovery = [] }) {
   const attive = events.filter(isActive);
   const gare = attive.filter(gara);

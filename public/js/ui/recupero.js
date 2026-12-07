@@ -5,7 +5,8 @@ import { replace } from './dom.js';
 import { CAMPI_RECUPERO, MAX_NOTA_RECUPERO, recoverySummary } from '../core/recupero.js';
 import { formatDate, formatShort, dateStr, addDays, capitalize } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
-import { sparkline, lineChart } from './chart.js';
+import { sparkline, lineChart, graficiInsieme } from './chart.js';
+import { serieInsieme } from '../core/insieme.js';
 import { confrontoRecupero, ultimoAggiornamento, testoGiorno, METRICHE, serieMetrica, riferimentoPersonale } from '../core/garmin.js';
 import { collegamentoGarmin, aggiornaDaGarmin } from './garmin.js';
 import { p } from '../core/parametri.js';
@@ -137,7 +138,7 @@ const PERIODI_REC = [['14', '14 giorni'], ['30', '30 giorni'], ['90', '3 mesi']]
 
 export async function schermata(ctx, { query }) {
   const { repo } = ctx;
-  const [recovery, garmin] = await Promise.all([repo.listRecovery(), repo.listGarminGiorni()]);
+  const [recovery, garmin, workouts, events] = await Promise.all([repo.listRecovery(), repo.listGarminGiorni(), repo.listWorkouts(), repo.listEvents()]);
   let giorni = ['14', '30', '90'].includes(query?.get('g')) ? Number(query.get('g')) : 30;
   const root = page({ title: 'Recupero', back: { href: '#/progressi', label: 'Progressi' } });
   const corpo = h('div');
@@ -148,6 +149,14 @@ export async function schermata(ctx, { query }) {
     const oggi = dateStr();
     const da = addDays(oggi, -(giorni - 1));
     const blocchi = [];
+    // 0. tutto insieme: carico del giorno e numeri dell'orologio sugli stessi giorni (nessuna correlazione calcolata)
+    const ins = serieInsieme({ workouts, events, garmin, from: da, to: oggi });
+    if (ins.conDati >= 2) {
+      blocchi.push(section('Tutto insieme', {}, h('div', { class: 'card' },
+        graficiInsieme(ins.giorni, ins.righe, { describe: `Carico e dati dell'orologio, ${giorni} giorni` }),
+        ins.righe.some((r) => r.tipo === 'barre') ? h('div', { class: 'legend mt-2' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare'), h('span', { class: 'muted fs-foot' }, 'più chiaro: stimato')) : null),
+        groupF('Gli stessi giorni uno sotto l\'altro, per vedere che cosa succede negli stessi periodi. L\'app non calcola correlazioni: con pochi giorni e tanti fattori insieme (sonno, lavoro, stress, malattie) un numero sembrerebbe una prova senza esserlo.')));
+    }
     // 1. grafici dell'orologio, con la propria media (riga) e la fascia di variazione abituale
     if (!garmin.length) {
       blocchi.push(h('div', { class: 'card' }, cardHead('polso', 'Dall\'orologio (Garmin)', { tint: 't-ultimate' }),
