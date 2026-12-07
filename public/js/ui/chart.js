@@ -201,3 +201,87 @@ export function sparkline(values, color = 'var(--accent-text)') {
   svg.append(el('path', { d, style: `stroke:${color}` }));
   return svg;
 }
+
+// Più grafici piccoli uno sotto l'altro con lo STESSO asse dei giorni (mai due scale sullo stesso grafico): toccando un giorno in
+// uno qualsiasi lo si seleziona in tutti e il riquadro in alto mostra i valori di quel giorno. Un giorno senza dato resta vuoto
+// (la linea si interrompe, nessuna interpolazione). `righe`: [{id, nome, unita, dec, tipo: 'barre'|'linea', valori}] allineate a
+// `giorni` (core/insieme.js). Nelle barre del carico: palestra e campo impilati, la parte stimata dei tornei più chiara.
+export function graficiInsieme(giorni, righe, { fmt = (v, dec = 0) => fmtNum(dec ? Math.round(v * 10) / 10 : Math.round(v)), describe = 'Dati allineati per giorno' } = {}) {
+  const n = giorni.length;
+  const W = 340, L = 6, R = 40, T = 6;
+  const step = (W - L - R) / Math.max(n, 1);
+  const cx = (i) => L + step * i + step / 2;
+  const fuori = h('div', { class: 'insieme' });
+  const titolo = h('div', { class: 'fs-foot fw-6 muted mb-2', 'aria-live': 'polite' }, 'Tocca un giorno per vedere tutti i suoi valori');
+  const elenco = h('div', { class: 'insieme-valori fs-foot' });
+  const testoValore = (r, v) => {
+    if (r.tipo === 'barre') {
+      if (!v) return '—';
+      if (!v.totale) return 'senza sforzo o durata';
+      const parti = [v.gym ? `palestra ${fmt(v.gym)}` : null, v.sport ? `campo ${fmt(v.sport)}${v.stimato ? ' (stimato)' : ''}` : null].filter(Boolean);
+      return `${fmt(v.totale)} ${r.unita} · ${parti.join(' · ')}`;
+    }
+    return v === null ? '—' : `${fmt(v, r.dec)}${r.unita ? ` ${r.unita}` : ''}`;
+  };
+  const guide = [];
+  const svgs = [];
+  let cur = -1;
+  const scegli = (i, keep) => {
+    if (!keep && (i === cur || i < 0)) i = -1;
+    cur = i;
+    for (const g of guide) { g.setAttribute('opacity', i < 0 ? 0 : 1); if (i >= 0) { g.setAttribute('x1', cx(i)); g.setAttribute('x2', cx(i)); } }
+    if (i < 0) { titolo.textContent = 'Tocca un giorno per vedere tutti i suoi valori'; elenco.replaceChildren(); return -1; }
+    const t = formatDate(giorni[i], { weekday: true });
+    titolo.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+    elenco.replaceChildren(...righe.map((r) => h('div', { class: 'row between' }, h('span', { class: 'muted' }, r.nome), h('span', { class: 'num' }, testoValore(r, r.valori[i])))));
+    return i;
+  };
+  righe.forEach((r, k) => {
+    const ultimo = k === righe.length - 1;
+    const H = ultimo ? 84 : 64;
+    const B = ultimo ? 20 : 4;
+    const svg = el('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${r.nome}: ${r.valori.filter((v) => (r.tipo === 'barre' ? v?.totale : v !== null)).length} giorni con dato su ${n}` });
+    if (r.tipo === 'barre') {
+      const max = nice(Math.max(1, ...r.valori.map((v) => v?.totale || 0)));
+      const y = (v) => T + (1 - v / max) * (H - T - B);
+      svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(0), y2: y(0) }), el('line', { class: 'grid', x1: L, x2: W - R, y1: y(max), y2: y(max) }), txt(W - R + 4, y(max) + 4, fmt(max)), txt(W - R + 4, y(0), '0'));
+      const bw = Math.max(2, Math.min(14, step * 0.66));
+      r.valori.forEach((v, i) => {
+        if (!v?.totale) return;
+        let acc = 0;
+        for (const [val, colore, chiaro] of [[v.gym, 'var(--c-gym)', false], [v.sport - v.stimato, 'var(--c-torneo)', false], [v.stimato, 'var(--c-torneo)', true]]) {
+          if (!val) continue;
+          const y0 = y(acc + val);
+          svg.append(el('rect', { x: cx(i) - bw / 2, y: y0, width: bw, height: Math.max(1.5, y(acc) - y0 - (acc ? 1.5 : 0)), rx: Math.min(3, bw / 2), style: `fill:${colore}`, 'fill-opacity': chiaro ? 0.45 : null }));
+          acc += val;
+        }
+      });
+    } else {
+      const ys = r.valori.filter((v) => v !== null);
+      let lo = Math.min(...ys), hi = Math.max(...ys);
+      if (lo === hi) { lo -= 1; hi += 1; }
+      const pad = (hi - lo) * 0.15;
+      lo -= pad; hi += pad;
+      const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+      svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(hi - pad), y2: y(hi - pad) }), el('line', { class: 'grid', x1: L, x2: W - R, y1: y(lo + pad), y2: y(lo + pad) }),
+        txt(W - R + 4, y(hi - pad) + 4, fmt(hi - pad, r.dec)), txt(W - R + 4, y(lo + pad) + 4, fmt(lo + pad, r.dec)));
+      // tratti tra giorni consecutivi con il dato: un giorno vuoto interrompe la linea
+      let d = '';
+      r.valori.forEach((v, i) => { if (v === null) return; d += `${i && r.valori[i - 1] !== null ? 'L' : 'M'}${cx(i).toFixed(1)},${y(v).toFixed(1)} `; });
+      svg.append(el('path', { class: 'line', d: d.trim(), style: 'stroke:var(--accent-text)' }));
+      r.valori.forEach((v, i) => { if (v !== null) svg.append(el('circle', { class: 'dot', cx: cx(i), cy: y(v), r: n > 45 ? 2 : 3, style: 'fill:var(--accent-text)' })); });
+    }
+    if (ultimo) {
+      svg.append(txt(L, H - 5, formatDate(giorni[0])), txt(W - R, H - 5, formatDate(giorni[n - 1]), 'end'));
+    }
+    const g = el('line', { class: 'sel', x1: 0, x2: 0, y1: T, y2: H - B, opacity: 0 });
+    svg.insertBefore(g, svg.firstChild);
+    guide.push(g);
+    svgs.push(svg);
+    fuori.append(h('div', { class: 'insieme-riga' }, h('div', { class: 'fs-foot fw-6 muted' }, r.nome, r.unita ? ` (${r.unita})` : ''), svg));
+    interact(svg, (vx) => Math.max(0, Math.min(n - 1, Math.floor((vx - L) / step))), scegli, n);
+  });
+  const conDato = giorni.map((d, i) => i).filter((i) => righe.some((r) => (r.tipo === 'barre' ? r.valori[i]?.totale : r.valori[i] !== null)));
+  const tabella = dataTable(conDato.map((i) => [formatDate(giorni[i]), ...righe.map((r) => testoValore(r, r.valori[i]))]), ['Giorno', ...righe.map((r) => r.nome)], describe);
+  return h('div', null, titolo, elenco, fuori, tabella);
+}

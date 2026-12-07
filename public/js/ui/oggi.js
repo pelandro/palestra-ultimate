@@ -17,6 +17,8 @@ import { rings } from './chart.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, skipOccurrence, moveOccurrence, runSuggestionAction } from './azioni.js';
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
+import { tipiAttivita, tipiUltimate, ultimateDaOrologio } from '../core/garmin.js';
+import { p } from '../core/parametri.js';
 
 export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -250,7 +252,10 @@ export async function view(ctx) {
   if (rec) root.append(section(null, {}, rec.classList?.contains('cell') ? list(rec) : rec)); // dentro una sezione: stesso respiro delle altre
 
   // ---- suggerimenti: il primo si legge subito, l'altro sta dietro un tocco (la pagina non si allunga)
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints });
+  // allenamenti di Ultimate registrati dall'orologio (Garmin, se collegato): minuti misurati, la fatica la scrive l'utente
+  const garminGiorni = await repo.listGarminGiorni().catch(() => []);
+  const ultimateOrologio = garminGiorni.length ? ultimateDaOrologio(garminGiorni, tipiUltimate(data.settings.garminTipiUltimate, tipiAttivita(garminGiorni)), addDays(today, -p('garmin.giorniAttivita')), today) : [];
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio });
   if (hints.length) {
     const altri = hints.slice(1, 2);
     const altriBox = h('div', { class: 'stack mt-3', hidden: true }, altri.map((s) => hintCard(ctx, s)));

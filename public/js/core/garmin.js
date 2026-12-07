@@ -2,7 +2,7 @@
 // La chiamata la fa ui/garmin.js. Qui: controllo dell'indirizzo e del token, intervallo di date, e lettura della risposta.
 //
 // Regole del progetto (CLAUDE.md): niente campi inventati — della risposta si descrive solo ciò che c'è davvero (percorsi, tipi,
-// quante volte compare un valore); i dati mancanti restano mancanti; nessun dato di Garmin viene salvato in questa versione.
+// quante volte compare un valore); i dati mancanti restano mancanti; si salvano solo numeri misurati, mai punteggi di Garmin.
 import { addDays } from './dates.js';
 import { p } from './parametri.js';
 
@@ -12,6 +12,7 @@ export const CATEGORIE = {
   stress: 'Stress',
   bodyBattery: 'Body Battery',
   heartRate: 'Frequenza cardiaca',
+  activities: 'Attività',
 };
 export const GIORNI_PROVA = 7; // la prova scarica solo gli ultimi giorni
 export const MAX_GIORNI = 31; // limite del Worker
@@ -118,13 +119,27 @@ const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const numero = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
 const CAMPI_GIORNO = ['restingHr', 'hrvNotte', 'hrvSettimana', 'sonnoSec', 'profondoSec', 'leggeroSec', 'remSec', 'svegliSec', 'stress', 'bbCarica', 'bbScarica'];
 
+// Attività registrate con l'orologio (Personal API: /activitylist-service/activities/search/activities, campi ridotti dal Worker).
+// Si tengono solo i dati misurati che servono: giorno e ora di inizio (ora locale), tipo di attività di Garmin, durata, distanza,
+// frequenza cardiaca media e massima. Niente nome, posizione, «training effect», carico o altri punteggi di Garmin.
+const ORA_RE = /^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/;
+export function attivitaDaElemento(x) {
+  const id = x?.activityId;
+  const inizio = typeof x?.startTimeLocal === 'string' ? x.startTimeLocal : '';
+  const data = inizio.slice(0, 10);
+  const durata = numero(x?.duration);
+  if ((typeof id !== 'number' && typeof id !== 'string') || !String(id).trim() || !DATA_RE.test(data) || !durata) return null;
+  const tipo = typeof x.activityType?.typeKey === 'string' && x.activityType.typeKey.trim() ? x.activityType.typeKey.trim() : 'sconosciuto';
+  return { id: String(id), date: data, ora: inizio.match(ORA_RE)?.[1] || '', tipo, durataMin: Math.round(durata / 60), distanzaM: numero(x.distance), fcMedia: numero(x.averageHR), fcMax: numero(x.maxHR) };
+}
+
 export const giornoGarminValido = (g) => !!g && typeof g.id === 'string' && g.id === `garmin-${g.date}` && DATA_RE.test(g.date || '') && g.tipo === 'garmin-giorno';
 
 export function giorniDaRisposta(res, adesso = new Date().toISOString()) {
   const giorni = new Map();
   const dato = (data) => {
     if (typeof data !== 'string' || !DATA_RE.test(data)) return null;
-    if (!giorni.has(data)) giorni.set(data, { id: `garmin-${data}`, tipo: 'garmin-giorno', date: data, ...Object.fromEntries(CAMPI_GIORNO.map((k) => [k, null])), aggiornatoAl: adesso });
+    if (!giorni.has(data)) giorni.set(data, { id: `garmin-${data}`, tipo: 'garmin-giorno', date: data, ...Object.fromEntries(CAMPI_GIORNO.map((k) => [k, null])), attivita: [], aggiornatoAl: adesso });
     return giorni.get(data);
   };
   const lista = (x) => (Array.isArray(x) ? x : []);
@@ -137,8 +152,9 @@ export function giorniDaRisposta(res, adesso = new Date().toISOString()) {
   for (const x of lista(d.stress)) { const g = dato(x?.calendarDate); if (g) g.stress = numero(x.values?.overallStressLevel); } // -1 e 0 = non misurato
   for (const x of lista(d.bodyBattery)) { const g = dato(x?.date); if (g) { g.bbCarica = numero(x.charged); g.bbScarica = numero(x.drained); } }
   for (const x of lista(d.heartRate)) { if (x?.error) continue; const g = dato(x?.date); if (g) g.restingHr = numero(x.data?.restingHeartRate); }
-  // un giorno senza nessun numero non si salva
-  return [...giorni.values()].filter((g) => CAMPI_GIORNO.some((k) => g[k] !== null)).sort((a, b) => a.date.localeCompare(b.date));
+  for (const x of lista(d.activities)) { const a = attivitaDaElemento(x); if (a) { const g = dato(a.date); if (!g.attivita.some((y) => y.id === a.id)) g.attivita.push(a); } }
+  // un giorno senza nessun numero né attività non si salva
+  return [...giorni.values()].filter((g) => CAMPI_GIORNO.some((k) => g[k] !== null) || g.attivita.length).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // Riscaricare un giorno lo aggiorna: un valore nuovo sostituisce il vecchio, un valore mancante NON cancella quello già salvato.
@@ -146,7 +162,39 @@ export function unisciGiorno(vecchio, nuovo) {
   if (!vecchio) return { ...nuovo };
   const out = { ...vecchio, ...nuovo };
   for (const k of CAMPI_GIORNO) out[k] = nuovo[k] ?? vecchio[k] ?? null;
+  // attività: unite per id (quella riscaricata aggiorna la vecchia; una che non arriva più resta)
+  const att = new Map([...(Array.isArray(vecchio.attivita) ? vecchio.attivita : []), ...(Array.isArray(nuovo.attivita) ? nuovo.attivita : [])].map((a) => [a.id, a]));
+  out.attivita = [...att.values()].sort((a, b) => (a.ora || '').localeCompare(b.ora || ''));
   return out;
+}
+
+// ---------------------------------------------------------------- attività che contano come Ultimate
+// I tipi di attività (chiavi di Garmin, per esempio «ultimate_disc» o «soccer») trovati nei giorni salvati, con quante volte compaiono.
+export function tipiAttivita(giorni) {
+  const n = new Map();
+  for (const g of giorni || []) for (const a of g.attivita || []) n.set(a.tipo, (n.get(a.tipo) || 0) + 1);
+  return [...n.entries()].map(([tipo, volte]) => ({ tipo, volte })).sort((a, b) => b.volte - a.volte || a.tipo.localeCompare(b.tipo));
+}
+// Nome leggibile di un tipo di Garmin: «ultimate_disc» → «ultimate disc». Non si traduce: è la chiave di Garmin.
+export const nomeTipo = (tipo) => String(tipo || '').replace(/_/g, ' ');
+// Quali tipi contano come allenamento di Ultimate: quelli scelti dall'utente (impostazione `garminTipiUltimate`); se non ha mai
+// scelto, quelli che hanno «ultimate» nella chiave (una supposizione dell'app, da confermare nella schermata Garmin).
+export function tipiUltimate(scelti, tipi = []) {
+  if (Array.isArray(scelti)) return new Set(scelti);
+  return new Set(tipi.map((t) => (typeof t === 'string' ? t : t.tipo)).filter((t) => /ultimate/i.test(t)));
+}
+
+// Per ogni giorno tra `from` e `to`, le attività di Ultimate dell'orologio riunite: minuti misurati in tutto, ora della prima,
+// id delle attività. Un giorno con due attività (per esempio due partite registrate a parte) le somma.
+export function ultimateDaOrologio(giorni, tipi, from, to) {
+  const out = [];
+  for (const g of giorni || []) {
+    if (g.date < from || g.date > to) continue;
+    const att = (g.attivita || []).filter((a) => tipi.has(a.tipo));
+    if (!att.length) continue;
+    out.push({ date: g.date, ids: att.map((a) => a.id), minuti: att.reduce((s, a) => s + a.durataMin, 0), ora: att.map((a) => a.ora).filter(Boolean).sort()[0] || '', n: att.length });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // ---------------------------------------------------------------- confronto con la propria media

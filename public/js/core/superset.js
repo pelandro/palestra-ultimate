@@ -1,5 +1,6 @@
 // Superset: due esercizi uno dopo l'altro (A, poi B, poi un solo recupero), SOLO quando ha senso.
-// Nessuna delle ricerche fornite riguarda i superset: le regole sono scelte applicate, prudenti, dichiarate come tali
+// Una meta-analisi (MB55, docs/kit/07) trova volume e adattamenti simili in meno tempo, con più fatica percepita; con lo
+// stesso muscolo il volume cala. Le regole di compatibilità restano scelte applicate, prudenti, dichiarate come tali
 // (parametri.js, docs/PROGRAMMAZIONE.md). Il principio: il superset serve a risparmiare tempo sui lavori leggeri e
 // complementari, mai a togliere qualità a forza, salti e potenza.
 //

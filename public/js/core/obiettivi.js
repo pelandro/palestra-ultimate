@@ -15,6 +15,7 @@ import { livelloAtleta } from './prescrizione.js';
 import { MUSCOLI, monoarticolare } from './muscoli.js';
 import { ruoloDi } from './catalog.js';
 import { GIORNI_NOMI } from './dates.js';
+import { faseDaMesi } from './fase.js';
 
 export const OBIETTIVI = OBIETTIVI_SECONDARI; // stesse chiavi per primario e secondari
 export const PRIMARIO_DA_TESTO = { 'Forza': 'forza', 'Massa muscolare': 'massa', 'Potenza e velocità': 'atletismo', 'Prestazione nello sport': 'sport', 'Forma fisica generale': 'forma' };
@@ -27,7 +28,7 @@ export const ORIGINI = { dichiarato: 'dichiarato', misurato: 'misurato', stimato
 export const sportDiCampo = (sport) => sport === 'ultimate' || sport === 'corsa';
 
 // Contesto: tutto ciò che il motore usa, con origine e uso di ogni dato. `opzioni` sono le scelte fatte nella guida
-// (hanno la precedenza sul profilo); `misure` facoltative: {test: n risultati, massimali: n} dalle registrazioni.
+// (hanno la precedenza sul profilo); `misure` facoltative: {test: n risultati, massimali: n, gare: {future, passate}} dalle registrazioni.
 export function contesto(profilo = {}, opzioni = {}, misure = {}) {
   const dati = [];
   const dato = (chiave, etichetta, valore, origine, uso) => { dati.push({ chiave, etichetta, valore, origine, uso }); return valore; };
@@ -47,8 +48,24 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
   dato('obiettiviSecondari', 'Obiettivi secondari', secondari.map((k) => OBIETTIVI[k]).join(', ') || 'nessuno', secondari.length ? 'dichiarato' : 'mancante', 'metà del volume di riferimento del primario');
 
   const stTesto = opzioni.faseStagione ?? profilo.faseStagione;
-  const stagione = STAGIONE_DA_TESTO[stTesto] || null;
-  if (sportDiCampo(sportFinale) || sport === 'altro') dato('faseStagione', 'Fase della stagione', stTesto || 'non indicata', stagione ? 'dichiarato' : 'mancante', 'volume di mantenimento in stagione e sforzo in pausa');
+  let stagione = STAGIONE_DA_TESTO[stTesto] || null;
+  // Senza risposta, la fase si STIMA: prima dal calendario (misure.gare: {future, passate}, core/fase.js gareVicine: gare in arrivo
+  // e anche nelle ultime settimane = in corso; solo in arrivo = preparazione), poi dai mesi della stagione del profilo (faseDaMesi,
+  // con misure.oggi). Stima dichiarata, mai un dato dell'utente; la risposta dell'utente vince sempre.
+  const mesi = (opzioni.mesiStagione ?? profilo.mesiStagione ?? []).filter(Number.isInteger); // i mesi fuori da 1–12 li scarta faseDaMesi
+  const daGare = sportDiCampo(sportFinale) && misure.gare?.future > 0 ? (misure.gare.passate > 0 ? 'in' : 'pre') : null;
+  const daMesi = sportDiCampo(sportFinale) && !daGare && mesi.length ? faseDaMesi(mesi, misure.oggi) : null;
+  const stima = daGare || daMesi;
+  const testoStima = daGare ? `dal calendario: ${misure.gare.future} ${misure.gare.future === 1 ? 'gara' : 'gare'} in arrivo${misure.gare.passate ? ` e ${misure.gare.passate} nelle ultime settimane` : ''}` : daMesi ? 'dai mesi della stagione indicati nel profilo' : '';
+  let stagioneStimata = false;
+  if (!stagione && stima) { stagione = stima; stagioneStimata = true; }
+  // una risposta vecchia (per esempio «in stagione» rimasta da novembre) si segnala, non si cambia: «fuori stagione» e «pausa» sono compatibili
+  const gruppo = (x) => (x === 'pausa' ? 'off' : x);
+  const stagioneDiversa = !stagioneStimata && stagione && stima && gruppo(stima) !== gruppo(stagione) ? stima : null;
+  if (sportDiCampo(sportFinale) || sport === 'altro') {
+    dato('faseStagione', 'Fase della stagione', stagioneStimata ? `${STAGIONI[stagione]} (stimata ${testoStima})` : `${stTesto || 'non indicata'}${stagioneDiversa ? ` (ma ${testoStima} sembra «${STAGIONI[stagioneDiversa]}»: se è cambiata, aggiorna la risposta)` : ''}`,
+      stagione ? (stagioneStimata ? 'stimato' : 'dichiarato') : 'mancante', 'volume di mantenimento in stagione e sforzo in pausa');
+  }
 
   const livello = livelloAtleta(profilo);
   dato('esperienzaPalestra', 'Esperienza in palestra', profilo.esperienzaPalestra || 'non indicata', livello ? 'dichiarato' : 'mancante', 'livello degli esercizi, volume e metodo di progressione');
@@ -82,7 +99,7 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
   if (misure.massimali) dato('massimali', 'Massimali', misure.massimali, misure.massimaliTestati ? 'misurato' : 'stimato', 'il carico si propone in seduta (ultimo usato, massimale testato o stimato), non nella bozza');
 
   return {
-    dati, sport: sportFinale, sportDichiarato: !!sport, primario, secondari, stagione, livello, usaRpe,
+    dati, sport: sportFinale, sportDichiarato: !!sport, primario, secondari, stagione, stagioneStimata, stagioneDiversa, stagioneStimataDa: stagioneStimata ? (daGare ? 'gare' : 'mesi') : null, livello, usaRpe,
     sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati,
   };
 }

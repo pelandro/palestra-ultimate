@@ -4,7 +4,7 @@ import { recoverySheet } from './recupero.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
 import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, isProfileEmpty, validaProfilo } from '../core/profile.js';
-import { GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
+import { GIORNI_BREVI, GIORNI_NOMI, nomeMese } from '../core/dates.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { ATTREZZI } from '../core/catalog.js';
 import { validateBackup, migrateBackup, setsToCsv } from '../core/backup.js';
@@ -143,6 +143,15 @@ export async function dati(ctx) {
           const wd = gi + 1;
           const attivo = (draft[f.key] || []).includes(wd);
           return h('button', { type: 'button', 'aria-pressed': String(attivo), 'aria-label': GIORNI_NOMI[gi], onClick: () => { draft[f.key] = attivo ? draft[f.key].filter((x) => x !== wd) : [...(draft[f.key] || []), wd].sort((a, b) => a - b); disegna(); } }, g);
+        }));
+        disegna();
+        cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
+      } else if (f.type === 'months') {
+        const box = h('div', { class: 'chips', role: 'group', 'aria-label': f.label, style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
+        const disegna = () => box.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+          const m = i + 1;
+          const attivo = (draft[f.key] || []).includes(m);
+          return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(attivo), 'aria-label': nomeMese(i), onClick: () => { draft[f.key] = attivo ? draft[f.key].filter((x) => x !== m) : [...(draft[f.key] || []), m].sort((a, b) => a - b); checkOne(f.key); disegna(); } }, nomeMese(i).slice(0, 3));
         }));
         disegna();
         cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));

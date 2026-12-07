@@ -12,7 +12,8 @@
 //  6. volume per muscolo con il conteggio frazionario, confrontato con il riferimento dell'obiettivo: si aggiungono serie
 //     (o un esercizio, per la massa) dove manca, con i limiti per esercizio e per seduta;
 //  7. correzioni con il controllo di qualità (equilibrio tra movimenti, serie fuori fascia);
-//  8. tempo disponibile (si toglie prima ciò che non è prioritario, mai la prevenzione);
+//  8. superset tra i lavori complementari compatibili (core/superset.js), per chi ha esperienza sempre, per chi inizia solo se
+//     serve a stare nel tempo; tempo disponibile (si toglie prima ciò che non è prioritario, mai la prevenzione);
 //  9. giorni: lontano dalle partite, niente gambe pesanti il giorno prima del campo, sedute distanziate.
 //
 // Scelte progettuali dichiarate: modelli di seduta, posti, ordine dei criteri e combinazione di più obiettivi sono scelte
@@ -26,6 +27,7 @@ import { durataSeduta } from './durata.js';
 import { controlliProgramma } from './qualitaProgramma.js';
 import { PRIORITA, ZONE_DELICATE } from './profile.js';
 import { ruoloDi } from './catalog.js';
+import { compatibili, normalizza } from './superset.js';
 import { p } from './parametri.js';
 import { GIORNI_NOMI } from './dates.js';
 import { contesto, volumeRiferimento, scopoEsercizio, metodoProgressione, testoAutoregolazione, sportDiCampo, nomeMuscolo, OBIETTIVI, STAGIONI } from './obiettivi.js';
@@ -34,6 +36,8 @@ import { muscoliDi, volumeFrazionario, zoneCaricate } from './muscoli.js';
 // Posti: che cosa serve in quel punto della seduta. `ordine` segue MB16; `facoltativo` si toglie per primo se manca il tempo.
 export const POSTI = {
   mobilita: { ordine: 0, titolo: 'mobilità', breve: 'mobilità', filtro: (e) => e.categoria === 'mobilita', facoltativo: true },
+  caviglia: { ordine: 0, titolo: 'prevenzione: equilibrio e caviglia', breve: 'caviglia', filtro: (e) => e.pattern === 'balance' },
+  accelerazione: { ordine: 1, titolo: 'sprint di accelerazione', breve: 'sprint', filtro: (e) => e.pattern === 'sprint', facoltativo: true },
   saltoVerticale: { ordine: 1, titolo: 'salto verticale', breve: 'salti', filtro: (e) => e.categoria === 'pliometria' && e.pattern === 'jump' && (e.plane || 'sagittale') === 'sagittale' && e.laterality !== 'unilaterale' && !qualitaDi(e).has('velocita') },
   saltoOrizzontale: { ordine: 1, titolo: 'salto orizzontale', breve: 'salti in avanti', filtro: (e) => (e.categoria === 'pliometria' || e.categoria === 'potenza') && qualitaDi(e).has('velocita') && e.measure !== 'kg_time' },
   frenata: { ordine: 1, titolo: 'frenata e piano laterale', breve: 'frenate', filtro: (e) => e.categoria === 'pliometria' && qualitaDi(e).has('frenata') },
@@ -58,22 +62,23 @@ export const POSTI = {
 };
 
 // Modelli per chi pratica uno sport di campo (corsa, salti, cambi di direzione): alternano gli stimoli (verticale e
-// orizzontale, squat e stacco, spinta e tirata) e mettono la prevenzione in più sedute.
+// orizzontale, squat e stacco, spinta e tirata) e mettono la prevenzione in più sedute; l'equilibrio su una gamba (caviglia,
+// MB53) una volta a settimana, a inizio seduta. Con una sola seduta si aggiunge solo se c'è tempo (vedi sotto).
 const MODELLI_CAMPO = {
   1: [['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'spinta', 'core', 'ischio', 'adduttori']],
   2: [
-    ['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'core', 'adduttori', 'polpaccio'],
-    ['saltoOrizzontale', 'forzaAnca', 'laterale', 'spinta', 'core', 'ischio', 'spalla'],
+    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'core', 'adduttori'],
+    ['saltoOrizzontale', 'forzaAnca', 'laterale', 'spinta', 'core', 'ischio', 'spalla', 'polpaccio'],
   ],
   3: [
-    ['saltoVerticale', 'forzaGinocchio', 'tirata', 'core', 'adduttori'],
+    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'tirata', 'core', 'adduttori'],
     ['frenata', 'forzaAnca', 'unilaterale', 'spinta', 'ischio', 'polpaccio'],
     ['saltoOrizzontale', 'potenzaAnca', 'laterale', 'tirata', 'core', 'spalla'],
   ],
   4: [
     ['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'core', 'ischio'],
     ['spinta', 'tirata', 'spinta', 'tirata', 'spalla', 'core'],
-    ['frenata', 'forzaAnca', 'laterale', 'adduttori', 'polpaccio'],
+    ['caviglia', 'frenata', 'forzaAnca', 'laterale', 'adduttori', 'polpaccio'],
     ['saltoOrizzontale', 'tirata', 'spinta', 'accessorio', 'core'],
   ],
 };
@@ -99,8 +104,8 @@ const MODELLI_PALESTRA = {
 
 // Posti aggiunti per le priorità e per gli obiettivi (nella prima seduta che non li ha già, fino a due sedute).
 const PER_PRIORITA = {
-  forza: ['forzaAnca', 'forzaGinocchio'], potenza: ['potenzaAnca', 'saltoOrizzontale'], velocita: ['saltoOrizzontale'], frenata: ['frenata', 'laterale'],
-  resistenza: ['sprint'], prevenzione: ['ischio', 'adduttori', 'polpaccio'], massa: ['curl', 'tricipiti', 'alzate'], mobilita: ['mobilita'],
+  forza: ['forzaAnca', 'forzaGinocchio'], potenza: ['potenzaAnca', 'saltoOrizzontale'], velocita: ['accelerazione', 'saltoOrizzontale'], frenata: ['frenata', 'laterale'],
+  resistenza: ['sprint'], prevenzione: ['ischio', 'adduttori', 'polpaccio', 'caviglia'], massa: ['curl', 'tricipiti', 'alzate'], mobilita: ['mobilita'],
 };
 const CAPACITA_OBIETTIVO = { forza: ['forza'], massa: ['massa'], atletismo: ['potenza', 'velocita'], sport: [], forma: [] };
 const OBIETTIVO_DI_CAPACITA = { forza: 'forza', massa: 'massa', potenza: 'atletismo', velocita: 'atletismo' };
@@ -113,6 +118,8 @@ const LIVELLO_MAX = { principiante: 2, intermedio: 3, esperto: 3 };
 const LIVELLO_IDEALE = { principiante: 1, intermedio: 2, esperto: 3 };
 // Posti in cui l'esercizio è il lavoro principale della seduta, qualunque sia il suo ruolo nel catalogo.
 const POSTI_PRINCIPALI = new Set(['forzaGinocchio', 'forzaAnca']);
+// Posti mai abbinati in superset dal motore: equilibrio, mobilità e sprint chiedono attenzione o recupero completo.
+const NON_ABBINARE = new Set(['caviglia', 'mobilita', 'accelerazione', 'sprint']);
 const LETTERE = ['A', 'B', 'C', 'D'];
 
 const principale = (x) => (x.pe.ruolo || ruoloDi(x.ex)) === 'principale';
@@ -122,10 +129,12 @@ const esplosiva = (s) => s.esercizi.some((x) => x.ex.categoria === 'pliometria' 
 // ---------------------------------------------------------------- scelta degli esercizi
 // Criteri in ordine (il primo che distingue decide), dichiarati: non già nella scheda; non carica una zona delicata;
 // allena direttamente un muscolo ancora sotto il volume di riferimento; del nucleo per l'Ultimate se lo sport è di campo;
-// livello più vicino a quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha
-// esperienza); preferito; del catalogo prima dei
-// personali; nome.
-function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), posto = null }) {
+// movimento dinamico prima della tenuta isometrica (l'isometria affianca la forza dinamica, MB50: le tenute restano tra le
+// alternative); già nella scheda attuale (continuità: i progressi restano confrontabili); livello più vicino a quello adatto
+// all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha esperienza); preferito; del catalogo
+// prima dei personali; nome.
+const tenuta = (e) => e.measure === 'kg_time' && e.categoria !== 'condizionamento';
+function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), posto = null, continuita = new Set() }) {
   const ideale = LIVELLO_IDEALE[ctx.livello] || 1;
   const campo = sportDiCampo(ctx.sport);
   const criteri = [
@@ -133,6 +142,8 @@ function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), p
     (e) => (ctx.zone.length && zoneCaricate(e).some((z) => ctx.zone.includes(z)) ? 1 : 0),
     (e) => (mancanti.size && !muscoliDi(e).diretti.some((m) => mancanti.has(m)) ? 1 : 0),
     (e) => (campo && e.ambito !== 'ultimate' ? 1 : 0),
+    (e) => (tenuta(e) ? 1 : 0),
+    (e) => (continuita.size && !continuita.has(e.id) ? 1 : 0),
     (e) => Math.abs((e.level || 1) - ideale),
     // a pari distanza: il più semplice, salvo la forza principale di chi ha già esperienza (serve un esercizio caricabile)
     (e) => (POSTI_PRINCIPALI.has(posto) && ctx.livello && ctx.livello !== 'principiante' ? -(e.level || 1) : (e.level || 1)),
@@ -256,6 +267,8 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const riferimento = volumeRiferimento(ctx);
   const evitati = new Set(ctx.evitati);
   const preferiti = new Set(opzioni.preferiti || []);
+  // esercizi della scheda attuale (facoltativo): a parità di scopo si tengono, così carichi e progressi restano confrontabili
+  const continuita = new Set(opzioni.continuita || []);
   const variante = Math.max(0, Number(opzioni.variante) || 0);
   const livelloMax = LIVELLO_MAX[ctx.livello] || 2;
   const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && statoAttrezzatura(e, ctx.attrezzatura) !== 'manca');
@@ -267,14 +280,15 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const spiegazione = [
     `Obiettivo principale: ${OBIETTIVI[ctx.primario].toLowerCase()}${ctx.secondari.length ? `; secondari: ${ctx.secondari.map((k) => OBIETTIVI[k].toLowerCase()).join(', ')}` : ''}. Decide volume, ripetizioni, sforzo e recuperi.`,
     `${n} ${n === 1 ? 'seduta' : 'sedute'} a settimana, con l'ordine del documento di partenza: salti e potenza da freschi, poi forza principale, lavoro su una gamba, parte alta, core e prevenzione (MB16).`,
-    campo ? 'Sport con corsa, salti e cambi di direzione: la scheda comprende salti, frenate, lavoro su una gamba e la prevenzione per ischiocrurali e adduttori (MB4, MB11, MB38, MB47).' : 'Senza uno sport di campo: forza generale senza salti né sprint, se non li chiedi con le priorità o con l\'obiettivo potenza e velocità.',
+    campo ? 'Sport con corsa, salti e cambi di direzione: la scheda comprende salti, frenate, lavoro su una gamba e la prevenzione per ischiocrurali, adduttori e caviglia (MB4, MB11, MB38, MB47, MB53).' : 'Senza uno sport di campo: forza generale senza salti né sprint, se non li chiedi con le priorità o con l\'obiettivo potenza e velocità.',
     ctx.livello ? `Esperienza «${profilo.esperienzaPalestra}»: esercizi fino al livello ${livelloMax}${ctx.livello === 'principiante' ? ', scegliendo i più semplici' : ''}.` : 'Esperienza non indicata: esercizi di livello base e intermedio.',
     ctx.attrezzatura.length ? 'Solo esercizi che puoi fare con l\'attrezzatura indicata.' : 'Attrezzatura non indicata: nessun esercizio escluso per questo, controlla tu che cosa hai.',
     `Metodo di progressione: ${METODI[metodo.tipo].toLowerCase()}. ${metodo.perche}`,
     testoAutoregolazione(ctx),
   ];
-  if (ctx.stagione) spiegazione.push(`Fase della stagione: ${STAGIONI[ctx.stagione]}.${ctx.stagione === 'in' || ctx.stagione === 'pausa' ? ' Volume di mantenimento, stessi carichi.' : ''}`);
+  if (ctx.stagione) spiegazione.push(`Fase della stagione: ${STAGIONI[ctx.stagione]}${ctx.stagioneStimata ? ` (stimata ${ctx.stagioneStimataDa === 'mesi' ? 'dai mesi della stagione' : 'dal calendario delle gare'}: rispondi alla domanda per cambiarla)` : ''}.${ctx.stagione === 'in' || ctx.stagione === 'pausa' ? ' Volume di mantenimento, stessi carichi.' : ''}${ctx.stagioneDiversa ? ` Il calendario fa pensare a «${STAGIONI[ctx.stagioneDiversa]}»: se la fase è cambiata, aggiorna la risposta.` : ''}`);
   if (evitati.size) spiegazione.push(`Esclusi ${evitati.size} esercizi che hai scelto di evitare.`);
+  if (continuita.size) spiegazione.push('A parità di scopo si tengono gli esercizi della scheda attuale: carichi e progressi restano confrontabili. Per cambiarli usa «Altri esercizi» o sostituiscili.');
   if (variante) spiegazione.push('Altri esercizi: a parità di scopo sono stati scelti esercizi diversi, dove ce ne sono.');
 
   // ---- posti per seduta
@@ -320,7 +334,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     const voci = [];
     sessions.push({ id: uid('ses'), name: `Seduta ${LETTERE[i]}`, order: i, weekdays: [], esercizi: voci });
     for (const posto of ordinati) {
-      const possibili = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto }).filter((e) => !voci.some((x) => x.ex.id === e.id));
+      const possibili = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto, continuita }).filter((e) => !voci.some((x) => x.ex.id === e.id));
       if (!possibili.length) { vuoti.push(POSTI[posto].titolo); continue; }
       const nuovi = possibili.filter((e) => !usati.has(e.id));
       const tra = nuovi.length ? nuovi : possibili;
@@ -329,16 +343,44 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
       voci.push(prescrivi(scelta, posto));
     }
   });
+  // ---- superset (MB55): due esercizi alternati serie per serie con un solo recupero a fine giro. A parità di volume fanno
+  // risparmiare tempo con adattamenti simili di forza e massa, ma la seduta si sente più faticosa: si abbinano solo i lavori
+  // complementari compatibili (regole di core/superset.js, scelte applicate), mai i principali, i salti, la potenza, lo sprint,
+  // l'equilibrio e la mobilità. Con esperienza (almeno «intermedio») sempre; per chi inizia o non ha indicato l'esperienza solo
+  // se la seduta non sta nel tempo (prima di togliere lavoro), perché gestire due esercizi insieme è una cosa in più da imparare.
+  // `opzioni.superset === false` li esclude. Dopo ogni cambio della seduta le coppie si rifanno da capo (`sistema`).
+  const supersetSempre = opzioni.superset !== false && !!ctx.livello && ctx.livello !== 'principiante';
+  const supersetPerTempo = new Set(); // sedute di chi inizia in cui i superset servono per stare nel tempo
+  const abbinabile = (x) => !NON_ABBINARE.has(x.posto) && !principale(x);
+  const sistema = (s) => {
+    const v = s.esercizi;
+    v.sort((a, b) => POSTI[a.posto].ordine - POSTI[b.posto].ordine);
+    for (const x of v) delete x.pe.abbinato;
+    if (!supersetSempre && !supersetPerTempo.has(s)) return;
+    for (let i = 0; i < v.length - 1; i++) {
+      const a = v[i];
+      if (!abbinabile(a)) continue;
+      const resto = v.slice(i + 1).filter((b) => abbinabile(b) && compatibili(a.ex, a.pe, b.ex, b.pe).ok);
+      if (!resto.length) continue;
+      // prima spinta e tirata (muscoli opposti: più ripetizioni, MB55), poi il più vicino nell'ordine della seduta
+      const b = resto.find((y) => [a.ex.pattern, y.ex.pattern].sort().join() === 'pull,push') || resto[0];
+      v.splice(v.indexOf(b), 1);
+      v.splice(i + 1, 0, b);
+      b.pe.abbinato = true;
+      i++;
+    }
+  };
   const aggiungiInSeduta = (posto, s, { entroTempo = false } = {}) => {
-    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto }).filter((e) => !s.esercizi.some((x) => x.ex.id === e.id));
+    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto, continuita }).filter((e) => !s.esercizi.some((x) => x.ex.id === e.id));
     if (!lista.length) return null;
     const voce = prescrivi(lista[0], posto);
     s.esercizi.push(voce);
-    if (entroTempo && ctx.minuti && durata(s) > ctx.minuti) { s.esercizi.pop(); return null; }
+    sistema(s);
+    if (entroTempo && ctx.minuti && durata(s) > ctx.minuti) { s.esercizi.splice(s.esercizi.indexOf(voce), 1); sistema(s); return null; }
     usati.add(lista[0].id);
-    s.esercizi.sort((a, b) => POSTI[a.posto].ordine - POSTI[b.posto].ordine);
     return voce;
   };
+  for (const s of sessions) sistema(s);
 
   // ---- correzioni automatiche che aggiungono esercizi (prima del volume)
   const correzioni = [];
@@ -360,6 +402,22 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   if (campo && !sessions.some((s) => s.esercizi.some((x) => ['ischio', 'adduttori'].includes(x.posto)))) {
     const s = [...sessions].sort((a, b) => durata(a) - durata(b))[0];
     if (aggiungiInSeduta('ischio', s) || aggiungiInSeduta('adduttori', s)) correzioni.push(`${s.name}: aggiunto un lavoro per ischiocrurali o adduttori, almeno una volta a settimana (MB38).`);
+  }
+
+  // caviglia: la zona più colpita nell'Ultimate insieme al ginocchio; l'equilibrio su una gamba ha la prova più chiara (calcio,
+  // MB53). Poco tempo e nessuna fatica: si aggiunge prima delle serie in più per il volume, nelle sedute più brevi e solo se ci sta,
+  // fino a `motore.cavigliaSedute`; se non ci sta non si toglie altro lavoro: lo si dice e si propone di farlo nel riscaldamento.
+  if (campo) {
+    const conCaviglia = () => sessions.filter((x) => x.esercizi.some((y) => y.posto === 'caviglia')).length;
+    for (const s of [...sessions].sort((a, b) => durata(a) - durata(b))) {
+      if (conCaviglia() >= p('motore.cavigliaSedute')) break;
+      if (s.esercizi.some((y) => y.posto === 'caviglia')) continue;
+      const voce = aggiungiInSeduta('caviglia', s, { entroTempo: true });
+      if (voce) correzioni.push(`${s.name}: aggiunto ${voce.ex.name} a inizio seduta: la caviglia è tra le zone più colpite nell'Ultimate e nel calcio gli esercizi di equilibrio riducono le distorsioni (MB53).`);
+    }
+    if (conCaviglia() < p('motore.cavigliaSedute') && candidatiPosto('caviglia', candidati, livelloMax).length) {
+      spiegazione.push(`Equilibrio su una gamba non aggiunto perché le sedute sono già piene per i ${ctx.minuti} minuti: puoi farlo nel riscaldamento in campo, pochi minuti una volta a settimana (MB53).`);
+    }
   }
 
   // ---- volume per muscolo
@@ -385,10 +443,13 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     for (const c of ctrl) {
       if (c.id === 'equilibrio:spinta-tirata' || c.id === 'equilibrio:ginocchio-anca') {
         const coppia = c.id === 'equilibrio:spinta-tirata' ? [['push'], ['pull']] : [['squat', 'lunge'], ['hinge']];
-        const tutte = sessions.flatMap((s) => s.esercizi).filter((x) => x.ex.categoria === 'forza');
-        const conta = (pts) => tutte.filter((x) => pts.includes(x.ex.pattern)).reduce((t, x) => t + x.pe.sets, 0);
+        const tutte = sessions.flatMap((s) => s.esercizi.map((x) => ({ s, x }))).filter(({ x }) => x.ex.categoria === 'forza');
+        const conta = (pts) => tutte.filter(({ x }) => pts.includes(x.ex.pattern)).reduce((t, { x }) => t + x.pe.sets, 0);
         const lato = conta(coppia[0]) < conta(coppia[1]) ? coppia[0] : coppia[1];
-        const x = tutte.filter((y) => lato.includes(y.ex.pattern) && y.pe.sets < capSerie(y, ctx)).sort((a, b) => a.pe.sets - b.pe.sets)[0];
+        // come il volume, anche il riequilibrio resta nel tempo disponibile: una serie in più che non ci sta non si aggiunge
+        // (altrimenti farebbe togliere altro lavoro); lo squilibrio che resta si vede nei controlli
+        const entra = ({ s, x: y }) => { if (!ctx.minuti) return true; y.pe.sets += 1; const ok = durata(s) <= ctx.minuti; y.pe.sets -= 1; return ok; };
+        const x = tutte.filter(({ x: y }) => lato.includes(y.ex.pattern) && y.pe.sets < capSerie(y, ctx)).sort((a, b) => a.x.pe.sets - b.x.pe.sets).find(entra)?.x;
         if (x) {
           x.pe.sets += 1;
           const r = riequilibri.get(x) || { n: 0, motivo: c.testo.replace(/\.$/, '').toLowerCase() };
@@ -411,10 +472,12 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const tolti = [];
   if (ctx.minuti) {
     for (const s of sessions) {
+      if (!supersetSempre && opzioni.superset !== false && durata(s) > ctx.minuti) { supersetPerTempo.add(s); sistema(s); }
+      const togli = (x) => { s.esercizi.splice(s.esercizi.indexOf(x), 1); sistema(s); tolti.push(`${s.name}: ${x.ex.name}`); };
       const togliibili = () => s.esercizi.filter((x) => POSTI[x.posto].facoltativo && !protette.some((k) => qualitaDi(x.ex).has(k)));
-      while (durata(s) > ctx.minuti && togliibili().length) { const x = togliibili().pop(); s.esercizi.splice(s.esercizi.indexOf(x), 1); tolti.push(`${s.name}: ${x.ex.name}`); }
+      while (durata(s) > ctx.minuti && togliibili().length) togli(togliibili().pop());
       const facoltativi = () => s.esercizi.filter((x) => POSTI[x.posto].facoltativo);
-      while (durata(s) > ctx.minuti && facoltativi().length > 1) { const x = facoltativi().pop(); s.esercizi.splice(s.esercizi.indexOf(x), 1); tolti.push(`${s.name}: ${x.ex.name}`); }
+      while (durata(s) > ctx.minuti && facoltativi().length > 1) togli(facoltativi().pop());
       const complementari = () => s.esercizi.filter((x) => !principale(x) && x.pe.sets > (x.ex.categoria === 'prevenzione' ? x.base : p('volume.serieMinPrincipale')));
       while (durata(s) > ctx.minuti && complementari().length) { const x = complementari().sort((a, b) => b.pe.sets - a.pe.sets)[0]; x.pe.sets -= 1; tolti.push(`${s.name}: ${x.ex.name} con una serie in meno`); }
       const principali = () => s.esercizi.filter((x) => principale(x) && x.pe.sets > p('volume.serieMinPrincipale'));
@@ -423,11 +486,18 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
       // prevenzione o legato a una priorità, e mai l'ultimo della sua capacità nella seduta
       const interi = () => s.esercizi.filter((x) => !principale(x) && x.ex.categoria !== 'prevenzione' && !ctx.priorita.some((k) => qualitaDi(x.ex).has(k))
         && s.esercizi.some((y) => y !== x && y.ex.categoria === x.ex.categoria));
-      while (durata(s) > ctx.minuti && interi().length) { const x = interi().pop(); s.esercizi.splice(s.esercizi.indexOf(x), 1); tolti.push(`${s.name}: ${x.ex.name}`); }
+      while (durata(s) > ctx.minuti && interi().length) togli(interi().pop());
     }
     if (tolti.length) spiegazione.push(`Per stare nei ${ctx.minuti} minuti: ${tolti.join('; ')}.`);
     const lunghe = sessions.filter((s) => durata(s) > ctx.minuti);
     spiegazione.push(lunghe.length ? `${lunghe.map((s) => s.name).join(', ')}: ancora oltre i ${ctx.minuti} minuti senza togliere lavoro principale o di prevenzione; scegli tu che cosa accorciare (vedi i controlli).` : `Ogni seduta è stimata entro i ${ctx.minuti} minuti disponibili.`);
+  }
+
+  const coppie = sessions.map((s) => ({ s, c: s.esercizi.slice(1).map((b, i) => (b.pe.abbinato ? `${s.esercizi[i].ex.name} + ${b.ex.name}` : null)).filter(Boolean) })).filter((x) => x.c.length);
+  if (coppie.length) {
+    spiegazione.push(`Superset (due esercizi alternati serie per serie, un solo recupero a fine giro): ${coppie.map((x) => `${x.s.name}: ${x.c.join(', ')}`).join('; ')}. `
+      + `${supersetSempre ? 'Fanno risparmiare tempo' : `Solo dove servono a stare nei ${ctx.minuti} minuti: fanno risparmiare tempo`} con adattamenti simili di forza e massa, ma la seduta si sente più faticosa (MB55). `
+      + 'Si abbinano solo lavori complementari compatibili, mai i principali, i salti o la potenza (regole dell\'app). Nell\'editor puoi separarli.');
   }
 
   // ---- giorni
@@ -501,6 +571,8 @@ export function sostituisciInBozza(risultato, peId, nuovo, { profilo = {}, eserc
   const pe = { ...c.pe, sets: vecchioEx?.measure === nuovo.measure ? vecchio.sets : c.pe.sets, rationale: `${vecchio.rationale || ''} Sostituisce ${vecchioEx?.name || vecchio.exerciseId}.`.trim() };
   if (vecchio.abbinato) pe.abbinato = true;
   s.exercises[i] = pe;
+  // il nuovo esercizio può non essere compatibile con il compagno: la coppia si scioglie (normalizza), mai un blocco
+  s.exercises = normalizza(s.exercises, exMap).exercises;
   const posti = { ...risultato.meta.posti, [pe.id]: posto };
   delete posti[peId];
   const perche = { ...risultato.perche, [pe.id]: c };

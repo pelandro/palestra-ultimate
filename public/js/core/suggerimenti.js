@@ -1,14 +1,15 @@
 // Suggerimenti sulla programmazione: SOLO proposte, con il perché e il grado di incertezza.
 // Nessuna modifica automatica: ogni azione richiede un tocco e una conferma dell'utente.
 // Non si usano regole rigide («niente palestra X giorni prima»): si invita a valutare.
-import { addDays, daysBetween, formatDate } from './dates.js';
+import { addDays, daysBetween, formatDate, isoWeekday, GIORNI_NOMI } from './dates.js';
+import { p } from './parametri.js';
 import { eventTitle, isActive } from './eventi.js';
 import { isCounted, countedSets } from './calc.js';
 import { trendsFor } from './tendenze.js';
 
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [] }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
@@ -78,6 +79,43 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       why: 'Accumulare le sedute arretrate aumenta il carico senza criterio. Il motivo (impegni, stanchezza, dolore, altro) cambia la scelta giusta, e l\'app non lo presume.',
       uncertainty: 'media',
       actions: [],
+    });
+  }
+
+  // 3b. Allenamento di Ultimate abituale (giorni di campo del profilo) non ancora registrato: nei giorni dopo, un promemoria per
+  // scrivere minuti e fatica (il carico è solo RPE × minuti registrati: niente stime al posto dell'utente). Uno per giorno, chiudibile.
+  // Se l'orologio ha registrato un'attività di Ultimate (ultimateOrologio, da core/garmin.js ultimateDaOrologio), il promemoria porta già
+  // i minuti misurati: l'utente aggiunge solo la fatica. Vale anche per oggi e per i giorni che non sono di campo.
+  const copre = (d, tipi) => events.some((e) => isActive(e) && tipi.includes(e.type) && e.date <= d && (e.endDate || e.date) >= d);
+  const conOrologio = new Set();
+  for (const o of ultimateOrologio) {
+    if (o.date > today || daysBetween(o.date, today) >= p('garmin.giorniAttivita')) continue;
+    if (copre(o.date, ['ultimate', 'torneo', 'partita', 'altro'])) continue;
+    conOrologio.add(o.date);
+    const q = new URLSearchParams({ data: o.date, tipo: 'ultimate', min: String(o.minuti), ...(o.ora ? { ora: o.ora } : {}), garmin: o.ids.join(',') });
+    out.push({
+      id: `orologio:${o.date}:${o.ids.join(',')}`,
+      level: 'info',
+      title: `Ultimate di ${o.date === today ? 'oggi' : `${GIORNI_NOMI[isoWeekday(o.date) - 1]} ${formatDate(o.date)}`}: ${o.minuti} minuti dall'orologio`,
+      text: `Garmin ha misurato la durata${o.n > 1 ? ` (${o.n} attività)` : ''}. Aggiungi quanto è stato faticoso: entra nel carico della settimana insieme alla palestra.`,
+      why: 'Il carico è fatica × minuti: i minuti li misura l\'orologio, la fatica (RPE) la scrivi tu. L\'app non usa punteggi di Garmin al posto della tua sensazione.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Registra', kind: 'nav', href: `#/attivita/nuova?${q}` }],
+    });
+  }
+  const campo = new Set(giorniCampo.filter(Number.isInteger));
+  for (let n = 1; campo.size && n <= p('campo.giorniPromemoria'); n++) {
+    const d = addDays(today, -n);
+    if (!campo.has(isoWeekday(d)) || conOrologio.has(d)) continue;
+    if (copre(d, ['ultimate', 'torneo', 'partita', 'riposo'])) continue;
+    out.push({
+      id: `campo:${d}`,
+      level: 'info',
+      title: `Allenamento di Ultimate di ${GIORNI_NOMI[isoWeekday(d) - 1].toLowerCase()} ${formatDate(d)}`,
+      text: 'Se l\'hai fatto, registra quanti minuti e quanto è stato faticoso: entra nel carico della settimana insieme alla palestra. Se non l\'hai fatto, chiudi il promemoria.',
+      why: 'Il carico complessivo si calcola da fatica × minuti che scrivi tu: senza registrazione l\'allenamento di campo manca e la settimana sembra più leggera di com\'è. Il promemoria segue i giorni di campo del profilo.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Registra', kind: 'nav', href: `#/attivita/nuova?data=${d}&tipo=ultimate` }],
     });
   }
 

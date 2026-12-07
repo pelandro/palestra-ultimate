@@ -145,7 +145,9 @@ non conta il lavoro in campo.
 
 **Selezione senza punteggi.** Per ogni posto della seduta i candidati (attrezzatura, esercizi da evitare, livello massimo per
 esperienza) si ordinano con criteri in ordine, dove il primo che distingue decide: non già nella scheda; non carica una zona delicata;
-allena direttamente un muscolo ancora sotto il riferimento; del nucleo per l'Ultimate se lo sport è di campo; livello più vicino a
+allena direttamente un muscolo ancora sotto il riferimento; del nucleo per l'Ultimate se lo sport è di campo; movimento dinamico
+prima della tenuta isometrica (le tenute pesanti affiancano la forza dinamica e restano tra le alternative, MB50); già nella
+**scheda attuale** (continuità: carichi e progressi restano confrontabili; il «Perché così» lo dice); livello più vicino a
 quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha almeno un anno di
 esperienza, dove serve un esercizio caricabile); preferito; del catalogo prima dei personali; nome. «Altri esercizi»
 ruota le scelte a parità di criteri. **L'ordine dei criteri è una scelta applicata.**
@@ -164,12 +166,45 @@ anno di esperienza, obiettivo di forza o atletico e almeno 2 sedute (seconda sed
 `scopo.moderataRepsMin`–`scopo.moderataRepsMax`, MB44); altrimenti doppia progressione. In tutti i casi il carico sale solo con la
 regola delle 2 sedute (`progressione.js`): mai aumenti automatici a ogni seduta.
 
+**Caviglia e sprint (0.23.0, `docs/kit/07`).** Per chi gioca uno sport di campo i modelli da 2, 3 e 4 sedute mettono
+l'**equilibrio su una gamba** una volta a settimana, a inizio seduta (MB53: nel calcio gli esercizi di equilibrio riducono le
+distorsioni; nell'Ultimate c'è solo uno studio piccolo sull'equilibrio). Con una seduta sola si aggiunge fino a
+`motore.cavigliaSedute` solo se c'è tempo, altrimenti il «Perché così» propone di farlo nel riscaldamento in campo: non si toglie
+altro lavoro. La priorità velocità aggiunge lo **sprint di accelerazione** (10–20 m, una ripetizione per serie con recupero
+completo) in al massimo `dose.forzaEsposizioni` sedute: l'accelerazione migliora correndo veloce, con o senza slittino (MB52); la
+dose è orientativa. Senza priorità velocità non si propone: l'allenamento di campo contiene già molti sprint.
+
+**Fase della stagione stimata.** Se l'utente non indica la fase e pratica uno sport di campo, la si stima dal calendario
+(`gareVicine` in `fase.js`): tornei o partite nei prossimi `motore.stagioneFuturaGiorni` giorni e anche negli ultimi
+`motore.stagionePassataGiorni` = «in stagione», solo in arrivo = «preparazione», nessuna = mancante. Il riepilogo la dichiara
+«stimato» con il numero di gare, la spiegazione dice come cambiarla; la risposta dell'utente ha sempre la precedenza.
+Se in calendario non ci sono gare vicine, la stima viene dai **mesi della stagione** del profilo (`mesiStagione`, facoltativo,
+`faseDaMesi` in `fase.js`): in uno di quei mesi «in stagione», se uno di quei mesi comincia entro `motore.stagioneFuturaGiorni`
+giorni «preparazione», altrimenti «fuori stagione». Serve alle stagioni a blocchi (per esempio un campionato in autunno e uno
+in primavera, con la pausa d'inverno): una fase scritta a novembre non resta valida a gennaio. Una risposta dichiarata che il
+calendario o i mesi contraddicono **non si cambia**: si segnala nel riepilogo e nel «Perché così» («se è cambiata, aggiorna la
+risposta»); «fuori stagione» e «pausa» sono compatibili. Le gare in calendario vincono sui mesi perché sono date vere. Nella
+richiesta a Claude i mesi vanno con il profilo (regola 21). Non c'è una fase «pausa» stimata: dopo la fine della stagione la
+scelta tra recupero e lavoro di base resta all'utente.
+
 **Correzioni automatiche** (ognuna scritta nel «Perché così»): con obiettivo forza e almeno 2 sedute, forza a dominante di ginocchio
 e d'anca in almeno `dose.forzaEsposizioni` sedute (MB32); prevenzione per chi corre una volta a settimana; serie aggiunte dove un
 muscolo è sotto il riferimento, prima ai complementari e monoarticolari, fino a `dose.serieMaxComplementare` per esercizio e
 `dose.serieMaxMuscoloSeduta` per muscolo e seduta, mai alla prevenzione, mai oltre il tempo; con obiettivo massa un esercizio in più
 per il muscolo scoperto; equilibrio tra spinta e tirata e tra ginocchio e anca e serie fuori fascia con lo stesso controllo di qualità
-delle schede manuali, al massimo `motore.iterazioniCorrezione` passaggi.
+delle schede manuali, al massimo `motore.iterazioniCorrezione` passaggi. Anche le serie per riequilibrare restano **nel tempo
+disponibile** (0.23.0): prima facevano togliere polpacci e spalla per una quarta o quinta serie di stacco; lo squilibrio che resta si
+vede nei controlli, come segnalazione.
+
+**Superset automatici** (0.23.0, MB55). Il motore abbina in coppia **solo lavori complementari compatibili** (le regole di
+`compatibili()`, sezione «Superset»), preferendo spinta e tirata e poi l'esercizio più vicino nell'ordine della seduta. Non abbina
+mai i lavori principali, i salti, la potenza, lo sprint, l'equilibrio su una gamba e la mobilità. Con esperienza (da «1–3 anni»)
+sempre; per chi inizia o non ha indicato l'esperienza **solo se la seduta non sta nel tempo**, prima di togliere lavoro, perché
+gestire due esercizi insieme è una cosa in più da imparare. Dopo ogni aggiunta, taglio o sostituzione le coppie si rifanno da capo e
+si ricontrollano con `normalizza` (una coppia non più valida si scioglie, mai un blocco). Il tempo risparmiato resta alla scheda
+(volume di riferimento, caviglia, prevenzione), sempre entro i minuti. Il «Perché così» elenca le coppie e dice che la seduta si
+sente più faticosa; nell'editor si separano con l'interruttore. Il modello a 2 sedute per chi gioca ha ora anche i **polpacci**
+nella seconda seduta (posto facoltativo: tendine d'Achille e corsa, MB51).
 
 **Tempo.** Per stare nei minuti si tolgono prima i posti facoltativi che non servono a priorità od obiettivi, poi gli altri
 facoltativi (tenendone uno), poi serie dei complementari e dei principali sopra il minimo, infine un complementare intero (mai
@@ -305,12 +340,17 @@ percentuale di calo (non affidabile): per ora non c'è un test dedicato.
 Ogni esercizio, per l'Ultimate o generale, ha la stessa informazione: **proposta di partenza** (serie, ripetizioni o durata,
 RPE dove ha senso, recupero) con la sua **fonte** — «documento» se cade dentro una fascia del documento di partenza (punto MB
 citato) oppure «orientativo» — e il suo **ruolo**. La proposta è un riferimento modificabile, non la prescrizione personale.
+Un test controlla la coerenza del contesto di ogni esercizio: la proposta usa la stessa misura dell'esercizio, un carico in kg ha
+attrezzi o il peso corporeo, gli unilaterali dicono il lato, mobilità e salti non hanno RPE, i lavori esplosivi e i principali hanno
+recuperi lunghi. Le **tenute isometriche** del catalogo sono di due tipi: leggere e lunghe (plank, Copenhagen, squat profondo:
+resistenza locale e controllo) e **pesanti** (tenuta in affondo con carico, tenuta pesante sulle punte: forza con poca fatica e
+carico sui tendini, MB50–MB51).
 
 ## Superset
 
-Un **superset** è una coppia di esercizi fatti uno dopo l'altro: una serie del primo, una serie del secondo, e **un solo recupero** a fine giro. Serve a risparmiare tempo, non a fare di più. L'app non li propone mai da sola e non sono la regola: un esercizio alla volta resta il modo normale.
+Un **superset** è una coppia di esercizi fatti uno dopo l'altro: una serie del primo, una serie del secondo, e **un solo recupero** a fine giro. Serve a risparmiare tempo, non a fare di più. Nelle schede scritte a mano li sceglie l'utente; la creazione guidata li propone solo tra lavori complementari compatibili (sezione «Creazione guidata»), sempre separabili.
 
-**Nessuna delle ricerche fornite parla di superset** (né i documenti di partenza, né i punti MB1–MB31). Le regole qui sotto sono quindi **scelte prudenti dell'app**, non risultati di studi, e sono dichiarate come tali. Il principio: il superset può togliere tempo ai lavori leggeri e complementari, mai qualità alla forza, ai salti e alla potenza (MB17 dice solo che i complessi e il contrasto sono un'opzione, non un obbligo).
+**Che cosa dicono le ricerche.** Una meta-analisi (Zhang 2025, MB55, `docs/kit/07`) trova che i superset danno ripetizioni e volume simili in meno tempo e adattamenti simili di forza e massa, con sforzo percepito e carico interno più alti; con muscoli opposti si fanno più ripetizioni, con lo stesso muscolo il volume cala. **Le regole di compatibilità qui sotto restano scelte prudenti dell'app**: la ricerca conferma solo quella sullo stesso gruppo e movimento, e nessuno studio riguarda salti, potenza o l'Ultimate. Il principio: il superset può togliere tempo ai lavori leggeri e complementari, mai qualità alla forza, ai salti e alla potenza (MB17 dice solo che i complessi e il contrasto sono un'opzione, non un obbligo).
 
 Si possono abbinare solo due esercizi che stanno uno dopo l'altro nella scheda e soddisfano **tutte** queste condizioni (le calcola `compatibili()` in `core/superset.js` dai dati del catalogo e dal recupero scelto):
 
@@ -356,7 +396,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
-| `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. Nessuna ricerca fornita riguarda i superset. |
+| `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell'app. |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
@@ -375,6 +415,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `garmin.sogliaDeviazioni` | 1 | scelta applicata | Una media recente entro 1 deviazione standard dalla tua media è «in linea»; oltre si dice più alta o più bassa, senza giudizio. |
 | `garmin.oreAggiornamento` | 6 | scelta applicata | L'aggiornamento automatico parte solo se l'ultimo è più vecchio di 6 ore. |
 | `garmin.minutiTraTentativi` | 30 | scelta applicata | Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti. |
+| `garmin.giorniAttivita` | 7 | scelta applicata | Allenamento di Ultimate registrato dall'orologio e non ancora nell'app: proposto in Oggi per 7 giorni (oggi compreso), con i minuti misurati; la fatica la scrive l'utente. |
 | `garmin.giorniAggiornamento` | 14 | scelta applicata | Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31). |
 | `prestazione.minimoMisure` | 2 | scelta applicata | Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test. |
 | `prestazione.giorniLatiVicini` | 14 | scelta applicata | Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza. |
@@ -438,6 +479,10 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `stagione.rpeMaxPausa` | 7 | scelta applicata | In pausa o recupero lo sforzo obiettivo non supera RPE 7: si mantiene l'abitudine senza cercare il limite. Scelta dell'app. |
 | `motore.iterazioniCorrezione` | 4 | scelta applicata | Il motore corregge la bozza al massimo 4 volte (controllo, correzione, nuovo controllo): ciò che resta si mostra all'utente con la soluzione. |
 | `motore.alternativePosto` | 6 | scelta applicata | Per sostituire un esercizio della bozza si mostrano fino a 6 alternative con lo stesso scopo. |
+| `campo.giorniPromemoria` | 2 | scelta applicata | Allenamento di Ultimate abituale (giorni di campo) non registrato: promemoria in Oggi nei 2 giorni successivi, per scrivere minuti e fatica. |
+| `motore.stagioneFuturaGiorni` | 42 | scelta applicata | Fase della stagione non indicata: si stima dal calendario se ci sono tornei o partite nei prossimi 42 giorni. Stima dichiarata, la risposta dell'utente la sostituisce. |
+| `motore.stagionePassataGiorni` | 28 | scelta applicata | Con gare anche negli ultimi 28 giorni la stagione stimata è «in corso», con gare solo in arrivo «preparazione». |
+| `motore.cavigliaSedute` | 1 | scelta applicata (MB53) | Sport di campo: equilibrio su una gamba in almeno 1 seduta a settimana (prove dal calcio, docs/kit/07). |
 | `prestazione.cvYoyo` | 4,9 | documento di partenza (MB40) | Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura. |
 
 ## Che cosa dicono le ricerche (e che cosa no)
@@ -452,6 +497,20 @@ Le ricerche integrative (`docs/kit/04_ricerche_integrative.md`, punti MB20–MB3
 - **Non stabilito dalle ricerche** (quindi resta «scelta applicata»): volume settimanale ottimale per atleti di Ultimate, durata del taper per tornei di più giorni, definizione di stallo, deload, valori di riferimento dei test per maschi di 18–25 anni, protocolli ufficiali WFDF o USA Ultimate di prevenzione e recupero.
 - **Rapporto acuto/cronico (ACWR):** contestato; l'app non lo usa per prevedere infortuni e lo dice nelle segnalazioni sul volume.
 
+Il documento `docs/kit/07_isometrie_sprint_caviglia.md` (MB50–MB55, dicembre 2026) aggiunge: tenute isometriche pesanti e
+allungate utili con poca fatica ma non sostitutive della forza dinamica (MB50); tendini che si adattano all'intensità del carico, non
+al tipo di contrazione (MB51); sprint normali efficaci quanto quelli con slittino per l'accelerazione (MB52); equilibrio su una gamba
+per la caviglia, con prove dal calcio e una sola prova diretta, piccola, nell'Ultimate (MB53); Nordic a volume basso sufficiente per
+la forza eccentrica, con risultati discordanti sull'architettura del muscolo (MB54); superset efficienti a parità di volume, con
+più fatica percepita, meglio tra muscoli opposti (MB55).
+
+**Pratica dei preparatori** (non una fonte scientifica). Alcune schede reali di preparazione per l'Ultimate, viste come esempi e non
+come regola, hanno confermato scelte già presenti (potenza e salti per primi, prevenzione per ischiocrurali, adduttori e core in ogni
+settimana) e suggerito tre cambiamenti: superset tra i lavori complementari per stare in un'ora, polpacci anche con due sedute,
+esercizi comuni che mancavano nel catalogo. Non sono stati presi: scarico e blocchi fissi (le ricerche non danno una durata, l'app usa
+la fase verso i tornei e i segnali concordi), sedute di campo con salti e sprint fatte dall'app (si possono comporre a mano dal
+catalogo).
+
 ## Limiti noti
 
 - I massimali stimati sono stime: senza RPE o RIR registrati possono risultare per difetto.
@@ -462,6 +521,7 @@ Le ricerche integrative (`docs/kit/04_ricerche_integrative.md`, punti MB20–MB3
 - Il volume «giusto» per gruppo muscolare e le durate delle fasi non esistono nelle fonti: l'app non li inventa.
 - L'app non misura velocità del bilanciere né prestazione di gioco; la velocità massima solo se la registri con uno strumento valido.
 - Esercizi e dosaggi di decelerazione (frenata da corsa, atterraggi) restano orientativi: le ricerche fornite non danno dosaggi.
+- Equilibrio, sprint di accelerazione e tenute isometriche hanno dosi orientative: le ricerche (docs/kit/07) dicono che cosa funziona, non quanto ne serve a chi gioca già due volte a settimana.
 - Modelli della creazione guidata, tempi medi della durata e soglie di equilibrio e adattamento sono scelte applicate, dichiarate in `parametri.js`.
 - Nessuna diagnosi né riabilitazione: con dolore o infortuni ci si rivolge a un professionista.
 
@@ -473,6 +533,15 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
 - **Pochi dati**: sotto i minimi dei parametri `garmin.*` si dice che servono più giorni invece di concludere.
 - I punteggi e i testi di interpretazione di Garmin (punteggio del sonno, frasi di feedback) **non si salvano né si mostrano**: l'app usa solo i numeri misurati.
 - Il diario del recupero (sensazioni 1–5) resta separato e solo contesto.
+- **Allenamenti dall'orologio** (attività di Garmin): con i giorni si salvano anche le attività registrate con l'orologio, solo
+  giorno e ora di inizio, tipo di Garmin, durata, distanza e frequenza cardiaca media e massima (mai nome, posizione o punteggi
+  come «training effect» o carico di Garmin). L'utente sceglie nella schermata Garmin quali tipi contano come Ultimate (finché
+  non sceglie, quelli con «ultimate» nella chiave, dichiarati come supposizione). Un'attività di quei tipi che non è già
+  nell'app (nessun allenamento di Ultimate, partita, torneo o altra attività in quel giorno) compare in **Oggi** per
+  `garmin.giorniAttivita` giorni con i **minuti misurati**; «Registra» apre il modulo già compilato (ora, durata, id delle
+  attività in `garminIds`, campo facoltativo) e, salvato, chiede subito la **fatica**. Il carico resta RPE × minuti: i minuti
+  sono misurati, la fatica la scrive l'utente, **mai** dedotta dalla frequenza cardiaca o da un punteggio. Nei tornei si
+  registra per giornata come prima. Più attività nello stesso giorno si sommano.
 - **Aggiornamento automatico**: all'apertura dell'app e al ritorno in primo piano, se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento ha più di 6 ore, i dati si scaricano da soli (ultimi 14 giorni, senza duplicati). Senza rete o con un errore non succede nulla di visibile e si riprova non prima di 30 minuti. Una PWA **non può aggiornarsi con l'app chiusa** (iPhone non lo permette senza un server): i dati si aggiornano quando l'app si apre.
 
 ## Com'è andata la scheda (resoconto)

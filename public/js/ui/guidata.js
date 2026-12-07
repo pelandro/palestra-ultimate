@@ -10,7 +10,8 @@ import { replace } from './dom.js';
 import { generaBozza, alternativePosto, sostituisciInBozza } from '../core/generatore.js';
 import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo } from '../core/obiettivi.js';
 import { PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, PROFILE_FIELDS } from '../core/profile.js';
-import { GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
+import { GIORNI_BREVI, GIORNI_NOMI, dateStr, nomeMese } from '../core/dates.js';
+import { gareVicine } from '../core/fase.js';
 import { describePlan } from '../core/programs.js';
 import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
 import { elencoControlli } from './controlli.js';
@@ -22,7 +23,7 @@ const CAMPI = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items).map((f) 
 const opzioniDi = (k) => CAMPI[k]?.options || [''];
 const ESPERIENZA_INIZIO = 'Nessuna o quasi';
 const SENZA_STAGIONE = 'Nessuno sport';
-const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'priorita', 'sport', 'faseStagione', 'giorniCampo', 'giorniPartita',
+const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita',
   'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate'];
 const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
 
@@ -32,7 +33,14 @@ export async function view(ctx) {
   const esercizi = await repo.listExercises();
   const impostazioni = await repo.getSettings();
   const test = await repo.listTests().catch(() => []);
-  const misure = test.length ? { test: `${test.length}` } : {};
+  const misure = test.length ? { test: `${test.length}`, oggi: dateStr() } : { oggi: dateStr() };
+  // fase della stagione stimata dal calendario (solo se l'utente non la indica) e continuità con la scheda attuale
+  const eventi = await repo.listEvents().catch(() => []);
+  const gare = gareVicine(eventi, dateStr());
+  if (gare.future) misure.gare = gare;
+  const attuale = (await repo.listPrograms().catch(() => [])).find((x) => x.isCurrent);
+  const versioneAttuale = attuale ? (await repo.getProgram(attuale.id))?.active : null;
+  const continuita = [...new Set((versioneAttuale?.sessions || []).flatMap((x) => x.exercises.map((pe) => pe.exerciseId)))];
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const vicino = (v, lista) => lista.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 
@@ -53,6 +61,7 @@ export async function view(ctx) {
   const profiloBozza = () => ({
     ...profilo, ...r,
     faseStagione: conStagione() ? r.faseStagione : '',
+    mesiStagione: sportCampo() ? r.mesiStagione : [],
     giorniCampo: sportCampo() ? r.giorniCampo : [],
     giorniPartita: sportCampo() ? r.giorniPartita : [],
     familiaritaRpe: chiediRpe() ? r.familiaritaRpe : '',
@@ -97,6 +106,18 @@ export async function view(ctx) {
     return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), box);
   };
 
+  // mesi della stagione: dodici pulsanti come nel profilo (facoltativo)
+  const mesi = (k, label) => {
+    const box = h('div', { class: 'chips', role: 'group', 'aria-label': label, style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
+    const disegna = () => box.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+      const m = i + 1;
+      const attivo = (r[k] || []).includes(m);
+      return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(attivo), 'aria-label': nomeMese(i), onClick: () => { cambia(k, attivo ? r[k].filter((x) => x !== m) : [...(r[k] || []), m].sort((a, b) => a - b)); disegna(); } }, nomeMese(i).slice(0, 3));
+    }));
+    disegna();
+    return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), box);
+  };
+
   // ---- i cinque passi: ognuno ha un titolo, le domande (solo quelle che servono) e una nota breve
   const PASSI = [
     {
@@ -121,14 +142,16 @@ export async function view(ctx) {
         return [h('div', { class: 'list' },
           scelta('sport', 'Sport praticato', { ridisegna: true }),
           conStagione() ? scelta('faseStagione', 'Fase della stagione') : null,
+          campo ? mesi('mesiStagione', 'Mesi in cui giochi le gare (facoltativo)') : null,
           campo ? giorni('giorniCampo', 'Giorni di allenamento in campo') : null,
           campo ? giorni('giorniPartita', 'Giorni di partita abituali') : null),
         groupF(campo
-          ? `Con uno sport di campo${r.sport ? '' : ' (se non lo indichi, l\'Ultimate)'} la bozza comprende salti, frenate e prevenzione per chi corre e tiene gambe pesanti e salti lontano dalle partite. In stagione il volume scende al mantenimento (MB43).`
+          ? `Con uno sport di campo${r.sport ? '' : ' (se non lo indichi, l\'Ultimate)'} la bozza comprende salti, frenate e prevenzione per chi corre e tiene gambe pesanti e salti lontano dalle partite. In stagione il volume scende al mantenimento (MB43). Se non indichi la fase, l\'app la stima dalle gare in calendario o dai mesi della stagione, e lo dice.`
           : 'Senza corsa né salti la bozza non comprende lavoro di salto e frenata.')];
       },
       risposte: () => [r.sport || 'Sport non indicato (Ultimate)',
         conStagione() && r.faseStagione ? r.faseStagione : null,
+        sportCampo() && (r.mesiStagione || []).length ? `gare in ${r.mesiStagione.map((m) => nomeMese(m - 1).slice(0, 3)).join(', ')}` : null,
         sportCampo() && (r.giorniCampo || []).length ? `campo ${elencoGiorni(r.giorniCampo)}` : null,
         sportCampo() && (r.giorniPartita || []).length ? `partita ${elencoGiorni(r.giorniPartita)}` : null],
     },
@@ -226,7 +249,7 @@ export async function view(ctx) {
   const genera = () => {
     const pb = profiloBozza();
     const predefiniti = ['giorniSettimana', 'minutiSeduta'].filter((k) => !toccate.has(k) && !profilo[k]);
-    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: impostazioni.preferiti || [], variante, predefiniti }, misure });
+    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: impostazioni.preferiti || [], variante, predefiniti, continuita }, misure });
     const nonRimesse = [];
     for (const m of manuali) {
       const s = ris.draft.sessions[m.seduta];
@@ -277,7 +300,9 @@ export async function view(ctx) {
           h('div', { class: 'list mt-2' }, s.exercises.map((pe) => {
             const ex = exMap.get(pe.exerciseId);
             const manuale = manuali.some((m) => m.seduta === si && m.exerciseId === pe.exerciseId);
-            return cell({ title: ex?.name || pe.exerciseId, sub: `${describePlan(pe, ex?.measure)}${manuale ? ' · scelto da te' : ''}`, value: 'Cambia', onClick: () => sostituisci(pe, si), chevron: true });
+            // «Cambia» solo dove esiste un'alternativa con lo stesso scopo: un comando che non porta a niente non si mostra
+            const cambiabile = alternativePosto(risultato, pe.id, { profilo: profiloBozza(), esercizi }).length > 0;
+            return cell({ title: ex?.name || pe.exerciseId, sub: `${describePlan(pe, ex?.measure)}${manuale ? ' · scelto da te' : ''}`, ...(cambiabile ? { value: 'Cambia', onClick: () => sostituisci(pe, si), chevron: true } : { chevron: false }) });
           })))),
         groupF(NOTA_DURATA),
         manuali.length ? groupF(`Le tue sostituzioni (${manuali.length}) restano anche se chiedi altri esercizi o cambi una risposta.${nonRimesse?.length ? ` Non più applicabili: ${nonRimesse.join(', ')}.` : ''}`) : null,

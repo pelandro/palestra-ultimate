@@ -93,7 +93,7 @@ export function contrazioneDi(ex) {
   if (!ex) return 'dinamica';
   if (ECCENTRICI.has(ex.id) || ex.pattern === 'decel') return 'eccentrica';
   if (ex.categoria === 'pliometria' || ex.categoria === 'potenza') return 'balistica';
-  if (ex.measure === 'time' && ex.categoria !== 'condizionamento') return 'isometrica';
+  if ((ex.measure === 'time' || ex.measure === 'kg_time') && ex.categoria !== 'condizionamento') return 'isometrica';
   return 'dinamica';
 }
 

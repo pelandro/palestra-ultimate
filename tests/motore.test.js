@@ -79,7 +79,8 @@ test('C · Ultimate in preparazione con campo e partita: giorni lontani dalla pa
 test('D · esperto, potenza: esercizi esplosivi prima della forza, livello fino a 3', () => {
   const r = bozza(PROFILI.D);
   for (const s of r.draft.sessions) {
-    const idx = s.exercises.map((pe) => (esplosivo(ex(pe)) ? 0 : 1));
+    // equilibrio e mobilità stanno a inizio seduta come attivazione (poca fatica): non contano per l'ordine salti → forza
+    const idx = s.exercises.filter((pe) => ex(pe).pattern !== 'balance' && ex(pe).categoria !== 'mobilita').map((pe) => (esplosivo(ex(pe)) ? 0 : 1));
     assert.deepEqual(idx, [...idx].sort((a, b) => a - b), `${s.name}: i salti vanno all'inizio, da freschi`);
   }
   assert.ok(tutti(r).filter((pe) => esplosivo(ex(pe))).length >= r.draft.sessions.length, 'potenza in ogni seduta');

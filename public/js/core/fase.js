@@ -4,7 +4,7 @@
 // Le indicazioni sono qualitative («valuta di…»): nessuna durata e nessuna percentuale universali, perché il documento di
 // partenza non le dà (MB17, MB18). La fase decide solo se NON è il momento di aumentare i carichi; il resto resta all'utente.
 // Il diario del recupero è solo contesto (regola del progetto: nessuna soglia né consiglio automatico).
-import { addDays, daysBetween, formatDate } from './dates.js';
+import { addDays, daysBetween, formatDate, nomeMese } from './dates.js';
 import { isActive, eventTitle, eventDays } from './eventi.js';
 import { caricoMobile } from './carico.js';
 import { isCounted, countedSets } from './calc.js';
@@ -63,6 +63,27 @@ export function indicazioneRuolo(fase, ruolo) {
 }
 
 // Fase in un certo giorno. `events`: tutti gli eventi; `workouts`: per lo sforzo recente; `recovery`: solo contesto.
+// Gare (tornei e partite non saltati) vicine a una data: quante nei prossimi `motore.stagioneFuturaGiorni` giorni e quante
+// negli ultimi `motore.stagionePassataGiorni`. Serve a STIMARE la fase della stagione quando l'utente non la indica.
+export function gareVicine(events = [], today) {
+  const valide = events.filter((e) => gara(e) && e.status !== 'saltato');
+  const future = valide.filter((e) => e.date >= today && daysBetween(today, e.date) <= p('motore.stagioneFuturaGiorni')).length;
+  const passate = valide.filter((e) => fine(e) < today && daysBetween(fine(e), today) <= p('motore.stagionePassataGiorni')).length;
+  return { future, passate };
+}
+
+// Fase della stagione dai MESI in cui l'atleta gioca le gare (profilo `mesiStagione`, 1 = gennaio): in uno di quei mesi «in stagione»;
+// se uno di quei mesi inizia entro `motore.stagioneFuturaGiorni` giorni «preparazione»; altrimenti «fuori stagione». Serve quando in
+// calendario non ci sono ancora gare vicine. È una STIMA da dichiarare tale: la risposta dell'utente vince sempre.
+export function faseDaMesi(mesi = [], today) {
+  const set = new Set((mesi || []).map(Number).filter((m) => Number.isInteger(m) && nomeMese(m - 1)));
+  if (!set.size || !today) return null;
+  const mese = (d) => Number(d.slice(5, 7));
+  if (set.has(mese(today))) return 'in';
+  for (let n = 1; n <= p('motore.stagioneFuturaGiorni'); n++) if (set.has(mese(addDays(today, n)))) return 'pre';
+  return 'off';
+}
+
 export function faseDelGiorno({ today, events = [], workouts = [], recovery = [] }) {
   const attive = events.filter(isActive);
   const gare = attive.filter(gara);
