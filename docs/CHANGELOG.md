@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.24.0
+
+Nuovo protocollo di creazione delle schede, dopo il confronto con una scheda proposta da Claude che aggiungeva sprint e mobilità, toglieva esercizi e accorciava le sedute. Nessun cambio del formato dei dati.
+
+- **Lavori che fai già altrove** (Profilo → Sport, e domanda nella creazione guidata): «Sprint e sprint ripetuti (li faccio già in campo)» e «Mobilità e riscaldamento (li faccio già per conto mio)». Gli esercizi che li rappresentano (sprint di accelerazione, sprint ripetuti, categoria mobilità) non entrano nella bozza, nemmeno come variante di un altro posto, non vanno nell'elenco `allowedExercises` della richiesta a Claude e non contano nel tempo della seduta. Le priorità servite da questi lavori (velocità e resistenza con gli sprint, mobilità con la mobilità) si considerano coperte fuori dalla palestra: il controllo di qualità non le segnala più come «non allenate» e il «Perché così» lo dice. Frenate, salti e cambi di direzione restano in palestra. Se una scheda già contiene un lavoro di questo tipo, il controllo lo segnala come suggerimento (ignorabile).
+- **Le sedute non si accorciano da sole**: i superset automatici (0.23.0) si usano ora solo quando la seduta altrimenti supera i minuti disponibili, prima di togliere lavoro; sempre solo se lo si chiede (opzione `superset: true`, con esperienza).
+- **Richiesta a Claude**: tre regole nuove o ampliate. La 11 vale ora anche per i complementari (restano, salvo un motivo concreto e scritto in «changes»); la 15 limita i superset a quando servono per stare nei minuti; la 19 dice che i minuti disponibili sono un limite e non un obiettivo da ridurre (non accorciare né togliere esercizi se la seduta sta già nel tempo). Regola 22 «Cambia il meno possibile» (la scheda attuale è il punto di partenza, niente novità non chieste con priorità o obiettivi) e regola 23 «Lavori fatti altrove».
+
 ## 0.23.0
 
 Revisione critica del metodo di creazione delle schede, con fonti nuove verificate su PubMed (`docs/kit/07_isometrie_sprint_caviglia.md`, punti MB50–MB55). Nessun cambio del formato dei dati.

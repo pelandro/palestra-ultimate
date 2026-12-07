@@ -17,7 +17,7 @@ import { controlliVolume, volumePrevisto } from './volume.js';
 import { p, provenienza } from './parametri.js';
 import { ruoloDi } from './catalog.js';
 import { qualitaDi } from './qualitaAtletiche.js';
-import { PRIORITA } from './profile.js';
+import { PRIORITA, giaFattoAltrove, prioritaAltrove } from './profile.js';
 import { livelloAtleta } from './prescrizione.js';
 import { durataSeduta, proposteRiduzione } from './durata.js';
 import { alternativeTipizzate } from './alternative.js';
@@ -97,6 +97,8 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
   const minuti = Number(profile.minutiSeduta);
   const priorita = (profile.priorita || []).filter((k) => k in PRIORITA);
   const evitati = new Set(profile.eserciziEvitati || []);
+  const altrove = Array.isArray(profile.fattoAltrove) ? profile.fattoAltrove : []; // sprint in campo, mobilità e riscaldamento: già fatti
+  const servite = prioritaAltrove(profile); // priorità che si allenano fuori dalla palestra
   const tutti = [...exMap.values()];
 
   // ---- tempo e giorni
@@ -132,6 +134,8 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
         add({ id: `evitato:${s.id}:${pe.exerciseId}`, livello: 'avviso', area: 'scelte', testo: `«${s.name}»: ${n} è tra gli esercizi che hai scelto di evitare.`, perche: 'Lo hai indicato nel profilo.', affidabilita: CALCOLO,
           soluzione: alt.length ? `Valuta ${alt.map((e) => e.name).join(', ')}.` : 'Scegli un esercizio con lo stesso scopo.', voluto: 'Se ora lo vuoi fare, ignora pure la segnalazione o toglilo dagli esercizi da evitare.' });
       }
+      if (giaFattoAltrove(ex, altrove)) add({ id: `altrove:${s.id}:${pe.exerciseId}`, livello: 'suggerimento', area: 'scelte', testo: `«${s.name}»: ${n} è un lavoro che hai detto di fare già altrove.`, perche: 'Lo hai indicato nel profilo (sprint in campo, mobilità e riscaldamento per conto tuo): qui occupa tempo senza aggiungere nulla.', affidabilita: CALCOLO,
+        soluzione: 'Puoi toglierlo e usare quel tempo per altro.', voluto: 'Se vuoi farlo anche in palestra, ignora la segnalazione.' });
       if (esperto === 'principiante' && (ex.level || 1) >= p('prescrizione.livelloAvanzato')) {
         const piuFacili = (ex.regress || []).map(nome);
         add({ id: `livello:${s.id}:${pe.exerciseId}`, livello: 'suggerimento', area: 'livello', testo: `«${s.name}»: ${n} è un esercizio avanzato e l'esperienza indicata è breve.`, perche: 'Gli esercizi avanzati chiedono una tecnica già sicura; con poca esperienza una versione più semplice dà lo stesso stimolo con meno rischio di errori.', affidabilita: provenienza('prescrizione.livelloAvanzato'),
@@ -168,6 +172,7 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
   // ---- priorità
   const sedutePer = (k) => sessions.filter((s) => (s.exercises || []).some((pe) => qualitaDi(exMap.get(pe.exerciseId)).has(k))).length;
   for (const k of priorita) {
+    if (servite.has(k)) continue; // allenata fuori dalla palestra: non si cerca un esercizio qui
     const n = sedutePer(k);
     if (!n) {
       const esempi = tutti.filter((e) => !e.archived && e.ambito === 'ultimate' && qualitaDi(e).has(k) && !evitati.has(e.id) && statoAttrezzatura(e, profile.attrezzatura) !== 'manca' && (e.level || 1) <= (esperto === 'principiante' ? 1 : 2)).slice(0, 3);
