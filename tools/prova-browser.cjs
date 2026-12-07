@@ -66,7 +66,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('3. Seduta prevista oggi: inserimento rapido, timer, chiusura');
   await vai('oggi');
-  await page.waitForSelector('text=Oggi tocca a te'); // scheda in evidenza con la seduta prevista
+  await page.waitForSelector('text=Seduta di oggi'); // scheda in evidenza con la seduta prevista
   await shot('05-oggi-con-scheda');
   await btn('Inizia la seduta').click();
   await page.waitForSelector('.panel');
@@ -750,18 +750,53 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await page.setViewportSize({ width: w, height: hgt });
     await vai('schede');
     await page.getByRole('link', { name: /Crea con la guida/ }).click();
-    await page.waitForSelector('h2:text("1. Obiettivo")');
-    // domanda adattiva: la familiarità con l'RPE compare solo con un po' di esperienza
-    await page.getByRole('combobox', { name: 'Esperienza in palestra' }).selectOption('Nessuna o quasi');
-    assert.equal(await page.getByRole('combobox', { name: /Usi RPE/ }).count(), 0, 'senza esperienza non si chiede l\'RPE');
-    await page.getByRole('combobox', { name: 'Esperienza in palestra' }).selectOption('1–3 anni');
-    assert.equal(await page.getByRole('combobox', { name: /Usi RPE/ }).count(), 1, 'con esperienza si chiede l\'RPE');
-    // senza sport di campo spariscono i giorni di campo e di partita
+    // percorso a passi: se il profilo ha già i dati principali si parte dalle risposte, altrimenti dal passo 1
+    await page.waitForSelector('h2:text("Obiettivo"), h2:text("Le tue risposte")');
+    if (await page.locator('h2:text("Le tue risposte")').count()) {
+      await page.getByRole('button', { name: 'Modifica: Obiettivo' }).click();
+      await page.waitForSelector('h2:text("Obiettivo")');
+      assert.ok(await btn('Torna alle risposte').count(), 'da «Modifica» si torna alle risposte');
+      await btn('Indietro').click(); // dal primo passo, entrati con «Modifica», Indietro riporta alle risposte
+      await page.waitForSelector('h2:text("Le tue risposte")');
+      await page.getByRole('button', { name: 'Modifica: Sport e stagione' }).click();
+    } else {
+      await page.waitForSelector('text=Passo 1 di 5');
+      assert.equal(await btn('Indietro').count(), 0, 'al primo passo non c\'è Indietro');
+      await btn('Avanti').click();
+    }
+    // passo 2: senza sport di campo spariscono i giorni di campo e di partita
+    await page.waitForSelector('h2:text("Sport e stagione")');
+    assert.ok(await page.locator('[role="progressbar"][aria-valuenow="2"]').count(), 'avanzamento visibile: passo 2 di 5');
     await page.getByRole('combobox', { name: 'Sport praticato' }).selectOption('Nessuno sport');
     assert.equal(await page.getByRole('group', { name: 'Giorni di partita abituali' }).count(), 0, 'senza sport niente giorni di partita');
     await page.getByRole('combobox', { name: 'Sport praticato' }).selectOption('Ultimate');
     assert.equal(await page.getByRole('group', { name: 'Giorni di partita abituali' }).count(), 1, 'con l\'Ultimate i giorni di partita');
+    // da «Modifica» il pulsante principale riporta alle risposte; dal percorso normale va avanti
+    if (await btn('Torna alle risposte').count()) {
+      await btn('Torna alle risposte').click();
+      await page.getByRole('button', { name: 'Modifica: Tempo' }).click();
+    } else await btn('Avanti').click();
+    await page.waitForSelector('h2:text("Tempo")');
     await page.getByRole('group', { name: 'Sedute a settimana' }).getByRole('button', { name: '3' }).click();
+    await btn('Indietro').click();
+    await page.waitForSelector('h2:text("Sport e stagione")');
+    assert.equal(await page.getByRole('combobox', { name: 'Sport praticato' }).inputValue(), 'Ultimate', 'tornando indietro le risposte restano');
+    await btn(/Avanti|Torna alle risposte/).click();
+    if (await page.locator('h2:text("Le tue risposte")').count()) await page.getByRole('button', { name: 'Modifica: Esperienza' }).click();
+    else { await page.waitForSelector('h2:text("Tempo")'); await btn('Avanti').click(); }
+    // passo 4: la familiarità con l'RPE compare solo con un po' di esperienza
+    await page.waitForSelector('h2:text("Esperienza")');
+    await page.getByRole('combobox', { name: 'Esperienza in palestra' }).selectOption('Nessuna o quasi');
+    assert.equal(await page.getByRole('combobox', { name: /Usi RPE/ }).count(), 0, 'senza esperienza non si chiede l\'RPE');
+    await page.getByRole('combobox', { name: 'Esperienza in palestra' }).selectOption('1–3 anni');
+    assert.equal(await page.getByRole('combobox', { name: /Usi RPE/ }).count(), 1, 'con esperienza si chiede l\'RPE');
+    if (await btn('Torna alle risposte').count()) await btn('Torna alle risposte').click();
+    else { await btn('Avanti').click(); await page.waitForSelector('h2:text("Attenzioni")'); await btn('Controlla le risposte').click(); }
+    // tutte le risposte insieme, visibili prima della bozza
+    await page.waitForSelector('h2:text("Le tue risposte")');
+    assert.ok(await page.locator('.cell:has-text("3. Tempo"):has-text("3 sedute")').count(), 'le risposte date si vedono nel riepilogo');
+    assert.ok(await page.locator('.cell:has-text("4. Esperienza"):has-text("1–3 anni")').count(), 'esperienza nel riepilogo');
+    await shot(`55a-guidata-risposte-${w}`);
     await btn('Mostra la bozza').click();
     await page.waitForSelector('h2:text("Bozza")');
     assert.equal(await page.locator('.card .card-h:has-text("Seduta")').count(), 3, 'tre sedute nella bozza');

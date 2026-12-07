@@ -1,5 +1,21 @@
 # Cronologia delle modifiche
 
+## 0.21.0
+
+Revisione dell'interfaccia secondo le linee guida Apple (HIG), senza cambi della logica di allenamento né del formato dei dati.
+
+- **Sistema grafico unico** descritto in `docs/DESIGN.md`: spaziature, raggi, tipografia, colori, sei categorie di pulsanti con misure e stati, controlli di selezione, icone. Stato selezionato dei filtri e dei periodi uguale ovunque (accento pieno). Il pulsante principale è pieno nel contenuto e diventa vetro solo nelle barre e nei controlli flottanti (vetro solo nello strato di navigazione). Raggio dei pannelli corretto, transizioni di avanzamento entro 220 ms.
+- **Icone**: un simbolo per significato. Nuove icone per salti, core, prevenzione e orologio (prima riusavano quelle di Oggi, andamento e diario del recupero).
+- **Oggi**: «Seduta di oggi» al posto di «Oggi tocca a te»; con una seduta in corso non si ripete più nell'agenda; via la nota fissa sotto i suggerimenti e i kg totali nelle attività recenti. Suggerimento «andamento stabile» corretto («Il ripetizioni…») e non più mostrato per salti, mobilità e potenza a ripetizioni, che progrediscono per qualità; niente «In stagione» fuori stagione.
+- **Seduta**: criterio di carico e indicazione della fase solo sull'esercizio in corso (meno testo da scorrere con una mano); la nota della scheda resta sempre.
+- **Fase del calendario**: dopo una partita la fase si chiama «Dopo una gara» (prima «Dopo il torneo» anche senza torneo); il giorno di gara «Giorno di gara».
+- **Crea con la guida**: cinque passi con avanzamento visibile, Indietro e Avanti; poi tutte le risposte insieme, ognuna con «Modifica»; se il profilo ha già obiettivo, sport, sedute, minuti ed esperienza si parte dalle risposte invece di richiederle.
+- **Allenamento**: prima la scheda attuale, poi «Nuova scheda» (Claude, guida, importa) in un'unica sezione.
+- **Editor**: comandi di riga grigi; togliere un esercizio si annulla dall'avviso.
+- **Progressi**: niente più numeri ripetuti (allenamenti e costanza solo nelle loro card); «Confronta due periodi» in fondo; nell'esercizio una sola stima del massimale (quella con data e affidabilità) e il periodo dentro la sezione «Andamento», sopra i grafici che cambia.
+- **Profilo**: i dati dell'atleta si aprono dalla card in cima (nessuna riga doppia); «Chiedi una scheda a Claude» solo in Allenamento; identificativo dei file, formato e misure dello schermo dietro «Dettagli tecnici».
+- **Calendario**: nel mese niente «+» in alto, perché «Attività» e «Seduta libera» per il giorno scelto sono già sotto la griglia.
+
 ## 0.20.0
 
 Nuovo motore di creazione delle schede («Crea con la guida»), senza AI e senza cambi del formato dei dati.

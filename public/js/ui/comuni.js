@@ -23,7 +23,7 @@ export function effortText(s) {
 }
 
 // Icona e colore per categoria di esercizio
-export const CAT_ICON = { forza: 'schede', potenza: 'fiamma', pliometria: 'tendenza', core: 'anelli', prevenzione: 'cuore', mobilita: 'regola', condizionamento: 'cronometro' };
+export const CAT_ICON = { forza: 'schede', potenza: 'fiamma', pliometria: 'salto', core: 'core', prevenzione: 'scudo', mobilita: 'regola', condizionamento: 'cronometro' };
 
 export function tagsFor(ex) {
   return h('div', { class: 'tags' },

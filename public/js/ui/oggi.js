@@ -8,7 +8,7 @@ import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
 import { buildSuggestions } from '../core/suggerimenti.js';
 import { recentRecords } from '../core/tendenze.js';
 import { isProfileEmpty } from '../core/profile.js';
-import { workoutSummary, isCounted, kgFmt } from '../core/calc.js';
+import { isCounted, kgFmt } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
 import { workoutLoad } from '../core/carico.js';
 import { eventLoadInRange } from '../core/eventi.js';
@@ -95,7 +95,7 @@ function heroOggi(ctx, { today, plan, data, exMap }) {
     shown.push(pending.key);
     const exs = exercisesOf(pending);
     return { shown, node: h('div', { class: 'card hero' },
-      cardHead('schede', 'Oggi tocca a te', { tint: 't-gym', when: pending.programName || '' }),
+      cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: pending.programName || '' }),
       h('h3', null, pending.sessionName),
       exs.length ? h('p', { class: 'muted mt-1' }, `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}: ${exs.slice(0, 3).map((pe) => exMap.get(pe.exerciseId)?.name || pe.exerciseId).join(', ')}${exs.length > 3 ? '…' : ''}`) : null,
       h('div', { class: 'row mt-4' },
@@ -191,10 +191,12 @@ export async function view(ctx) {
   if (heroInfo.node) root.append(heroInfo.node);
 
   // ---- oggi
-  const agenda = dayAgenda(data, plan, today).filter((it) => !(it.kind === 'plan' && heroInfo.shown.includes(it.occ.key)));
-  const todayBox = section(heroInfo.node ? 'Anche oggi' : 'In programma oggi');
+  // la seduta in corso ha già la sua card in cima: non si ripete nell'agenda
+  const giaInCima = (it) => (it.kind === 'plan' && (heroInfo.shown.includes(it.occ.key) || (running && it.occ.workoutId === running.id))) || (it.kind === 'workout' && running && it.w.id === running.id);
+  const agenda = dayAgenda(data, plan, today).filter((it) => !giaInCima(it));
+  const todayBox = section(heroInfo.node || running ? 'Anche oggi' : 'In programma oggi');
   if (agenda.length) todayBox.append(list(...agenda.map((it) => agendaCell(ctx, it))));
-  else if (!heroInfo.node) {
+  else if (!heroInfo.node && !running) {
     const next = nextPlanned(plan.items, addDays(today, 1));
     todayBox.append(h('div', { class: 'card' }, h('p', null, 'Niente in programma oggi.'),
       next ? h('p', { class: 'foot mt-1' }, `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.`) : null,
@@ -216,7 +218,7 @@ export async function view(ctx) {
         h('button', { class: 'btn primary block mt-4', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, nx.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia')));
     }
   }
-  if (agenda.length || !heroInfo.node) root.append(todayBox);
+  if (agenda.length || todayBox.children.length > 1) root.append(todayBox);
 
   // ---- settimana: anelli solo quando c'è un obiettivo reale (giorni scelti o attività inserite)
   const adh = adherence(plan.items, ws, we, today);
@@ -253,8 +255,7 @@ export async function view(ctx) {
     const altri = hints.slice(1, 2);
     const altriBox = h('div', { class: 'stack mt-3', hidden: true }, altri.map((s) => hintCard(ctx, s)));
     root.append(section('Suggerimenti', {}, h('div', { class: 'stack' }, hintCard(ctx, hints[0])), altriBox,
-      altri.length ? h('button', { class: 'btn sm plain mt-2 pl-1', 'aria-expanded': 'false', onClick: (ev) => { altriBox.hidden = !altriBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altriBox.hidden)); ev.currentTarget.textContent = altriBox.hidden ? 'Mostra un altro suggerimento' : 'Nascondi'; } }, 'Mostra un altro suggerimento') : null,
-      h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Sono proposte: l\'app non cambia mai la scheda da sola.')));
+      altri.length ? h('button', { class: 'btn sm plain mt-2 pl-1', 'aria-expanded': 'false', onClick: (ev) => { altriBox.hidden = !altriBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altriBox.hidden)); ev.currentTarget.textContent = altriBox.hidden ? 'Mostra un altro suggerimento' : 'Nascondi'; } }, 'Mostra un altro suggerimento') : null));
   }
 
   // ---- attività recenti: l'ultima seduta sempre in vista; il resto (altre sedute, nuovi record) a richiesta
@@ -262,8 +263,8 @@ export async function view(ctx) {
   const recs = recentRecords(data.workouts, addDays(today, -14), today);
   if (recent.length || recs.length) {
     const rigaSeduta = (w) => {
-      const s = { ...workoutSummary(w), sets: conteggioSeduta(w).fatte };
-      return cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: `${formatDate(w.date)} · ${s.sets} serie${s.volume ? ` · ${kgFmt(Math.round(s.volume))} kg` : ''}`, href: `#/seduta/${w.id}`, right: badge(w.status) });
+      const n = conteggioSeduta(w).fatte;
+      return cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: `${formatDate(w.date)} · ${n} serie`, href: `#/seduta/${w.id}`, right: badge(w.status) });
     };
     const resto = h('div', { hidden: true },
       recent.length > 1 ? h('div', { class: 'mt-3' }, list(...recent.slice(1).map(rigaSeduta))) : null,

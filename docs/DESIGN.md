@@ -1,0 +1,165 @@
+# Sistema grafico di Palestra Ultimate
+
+Unica fonte di verità per l'aspetto dell'app. I valori stanno nei token in testa a `public/css/app.css` (tema scuro in `:root`,
+tema chiaro in `:root[data-theme='chiaro']`); i componenti sono in `public/js/ui/kit.js`. Le schermate **non inventano stili**:
+usano token, classi di utilità e componenti. `tests/struttura.test.js` e `tests/contrasto.test.js` lo verificano.
+
+Riferimento: Apple Human Interface Guidelines (Layout, Buttons, Color, Typography, Accessibility, Materials, Tab bars,
+Segmented controls, Sheets, Writing, «UI Design Dos and Don'ts»). Le regole HIG applicate sono elencate in fondo.
+
+## Principi
+
+1. **Mostra solo ciò che serve, quando serve.** Un'informazione utile in un momento preciso (criterio di carico, indicazione
+   della fase) compare solo lì; le informazioni tecniche (identificativo dei file, misure dello schermo) stanno dietro un tocco.
+2. **Elimina il rumore, non il valore.** Niente numeri ripetuti nella stessa schermata, niente testi che ripetono ciò che un
+   pulsante o un titolo dicono già. Le spiegazioni importanti restano raggiungibili («Perché?», «Dettagli»).
+3. **Una sola azione in evidenza per schermata** (HIG Buttons: «one or two per view»): è il pulsante principale.
+4. **Stato con colore e forma**, mai solo colore (HIG Accessibility).
+5. **Vetro solo per lo strato di navigazione** (HIG Materials: «Don't use Liquid Glass in the content layer»).
+
+## Spaziature (`--sp-*`)
+
+| Token | Valore | Uso |
+|---|---|---|
+| `--sp-1` | 4 px | distanza tra titolo e sottotitolo di una riga |
+| `--sp-2` | 8 px | distanza tra icona e testo, tra pulsanti piccoli |
+| `--sp-3` | 12 px | spazio interno dei controlli, distanza tra blocchi in una card |
+| `--sp-4` | 16 px | margine laterale della pagina (`--gut`), spazio interno delle card |
+| `--sp-5` | 24 px | distanza tra sezioni |
+| `--sp-6` | 32 px | separazione forte (fine pagina, stati vuoti) |
+
+Classi: `mt-*`, `mb-*`, `ml-*`, `mr-*`, `pl-*`, `pr-*`, `gap-*` con 0–6. I blocchi consecutivi (`.card`, `.list`, `.notice`, `.sec`)
+non si toccano mai (regole `+` in `app.css`).
+
+## Raggi (`--r-*`)
+
+| Token | Valore | Uso |
+|---|---|---|
+| `--r-xs` | 8 px | tag, piccoli riquadri, campi interni |
+| `--r-sm` | 12 px | pulsanti piccoli, controlli, riquadri delle serie |
+| `--r` | 16 px | card, liste, pulsanti normali |
+| `--r-xl` | 22 px | avvisi brevi (toast) |
+| `--r-pannello` | 34 px | pannelli flottanti (concentrici con gli angoli dello schermo) |
+| `--r-pill` | 999 px | capsule: chip, filtri, controlli segmentati, barra delle schede |
+
+## Tipografia (`--fs-*`)
+
+Scala presa dagli stili di testo di iOS; su iPhone segue la dimensione del testo delle Impostazioni (`--u`). I campi restano
+≥ 16 px (niente zoom). Pesi: 400 (testo), 500 (chip, filtri), 600 (pulsanti, intestazioni delle card), 700 (titoli e numeri).
+
+| Token | Valore base | Uso | Peso |
+|---|---|---|---|
+| `--fs-large` | 34 | titolo grande della schermata | 700 |
+| `--fs-title1` | 28 | numeri grandi (timer, contatori) | 700 |
+| `--fs-title2` | 22 | titoli di sezione (`.sec-head h2`) | 700 |
+| `--fs-title3` | 20 | titoli delle card (`.card h3`) | 700 |
+| `--fs-body` | 17 | testo, righe, pulsanti normali | 400 / 600 |
+| `--fs-sub` | 15 | sottotitoli, pulsanti piccoli, chip | 400 / 500 |
+| `--fs-foot` | 13 | note, etichette | 400 |
+| `--fs-cap` | 12 | didascalie (minimo) | 400 |
+
+## Colori semantici
+
+Tutti token; contrasto ≥ 4,5:1 nei due temi (`tests/contrasto.test.js`).
+
+| Ruolo | Token | Scuro | Chiaro (vedi `app.css`) |
+|---|---|---|---|
+| Sfondo pagina | `--bg` | #000000 | #f2f2f7 |
+| Superficie (card, liste) | `--surface` | #1c1c1e | #ffffff |
+| Riempimento controlli | `--fill`, `--fill-2` | grigio traslucido | grigio traslucido |
+| Testo primario / secondario / terziario | `--label`, `--label-2`, `--label-3` | bianco / #a1a1a8 / #6e6e75 | ridefiniti |
+| Accento (azione, selezione) | `--accent`, testo sopra `--on-accent` | lime #c7f33c | ridefinito |
+| Testo nel colore d'accento | `--accent-text` | lime | verde scuro leggibile |
+| Palestra / Ultimate / Gare / Riposo / Test | `--c-gym`, `--c-ultimate`, `--c-torneo`, `--c-riposo`, `--c-test` | | |
+| Esito: fatto / parziale / saltato | `--ok`, `--partial`, `--skip` (sempre con la forma: ●, ◆, ✕) | | |
+| Distruttivo | `--danger` | | |
+| Informazione | `--info` | | |
+
+## Pulsanti (`.btn` e varianti)
+
+Bersaglio minimo 44 × 44 px (HIG). Tutti hanno lo stato premuto (scala 0,97 e luce al punto del tocco) e quello disattivato
+(opacità 0,4, nessun tocco).
+
+| Categoria | Classe | Altezza | Spazio laterale | Raggio | Testo | Colori | Quando |
+|---|---|---|---|---|---|---|---|
+| Principale | `.btn.primary` | 50 (sm 44) | 20 (sm 16) | `--r` (sm `--r-sm`) | body 600 (sm sub) | `--accent` / `--on-accent`; pieno nel contenuto, vetro tinto solo nelle barre | una per schermata: «Inizia la seduta», «Fatta», «Mostra la bozza» |
+| Secondario | `.btn.gray` | 50 (sm 44) | 20 (sm 16) | come sopra | body 600 | `--fill` / `--label` | azioni accanto alla principale: «Indietro», «Copia», «Altri esercizi» |
+| Terziario (tinto) | `.btn` | 50 (sm 44) | 20 (sm 16) | come sopra | body 600 | `--fill` / `--accent-text` | azioni secondarie che portano altrove |
+| Testo | `.btn.plain` | 50 (sm 44) | 8 | — | body 600 | nessuno sfondo / `--accent-text` | «Mostra altro», «Aggiungi serie», «Dettagli tecnici» |
+| Distruttivo | `.btn.danger` | 50 (sm 44) | 20 | come sopra | body 600 | `--danger` 14% / `--danger` | annullare, eliminare (mai il ruolo principale) |
+| Icona | `.iconbtn` | 44 tondo (`.sm` 40 con area di tocco estesa a 46) | — | 50% | — | `--fill` / `--label`; `.ghost` senza sfondo in accento; `.ghost.neutro` in `--label-2` per i comandi di riga | menu «…», chiudi, sposta |
+| Barra | `.navbtn` (`.strong` = conferma) | 44 | 6 | `--r-sm` | body (600 se strong) | `--accent-text`; vetro nelle barre | «Salva», «+», «Termina» |
+| Link nel testo | `.linkbtn` | 24 (dentro un paragrafo) | 0 | — | eredita | `--accent-text`, sottolineato | collegamenti dentro un testo |
+
+Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prima del testo (dopo solo per «Avanti»).
+
+## Controlli di selezione
+
+- **Controllo segmentato** (`segmented()`): capsula con cursore grigio che scivola; per scegliere una vista o un valore (al massimo
+  circa 5 voci su iPhone, HIG). Etichette brevi, sostantivi.
+- **Filtri e periodi** (`segmented(..., { piccolo: true })`, `.chip`): capsule separate; **stato selezionato unico in tutta
+  l'app: accento pieno** (`--accent` / `--on-accent`, peso 600). Prima i periodi usavano il bianco e i chip l'accento.
+- **Interruttori** (`switchEl`), **giorni** (`.daypick`, tondi da 44), **RPE** (`.rpe`): selezione con l'accento.
+
+## Liste, card, pannelli
+
+- **Card** (`.card`): superficie piena `--surface`, raggio `--r`, spazio interno 16. Intestazione con `cardHead(icona, titolo,
+  { tint, when })`. Una card «hero» per la cosa da fare ora.
+- **Liste** (`list()` + `cell()`): righe da 44+ px, icona in un riquadro colorato (`tile`), titolo, sottotitolo, valore e
+  freccia se porta altrove.
+- **Pannelli** (`openSheet`): dal basso, flottanti, raggio `--r-pannello`, maniglia per trascinare, barra con «Annulla» a
+  sinistra e conferma a destra (HIG Sheets); chiusura con modifiche non salvate solo dopo una domanda.
+- **Avvisi**: `notice()` nel contenuto (pieno), `toast()` flottante (vetro) con «Annulla» per le cancellazioni.
+- **Stati vuoti** (`empty()`): icona, titolo, una frase e l'azione per cominciare (HIG Writing: «clear next steps»).
+
+## Icone
+
+Un solo sistema: tratti di 2 px su griglia 24 × 24, angoli arrotondati (`icon()` in `kit.js`, mappa `ICONE`), dimensioni 20 px
+nei pulsanti, 24 nelle barre, 26 per «indietro». **Un simbolo per significato**:
+
+| Significato | Icona |
+|---|---|
+| Oggi (scheda) | `oggi` (tre cerchi) |
+| Palestra, schede, forza | `schede` (bilanciere) |
+| Ultimate | `disco` |
+| Gare | `trofeo` |
+| Test, durata | `cronometro` |
+| Potenza | `fiamma` |
+| Salti e pliometria | `salto` (nuova) |
+| Core | `core` (nuova) |
+| Prevenzione | `scudo` (nuova) |
+| Mobilità, impostazioni, filtri | `regola` |
+| Recupero (diario delle sensazioni) | `cuore` |
+| Orologio Garmin | `polso` (nuova) |
+| Promemoria | `orologio` |
+| Andamento | `tendenza` |
+| Record | `medaglia` |
+
+## Vetro liquido
+
+Solo barra delle schede, barre in alto, pannelli, avvisi brevi, timer e barra sopra la tastiera, e i pulsanti dentro di
+esse. Card, righe, dati, grafici e pulsanti nel contenuto restano pieni. Con «Riduci trasparenza», «Aumenta contrasto» o
+senza `backdrop-filter` tutto torna pieno.
+
+## Movimento
+
+Solo con `anima()` (Web Animations API) e transizioni CSS da `--dur-s` (120 ms) e `--dur` (220 ms); nessuna animazione
+continua; con «Riduci movimento» non si anima. Le molle della barra delle schede sono l'unica eccezione documentata.
+
+## Regole HIG applicate in questa revisione
+
+| Regola (HIG) | Dove |
+|---|---|
+| Bersagli ≥ 44 × 44 pt (Buttons, Accessibility, Design tips) | tutti i pulsanti; `.iconbtn.sm` con area estesa |
+| Uno o due pulsanti in evidenza per vista; lo stile, non la dimensione, distingue la scelta preferita (Buttons) | Oggi, seduta, creazione guidata (un solo pulsante principale per passo) |
+| Mai il ruolo principale a un'azione distruttiva (Buttons) | «Togli», «Annulla seduta» restano neutri o rossi |
+| Ordina per importanza e raggruppa ciò che è collegato (Layout) | Oggi: prima la seduta di oggi; Progressi: periodo sopra i numeri che cambia |
+| Controlli vicini al contenuto che modificano (Design tips) | selettore del periodo dentro la sezione «Andamento» |
+| Liquid Glass solo nello strato di navigazione, mai nel contenuto (Materials) | pulsante principale pieno nel contenuto |
+| Informazione non solo con il colore (Accessibility) | esiti con forma, ▲/✓ nel volume |
+| Riduci movimento (Accessibility) | `anima()` e transizioni ≤ 220 ms |
+| Segmentato: ≤ 5 voci, scelte strettamente collegate; per sezioni separate la barra delle schede (Segmented controls) | Mese/Settimana, periodi, Riepilogo/Esercizi/Test/Storico |
+| Barra delle schede per navigare, non per azioni; etichette di una parola (Tab bars) | cinque schede con una parola |
+| Pannelli brevi; per flussi lunghi un'alternativa al pannello (Sheets) | creazione guidata come pagina a passi, non pannello |
+| Meno parole; verbi sui pulsanti; prossimi passi chiari negli stati vuoti (Writing) | revisione dei testi, «Avanti», «Controlla le risposte», «Mostra la bozza» |
+| Errori accanto al campo (Writing) | profilo: errori sotto i campi |

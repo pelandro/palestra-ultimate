@@ -150,7 +150,7 @@ export async function schermata(ctx, { query }) {
     const blocchi = [];
     // 1. grafici dell'orologio, con la propria media (riga) e la fascia di variazione abituale
     if (!garmin.length) {
-      blocchi.push(h('div', { class: 'card' }, cardHead('cuore', 'Dall\'orologio (Garmin)', { tint: 't-ultimate' }),
+      blocchi.push(h('div', { class: 'card' }, cardHead('polso', 'Dall\'orologio (Garmin)', { tint: 't-ultimate' }),
         h('p', { class: 'muted' }, 'Nessun dato dell\'orologio salvato. Collega Garmin in Profilo e salva i giorni: qui compariranno i grafici.'),
         h('a', { class: 'btn gray block mt-3', href: '#/profilo/garmin' }, 'Collegamento Garmin')));
     } else {
@@ -161,7 +161,7 @@ export async function schermata(ctx, { query }) {
         const c = confronto.get(m.id);
         const grafico = lineChart(punti, { unit: m.unita, color: 'var(--c-ultimate)', riferimento: rif ? { media: rif.media, da: rif.da, a: rif.a } : null, fmt: (v) => fmtN(v, m.dec === 0 ? 0 : 1),
           summary: { k: m.nome, v: fmtN(punti[punti.length - 1]?.y ?? 0, m.dec), unit: m.unita, d: punti.length ? formatDate(punti[punti.length - 1].date) : '' }, describe: `${m.nome}: ${punti.length} giorni` });
-        return h('div', { class: 'card' }, cardHead('cuore', m.nome, { tint: 't-ultimate', when: m.unita || '' }),
+        return h('div', { class: 'card' }, cardHead('polso', m.nome, { tint: 't-ultimate', when: m.unita || '' }),
           grafico || h('p', { class: 'muted small' }, `Servono almeno 3 giorni con il dato nel periodo per mostrare un grafico (finora ${punti.length}).`),
           grafico && rif ? h('p', { class: 'foot mt-2' }, `Riga tratteggiata: la tua media (${fmtN(rif.media, m.dec === 0 ? 0 : 1)}${m.unita ? ` ${m.unita}` : ''}) sui ${rif.giorni} giorni che precedono gli ultimi ${p('garmin.giorniRecenti')}; fascia: la tua variazione abituale (± 1 deviazione standard).`) : null,
           grafico && !rif ? h('p', { class: 'foot mt-2' }, `Per la tua media servono almeno ${p('garmin.minimoBase')} giorni precedenti con il dato.`) : null,
