@@ -3,7 +3,7 @@
 // fuori dall'archivio che si esporta); i dati dei giorni salvati sì, sono nel backup come il resto. La logica è in core/garmin.js.
 import { h, icon, page, section, list, cell, notice, groupF, toast, askConfirm, switchEl } from './kit.js';
 import { replace } from './dom.js';
-import { normalizzaIndirizzo, validaToken, intervalloProva, messaggioErrore, leggiRisposta, strutturaSenzaValori, giorniDaRisposta, ultimoAggiornamento, GIORNI_PROVA } from '../core/garmin.js';
+import { normalizzaIndirizzo, validaToken, intervalloProva, messaggioErrore, leggiRisposta, strutturaSenzaValori, giorniDaRisposta, ultimoAggiornamento, GIORNI_PROVA, tipiAttivita, tipiUltimate, nomeTipo } from '../core/garmin.js';
 import { p } from '../core/parametri.js';
 import { dateStr } from '../core/dates.js';
 
@@ -145,8 +145,28 @@ export async function view(ctx) {
 
   const statoBox = h('div');
   const salvatiBox = h('div');
+  // Allenamenti dell'orologio: quali tipi di attività di Garmin contano come allenamento di Ultimate. Finché l'utente non sceglie,
+  // contano quelli con «ultimate» nella chiave (supposizione dichiarata). Le attività scelte compaiono in Oggi con i minuti misurati.
+  const tipiBox = h('div');
+  async function disegnaTipi(giorni) {
+    const tipi = tipiAttivita(giorni);
+    if (!tipi.length) { replace(tipiBox, null); return; }
+    const impostazioni = await ctx.repo.getSettings();
+    const scelti = Array.isArray(impostazioni.garminTipiUltimate) ? null : 'supposti';
+    const attivi = tipiUltimate(impostazioni.garminTipiUltimate, tipi);
+    replace(tipiBox, h('div', { class: 'mt-3' },
+      h('div', { class: 'fw-6' }, 'Allenamenti di Ultimate dall\'orologio'),
+      h('p', { class: 'foot mt-1 mb-2' }, 'Scegli quali attività registrate con l\'orologio sono allenamenti o partite di Ultimate: in Oggi le trovi con i minuti misurati e aggiungi solo la fatica. Le altre restano salvate ma non si usano.'),
+      list(...tipi.map((t) => cell({ title: nomeTipo(t.tipo), sub: `${t.volte} attività nei giorni salvati`, chevron: false,
+        right: switchEl(attivi.has(t.tipo), async (v) => {
+          const nuovi = new Set(attivi); if (v) nuovi.add(t.tipo); else nuovi.delete(t.tipo);
+          await ctx.repo.saveSettings({ garminTipiUltimate: [...nuovi] }); disegnaTipi(giorni);
+        }, `Conta ${nomeTipo(t.tipo)} come Ultimate`) }))),
+      scelti === 'supposti' && attivi.size ? groupF('Selezionati dall\'app perché il nome contiene «ultimate»: controlla che sia giusto.') : null));
+  }
   async function disegnaSalvati() {
     const giorni = await ctx.repo.listGarminGiorni().catch(() => []);
+    disegnaTipi(giorni);
     replace(salvatiBox, giorni.length ? [h('p', { class: 'foot mt-3' }, `Nell'app: ${giorni.length} ${giorni.length === 1 ? 'giorno' : 'giorni'} di dati Garmin (dal ${giorni[0].date} al ${giorni[giorni.length - 1].date}).`),
       list(cell({ title: 'Cancella i dati Garmin salvati', sub: 'Toglie solo i giorni salvati nell\'app, non il collegamento', cls: 'danger', chevron: false, onClick: async () => {
         if (!(await askConfirm({ title: 'Cancellare i dati Garmin?', text: 'I giorni salvati nell\'app vengono tolti. Su Garmin non cambia nulla e potrai riscaricarli.', ok: 'Cancella', danger: true }))) return;
@@ -165,7 +185,7 @@ export async function view(ctx) {
       } })) : null);
   }
   disegnaStato();
-  root.append(section('Prova', {}, prova, statoBox, salvatiBox, esito));
+  root.append(section('Prova', {}, prova, statoBox, salvatiBox, tipiBox, esito));
   root.append(groupF('I dati di salute sono sensibili. Garmin li fornisce solo a te, tramite la tua chiave: non condividere token e indirizzo del Worker.'));
   return root;
 }

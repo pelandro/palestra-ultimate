@@ -8,7 +8,7 @@ PWA (browser) ──token──▶ Worker Cloudflare (garmin-worker) ──chiav
 ```
 - La **chiave personale Garmin** sta solo nel Worker, come *secret* di Cloudflare. Non è mai nel browser, nel repository o nei backup.
 - Il browser conosce solo l'**indirizzo del Worker** e un **token dell'app** (`GARMIN_APP_TOKEN`: una password lunga scelta dall'utente, diversa dalla chiave Garmin). Restano su questo dispositivo (`localStorage`), fuori dall'archivio che si esporta.
-- Il Worker (`garmin-worker/`, pubblicato a parte) accetta solo l'origine della PWA (`APP_ORIGIN`) con il token, risponde senza conservare nulla (`Cache-Control: no-store`) e chiede a Garmin un intervallo di date (massimo 31 giorni): HRV, riepiloghi del sonno, stress, Body Battery e frequenza cardiaca giornaliera.
+- Il Worker (`garmin-worker/`, pubblicato a parte) accetta solo l'origine della PWA (`APP_ORIGIN`) con il token, risponde senza conservare nulla (`Cache-Control: no-store`) e chiede a Garmin un intervallo di date (massimo 31 giorni): HRV, riepiloghi del sonno, stress, Body Battery, frequenza cardiaca giornaliera e attività (campi ridotti).
 - La politica di sicurezza della pagina (`public/_headers`) permette le chiamate solo all'app stessa e ai Worker (`connect-src 'self' https://*.workers.dev`).
 
 ## Che cosa mostra la schermata
@@ -26,13 +26,15 @@ Un record per giorno (`garmin-AAAA-MM-GG` nell'archivio `kv`; riscaricare lo ste
 - sonno: durata totale e fasi in secondi (`sleep[].sleepTimeSeconds`, `deep/light/rem/awakeSleepSeconds`);
 - stress medio (`stress[].values.overallStressLevel`; i valori −1 e 0 = non misurato non contano);
 - Body Battery: ricarica e consumo (`bodyBattery[].charged`, `drained`).
+- **attività** dell'orologio (dalla 0.23.0, `activities[]`): `activityId`, giorno e ora di inizio locali (`startTimeLocal`), tipo (`activityType.typeKey`), durata in secondi (`duration`, salvata in minuti), distanza (`distance`), frequenza cardiaca media e massima (`averageHR`, `maxHR`), dentro il record del giorno (`attivita`, unite per id). Il Worker riduce già la risposta a questi campi: nome, posizione, commenti e punteggi di Garmin non arrivano nemmeno al browser. Servono a proporre in Oggi gli allenamenti di Ultimate con i minuti misurati (`docs/PROGRAMMAZIONE.md`, «Dati dell'orologio»).
 
 **Non si salvano** i punteggi e i testi di interpretazione di Garmin (punteggio del sonno, frasi di feedback, stato dell'HRV), né le serie al minuto del battito. I dati dei giorni salvati finiscono nel **backup** come il resto; indirizzo e token del Worker no.
 
 ## Che cosa è verificato e che cosa no
 - **Verificato con dati veri** (dall'utente, 25 novembre 2026): le cinque categorie arrivano con i campi elencati sopra.
 - **Verificato con test** (`tests/garmin.test.js`, prova nel browser con un Worker simulato): controlli dell'indirizzo e del token, lettura della risposta, salvataggio senza duplicati, backup e ripristino, confronto con la propria media, nessuna chiave Garmin nel browser.
-- **Non verificato**: la documentazione ufficiale raggiunta non elenca gli endpoint (pagine `developer.garmin.com/gc-developer-program/personal/…`): si è visto cosa risponde l'account dell'utente, non cosa Garmin garantisce per tutti. Se un giorno un dato manca, resta mancante e non si sostituisce con un valore inventato.
+- **Attività**: l'endpoint `/activitylist-service/activities/search/activities` (parametri `startDate`, `endDate`, `start`, `limit`) e i campi usati sono **nella pagina Swagger ufficiale** della Personal API (`developer.garmin.com/gc-developer-program/personal/swagger-docs`, letta il 7 dicembre 2026), ma **non ancora provati con l'account dell'utente**: la prima volta conviene usare «Prova» e guardare la scheda «Attività». La chiave del tipo di Ultimate di Garmin non è verificata: per questo i tipi si scelgono nella schermata. La fatica percepita che si può scrivere sull'orologio (`directWorkoutRpe`) sta solo nel dettaglio di ogni attività, con una scala non documentata: non si usa.
+- **Non verificato del tutto**: la pagina Swagger ufficiale elenca gli endpoint e i campi (si carica dal JavaScript della pagina, per questo prima non si leggeva), ma che cosa risponde davvero dipende dall'account e dall'orologio: per le cinque categorie si è visto l'account dell'utente, per le attività non ancora. Se un giorno un dato manca, resta mancante e non si sostituisce con un valore inventato.
 - Non verificato su un **iPhone vero**.
 
 ## Regole
@@ -43,4 +45,4 @@ Un record per giorno (`garmin-AAAA-MM-GG` nell'archivio `kv`; riscaricare lo ste
 - Nessuno scraping, nessuna API non ufficiale, nessun campo manuale al posto dei dati Garmin.
 
 ## Pubblicare il Worker
-Vedi `garmin-worker/README.md` (anche dal sito Cloudflare, senza installare nulla; la cartella e il ramo di produzione vanno impostati nelle impostazioni dei build).
+Vedi `garmin-worker/README.md` sul ramo `feat/garmin-personal-api` (anche dal sito Cloudflare, senza installare nulla; la cartella e il ramo di produzione vanno impostati nelle impostazioni dei build). Le attività richiedono la versione del Worker di dicembre 2026 (commit «attività dell'orologio»): con un Worker precedente la categoria «Attività» risulta «non arrivata» e il resto funziona come prima.

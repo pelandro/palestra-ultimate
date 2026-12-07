@@ -9,7 +9,7 @@ import { trendsFor } from './tendenze.js';
 
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [] }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
@@ -84,12 +84,30 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
 
   // 3b. Allenamento di Ultimate abituale (giorni di campo del profilo) non ancora registrato: nei giorni dopo, un promemoria per
   // scrivere minuti e fatica (il carico è solo RPE × minuti registrati: niente stime al posto dell'utente). Uno per giorno, chiudibile.
+  // Se l'orologio ha registrato un'attività di Ultimate (ultimateOrologio, da core/garmin.js ultimateDaOrologio), il promemoria porta già
+  // i minuti misurati: l'utente aggiunge solo la fatica. Vale anche per oggi e per i giorni che non sono di campo.
+  const copre = (d, tipi) => events.some((e) => isActive(e) && tipi.includes(e.type) && e.date <= d && (e.endDate || e.date) >= d);
+  const conOrologio = new Set();
+  for (const o of ultimateOrologio) {
+    if (o.date > today || daysBetween(o.date, today) >= p('garmin.giorniAttivita')) continue;
+    if (copre(o.date, ['ultimate', 'torneo', 'partita', 'altro'])) continue;
+    conOrologio.add(o.date);
+    const q = new URLSearchParams({ data: o.date, tipo: 'ultimate', min: String(o.minuti), ...(o.ora ? { ora: o.ora } : {}), garmin: o.ids.join(',') });
+    out.push({
+      id: `orologio:${o.date}:${o.ids.join(',')}`,
+      level: 'info',
+      title: `Ultimate di ${o.date === today ? 'oggi' : `${GIORNI_NOMI[isoWeekday(o.date) - 1]} ${formatDate(o.date)}`}: ${o.minuti} minuti dall'orologio`,
+      text: `Garmin ha misurato la durata${o.n > 1 ? ` (${o.n} attività)` : ''}. Aggiungi quanto è stato faticoso: entra nel carico della settimana insieme alla palestra.`,
+      why: 'Il carico è fatica × minuti: i minuti li misura l\'orologio, la fatica (RPE) la scrivi tu. L\'app non usa punteggi di Garmin al posto della tua sensazione.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Registra', kind: 'nav', href: `#/attivita/nuova?${q}` }],
+    });
+  }
   const campo = new Set(giorniCampo.filter(Number.isInteger));
   for (let n = 1; campo.size && n <= p('campo.giorniPromemoria'); n++) {
     const d = addDays(today, -n);
-    if (!campo.has(isoWeekday(d))) continue;
-    const registrato = events.some((e) => isActive(e) && ['ultimate', 'torneo', 'partita', 'riposo'].includes(e.type) && e.date <= d && (e.endDate || e.date) >= d);
-    if (registrato) continue;
+    if (!campo.has(isoWeekday(d)) || conOrologio.has(d)) continue;
+    if (copre(d, ['ultimate', 'torneo', 'partita', 'riposo'])) continue;
     out.push({
       id: `campo:${d}`,
       level: 'info',

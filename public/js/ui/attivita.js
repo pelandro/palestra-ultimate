@@ -14,6 +14,14 @@ export async function form(ctx, params) {
   if (params.id && !editing) return page({ title: 'Attività', back: { href: '#/calendario', label: 'Calendario' } }, empty('info', 'Attività non trovata', 'Forse è stata eliminata.'));
   const q = params.query || new URLSearchParams();
   const d = editing ? { ...editing } : { type: TIPI_EVENTO[q.get('tipo')] ? q.get('tipo') : 'ultimate', date: q.get('data') || dateStr(), endDate: '', time: '', title: '', plannedMin: null, gamesPlanned: null, location: '', priority: '', note: '', status: 'programmato' };
+  // dall'orologio (suggerimento di Oggi): ora e minuti misurati da Garmin e gli id delle attività; la fatica si chiede subito dopo
+  const daOrologio = !editing && /^\d+(,\d+)*$/.test(q.get('garmin') || '');
+  if (daOrologio) {
+    d.garminIds = q.get('garmin').split(',');
+    const min = parseInt(q.get('min'), 10);
+    if (Number.isFinite(min) && min > 0) d.plannedMin = min;
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(q.get('ora') || '')) d.time = q.get('ora');
+  }
   const errBox = h('div');
   const body = h('div');
 
@@ -55,7 +63,8 @@ export async function form(ctx, params) {
       ['torneo', 'partita'].includes(d.type) ? h('div', null, groupH('Importanza (facoltativa)'),
         h('div', { class: 'chips mb-2' }, PRIORITA.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(d.priority === k), onClick: () => { d.priority = d.priority === k ? '' : k; draw(); } }, l))),
         groupF('Serve a pianificare il carico in vista delle gare più importanti.')) : null,
-      field('Note', h('textarea', { placeholder: 'Per esempio: obiettivi, avversari, sensazioni', onInput: (e) => { d.note = e.target.value; } }, d.note || '')));
+      field('Note', h('textarea', { placeholder: 'Per esempio: obiettivi, avversari, sensazioni', onInput: (e) => { d.note = e.target.value; } }, d.note || '')),
+      d.garminIds?.length ? groupF(`Ora e durata vengono dall'orologio (${d.garminIds.length === 1 ? 'un\'attività' : `${d.garminIds.length} attività`} di Garmin). Dopo il salvataggio scrivi quanto è stato faticoso.`) : null);
   }
   draw();
 
@@ -66,7 +75,8 @@ export async function form(ctx, params) {
     try {
       const saved = await repo.saveEvent(rec);
       toast(editing ? 'Attività aggiornata' : 'Attività aggiunta');
-      go(`#/attivita/${saved.id}`);
+      // dall'orologio e già svolta: si apre subito «Com'è andata?» con i minuti misurati, manca solo la fatica
+      go(`#/attivita/${saved.id}${daOrologio && saved.date <= dateStr() ? '?registra=1' : ''}`);
     } catch (e) { replace(errBox, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, e.message))); }
   }
   const back = editing ? `#/attivita/${editing.id}` : `#/calendario/${monthKey(d.date || dateStr())}?g=${d.date || dateStr()}`;
@@ -167,7 +177,8 @@ function giornateSection(ctx, e) {
       h('div', { class: 'mt-2' }, h('button', { class: 'btn sm gray', onClick: () => registerSheet(ctx, e) }, 'Modifica il blocco complessivo')))) : null);
 }
 
-export async function detail(ctx, { id }) {
+export async function detail(ctx, params) {
+  const { id } = params;
   const { repo, go } = ctx;
   const e = await repo.getEvent(id);
   if (!e) return page({ title: 'Attività', back: { href: '#/calendario', label: 'Calendario' } }, empty('info', 'Attività non trovata', 'Forse è stata eliminata.'));
@@ -185,7 +196,8 @@ export async function detail(ctx, { id }) {
     h('div', { class: 'row' }, tile(t.icona, `t-${e.type}`, true), h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, t.label), h('div', { class: 'mt-1' }, badge(e.status === 'programmato' && e.date < today ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < today ? 'Da registrare' : null)))),
     list(
       e.time ? cell({ icon: 'orologio', title: 'Ora', value: e.time }) : null,
-      e.plannedMin ? cell({ icon: 'cronometro', title: 'Durata prevista', value: `${e.plannedMin} min` }) : null,
+      e.plannedMin && !(e.garminIds?.length && e.status === 'svolto') ? cell({ icon: 'cronometro', title: e.garminIds?.length ? 'Durata misurata' : 'Durata prevista', value: `${e.plannedMin} min` }) : null,
+      e.garminIds?.length ? cell({ icon: 'polso', title: 'Dall\'orologio', value: e.garminIds.length === 1 ? '1 attività Garmin' : `${e.garminIds.length} attività Garmin`, chevron: false }) : null,
       e.gamesPlanned != null ? cell({ icon: 'partita', title: 'Partite previste', value: String(e.gamesPlanned) }) : null,
       e.location ? cell({ icon: 'luogo', title: 'Luogo', value: e.location }) : null,
       e.priority ? cell({ icon: 'stella', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null)));
@@ -225,5 +237,10 @@ export async function detail(ctx, { id }) {
     undoToast('Attività eliminata', async () => { await repo.restoreEvent(e.id); go(`#/attivita/${e.id}`); });
   } }));
   root.append(h('div', { class: 'sec' }, list(...acts)));
+  // arrivando dal modulo precompilato dall'orologio: «Com'è andata?» si apre da solo una volta (la richiesta si toglie dall'indirizzo)
+  if (params.query?.get('registra') === '1') {
+    history.replaceState(history.state, '', `#/attivita/${e.id}`);
+    if (e.status === 'programmato' && e.type !== 'riposo' && days.length === 1 && !e.deletedAt && e.date <= today) setTimeout(() => registerSheet(ctx, e), 0);
+  }
   return root;
 }

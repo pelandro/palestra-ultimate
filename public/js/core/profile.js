@@ -48,6 +48,7 @@ export const PROFILE_FIELDS = [
     { key: 'ruoli', label: 'Ruolo o ruoli', type: 'text', hint: 'Per esempio handler, cutter, difesa.' },
     { key: 'caratteristiche', label: 'Caratteristiche di gioco', type: 'textarea' },
     { key: 'faseStagione', label: 'Fase della stagione', type: 'select', options: ['', 'Fuori stagione', 'Preparazione', 'In stagione', 'Pausa o recupero'] },
+    { key: 'mesiStagione', label: 'Mesi in cui giochi le gare', type: 'months', hint: 'Facoltativo: i mesi di campionato e tornei. Se non indichi la fase, l\'app la stima da qui (e prima dalle gare in calendario).' },
   ] },
   { group: 'Obiettivi e disponibilità', items: [
     { key: 'obiettivoPrimario', label: 'Obiettivo principale', type: 'select', options: ['', 'Forza', 'Massa muscolare', 'Potenza e velocità', 'Prestazione nello sport', 'Forma fisica generale'], hint: 'Decide volume, ripetizioni, sforzo e recuperi della scheda.' },
@@ -72,7 +73,7 @@ export const PROFILE_FIELDS = [
 ];
 
 export const PROFILE_KEYS = PROFILE_FIELDS.flatMap((g) => g.items.map((i) => i.key));
-const ARRAY_TYPES = new Set(['equipment', 'priorities', 'weekdays', 'exercises', 'multi']);
+const ARRAY_TYPES = new Set(['equipment', 'priorities', 'weekdays', 'months', 'exercises', 'multi']);
 const ARRAY_KEYS = new Set(PROFILE_FIELDS.flatMap((g) => g.items.filter((i) => ARRAY_TYPES.has(i.type)).map((i) => i.key)));
 
 export function emptyProfile() {
@@ -150,7 +151,7 @@ export function validaProfilo(fields) {
         if (x != null) errors[f.key] = `${f.label}: voce non riconosciuta (${x}).`;
         else if (f.max && unici.length > f.max) errors[f.key] = `${f.label}: al massimo ${f.max}.`;
         else out[f.key] = unici;
-      } else if (f.type === 'priorities' || f.type === 'weekdays' || f.type === 'exercises') {
+      } else if (f.type === 'priorities' || f.type === 'weekdays' || f.type === 'months' || f.type === 'exercises') {
         const arr = raw == null || raw === '' ? [] : raw;
         if (!Array.isArray(arr)) { errors[f.key] = `${f.label}: elenco non valido.`; continue; }
         const unici = [...new Set(arr)];
@@ -161,6 +162,9 @@ export function validaProfilo(fields) {
           else out[f.key] = unici;
         } else if (f.type === 'weekdays') {
           if (unici.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) errors[f.key] = `${f.label}: giorni da 1 (lunedì) a 7 (domenica).`;
+          else out[f.key] = unici.sort((a, b) => a - b);
+        } else if (f.type === 'months') {
+          if (unici.some((m) => !Number.isInteger(m) || m < 1 || m > 12)) errors[f.key] = `${f.label}: mesi da 1 (gennaio) a 12 (dicembre).`;
           else out[f.key] = unici.sort((a, b) => a - b);
         } else {
           if (unici.some((id) => typeof id !== 'string' || !id.trim() || id.length > 80)) errors[f.key] = `${f.label}: elenco non valido.`;

@@ -70,6 +70,7 @@ export const PARAMETRI = {
   'garmin.sogliaDeviazioni': { v: 1, fonte: 'scelta', nota: 'Una media recente entro 1 deviazione standard dalla tua media è «in linea»; oltre si dice più alta o più bassa, senza giudizio.' },
   'garmin.oreAggiornamento': { v: 6, fonte: 'scelta', nota: 'L\'aggiornamento automatico parte solo se l\'ultimo è più vecchio di 6 ore.' },
   'garmin.minutiTraTentativi': { v: 30, fonte: 'scelta', nota: 'Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti.' },
+  'garmin.giorniAttivita': { v: 7, fonte: 'scelta', nota: "Un allenamento di Ultimate registrato dall'orologio e non ancora nell'app si propone in Oggi per 7 giorni (oggi compreso): la durata è misurata, la fatica si scrive a memoria e dopo una settimana è difficile ricordarla." },
   'garmin.giorniAggiornamento': { v: 14, fonte: 'scelta', nota: 'Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31).' },
   'prestazione.cambioMinimoPct': { v: 2.5, fonte: 'scelta', nota: 'Soglia di partenza per i test senza dati di affidabilità (505, pro-agility, squat jump, salto in lungo): sotto il 2,5% un risultato è «stabile», ma non è una soglia validata.' },
 

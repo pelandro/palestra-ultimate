@@ -178,6 +178,14 @@ dose è orientativa. Senza priorità velocità non si propone: l'allenamento di 
 (`gareVicine` in `fase.js`): tornei o partite nei prossimi `motore.stagioneFuturaGiorni` giorni e anche negli ultimi
 `motore.stagionePassataGiorni` = «in stagione», solo in arrivo = «preparazione», nessuna = mancante. Il riepilogo la dichiara
 «stimato» con il numero di gare, la spiegazione dice come cambiarla; la risposta dell'utente ha sempre la precedenza.
+Se in calendario non ci sono gare vicine, la stima viene dai **mesi della stagione** del profilo (`mesiStagione`, facoltativo,
+`faseDaMesi` in `fase.js`): in uno di quei mesi «in stagione», se uno di quei mesi comincia entro `motore.stagioneFuturaGiorni`
+giorni «preparazione», altrimenti «fuori stagione». Serve alle stagioni a blocchi (per esempio un campionato in autunno e uno
+in primavera, con la pausa d'inverno): una fase scritta a novembre non resta valida a gennaio. Una risposta dichiarata che il
+calendario o i mesi contraddicono **non si cambia**: si segnala nel riepilogo e nel «Perché così» («se è cambiata, aggiorna la
+risposta»); «fuori stagione» e «pausa» sono compatibili. Le gare in calendario vincono sui mesi perché sono date vere. Nella
+richiesta a Claude i mesi vanno con il profilo (regola 21). Non c'è una fase «pausa» stimata: dopo la fine della stagione la
+scelta tra recupero e lavoro di base resta all'utente.
 
 **Correzioni automatiche** (ognuna scritta nel «Perché così»): con obiettivo forza e almeno 2 sedute, forza a dominante di ginocchio
 e d'anca in almeno `dose.forzaEsposizioni` sedute (MB32); prevenzione per chi corre una volta a settimana; serie aggiunte dove un
@@ -395,6 +403,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `garmin.sogliaDeviazioni` | 1 | scelta applicata | Una media recente entro 1 deviazione standard dalla tua media è «in linea»; oltre si dice più alta o più bassa, senza giudizio. |
 | `garmin.oreAggiornamento` | 6 | scelta applicata | L'aggiornamento automatico parte solo se l'ultimo è più vecchio di 6 ore. |
 | `garmin.minutiTraTentativi` | 30 | scelta applicata | Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti. |
+| `garmin.giorniAttivita` | 7 | scelta applicata | Allenamento di Ultimate registrato dall'orologio e non ancora nell'app: proposto in Oggi per 7 giorni (oggi compreso), con i minuti misurati; la fatica la scrive l'utente. |
 | `garmin.giorniAggiornamento` | 14 | scelta applicata | Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31). |
 | `prestazione.minimoMisure` | 2 | scelta applicata | Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test. |
 | `prestazione.giorniLatiVicini` | 14 | scelta applicata | Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza. |
@@ -504,6 +513,15 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
 - **Pochi dati**: sotto i minimi dei parametri `garmin.*` si dice che servono più giorni invece di concludere.
 - I punteggi e i testi di interpretazione di Garmin (punteggio del sonno, frasi di feedback) **non si salvano né si mostrano**: l'app usa solo i numeri misurati.
 - Il diario del recupero (sensazioni 1–5) resta separato e solo contesto.
+- **Allenamenti dall'orologio** (attività di Garmin): con i giorni si salvano anche le attività registrate con l'orologio, solo
+  giorno e ora di inizio, tipo di Garmin, durata, distanza e frequenza cardiaca media e massima (mai nome, posizione o punteggi
+  come «training effect» o carico di Garmin). L'utente sceglie nella schermata Garmin quali tipi contano come Ultimate (finché
+  non sceglie, quelli con «ultimate» nella chiave, dichiarati come supposizione). Un'attività di quei tipi che non è già
+  nell'app (nessun allenamento di Ultimate, partita, torneo o altra attività in quel giorno) compare in **Oggi** per
+  `garmin.giorniAttivita` giorni con i **minuti misurati**; «Registra» apre il modulo già compilato (ora, durata, id delle
+  attività in `garminIds`, campo facoltativo) e, salvato, chiede subito la **fatica**. Il carico resta RPE × minuti: i minuti
+  sono misurati, la fatica la scrive l'utente, **mai** dedotta dalla frequenza cardiaca o da un punteggio. Nei tornei si
+  registra per giornata come prima. Più attività nello stesso giorno si sommano.
 - **Aggiornamento automatico**: all'apertura dell'app e al ritorno in primo piano, se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento ha più di 6 ore, i dati si scaricano da soli (ultimi 14 giorni, senza duplicati). Senza rete o con un errore non succede nulla di visibile e si riprova non prima di 30 minuti. Una PWA **non può aggiornarsi con l'app chiusa** (iPhone non lo permette senza un server): i dati si aggiornano quando l'app si apre.
 
 ## Com'è andata la scheda (resoconto)

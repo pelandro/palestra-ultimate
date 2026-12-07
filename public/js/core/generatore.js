@@ -282,7 +282,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     `Metodo di progressione: ${METODI[metodo.tipo].toLowerCase()}. ${metodo.perche}`,
     testoAutoregolazione(ctx),
   ];
-  if (ctx.stagione) spiegazione.push(`Fase della stagione: ${STAGIONI[ctx.stagione]}${ctx.stagioneStimata ? ' (stimata dal calendario delle gare: rispondi alla domanda per cambiarla)' : ''}.${ctx.stagione === 'in' || ctx.stagione === 'pausa' ? ' Volume di mantenimento, stessi carichi.' : ''}`);
+  if (ctx.stagione) spiegazione.push(`Fase della stagione: ${STAGIONI[ctx.stagione]}${ctx.stagioneStimata ? ` (stimata ${ctx.stagioneStimataDa === 'mesi' ? 'dai mesi della stagione' : 'dal calendario delle gare'}: rispondi alla domanda per cambiarla)` : ''}.${ctx.stagione === 'in' || ctx.stagione === 'pausa' ? ' Volume di mantenimento, stessi carichi.' : ''}${ctx.stagioneDiversa ? ` Il calendario fa pensare a «${STAGIONI[ctx.stagioneDiversa]}»: se la fase è cambiata, aggiorna la risposta.` : ''}`);
   if (evitati.size) spiegazione.push(`Esclusi ${evitati.size} esercizi che hai scelto di evitare.`);
   if (continuita.size) spiegazione.push('A parità di scopo si tengono gli esercizi della scheda attuale: carichi e progressi restano confrontabili. Per cambiarli usa «Altri esercizi» o sostituiscili.');
   if (variante) spiegazione.push('Altri esercizi: a parità di scopo sono stati scelti esercizi diversi, dove ce ne sono.');
