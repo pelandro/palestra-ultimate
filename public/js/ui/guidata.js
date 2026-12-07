@@ -1,4 +1,6 @@
-// Creazione guidata di una scheda (facoltativa, senza AI): un questionario breve che si adatta alle risposte, un riepilogo
+// Creazione guidata di una scheda (facoltativa, senza AI): cinque passi brevi con l'avanzamento visibile (Indietro / Avanti),
+// poi tutte le risposte insieme, ognuna con «Modifica». Se il profilo ha già i dati principali si parte dalle risposte (non si
+// richiede ciò che si sa). Le domande si adattano alle risposte; poi un riepilogo
 // dei dati con la loro origine (dichiarato, misurato, scelta dell'app, mancante) e un'anteprima della bozza con il perché.
 // Niente si salva qui: «Apri nell'editor» porta la bozza nell'editor normale, dove si cambia tutto e si salva.
 // Le risposte partono dal profilo e lo aggiornano solo con «Salva le risposte nel profilo».
@@ -58,7 +60,7 @@ export async function view(ctx) {
 
   const domande = h('div');
   const anteprima = h('div');
-  function azzera() { if (risultato) { risultato = null; replace(anteprima); } }
+  function azzera() { if (risultato) risultato = null; }
   const cambia = (k, v, { ridisegna = false } = {}) => {
     r[k] = v; toccate.add(k);
     // l'obiettivo principale non può essere anche secondario
@@ -95,46 +97,130 @@ export async function view(ctx) {
     return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), box);
   };
 
-  function disegnaDomande() {
-    const primarioK = PRIMARIO_DA_TESTO[r.obiettivoPrimario];
-    const campo = sportCampo();
-    const evitati = (profilo.eserciziEvitati || []).length;
-    replace(domande,
-      section('1. Obiettivo', {},
-        h('div', { class: 'list' },
+  // ---- i cinque passi: ognuno ha un titolo, le domande (solo quelle che servono) e una nota breve
+  const PASSI = [
+    {
+      titolo: 'Obiettivo',
+      domande: () => {
+        const primarioK = PRIMARIO_DA_TESTO[r.obiettivoPrimario];
+        const campo = sportCampo();
+        return [h('div', { class: 'list' },
           scelta('obiettivoPrimario', 'Obiettivo principale', { ridisegna: true }),
           spunte('obiettiviSecondari', `Obiettivi secondari (fino a ${SECONDARI_MAX})`, OBIETTIVI_SECONDARI, SECONDARI_MAX, { escludi: primarioK ? [primarioK] : [] }),
           spunte('priorita', `Capacità su cui insistere (fino a ${PRIORITA_MAX})`, PRIORITA, PRIORITA_MAX)),
-        groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Le capacità aggiungono un esercizio e una serie dove servono.`)),
-      section('2. Sport e stagione', {},
-        h('div', { class: 'list' },
+        groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Le capacità aggiungono un esercizio e una serie dove servono.`)];
+      },
+      risposte: () => [r.obiettivoPrimario || 'Obiettivo non indicato',
+        (r.obiettiviSecondari || []).length ? `anche ${r.obiettiviSecondari.map((v) => OBIETTIVI_SECONDARI[v] || v).join(', ')}` : null,
+        (r.priorita || []).length ? `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}` : null],
+    },
+    {
+      titolo: 'Sport e stagione',
+      domande: () => {
+        const campo = sportCampo();
+        return [h('div', { class: 'list' },
           scelta('sport', 'Sport praticato', { ridisegna: true }),
           conStagione() ? scelta('faseStagione', 'Fase della stagione') : null,
           campo ? giorni('giorniCampo', 'Giorni di allenamento in campo') : null,
           campo ? giorni('giorniPartita', 'Giorni di partita abituali') : null),
         groupF(campo
           ? `Con uno sport di campo${r.sport ? '' : ' (se non lo indichi, l\'Ultimate)'} la bozza comprende salti, frenate e prevenzione per chi corre e tiene gambe pesanti e salti lontano dalle partite. In stagione il volume scende al mantenimento (MB43).`
-          : 'Senza corsa né salti la bozza non comprende lavoro di salto e frenata.')),
-      section('3. Tempo', {},
-        h('div', { class: 'list' },
+          : 'Senza corsa né salti la bozza non comprende lavoro di salto e frenata.')];
+      },
+      risposte: () => [r.sport || 'Sport non indicato (Ultimate)',
+        conStagione() && r.faseStagione ? r.faseStagione : null,
+        sportCampo() && (r.giorniCampo || []).length ? `campo ${elencoGiorni(r.giorniCampo)}` : null,
+        sportCampo() && (r.giorniPartita || []).length ? `partita ${elencoGiorni(r.giorniPartita)}` : null],
+    },
+    {
+      titolo: 'Tempo',
+      domande: () => {
+        const campo = sportCampo();
+        return [h('div', { class: 'list' },
           h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, 'Sedute di palestra a settimana'), segmented(SEDUTE, r.giorniSettimana, (v) => cambia('giorniSettimana', v), 'Sedute a settimana')),
           h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, 'Tempo per seduta'), segmented(MINUTI, r.minutiSeduta, (v) => cambia('minutiSeduta', v), 'Minuti per seduta')),
           giorni('giorniDisponibili', 'Giorni in cui puoi andare in palestra', { segna: campo ? [['partita', r.giorniPartita || []], ['campo', r.giorniCampo || []]] : [] })),
-        groupF('Riscaldamento compreso. Se il tempo non basta, la bozza toglie prima gli esercizi accessori e mai la prevenzione. I giorni sono facoltativi: se non li scegli, li indichi poi nell\'editor.')),
-      section('4. Esperienza', {},
-        h('div', { class: 'list' },
-          scelta('esperienzaPalestra', 'Esperienza in palestra', { ridisegna: true }),
-          chiediRpe() ? scelta('familiaritaRpe', 'Usi RPE o ripetizioni in riserva?') : null),
-        groupF(chiediRpe()
-          ? 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. RPE: quanto è stata dura una serie da 1 a 10; ripetizioni in riserva: quante ne avresti fatte ancora. Se non li usi, la scheda si regola sulle ripetizioni.'
-          : 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. All\'inizio la scheda si regola sulle ripetizioni, senza chiedere l\'RPE (scelta dell\'app).')),
-      section('5. Attenzioni', {},
-        h('div', { class: 'list' },
+        groupF('Riscaldamento compreso. Se il tempo non basta, la bozza toglie prima gli esercizi accessori e mai la prevenzione. I giorni sono facoltativi: se non li scegli, li indichi poi nell\'editor.')];
+      },
+      risposte: () => [`${r.giorniSettimana} ${Number(r.giorniSettimana) === 1 ? 'seduta' : 'sedute'} a settimana`, `${r.minutiSeduta} minuti`,
+        (r.giorniDisponibili || []).length ? `palestra ${elencoGiorni(r.giorniDisponibili)}` : null],
+    },
+    {
+      titolo: 'Esperienza',
+      domande: () => [h('div', { class: 'list' },
+        scelta('esperienzaPalestra', 'Esperienza in palestra', { ridisegna: true }),
+        chiediRpe() ? scelta('familiaritaRpe', 'Usi RPE o ripetizioni in riserva?') : null),
+      groupF(chiediRpe()
+        ? 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. RPE: quanto è stata dura una serie da 1 a 10; ripetizioni in riserva: quante ne avresti fatte ancora. Se non li usi, la scheda si regola sulle ripetizioni.'
+        : 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. All\'inizio la scheda si regola sulle ripetizioni, senza chiedere l\'RPE (scelta dell\'app).')],
+      risposte: () => [r.esperienzaPalestra || 'Esperienza non indicata', chiediRpe() && r.familiaritaRpe ? `RPE: ${r.familiaritaRpe}` : null],
+    },
+    {
+      titolo: 'Attenzioni',
+      domande: () => {
+        const evitati = (profilo.eserciziEvitati || []).length;
+        return [h('div', { class: 'list' },
           spunte('zoneDelicate', 'Zone delicate', ZONE_DELICATE, 0),
           cell({ title: 'Esercizi da evitare', sub: evitati ? `${evitati} nel profilo: esclusi dalla bozza` : 'Nessuno indicato: si scelgono nel profilo', href: '#/profilo/dati', chevron: true })),
-        groupF('Facoltativo e senza diagnosi: la bozza preferisce esercizi che caricano meno quelle zone e segnala quelli che le caricano molto, così decidi tu (anche con chi ti segue). Con dolore, rivolgiti a un professionista sanitario.')),
-      h('button', { class: 'btn primary block mt-4', onClick: () => mostra() }, 'Mostra la bozza'));
+        groupF('Facoltativo e senza diagnosi: la bozza preferisce esercizi che caricano meno quelle zone e segnala quelli che le caricano molto, così decidi tu (anche con chi ti segue). Con dolore, rivolgiti a un professionista sanitario.')];
+      },
+      risposte: () => {
+        const evitati = (profilo.eserciziEvitati || []).length;
+        return [(r.zoneDelicate || []).length ? `zone delicate: ${r.zoneDelicate.map((v) => ZONE_DELICATE[v] || v).join(', ')}` : 'Nessuna zona delicata',
+          evitati ? `${evitati} ${evitati === 1 ? 'esercizio da evitare' : 'esercizi da evitare'}` : null];
+      },
+    },
+  ];
+  const RIEPILOGO = PASSI.length; // dopo l'ultimo passo: le risposte, tutte insieme, ognuna modificabile
+  const BOZZA = PASSI.length + 1;
+  // Se il profilo ha già i dati principali non si richiedono: si parte dalle risposte, da controllare e cambiare solo se serve.
+  const profiloCompleto = ['obiettivoPrimario', 'sport', 'giorniSettimana', 'minutiSeduta', 'esperienzaPalestra'].every((k) => profilo[k]);
+  let passo = profiloCompleto ? RIEPILOGO : 0;
+  let daRiepilogo = false; // si è entrati in un passo con «Modifica»: il pulsante principale riporta alle risposte
+
+  const vaiA = (n, { daRiep = false } = {}) => {
+    passo = n; daRiepilogo = daRiep;
+    if (n === BOZZA) risultato = genera();
+    disegna();
+    domande.closest('#view')?.scrollTo({ top: 0 });
+    // il titolo del passo prende il fuoco: chi usa VoiceOver sente dove si trova
+    const t = domande.querySelector('h2');
+    if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+  };
+
+  function disegnaPasso() {
+    const ps = PASSI[passo];
+    const ultimo = passo === PASSI.length - 1;
+    const pct = Math.round(((passo + 1) / PASSI.length) * 100);
+    replace(domande,
+      h('div', { class: 'passi mt-3' },
+        h('div', { class: 'row between' }, h('span', { class: 'fs-foot muted' }, `Passo ${passo + 1} di ${PASSI.length}`), h('span', { class: 'fs-foot muted' }, 'Tutto facoltativo')),
+        h('div', { class: 'progress', role: 'progressbar', 'aria-label': `Passo ${passo + 1} di ${PASSI.length}`, 'aria-valuenow': String(passo + 1), 'aria-valuemin': '1', 'aria-valuemax': String(PASSI.length) }, h('i', { style: `width:${pct}%` }))),
+      section(ps.titolo, {}, ...ps.domande()),
+      h('div', { class: 'row mt-4' },
+        passo > 0 || daRiepilogo ? h('button', { class: 'btn gray', onClick: () => vaiA(daRiepilogo && passo === 0 ? RIEPILOGO : passo - 1, { daRiep: daRiepilogo }) }, icon('indietro'), 'Indietro') : null,
+        h('button', { class: 'btn primary grow', onClick: () => vaiA(daRiepilogo || ultimo ? RIEPILOGO : passo + 1) }, daRiepilogo ? 'Torna alle risposte' : ultimo ? 'Controlla le risposte' : 'Avanti', daRiepilogo || ultimo ? null : icon('avanti'))));
+    replace(anteprima);
   }
+
+  // Le risposte di tutti i passi, ognuna con «Modifica»: si vede subito che cosa userà la bozza.
+  function disegnaRiepilogo() {
+    replace(domande,
+      profiloCompleto && !toccate.size ? h('p', { class: 'foot mt-3' }, 'Le risposte vengono dal tuo profilo: cambia solo ciò che serve per questa scheda.') : null,
+      section('Le tue risposte', {},
+        list(...PASSI.map((ps, i) => cell({ title: `${i + 1}. ${ps.titolo}`, sub: ps.risposte().filter(Boolean).join(' · '), value: 'Modifica', onClick: () => vaiA(i, { daRiep: true }), label: `Modifica: ${ps.titolo}` })))),
+      h('button', { class: 'btn primary block mt-4', onClick: () => vaiA(BOZZA) }, 'Mostra la bozza'),
+      profiloCompleto ? null : h('button', { class: 'btn plain block mt-2', onClick: () => vaiA(PASSI.length - 1) }, icon('indietro'), 'Indietro'));
+    replace(anteprima);
+  }
+
+  function disegna() {
+    if (passo < PASSI.length) return disegnaPasso();
+    if (passo === RIEPILOGO) return disegnaRiepilogo();
+    replace(domande, h('button', { class: 'btn sm plain pl-1 mt-2', onClick: () => vaiA(RIEPILOGO) }, icon('indietro'), 'Modifica le risposte'));
+    return disegnaAnteprima();
+  }
+  const disegnaDomande = disegna; // le domande che ne nascondono altre ridisegnano il passo
 
   // ---- bozza
   const genera = () => {
@@ -154,6 +240,7 @@ export async function view(ctx) {
     return { ...ris, nonRimesse };
   };
 
+  const elencoGiorni = (lista) => lista.map((g) => GIORNI_BREVI[g - 1]).join(' ');
   const testoValore = (d) => (Array.isArray(d.valore) ? d.valore.map((g) => GIORNI_BREVI[g - 1]).join(' ') : String(d.valore));
 
   async function sostituisci(pe, si) {
@@ -166,12 +253,6 @@ export async function view(ctx) {
     manuali = manuali.filter((m) => !(m.seduta === si && m.posto === posto)).concat({ seduta: si, posto, exerciseId: ex.id, nome: ex.name });
     risultato = { ...sostituisciInBozza(risultato, pe.id, ex, { profilo: profiloBozza(), esercizi }), nonRimesse: [] };
     disegnaAnteprima();
-  }
-
-  function mostra() {
-    risultato = genera();
-    disegnaAnteprima();
-    anteprima.querySelector('.sec')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
   function disegnaAnteprima() {
@@ -218,10 +299,10 @@ export async function view(ctx) {
       groupF('Nell\'editor la bozza non è ancora salvata: puoi cambiare esercizi, serie, giorni e nome prima di salvarla.'));
   }
 
-  disegnaDomande();
+  disegna();
   const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
   return page({ title: 'Crea con la guida', large: false, back: { href: '#/schede', label: 'Schede' } },
-    h('p', { class: 'foot mt-2' }, 'Poche domande, tutte facoltative, per una bozza di scheda da modificare. Le risposte partono dal tuo profilo; lo cambi solo se scegli di salvarle. Puoi sempre creare una scheda a mano o chiederla a Claude.'),
+    h('p', { class: 'foot mt-2' }, 'Cinque passi brevi per una bozza da modificare, senza AI. Le risposte partono dal tuo profilo e lo cambiano solo se scegli di salvarle.'),
     mancanti.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, `Nel profilo mancano: ${mancanti.join(' e ')}. La bozza sarà più generica. `, h('a', { href: '#/profilo/dati' }, 'Completa il profilo'))) : null,
     domande,
     anteprima);

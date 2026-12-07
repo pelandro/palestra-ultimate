@@ -369,6 +369,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .iconbtn.sm, .chip { position: relative; }
 .iconbtn.sm::after, .chip::after { content: ''; position: absolute; inset: -3px; }
 .iconbtn.ghost { background: none; color: var(--accent-text); }
+.iconbtn.ghost.neutro { color: var(--label-2); } /* comandi di riga (sposta, togli): non competono con l'azione principale */
 
 .segmented { display: flex; background: var(--fill); border-radius: var(--r-sm); padding: 3px; gap: 2px; margin-bottom: 14px; }
 .segmented button, .segmented a {
@@ -379,10 +380,10 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 
 /* variante piccola (periodo, filtri): pillole su fondo trasparente, distinta dalla barra delle sezioni */
 .segmented.sm { background: none; padding: 0; gap: 6px; justify-content: flex-start; flex-wrap: wrap; }
-.segmented.sm button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-weight: 600; position: relative; }
+.segmented.sm button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); font-weight: 500; position: relative; }
 .segmented.sm button::after { content: ''; position: absolute; inset: -4px -2px; } /* area di tocco ≥ 44 px */
-.segmented.sm [aria-pressed='true'] { background: var(--label); color: var(--bg); box-shadow: none; }
-:root[data-theme='chiaro'] .segmented.sm [aria-pressed='true'] { background: var(--label); }
+/* stato selezionato dei filtri: lo stesso dei chip (accento pieno), in tutta l'app */
+.segmented.sm [aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: none; }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--gut)) 12px; padding: 2px var(--gut) 4px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
@@ -490,7 +491,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .delta { font-size: var(--fs-foot); font-weight: 700; white-space: nowrap; }
 .delta.up { color: var(--ok); } .delta.down { color: var(--skip); } .delta.flat { color: var(--label-2); }
 .meter { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; }
-.meter > i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.4s; }
+.meter > i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width var(--dur); }
 
 /* ---------- Calendario */
 .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -584,7 +585,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .saved.ok { color: var(--ok); }
 .saved.err { color: var(--danger); }
 .progress { height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; margin-top: 8px; }
-.progress > i { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.progress > i { display: block; height: 100%; background: var(--accent); transition: width var(--dur); }
 
 /* Timer di recupero (pillola fluttuante sopra l'area sicura) */
 .restpill {
@@ -748,7 +749,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 @keyframes fade { from { opacity: 0; } }
 .sh {
   position: absolute; left: 0; right: 0; bottom: var(--kb); max-width: 640px; margin: 0 auto; max-height: calc(92% - var(--kb)); overflow-y: auto; overscroll-behavior: contain;
-  pointer-events: auto; background: var(--bg); border-radius: var(--r) 14px 0 0;
+  pointer-events: auto; background: var(--bg); border-radius: var(--r-pannello);
   padding: 8px calc(var(--sar) + var(--gut)) calc(var(--sab) + 20px) calc(var(--sal) + var(--gut)); box-shadow: var(--shadow); animation: sheet-in 0.28s var(--ease);
 }
 .sh { background: var(--sheet-bg); }
@@ -894,8 +895,9 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .segmented .cursore-seg { position: absolute; z-index: 0; border-radius: var(--r-pill); background: var(--lg-cursore); box-shadow: var(--lg-cursore-ombra); pointer-events: none; }
 .segmented.scorre [aria-pressed='true'], .segmented.scorre [aria-current='page'] { background: transparent; box-shadow: none; }
 
-/* ---- pulsanti: il principale è vetro tinto (riflesso in alto a sinistra, filo luminoso, ombra del suo colore); tutti hanno la luce al tocco */
-.btn.primary { background-image: radial-gradient(120% 90% at 10% -12%, rgba(255, 255, 255, calc(0.3 * var(--lg-spec))), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 56%);
+/* ---- pulsanti: il principale è pieno nel contenuto; diventa vetro tinto (riflesso, filo luminoso, ombra del suo colore) solo nelle
+   barre e nei controlli che galleggiano sopra il contenuto (vetro solo per lo strato di navigazione). Tutti hanno la luce al tocco. */
+:is(.nav, .sessionbar, .sheet-bar, .restpill, .barra-tastiera, .banner-update, .toast) .btn.primary { background-image: radial-gradient(120% 90% at 10% -12%, rgba(255, 255, 255, calc(0.3 * var(--lg-spec))), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 56%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(0, 0, 0, 0.1), 0 8px 20px color-mix(in srgb, var(--accent) 26%, transparent), 0 2px 5px color-mix(in srgb, var(--accent) 16%, transparent); }
 .btn[disabled].primary { box-shadow: none; }
 /* luce al punto del tocco (ui/vetro.js scrive --px e --py e la classe .premuto) */

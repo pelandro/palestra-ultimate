@@ -100,13 +100,15 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   }
 
   // 5. Andamento stabile da diverse sedute (non è per forza un problema)
-  const stabili = trendsFor(workouts, exercises, addDays(today, -56), today).filter((t) => t.kind === 'stabile' && t.sessions >= 5).slice(0, 2);
+  // Salti, mobilità e potenza a ripetizioni progrediscono per qualità, non per numeri: un valore stabile lì non dice nulla.
+  const qualitativo = (ex) => ex?.categoria === 'mobilita' || ex?.categoria === 'pliometria' || (ex?.categoria === 'potenza' && ex?.measure === 'reps');
+  const stabili = trendsFor(workouts, exercises, addDays(today, -56), today).filter((t) => t.kind === 'stabile' && t.sessions >= 5 && !qualitativo(t.exercise)).slice(0, 2);
   for (const t of stabili) {
     out.push({
       id: `stabile:${t.exercise.id}:${t.sessions}`,
       level: 'info',
       title: `${t.exercise.name}: andamento stabile`,
-      text: `Il ${t.label} è rimasto simile nelle ultime ${t.sessions} sedute. In stagione può essere normale; se il tuo obiettivo è progredire, valuta di cambiare una sola variabile alla volta.`,
+      text: `Valore di riferimento (${t.label}) simile nelle ultime ${t.sessions} sedute. Non è per forza un problema: se vuoi progredire, valuta di cambiare una sola variabile alla volta.`,
       why: 'Cambiare più variabili insieme rende difficile capire che cosa funziona.',
       uncertainty: 'alta',
       actions: [{ label: 'Vedi andamento', kind: 'nav', href: `#/progressi/esercizio/${t.exercise.id}` }],

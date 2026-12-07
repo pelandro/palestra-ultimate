@@ -35,28 +35,31 @@ export async function hub(ctx) {
   root.append(h('a', { class: 'card tap gap-4', href: '#/profilo/dati', style: 'display:flex;align-items:center' },
     h('div', { class: 'fs-title2 fw-7', style: 'width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);flex:none' }, initials(profile.nome) || icon('profilo')),
     h('div', { class: 'grow' }, h('div', { class: 'fs-title3 fw-7' }, profile.nome || 'Il tuo profilo'),
-      h('div', { class: 'muted small' }, empty ? 'Da compilare quando vuoi' : [profile.ruoli, profile.faseStagione, history[0] ? `aggiornato il ${formatDate(history[0].at.slice(0, 10))}` : null].filter(Boolean).join(' · '))),
+      h('div', { class: 'muted small' }, empty ? 'Esperienza, obiettivi, disponibilità: da compilare quando vuoi' : [profile.ruoli, profile.faseStagione, history[0] ? `aggiornato il ${formatDate(history[0].at.slice(0, 10))}` : null].filter(Boolean).join(' · '))),
     icon('avanti', 'chev')));
+  // i dati dell'atleta si aprono dalla card in cima: qui non si ripetono
   root.append(groupH('Atleta'), list(
-    cell({ icon: 'profilo', tint: 't-gym', title: 'Dati atleta', sub: 'Esperienza, ruoli, obiettivi, disponibilità, attrezzatura', href: '#/profilo/dati' }),
     cell({ icon: 'cronometro', tint: 't-test', title: 'Test atletici', value: nSeries ? String(nSeries) : '', sub: 'Salti, sprint, cambi di direzione, forza', href: '#/progressi/test' }),
     cell({ icon: 'cuore', tint: 't-ultimate', title: 'Diario del recupero', sub: 'Sonno, stanchezza, indolenzimento (facoltativo)', onClick: () => recoverySheet(ctx, dateStr()) })));
   root.append(groupH('App'), list(
     cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
-    cell({ icon: 'cuore', tint: 't-info', title: 'Collegamento Garmin', sub: 'In prova: vedi quali dati arrivano dal tuo orologio', href: '#/profilo/garmin' }),
+    cell({ icon: 'polso', tint: 't-info', title: 'Collegamento Garmin', sub: 'In prova: vedi quali dati arrivano dal tuo orologio', href: '#/profilo/garmin' }),
     cell({ icon: 'orologio', tint: 't-ultimate', title: 'Promemoria', sub: 'Sedute, tornei, test e backup nel Calendario del telefono', href: '#/profilo/promemoria' }),
     cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultimo backup oggi' : `Ultimo backup ${days} giorni fa`, href: '#/profilo/backup' })));
-  root.append(groupH('Programmazione con Claude'), list(cell({ icon: 'lampadina', tint: 't-ultimate', title: 'Chiedi una scheda a Claude', sub: 'L\'app prepara un riepilogo dei tuoi dati; incolli la proposta e la approvi tu', href: '#/schede/claude' })),
-    groupF('Nulla viene inviato da questa app: copi e incolli tu, e le schede cambiano solo se approvi.'));
+  // «Chiedi una scheda a Claude» sta in Allenamento, accanto alle schede: non si ripete qui
   // Identificativo dei file in uso: lo comunica il service worker attivo (se c'è).
   const build = h('span', { class: 'num' }, '…');
   chiediBuild().then((b) => { build.textContent = b || 'non disponibile'; });
-  root.append(groupH('Informazioni'), list(
-    cell({ icon: 'info', tint: 't-info', title: 'Versione', value: VERSIONE_APP }),
+  // i dettagli tecnici (file, formato, misure dello schermo) servono per una diagnosi: restano a un tocco, chiusi
+  const tecnici = h('div', { class: 'mt-3', hidden: true, id: 'dettagli-tecnici' }, list(
     cell({ icon: 'lista', tint: 't-gray', title: 'Identificativo dei file', right: build }),
     cell({ icon: 'archivio', tint: 't-gray', title: 'Formato dei dati', value: String(FORMATO) }),
-    cell({ icon: 'info', tint: 't-gray', title: 'Schermo', sub: schermoTesto() }),
+    cell({ icon: 'info', tint: 't-gray', title: 'Schermo', sub: schermoTesto() })));
+  root.append(groupH('Informazioni'), list(
+    cell({ icon: 'info', tint: 't-info', title: 'Versione', value: VERSIONE_APP }),
     cell({ icon: 'carica', tint: 't-gym', title: 'Controlla aggiornamenti', cls: 'accent', chevron: false, onClick: () => controllaAggiornamenti() })),
+  h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', 'aria-controls': 'dettagli-tecnici', onClick: (ev) => { tecnici.hidden = !tecnici.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!tecnici.hidden)); ev.currentTarget.textContent = tecnici.hidden ? 'Dettagli tecnici' : 'Nascondi i dettagli tecnici'; } }, 'Dettagli tecnici'),
+  tecnici,
   groupF('Palestra Ultimate. I dati restano su questo dispositivo. Le indicazioni dell\'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.'));
   if (app.persisted === false && !isInstalled()) root.append(groupF('Archiviazione non ancora protetta: aggiungi l\'app alla schermata Home e fai backup regolari.'));
   return root;

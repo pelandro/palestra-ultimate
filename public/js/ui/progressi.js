@@ -101,9 +101,10 @@ export async function riepilogo(ctx, params) {
   let period = ['S', 'M', '6M', 'A'].includes(params?.query?.get('p')) ? params.query.get('p') : 'M';
   const box = h('div');
   // la risposta a «Sto diventando un atleta migliore?» è in cima: dati reali, mai un punteggio
-  root.append(h('div', { class: 'sec mb-4' }, await cardAtleta(ctx, data)),
-    h('div', { class: 'sec mb-4' }, list(cell({ icon: 'regola', tint: 't-gray', title: 'Confronta due periodi', sub: 'Per esempio le ultime 8 settimane e le 8 precedenti', href: '#/progressi/confronto' }))));
-  root.append(segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo', { piccolo: true }), box);
+  root.append(h('div', { class: 'sec mb-4' }, await cardAtleta(ctx, data)));
+  // il periodo sta subito sopra i numeri che cambia; il confronto tra due periodi chiude la pagina
+  root.append(segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo', { piccolo: true }), box,
+    section(null, {}, list(cell({ icon: 'regola', tint: 't-gray', title: 'Confronta due periodi', sub: 'Per esempio le ultime 8 settimane e le 8 precedenti', href: '#/progressi/confronto' }))));
 
   function draw() {
     const bs = buckets(period, today);
@@ -187,11 +188,9 @@ export async function riepilogo(ctx, params) {
     // 5. Tendenze e 6. record
     const trends = trendsFor(data.workouts, exercises, from, to);
     const recs = recentRecords(data.workouts, from, to);
-    // riepilogo in quattro numeri (solo dati registrati), poi i grafici principali; il resto si apre a richiesta
+    // due numeri che non hanno una card propria (allenamenti e costanza sono nelle card qui sotto), poi i grafici; il resto a richiesta
     const serieLavoro = vg ? vg.serie : 0;
     const tiles = h('div', { class: 'grid2 mb-3' },
-      statTile(String(counted.length + evs.length), 'Allenamenti', { icon: 'schede', tint: 't-gym' }),
-      statTile(adh.planned ? `${adh.pct}%` : '—', adh.planned ? 'Costanza' : 'Costanza (nessuna prevista)', { icon: 'anelli', tint: 't-ultimate' }),
       statTile(serieLavoro ? String(Math.round(serieLavoro)) : '—', 'Serie di lavoro', { icon: 'progressi', tint: 't-gym' }),
       statTile(totLoad ? kgFmt(totLoad) : '—', 'Carico (RPE × minuti)', { icon: 'fiamma', tint: 't-torneo' }));
     replace(box, tiles, h('div', { class: 'grid-wide' }, cards),
@@ -286,28 +285,27 @@ export async function esercizio(ctx, { id, query }) {
   if (!allHist.length && !measured.length) { root.append(empty('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio.')); return root; }
   const kg = ex.measure === 'kg_reps' || ex.measure === 'kg_time';
 
+  // una sola stima del massimale in pagina: quella di «Massimali e carichi» (robusta, con data e affidabilità). La miglior stima di una
+  // serie singola compare solo se quella non c'è.
+  const rif = kg ? riferimentoCarico({ workouts, tests, exerciseId: id, today: dateStr() }) : null;
   const recBox = h('div', { class: 'grid2' });
   if (rec.maxLoad) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, rec.maxLoad.totale ? 'Carico totale massimo' : 'Carico massimo')), h('div', { class: 'mid' }, `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`), h('div', { class: 'foot' }, `${rec.maxLoad.totale ? 'Scritto da te, corpo compreso' : 'Misurato'} · ${formatDate(rec.maxLoad.date)}`)));
-  if (rec.bestE1rm) recBox.append(h('div', { class: 'card' }, cardHead('tendenza', 'Miglior stima', { tint: 't-gym' }), h('div', { class: 'mid' }, `≈ ${kgFmt(rec.bestE1rm.value)} kg`), h('div', { class: 'foot' }, `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`)));
+  if (rec.bestE1rm && !rif?.stima) recBox.append(h('div', { class: 'card' }, cardHead('tendenza', 'Miglior stima', { tint: 't-gym' }), h('div', { class: 'mid' }, `≈ ${kgFmt(rec.bestE1rm.value)} kg`), h('div', { class: 'foot' }, `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`)));
   if (measured.length && !kg) recBox.append(h('div', { class: 'card' }, cardHead('cronometro', 'Massimale testato', { tint: 't-test' }), h('div', { class: 'mid' }, `${kgFmt(measured[0].value)} kg × ${measured[0].reps}`), h('div', { class: 'foot' }, `Prova di forza · ${formatDate(measured[0].date)}`)));
   if (rec.maxReps) recBox.append(h('div', { class: 'card' }, cardHead('medaglia', 'Più ripetizioni', { tint: 't-gym' }), h('div', { class: 'mid' }, String(rec.maxReps.reps)), h('div', { class: 'foot' }, formatDate(rec.maxReps.date))));
   if (rec.maxDuration) recBox.append(h('div', { class: 'card' }, cardHead('cronometro', 'Durata più lunga', { tint: 't-gym' }), h('div', { class: 'mid' }, `${rec.maxDuration.sec} s`), h('div', { class: 'foot' }, formatDate(rec.maxDuration.date))));
   root.append(recBox);
+  const st = kg ? storiaStime(workouts, id) : [];
   if (kg) {
-    const rif = riferimentoCarico({ workouts, tests, exerciseId: id, today: dateStr() });
     if (rif.prova || rif.stima || rif.ultimo) {
       const snap = istantanea(rif);
       root.append(section('Massimali e carichi', {}, blocchiRiferimento(snap), ...rif.note.map((n) => h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, n)), groupF(NOTA_RIFERIMENTI)));
-      // come è cambiata la stima seduta dopo seduta (si ricalcola dallo storico, che non cambia mai)
-      const st = storiaStime(workouts, id);
-      if (st.length >= 3) root.append(section('Stima nel tempo', {}, h('div', { class: 'card' }, lineChart(st.map((x) => ({ date: x.date, label: formatShort(x.date), y: x.value, detail: `${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}` })), { unit: 'kg', summary: { k: 'Stima attuale', v: kgFmt(st[st.length - 1].value), unit: 'kg', d: formatDate(st[st.length - 1].date) } }),
-        h('p', { class: 'foot mt-2' }, 'Mediana delle migliori delle ultime 3 sedute: una seduta anomala non la sposta. Una stima senza RPE o RIR può risultare per difetto.'))));
     }
   }
 
   let range = ['3M', '6M', 'A', 'T'].includes(query?.get('p')) ? query.get('p') : 'T';
   const charts = h('div');
-  root.append(h('div', { class: 'mt-4' }, segmented([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], range, (v) => { range = v; drawCharts(); }, 'Periodo', { piccolo: true })), charts);
+  root.append(section('Andamento', {}, segmented([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], range, (v) => { range = v; drawCharts(); }, 'Periodo', { piccolo: true }), charts));
   function drawCharts() {
     const from = range === 'T' ? '0000' : addDays(dateStr(), range === '3M' ? -91 : range === '6M' ? -182 : -365);
     const hist = allHist.filter((p) => p.date >= from);
@@ -325,7 +323,11 @@ export async function esercizio(ctx, { id, query }) {
     if (kg && conCarico) {
       const totale = hist.some((p) => p.usesBodyweight);
       cards.push(card(totale ? 'Carico totale più alto per seduta' : 'Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg', totale ? 'Solo i carichi che hai scritto, corpo compreso. Il peso corporeo automatico non è un carico: si segue nelle ripetizioni.' : null));
-      cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie di lavoro con carico fino a 10 ripetizioni, contando anche le ripetizioni in riserva se hai registrato RPE o RIR: non è un massimale testato. Il riscaldamento e le serie lontane dal cedimento non contano.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)'));
+      // stima del massimale: con almeno 3 stime robuste si mostra quella (mediana delle ultime sedute, come in «Massimali e carichi»),
+      // altrimenti la stima seduta per seduta
+      const stP = st.filter((x) => x.date >= from);
+      if (st.length >= 3) cards.push(card('Massimale stimato', 'tendenza', stP.map((x) => ({ date: x.date, label: formatShort(x.date), y: x.value, detail: `${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}` })), 'kg', 'Stima, non un massimale testato: mediana delle migliori delle ultime 3 sedute, così una seduta anomala non la sposta. Senza RPE o RIR può risultare per difetto.', 'var(--c-ultimate)'));
+      else cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie di lavoro con carico fino a 10 ripetizioni, contando anche le ripetizioni in riserva se hai registrato RPE o RIR: non è un massimale testato. Il riscaldamento e le serie lontane dal cedimento non contano.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)'));
       cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg', hist.some((p) => p.autoBodyweightSets) ? 'Carico × ripetizioni; il peso corporeo automatico è incluso.' : null));
     }
     // serie senza carico (per esempio trazioni a corpo libero): si segue il numero di ripetizioni

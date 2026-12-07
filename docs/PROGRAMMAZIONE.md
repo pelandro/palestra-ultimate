@@ -108,8 +108,11 @@ La sostituzione in seduta e «Aggiungi alternativa» nell'editor usano lo stesso
 **bozza** che si apre nell'editor normale, dove si cambia tutto prima di salvarla. Le fonti nuove sono in
 `docs/kit/06_motore_schede_fonti.md` (MB41–MB49, abstract verificati); ciò che le fonti non dicono è dichiarato **scelta applicata**.
 
-**Questionario adattivo.** Poche domande, tutte facoltative, che partono dal profilo e lo aggiornano solo con «Salva le risposte nel
-profilo» (si salvano solo le risposte cambiate, con `repo.saveProfile`). Ogni domanda decide qualcosa:
+**Questionario adattivo.** Poche domande, tutte facoltative, in cinque passi (Obiettivo, Sport e stagione, Tempo, Esperienza,
+Attenzioni) con l'avanzamento visibile, Indietro e Avanti; poi tutte le risposte insieme, ognuna con «Modifica», prima della bozza.
+Se il profilo ha già obiettivo principale, sport, sedute, minuti ed esperienza si parte dalle risposte (non si richiede ciò che si
+sa). Le risposte partono dal profilo e lo aggiornano solo con «Salva le risposte nel profilo» (si salvano solo le risposte cambiate,
+con `repo.saveProfile`). Ogni domanda decide qualcosa:
 
 | Domanda | Che cosa decide |
 |---|---|

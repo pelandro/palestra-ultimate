@@ -253,12 +253,16 @@ export async function view(ctx, { id }) {
         e.skipReason === 'sostituito' ? null : h('button', { class: 'btn sm gray mt-2', onClick: () => { mutateEntry(e.id, (x) => ({ ...x, skipped: false, skipReason: '' })); active = active || firstUndone(); redrawAll(); drawBar(); } }, 'Riprendi'));
       return card;
     }
-    if (e.plan?.loadCriterion || e.plan?.note) card.append(h('p', { class: 'foot mt-2' }, [e.plan.loadCriterion, e.plan.note].filter(Boolean).join(' — ')));
+    // Criterio di carico e indicazione della fase servono quando si lavora su quell'esercizio: nelle altre card restano nascosti
+    // (meno testo da scorrere con una mano). La nota scritta nella scheda si vede sempre.
+    const corrente = live() && unitaSerie(e).some((u) => u.righe.some((z) => z.id === active));
+    const criteri = [corrente || !live() ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean);
+    if (criteri.length) card.append(h('p', { class: 'foot mt-2' }, criteri.join(' — ')));
     if (last) card.append(h('div', { class: 'last' }, 'Ultima volta · ', h('b', { class: 'num' }, lastText(last, e.measure)), ` · ${formatDate(last.date)}`));
     const cmp = confrontoUltima(e, last);
     if (cmp) card.append(h('div', { class: 'foot mt-1' }, cmp));
     if (e.caricoProposto) card.append(propostaBox(e));
-    const rf = hintFase(e, ex);
+    const rf = corrente ? hintFase(e, ex) : null;
     if (rf) card.append(h('p', { class: 'foot mt-2' }, rf));
     const box = h('div', { class: 'sets' });
     // Si disegnano le «serie»: nei lavori unilaterali Dx e Sx insieme sono una riga sola (core/lati.js).

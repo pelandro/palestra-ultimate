@@ -3,7 +3,7 @@ import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, 
 import { replace } from './dom.js';
 import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft } from '../core/programs.js';
 import { startFromProgram } from '../data/sessione.js';
-import { showExercise, conControlloSeduta, CAT_ICON } from './comuni.js';
+import { showExercise, conControlloSeduta, CAT_ICON, undoToast } from './comuni.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
@@ -27,13 +27,16 @@ export async function list_(ctx) {
   const archived = all.filter((p) => p.archived);
   const root = page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
-  root.append(list(
+  // modi per creare una scheda (oltre al «+», che apre l'editor vuoto): prima la scheda attuale, che si usa ogni giorno
+  const nuove = (titolo) => section(titolo, {}, list(
     cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' }),
-    cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Poche domande, una bozza da modificare: senza AI', href: '#/schede/guidata' })), h('div', { style: 'height:12px' }));
+    cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Cinque passi, una bozza da modificare: senza AI', href: '#/schede/guidata' }),
+    cell({ icon: 'carica', tint: 't-gray', tileLg: true, title: 'Importa una scheda', bold: true, sub: 'Incolla il testo di una scheda', href: '#/schede/importa' })));
+  if (daRivedere && programs.length) root.append(nuove('Nuova scheda')); // una proposta da rivedere è la cosa da fare ora
   if (!programs.length) {
-    root.append(empty('schede', 'Nessuna scheda', 'Crea la tua prima scheda o importala da un testo. Puoi anche allenarti con una seduta libera dalla schermata Oggi.',
-      h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda'),
-      h('a', { class: 'btn gray block', href: '#/schede/importa' }, icon('carica'), 'Importa')));
+    root.append(nuove(null));
+    root.append(empty('schede', 'Nessuna scheda', 'Creala a mano o con uno dei modi qui sopra. Puoi anche allenarti con una seduta libera da Oggi.',
+      h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda')));
   } else {
     const cur = programs.find((p) => p.isCurrent);
     const row = (p) => {
@@ -46,7 +49,7 @@ export async function list_(ctx) {
     if (cur) root.append(section('Scheda attuale', {}, list(row(cur))));
     const others = programs.filter((p) => p.id !== cur?.id);
     if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(row))));
-    root.append(h('a', { class: 'btn gray block mt-4', href: '#/schede/importa' }, icon('carica'), 'Importa una scheda'));
+    if (!daRivedere) root.append(nuove('Nuova scheda'));
   }
   if (archived.length) root.append(groupH('Archiviate'), list(...archived.map((p) => cell({ title: p.name, sub: 'Archiviata', href: `#/schede/${p.id}` }))));
   return root;
@@ -169,9 +172,13 @@ export async function editor(ctx, params) {
         return h('div', { class: 'cell pr-2', 'data-flip': `e-${pe.id}` },
           h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:var(--sp-1) 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, describePlan(pe, ex?.measure))),
-          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta su', disabled: ei === 0, onClick: () => move(s.exercises, ei, -1) }, icon('su')),
-          h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Sposta giù', disabled: ei === s.exercises.length - 1, onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
-          h('button', { class: 'iconbtn sm ghost', style: 'color:var(--danger)', 'aria-label': `Togli ${ex?.name}`, onClick: () => { s.exercises.splice(ei, 1); touch(); draw(); } }, icon('chiudi')));
+          // comandi di riga neutri (grigi): l'accento resta per l'azione principale della pagina; togliere si annulla dall'avviso
+          h('button', { class: 'iconbtn sm ghost neutro', 'aria-label': 'Sposta su', disabled: ei === 0, onClick: () => move(s.exercises, ei, -1) }, icon('su')),
+          h('button', { class: 'iconbtn sm ghost neutro', 'aria-label': 'Sposta giù', disabled: ei === s.exercises.length - 1, onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
+          h('button', { class: 'iconbtn sm ghost neutro', 'aria-label': `Togli ${ex?.name}`, onClick: () => {
+            const [tolto] = s.exercises.splice(ei, 1); touch(); draw();
+            undoToast(`${ex?.name || 'Esercizio'} tolto`, () => { s.exercises.splice(Math.min(ei, s.exercises.length), 0, tolto); touch(); draw(); });
+          } }, icon('chiudi')));
       })),
       h('button', { class: 'btn sm plain mt-2 pl-0', onClick: async () => {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });

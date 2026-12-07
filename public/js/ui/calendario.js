@@ -90,7 +90,8 @@ export async function view(ctx, params) {
   const monthAdh = adherence(plan.items, first, addDays(next + '-01', -1), today);
   const done = data.workouts.filter((w) => isCounted(w) && monthKey(w.date) === month).length;
   const evDone = data.events.filter((e) => e.status === 'svolto' && !e.deletedAt && monthKey(e.date) === month).length;
-  return page({ title: 'Calendario', actions: [navButton('piu', { href: `#/attivita/nuova?data=${today}`, label: 'Aggiungi un\'attività' })] },
+  // nel mese non c'è il «+» in alto: sotto la griglia ci sono già «Attività» e «Seduta libera» per il giorno scelto (un solo posto)
+  return page({ title: 'Calendario' },
     tabs('mese', first),
     h('div', { class: 'card', style: 'padding:var(--sp-3) var(--sp-2)' }, // ai lati poco margine: le caselle dei giorni restano larghe da toccare anche a 320 px
       h('div', { class: 'cal-head', style: 'padding:0 var(--sp-2)' },

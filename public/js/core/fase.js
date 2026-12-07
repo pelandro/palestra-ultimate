@@ -14,8 +14,8 @@ export const FASI = {
   lontano: 'Lontano dalle gare',
   avvicinamento: 'Avvicinamento a una gara',
   'settimana-gara': 'Settimana di gara',
-  torneo: 'Durante il torneo',
-  'dopo-torneo': 'Dopo il torneo',
+  torneo: 'Giorno di gara',
+  'dopo-torneo': 'Dopo una gara',
   'senza-calendario': 'Nessuna gara in calendario',
 };
 
@@ -40,12 +40,12 @@ const INDICAZIONI = {
     ruoli: { principale: 'Mantieni, con poche serie e carichi che non stancano; non farlo nelle 48 ore prima della gara.', potenza: 'Mantieni la qualità: poche ripetizioni, massima intenzione, non nelle 48 ore prima della gara.', complementare: 'Valuta di saltarlo o ridurlo.', prevenzione: 'Mantienilo, è leggero.' },
   },
   torneo: {
-    testo: 'Torneo in corso: il carico di gioco è alto. In palestra, se c\'è, solo mantenimento breve; guarda il carico reale di ogni giornata.',
-    perche: 'Durante il torneo il carico viene dalle partite; aggiungere palestra pesante peggiora il recupero tra una giornata e l\'altra (MB17).',
+    testo: 'Gara in corso: il carico di gioco è alto. In palestra, se c\'è, solo mantenimento breve; guarda il carico reale di ogni giornata.',
+    perche: 'Durante una gara il carico viene dalle partite; aggiungere palestra pesante peggiora il recupero tra una giornata e l\'altra (MB17).',
     ruoli: { principale: 'Solo se serve, molto leggero.', complementare: 'Salta.', prevenzione: 'Mantienilo se non pesa.' },
   },
   'dopo-torneo': {
-    testo: 'Dopo il torneo: rientro graduale. Riparti con meno volume e senza aumentare i carichi finché non ti senti recuperato.',
+    testo: 'Dopo una gara: rientro graduale. Riparti con meno volume e senza aumentare i carichi finché non ti senti recuperato.',
     perche: 'Dopo una gara il recupero completo può richiedere più di 72 ore (calcio; MB25) e dopo un torneo di più giorni non c\'è un protocollo stabilito per l\'Ultimate: dipende dal torneo e da come stai (MB18).',
     ruoli: { principale: 'Riparti leggero e osserva come vanno le serie.', complementare: 'Valuta di rimandarlo.' },
   },

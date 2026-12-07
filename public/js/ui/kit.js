@@ -52,6 +52,12 @@ const ICONE = {
   anelli: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/>',
   cuore: '<path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.6-7.5 10-7.5 10z"/>',
   esci: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l4-4-4-4M14 12H4"/>',
+  // categorie degli esercizi: un simbolo per significato (salti, core, prevenzione non riusano icone di altre funzioni)
+  salto: '<path d="M4 20.5h16M12 16.5V4M7.5 8.5 12 4l4.5 4.5"/>',
+  core: '<rect x="7" y="3.5" width="10" height="17" rx="4"/><path d="M7 9.2h10M7 14.8h10M12 3.5v17"/>',
+  scudo: '<path d="M12 3.5 5 6.2v5.3c0 4.4 3 7.8 7 9 4-1.2 7-4.6 7-9V6.2z"/><path d="m9 12 2.2 2.2L15.3 10"/>',
+  // orologio da polso (dati dell'orologio): diverso dall'orologio dei promemoria e dal cuore del diario
+  polso: '<rect x="6.5" y="7" width="11" height="10" rx="3"/><path d="M9 7l.7-3.5h4.6L15 7M9 17l.7 3.5h4.6L15 17M12 10v2.3l1.5 1"/>',
 };
 
 export function icon(name, cls = '') {
