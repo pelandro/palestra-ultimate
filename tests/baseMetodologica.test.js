@@ -48,6 +48,8 @@ test('richiesta: base inclusa di default (prima dei dati), escludibile, JSON sem
   assert.ok(con.indexOf('BASE METODOLOGICA') < con.indexOf('DATI (JSON)'));
   assert.ok(!senza.includes('BASE METODOLOGICA') && !senza.includes('"basis"') && !senza.includes('MB6'));
   assert.match(con, /citalo in "basis"/);
+  assert.match(con, /elenco di al massimo 4 ID/);
+  assert.match(con, /al massimo 300 caratteri/);
   for (const t of [con, senza]) assert.deepEqual(JSON.parse(t.slice(t.lastIndexOf('DATI (JSON)') + 'DATI (JSON)'.length).trim()), s);
   assert.ok(!/api[_-]?key|sk-ant/i.test(con));
   assert.ok(riassuntoContenuto(s, con, { base: true }).righe.some((r) => r.includes(`${BASE.length} punti`)));

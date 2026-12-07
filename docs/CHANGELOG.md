@@ -1,5 +1,9 @@
 # Cronologia delle modifiche
 
+## 0.21.1
+
+- **Richiesta a Claude**: ora dice subito i limiti che l'app controlla alla risposta: al massimo 4 punti della base metodologica in «basis» per esercizio e 300 caratteri per ogni testo breve (2000 per la motivazione generale). Prima il limite compariva solo come errore dopo l'incolla. Nessun cambio dei dati.
+
 ## 0.21.0
 
 Revisione dell'interfaccia secondo le linee guida Apple (HIG), senza cambi della logica di allenamento né del formato dei dati.

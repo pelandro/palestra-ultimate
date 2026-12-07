@@ -37,6 +37,7 @@ export const LIMITI = {
   durataSec: [1, 600],
   rpe: [1, 10],
   recuperoSec: [0, 600],
+  basis: 4,
   testoBreve: 300,
   testoLungo: 2000,
   domande: 8,
@@ -356,7 +357,7 @@ Se, leggendo i dati, ti manca un'informazione indispensabile (per esempio le set
 COME RISPONDERE
 Rispondi con UN SOLO oggetto JSON valido, senza testo prima o dopo (un blocco di codice è tollerato). Hai due possibilità.
 
-A) Proposta di scheda ("type": "plan"). Limiti: da 1 a ${LIMITI.sedute} sedute; da 1 a ${LIMITI.eserciziPerSeduta} esercizi per seduta; "sets" da ${LIMITI.serie[0]} a ${LIMITI.serie[1]}; "repsMin"/"repsMax" da ${LIMITI.ripetizioni[0]} a ${LIMITI.ripetizioni[1]} (per esercizi a ripetizioni) oppure "durationMin"/"durationMax" da ${LIMITI.durataSec[0]} a ${LIMITI.durataSec[1]} secondi (per esercizi a tempo); "rpe" da ${LIMITI.rpe[0]} a ${LIMITI.rpe[1]}; "restSec" da ${LIMITI.recuperoSec[0]} a ${LIMITI.recuperoSec[1]}; "weekdays" 1=lunedì … 7=domenica (facoltativo; rispetta i giorni disponibili). Campi obbligatori: name, rationale, sessions (con name e exercises), per ogni esercizio exerciseId, sets, ripetizioni o durata e "rationale"; inoltre assumptions, uncertainties (almeno una, con topic e level), missingData e warnings (anche vuoti: []). Facoltativi: goal, intent, loadCriterion, progression, note, alternatives, changes, pairedWithPrevious (true o false, vedi regola 15), role (principale, potenza, complementare, prevenzione o mobilita)${base ? ', basis (elenco di ID della base metodologica, per esempio ["MB6"])' : ''}.
+A) Proposta di scheda ("type": "plan"). Limiti: da 1 a ${LIMITI.sedute} sedute; da 1 a ${LIMITI.eserciziPerSeduta} esercizi per seduta; "sets" da ${LIMITI.serie[0]} a ${LIMITI.serie[1]}; "repsMin"/"repsMax" da ${LIMITI.ripetizioni[0]} a ${LIMITI.ripetizioni[1]} (per esercizi a ripetizioni) oppure "durationMin"/"durationMax" da ${LIMITI.durataSec[0]} a ${LIMITI.durataSec[1]} secondi (per esercizi a tempo); "rpe" da ${LIMITI.rpe[0]} a ${LIMITI.rpe[1]}; "restSec" da ${LIMITI.recuperoSec[0]} a ${LIMITI.recuperoSec[1]}; "weekdays" 1=lunedì … 7=domenica (facoltativo; rispetta i giorni disponibili). Campi obbligatori: name, rationale, sessions (con name e exercises), per ogni esercizio exerciseId, sets, ripetizioni o durata e "rationale"; inoltre assumptions, uncertainties (almeno una, con topic e level), missingData e warnings (anche vuoti: []). Facoltativi: goal, intent, loadCriterion, progression, note, alternatives, changes, pairedWithPrevious (true o false, vedi regola 15), role (principale, potenza, complementare, prevenzione o mobilita)${base ? ', basis (elenco di al massimo ${LIMITI.basis} ID della base metodologica, per esempio ["MB6"]: scegli i più importanti)' : ''}. Lunghezza dei testi: ogni testo breve (rationale dell'esercizio, intent, loadCriterion, progression, note, voci di assumptions, missingData, warnings, uncertainties e changes) al massimo ${LIMITI.testoBreve} caratteri; il "rationale" generale al massimo ${LIMITI.testoLungo}.
 
 Esempio SOLO del formato (non è una raccomandazione e i valori vanno sostituiti):
 ${JSON.stringify(esempio, null, 2)}
@@ -498,7 +499,7 @@ export function validaRisposta(testoIncollato, ctx = {}) {
           }
           const basis = [];
           if (e.basis != null) {
-            if (!Array.isArray(e.basis) || e.basis.length > 4) errors.push(`${w}: «basis» deve essere un elenco di al massimo 4 ID della base metodologica.`);
+            if (!Array.isArray(e.basis) || e.basis.length > LIMITI.basis) errors.push(`${w}: «basis» deve essere un elenco di al massimo ${LIMITI.basis} ID della base metodologica.`);
             else for (const b of e.basis) { if (!BASE_IDS.has(b)) errors.push(`${w}: punto della base sconosciuto «${b}» (ID validi: MB1…MB${BASE.length}).`); else if (!basis.includes(b)) basis.push(b); }
           }
           const exInfo = ctx.esercizi?.get?.(e.exerciseId);
