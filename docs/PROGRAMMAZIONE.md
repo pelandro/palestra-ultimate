@@ -192,7 +192,19 @@ e d'anca in almeno `dose.forzaEsposizioni` sedute (MB32); prevenzione per chi co
 muscolo è sotto il riferimento, prima ai complementari e monoarticolari, fino a `dose.serieMaxComplementare` per esercizio e
 `dose.serieMaxMuscoloSeduta` per muscolo e seduta, mai alla prevenzione, mai oltre il tempo; con obiettivo massa un esercizio in più
 per il muscolo scoperto; equilibrio tra spinta e tirata e tra ginocchio e anca e serie fuori fascia con lo stesso controllo di qualità
-delle schede manuali, al massimo `motore.iterazioniCorrezione` passaggi.
+delle schede manuali, al massimo `motore.iterazioniCorrezione` passaggi. Anche le serie per riequilibrare restano **nel tempo
+disponibile** (0.23.0): prima facevano togliere polpacci e spalla per una quarta o quinta serie di stacco; lo squilibrio che resta si
+vede nei controlli, come segnalazione.
+
+**Superset automatici** (0.23.0, MB55). Il motore abbina in coppia **solo lavori complementari compatibili** (le regole di
+`compatibili()`, sezione «Superset»), preferendo spinta e tirata e poi l'esercizio più vicino nell'ordine della seduta. Non abbina
+mai i lavori principali, i salti, la potenza, lo sprint, l'equilibrio su una gamba e la mobilità. Con esperienza (da «1–3 anni»)
+sempre; per chi inizia o non ha indicato l'esperienza **solo se la seduta non sta nel tempo**, prima di togliere lavoro, perché
+gestire due esercizi insieme è una cosa in più da imparare. Dopo ogni aggiunta, taglio o sostituzione le coppie si rifanno da capo e
+si ricontrollano con `normalizza` (una coppia non più valida si scioglie, mai un blocco). Il tempo risparmiato resta alla scheda
+(volume di riferimento, caviglia, prevenzione), sempre entro i minuti. Il «Perché così» elenca le coppie e dice che la seduta si
+sente più faticosa; nell'editor si separano con l'interruttore. Il modello a 2 sedute per chi gioca ha ora anche i **polpacci**
+nella seconda seduta (posto facoltativo: tendine d'Achille e corsa, MB51).
 
 **Tempo.** Per stare nei minuti si tolgono prima i posti facoltativi che non servono a priorità od obiettivi, poi gli altri
 facoltativi (tenendone uno), poi serie dei complementari e dei principali sopra il minimo, infine un complementare intero (mai
@@ -336,9 +348,9 @@ carico sui tendini, MB50–MB51).
 
 ## Superset
 
-Un **superset** è una coppia di esercizi fatti uno dopo l'altro: una serie del primo, una serie del secondo, e **un solo recupero** a fine giro. Serve a risparmiare tempo, non a fare di più. L'app non li propone mai da sola e non sono la regola: un esercizio alla volta resta il modo normale.
+Un **superset** è una coppia di esercizi fatti uno dopo l'altro: una serie del primo, una serie del secondo, e **un solo recupero** a fine giro. Serve a risparmiare tempo, non a fare di più. Nelle schede scritte a mano li sceglie l'utente; la creazione guidata li propone solo tra lavori complementari compatibili (sezione «Creazione guidata»), sempre separabili.
 
-**Nessuna delle ricerche fornite parla di superset** (né i documenti di partenza, né i punti MB1–MB31). Le regole qui sotto sono quindi **scelte prudenti dell'app**, non risultati di studi, e sono dichiarate come tali. Il principio: il superset può togliere tempo ai lavori leggeri e complementari, mai qualità alla forza, ai salti e alla potenza (MB17 dice solo che i complessi e il contrasto sono un'opzione, non un obbligo).
+**Che cosa dicono le ricerche.** Una meta-analisi (Zhang 2025, MB55, `docs/kit/07`) trova che i superset danno ripetizioni e volume simili in meno tempo e adattamenti simili di forza e massa, con sforzo percepito e carico interno più alti; con muscoli opposti si fanno più ripetizioni, con lo stesso muscolo il volume cala. **Le regole di compatibilità qui sotto restano scelte prudenti dell'app**: la ricerca conferma solo quella sullo stesso gruppo e movimento, e nessuno studio riguarda salti, potenza o l'Ultimate. Il principio: il superset può togliere tempo ai lavori leggeri e complementari, mai qualità alla forza, ai salti e alla potenza (MB17 dice solo che i complessi e il contrasto sono un'opzione, non un obbligo).
 
 Si possono abbinare solo due esercizi che stanno uno dopo l'altro nella scheda e soddisfano **tutte** queste condizioni (le calcola `compatibili()` in `core/superset.js` dai dati del catalogo e dal recupero scelto):
 
@@ -384,7 +396,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
-| `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. Nessuna ricerca fornita riguarda i superset. |
+| `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell'app. |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
@@ -485,11 +497,19 @@ Le ricerche integrative (`docs/kit/04_ricerche_integrative.md`, punti MB20–MB3
 - **Non stabilito dalle ricerche** (quindi resta «scelta applicata»): volume settimanale ottimale per atleti di Ultimate, durata del taper per tornei di più giorni, definizione di stallo, deload, valori di riferimento dei test per maschi di 18–25 anni, protocolli ufficiali WFDF o USA Ultimate di prevenzione e recupero.
 - **Rapporto acuto/cronico (ACWR):** contestato; l'app non lo usa per prevedere infortuni e lo dice nelle segnalazioni sul volume.
 
-Il documento `docs/kit/07_isometrie_sprint_caviglia.md` (MB50–MB54, dicembre 2026) aggiunge: tenute isometriche pesanti e
+Il documento `docs/kit/07_isometrie_sprint_caviglia.md` (MB50–MB55, dicembre 2026) aggiunge: tenute isometriche pesanti e
 allungate utili con poca fatica ma non sostitutive della forza dinamica (MB50); tendini che si adattano all'intensità del carico, non
 al tipo di contrazione (MB51); sprint normali efficaci quanto quelli con slittino per l'accelerazione (MB52); equilibrio su una gamba
 per la caviglia, con prove dal calcio e una sola prova diretta, piccola, nell'Ultimate (MB53); Nordic a volume basso sufficiente per
-la forza eccentrica, con risultati discordanti sull'architettura del muscolo (MB54).
+la forza eccentrica, con risultati discordanti sull'architettura del muscolo (MB54); superset efficienti a parità di volume, con
+più fatica percepita, meglio tra muscoli opposti (MB55).
+
+**Pratica dei preparatori** (non una fonte scientifica). Alcune schede reali di preparazione per l'Ultimate, viste come esempi e non
+come regola, hanno confermato scelte già presenti (potenza e salti per primi, prevenzione per ischiocrurali, adduttori e core in ogni
+settimana) e suggerito tre cambiamenti: superset tra i lavori complementari per stare in un'ora, polpacci anche con due sedute,
+esercizi comuni che mancavano nel catalogo. Non sono stati presi: scarico e blocchi fissi (le ricerche non danno una durata, l'app usa
+la fase verso i tornei e i segnali concordi), sedute di campo con salti e sprint fatte dall'app (si possono comporre a mano dal
+catalogo).
 
 ## Limiti noti
 

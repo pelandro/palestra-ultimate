@@ -2,7 +2,7 @@
 
 ## 0.23.0
 
-Revisione critica del metodo di creazione delle schede, con fonti nuove verificate su PubMed (`docs/kit/07_isometrie_sprint_caviglia.md`, punti MB50–MB54). Nessun cambio del formato dei dati.
+Revisione critica del metodo di creazione delle schede, con fonti nuove verificate su PubMed (`docs/kit/07_isometrie_sprint_caviglia.md`, punti MB50–MB55). Nessun cambio del formato dei dati.
 
 - **Caviglia**: nuovo esercizio «Equilibrio su una gamba». Per chi gioca uno sport di campo la creazione guidata lo mette una volta a settimana a inizio seduta (nel calcio gli esercizi di equilibrio riducono le distorsioni di caviglia; nell'Ultimate la caviglia è tra le zone più colpite). Con una sola seduta entra solo se c'è tempo, altrimenti la spiegazione propone di farlo nel riscaldamento in campo.
 - **Velocità**: nuovo «Sprint di accelerazione» (10–20 m, uno per serie, recupero completo), proposto solo con la priorità velocità: le meta-analisi dicono che l'accelerazione migliora correndo veloce, con o senza slittino. Dose orientativa, dichiarata tale.
@@ -13,6 +13,9 @@ Revisione critica del metodo di creazione delle schede, con fonti nuove verifica
 - **Allenamenti dall'orologio**: con Garmin collegato si salvano anche le attività registrate con l'orologio (solo giorno, ora, tipo, durata, distanza e battito medio e massimo). Nella schermata Garmin scegli quali tipi sono Ultimate; in Oggi l'allenamento compare con i **minuti misurati** e «Registra» apre il modulo già compilato e chiede subito la fatica. Il carico resta fatica × minuti: la fatica la scrivi tu, non la deduce l'app. Serve il Worker aggiornato (ramo `feat/garmin-personal-api`).
 - **Promemoria del campo**: il giorno dopo un allenamento di Ultimate abituale (giorni di campo del profilo) non registrato, Oggi propone di scrivere minuti e fatica, così il carico della settimana è completo. Si chiude con la ×.
 - **Recupero → «Tutto insieme»**: carico del giorno e numeri dell'orologio uno sotto l'altro sugli stessi giorni (un tocco seleziona il giorno in tutti i grafici, con la tabella dei dati). Nessuna correlazione calcolata: con pochi giorni e tanti fattori un numero sembrerebbe una prova senza esserlo. I grafici prima mettevano i punti in fila senza tenere conto dei giorni mancanti; qui ogni giorno ha il suo posto.
+- **Superset nella creazione guidata**: con esperienza la bozza abbina in coppia i lavori complementari compatibili (per esempio un affondo con il core, la panca con i manubri con un lavoro di gambe leggero, spinta e tirata), mai i lavori principali, i salti, la potenza, lo sprint, l'equilibrio o la mobilità. Una meta-analisi (MB55) li trova efficienti: stesso volume e stessi adattamenti in meno tempo, ma la seduta si sente più faticosa. Per chi inizia solo se la seduta non sta nel tempo. Il tempo risparmiato resta alla scheda; nell'editor si separano con l'interruttore. Le regole di compatibilità restano scelte dell'app.
+- **Polpacci con due sedute**: chi gioca e si allena due volte a settimana ha di nuovo i polpacci (tendine d'Achille e corsa) nella seconda seduta, se c'è il tempo. Le serie aggiunte per riequilibrare squat e stacco ora restano nel tempo disponibile: prima facevano togliere polpacci e spalla.
+- **Catalogo**: sette esercizi d'uso comune che mancavano: stacco rumeno sfalsato, leg curl con fitball (nuovo attrezzo «Fitball»), tuck jump, affondi saltati, power skip, skater e navetta con cambi di direzione. Valori di partenza orientativi.
 - **Controlli**: nuova prova del contesto di ogni esercizio (misura, carico, lato, sforzo e recuperi coerenti) e una matrice di 360 scenari (esperienza, obiettivo, sport, sedute, minuti, stagione) senza doppioni, volumi eccessivi, livelli troppo alti o durate taciute.
 
 ## 0.22.0

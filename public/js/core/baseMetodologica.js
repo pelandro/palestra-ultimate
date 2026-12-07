@@ -190,6 +190,9 @@ export const BASE = [
   { id: 'MB54', doc: '07', tema: 'Nordic: volume', ev: 'ricerca', fonte: 'Cuthbert 2020, Cholp 2025 (abstract verificati)',
     testo: 'Un volume basso di Nordic (1–2 serie da 3–5) aumenta la forza eccentrica quanto un volume alto; per l\'architettura del muscolo le meta-analisi non concordano (una la trova anche con volumi bassi, l\'altra solo con volumi alti).',
     riscontri: ['**volumi bassi** danno aumenti di forza eccentrica', '**non cambia l\'architettura del muscolo**'] },
+  { id: 'MB55', doc: '07', tema: 'Superset', ev: 'ricerca', fonte: 'Zhang 2025, Sports Med (abstract verificato)',
+    testo: 'Rispetto alle serie tradizionali i superset danno ripetizioni e volume simili in meno tempo e adattamenti simili di forza e massa, ma uno sforzo percepito e un carico interno più alti. Con muscoli opposti (spinta e tirata) si fanno più ripetizioni; con lo stesso muscolo il volume cala. Nessuno studio riguarda salti, potenza o l\'Ultimate.',
+    riscontri: ['**ripetizioni e volume simili in meno tempo**', '**adattamenti cronici simili**', 'con **lo stesso muscolo o movimento** il volume **cala**'] },
 ];
 
 export const BASE_IDS = new Set(BASE.map((b) => b.id));

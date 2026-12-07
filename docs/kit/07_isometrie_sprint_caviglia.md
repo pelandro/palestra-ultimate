@@ -88,7 +88,18 @@ Cholp J, Zemková E. *Effect of high vs. low volume of the nordic hamstring curl
 - **Risultati:** 11 studi: volume basso (circa **1–2 serie da 3–5, 1–2 volte a settimana**) aumenta la forza eccentrica quanto il volume alto (2–3 serie da 8–12, 2–3 volte), ma **non cambia l'architettura del muscolo**, che migliora solo con il volume alto.
 - **Indicazione:** le due meta-analisi non concordano sull'architettura. L'app mantiene la proposta attuale del Nordic (3 serie da 4–8, MB13: tra il volume basso e quello alto) e lo dice: **anche un volume basso aumenta la forza eccentrica**, utile in stagione o con poco tempo; per cambiare l'architettura del muscolo servirebbe il volume alto, che però costa adesione e fatica.
 
-## 5. Che cosa cambia nell'app (0.23.0)
+## 5. Superset
+
+### 5.1 Meta-analisi: superset o serie tradizionali [ricerca, moderata]
+Zhang X, Weakley J, Li H, Li Z, García-Ramos A. *Superset Versus Traditional Resistance Training Prescriptions: A Systematic Review and Meta-analysis Exploring Acute and Chronic Effects on Mechanical, Metabolic, and Perceptual Variables.* Sports Med. 2025;55(4):953-975. PMID 39903375. DOI [10.1007/s40279-025-02176-8](https://doi.org/10.1007/s40279-025-02176-8).
+- **Risultati:** 19 studi, 313 partecipanti. Rispetto alle serie tradizionali i superset danno **ripetizioni e volume simili in meno tempo** (efficienza più alta) e **adattamenti cronici simili** di forza massima, resistenza alla forza e massa muscolare; ma **lattato, costo energetico e sforzo percepito più alti**, con recupero percepito simile.
+- **Tipi di superset:** con **muscoli opposti** (agonista e antagonista, per esempio spinta e tirata) si fanno **più ripetizioni** delle serie tradizionali; con **lo stesso muscolo o movimento** il volume **cala**.
+- **Indicazione degli autori:** alternativa efficiente per chi ha poco tempo; il carico interno più alto può chiedere più recupero tra le sedute.
+- **Limiti:** studi piccoli e con molta variabilità, su persone che si allenano in palestra, non su giocatori di Ultimate; nessuno studio sui superset con salti o lavori di potenza.
+
+**Sintesi per l'app.** Il superset è un modo per **risparmiare tempo** a parità di lavoro, non per fare di più. La creazione guidata abbina **solo lavori complementari compatibili** (mai i principali, i salti, la potenza, lo sprint, l'equilibrio), preferendo spinta e tirata; le regole di compatibilità restano **scelte prudenti dell'app** (la meta-analisi conferma solo che lo stesso muscolo di seguito toglie volume). Per chi inizia si usano solo quando servono a stare nel tempo.
+
+## 6. Che cosa cambia nell'app (0.23.0)
 
 | Decisione | Fonte | Tipo |
 |---|---|---|
@@ -97,3 +108,4 @@ Cholp J, Zemková E. *Effect of high vs. low volume of the nordic hamstring curl
 | Tenute isometriche pesanti (affondo, polpaccio) come alternative a bassa fatica, non come sostituto della forza dinamica | 1.1, 1.2, 1.3, 1.4 | ricerca moderata e revisione narrativa |
 | Il Nordic resta a 3 serie da 4–8, con la nota su volume basso e architettura | 4.1, 4.2 | ricerca, risultati in parte discordanti |
 | Tenute leggere e lunghe (plank, wall sit) restano resistenza locale, non forza | 1.1 | ricerca moderata |
+| Superset automatici nella creazione guidata, solo tra lavori complementari compatibili | 5.1 | ricerca moderata; regole di compatibilità scelta applicata |

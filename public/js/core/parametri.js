@@ -28,7 +28,7 @@ export const PARAMETRI = {
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
 
   // ---- Superset (nessuna ricerca li riguarda: sono tutte scelte applicate, prudenti)
-  'superset.recuperoEsigenteSec': { v: 120, fonte: 'scelta', nota: 'Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. Nessuna ricerca fornita riguarda i superset.' },
+  'superset.recuperoEsigenteSec': { v: 120, fonte: 'scelta', nota: 'Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell\'app.' },
 
   // ---- Volume
   'volume.contattiPlioSeduta': { v: 80, fonte: 'scelta', nota: 'Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21).' },
