@@ -35,6 +35,20 @@ async function garminGet(token, path) {
   if (response.status === 204) return null;
   return response.json();
 }
+// Attività registrate con l'orologio (endpoint della documentazione Swagger della Personal API). Si restituiscono solo i campi
+// che servono all'app (giorno e ora locali, tipo, durata, distanza, frequenza cardiaca media e massima): niente nome, posizione,
+// commenti o punteggi di Garmin. Massimo 99 attività per richiesta (bastano per 31 giorni).
+const CAMPI_ATTIVITA = ["activityId", "startTimeLocal", "duration", "distance", "averageHR", "maxHR"];
+function attivitaRidotta(a) {
+  const out = {};
+  for (const k of CAMPI_ATTIVITA) if (a && a[k] != null) out[k] = a[k];
+  if (a && a.activityType && typeof a.activityType.typeKey === "string") out.activityType = { typeKey: a.activityType.typeKey };
+  return out;
+}
+async function attivita(token, from, to) {
+  const data = await garminGet(token, "/activitylist-service/activities/search/activities?startDate=" + from + "&endDate=" + to + "&start=0&limit=99");
+  return Array.isArray(data) ? data.map(attivitaRidotta) : data;
+}
 async function handleSync(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ error: "JSON non valido" }, 400); }
@@ -50,8 +64,9 @@ async function handleSync(request, env) {
     garminGet(token, "/usersummary-service/stats/stress/daily/" + from + "/" + to),
     garminGet(token, "/wellness-service/wellness/bodyBattery/reports/daily?startDate=" + from + "&endDate=" + to),
     Promise.all(dates.map(date => garminGet(token, "/wellness-service/wellness/dailyHeartRate?date=" + date).then(data => ({ date, data })).catch(error => ({ date, error: error.message })))),
+    attivita(token, from, to),
   ]);
-  const names = ["hrv", "sleep", "stress", "bodyBattery", "heartRate"], data = {}, errors = {};
+  const names = ["hrv", "sleep", "stress", "bodyBattery", "heartRate", "activities"], data = {}, errors = {};
   results.forEach((result, index) => { if (result.status === "fulfilled") data[names[index]] = result.value; else errors[names[index]] = result.reason?.message || "Errore sconosciuto"; });
   return json({ source: "garmin-connect-personal-api", from, to, retrievedAt: new Date().toISOString(), data, errors });
 }

@@ -41,7 +41,7 @@ Header: Authorization: Bearer <GARMIN_APP_TOKEN>, Content-Type: application/json
 
 Body: {"from":"2026-11-01","to":"2026-11-25"} (massimo 31 giorni).
 
-Richiama gli endpoint Personal API documentati per HRV, riepiloghi sonno, stress, Body Battery e frequenza cardiaca giornaliera. I payload Garmin vengono restituiti senza inventare o reinterpretare campi. Gli errori per singola categoria sono restituiti in errors, senza perdere gli altri risultati.
+Richiama gli endpoint Personal API documentati per HRV, riepiloghi sonno, stress, Body Battery, frequenza cardiaca giornaliera e **attività** (`/activitylist-service/activities/search/activities` con `startDate`, `endDate`, `start=0`, `limit=99`, come nella pagina Swagger ufficiale). Delle attività il Worker restituisce solo `activityId`, `startTimeLocal`, `activityType.typeKey`, `duration`, `distance`, `averageHR` e `maxHR`: niente nome, posizione, commenti o punteggi. I payload Garmin vengono restituiti senza inventare o reinterpretare campi. Gli errori per singola categoria sono restituiti in errors, senza perdere gli altri risultati.
 
 ## Sicurezza e limiti
 
