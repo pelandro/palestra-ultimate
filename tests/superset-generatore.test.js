@@ -21,7 +21,8 @@ test('superset del motore: ogni coppia è valida, mai principali, salti, potenza
     for (const giorniSettimana of [1, 2, 3, 4])
       for (const minutiSeduta of [40, 60, 90])
         for (const [sport, obiettivoPrimario] of [['Ultimate', 'Prestazione nello sport'], ['Nessuno sport', 'Massa muscolare'], ['Nessuno sport', 'Forza']]) {
-          const r = bozza(P({ esperienzaPalestra, giorniSettimana, minutiSeduta, sport, obiettivoPrimario, faseStagione: 'Fuori stagione' }));
+          for (const opz of [{}, { superset: true }]) {
+          const r = bozza(P({ esperienzaPalestra, giorniSettimana, minutiSeduta, sport, obiettivoPrimario, faseStagione: 'Fuori stagione' }), opz);
           for (const s of r.draft.sessions) {
             assert.deepEqual(normalizza(s.exercises, exMap).rimossi, [], `${s.name}: coppia non valida`);
             s.exercises.forEach((pe, i) => { if (pe.abbinato) assert.ok(i > 0 && !s.exercises[i - 1].abbinato, 'solo coppie'); });
@@ -36,22 +37,26 @@ test('superset del motore: ogni coppia è valida, mai principali, salti, potenza
             }
           }
           if (r.draft.sessions.some((s) => s.exercises.some((pe) => pe.abbinato))) assert.ok(r.spiegazione.some((t) => /Superset.*MB55/.test(t)), 'il perché è dichiarato');
+          }
         }
   assert.ok(viste > 50, 'la matrice produce davvero dei superset');
 });
 
-test('superset del motore: con esperienza sempre, per chi inizia solo se serve per il tempo, mai con superset: false', () => {
-  assert.ok(coppie(bozza(P(ULTIMATE))).length > 0);
-  const lungo = bozza(P({ ...ULTIMATE, esperienzaPalestra: 'Nessuna o quasi', minutiSeduta: 120 }));
-  assert.equal(coppie(lungo).length, 0, 'principiante con tempo: nessun superset');
-  const corto = bozza(P({ ...ULTIMATE, esperienzaPalestra: 'Nessuna o quasi', minutiSeduta: 40 }));
-  assert.ok(coppie(corto).length > 0, 'principiante con poco tempo: superset prima di togliere lavoro');
+test('superset del motore: di default solo se serve per il tempo; sempre solo con superset: true e con esperienza; mai con superset: false', () => {
+  const lungo = bozza(P({ ...ULTIMATE, minutiSeduta: 120 }));
+  assert.equal(coppie(lungo).length, 0, 'con il tempo che basta nessun superset: la seduta non si accorcia da sola');
+  const corto = bozza(P({ ...ULTIMATE, minutiSeduta: 40 }));
+  assert.ok(coppie(corto).length > 0, 'con poco tempo: superset prima di togliere lavoro');
   assert.ok(corto.spiegazione.some((t) => /Solo dove servono a stare nei 40 minuti/.test(t)));
+  const inizio = bozza(P({ ...ULTIMATE, esperienzaPalestra: 'Nessuna o quasi', minutiSeduta: 40 }));
+  assert.ok(coppie(inizio).length > 0, 'chi inizia con poco tempo: superset prima di togliere lavoro');
+  assert.ok(coppie(bozza(P(ULTIMATE), { superset: true })).length > 0, 'richiesti, con esperienza');
+  assert.equal(coppie(bozza(P({ ...ULTIMATE, esperienzaPalestra: 'Nessuna o quasi', minutiSeduta: 120 }), { superset: true })).length, 0, 'chi inizia: mai senza bisogno di tempo');
   assert.equal(coppie(bozza(P(ULTIMATE), { superset: false })).length, 0);
 });
 
 test('superset del motore: fanno risparmiare tempo e il tempo liberato resta alla scheda, non oltre i minuti', () => {
-  const con = bozza(P(ULTIMATE));
+  const con = bozza(P(ULTIMATE), { superset: true });
   const senza = bozza(P(ULTIMATE), { superset: false });
   const serie = (r) => r.draft.sessions.flatMap((s) => s.exercises).reduce((t, pe) => t + pe.sets, 0);
   assert.ok(serie(con) >= serie(senza), 'con i superset non si perde lavoro');
@@ -59,7 +64,7 @@ test('superset del motore: fanno risparmiare tempo e il tempo liberato resta all
 });
 
 test('superset del motore: una sostituzione con un esercizio non compatibile scioglie la coppia, senza bloccare', () => {
-  const r = bozza(P(ULTIMATE));
+  const r = bozza(P(ULTIMATE), { superset: true });
   const [a, b] = coppie(r)[0];
   const exA = exMap.get(a.exerciseId);
   // stesso gruppo muscolare del primo: per le regole non si abbina

@@ -10,7 +10,7 @@
 // Fonti in docs/kit/06 (MB41–MB49) e docs/kit/05 (MB32–MB40). Ogni numero sta in parametri.js con la provenienza; le
 // combinazioni di più obiettivi e i valori senza una ricerca precisa sono «scelte applicate» e sono dette tali.
 import { p } from './parametri.js';
-import { PRIORITA, OBIETTIVI_SECONDARI, ZONE_DELICATE } from './profile.js';
+import { PRIORITA, OBIETTIVI_SECONDARI, ZONE_DELICATE, FATTO_ALTROVE } from './profile.js';
 import { livelloAtleta } from './prescrizione.js';
 import { MUSCOLI, monoarticolare } from './muscoli.js';
 import { ruoloDi } from './catalog.js';
@@ -93,6 +93,8 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
   dato('attrezzatura', 'Attrezzatura', attrezzatura.length ? `${attrezzatura.length} voci` : 'non indicata (nessun esercizio escluso)', attrezzatura.length ? 'dichiarato' : 'mancante', 'solo esercizi che puoi fare');
   const zone = (opzioni.zoneDelicate ?? profilo.zoneDelicate ?? []).filter((k) => k in ZONE_DELICATE);
   dato('zoneDelicate', 'Zone delicate', zone.map((k) => ZONE_DELICATE[k]).join(', ') || 'nessuna', zone.length ? 'dichiarato' : 'mancante', 'segnalare gli esercizi che le caricano molto (senza diagnosi)');
+  const altrove = (opzioni.fattoAltrove ?? profilo.fattoAltrove ?? []).filter((k) => k in FATTO_ALTROVE);
+  if (altrove.length) dato('fattoAltrove', 'Lavori che fai già altrove', altrove.map((k) => FATTO_ALTROVE[k].replace(/ \(.*\)$/, '').toLowerCase()).join(', '), 'dichiarato', 'non inseriti nella bozza né contati nel tempo');
   const evitati = profilo.eserciziEvitati || [];
   if (evitati.length) dato('eserciziEvitati', 'Esercizi da evitare', `${evitati.length}`, 'dichiarato', 'esclusi dalla bozza');
   if (misure.test) dato('test', 'Test atletici registrati', misure.test, 'misurato', 'nessuna decisione della bozza: servono a vedere i progressi');
@@ -100,7 +102,7 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
 
   return {
     dati, sport: sportFinale, sportDichiarato: !!sport, primario, secondari, stagione, stagioneStimata, stagioneDiversa, stagioneStimataDa: stagioneStimata ? (daGare ? 'gare' : 'mesi') : null, livello, usaRpe,
-    sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati,
+    sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati, altrove,
   };
 }
 

@@ -9,7 +9,7 @@ import { h, icon, page, section, segmented, groupF, cardHead, list, cell, choose
 import { replace } from './dom.js';
 import { generaBozza, alternativePosto, sostituisciInBozza } from '../core/generatore.js';
 import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo } from '../core/obiettivi.js';
-import { PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, PROFILE_FIELDS } from '../core/profile.js';
+import { PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, PROFILE_FIELDS } from '../core/profile.js';
 import { GIORNI_BREVI, GIORNI_NOMI, dateStr, nomeMese } from '../core/dates.js';
 import { gareVicine } from '../core/fase.js';
 import { describePlan } from '../core/programs.js';
@@ -24,7 +24,7 @@ const opzioniDi = (k) => CAMPI[k]?.options || [''];
 const ESPERIENZA_INIZIO = 'Nessuna o quasi';
 const SENZA_STAGIONE = 'Nessuno sport';
 const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita',
-  'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate'];
+  'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove'];
 const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
 
 export async function view(ctx) {
@@ -128,12 +128,14 @@ export async function view(ctx) {
         return [h('div', { class: 'list' },
           scelta('obiettivoPrimario', 'Obiettivo principale', { ridisegna: true }),
           spunte('obiettiviSecondari', `Obiettivi secondari (fino a ${SECONDARI_MAX})`, OBIETTIVI_SECONDARI, SECONDARI_MAX, { escludi: primarioK ? [primarioK] : [] }),
-          spunte('priorita', `Capacità su cui insistere (fino a ${PRIORITA_MAX})`, PRIORITA, PRIORITA_MAX)),
-        groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Le capacità aggiungono un esercizio e una serie dove servono.`)];
+          spunte('priorita', `Capacità su cui insistere (fino a ${PRIORITA_MAX})`, PRIORITA, PRIORITA_MAX),
+          spunte('fattoAltrove', 'Che cosa fai già altrove', FATTO_ALTROVE, 0)),
+        groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Le capacità aggiungono un esercizio e una serie dove servono. Ciò che fai già altrove (sprint in campo, mobilità e riscaldamento) non viene inserito né contato nel tempo.`)];
       },
       risposte: () => [r.obiettivoPrimario || 'Obiettivo non indicato',
         (r.obiettiviSecondari || []).length ? `anche ${r.obiettiviSecondari.map((v) => OBIETTIVI_SECONDARI[v] || v).join(', ')}` : null,
-        (r.priorita || []).length ? `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}` : null],
+        (r.priorita || []).length ? `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}` : null,
+        (r.fattoAltrove || []).length ? `già fatti altrove: ${r.fattoAltrove.map((v) => (FATTO_ALTROVE[v] || v).replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}` : null],
     },
     {
       titolo: 'Sport e stagione',

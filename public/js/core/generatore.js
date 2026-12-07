@@ -25,7 +25,7 @@ import { qualitaDi } from './qualitaAtletiche.js';
 import { prescrizioneConsigliata, METODI } from './prescrizione.js';
 import { durataSeduta } from './durata.js';
 import { controlliProgramma } from './qualitaProgramma.js';
-import { PRIORITA, ZONE_DELICATE } from './profile.js';
+import { PRIORITA, ZONE_DELICATE, FATTO_ALTROVE, giaFattoAltrove, prioritaAltrove } from './profile.js';
 import { ruoloDi } from './catalog.js';
 import { compatibili, normalizza } from './superset.js';
 import { p } from './parametri.js';
@@ -107,6 +107,8 @@ const PER_PRIORITA = {
   forza: ['forzaAnca', 'forzaGinocchio'], potenza: ['potenzaAnca', 'saltoOrizzontale'], velocita: ['accelerazione', 'saltoOrizzontale'], frenata: ['frenata', 'laterale'],
   resistenza: ['sprint'], prevenzione: ['ischio', 'adduttori', 'polpaccio', 'caviglia'], massa: ['curl', 'tricipiti', 'alzate'], mobilita: ['mobilita'],
 };
+// Posti che non si riempiono se il lavoro è già fatto altrove.
+const POSTI_ALTROVE = { sprint: ['accelerazione', 'sprint'], mobilita: ['mobilita'] };
 const CAPACITA_OBIETTIVO = { forza: ['forza'], massa: ['massa'], atletismo: ['potenza', 'velocita'], sport: [], forma: [] };
 const OBIETTIVO_DI_CAPACITA = { forza: 'forza', massa: 'massa', potenza: 'atletismo', velocita: 'atletismo' };
 // Per la massa, se un muscolo resta sotto il riferimento, si prova ad aggiungere questo posto.
@@ -271,7 +273,9 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const continuita = new Set(opzioni.continuita || []);
   const variante = Math.max(0, Number(opzioni.variante) || 0);
   const livelloMax = LIVELLO_MAX[ctx.livello] || 2;
-  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && statoAttrezzatura(e, ctx.attrezzatura) !== 'manca');
+  // lavori che l'atleta fa già altrove (sprint in campo, mobilità e riscaldamento): mai nella bozza, nemmeno come variante di un altro posto
+  const altrove = ctx.altrove || [];
+  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && statoAttrezzatura(e, ctx.attrezzatura) !== 'manca');
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const capacitaObiettivi = [...new Set([ctx.primario, ...ctx.secondari].flatMap((k) => CAPACITA_OBIETTIVO[k] || []))];
   const protette = [...new Set([...ctx.priorita, ...capacitaObiettivi])];
@@ -287,15 +291,20 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     testoAutoregolazione(ctx),
   ];
   if (ctx.stagione) spiegazione.push(`Fase della stagione: ${STAGIONI[ctx.stagione]}${ctx.stagioneStimata ? ` (stimata ${ctx.stagioneStimataDa === 'mesi' ? 'dai mesi della stagione' : 'dal calendario delle gare'}: rispondi alla domanda per cambiarla)` : ''}.${ctx.stagione === 'in' || ctx.stagione === 'pausa' ? ' Volume di mantenimento, stessi carichi.' : ''}${ctx.stagioneDiversa ? ` Il calendario fa pensare a «${STAGIONI[ctx.stagioneDiversa]}»: se la fase è cambiata, aggiorna la risposta.` : ''}`);
+  if (altrove.length) {
+    const servite = [...prioritaAltrove({ fattoAltrove: altrove })].filter((k) => ctx.priorita.includes(k));
+    spiegazione.push(`Non inclusi perché li fai già altrove: ${altrove.map((k) => FATTO_ALTROVE[k].replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}, e non contano nel tempo della seduta.${servite.length ? ` ${servite.map((k) => `«${PRIORITA[k]}»`).join(', ')}: ${servite.length === 1 ? 'resta affidata' : 'restano affidate'} a ciò che fai fuori dalla palestra; qui non si aggiunge nulla.` : ''}`);
+  }
   if (evitati.size) spiegazione.push(`Esclusi ${evitati.size} esercizi che hai scelto di evitare.`);
   if (continuita.size) spiegazione.push('A parità di scopo si tengono gli esercizi della scheda attuale: carichi e progressi restano confrontabili. Per cambiarli usa «Altri esercizi» o sostituiscili.');
   if (variante) spiegazione.push('Altri esercizi: a parità di scopo sono stati scelti esercizi diversi, dove ce ne sono.');
 
   // ---- posti per seduta
   const modelli = campo || ctx.primario === 'atletismo' ? MODELLI_CAMPO : MODELLI_PALESTRA;
-  const piano = modelli[n].map((posti) => [...posti]);
+  const postiAltrove = new Set(altrove.flatMap((k) => POSTI_ALTROVE[k] || []));
+  const piano = modelli[n].map((posti) => posti.filter((x) => !postiAltrove.has(x)));
   const aggiungiPosti = (k, perche) => {
-    const extra = PER_PRIORITA[k] || [];
+    const extra = (PER_PRIORITA[k] || []).filter((x) => !postiAltrove.has(x));
     let aggiunti = 0;
     for (const s of piano) {
       if (aggiunti >= Math.min(p('dose.forzaEsposizioni'), n)) break;
@@ -346,10 +355,11 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   // ---- superset (MB55): due esercizi alternati serie per serie con un solo recupero a fine giro. A parità di volume fanno
   // risparmiare tempo con adattamenti simili di forza e massa, ma la seduta si sente più faticosa: si abbinano solo i lavori
   // complementari compatibili (regole di core/superset.js, scelte applicate), mai i principali, i salti, la potenza, lo sprint,
-  // l'equilibrio e la mobilità. Con esperienza (almeno «intermedio») sempre; per chi inizia o non ha indicato l'esperienza solo
-  // se la seduta non sta nel tempo (prima di togliere lavoro), perché gestire due esercizi insieme è una cosa in più da imparare.
-  // `opzioni.superset === false` li esclude. Dopo ogni cambio della seduta le coppie si rifanno da capo (`sistema`).
-  const supersetSempre = opzioni.superset !== false && !!ctx.livello && ctx.livello !== 'principiante';
+  // l'equilibrio e la mobilità. 0.24.0: di default solo se la seduta non sta nel tempo (prima di togliere lavoro), così le
+  // sedute non si accorciano da sole; sempre solo se lo chiede `opzioni.superset === true` e c'è esperienza (almeno
+  // «intermedio»: gestire due esercizi insieme è una cosa in più da imparare). `opzioni.superset === false` li esclude.
+  // Dopo ogni cambio della seduta le coppie si rifanno da capo (`sistema`).
+  const supersetSempre = opzioni.superset === true && !!ctx.livello && ctx.livello !== 'principiante';
   const supersetPerTempo = new Set(); // sedute di chi inizia in cui i superset servono per stare nel tempo
   const abbinabile = (x) => !NON_ABBINARE.has(x.posto) && !principale(x);
   const sistema = (s) => {

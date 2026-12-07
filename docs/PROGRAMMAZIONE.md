@@ -94,6 +94,16 @@ Campi facoltativi nuovi del profilo, controllati nel core (`validaProfilo`): `pr
 velocità, frenata, resistenza, prevenzione, massa e mobilità), `giorniCampo` e `giorniPartita` (giorni della settimana) ed
 `eserciziEvitati` (ID del catalogo: non vanno alla richiesta per Claude e il controllo di qualità li segnala). Nessun cambio di formato.
 
+**Lavori fatti altrove** (0.24.0, `fattoAltrove`: `sprint`, `mobilita`). È una dichiarazione dell'utente, mai dedotta; senza di essa
+non cambia nulla. Con `sprint` si escludono lo sprint di accelerazione (pattern `sprint`) e gli sprint ripetuti; con `mobilita` la
+categoria mobilità (`giaFattoAltrove` in `core/profile.js`). Gli esercizi esclusi non entrano nella creazione guidata (nemmeno come
+variante di un altro posto), non vanno in `allowedExercises` della richiesta per Claude e non contano nel tempo; i posti del modello
+che li prevedono (`accelerazione`, `sprint`, `mobilita`) non si riempiono. Le priorità servite altrove (`PRIORITA_ALTROVE`: velocità e
+resistenza con gli sprint, mobilità con la mobilità) non si segnalano come «non allenate» e il «Perché così» dice che restano
+affidate a ciò che si fa fuori. Salti, frenate e cambi di direzione non sono compresi: restano in palestra. Una scheda che contiene
+comunque un lavoro di questo tipo riceve un suggerimento ignorabile (`altrove:`). Il tempo della seduta continua a contare il
+riscaldamento generico (`durata.js`), perché non è un esercizio della scheda.
+
 ## Alternative tipizzate
 
 `alternativeTipizzate` (`alternative.js`) divide le alternative di un esercizio per tipo: **molto simile** (equivalenti del catalogo),
@@ -198,9 +208,8 @@ vede nei controlli, come segnalazione.
 
 **Superset automatici** (0.23.0, MB55). Il motore abbina in coppia **solo lavori complementari compatibili** (le regole di
 `compatibili()`, sezione «Superset»), preferendo spinta e tirata e poi l'esercizio più vicino nell'ordine della seduta. Non abbina
-mai i lavori principali, i salti, la potenza, lo sprint, l'equilibrio su una gamba e la mobilità. Con esperienza (da «1–3 anni»)
-sempre; per chi inizia o non ha indicato l'esperienza **solo se la seduta non sta nel tempo**, prima di togliere lavoro, perché
-gestire due esercizi insieme è una cosa in più da imparare. Dopo ogni aggiunta, taglio o sostituzione le coppie si rifanno da capo e
+mai i lavori principali, i salti, la potenza, lo sprint, l'equilibrio su una gamba e la mobilità. solo se lo si chiede (`superset: true`) e c'è esperienza; **di default solo se la seduta non sta nel tempo** (per tutti), prima di
+togliere lavoro: le sedute non si accorciano da sole (0.24.0). Per chi inizia gestire due esercizi insieme è una cosa in più da imparare. Dopo ogni aggiunta, taglio o sostituzione le coppie si rifanno da capo e
 si ricontrollano con `normalizza` (una coppia non più valida si scioglie, mai un blocco). Il tempo risparmiato resta alla scheda
 (volume di riferimento, caviglia, prevenzione), sempre entro i minuti. Il «Perché così» elenca le coppie e dice che la seduta si
 sente più faticosa; nell'editor si separano con l'interruttore. Il modello a 2 sedute per chi gioca ha ora anche i **polpacci**

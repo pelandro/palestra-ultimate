@@ -17,6 +17,26 @@ export const PRIORITA = {
   mobilita: 'Mobilità',
 };
 export const PRIORITA_MAX = 3;
+
+// 0.24.0: lavori che l'atleta fa già altrove (sprint in campo, mobilità e riscaldamento per conto suo). Non si propongono né
+// nella creazione guidata né nella richiesta a Claude, e non contano come «priorità non allenata». È una dichiarazione
+// dell'utente, mai dedotta: senza di essa l'app propone tutto come prima.
+export const FATTO_ALTROVE = {
+  sprint: 'Sprint e sprint ripetuti (li faccio già in campo)',
+  mobilita: 'Mobilità e riscaldamento (li faccio già per conto mio)',
+};
+// Priorità che, se il lavoro è fatto altrove, non cercano più esercizi in palestra.
+export const PRIORITA_ALTROVE = { sprint: ['velocita', 'resistenza'], mobilita: ['mobilita'] };
+const chiaviAltrove = (profilo) => (Array.isArray(profilo?.fattoAltrove) ? profilo.fattoAltrove : []).filter((k) => k in FATTO_ALTROVE);
+// L'esercizio è tra quelli che l'atleta dice di fare già altrove? (sprint: accelerazione e sprint ripetuti; mobilità: la categoria)
+export function giaFattoAltrove(esercizio, chiavi = []) {
+  const c = Array.isArray(chiavi) ? chiavi : chiaviAltrove(chiavi);
+  if (!esercizio || !c.length) return false;
+  if (c.includes('sprint') && (esercizio.pattern === 'sprint' || esercizio.id === 'repeated_sprint')) return true;
+  return c.includes('mobilita') && esercizio.categoria === 'mobilita';
+}
+// Priorità già servite altrove (per non segnalarle come «non allenate» in palestra).
+export const prioritaAltrove = (profilo) => new Set(chiaviAltrove(profilo).flatMap((k) => PRIORITA_ALTROVE[k] || []));
 export const EVITATI_MAX = 40;
 
 // 0.20.0: obiettivi (uno primario e fino a due secondari), sport praticato, familiarità con RPE/RIR, giorni disponibili e
@@ -47,6 +67,7 @@ export const PROFILE_FIELDS = [
     { key: 'sport', label: 'Sport praticato', type: 'select', options: ['', 'Ultimate', 'Altro sport con corsa, salti e cambi di direzione', 'Sport senza corsa né salti', 'Nessuno sport'], hint: 'Decide se la scheda comprende salti, frenate, sprint e la prevenzione per chi corre.' },
     { key: 'ruoli', label: 'Ruolo o ruoli', type: 'text', hint: 'Per esempio handler, cutter, difesa.' },
     { key: 'caratteristiche', label: 'Caratteristiche di gioco', type: 'textarea' },
+    { key: 'fattoAltrove', label: 'Lavori che fai già altrove', type: 'multi', options: FATTO_ALTROVE, hint: 'Facoltativo: sprint in campo, mobilità e riscaldamento per conto tuo. La scheda non li inserisce e non li conta nel tempo.' },
     { key: 'faseStagione', label: 'Fase della stagione', type: 'select', options: ['', 'Fuori stagione', 'Preparazione', 'In stagione', 'Pausa o recupero'] },
     { key: 'mesiStagione', label: 'Mesi in cui giochi le gare', type: 'months', hint: 'Facoltativo: i mesi di campionato e tornei. Se non indichi la fase, l\'app la stima da qui (e prima dalle gare in calendario).' },
   ] },
