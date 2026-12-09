@@ -47,6 +47,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // azioni rare della seduta: stanno nel menu «⋯» in alto (annullare, cambiare data o esito, riaprire)
   const dalMenuSeduta = async (voce) => { await page.getByRole('button', { name: 'Altre azioni della seduta' }).click(); await sheet().locator('button.cell', { hasText: voce }).click(); };
   const vai = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(250); };
+  // «Carico e recupero» di Progressi è aperta di default: si apre solo se è chiusa (il clic la chiuderebbe)
+  const apriCaricoERecupero = async () => {
+    const b = page.getByRole('button', { name: /Carico e recupero/ });
+    if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+  };
 
   console.log('1. Primo avvio');
   await page.goto(base);
@@ -245,12 +250,23 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     let e = W.newEntry({ id: 'pull_up', name: 'Trazioni alla sbarra', measure: 'kg_reps' }, null, now);
     e = W.addSet(e, { load: 0, reps: 12, done: true }, now);
     await r.saveWorkout(W.finishWorkout({ ...w, entries: [e] }, 'completata', now));
+    // altre due sedute in giorni diversi: con tre misurazioni compare l'andamento
+    for (const [giorni, reps] of [[1, 10], [2, 11]]) {
+      const d = new Date(Date.now() - giorni * 864e5).toISOString().slice(0, 10);
+      let w2 = W.emptyWorkout({ date: d, name: 'Trazioni' }, now);
+      let e2 = W.newEntry({ id: 'pull_up', name: 'Trazioni alla sbarra', measure: 'kg_reps' }, null, now);
+      e2 = W.addSet(e2, { load: 0, reps, done: true }, now);
+      await r.saveWorkout(W.finishWorkout({ ...w2, entries: [e2] }, 'completata', now));
+    }
   });
   await vai('progressi/esercizio/pull_up');
   await page.waitForSelector('text=Più ripetizioni');
   assert.ok(await page.locator('.card:has-text("Più ripetizioni") .mid:text-is("12")').count(), 'record di 12 ripetizioni visibile');
+  // un grafico alla volta, scelto con il selettore: parte da quello con dati (ripetizioni a corpo libero)
   assert.ok(await page.locator('text=Ripetizioni a corpo libero').count(), 'grafico delle ripetizioni a corpo libero');
-  assert.ok(await page.locator('text=/Carico (totale )?più alto per seduta/').count(), 'con una zavorra registrata (86 kg) compaiono le schede di carico (carico totale, perché le trazioni usano il peso corporeo)');
+  await page.getByRole('group', { name: 'Che cosa mostrare' }).getByRole('button', { name: 'Carico', exact: true }).click();
+  assert.ok(await page.locator('text=/Carico (totale )?più alto per seduta/').count(), 'con una zavorra registrata (86 kg) compare il grafico del carico (carico totale, perché le trazioni usano il peso corporeo)');
+  await page.getByRole('group', { name: 'Che cosa mostrare' }).getByRole('button', { name: 'Ripetizioni', exact: true }).click();
   await shot('18b-trazioni');
   assert.ok(await page.evaluate(() => getComputedStyle(document.body).touchAction === 'manipulation'), 'doppio tocco senza zoom');
 
@@ -552,7 +568,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.card:has-text("Carico del torneo"):has-text("760")');
   await shot('41-torneo-giornate');
   await vai('progressi');
-  await page.getByRole('button', { name: /Carico e recupero/ }).click(); // il carico sta in una sezione da aprire
+  await apriCaricoERecupero(); // il carico sta in una sezione da aprire
   await page.waitForSelector('.card:has-text("Carico registrato")');
   assert.equal(await page.locator('text=ripartito in parti uguali').count(), 0, 'con le giornate registrate nessun carico è stimato');
 
@@ -1243,7 +1259,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.equal(/BALANCED/.test(dopo), false, 'le interpretazioni di Garmin non si salvano');
     // la card «Recupero» di Progressi mostra i dati dell'orologio senza giudizi e dice che servono più giorni
     await vai('progressi');
-    await page.getByRole('button', { name: /Carico e recupero/ }).click();
+    await apriCaricoERecupero();
     await page.waitForSelector('.card:has-text("Dall\'orologio (Garmin)")');
     assert.ok(await page.locator('.card:has-text("Dall\'orologio (Garmin)"):has-text("ne servono almeno")').count(), 'con pochi giorni non si conclude');
     assert.ok(await page.locator('.card:has-text("Non dicono se stai bene o male")').count(), 'nessun giudizio');
@@ -1251,7 +1267,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await shot('57-recupero-garmin');
     // schermata «Recupero»: giorno per giorno con sensazioni e orologio; il foglio del diario mostra i numeri dell'orologio di quel giorno
     await page.getByRole('link', { name: /Grafici e giorno per giorno/ }).click();
-    await page.waitForSelector('h1:text-is("Recupero")');
+    await page.waitForSelector('h1:text-is("Progressi")');
+    await page.waitForSelector('a[aria-current="page"]:text-is("Recupero")'); // Recupero è una delle quattro viste di Progressi
     await page.waitForSelector('.cell:has-text("Orologio: HRV")');
     assert.ok(await page.locator('.card:has-text("Servono almeno 3 giorni con il dato")').count(), 'con pochi giorni il grafico non si disegna e lo dice');
     await shot('58-recupero-schermata');

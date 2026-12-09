@@ -1,5 +1,16 @@
 # Cronologia delle modifiche
 
+## 0.30.0
+
+Revisione dell'interfaccia, gruppo 5 («Progressi e case delle funzioni»), prima tappa: Progressi. Nessun cambio del formato dei dati né della logica di calcolo; i vecchi indirizzi continuano a funzionare.
+
+- **Progressi in quattro viste**: Riepilogo · Esercizi · Test · Recupero (il Recupero non è più una schermata a parte). In cima al Riepilogo quattro numeri (Allenamenti, Costanza, Serie di lavoro, Carico); la card della Costanza compare solo se c'erano sedute previste; «Carico e recupero» è aperto, il volume resta a richiesta.
+- **Tendenze e Record**: le prime tre righe, poi «Tutte (n)» / «Tutti (n)».
+- **Storico nel Calendario**: l'elenco delle sedute svolte sta in Calendario → «Elenco», con la ricerca per nome (il vecchio indirizzo `progressi/storico` porta lì; in Oggi il collegamento si chiama «Elenco»).
+- **«Sto diventando un atleta migliore?»** è una pagina figlia di Progressi («Atleta»), richiamata da una card in cima alla vista Test.
+- **Pagina di un esercizio**: un solo grafico alla volta, scelto con il selettore (Carico · Massimale stimato · Volume · RPE, oppure le ripetizioni); le metriche non si mescolano; con meno di 3 sedute un solo messaggio. Le sedute sono le ultime 5, con «Tutte (n)».
+- Prove aggiornate (grafici dell'esercizio, sezione «Carico e recupero», vista Recupero).
+
 ## 0.29.0
 
 Revisione dell'interfaccia, gruppo 6 di 6 del documento di progettazione («Claude»; il gruppo 5, «Progressi», segue). Nessun cambio del formato dei dati né della logica di calcolo; nessuna chiamata di rete in più (resta il flusso manuale).

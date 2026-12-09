@@ -257,7 +257,7 @@ export async function view(ctx) {
   const recs = recentRecords(data.workouts, addDays(today, -14), today).slice(0, 2);
   if (recent.length || recs.length) {
     const rigaSeduta = (w) => cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: `${formatDate(w.date)} · ${conteggioSeduta(w).fatte} serie`, href: `#/seduta/${w.id}`, right: badge(w.status) });
-    root.append(section('Attività recenti', { action: h('a', { href: '#/progressi/storico' }, 'Storico') },
+    root.append(section('Attività recenti', { action: h('a', { href: '#/calendario/elenco' }, 'Elenco') },
       list(...recent.map(rigaSeduta), ...recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `Nuovo record · ${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/progressi/esercizio/${r.exerciseId}` })))));
   }
 

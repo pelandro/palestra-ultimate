@@ -10,6 +10,7 @@ import { serieInsieme } from '../core/insieme.js';
 import { confrontoRecupero, ultimoAggiornamento, testoGiorno, METRICHE, serieMetrica, riferimentoPersonale } from '../core/garmin.js';
 import { collegamentoGarmin, aggiornaDaGarmin } from './garmin.js';
 import { p } from '../core/parametri.js';
+import { progressiTabs } from './progressi.js';
 
 // «Non oggi» vale solo per oggi e solo su questo telefono: non è un dato da conservare né da esportare.
 const nascosto = (date) => { try { return localStorage.getItem('pu-recupero-no') === date; } catch { return false; } };
@@ -140,7 +141,7 @@ export async function schermata(ctx, { query }) {
   const { repo } = ctx;
   const [recovery, garmin, workouts, events] = await Promise.all([repo.listRecovery(), repo.listGarminGiorni(), repo.listWorkouts(), repo.listEvents()]);
   let giorni = ['14', '30', '90'].includes(query?.get('g')) ? Number(query.get('g')) : 30;
-  const root = page({ title: 'Recupero', back: { href: '#/progressi', label: 'Progressi' } });
+  const root = page({ title: 'Progressi' }, progressiTabs('c'));
   const corpo = h('div');
   root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Le tue sensazioni e i numeri dell\'orologio, uno accanto all\'altro. Descrivono come stanno cambiando: non dicono se stai bene o male né come allenarti.'),
     segmented(PERIODI_REC, String(giorni), (v) => { giorni = Number(v); history.replaceState(null, '', `#/progressi/recupero?g=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);

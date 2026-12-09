@@ -63,9 +63,10 @@ export async function view(ctx, { query }) {
   const types = customTypes;
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   let periodo = PERIODI.some(([k]) => k === query?.get('p')) ? query.get('p') : '3M';
-  const root = page({ title: 'Progressi' }, progressiTabs('t'));
+  // pagina figlia: titolo proprio e «‹ Progressi», senza il segmentato del genitore
+  const root = page({ title: 'Atleta', sub: 'Sto diventando un atleta migliore per giocare a Ultimate?', back: { href: '#/progressi', label: 'Progressi' } });
   const corpo = h('div');
-  root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Sto diventando un atleta migliore per giocare a Ultimate?'),
+  root.append(
     segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/atleta?p=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {

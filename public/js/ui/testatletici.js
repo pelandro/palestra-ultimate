@@ -5,6 +5,8 @@ import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue }
 import { formatDate, formatShort, dateStr } from '../core/dates.js';
 import { lineChart, sparkline } from './chart.js';
 import { progressiTabs } from './progressi.js';
+import { cardAtleta } from './prestazione.js';
+import { loadData } from './azioni.js';
 import { undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 
@@ -95,7 +97,8 @@ export async function elenco(ctx, params) {
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const groups = groupSeries(tests);
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
-  root.append(section(null, {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Sto diventando un atleta migliore?', sub: 'I test a confronto in un periodo, con la forza e la costanza in palestra', href: '#/progressi/atleta' }))));
+  // in testa ai test: la sintesi «Sto diventando un atleta migliore?», costruita proprio sui test (tocco → dettaglio)
+  root.append(h('div', { class: 'sec' }, await cardAtleta(ctx, await loadData(repo))));
   if (groups.size) {
     root.append(section('I tuoi test', { info: 'La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.' }, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
       const t = tmap.get(s[0].typeId);

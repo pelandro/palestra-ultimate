@@ -38,6 +38,7 @@ const TABS = [
 const ROUTES = [
   ['oggi', oggi.view, 'oggi', true],
   ['calendario', calendario.view, 'calendario', true],
+  ['calendario/elenco', calendario.elenco, 'calendario', true],
   ['calendario/:mese', calendario.view, 'calendario', true],
   ['calendario/settimana/:data', calendario.settimana, 'calendario', true],
   ['calendario/giorno/:data', calendario.giorno, 'calendario', true],
@@ -59,7 +60,7 @@ const ROUTES = [
   ['esercizi/:id', esercizi.detail, 'schede', true],
   ['esercizi/:id/modifica', esercizi.form, 'schede', false],
   ['progressi', progressi.riepilogo, 'progressi', true],
-  ['progressi/storico', progressi.storico, 'progressi', true],
+  ['progressi/storico', calendario.elenco, 'calendario', true], // vecchio indirizzo: lo storico sta ora nel Calendario («Elenco»)
   ['progressi/esercizi', progressi.elencoEsercizi, 'progressi', true],
   ['progressi/esercizio/:id', progressi.esercizio, 'progressi', true],
   ['progressi/atleta', prestazione.view, 'progressi', true],
