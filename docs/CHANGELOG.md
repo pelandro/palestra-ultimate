@@ -9,6 +9,8 @@ Revisione dell'interfaccia, gruppo 5 («Progressi e case delle funzioni»), prim
 - **Storico nel Calendario**: l'elenco delle sedute svolte sta in Calendario → «Elenco», con la ricerca per nome (il vecchio indirizzo `progressi/storico` porta lì; in Oggi il collegamento si chiama «Elenco»).
 - **«Sto diventando un atleta migliore?»** è una pagina figlia di Progressi («Atleta»), richiamata da una card in cima alla vista Test.
 - **Pagina di un esercizio**: un solo grafico alla volta, scelto con il selettore (Carico · Massimale stimato · Volume · RPE, oppure le ripetizioni); le metriche non si mescolano; con meno di 3 sedute un solo messaggio. Le sedute sono le ultime 5, con «Tutte (n)».
+- **Test**: «Test disponibili» è chiuso (in cima resta «Registra un risultato»).
+- **Recupero**: «Come stai oggi?» in cima, grafici dell'orologio uno alla volta con il selettore (Riposo · HRV · Sonno · Stress · Batteria).
 - Prove aggiornate (grafici dell'esercizio, sezione «Carico e recupero», vista Recupero).
 
 ## 0.29.0

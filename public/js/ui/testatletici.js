@@ -111,7 +111,15 @@ export async function elenco(ctx, params) {
     root.append(h('div', { class: 'card mt-3' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
       h('p', { class: 'foot mt-2' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
   }
-  root.append(section('Test disponibili', {}, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))), groupF('Tocca un test per registrarne subito un risultato.')));
+  // l'elenco dei test che si possono registrare sta chiuso: in cima c'è già «Registra un risultato»
+  const disponibili = h('div', { hidden: true }, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))), groupF('Tocca un test per registrarne subito un risultato.'));
+  const freccia = h('span', { class: 'acc' }, icon('avanti', 'chev'));
+  const apri = h('button', { class: 'cell', 'aria-expanded': 'false', onClick: () => {
+    disponibili.hidden = !disponibili.hidden;
+    apri.setAttribute('aria-expanded', String(!disponibili.hidden));
+    freccia.replaceChildren(icon(disponibili.hidden ? 'avanti' : 'giu', 'chev'));
+  } }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Test disponibili'), h('div', { class: 's' }, `${types.length} test da registrare`)), freccia);
+  root.append(h('div', { class: 'sec' }, h('div', { class: 'list' }, apri), h('div', { class: 'mt-3' }, disponibili)));
   if (params?.query?.get('nuovo')) requestAnimationFrame(() => openTestForm(ctx, { date: params.query.get('data') || undefined, onSaved: () => { history.replaceState(null, '', '#/progressi/test'); ctx.render(); } }));
   return root;
 }
