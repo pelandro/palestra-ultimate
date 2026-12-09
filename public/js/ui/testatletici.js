@@ -129,13 +129,13 @@ export async function serie(ctx, { chiave }) {
   const [tests, types, exercises] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true })]);
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const s = seriesOf(tests, chiave);
-  if (!s.length) return page({ title: 'Test', back: { href: '#/progressi/test', label: 'Test' } }, empty('cronometro', 'Nessun risultato', 'Questo test non ha più risultati.'));
+  if (!s.length) return page({ title: 'Test', back: { href: '#/progressi/test', label: 'Progressi' } }, empty('cronometro', 'Nessun risultato', 'Questo test non ha più risultati.'));
   const t = types.find((x) => x.id === s[0].typeId);
   const best = bestOf(s, t?.better);
   const last = s[s.length - 1];
   const ch = lastChange(s, t?.better);
   const protocols = new Set(s.map((r) => (r.protocol || '').trim().toLowerCase()));
-  const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Test' },
+  const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Progressi' },
     actions: [navButton('piu', { label: 'Nuovo risultato', onClick: () => openTestForm(ctx, { typeId: last.typeId, onSaved: () => ctx.render() }) })] });
   root.append(h('div', { class: 'grid2' },
     h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Migliore'), h('div', { class: 'mid' }, formatTestValue(best.value, t)), h('div', { class: 'foot' }, formatDate(best.date))),

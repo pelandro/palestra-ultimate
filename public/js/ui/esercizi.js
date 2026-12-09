@@ -27,7 +27,7 @@ export async function detail(ctx, { id }) {
   const { repo } = ctx;
   const all = await repo.listExercises({ withArchived: true });
   const ex = all.find((e) => e.id === id);
-  if (!ex) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Esercizi' } }, empty('info', 'Non trovato', 'Questo esercizio non è nel catalogo.'));
+  if (!ex) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Allenamento' } }, empty('info', 'Non trovato', 'Questo esercizio non è nel catalogo.'));
   const byId = new Map(all.map((e) => [e.id, e]));
   const hist = exerciseHistory(await repo.listWorkouts(), ex.id);
   let preferito = preferitiValidi((await repo.getSettings()).preferiti).includes(ex.id);
@@ -37,7 +37,7 @@ export async function detail(ctx, { id }) {
     stellaNav.setAttribute('aria-label', preferito ? 'Togli dai preferiti' : 'Aggiungi ai preferiti');
     try { await repo.setPreferito(ex.id, preferito); toast(preferito ? 'Aggiunto ai preferiti' : 'Tolto dai preferiti'); } catch { preferito = !preferito; stellaNav.setAttribute('aria-pressed', String(preferito)); toast('Non riesco a salvare: riprova'); }
   } }, icon('stella'));
-  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: { href: '#/esercizi', label: 'Esercizi' }, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
+  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: { href: '#/esercizi', label: 'Allenamento' }, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
   root.append(tagsFor(ex));
   if (ex.archived) root.append(h('div', { class: 'notice warn mt-3' }, icon('archivio'), h('div', null, 'Esercizio archiviato: non compare nelle ricerche, ma resta nello storico.')));
   if (ex.equipment?.length) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));
@@ -114,7 +114,7 @@ export async function detail(ctx, { id }) {
 export async function form(ctx, { id }) {
   const { repo, go } = ctx;
   const cur = id ? (await repo.listExercises({ withArchived: true })).find((e) => e.id === id) : null;
-  if (id && (!cur || cur.source !== 'personale')) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Esercizi' } }, empty('info', 'Esercizio del catalogo', 'Gli esercizi del catalogo non si modificano: puoi aggiungere link video e una nota personale dalla loro scheda, oppure crearne uno tuo.'));
+  if (id && (!cur || cur.source !== 'personale')) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Allenamento' } }, empty('info', 'Esercizio del catalogo', 'Gli esercizi del catalogo non si modificano: puoi aggiungere link video e una nota personale dalla loro scheda, oppure crearne uno tuo.'));
   const d = cur ? { ...cur } : { name: '', aliases: [], categoria: 'forza', gruppo: 'gambe', muscoli: '', pattern: 'squat', measure: 'kg_reps', laterality: 'bilaterale', level: 1, equipment: [], instructions: '', errors: '', caution: '', capacita: '' };
   const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: d[key] || '', placeholder: ph, onInput: (e) => { d[key] = e.target.value; } }, area ? d[key] || '' : null));
   const sel = (label, key, opts, num = false) => h('label', { class: 'field' }, h('span', null, label),

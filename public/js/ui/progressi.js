@@ -195,7 +195,7 @@ export async function riepilogo(ctx, params) {
       statTile(String(counted.length + evs.length), 'Allenamenti', { icon: 'schede', tint: 't-gym' }),
       statTile(adh.planned ? `${adh.pct}%` : '—', 'Costanza', { icon: 'anelli', tint: 't-ultimate' }),
       statTile(serieLavoro ? String(Math.round(serieLavoro)) : '—', 'Serie di lavoro', { icon: 'progressi', tint: 't-gym' }),
-      statTile(totLoad ? kgFmt(totLoad) : '—', 'Carico (RPE × min)', { icon: 'fiamma', tint: 't-torneo' }));
+      statTile(totLoad ? kgFmt(totLoad) : '—', 'Carico', { icon: 'fiamma', tint: 't-torneo' }));
     // elenchi lunghi: le prime righe subito, il resto a richiesta («Tutte (n)»)
     const conResto = (righe, voce, titolo, nota) => {
       const resto = h('div', { class: 'mt-3', hidden: true }, righe.length > 3 ? list(...righe.slice(3)) : null);

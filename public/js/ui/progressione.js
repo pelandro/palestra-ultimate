@@ -45,7 +45,7 @@ function chiediMotivo({ titolo, suggerito = '', preselezionato = null, avviso = 
 export async function view(ctx, { id }) {
   const { repo } = ctx;
   const prog = await repo.getProgram(id);
-  if (!prog) return page({ title: 'Progressione', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
+  if (!prog) return page({ title: 'Progressione', back: { href: '#/schede', label: 'Allenamento' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
   const [exList, workouts, events, settings] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings()]);
   const exMap = new Map(exList.map((e) => [e.id, e]));
   const v = prog.active;

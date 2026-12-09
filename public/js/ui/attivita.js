@@ -255,7 +255,7 @@ export async function detail(ctx, params) {
   // le azioni rare stanno nel menu «⋯» in alto: la pagina mostra solo l'attività (elimina in rosso, per ultimo)
   async function menuAttivita() {
     const v = await chooseAction(eventTitle(e), [
-      ['saltato', 'svolto'].includes(e.status) ? { label: 'Riporta a «in programma»', value: 'riporta', icon: 'ripristina' } : null,
+      ['saltato', 'svolto'].includes(e.status) ? { label: 'Segna come non registrata', value: 'riporta', icon: 'ripristina' } : null,
       e.status !== 'annullato' ? { label: 'Annulla l\'attività', value: 'annulla', icon: 'salta' } : { label: 'Ripristina (in programma)', value: 'ripristina', icon: 'ripristina' },
       !e.deletedAt ? { label: 'Elimina', value: 'elimina', icon: 'cestino', danger: true } : null,
     ].filter(Boolean));

@@ -7,6 +7,8 @@ Revisione dell'interfaccia, gruppo 5, terza tappa: confronto, catalogo e scheda 
 - **Confronto tra periodi**: tre righe per gruppo e «Altre»; le note dei gruppi stanno dietro la «ⓘ» del titolo; un solo avviso anche con più segnalazioni.
 - **Catalogo degli esercizi**: «Tutti · Preferiti · Recenti» e «Filtri» sulla stessa riga, filtri attivi sotto; il conteggio compare solo con una ricerca, un filtro o una vista ristretta; l'elenco completo è diviso per gruppo muscolare.
 - **Scheda dell'esercizio**: il video sta subito sotto l'intestazione; togliere, ripristinare e aggiungere link sta dietro «Gestisci i link».
+- **Seduta già in corso**: il pannello offre «Riprendi quella», «Chiudi quella (esito) e inizia» (la vecchia si chiude con l'esito che le sue serie suggeriscono: completata, parziale o non svolta) e «Tienile aperte tutte e due».
+- **Etichette «indietro»** uguali al titolo della pagina a cui si torna (Allenamento, Progressi); il riquadro «Carico» di Progressi non va più a capo; nel menu dell'attività «Segna come non registrata» al posto di «Riporta a "in programma"».
 - Prove aggiornate.
 
 ## 0.31.0

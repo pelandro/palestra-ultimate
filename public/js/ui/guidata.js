@@ -328,7 +328,7 @@ export async function view(ctx) {
 
   disegna();
   const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
-  return page({ title: 'Crea con la guida', large: false, back: { href: '#/schede', label: 'Schede' } },
+  return page({ title: 'Crea con la guida', large: false, back: { href: '#/schede', label: 'Allenamento' } },
     h('p', { class: 'foot mt-2' }, 'Cinque passi brevi per una bozza da modificare, senza AI. Le risposte partono dal tuo profilo e lo cambiano solo se scegli di salvarle.'),
     mancanti.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, `Nel profilo mancano: ${mancanti.join(' e ')}. La bozza sarà più generica. `, h('a', { href: '#/profilo/dati' }, 'Completa il profilo'))) : null,
     domande,

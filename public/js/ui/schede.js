@@ -204,7 +204,7 @@ export async function editor(ctx, params) {
   const { repo, go } = ctx;
   const id = params.id;
   const existing = id ? await repo.getProgram(id) : null;
-  if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', ''));
+  if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Allenamento' } }, empty('info', 'Scheda non trovata', ''));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const guidata = !existing ? bozzaGuidata : null;
   bozzaGuidata = null;
@@ -476,7 +476,7 @@ export async function importa(ctx) {
         toast('Scheda importata'); go(`#/schede/${program.id}`);
       } }, 'Importa come nuova scheda'));
   };
-  return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Schede' } },
+  return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Allenamento' } },
     h('p', { class: 'muted mb-3' }, 'Incolla il testo di una scheda nel formato dell\'app. Viene controllato prima di essere importato e non sostituisce mai le schede esistenti.'),
     ta,
     h('div', { class: 'row mt-3' },

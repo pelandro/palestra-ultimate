@@ -359,7 +359,21 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await dalMenuSeduta('Riapri per continuare');
   await page.waitForSelector('.toast:has-text("già una seduta in corso")');
   assert.ok(await page.locator('.sessionbar .status.parziale').count(), 'la seduta resta chiusa');
+  // con una seduta già in corso: riprendere, chiuderla e iniziare, oppure tenerle aperte tutte e due
+  await vai('oggi');
+  await page.getByRole('button', { name: 'Aggiungi: seduta o attività' }).click();
+  await sheet().getByRole('button', { name: 'Seduta libera in palestra' }).click();
+  await page.waitForSelector('.sheet .ttl:text-is("Hai già una seduta in corso")');
+  assert.ok(await page.getByRole('button', { name: 'Riprendi quella' }).count() && await page.getByRole('button', { name: 'Tienile aperte tutte e due' }).count(), 'le tre scelte: riprendi, chiudi e inizia, tieni aperte');
+  await page.getByRole('button', { name: /Chiudi quella \(non svolta\) e inizia/ }).click();
+  await page.waitForSelector('.sessionbar');
+  const urlNuova = page.url();
+  assert.notEqual(urlNuova, urlLibera, 'è nata una seduta nuova');
+  await dalMenuSeduta('Annulla questa seduta');
+  await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
+  await page.waitForSelector('.sessionbar .status.annullata');
   await page.goto(urlLibera); await page.waitForTimeout(300);
+  assert.ok(await page.locator('.sessionbar .status.saltata').count(), 'la vecchia seduta, senza serie, è stata chiusa come non svolta');
   await dalMenuSeduta('Annulla questa seduta');
   await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
   await page.waitForSelector('.sessionbar .status.annullata');
