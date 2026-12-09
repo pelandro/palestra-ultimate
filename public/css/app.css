@@ -240,7 +240,7 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
    spezzerebbe le parole («Ini-zia»). */
 .largetitle h1, .largetitle .sub, .sec-head h2, .card h3, .card-h, .cell .t, .cell .s, .cell .v, .notice > div, .foot, .card p, .sh h2, .sh p, .empty p, .empty h2 { overflow-wrap: anywhere; }
 .page { max-width: 760px; margin: 0 auto; } /* l'entrata delle schermate è in movimento.js: solo quando si cambia schermata */
-@media (prefers-reduced-motion: reduce) { .page, .sh, .scrim, .toast, .restpill, .restmini, .skeleton, .banner-update { animation: none !important; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .page, .sh, .scrim, .toast, .restpill, .restmini, .skeleton, .banner-update { animation: none !important; } *, *::before, *::after { transition: none !important; } } /* anche i pseudo-elementi (l'ombra sotto la barra in alto aveva una transizione che sfuggiva a «*») */
 
 /* Barra di navigazione traslucida (come iOS): il titolo piccolo compare quando il titolo grande esce. */
 .nav {
@@ -388,6 +388,9 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
   flex: 1; min-height: 40px; border: 0; background: none; border-radius: var(--r-xs); font-size: var(--fs-seg); font-weight: 600;
   color: var(--label); text-decoration: none; display: grid; place-items: center; padding: 0 6px; white-space: nowrap; transition: background 0.18s;
 }
+/* con quattro voci o più (Progressi) il testo è un po' più piccolo e i margini più stretti: devono stare in una riga anche con il testo grande */
+.segmented.molte { flex-wrap: wrap; }
+.segmented.molte button, .segmented.molte a { font-size: var(--fs-sub); padding: 0 6px; flex: 1 1 auto; } /* se non c'è spazio (testo grande) le voci vanno su due righe, mai fuori dal bordo */
 .segmented [aria-pressed='true'], .segmented [aria-current='page'] { background: var(--seg-on); box-shadow: var(--shadow-sm); }
 
 /* variante piccola (periodo, filtri): pillole su fondo trasparente, distinta dalla barra delle sezioni */
@@ -508,7 +511,9 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 
 /* ---------- Calendario */
 .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.cal-head h2 { font-size: var(--fs-title2); font-weight: 700; flex: 1; letter-spacing: -0.02em; }
+/* il titolo cede spazio (va a capo); informazioni e frecce non si restringono né escono dal bordo */
+.cal-head h2 { font-size: var(--fs-title2); font-weight: 700; flex: 1 1 0; min-width: 0; letter-spacing: -0.02em; }
+.cal-head > :not(h2) { flex: none; }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .cal .dow { text-align: center; font-size: var(--fs-cap); font-weight: 600; color: var(--label-2); padding: 4px 0 6px; }
 .day {

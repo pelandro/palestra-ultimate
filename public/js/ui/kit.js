@@ -424,7 +424,7 @@ function scivolaCursore(box, prima) {
 }
 
 export function segLinks(items) {
-  return h('nav', { class: 'segmented', 'aria-label': 'Sezioni' }, items.map(([href, l, cur]) => h('a', { href, 'aria-current': cur ? 'page' : null }, l)));
+  return h('nav', { class: `segmented${items.length > 3 ? ' molte' : ''}`, 'aria-label': 'Sezioni' }, items.map(([href, l, cur]) => h('a', { href, 'aria-current': cur ? 'page' : null }, l)));
 }
 
 export function switchEl(checked, onChange, label) {
