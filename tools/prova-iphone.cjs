@@ -770,7 +770,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   const TUTTE_LE_SCHERMATE = (d) => [['oggi', 'oggi'], ['seduta', `seduta/${d.vivoId}`], ['calendario', 'calendario'], ['calendario-settimana', `calendario/settimana/${giorno(0)}`], ['calendario-giorno', `calendario/giorno/${giorno(0)}`],
     ['nuova-attivita', 'attivita/nuova'], ['allenamento', 'schede'], ['scheda', `schede/${d.programId}`], ['progressione', `schede/${d.programId}/progressione`], ['nuova-scheda', 'schede/nuova'], ['chiedi-a-claude', 'schede/claude'], ['importa', 'schede/importa'],
     ['esercizi', 'esercizi'], ['esercizio-catalogo', 'esercizi/goblet_squat'], ['progressi', 'progressi'], ['storico', 'progressi/storico'], ['esercizio', 'progressi/esercizio/goblet_squat'], ['atleta', 'progressi/atleta'], ['test', 'progressi/test'],
-    ['profilo', 'profilo'], ['dati', 'profilo/dati'], ['impostazioni', 'profilo/impostazioni'], ['backup', 'profilo/backup'], ['promemoria', 'profilo/promemoria']];
+    ['profilo', 'profilo'], ['dati', 'profilo/dati'], ['dati-sezione', 'profilo/dati/3'], ['impostazioni', 'profilo/impostazioni'], ['backup', 'profilo/backup'], ['promemoria', 'profilo/promemoria']];
   const SCHERMATE = (d) => [['oggi', 'oggi'], ['calendario', 'calendario'], ['allenamento', 'schede'], ['scheda', `schede/${d.programId}`], ['progressi', 'progressi'], ['esercizi', 'esercizi'], ['esercizio', 'progressi/esercizio/goblet_squat'], ['profilo', 'profilo'], ['seduta', `seduta/${d.vivoId}`], ['nuova-attivita', 'attivita/nuova']];
   for (const tema of ['scuro', 'chiaro']) {
     await prova(`12. Schermate su iPhone, tema ${tema}: screenshot, scorrimento orizzontale, sovrapposizioni, testi tagliati`, async () => {
@@ -1151,7 +1151,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(150);
       const ultimo = await p.evaluate(() => { const b = [...document.querySelectorAll('#view button, #view a')].filter((e) => e.getBoundingClientRect().height > 0).pop(); return b.getBoundingClientRect().bottom; });
       assert.ok(ultimo <= m.H - 34, `seduta: l'ultimo pulsante finisce a ${Math.round(ultimo)} px, dentro la zona della barra Home (oltre ${m.H - 34})`);
-      for (const r of ['attivita/nuova', 'schede/nuova', 'profilo/dati']) {
+      for (const r of ['attivita/nuova', 'schede/nuova', 'profilo/dati/0']) {
         await vai(p, r); await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(150);
         const u = await p.evaluate(() => { const b = [...document.querySelectorAll('#view button, #view a, #view input, #view textarea, #view select')].filter((e) => e.getBoundingClientRect().height > 0).pop(); return b ? b.getBoundingClientRect().bottom : 0; });
         const conBarra = await p.evaluate(() => !document.getElementById('tabbar').classList.contains('hidden'));

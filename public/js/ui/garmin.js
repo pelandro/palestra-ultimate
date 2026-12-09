@@ -98,11 +98,14 @@ export async function view(ctx) {
 
   const url = h('input', { type: 'url', inputmode: 'url', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'https://…workers.dev', value: stato.url, 'aria-label': 'Indirizzo del Worker', onInput: (e) => { stato.url = e.target.value; } });
   const token = h('input', { type: 'password', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'Il token scelto nel Worker', value: stato.token, 'aria-label': 'Token', onInput: (e) => { stato.token = e.target.value; } });
-  root.append(section('Collegamento', {},
+  const formBox = h('div');
+  let modifica = false;
+  const formSezione = section('Collegamento', {},
     h('label', { class: 'field' }, h('span', null, 'Indirizzo del Worker'), url),
     h('label', { class: 'field' }, h('span', null, 'Token'), token), errore,
     h('button', { class: 'btn gray block', onClick: () => { if (controlla()) { toast('Salvato su questo dispositivo'); disegnaStato(); } } }, 'Salva'),
-    groupF('Il token non è la chiave Garmin: è la password che hai scelto tu nel Worker (GARMIN_APP_TOKEN).')));
+    groupF('Il token non è la chiave Garmin: è la password che hai scelto tu nel Worker (GARMIN_APP_TOKEN).'));
+  root.append(formBox);
 
   function controlla() {
     const a = normalizzaIndirizzo(stato.url); const t = validaToken(stato.token);
@@ -173,7 +176,16 @@ export async function view(ctx) {
         await ctx.repo.deleteGarminGiorni(); toast('Dati Garmin cancellati'); disegnaSalvati();
       } }))] : null);
   }
+  // due stati: non collegato (si vedono i campi) e collegato (una riga con «Modifica»: i campi restano a un tocco)
+  function disegnaForm() {
+    const s = leggi();
+    if (s.url && s.ultimaProva && !modifica) {
+      let host = s.url; try { host = new URL(s.url).host; } catch { /* resta l'indirizzo intero */ }
+      replace(formBox, h('div', { class: 'sec' }, list(cell({ icon: 'polso', tint: 't-info', title: 'Collegato', sub: host, right: h('span', { class: 'muted' }, 'Modifica'), onClick: () => { modifica = true; disegnaForm(); } }))));
+    } else replace(formBox, formSezione);
+  }
   function disegnaStato() {
+    disegnaForm();
     disegnaSalvati();
     const s = leggi();
     replace(statoBox, s.url ? h('div', { class: 'row between mb-2' }, h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, 'Aggiorna da solo'), h('div', { class: 'foot' }, `Aprendo l'app, se l'ultimo aggiornamento ha più di ${p('garmin.oreAggiornamento')} ore. Con l'app chiusa non è possibile.`)),

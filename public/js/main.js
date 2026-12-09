@@ -71,6 +71,7 @@ const ROUTES = [
   ['seduta/:id', seduta.view, 'oggi', false],
   ['profilo', profilo.hub, 'profilo', true],
   ['profilo/dati', profilo.dati, 'profilo', true],
+  ['profilo/dati/:sezione', profilo.dati, 'profilo', true],
   ['profilo/impostazioni', profilo.impostazioni, 'profilo', true],
   ['profilo/backup', profilo.backup, 'profilo', true],
   ['profilo/garmin', garmin.view, 'profilo', true],

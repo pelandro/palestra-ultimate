@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.31.0
+
+Revisione dell'interfaccia, gruppo 5, seconda tappa: Profilo e dati. Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Dati atleta come indice**: sei sezioni (Dati di base, Esperienza, Sport, Obiettivi e disponibilità, Limitazioni, Note) con quanti campi sono compilati; ogni sezione ha la sua pagina con il proprio «Salva», che riporta all'indice. Lo storico delle modifiche sta nell'indice. Indirizzo `profilo/dati/<n>`.
+- **Impostazioni a gruppi**: Aspetto · Registrazione delle serie (sforzo e passo dei kg) · Recupero e schermo (timer, suono, schermo acceso, recupero predefinito) · Promemoria e diario · Suggerimenti.
+- **Backup e dati**: «Ripristina da backup» sta in una sezione separata dalle esportazioni, con la spiegazione che sostituisce i dati; le finestre del ripristino hanno la barra standard (titolo, «Annulla»/«Chiudi»).
+- **Collegamento Garmin in due stati**: finché la prova non riesce si vedono i campi; dopo, una riga «Collegato · indirizzo» con «Modifica», e sotto l'aggiornamento, i giorni salvati, i tipi di attività e «Scollega».
+- Prove aggiornate (indice e sezioni dei dati atleta, finestre del ripristino).
+
 ## 0.30.0
 
 Revisione dell'interfaccia, gruppo 5 («Progressi e case delle funzioni»), prima tappa: Progressi. Nessun cambio del formato dei dati né della logica di calcolo; i vecchi indirizzi continuano a funzionare.

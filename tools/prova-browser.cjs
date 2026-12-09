@@ -300,11 +300,16 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   });
   await shot('21-profilo');
   await vai('profilo/dati'); await shot('22-profilo-dati'); await controlloModuli(page, '22-profilo-dati');
-  // un valore con unità: niente segnaposto doppio e il salvataggio riporta al Profilo
+  assert.equal(await page.locator('a.cell').count(), 6, 'Dati atleta è un indice di sei sezioni');
+  await page.locator('a.cell:has-text("Dati di base")').click();
+  await page.waitForSelector('h1:text-is("Dati di base")');
+  await shot('22b-profilo-sezione'); await controlloModuli(page, '22b-profilo-sezione');
+  // un valore con unità: niente segnaposto doppio e il salvataggio riporta all'indice dei dati atleta
   await page.getByLabel(/Età/).fill('19');
   await page.getByRole('button', { name: 'Salva', exact: true }).first().click();
-  await page.waitForSelector('h1:text("Profilo")');
-  await vai('profilo/dati');
+  await page.waitForSelector('h1:text-is("Dati atleta")');
+  assert.ok(await page.locator('a.cell:has-text("Dati di base"):has-text("compilati")').count(), 'l\'indice dice quanti campi sono compilati');
+  await vai('profilo/dati/0');
   assert.equal(await page.getByLabel(/Età/).inputValue(), '19', 'il valore del profilo è stato salvato');
   await vai('profilo/impostazioni'); await shot('23-impostazioni');
 
@@ -500,7 +505,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('oggi'); await page.reload(); await page.waitForSelector('text=Benvenuto');
   await vai('profilo/backup');
   await page.setInputFiles('input[type=file]', file);
-  await page.waitForSelector('.sheet h2:text("Ripristinare questo backup?")');
+  await page.waitForSelector('.sheet .ttl:text("Ripristinare questo backup?")');
   await shot('24-ripristino');
   await btn('Sostituisci').click();
   await vai('progressi/storico'); await page.waitForSelector('.cell:has-text("Allenamento di Ultimate")');
@@ -510,7 +515,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   fs.writeFileSync(path.join(SHOTS, 'rotto.json'), '{"app":"altro"}');
   await vai('profilo/backup');
   await page.setInputFiles('input[type=file]', path.join(SHOTS, 'rotto.json'));
-  await page.waitForSelector('.sheet h2:text("Backup non valido")');
+  await page.waitForSelector('.sheet .ttl:text("Backup non valido")');
   await sheet().getByRole('button', { name: 'Chiudi' }).click();
 
   console.log('10b. Revisione: navigazione, recupero, finestre, tornei per giornata, profilo, sostituzione, promemoria, grafici');
@@ -573,18 +578,18 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('text=ripartito in parti uguali').count(), 0, 'con le giornate registrate nessun carico è stimato');
 
   // profilo: valori impossibili bloccati con il messaggio accanto al campo
-  await vai('profilo/dati');
+  await vai('profilo/dati/0');
   await page.getByLabel('Età (anni)').fill('150');
   await btn('Salva profilo').click();
   await page.waitForSelector('#err-eta:not([hidden])');
   assert.match(await page.locator('#err-eta').textContent(), /da 10 a 99/);
   assert.equal(await page.getByLabel('Età (anni)').getAttribute('aria-invalid'), 'true');
   await shot('42-profilo-errore');
-  assert.ok(page.url().endsWith('profilo/dati'), 'con un errore non si salva e non si esce');
+  assert.ok(page.url().endsWith('profilo/dati/0'), 'con un errore non si salva e non si esce');
   await page.getByLabel('Età (anni)').fill('19');
   await page.getByLabel('Peso corporeo (kg)').fill('76,5');
   await btn('Salva profilo').click();
-  await page.waitForFunction(() => location.hash === '#/profilo');
+  await page.waitForFunction(() => location.hash === '#/profilo/dati');
 
   // sostituzione con serie già svolte: restano al loro esercizio, il nuovo ne prevede solo le rimaste
   const wid = await page.evaluate(async () => {
@@ -1319,7 +1324,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
     for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, 'schede/guidata', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
-    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
+    for (const r of ['profilo/dati', 'profilo/dati/0', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)
   await page.setViewportSize({ width: 320, height: 568 });
@@ -1349,7 +1354,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [px, larghezze] of [[23, [320, 390]], [15, [390]]]) {
     for (const w of larghezze) {
       await page.setViewportSize({ width: w, height: w === 320 ? 568 : 844 });
-      for (const r of ['oggi', 'calendario', 'progressi', 'schede', `schede/${seme.id}`, 'profilo', 'profilo/dati', `seduta/${wss.id}`]) {
+      for (const r of ['oggi', 'calendario', 'progressi', 'schede', `schede/${seme.id}`, 'profilo', 'profilo/dati', 'profilo/dati/3', `seduta/${wss.id}`]) {
         await vai(r); await baseTesto(px); await page.waitForTimeout(120);
         await shot(`29-testo${px}-${w}-${r.replace(/\//g, '-')}`);
         if (px === 15) {

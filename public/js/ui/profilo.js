@@ -62,12 +62,26 @@ export async function hub(ctx) {
   return root;
 }
 
-export async function dati(ctx) {
+const campoCompilato = (f, k) => (Array.isArray(f[k]) ? f[k].length > 0 : f[k] !== '' && f[k] != null);
+
+// «Dati atleta»: un indice delle sezioni (con quanti campi sono compilati) e, per ogni sezione, la sua pagina con il proprio «Salva»
+export async function dati(ctx, params) {
   const { repo } = ctx;
   const profile = await repo.getProfile();
   const hist = await repo.profileHistory();
+  const idx = params?.sezione != null ? Number(params.sezione) : null;
+  if (idx == null || !Number.isInteger(idx) || !PROFILE_FIELDS[idx]) {
+    const lab = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items.map((i) => [i.key, i.label])));
+    const radice = page({ title: 'Dati atleta', back: { href: '#/profilo', label: 'Profilo' } });
+    if (isProfileEmpty(profile)) radice.append(notice('info', 'Nessun campo è obbligatorio e nessun valore viene inventato: compila quello che vuoi, quando vuoi.'));
+    radice.append(list(...PROFILE_FIELDS.map((g, i) => {
+      const fatti = g.items.filter((f) => campoCompilato(profile, f.key)).length;
+      return cell({ title: g.group, sub: fatti ? `${fatti} di ${g.items.length} compilati` : 'Da compilare', href: `#/profilo/dati/${i}` });
+    })));
+    if (hist.length) radice.append(section('Storico delle modifiche', {}, list(...hist.slice(0, 15).map((e) => cell({ title: formatDate(e.at.slice(0, 10)), sub: e.changes.map((c) => lab[c.field] || c.field).join(', ') })))));
+    return radice;
+  }
   const draft = { ...profile };
-  const labelOf = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items.map((i) => [i.key, i.label])));
   // errori vicino ai campi: testo sotto il campo, aria-invalid e collegamento per i lettori di schermo
   const errEls = {};
   const inputEls = {};
@@ -96,17 +110,16 @@ export async function dati(ctx) {
     try {
       const res = await repo.saveProfile(draft);
       toast(res.changes.length ? 'Profilo salvato' : 'Nessuna modifica');
-      if (res.changes.length) ctx.go('#/profilo');
+      if (res.changes.length) ctx.go('#/profilo/dati');
     } catch (e) {
       if (e.errors) { showErrors(e.errors); toast('Controlla i campi evidenziati'); } else toast('Non sono riuscito a salvare. Riprova.');
     }
   };
   const fieldErr = (key) => { const e = h('div', { class: 'ferr', id: `err-${key}`, role: 'alert', hidden: true }); errEls[key] = e; return e; };
-  const root = page({ title: 'Dati atleta', back: { href: '#/profilo', label: 'Profilo' }, actions: [navButton('Salva', { onClick: save, strong: true })] });
-  if (isProfileEmpty(profile)) root.append(notice('info', 'Nessun campo è obbligatorio e nessun valore viene inventato: compila quello che vuoi, quando vuoi.'));
+  const root = page({ title: PROFILE_FIELDS[idx].group, back: { href: '#/profilo/dati', label: 'Dati atleta' }, actions: [navButton('Salva', { onClick: save, strong: true })] });
   // Etichette brevi: sulla stessa riga del campo (come Impostazioni di iOS). Etichette lunghe: sopra il campo.
   const LUNGA = innerWidth < 360 ? 12 : 24; // sugli schermi stretti anche le etichette medie vanno sopra il campo
-  for (const g of PROFILE_FIELDS) {
+  for (const g of [PROFILE_FIELDS[idx]]) {
     const cells = [];
     for (const f of g.items) {
       const lunga = f.label.length > LUNGA;
@@ -184,12 +197,11 @@ export async function dati(ctx) {
         { const inp = h('input', { type: 'text', value: draft[f.key] || '', placeholder: 'facoltativo', 'aria-label': f.label, onInput: (e) => { draft[f.key] = e.target.value; if (currentErrors[f.key]) checkOne(f.key); }, onChange: () => checkOne(f.key) }); inputEls[f.key] = inp; cells.push(h('div', { class: `formcell${lunga ? ' col' : ''}` }, h('label', null, f.label), inp, fieldErr(f.key))); }
       }
     }
-    root.append(groupH(g.group), h('div', { class: 'list' }, cells));
+    root.append(h('div', { class: 'list' }, cells));
     const hints = g.items.filter((f) => f.hint && f.type !== 'textarea').map((f) => f.hint); // i campi a scelta mettono la spiegazione sotto il gruppo
     if (hints.length) root.append(groupF(hints.join(' ')));
   }
   root.append(h('button', { class: 'btn primary block mt-5', onClick: save }, 'Salva profilo'));
-  if (hist.length) root.append(section('Storico delle modifiche', {}, list(...hist.slice(0, 15).map((e) => cell({ title: formatDate(e.at.slice(0, 10)), sub: e.changes.map((c) => labelOf[c.field] || c.field).join(', ') })))));
   return root;
 }
 
@@ -203,20 +215,19 @@ export async function impostazioni(ctx) {
     groupH('Registrazione delle serie'),
     segmented([['rpe', 'RPE'], ['rir', 'RIR']], s.effort, (v) => set({ effort: v }), 'Sforzo percepito'),
     groupF('RPE: quanto è stata dura la serie, da 6 a 10. RIR: quante ripetizioni avresti ancora potuto fare, da 0 a 4.'),
-    groupH('Passo dei kg nei pulsanti + e −'),
-    segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg'),
-    groupH('Timer di recupero'),
-    list(sw('Parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo')),
-    groupH('Durante la seduta'),
-    list(sw('Schermo sempre acceso', 'schermoAcceso', schermoAccesoDisponibile()
-      ? 'Mentre la seduta è aperta il telefono non si blocca, così tra una serie e l\'altra non devi sbloccarlo. Usa un po\' più di batteria.'
-      : 'Questo browser non lo consente: su iPhone serve iOS 16.4 in Safari, iOS 18.4 con l\'app sulla schermata Home.')),
+    h('div', { class: 'mt-3' }, segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg nei pulsanti + e −')),
+    groupF('Passo dei kg nei pulsanti + e −.'),
+    groupH('Recupero e schermo'),
+    list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),
+      sw('Schermo sempre acceso in seduta', 'schermoAcceso', schermoAccesoDisponibile()
+        ? 'Mentre la seduta è aperta il telefono non si blocca, così tra una serie e l\'altra non devi sbloccarlo. Usa un po\' più di batteria.'
+        : 'Questo browser non lo consente: su iPhone serve iOS 16.4 in Safari, iOS 18.4 con l\'app sulla schermata Home.')),
     h('div', { class: 'mt-3' }, segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito')),
-    groupF('Si usa quando la scheda non indica il recupero dell\'esercizio.'),
-    groupH('Diario del recupero'),
+    groupF('Recupero predefinito: si usa quando la scheda non indica il recupero dell\'esercizio.'),
+    groupH('Promemoria e diario'),
     list(sw('Proponi «Come stai oggi?» in Oggi', 'recoveryPrompt', 'Facoltativo: sonno, stanchezza, indolenzimento')),
-    groupH('Promemoria backup'),
-    segmented([[7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni']], s.backupReminderDays, (v) => set({ backupReminderDays: v }), 'Promemoria backup'),
+    h('div', { class: 'mt-3' }, segmented([[7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni']], s.backupReminderDays, (v) => set({ backupReminderDays: v }), 'Promemoria backup')),
+    groupF('Promemoria del backup: ogni quanti giorni ricordartelo.'),
     groupH('Suggerimenti'),
     list(cell({ title: 'Mostra di nuovo i suggerimenti chiusi', cls: 'accent', chevron: false, onClick: async () => { await set({ dismissedHints: [] }); toast('Suggerimenti ripristinati'); } })),
     groupF('Unità di misura: chilogrammi.'));
@@ -274,10 +285,13 @@ export async function backup(ctx) {
     h('p', { class: 'foot mt-3', style: 'text-align:center' }, days === null ? 'Non hai ancora fatto nessun backup.' : `Ultimo backup: ${formatDate(settings.lastBackupAt.slice(0, 10))}${days ? ` (${days} giorni fa)` : ' (oggi)'}.`)));
   root.append(h('div', { class: 'stack mt-4' },
     h('button', { class: 'btn primary block', onClick: () => esportaFile(fileBackup, ctx) }, icon('scarica'), 'Esporta backup completo'),
-    h('button', { class: 'btn gray block', onClick: () => esportaFile(fileCsv, ctx, { segna: false }) }, icon('scarica'), 'Esporta serie in CSV'),
-    h('label', { class: 'btn gray block', style: 'cursor:pointer' }, icon('carica'), 'Ripristina da backup',
-      h('input', { type: 'file', accept: '.json,application/json', class: 'sr', 'aria-label': 'Scegli il file di backup', onChange: (e) => restore(e.target.files[0], ctx, fileBackup) }))));
+    h('button', { class: 'btn gray block', onClick: () => esportaFile(fileCsv, ctx, { segna: false }) }, icon('scarica'), 'Esporta serie in CSV')));
   root.append(groupF('Il backup è un file JSON aperto che puoi conservare dove vuoi (File, iCloud Drive, e-mail). Il CSV contiene le serie, per i fogli di calcolo.'));
+  // il ripristino sostituisce i dati: sta separato dalle esportazioni, in una sezione sua
+  root.append(groupH('Ripristino'), h('div', { class: 'stack' },
+    h('label', { class: 'btn gray block', style: 'cursor:pointer' }, icon('carica'), 'Ripristina da backup',
+      h('input', { type: 'file', accept: '.json,application/json', class: 'sr', 'aria-label': 'Scegli il file di backup', onChange: (e) => restore(e.target.files[0], ctx, fileBackup) }))),
+    groupF('Sostituisce i dati di questo dispositivo con quelli del file: prima di confermare puoi esportare i dati attuali.'));
   root.append(groupH('Conservazione dei dati'), list(
     cell({ title: 'Archivio', value: repo.backend.kind === 'indexeddb' ? 'Sul dispositivo' : 'Temporaneo' }),
     cell({ title: 'Protezione del browser', value: app.persisted === true ? 'Attiva' : isInstalled() ? 'App installata' : 'Non garantita' })));
@@ -289,14 +303,14 @@ async function restore(file, ctx, fileAttuali) {
   if (!file) return;
   const { repo } = ctx;
   let obj;
-  try { obj = JSON.parse(await file.text()); } catch { openSheet((close) => h('div', null, h('h2', null, 'File non valido'), h('p', { class: 'muted' }, 'Il file non è un backup leggibile. Nessun dato è stato modificato.'), h('button', { class: 'btn primary block mt-4', onClick: () => close() }, 'Chiudi'))); return; }
+  try { obj = JSON.parse(await file.text()); } catch { openSheet((close) => h('div', null, sheetBar('File non valido', { onDone: close, doneLabel: 'Chiudi' }), h('p', { class: 'muted' }, 'Il file non è un backup leggibile. Nessun dato è stato modificato.')), { label: 'File non valido' }); return; }
   const check = validateBackup(migrateBackup(obj));
   if (!check.ok) {
-    openSheet((close) => h('div', null, h('h2', null, 'Backup non valido'), h('ul', { class: 'pl-4' }, check.errors.map((e) => h('li', null, e))), h('p', { class: 'foot' }, 'Nessun dato è stato modificato.'), h('button', { class: 'btn primary block mt-4', onClick: () => close() }, 'Chiudi')));
+    openSheet((close) => h('div', null, sheetBar('Backup non valido', { onDone: close, doneLabel: 'Chiudi' }), h('ul', { class: 'pl-4' }, check.errors.map((e) => h('li', null, e))), h('p', { class: 'foot' }, 'Nessun dato è stato modificato.')), { label: 'Backup non valido' });
     return;
   }
   const c = check.counts;
-  openSheet((close) => h('div', null, h('h2', null, 'Ripristinare questo backup?'),
+  openSheet((close) => h('div', null, sheetBar('Ripristinare questo backup?', { onCancel: close }),
     h('p', null, `Contiene ${c.workouts || 0} sedute, ${c.programs || 0} schede, ${c.events || 0} attività e ${c.tests || 0} test${obj.exportedAt ? `, esportati il ${formatDate(obj.exportedAt.slice(0, 10))}` : ''}.`),
     obj.formato === 1 ? h('p', { class: 'foot mt-2' }, 'Backup di una versione precedente: viene convertito senza perdere nulla.') : null,
     h('div', { class: 'notice danger mt-3' }, icon('attenzione'), h('div', null, 'I dati attuali di questo dispositivo verranno SOSTITUITI da quelli del backup.')),
@@ -306,8 +320,7 @@ async function restore(file, ctx, fileAttuali) {
         const res = await repo.importBackup(obj);
         close();
         if (res.ok) { toast('Backup ripristinato'); ctx.app.settings = await repo.getSettings(); applyTheme(ctx.app.settings.theme); ctx.render(); } else toast('Ripristino non riuscito');
-      } }, 'Sostituisci'),
-      h('button', { class: 'btn plain block', onClick: () => close() }, 'Annulla'))));
+      } }, 'Sostituisci'))), { label: 'Ripristinare questo backup?' });
 }
 
 // Chiede al service worker attivo l'impronta dei file in uso.
