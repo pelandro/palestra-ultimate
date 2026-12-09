@@ -1,6 +1,6 @@
 {
   "name": "palestra-ultimate",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "private": true,
   "type": "module",
   "description": "App personale (PWA) per gli allenamenti in palestra per l'Ultimate Frisbee",

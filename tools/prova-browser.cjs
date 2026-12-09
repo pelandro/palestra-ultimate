@@ -368,16 +368,20 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(testoRichiesta.includes('"limitazioni": "nessuna"'));
   assert.ok(testoRichiesta.includes('BASE METODOLOGICA') && testoRichiesta.includes('MB6 [coach]'), 'la base metodologica è inclusa di default');
   assert.ok(testoRichiesta.indexOf('BASE METODOLOGICA') < testoRichiesta.indexOf('DATI (JSON)'));
+  // gli interruttori «Cosa includere» stanno in un pannello, aperto dalla riga «Cosa includi»
+  const includi = async (nome) => { await btn(/Cosa includi/).click(); await sheet().getByRole('switch', { name: nome }).click(); await sheet().getByRole('button', { name: 'Fine' }).click(); await page.waitForSelector('.sheet', { state: 'detached' }); };
+  assert.ok(await page.locator('.sec:has-text("2. Incolla la risposta"):not(.attivo)').count(), 'il passo 2 si evidenzia dopo la copia');
   await btn('Copia la richiesta').click();
   await page.waitForSelector('.toast:has-text("Copiato")');
+  assert.ok(await page.locator('.sec.attivo:has-text("2. Incolla la risposta")').count(), 'dopo la copia il passo 2 è evidente');
   if (MOTORE === 'chromium') assert.equal(await page.evaluate(() => navigator.clipboard.readText()), testoRichiesta, 'gli appunti contengono esattamente il testo mostrato');
-  await page.getByRole('switch', { name: 'Test atletici' }).click();
+  await includi('Test atletici');
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"tests"'));
-  await page.getByRole('switch', { name: 'Base metodologica' }).click();
+  await includi('Base metodologica');
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('BASE METODOLOGICA'));
-  await page.getByRole('switch', { name: 'Base metodologica' }).click(); // si rimette
+  await includi('Base metodologica'); // si rimette
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('MB19 ['));
-  await page.getByRole('switch', { name: 'Limitazioni, infortuni e zone delicate' }).click();
+  await includi('Limitazioni, infortuni e zone delicate');
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"limitazioni"'));
   await shot('31-richiesta-mostrata');
   // risposte non valide: nulla viene importato
@@ -1021,8 +1025,10 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // richiesta a Claude: periodo da analizzare e blocchi opzionali
   await vai('schede/claude');
   await page.waitForSelector('text=Periodo da analizzare');
-  assert.ok(await page.locator('text=Com\'è andata la scheda attuale').count(), 'interruttore del resoconto');
-  assert.ok(await page.locator('text=Recupero e orologio').count(), 'interruttore del recupero');
+  await btn(/Cosa includi/).click();
+  assert.ok(await sheet().getByRole('switch', { name: 'Com\'è andata la scheda attuale' }).count(), 'interruttore del resoconto');
+  assert.ok(await sheet().getByRole('switch', { name: 'Recupero e orologio' }).count(), 'interruttore del recupero');
+  await sheet().getByRole('button', { name: 'Fine' }).click(); await page.waitForSelector('.sheet', { state: 'detached' });
   await page.getByRole('button', { name: 'Dalla scheda' }).click();
   await page.waitForSelector('.card:has-text("Com\'è andata la scheda attuale: dal")');
   await shot('61-richiesta-periodo');

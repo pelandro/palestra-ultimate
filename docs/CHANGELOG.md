@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.29.0
+
+Revisione dell'interfaccia, gruppo 6 di 6 del documento di progettazione («Claude»; il gruppo 5, «Progressi», segue). Nessun cambio del formato dei dati né della logica di calcolo; nessuna chiamata di rete in più (resta il flusso manuale).
+
+- **Chiedi a Claude in due passi**: in cima «Le tue proposte» (prima quelle da rivedere); **1. Prepara la richiesta** (che cosa vuoi, periodo, una riga «Cosa includi · 8 di 10» che apre il pannello con gli interruttori, riquadro «Cosa viene copiato» e «Copia la richiesta»); **2. Incolla la risposta**, che si evidenzia dopo la copia. «Come funziona» si vede la prima volta, poi sta dietro «ⓘ» (`claudeComeVisto` nelle impostazioni, facoltativo).
+- **Revisione della proposta**: la decisione è il compito della schermata. In ordine: sintesi («Perché questa scheda» in poche righe con «Leggi tutto» e i contatori «+2 esercizi · −1 · 1 modificati · 0 controlli da guardare»), «Cosa cambia rispetto a…», «La scheda proposta», poi sezioni chiuse con contatore (Controlli dell'app, Incertezze, Ipotesi dati mancanti e avvertenze, Su cosa si appoggia): le avvertenze e i controlli importanti si aprono da soli.
+- **Barra «Rifiuta» · «Approva…»** che resta in vista in fondo mentre si scorre; «Approva…» apre il pannello con la scelta «Nuova versione / Scheda separata» e «Imposta come attuale». Come prima, solo l'approvazione trasforma la proposta in scheda.
+- Il controllo di impaginazione delle prove tratta la barra della decisione come le altre barre che galleggiano (il contenuto scorre sotto di lei).
+- «Annulla» del pulsante di sinistra senza freccia, già dalla 0.28.0; prove aggiornate.
+
 ## 0.28.0
 
 Revisione dell'interfaccia, gruppo 4 di 6 («Allenamento»). Nessun cambio del formato dei dati né della logica di calcolo.
