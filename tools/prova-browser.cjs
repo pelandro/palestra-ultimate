@@ -40,7 +40,18 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // attende la fine delle animazioni finite (le entrate dei pannelli e delle schermate), non di quelle continue
   const fermo = () => page.waitForFunction(() => document.getAnimations().filter((x) => x.playState === 'running' && !(x instanceof CSSTransition) && x.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 3000 });
   const sheet = () => page.locator('.sheet');
+  // editor scheda: spostare e togliere un esercizio si fa dal suo pannello (nella riga resta solo il testo)
+  const apriEsercizio = async (nome) => { await page.locator(`.cell:has-text("${nome}") button[aria-label^="Modifica"]`).click(); await page.waitForSelector('.sheet .sheet-bar'); };
+  const spostaEsercizio = async (nome, verso) => { await apriEsercizio(nome); await sheet().locator(`button[aria-label="${verso}"]`).click(); await page.waitForSelector('.sheet', { state: 'detached' }); };
+  const statoSposta = async (nome, verso) => { await apriEsercizio(nome); const d = await sheet().locator(`button[aria-label="${verso}"]`).isDisabled(); await sheet().getByRole('button', { name: 'Fine' }).click(); await page.waitForSelector('.sheet', { state: 'detached' }); return d; };
+  // azioni rare della seduta: stanno nel menu «⋯» in alto (annullare, cambiare data o esito, riaprire)
+  const dalMenuSeduta = async (voce) => { await page.getByRole('button', { name: 'Altre azioni della seduta' }).click(); await sheet().locator('button.cell', { hasText: voce }).click(); };
   const vai = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(250); };
+  // «Carico e recupero» di Progressi è aperta di default: si apre solo se è chiusa (il clic la chiuderebbe)
+  const apriCaricoERecupero = async () => {
+    const b = page.getByRole('button', { name: /Carico e recupero/ });
+    if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+  };
 
   console.log('1. Primo avvio');
   await page.goto(base);
@@ -60,7 +71,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   }
   for (const g of ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica']) await page.getByRole('button', { name: g, exact: true }).click();
   await shot('03-editor-scheda');
-  await btn('Salva scheda').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('text=Scheda attuale');
   await shot('04-scheda-dettaglio');
 
@@ -134,7 +145,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.evaluate(() => window.scrollTo(0, 300)); await page.locator('label.field', { hasText: 'Note' }).locator('textarea').blur(); await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0, 'il documento non deve restare scorso');
   await shot('11-nuovo-torneo');
-  await btn('Aggiungi attività').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('h1:text("Coppa di prova")');
   await shot('12-torneo');
   await vai('oggi');
@@ -148,12 +159,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('5. Allenamento di Ultimate svolto con carico');
   await vai(`attivita/nuova?tipo=ultimate&data=${giorno(0)}`);
-  await btn('Aggiungi attività').click();
-  await page.waitForSelector('text=Com\'è andata?');
-  await btn('Svolta').click();
-  await sheet().locator('label.field', { hasText: 'Durata' }).locator('input').fill('90');
-  await sheet().getByRole('group', { name: /Sforzo/ }).getByRole('button', { name: '7', exact: true }).click();
-  await sheet().getByRole('button', { name: 'Salva' }).click();
+  // un solo passo: «Già svolta» è acceso per oggi, durata e sforzo si scrivono nello stesso modulo
+  assert.ok(await page.getByRole('switch', { name: 'Già svolta' }).isChecked(), 'per un giorno già arrivato l\'attività si registra subito');
+  await page.locator('label.field', { hasText: 'Durata' }).locator('input').fill('90');
+  await page.getByRole('group', { name: /Sforzo/ }).getByRole('button', { name: '7', exact: true }).click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('text=Carico registrato');
   assert.ok(await page.locator('.mid', { hasText: '630' }).count(), 'carico 90 × 7 = 630');
 
@@ -240,12 +250,23 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     let e = W.newEntry({ id: 'pull_up', name: 'Trazioni alla sbarra', measure: 'kg_reps' }, null, now);
     e = W.addSet(e, { load: 0, reps: 12, done: true }, now);
     await r.saveWorkout(W.finishWorkout({ ...w, entries: [e] }, 'completata', now));
+    // altre due sedute in giorni diversi: con tre misurazioni compare l'andamento
+    for (const [giorni, reps] of [[1, 10], [2, 11]]) {
+      const d = new Date(Date.now() - giorni * 864e5).toISOString().slice(0, 10);
+      let w2 = W.emptyWorkout({ date: d, name: 'Trazioni' }, now);
+      let e2 = W.newEntry({ id: 'pull_up', name: 'Trazioni alla sbarra', measure: 'kg_reps' }, null, now);
+      e2 = W.addSet(e2, { load: 0, reps, done: true }, now);
+      await r.saveWorkout(W.finishWorkout({ ...w2, entries: [e2] }, 'completata', now));
+    }
   });
   await vai('progressi/esercizio/pull_up');
   await page.waitForSelector('text=Più ripetizioni');
   assert.ok(await page.locator('.card:has-text("Più ripetizioni") .mid:text-is("12")').count(), 'record di 12 ripetizioni visibile');
+  // un grafico alla volta, scelto con il selettore: parte da quello con dati (ripetizioni a corpo libero)
   assert.ok(await page.locator('text=Ripetizioni a corpo libero').count(), 'grafico delle ripetizioni a corpo libero');
-  assert.ok(await page.locator('text=/Carico (totale )?più alto per seduta/').count(), 'con una zavorra registrata (86 kg) compaiono le schede di carico (carico totale, perché le trazioni usano il peso corporeo)');
+  await page.getByRole('group', { name: 'Che cosa mostrare' }).getByRole('button', { name: 'Carico', exact: true }).click();
+  assert.ok(await page.locator('text=/Carico (totale )?più alto per seduta/').count(), 'con una zavorra registrata (86 kg) compare il grafico del carico (carico totale, perché le trazioni usano il peso corporeo)');
+  await page.getByRole('group', { name: 'Che cosa mostrare' }).getByRole('button', { name: 'Ripetizioni', exact: true }).click();
   await shot('18b-trazioni');
   assert.ok(await page.evaluate(() => getComputedStyle(document.body).touchAction === 'manipulation'), 'doppio tocco senza zoom');
 
@@ -279,11 +300,16 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   });
   await shot('21-profilo');
   await vai('profilo/dati'); await shot('22-profilo-dati'); await controlloModuli(page, '22-profilo-dati');
-  // un valore con unità: niente segnaposto doppio e il salvataggio riporta al Profilo
+  assert.equal(await page.locator('a.cell').count(), 6, 'Dati atleta è un indice di sei sezioni');
+  await page.locator('a.cell:has-text("Dati di base")').click();
+  await page.waitForSelector('h1:text-is("Dati di base")');
+  await shot('22b-profilo-sezione'); await controlloModuli(page, '22b-profilo-sezione');
+  // un valore con unità: niente segnaposto doppio e il salvataggio riporta all'indice dei dati atleta
   await page.getByLabel(/Età/).fill('19');
   await page.getByRole('button', { name: 'Salva', exact: true }).first().click();
-  await page.waitForSelector('h1:text("Profilo")');
-  await vai('profilo/dati');
+  await page.waitForSelector('h1:text-is("Dati atleta")');
+  assert.ok(await page.locator('a.cell:has-text("Dati di base"):has-text("compilati")').count(), 'l\'indice dice quanti campi sono compilati');
+  await vai('profilo/dati/0');
   assert.equal(await page.getByLabel(/Età/).inputValue(), '19', 'il valore del profilo è stato salvato');
   await vai('profilo/impostazioni'); await shot('23-impostazioni');
 
@@ -292,7 +318,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai(`calendario/giorno/${giorno(2)}`);
   await page.locator('a.cell', { hasText: 'Coppa di prova' }).first().click();
   await page.waitForSelector('h1:text("Coppa di prova")');
-  await page.locator('.cell', { hasText: 'Elimina' }).click();
+  await btn('Altre azioni').click();
+  await sheet().locator('button.cell', { hasText: 'Elimina' }).click();
   await sheet().getByRole('button', { name: 'Elimina' }).click();
   await page.waitForSelector('.toast');
   await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
@@ -314,12 +341,12 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.locator('a.cell[href^="#/seduta/"]:has(.status.parziale)').first().click();
   await page.waitForSelector('.sessionbar .status.parziale');
   const urlSeduta = page.url();
-  await btn('Annulla questa seduta').click();
+  await dalMenuSeduta('Annulla questa seduta');
   await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
   await page.waitForSelector('.sessionbar .status.annullata');
   await btn('Ripristina la seduta').click();
   await page.waitForSelector('.sessionbar .status.parziale');
-  await page.locator('.cell', { hasText: 'Cambia data' }).click();
+  await dalMenuSeduta('Cambia data');
   await sheet().locator('input[type=date]').fill(giorno(-1));
   await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.waitForSelector('.toast:has-text("Data aggiornata")');
@@ -329,11 +356,25 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.sessionbar .status, .sessionbar button:has-text("Termina")');
   const urlLibera = page.url();
   await page.goto(urlSeduta); await page.waitForTimeout(300);
-  await page.locator('.cell', { hasText: 'Riapri per continuare' }).click();
+  await dalMenuSeduta('Riapri per continuare');
   await page.waitForSelector('.toast:has-text("già una seduta in corso")');
   assert.ok(await page.locator('.sessionbar .status.parziale').count(), 'la seduta resta chiusa');
+  // con una seduta già in corso: riprendere, chiuderla e iniziare, oppure tenerle aperte tutte e due
+  await vai('oggi');
+  await page.getByRole('button', { name: 'Aggiungi: seduta o attività' }).click();
+  await sheet().getByRole('button', { name: 'Seduta libera in palestra' }).click();
+  await page.waitForSelector('.sheet .ttl:text-is("Hai già una seduta in corso")');
+  assert.ok(await page.getByRole('button', { name: 'Riprendi quella' }).count() && await page.getByRole('button', { name: 'Tienile aperte tutte e due' }).count(), 'le tre scelte: riprendi, chiudi e inizia, tieni aperte');
+  await page.getByRole('button', { name: /Chiudi quella \(non svolta\) e inizia/ }).click();
+  await page.waitForSelector('.sessionbar');
+  const urlNuova = page.url();
+  assert.notEqual(urlNuova, urlLibera, 'è nata una seduta nuova');
+  await dalMenuSeduta('Annulla questa seduta');
+  await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
+  await page.waitForSelector('.sessionbar .status.annullata');
   await page.goto(urlLibera); await page.waitForTimeout(300);
-  await btn('Annulla questa seduta').click();
+  assert.ok(await page.locator('.sessionbar .status.saltata').count(), 'la vecchia seduta, senza serie, è stata chiusa come non svolta');
+  await dalMenuSeduta('Annulla questa seduta');
   await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
   await page.waitForSelector('.sessionbar .status.annullata');
   console.log('   eliminazioni annullabili, ripristino, cambio data e riapertura protetta: ok');
@@ -346,8 +387,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   });
   const contaSedute = () => page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return JSON.stringify(await createRepo(await openBackend()).listWorkouts()); });
   const sedutePrima = await contaSedute();
-  await vai('schede'); await page.waitForSelector('text=Chiedi una scheda a Claude'); await shot('29-schede-con-claude');
-  await page.locator('a.cell', { hasText: 'Chiedi una scheda a Claude' }).click();
+  // con una scheda già presente i modi di crearne un'altra stanno in un solo menu «Nuova scheda…»
+  await vai('schede'); await page.waitForSelector('text=Nuova scheda…'); await shot('29-schede-con-claude');
+  assert.equal(await page.locator('a.cell:has-text("Chiedi una scheda a Claude")').count(), 0, 'le tre righe grandi non si ripetono a ogni visita');
+  await page.locator('button.cell', { hasText: 'Nuova scheda…' }).click();
+  await sheet().getByRole('button', { name: /Chiedi a Claude/ }).click();
   await page.waitForSelector('text=Cosa viene copiato');
   await shot('30-chiedi-a-claude');
   await controlloModuli(page, '30-chiedi-a-claude');
@@ -359,16 +403,20 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(testoRichiesta.includes('"limitazioni": "nessuna"'));
   assert.ok(testoRichiesta.includes('BASE METODOLOGICA') && testoRichiesta.includes('MB6 [coach]'), 'la base metodologica è inclusa di default');
   assert.ok(testoRichiesta.indexOf('BASE METODOLOGICA') < testoRichiesta.indexOf('DATI (JSON)'));
+  // gli interruttori «Cosa includere» stanno in un pannello, aperto dalla riga «Cosa includi»
+  const includi = async (nome) => { await btn(/Cosa includi/).click(); await sheet().getByRole('switch', { name: nome }).click(); await sheet().getByRole('button', { name: 'Fine' }).click(); await page.waitForSelector('.sheet', { state: 'detached' }); };
+  assert.ok(await page.locator('.sec:has-text("2. Incolla la risposta"):not(.attivo)').count(), 'il passo 2 si evidenzia dopo la copia');
   await btn('Copia la richiesta').click();
   await page.waitForSelector('.toast:has-text("Copiato")');
+  assert.ok(await page.locator('.sec.attivo:has-text("2. Incolla la risposta")').count(), 'dopo la copia il passo 2 è evidente');
   if (MOTORE === 'chromium') assert.equal(await page.evaluate(() => navigator.clipboard.readText()), testoRichiesta, 'gli appunti contengono esattamente il testo mostrato');
-  await page.getByRole('switch', { name: 'Test atletici' }).click();
+  await includi('Test atletici');
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"tests"'));
-  await page.getByRole('switch', { name: 'Base metodologica' }).click();
+  await includi('Base metodologica');
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('BASE METODOLOGICA'));
-  await page.getByRole('switch', { name: 'Base metodologica' }).click(); // si rimette
+  await includi('Base metodologica'); // si rimette
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('MB19 ['));
-  await page.getByRole('switch', { name: 'Limitazioni, infortuni e zone delicate' }).click();
+  await includi('Limitazioni, infortuni e zone delicate');
   await page.waitForFunction(() => !document.querySelector('textarea[aria-label="Testo completo della richiesta"]').value.includes('"limitazioni"'));
   await shot('31-richiesta-mostrata');
   // risposte non valide: nulla viene importato
@@ -417,6 +465,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Approva').click();
   await sheet().getByRole('button', { name: 'Approva' }).click();
   await page.waitForSelector('h1:text("Prova forza")');
+  await btn('Storia').click(); // le versioni stanno nella vista «Storia»
   await page.waitForSelector('text=Versione 2 · attiva');
   assert.equal(await contaSedute(), sedutePrima, 'lo storico delle sedute è intatto dopo l\'approvazione');
   await shot('36-scheda-versione-ai');
@@ -470,7 +519,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('oggi'); await page.reload(); await page.waitForSelector('text=Benvenuto');
   await vai('profilo/backup');
   await page.setInputFiles('input[type=file]', file);
-  await page.waitForSelector('.sheet h2:text("Ripristinare questo backup?")');
+  await page.waitForSelector('.sheet .ttl:text("Ripristinare questo backup?")');
   await shot('24-ripristino');
   await btn('Sostituisci').click();
   await vai('progressi/storico'); await page.waitForSelector('.cell:has-text("Allenamento di Ultimate")');
@@ -480,7 +529,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   fs.writeFileSync(path.join(SHOTS, 'rotto.json'), '{"app":"altro"}');
   await vai('profilo/backup');
   await page.setInputFiles('input[type=file]', path.join(SHOTS, 'rotto.json'));
-  await page.waitForSelector('.sheet h2:text("Backup non valido")');
+  await page.waitForSelector('.sheet .ttl:text("Backup non valido")');
   await sheet().getByRole('button', { name: 'Chiudi' }).click();
 
   console.log('10b. Revisione: navigazione, recupero, finestre, tornei per giornata, profilo, sostituzione, promemoria, grafici');
@@ -538,23 +587,23 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.card:has-text("Carico del torneo"):has-text("760")');
   await shot('41-torneo-giornate');
   await vai('progressi');
-  await page.getByRole('button', { name: /Carico e recupero/ }).click(); // il carico sta in una sezione da aprire
+  await apriCaricoERecupero(); // il carico sta in una sezione da aprire
   await page.waitForSelector('.card:has-text("Carico registrato")');
   assert.equal(await page.locator('text=ripartito in parti uguali').count(), 0, 'con le giornate registrate nessun carico è stimato');
 
   // profilo: valori impossibili bloccati con il messaggio accanto al campo
-  await vai('profilo/dati');
+  await vai('profilo/dati/0');
   await page.getByLabel('Età (anni)').fill('150');
   await btn('Salva profilo').click();
   await page.waitForSelector('#err-eta:not([hidden])');
   assert.match(await page.locator('#err-eta').textContent(), /da 10 a 99/);
   assert.equal(await page.getByLabel('Età (anni)').getAttribute('aria-invalid'), 'true');
   await shot('42-profilo-errore');
-  assert.ok(page.url().endsWith('profilo/dati'), 'con un errore non si salva e non si esce');
+  assert.ok(page.url().endsWith('profilo/dati/0'), 'con un errore non si salva e non si esce');
   await page.getByLabel('Età (anni)').fill('19');
   await page.getByLabel('Peso corporeo (kg)').fill('76,5');
   await btn('Salva profilo').click();
-  await page.waitForFunction(() => location.hash === '#/profilo');
+  await page.waitForFunction(() => location.hash === '#/profilo/dati');
 
   // sostituzione con serie già svolte: restano al loro esercizio, il nuovo ne prevede solo le rimaste
   const wid = await page.evaluate(async () => {
@@ -575,7 +624,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('Cerca esercizio').fill('goblet');
   await page.locator('.sheet .rowmain', { hasText: 'Goblet squat' }).first().click();
   await page.waitForSelector('text=restano 2 serie');
-  await page.waitForSelector('text=Salvato');
+  await page.waitForFunction(() => !document.querySelector('.sessionbar .saved:not([hidden])')); // «Salvato» non si mostra: resta visibile solo un problema
   const dopo = await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const w = await (await openBackend()).get('workouts', id); return w.entries.map((e) => ({ id: e.exerciseId, plan: e.plan?.sets, visibili: e.sets.filter((s) => !s.deletedAt).length, fatte: e.sets.filter((s) => s.done && !s.deletedAt).length })); }, wid);
   assert.deepEqual(dopo.slice(0, 2), [{ id: 'back_squat', plan: 1, visibili: 1, fatte: 1 }, { id: 'goblet_squat', plan: 2, visibili: 2, fatte: 0 }], 'la serie svolta resta, il nuovo esercizio ne prevede 2');
   await shot('43-seduta-sostituita');
@@ -654,17 +703,20 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('10c2. Revisione dell\'interfaccia: editor, preferiti, recenti, filtri, attrezzatura, Oggi, Progressi e confronto');
   // editor: i comandi di spostamento si spengono ai bordi (qui ci sono una seduta e un esercizio)
-  assert.equal(await page.locator('button[aria-label="Sposta seduta su"]').first().isDisabled(), true, 'prima seduta: «Sposta seduta su» spento');
-  assert.equal(await page.locator('button[aria-label="Sposta seduta giù"]').first().isDisabled(), true, 'unica seduta: «Sposta seduta giù» spento');
-  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta su"]').isDisabled(), true, 'primo esercizio: «Sposta su» spento');
-  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta giù"]').isDisabled(), true, 'unico esercizio: «Sposta giù» spento');
+  // (con una sola seduta il menu della seduta non offre «Sposta»: ai bordi le voci non ci sono)
+  await page.getByRole('button', { name: /Altre azioni di/ }).first().click();
+  assert.equal(await sheet().getByRole('button', { name: 'Sposta su' }).count() + await sheet().getByRole('button', { name: 'Sposta giù' }).count(), 0, 'unica seduta: nessuno spostamento offerto');
+  await sheet().getByRole('button', { name: 'Annulla' }).last().click();
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  assert.equal(await statoSposta('Curl con bilanciere', 'Sposta su'), true, 'primo esercizio: «Sposta su» spento');
+  assert.equal(await statoSposta('Curl con bilanciere', 'Sposta giù'), true, 'unico esercizio: «Sposta giù» spento');
   await btn('Aggiungi esercizio').click();
   await page.getByLabel('Cerca esercizio').fill('goblet');
   await sheet().locator('.rowmain', { hasText: 'Goblet squat' }).first().click();
   await sheet().getByRole('button', { name: 'Fine' }).click();
-  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta giù"]').isDisabled(), false, 'ora il primo si può spostare giù');
-  assert.equal(await page.locator('.cell:has-text("Goblet squat") button[aria-label="Sposta giù"]').isDisabled(), true, 'ultimo: «Sposta giù» spento');
-  assert.equal(await page.locator('.cell:has-text("Goblet squat") button[aria-label="Sposta su"]').isDisabled(), false);
+  assert.equal(await statoSposta('Curl con bilanciere', 'Sposta giù'), false, 'ora il primo si può spostare giù');
+  assert.equal(await statoSposta('Goblet squat', 'Sposta giù'), true, 'ultimo: «Sposta giù» spento');
+  assert.equal(await statoSposta('Goblet squat', 'Sposta su'), false);
   await shot('49-editor-frecce-spente');
   // Oggi: un solo menu per aggiungere (niente griglia «Registra» che lo ripete)
   await vai('oggi');
@@ -738,7 +790,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByRole('link', { name: /Confronta due periodi/ }).click();
   await page.waitForSelector('span.fw-6:text-is("Periodo A")');
   assert.ok(await page.locator('span.fw-6:text-is("Periodo B")').count(), 'i due periodi sono nominati');
-  assert.ok(await page.locator('.group-f:has-text("non dicono quale causa")').count(), 'nessuna conclusione sulle cause');
+  assert.ok(await page.locator('.group-f:has-text("non le cause")').count(), 'nessuna conclusione sulle cause');
   await shot('54-confronto');
   await page.getByRole('button', { name: '4 + 4' }).click();
   await page.getByRole('button', { name: 'Date', exact: true }).click();
@@ -749,7 +801,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [w, hgt] of [[390, 844], [320, 568]]) {
     await page.setViewportSize({ width: w, height: hgt });
     await vai('schede');
-    await page.getByRole('link', { name: /Crea con la guida/ }).click();
+    await page.locator('button.cell', { hasText: 'Nuova scheda…' }).click();
+    await sheet().getByRole('button', { name: /Crea con la guida/ }).click();
     // percorso a passi: se il profilo ha già i dati principali si parte dalle risposte, altrimenti dal passo 1
     await page.waitForSelector('h2:text("Obiettivo"), h2:text("Le tue risposte")');
     if (await page.locator('h2:text("Le tue risposte")').count()) {
@@ -820,7 +873,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('text=Bozza dalla creazione guidata.');
   assert.ok(await page.locator('.cell .t').count() >= 12, 'la bozza arriva nell\'editor con i suoi esercizi');
   await shot('55c-guidata-editor');
-  await page.getByRole('button', { name: /Indietro: Annulla/ }).click();
+  await page.locator('header.nav .back', { hasText: 'Annulla' }).click();
   await btn('Esci senza salvare').click();
   await page.waitForFunction(() => location.hash === '#/schede');
 
@@ -870,6 +923,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   });
   // scheda: volume della settimana tipo, controlli, progressione
   await vai(`schede/${seme.id}`);
+  // il dettaglio ha tre viste: Sedute (predefinita), Analisi, Storia
+  assert.ok(await btn('Sedute').getAttribute('aria-pressed') === 'true', 'si apre sulle sedute');
+  assert.ok(await page.locator('.gg').count(), 'i giorni di ogni seduta come pallini');
+  assert.ok(await page.locator('.sec:has-text("min")').count(), 'la durata stimata sta accanto a ogni seduta');
+  await btn(/^Analisi/).click();
   await page.waitForSelector('text=Volume della settimana tipo');
   assert.ok(await page.locator('.cell:has-text("Gambe e glutei")').count(), 'volume per gruppo muscolare');
   assert.ok(await page.locator('text=Contatti pliometrici').count(), 'contatti pliometrici');
@@ -879,8 +937,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('50-scheda-volume');
   // revisione della progressione: due sedute a 100 kg × 6 con RPE 8 → pronto per salire
   await page.getByRole('link', { name: /Rivedi la progressione/ }).click();
-  await page.waitForSelector('text=Si guarda solo il lavoro svolto');
+  // la spiegazione sta dietro «ⓘ» accanto a «Da cambiare»: il testo completo a un tocco
+  await page.locator('.sec-title .info-btn').first().click();
+  await page.waitForSelector('.sheet:has-text("Si guarda solo il lavoro svolto")');
+  await page.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click();
+  await page.waitForSelector('.sheet', { state: 'detached' });
   assert.ok(await page.locator('.cell:has-text("Back squat") .tag:text("Sali")').count(), 'il back squat è pronto per salire');
+  await page.getByRole('button', { name: /^Va bene così/ }).click();
   assert.ok(await page.locator('.cell:has-text("Nordic hamstring curl") .tag:text("Pochi dati")').count(), 'senza sedute non si decide');
   await shot('51-progressione');
   await page.locator('.cell:has-text("Back squat")').first().click();
@@ -898,6 +961,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Applica').click();
   await page.waitForSelector('text=Versione 2 creata');
   await vai(`schede/${seme.id}`);
+  await btn('Storia').click();
   await page.waitForSelector('.cell:has-text("1 variazione motivata")');
   await page.locator('.cell:has-text("1 variazione motivata")').first().click();
   await page.waitForSelector('.sheet:has-text("Avvicinamento al torneo")');
@@ -916,6 +980,9 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.deepEqual(w1.righeBulgaro, ['dx', 'sx', 'dx', 'sx', 'dx', 'sx'], 'tre serie per lato = sei righe, Dx e Sx a turno');
   await vai(`seduta/${w1.id}`);
   await page.waitForSelector('text=Back squat');
+  // gli esercizi non ancora iniziati sono una riga compatta: si apre toccandola (e diventa quello in corso)
+  assert.equal(await page.locator('.entry.compatta:has-text("Back squat")').count() + await page.locator('.entry:not(.compatta):has-text("Back squat")').count(), 1, 'una sola card per il back squat');
+  if (await page.locator('.entry.compatta:has-text("Back squat")').count()) await page.getByRole('button', { name: 'Apri Back squat' }).click();
   assert.ok(await page.locator('button.chip:has-text("Prova 102,5 kg")').count(), 'la proposta di salire compare come tocco, non applicata da sola');
   assert.equal(await page.locator('.entry:has-text("Back squat") .setrow:has-text("102,5")').count(), 0, 'il carico non è stato cambiato in silenzio');
   await shot('55-seduta-proposta');
@@ -993,8 +1060,10 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // richiesta a Claude: periodo da analizzare e blocchi opzionali
   await vai('schede/claude');
   await page.waitForSelector('text=Periodo da analizzare');
-  assert.ok(await page.locator('text=Com\'è andata la scheda attuale').count(), 'interruttore del resoconto');
-  assert.ok(await page.locator('text=Recupero e orologio').count(), 'interruttore del recupero');
+  await btn(/Cosa includi/).click();
+  assert.ok(await sheet().getByRole('switch', { name: 'Com\'è andata la scheda attuale' }).count(), 'interruttore del resoconto');
+  assert.ok(await sheet().getByRole('switch', { name: 'Recupero e orologio' }).count(), 'interruttore del recupero');
+  await sheet().getByRole('button', { name: 'Fine' }).click(); await page.waitForSelector('.sheet', { state: 'detached' });
   await page.getByRole('button', { name: 'Dalla scheda' }).click();
   await page.waitForSelector('.card:has-text("Com\'è andata la scheda attuale: dal")');
   await shot('61-richiesta-periodo');
@@ -1023,18 +1092,18 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('61-superset-non-consigliato');
   await sheet().getByRole('button', { name: 'Fine' }).click();
   // riordinare sposta la coppia: il superset si scioglie se non regge più
-  await page.locator('.cell:has-text("Back squat") button[aria-label="Sposta su"]').click();
-  await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label="Sposta su"]').click();
+  await spostaEsercizio('Back squat', 'Sposta su');
+  await spostaEsercizio('Rematore con appoggio', 'Sposta su');
   await page.waitForSelector('text=Superset sciolto');
-  await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label="Sposta giù"]').click();
-  await page.locator('.cell:has-text("Back squat") button[aria-label="Sposta giù"]').click();
+  await spostaEsercizio('Rematore con appoggio', 'Sposta giù');
+  await spostaEsercizio('Back squat', 'Sposta giù');
   assert.equal(await page.locator('.cell:has-text("Rematore con appoggio") :text("superset")').count(), 0, 'dopo lo scioglimento non resta nessun legame');
   // si rimette (ora i due sono di nuovo vicini) e si salva
   await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label^="Modifica"]').click();
   await sheet().getByRole('switch', { name: /Superset/ }).click();
   await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.getByRole('button', { name: 'lunedì', exact: true }).click();
-  await btn('Salva scheda').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('.cell:has-text("Rematore con appoggio") :text("superset")');
   await shot('62-superset-scheda');
   const idSs = await page.evaluate(() => location.hash.split('/')[2]);
@@ -1076,7 +1145,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   console.log('   ok: annulla dopo «Fatta»');
   // il recupero resta visibile fuori dalla seduta e riporta alla seduta
   await page.locator('.panel button:has-text("Fatta")').first().click();
-  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
   await page.getByText('Avvia recupero').click();
   await vai('calendario');
   await page.waitForSelector('#restmini');
@@ -1090,7 +1159,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('#restmini').count(), 0, 'sulla seduta c\'è il timer grande, non la pillola');
   console.log('   ok: recupero fuori dalla seduta');
   // un pannello si chiude trascinandolo verso il basso dalla maniglia
-  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
   await page.waitForSelector('.sheet .grab');
   await fermo();
   const gb = await page.locator('.sheet .grab').boundingBox();
@@ -1103,7 +1172,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('#app[inert]').count(), 0, 'chiuso il pannello, l\'app torna utilizzabile');
   console.log('   ok: pannello trascinato');
   // un trascinamento corto non chiude: il pannello torna su
-  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
   await page.waitForSelector('.sheet .grab');
   await fermo();
   const gb2 = await page.locator('.sheet .grab').boundingBox();
@@ -1209,7 +1278,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.equal(/BALANCED/.test(dopo), false, 'le interpretazioni di Garmin non si salvano');
     // la card «Recupero» di Progressi mostra i dati dell'orologio senza giudizi e dice che servono più giorni
     await vai('progressi');
-    await page.getByRole('button', { name: /Carico e recupero/ }).click();
+    await apriCaricoERecupero();
     await page.waitForSelector('.card:has-text("Dall\'orologio (Garmin)")');
     assert.ok(await page.locator('.card:has-text("Dall\'orologio (Garmin)"):has-text("ne servono almeno")').count(), 'con pochi giorni non si conclude');
     assert.ok(await page.locator('.card:has-text("Non dicono se stai bene o male")').count(), 'nessun giudizio');
@@ -1217,7 +1286,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await shot('57-recupero-garmin');
     // schermata «Recupero»: giorno per giorno con sensazioni e orologio; il foglio del diario mostra i numeri dell'orologio di quel giorno
     await page.getByRole('link', { name: /Grafici e giorno per giorno/ }).click();
-    await page.waitForSelector('h1:text-is("Recupero")');
+    await page.waitForSelector('h1:text-is("Progressi")');
+    await page.waitForSelector('a[aria-current="page"]:text-is("Recupero")'); // Recupero è una delle quattro viste di Progressi
     await page.waitForSelector('.cell:has-text("Orologio: HRV")');
     assert.ok(await page.locator('.card:has-text("Servono almeno 3 giorni con il dato")').count(), 'con pochi giorni il grafico non si disegna e lo dice');
     await shot('58-recupero-schermata');
@@ -1268,7 +1338,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [w, hgt, nome] of [[320, 568, 'iphone-320'], [375, 667, 'iphone-se'], [430, 932, 'iphone-max'], [768, 1024, 'tablet'], [1280, 800, 'desktop']]) {
     await page.setViewportSize({ width: w, height: hgt });
     for (const r of ['oggi', 'calendario', 'progressi', 'progressi/storico', 'schede', 'esercizi', 'profilo', 'profilo/promemoria', 'progressi/test', `schede/${seme.id}`, `schede/${seme.id}/progressione`, 'progressi/atleta', 'progressi/confronto', 'progressi/recupero', 'profilo/garmin', `schede/${seme.id}/resoconto`, 'schede/guidata', 'progressi/esercizio/back_squat', `seduta/${wss.id}`]) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); }
-    for (const r of ['profilo/dati', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
+    for (const r of ['profilo/dati', 'profilo/dati/0', 'attivita/nuova', 'esercizi/nuovo']) { await vai(r); await shot(`26-${nome}-${r.replace(/\//g, '-')}`); await controlloModuli(page, `26-${nome}-${r}`); }
   }
   // testi molto lunghi, anche senza spazi: devono andare a capo senza allargare la pagina (schermo piccolo compreso)
   await page.setViewportSize({ width: 320, height: 568 });
@@ -1298,7 +1368,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [px, larghezze] of [[23, [320, 390]], [15, [390]]]) {
     for (const w of larghezze) {
       await page.setViewportSize({ width: w, height: w === 320 ? 568 : 844 });
-      for (const r of ['oggi', 'calendario', 'progressi', 'schede', `schede/${seme.id}`, 'profilo', 'profilo/dati', `seduta/${wss.id}`]) {
+      for (const r of ['oggi', 'calendario', 'progressi', 'schede', `schede/${seme.id}`, 'profilo', 'profilo/dati', 'profilo/dati/3', `seduta/${wss.id}`]) {
         await vai(r); await baseTesto(px); await page.waitForTimeout(120);
         await shot(`29-testo${px}-${w}-${r.replace(/\//g, '-')}`);
         if (px === 15) {

@@ -59,18 +59,18 @@ export async function view(ctx, { id, query }) {
     blocchi.push(h('div', { class: 'card' }, cardHead('schede', 'Sedute', { tint: 't-gym', when: `${formatShort(r.periodo.from)} – ${formatShort(r.periodo.to)}` }),
       h('div', { class: 'big' }, String(s.svolte + s.parziali), h('small', null, s.svolte + s.parziali === 1 ? ' seduta svolta' : ' sedute svolte')),
       h('p', { class: 'foot mt-1' }, [s.parziali ? `${s.parziali} parziali` : null, s.saltate ? `${s.saltate} saltate` : null, s.fuoriScheda ? `${s.fuoriScheda} fuori scheda` : null, s.allaSettimana ? `${fmtN(s.allaSettimana)} a settimana` : null].filter(Boolean).join(' · ') || ' '),
-      s.previste ? h('p', { class: 'mt-2' }, `Costanza: ${s.previsteSvolte} su ${s.previste} previste (${s.costanzaPct}%).`) : h('p', { class: 'foot mt-2' }, 'La scheda non aveva giorni scelti: non si sa quante sedute erano previste.')));
+      s.previste ? h('p', { class: 'mt-2' }, `Costanza: ${s.previsteSvolte} su ${s.previste} previste (${s.costanzaPct}%).`) : null));
     // volume, con le serie per settimana
     if (!r.vuoto) {
       const svolte = dati.workouts.filter((w) => w.source?.programId === prog.id && isCounted(w));
       const settimane = [];
       for (let d = weekStart(r.periodo.from); d <= r.periodo.to && settimane.length < 60; d = addDays(d, 7)) settimane.push(d);
       const punti = settimane.map((d) => ({ label: formatShort(d), sub: `Settimana del ${formatDate(d)}`, segments: [{ v: volumeSvolto(svolte, exMap, d, addDays(d, 6)).serie, color: 'var(--c-gym)' }] }));
-      blocchi.push(h('div', { class: 'card' }, cardHead('progressi', 'Volume', { tint: 't-gym' }),
+      blocchi.push(h('div', { class: 'card' }, cardHead('progressi', 'Volume', { tint: 't-gym', info: 'Serie di lavoro svolte (riscaldamento escluso; nei lavori unilaterali per lato).' }),
         h('p', null, `${fmtN(r.volume.serie, 0)} serie di lavoro in tutto, ${fmtN(r.volume.serieASettimana)} a settimana.`),
-        punti.length >= 2 ? barChart(punti, { unit: 'serie', avg: true, summary: { k: 'Serie di lavoro', v: fmtN(r.volume.serie, 0), unit: 'serie', d: 'per settimana' }, describe: 'Serie di lavoro per settimana' }) : null,
+        punti.length >= 2 ? barChart(punti, { unit: 'serie', avg: true, summary: { k: 'Media', v: fmtN(r.volume.serieASettimana), unit: 'serie', d: 'a settimana' }, describe: 'Serie di lavoro per settimana' }) : null,
         r.volume.gruppi.length ? h('div', { class: 'mt-3' }, ...r.volume.gruppi.slice(0, 8).map((g) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, g.nome), h('b', { class: 'num' }, `${fmtN(g.serieASettimana)} serie/sett.`)))) : null,
-        h('p', { class: 'foot mt-2' }, 'Serie di lavoro svolte (riscaldamento escluso; nei lavori unilaterali per lato).')));
+      ));
       const f = r.sforzo;
       blocchi.push(h('div', { class: 'card' }, cardHead('fiamma', 'Sforzo', { tint: 't-torneo' }),
         f.rpeMedioSerie || f.rpeMedioSeduta || f.durataMediaMin ? h('p', null, [f.rpeMedioSerie ? `RPE medio delle serie ${fmtN(f.rpeMedioSerie)}` : null, f.rpeMedioSeduta ? `RPE medio delle sedute ${fmtN(f.rpeMedioSeduta)}` : null, f.durataMediaMin ? `durata media ${f.durataMediaMin} min` : null].filter(Boolean).join(' · ')) : h('p', { class: 'muted' }, 'Nessun RPE o durata registrati.'),
@@ -96,7 +96,7 @@ export async function view(ctx, { id, query }) {
         const c2 = o.confronto;
         righe.push(cell({ title: o.nome, sub: c2.stato === 'confronto' ? `Media ${fmtN(o.media, o.dec)}${o.unita ? ` ${o.unita}` : ''}: ${ESITO[c2.esito]} quella dei giorni prima (${fmtN(c2.mediaBase, o.dec)}${o.unita ? ` ${o.unita}` : ''}), su ${o.giorni} giorni` : `Media ${fmtN(o.media, o.dec)}${o.unita ? ` ${o.unita}` : ''} su ${o.giorni} giorni · senza abbastanza giorni prima per un confronto`, chevron: false }));
       }
-      blocchi.push(section('Recupero', {}, list(...righe), groupF('Sensazioni scritte da te e numeri dell\'orologio, nello stesso periodo. Descrizione: non dicono se stai bene o male né come allenarti.')));
+      blocchi.push(section('Recupero', { info: 'Sensazioni scritte da te e numeri dell\'orologio, nello stesso periodo. Descrizione: non dicono se stai bene o male né come allenarti.' }, list(...righe), ));
     }
     // variazioni
     if (r.variazioni.length) blocchi.push(section('Variazioni alla scheda', {}, list(...r.variazioni.map((v) => cell({ title: v.tipo === 'serie' ? `Serie: ${v.da} → ${v.a}` : `${v.da} → ${v.a}`, sub: `${formatDate(v.data)} · ${v.motivo}`, chevron: false })))));

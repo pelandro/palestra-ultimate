@@ -770,7 +770,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   const TUTTE_LE_SCHERMATE = (d) => [['oggi', 'oggi'], ['seduta', `seduta/${d.vivoId}`], ['calendario', 'calendario'], ['calendario-settimana', `calendario/settimana/${giorno(0)}`], ['calendario-giorno', `calendario/giorno/${giorno(0)}`],
     ['nuova-attivita', 'attivita/nuova'], ['allenamento', 'schede'], ['scheda', `schede/${d.programId}`], ['progressione', `schede/${d.programId}/progressione`], ['nuova-scheda', 'schede/nuova'], ['chiedi-a-claude', 'schede/claude'], ['importa', 'schede/importa'],
     ['esercizi', 'esercizi'], ['esercizio-catalogo', 'esercizi/goblet_squat'], ['progressi', 'progressi'], ['storico', 'progressi/storico'], ['esercizio', 'progressi/esercizio/goblet_squat'], ['atleta', 'progressi/atleta'], ['test', 'progressi/test'],
-    ['profilo', 'profilo'], ['dati', 'profilo/dati'], ['impostazioni', 'profilo/impostazioni'], ['backup', 'profilo/backup'], ['promemoria', 'profilo/promemoria']];
+    ['profilo', 'profilo'], ['dati', 'profilo/dati'], ['dati-sezione', 'profilo/dati/3'], ['impostazioni', 'profilo/impostazioni'], ['backup', 'profilo/backup'], ['promemoria', 'profilo/promemoria']];
   const SCHERMATE = (d) => [['oggi', 'oggi'], ['calendario', 'calendario'], ['allenamento', 'schede'], ['scheda', `schede/${d.programId}`], ['progressi', 'progressi'], ['esercizi', 'esercizi'], ['esercizio', 'progressi/esercizio/goblet_squat'], ['profilo', 'profilo'], ['seduta', `seduta/${d.vivoId}`], ['nuova-attivita', 'attivita/nuova']];
   for (const tema of ['scuro', 'chiaro']) {
     await prova(`12. Schermate su iPhone, tema ${tema}: screenshot, scorrimento orizzontale, sovrapposizioni, testi tagliati`, async () => {
@@ -999,17 +999,24 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const p = c.page;
       await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
       // a) la riga «Ora» dice sempre che cosa fare
+      // compare solo quando la serie attiva è fuori schermo: all'apertura non c'è, scorrendo sì
       const ora = p.locator('.sessionbar .nowline');
-      await ora.waitFor();
+      assert.equal(await ora.isVisible(), false, 'con la serie attiva in vista la riga «Ora» non serve');
+      await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; });
+      await p.waitForTimeout(400);
+      const panelInVista = () => p.evaluate(() => { const r = document.querySelector('.panel').getBoundingClientRect(); const vis = Math.min(r.bottom, innerHeight) - Math.max(r.top, 96); return vis >= r.height / 2; });
+      if (!(await panelInVista())) await ora.waitFor(); // fuori schermo la serie attiva: la riga «Ora» compare
       assert.match(await ora.textContent(), /Ora: Goblet squat.*serie 1 di 3/, 'la riga «Ora» indica esercizio e serie');
       await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
       await p.getByRole('button', { name: 'Fatta', exact: true }).tap();
       await p.waitForFunction(() => /serie 2 di 3/.test(document.querySelector('.sessionbar .nowline')?.textContent || ''));
       // la riga «Ora» è un pulsante: porta alla serie attiva anche se si è scorso altrove
       await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; });
-      await ora.tap(); await p.waitForTimeout(700);
+      await p.waitForTimeout(400);
+      if (await ora.isVisible()) await ora.tap(); // se la pagina scorre, la riga porta alla serie attiva
+      await p.waitForTimeout(700);
       const r = await p.locator('.panel').boundingBox();
-      assert.ok(r.y > 0 && r.y < p.viewportSize().height, 'la riga «Ora» riporta alla serie attiva');
+      assert.ok(r.y > 0 && r.y < p.viewportSize().height, 'la serie attiva è in vista (la riga «Ora» porta lì quando serve)');
       // b) recupero rapido dalla barra: senza cercare nel menu
       await p.getByRole('button', { name: 'Chiudi il timer' }).tap();
       assert.equal(await p.locator('.restpill').count(), 0);
@@ -1144,7 +1151,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(150);
       const ultimo = await p.evaluate(() => { const b = [...document.querySelectorAll('#view button, #view a')].filter((e) => e.getBoundingClientRect().height > 0).pop(); return b.getBoundingClientRect().bottom; });
       assert.ok(ultimo <= m.H - 34, `seduta: l'ultimo pulsante finisce a ${Math.round(ultimo)} px, dentro la zona della barra Home (oltre ${m.H - 34})`);
-      for (const r of ['attivita/nuova', 'schede/nuova', 'profilo/dati']) {
+      for (const r of ['attivita/nuova', 'schede/nuova', 'profilo/dati/0']) {
         await vai(p, r); await p.evaluate(() => { document.getElementById('view').scrollTop = 1e6; }); await p.waitForTimeout(150);
         const u = await p.evaluate(() => { const b = [...document.querySelectorAll('#view button, #view a, #view input, #view textarea, #view select')].filter((e) => e.getBoundingClientRect().height > 0).pop(); return b ? b.getBoundingClientRect().bottom : 0; });
         const conBarra = await p.evaluate(() => !document.getElementById('tabbar').classList.contains('hidden'));
@@ -1270,7 +1277,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.sessionbar');
       const dopo = await leggi();
       assert.equal(dopo.fatte, 3, `tre serie fatte nell'archivio (${dopo.fatte})`);
-      assert.equal(await p.locator('.setrow.done').count(), 3, 'la schermata riletta mostra le tre serie');
+      // l'esercizio finito si rilegge come riga compatta con la spunta; aprendola si vedono le tre serie
+      assert.match(await p.locator('.entry.compatta.fatta').first().textContent(), /3\/3 serie/, 'la schermata riletta mostra le tre serie fatte (card compatta)');
       assert.ok(dopo.carichi.includes(35), `il carico portato a 35 kg con sei tocchi è salvato (${dopo.carichi.join(', ')})`);
       // c) archivio che non scrive: niente «Salvato» né «Seduta salvata»; tornato l'archivio, «riprova» salva
       await p.evaluate(() => { window.__putOriginale = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'workouts') throw new DOMException('Disco pieno (prova)', 'QuotaExceededError'); return window.__putOriginale.apply(this, a); }; });
@@ -1288,7 +1296,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).status; }, c.dati.vivoId), 'in_corso', 'la seduta resta in corso: nulla è stato scritto a metà');
       await p.evaluate(() => { IDBObjectStore.prototype.put = window.__putOriginale; });
       await p.getByRole('button', { name: 'Aggiungi serie' }).first().tap();
-      await p.waitForSelector('.saved.ok');
+      await p.waitForFunction(() => document.querySelector('.saved')?.classList.contains('ok')); // «Salvato» non si mostra più: lo stato resta nella classe
       // d) avviso della fase in seduta: titolo una volta sola, una frase, il resto dietro «Dettagli»
       const fase = await p.evaluate(async (tra3) => {
         const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { startFromProgram } = await import('/js/data/sessione.js');
@@ -1686,6 +1694,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(st.bulgaro.length, 8, 'Annulla rimette tutte e due le righe');
       // g) riscaldamento: più serie, carichi diversi, le serie di lavoro restano le stesse
       const lavoroPrima = (await leggi()).squat.length;
+      if (await p.locator('.entry.compatta:has-text("Back squat")').count()) { await p.getByRole('button', { name: 'Apri Back squat' }).tap(); await animazioniFinite(p); } // da fare: riga compatta, si apre con un tocco
       assert.equal(await squat.locator('.panel .chip:has-text("Riscaldamento")').count(), 0);
       await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
       await squat.getByLabel('carico (kg)').fill('40'); await squat.getByLabel('carico (kg)').press('Tab');

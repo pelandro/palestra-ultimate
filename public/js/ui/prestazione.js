@@ -63,9 +63,10 @@ export async function view(ctx, { query }) {
   const types = customTypes;
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   let periodo = PERIODI.some(([k]) => k === query?.get('p')) ? query.get('p') : '3M';
-  const root = page({ title: 'Progressi' }, progressiTabs('t'));
+  // pagina figlia: titolo proprio e «‹ Progressi», senza il segmentato del genitore
+  const root = page({ title: 'Atleta', sub: 'Sto diventando un atleta migliore per giocare a Ultimate?', back: { href: '#/progressi', label: 'Progressi' } });
   const corpo = h('div');
-  root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Sto diventando un atleta migliore per giocare a Ultimate?'),
+  root.append(
     segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/atleta?p=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {
@@ -108,12 +109,12 @@ export async function view(ctx, { query }) {
 
     const lati = differenzaLati(tests, types);
     if (lati.length) blocchi.push(section('Differenza tra i lati', {}, list(...lati.map((x) => cell({ title: x.label, sub: `Destra ${num(x.dx, x.dec)} ${x.unit} · Sinistra ${num(x.sx, x.dec)} ${x.unit} · ${formatDate(x.date)}`, value: `${num(x.diffPct)}%`, chevron: false }))),
-      groupF('È una descrizione: l\'app non dice se la differenza è un problema. Se hai dolore o dubbi, parlane con un professionista sanitario.')));
+      groupF('È una descrizione: l\'app non dice se la differenza è un problema. Se hai dolore o dubbi, parlane con un professionista sanitario.', { visibile: true })));
 
     const fs = forzaStimata({ workouts: data.workouts, exMap, from, to: oggi, today: oggi }).slice(0, 8);
     if (fs.length) {
       blocchi.push(section('Forza stimata dalle sedute', {}, list(...fs.map((x) => cell({ title: x.nome, sub: `${kgFmt(x.da)} → ${kgFmt(x.a)} kg (${x.pct > 0 ? '+' : ''}${num(x.pct)}%) · ${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}`, right: h('span', { class: 'tag' }, STATO[x.stato][0]), href: `#/progressi/esercizio/${x.exerciseId}` }))),
-        groupF('È una STIMA dalle serie normali (con RPE o RIR se registrati), non un massimale misurato: non si confronta con le prove di forza.')));
+        groupF('È una STIMA dalle serie normali (con RPE o RIR se registrati), non un massimale misurato: non si confronta con le prove di forza.', { visibile: true })));
     }
 
     blocchi.push(section('Costanza in palestra', {}, list(cell({ title: 'Sedute svolte', value: costanza.planned ? `${costanza.completed + costanza.partial} su ${costanza.planned}` : '—', sub: costanza.planned ? 'Previste dalla scheda nel periodo; una seduta saltata non si recupera.' : 'Scegli i giorni nella scheda per vedere la costanza.', chevron: false }))));

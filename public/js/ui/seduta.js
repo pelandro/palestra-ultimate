@@ -1,5 +1,5 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cell, list, groupH, cardHead } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cell, list, groupH, cardHead, segmented } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
@@ -8,8 +8,7 @@ import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, riscaldam
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
-import { indicazioneRuolo, indicazioneFase, FASI } from '../core/fase.js';
-import { ruoloDi } from '../core/catalog.js';
+import { indicazioneFase, FASI } from '../core/fase.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
 import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
 import { restMini } from './restmini.js';
@@ -102,12 +101,15 @@ export async function view(ctx, { id }) {
   // ---- salvataggio automatico (in coda: l'ordine delle scritture è quello dei tocchi)
   // persist() restituisce una promessa che dice se la scrittura è riuscita: nessun «Salvato» se non lo è.
   let state = { text: 'Salvato', cls: 'ok' };
-  const savedEl = h('button', { class: 'saved ok', style: 'background:none;border:0;min-height:40px;padding:0', 'aria-live': 'polite' });
-  const showSaved = () => { savedEl.replaceChildren(state.cls === 'ok' ? icon('spunta') : '', state.text); savedEl.className = `saved ${state.cls}`; savedEl.querySelector('svg')?.setAttribute('style', 'width:14px;height:14px'); };
+  const savedEl = h('button', { class: 'saved ok', style: 'background:none;border:0;min-height:40px;padding:0', 'aria-live': 'polite', hidden: true });
+  // «Salvato» non si mostra: serve solo quando qualcosa non va («Salvataggio…» che dura, «Non salvato · riprova»). Resta nel DOM per i lettori di schermo.
+  const showSaved = () => { savedEl.replaceChildren(state.text); savedEl.className = `saved ${state.cls}`; savedEl.hidden = state.cls === 'ok'; };
+  let attesaSalvataggio = null;
   function persist() {
     const snapshot = w;
     state = { text: 'Salvataggio…', cls: '' };
-    showSaved();
+    clearTimeout(attesaSalvataggio);
+    attesaSalvataggio = setTimeout(() => { if (state.cls === '') showSaved(); }, 800); // se è lento lo dice, altrimenti niente lampeggi
     const esito = codaSalvataggi.then(() => repo.saveWorkout(snapshot)).then(
       (rec) => { w = { ...w, updatedAt: rec.updatedAt }; state = { text: 'Salvato', cls: 'ok' }; showSaved(); return true; },
       () => { state = { text: 'Non salvato · riprova', cls: 'err' }; showSaved(); return false; },
@@ -133,19 +135,31 @@ export async function view(ctx, { id }) {
     persist();
   }
 
-  // «Ora: esercizio · serie»: dice sempre che cosa fare adesso, anche scorrendo la lista; toccandola si va alla serie attiva.
+  // «Ora: esercizio · serie»: compare (sotto la barra) solo quando la serie attiva è fuori schermo; toccandola si va alla serie.
   // (Mai la parola «termina» nel nome del pulsante: «Termina» è il pulsante della seduta.)
+  let nowEl = null;
+  let io = null;
+  function osservaPannello(panel) {
+    io?.disconnect();
+    io = null;
+    if (!nowEl) return;
+    if (!panel || !('IntersectionObserver' in globalThis)) { nowEl.hidden = false; return; }
+    nowEl.hidden = true;
+    io = new IntersectionObserver(([en]) => { if (nowEl) nowEl.hidden = en.intersectionRatio >= 0.5; }, { rootMargin: '-96px 0px 0px 0px', threshold: [0, 0.25, 0.5, 0.75, 1] }); // «fuori schermo» = meno di metà pannello in vista
+    io.observe(panel);
+  }
   function oraRiga() {
-    if (!w.entries.length) return null;
+    nowEl = null;
+    if (!w.entries.length || !active) return null;
     const vaiAllaSerie = () => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: riduci() ? 'auto' : 'smooth' });
-    if (!active) return h('div', { class: 'nowline fine' }, icon('spunta'), h('span', null, 'Tutte le serie fatte'));
     const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (!e) return null;
     const unita = unitaSerie(e);
     const lav = unita.filter((x) => !x.warmup);
     const u = unita.find((x) => x.righe.some((z) => z.id === active));
     const testo = u?.warmup ? `Ora: ${e.exerciseName} · riscaldamento` : `Ora: ${e.exerciseName} · serie ${lav.findIndex((x) => x.id === u?.id) + 1} di ${lav.length}${u?.coppia ? ' (Dx e Sx)' : ''}`;
-    return h('button', { class: 'nowline', onClick: vaiAllaSerie }, h('i', { class: 'dot', 'aria-hidden': 'true' }), h('span', null, testo));
+    nowEl = h('button', { class: 'nowline', hidden: true, onClick: vaiAllaSerie }, h('i', { class: 'dot', 'aria-hidden': 'true' }), h('span', null, testo));
+    return nowEl;
   }
 
   // ---- barra superiore: titolo, tempo, avanzamento, salvataggio
@@ -163,16 +177,22 @@ export async function view(ctx, { id }) {
     if (live()) tick = setInterval(upd, 1000);
     // il recupero si avvia con un tocco dalla barra, senza cercarlo nel menu dell'esercizio; con il recupero in corso c'è già il timer
     recBtn = live() ? h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Avvia il recupero', hidden: !!w.rest, onClick: () => { unlockAudio(); tocco(); startRest(settings.restDefaultSec || 90); } }, icon('cronometro')) : null;
+    // Un solo «Termina», di testo (il pulsante pieno è «Fatta»); a serie finite ne compare uno pieno in fondo. Le azioni rare stanno in «⋯».
     replace(bar,
       h('div', { class: 'row' },
         h('a', { class: 'back', href: '#/oggi', 'aria-label': 'Torna a Oggi' }, icon('indietro'), h('span', null, 'Oggi')),
         h('div', { class: 'grow' }),
         recBtn,
-        live() ? h('button', { class: 'btn sm primary pill', onClick: finishSheet }, 'Termina') : badge(w.status)),
+        h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Altre azioni della seduta', onClick: menuSeduta }, icon('menu')),
+        live() ? h('button', { class: 'navbtn termina', onClick: finishSheet }, 'Termina') : badge(w.status)),
       h('div', { class: 'mt-1' }, h('div', { class: 'fs-title2 fw-7', style: 'letter-spacing:-0.02em;line-height:1.2' }, w.name),
-        h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${cs.fatte}/${planned} serie` : `${cs.fatte} serie`), savedEl)),
+        live()
+          ? h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${cs.fatte}/${planned} serie` : `${cs.fatte} serie`), savedEl)
+          : h('div', { class: 'meta' }, h('span', null, formatDate(w.date, { weekday: true })), savedEl)),
       live() ? h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Serie svolte', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: `width:${pct}%` })) : null,
       live() ? oraRiga() : null);
+    osservaPannello(live() ? root.querySelector('.panel') : null);
+    drawFoot();
     bar.querySelector('.meta svg')?.setAttribute('style', 'width:15px;height:15px');
     showSaved();
   }
@@ -235,8 +255,47 @@ export async function view(ctx, { id }) {
   }
 
   // ---- una card per esercizio
+  // In seduta solo l'esercizio in corso è aperto: quelli già fatti sono una riga con la spunta, quelli da fare una riga con la
+  // prescrizione (si toccano per aprirli). Un superset resta aperto per tutti e due gli esercizi. A seduta chiusa sono tutte aperte.
   const cards = new Map();
+  const aperte = new Set(); // esercizi che l'utente ha aperto a mano
+  const haSerieAttiva = (e) => !!e && unitaSerie(e).some((u) => u.righe.some((z) => z.id === active));
+  function statoCard(e) {
+    if (!live() || e.skipped || aperte.has(e.id)) return 'aperta';
+    const altro = compagno(w.entries, e.id)?.altro;
+    if (haSerieAttiva(e) || haSerieAttiva(altro)) return 'aperta';
+    const unita = unitaSerie(e);
+    if (!unita.some((u) => !u.warmup)) return 'aperta';
+    if (unita.every(unitaFatta)) return 'fatta';
+    if (unita.every((u) => !unitaFatta(u))) return 'prossima';
+    return 'aperta'; // iniziato e non finito
+  }
+  function cardCompatta(e, stato) {
+    const unita = unitaSerie(e);
+    const c = conteggioSerie(e);
+    const kgMax = Math.max(0, ...countedSets(e).filter(isWrittenLoad).map((x) => x.load));
+    const sub = stato === 'fatta'
+      ? `${c.fatte}${c.previste ? `/${c.previste}` : ''} serie${kgMax > 0 ? ` · ${kgFmt(kgMax)} kg` : ''}`
+      : e.plan ? describePlan({ ...e.plan, abbinato: false }, e.measure) : `${unita.filter((u) => !u.warmup).length} serie`;
+    const apri = () => {
+      aperte.add(e.id);
+      if (stato === 'prossima') {
+        const prima = unita.find((u) => !unitaFatta(u));
+        if (prima) { setActive(prima.righe[0].id, true); return; }
+      }
+      redrawEntry(e.id);
+    };
+    return h('section', { class: `card entry compatta ${stato}`, 'data-entry': e.id },
+      h('button', { class: 'compatta-main', 'aria-label': `${stato === 'fatta' ? 'Riapri' : 'Apri'} ${e.exerciseName}`, onClick: apri },
+        h('span', { class: `compatta-stato${stato === 'fatta' ? ' ok' : ''}`, 'aria-hidden': 'true' }, stato === 'fatta' ? icon('spunta') : null),
+        h('span', { class: 'grow', style: 'min-width:0' },
+          h('span', { class: 'compatta-nome' }, e.exerciseName),
+          h('span', { class: 'compatta-sub num' }, stato === 'fatta' ? `Fatto · ${sub}` : sub))),
+      h('button', { class: 'iconbtn sm', 'aria-label': `Azioni per ${e.exerciseName}`, onClick: () => entryMenu(e) }, icon('menu')));
+  }
   function drawEntry(e) {
+    const stato = statoCard(e);
+    if (stato !== 'aperta') return cardCompatta(e, stato);
     const ex = exMap.get(e.exerciseId);
     const last = lastPerformance(others, e.exerciseId);
     const sets = visibleSets(e);
@@ -261,9 +320,8 @@ export async function view(ctx, { id }) {
     if (last) card.append(h('div', { class: 'last' }, 'Ultima volta · ', h('b', { class: 'num' }, lastText(last, e.measure)), ` · ${formatDate(last.date)}`));
     const cmp = confrontoUltima(e, last);
     if (cmp) card.append(h('div', { class: 'foot mt-1' }, cmp));
-    if (e.caricoProposto) card.append(propostaBox(e));
-    const rf = corrente ? hintFase(e, ex) : null;
-    if (rf) card.append(h('p', { class: 'foot mt-2' }, rf));
+    const proposta = e.caricoProposto ? propostaBox(e) : null; // null se non c'è nulla da proporre
+    if (proposta) card.append(proposta);
     const box = h('div', { class: 'sets' });
     // Si disegnano le «serie»: nei lavori unilaterali Dx e Sx insieme sono una riga sola (core/lati.js).
     // La numerazione conta solo le serie di lavoro: il riscaldamento si vede come «R» (e, se sono più d'uno, «Riscaldamento 1, 2…»).
@@ -275,7 +333,9 @@ export async function view(ctx, { id }) {
       const k = u.warmup ? ++risc : 0;
       box.append(u.righe.some((z) => z.id === active) ? panel(e, u, idx, last, { k, nRisc }) : row(e, u, idx, { k, nRisc }));
     });
-    card.append(box, h('div', { class: 'row wrap gap-3 mt-2' },
+    card.append(box);
+    // le card aperte in seduta sono quelle in corso, quelle iniziate e quelle aperte a mano: solo lì servono questi comandi
+    if (live()) card.append(h('div', { class: 'row wrap gap-3 mt-2' },
       h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
       riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', onClick: () => addWarmup(e) }, icon('fiamma'), 'Aggiungi riscaldamento') : null));
     return card;
@@ -297,12 +357,6 @@ export async function view(ctx, { id }) {
     return null;
   }
 
-  // Indicazione della fase del calendario per il ruolo dell'esercizio (solo se serve: mai numeri, sempre «valuta»).
-  function hintFase(e, ex) {
-    const ind = indicazioneRuolo(w.fase, e.plan?.ruolo || ruoloDi(ex));
-    return ind ? `${FASI[w.fase]}: ${ind}` : null;
-  }
-
   // Proposta di carico: si applica con un tocco, mai da sola; «Perché?» mostra su che cosa si basa.
   function propostaBox(e) {
     const c = e.caricoProposto;
@@ -312,10 +366,10 @@ export async function view(ctx, { id }) {
     let etichetta = '';
     let testo = '';
     if (dec && ['aumenta', 'riduci'].includes(dec.azione) && dec.kg) { proposto = dec.kg; etichetta = dec.azione === 'aumenta' ? 'Prova' : 'Scendi a'; testo = dec.azione === 'aumenta' ? 'Le ultime sedute dicono che puoi salire.' : 'Le ultime sedute dicono che conviene scendere.'; }
-    else if (dec?.azione === 'mantieni') testo = 'Le ultime sedute dicono di restare a questo carico.';
+    // «resta a questo carico» non si mostra: è già quello di partenza, il «perché» sta nel menu dell'esercizio
     else if (dec?.azione === 'chiedi') testo = 'Lo hai saltato spesso: vuoi cambiarlo?';
     else if (c.formula && !c.ultimo) { proposto = c.formula.kg; etichetta = 'Suggerito'; testo = 'Dal tuo massimale, per questa prescrizione.'; }
-    if (!proposto && !testo) return h('div', { class: 'row mt-2' }, h('button', { class: 'btn sm plain pl-0', onClick: () => spiegaProposta(e) }, icon('info'), 'Massimali e carichi'));
+    if (!proposto && !testo) return null;
     const applicata = proposto != null && lav.some((x) => x.load === proposto);
     const applica = () => {
       mutateEntry(e.id, (x) => ({
@@ -332,7 +386,15 @@ export async function view(ctx, { id }) {
       h('span', { class: 'foot grow', style: 'min-width:140px' }, testo),
       h('button', { class: 'btn sm plain', onClick: () => spiegaProposta(e) }, 'Perché?'));
   }
-  const lastText = (p, measure) => p.sets.slice(0, 4).map((s) => setText(s, measure)).join(' · ') + (p.sets.length > 4 ? ' …' : '');
+  // «Ultima volta»: le serie uguali si raggruppano («20 kg × 8 (×3)»), al massimo tre gruppi
+  const lastText = (p, measure) => {
+    const gruppi = [];
+    for (const x of p.sets) {
+      const t = setText(x, measure);
+      if (gruppi.length && gruppi[gruppi.length - 1].t === t) gruppi[gruppi.length - 1].n += 1; else gruppi.push({ t, n: 1 });
+    }
+    return gruppi.slice(0, 3).map((g) => (g.n > 1 ? `${g.t} (×${g.n})` : g.t)).join(' · ') + (gruppi.length > 3 ? ' …' : '');
+  };
   function redrawEntry(eid) {
     const e = w.entries.find((x) => x.id === eid);
     if (!e) return;
@@ -340,6 +402,7 @@ export async function view(ctx, { id }) {
     const fresh = drawEntry(e);
     cards.set(eid, fresh);
     old?.replaceWith(fresh);
+    if (live() && nowEl) osservaPannello(root.querySelector('.panel'));
   }
   function redrawAll() {
     cards.clear();
@@ -581,14 +644,18 @@ export async function view(ctx, { id }) {
     const v = await chooseAction(e.exerciseName, [
       ex ? { label: 'Come si esegue (video e istruzioni)', value: 'info', icon: 'video' } : null,
       { label: 'Sostituisci esercizio', value: 'swap', icon: 'scambia' },
+      !e.skipped ? { label: 'Aggiungi una serie', value: 'serie', icon: 'piu' } : null,
       riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'fiamma' } : null,
+      e.caricoProposto ? { label: 'Perché questo carico', value: 'perche', icon: 'info' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
       e.skipped ? null : { label: 'Salta esercizio', value: 'skip', icon: 'salta' },
       !hasDone && !e.plan ? { label: 'Rimuovi dalla seduta', value: 'remove', icon: 'cestino', danger: true } : null,
     ].filter(Boolean));
     if (v === 'info') showExercise(ex);
     if (v === 'swap') substitute(e);
+    if (v === 'serie') { aperte.add(e.id); addNewSet(e); }
     if (v === 'warm') addWarmup(e);
+    if (v === 'perche') spiegaProposta(e);
     if (v === 'rest') { unlockAudio(); startRest(e.plan?.restSec || settings.restDefaultSec || 90); }
     if (v === 'skip') { mutateEntry(e.id, (x) => ({ ...x, skipped: true, skipReason: 'saltato' })); active = firstUndone(); redrawAll(); drawBar(); }
     if (v === 'remove') { w = { ...w, entries: w.entries.filter((x) => x.id !== e.id) }; persist(); active = firstUndone(); redrawAll(); drawBar(); }
@@ -646,16 +713,21 @@ export async function view(ctx, { id }) {
     let srpe = w.sessionRpe;
     openSheet((close, cancel) => {
       const opts = [['completata', 'Ho fatto tutto quello che era previsto.'], ['parziale', 'Ho fatto una parte: restano registrate le serie svolte.'], ['saltata', 'Non ho svolto la seduta.']];
-      const wrap = h('div', { class: 'list' });
       const noteIn = h('textarea', { placeholder: 'Come è andata, motivo se non l\'hai fatta, sensazioni…', 'aria-label': 'Note sulla seduta' }, w.note || '');
       // da chiudere: il tempo realmente trascorso con la seduta aperta; già chiusa: la durata registrata
       const auto = live() ? minutesOf(elapsedMs(w, Date.now())) : w.durationMin ?? '';
       const durIn = h('input', { type: 'text', inputmode: 'numeric', value: auto, 'aria-label': 'Durata in minuti' });
       const durNote = live() && auto >= 180 ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Il cronometro è rimasto acceso a lungo: controlla che la durata sia quella dell\'allenamento e correggila se serve.') : null;
-      const drawOpts = () => wrap.replaceChildren(...opts.map(([k, d]) => h('button', { class: 'cell', 'aria-pressed': String(status === k), onClick: () => { status = k; drawOpts(); } },
-        h('div', { class: 'grow' }, badge(k), h('div', { class: 's' }, d), k === suggested && live() ? h('div', { class: 's', style: 'color:var(--accent-text)' }, 'Suggerito in base alle serie svolte') : null),
-        status === k ? icon('spunta', 'chev') : null)));
-      drawOpts();
+      // l'esito è un controllo a tre voci con la spiegazione di quella scelta sotto; con «Saltata» sforzo e durata non servono
+      const spiega = h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0', 'aria-live': 'polite' });
+      const dettagli = h('div');
+      const aggiorna = () => {
+        const d = opts.find(([k]) => k === status)[1];
+        spiega.textContent = d + (status === suggested && live() ? ' Suggerito in base alle serie svolte.' : '');
+        dettagli.hidden = status === 'saltata';
+      };
+      const seg = segmented([['completata', 'Completata'], ['parziale', 'Parziale'], ['saltata', 'Saltata']], status, (v) => { status = v; aggiorna(); }, 'Esito della seduta', { piccolo: true });
+      aggiorna();
       const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo della seduta da 1 a 10' });
       const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(srpe === v), onClick: () => { srpe = srpe === v ? null : v; drawR(); } }, String(v))));
       drawR();
@@ -663,7 +735,7 @@ export async function view(ctx, { id }) {
         const dm = parseInt(String(durIn.value).replace(/[^\d]/g, ''), 10);
         const manual = Number.isFinite(dm) && dm > 0 && dm !== auto ? dm : null; // corretta a mano
         let nw = live() ? finishWorkout(w, status, nowIso(), { durationMin: manual }) : { ...w, status, updatedAt: nowIso(), ...(manual ? { durationMin: manual, activeMs: manual * 60000 } : {}) };
-        nw = { ...nw, sessionRpe: srpe, note: noteIn.value.trim(), rest: null };
+        nw = { ...nw, sessionRpe: status === 'saltata' ? null : srpe, note: noteIn.value.trim(), rest: null };
         w = nw;
         close();
         const ok = await persist();
@@ -672,11 +744,12 @@ export async function view(ctx, { id }) {
         toast(!ok ? 'Non sono riuscito a salvare: riprova' : status === 'saltata' ? 'Seduta segnata come saltata' : 'Seduta salvata');
         ctx.render();
       };
-      return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
-        wrap,
+      dettagli.append(
         h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE della seduta, facoltativo)'), rpeRow,
         h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn, durNote,
-        h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.'),
+        h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.'));
+      return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
+        seg, spiega, dettagli,
         h('div', { class: 'group-h' }, 'Note'), noteIn);
     }, { label: 'Termina seduta', guard: true });
   }
@@ -716,29 +789,47 @@ export async function view(ctx, { id }) {
       w.movedTo ? h('div', { class: 'card mb-3' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null);
   }
 
+  // Azioni della seduta: le rare (data, esito, riapertura, annullamento) stanno qui, mai a tutta larghezza in fondo alla pagina.
+  async function menuSeduta() {
+    const chiusa = ['completata', 'parziale', 'saltata'].includes(w.status);
+    const v = await chooseAction(w.name, [
+      live() ? { label: 'Aggiungi esercizio', value: 'add', icon: 'piu' } : null,
+      chiusa ? { label: 'Cambia esito, sforzo o note', value: 'esito', icon: 'matita' } : null,
+      w.status !== 'annullata' ? { label: 'Cambia data', value: 'data', icon: 'calendario' } : null,
+      chiusa ? { label: 'Riapri per continuare', value: 'riapri', icon: 'ripristina' } : null,
+      w.status !== 'annullata' ? { label: 'Annulla questa seduta', value: 'annulla', icon: 'cestino', danger: true } : null,
+    ].filter(Boolean));
+    if (v === 'add') addExercise();
+    if (v === 'esito') finishSheet();
+    if (v === 'data') changeDate();
+    if (v === 'riapri') reopen();
+    if (v === 'annulla') annullaSeduta();
+  }
+  async function annullaSeduta() {
+    if (!(await askConfirm({ title: 'Annullare la seduta?', text: 'Non viene cancellata: resta nello storico come «annullata», non conta come lavoro svolto e puoi ripristinarla.', ok: 'Annulla la seduta', cancel: 'Indietro', danger: true }))) return;
+    await persist();
+    await repo.cancelWorkout(w.id);
+    document.body.classList.remove('has-rest');
+    undoToast('Seduta annullata', async () => { await repo.restoreWorkout(w.id); ctx.render(); });
+    ctx.render();
+  }
+
+  // In fondo: in corso, «Aggiungi esercizio» e, a serie finite, il pulsante principale «Termina la seduta» (l'azione che viene dopo);
+  // chiusa, la seduta è un documento da consultare (le modifiche si fanno dal menu «⋯»); annullata, si può ripristinare.
+  let chiaveFoot = '';
   function drawFoot() {
     const items = [];
-    items.push(h('button', { class: 'btn gray block', onClick: addExercise }, icon('piu'), 'Aggiungi esercizio'));
-    if (live()) items.push(h('button', { class: 'btn primary block', style: 'min-height:56px', onClick: finishSheet }, 'Termina seduta'));
-    else if (w.status === 'annullata') {
+    const tutteFatte = live() && !active && w.entries.some((e) => !e.skipped && unitaSerie(e).some((u) => !u.warmup));
+    const chiave = `${w.status}|${tutteFatte}`;
+    if (chiave === chiaveFoot) return;
+    chiaveFoot = chiave;
+    if (live()) {
+      items.push(h('button', { class: 'btn gray block', onClick: addExercise }, icon('piu'), 'Aggiungi esercizio'));
+      if (tutteFatte) items.push(h('button', { class: 'btn primary block', style: 'min-height:56px', onClick: finishSheet }, 'Termina la seduta'));
+    } else if (w.status === 'annullata') {
       items.push(h('button', { class: 'btn primary block', onClick: async () => { await repo.restoreWorkout(w.id); toast('Seduta ripristinata'); ctx.render(); } }, icon('ripristina'), 'Ripristina la seduta'));
-    } else {
-      items.push(h('div', { class: 'list' },
-        ['completata', 'parziale', 'saltata'].includes(w.status) ? h('button', { class: 'cell accent', onClick: finishSheet }, h('span', { class: 't grow' }, 'Cambia esito, sforzo o note')) : null,
-        h('button', { class: 'cell accent', onClick: changeDate }, h('span', { class: 't grow' }, 'Cambia data'), h('span', { class: 'v' }, formatDate(w.date))),
-        ['completata', 'parziale', 'saltata'].includes(w.status) ? h('button', { class: 'cell accent', onClick: reopen }, h('span', { class: 't grow' }, 'Riapri per continuare')) : null));
     }
-    if (w.status !== 'annullata') {
-      items.push(h('button', { class: 'btn danger block', onClick: async () => {
-        if (!(await askConfirm({ title: 'Annullare la seduta?', text: 'Non viene cancellata: resta nello storico come «annullata», non conta come lavoro svolto e puoi ripristinarla.', ok: 'Annulla la seduta', cancel: 'Indietro', danger: true }))) return;
-        await persist();
-        await repo.cancelWorkout(w.id);
-        document.body.classList.remove('has-rest');
-        undoToast('Seduta annullata', async () => { await repo.restoreWorkout(w.id); ctx.render(); });
-        ctx.render();
-      } }, 'Annulla questa seduta'));
-    }
-    replace(foot, h('div', { class: 'stack mt-2' }, items));
+    replace(foot, items.length ? h('div', { class: 'stack mt-2' }, items) : null);
   }
 
   function changeDate() {
@@ -813,7 +904,7 @@ export async function view(ctx, { id }) {
   drawFoot();
   drawRest();
   return { node: root, destroy: () => {
-    clearInterval(tick); clearInterval(restTick); pill.remove(); document.body.classList.remove('has-rest');
+    clearInterval(tick); clearInterval(restTick); clearTimeout(attesaSalvataggio); osservaPannello(null); pill.remove(); document.body.classList.remove('has-rest');
     document.removeEventListener('visibilitychange', alCambio);
     window.removeEventListener('pageshow', alRitorno);
     window.removeEventListener('pagehide', inSospeso);

@@ -44,7 +44,9 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
 
   const cerca = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': etichettaRicerca, onInput: (ev) => { f.query = ev.target.value; disegna(); } });
   const vistaBox = h('div');
-  const barra = h('div', { class: 'filtribar' });
+  const filtriBtn = h('button', { class: 'btn sm gray filtribtn', onClick: () => { pannelloAperto = !pannelloAperto; disegna(); } });
+  const barra = h('div', { class: 'filtribar nowrap' }, vistaBox, filtriBtn); // vista e «Filtri» sulla stessa riga
+  const chipsBox = h('div', { class: 'filtribar' }); // i filtri attivi, ognuno si toglie con un tocco
   const pannello = h('div', { class: 'card filtripanel', hidden: true });
   const conteggio = h('p', { class: 'foot filtricount', role: 'status', 'aria-live': 'polite' });
   const corpo = h('div');
@@ -87,10 +89,12 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     const risultato = applicaFiltri(all, f, { preferiti: fav, recenti, profilo });
     const attivi = filtriAttivi(f, { profilo, etichette: ETICHETTE });
     // vista
-    replace(vistaBox, segmented([['tutti', 'Tutti'], ['preferiti', `★ Preferiti${fav.length ? ` (${fav.length})` : ''}`], ['recenti', 'Recenti']], f.vista, (v) => { f.vista = v; disegna(); }, 'Quali esercizi vedere'));
-    // barra dei filtri: apre il pannello e mostra quelli attivi, ognuno si toglie con un tocco
-    replace(barra,
-      h('button', { class: 'btn sm gray filtribtn', 'aria-expanded': String(pannelloAperto), onClick: () => { pannelloAperto = !pannelloAperto; disegna(); } }, icon('regola'), attivi.length ? `Filtri (${attivi.length})` : 'Filtri'),
+    replace(vistaBox, segmented([['tutti', 'Tutti'], ['preferiti', '★ Preferiti'], ['recenti', 'Recenti']], f.vista, (v) => { f.vista = v; disegna(); }, 'Quali esercizi vedere'));
+    // il pulsante «Filtri» apre il pannello; sotto, i filtri attivi
+    filtriBtn.setAttribute('aria-expanded', String(pannelloAperto));
+    replace(filtriBtn, icon('regola'), attivi.length ? `Filtri (${attivi.length})` : 'Filtri');
+    chipsBox.hidden = !attivi.length;
+    replace(chipsBox,
       ...attivi.map((a) => h('button', { class: 'chip', 'aria-label': `Togli il filtro ${a.testo}`, onClick: () => { if (a.chiave === 'attrezzatura') f.attrezzatura = false; else f[a.chiave] = ''; disegna(); } }, a.testo, icon('chiudi'))),
       attivi.length ? h('button', { class: 'btn sm plain', onClick: () => { vuoti(); disegna(); } }, 'Azzera') : null);
     disegnaPannello();
@@ -98,6 +102,8 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     const n = risultato.items.length;
     const nome = f.query.trim() ? '' : f.vista === 'preferiti' ? ' tra i preferiti' : f.vista === 'recenti' ? ' tra i recenti' : '';
     const parti = [`${n} ${n === 1 ? 'esercizio' : 'esercizi'}${nome}`];
+    // il conteggio compare solo quando c'è una ricerca, un filtro o una vista ristretta (o ci sono esercizi nascosti)
+    conteggio.hidden = !(f.query.trim() || attivi.length || f.vista !== 'tutti' || risultato.nascostiAttrezzatura);
     replace(conteggio, parti.join(' · '),
       risultato.nascostiAttrezzatura ? [' · ', h('button', { class: 'linkbtn', onClick: () => { f.attrezzatura = false; disegna(); } }, `${risultato.nascostiAttrezzatura} nascosti dall'attrezzatura: mostrali`)] : null,
       f.vista !== 'tutti' && f.query.trim() ? ' · la ricerca vale su tutti gli esercizi' : null);
@@ -130,12 +136,20 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     replace(corpo,
       blocchi.map(([titolo, voci]) => [h('div', { class: 'group-h' }, titolo), h('div', { class: 'list' }, ...voci.map(riga))]),
       blocchi.length ? h('div', { class: 'group-h' }, 'Tutti gli esercizi') : null,
-      h('div', { class: 'list' }, ...resto.map(riga)));
+      completo && resto.length > 12 ? perGruppo(resto) : h('div', { class: 'list' }, ...resto.map(riga)));
+  }
+  // l'elenco completo, a sezioni per gruppo muscolare (nell'ordine dei gruppi del catalogo, poi alfabetico come prima)
+  function perGruppo(voci) {
+    const ordine = Object.keys(GRUPPI);
+    const mappa = new Map();
+    for (const e of voci) { const k = GRUPPI[e.gruppo] ? e.gruppo : 'altro'; if (!mappa.has(k)) mappa.set(k, []); mappa.get(k).push(e); }
+    const chiavi = [...mappa.keys()].sort((a, b) => (ordine.indexOf(a) < 0 ? 99 : ordine.indexOf(a)) - (ordine.indexOf(b) < 0 ? 99 : ordine.indexOf(b)));
+    return chiavi.map((k) => [h('div', { class: 'group-h' }, GRUPPI[k] || 'Altro'), h('div', { class: 'list' }, ...mappa.get(k).map(riga))]);
   }
   disegna();
 
   return {
-    controlli: h('div', null, h('div', { class: 'field' }, cerca), vistaBox, barra, pannello, conteggio),
+    controlli: h('div', null, h('div', { class: 'field' }, cerca), barra, chipsBox, pannello, conteggio),
     corpo,
     ricarica: disegna,
   };

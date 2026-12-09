@@ -3,8 +3,25 @@ import { h, openSheet, sheetBar, chooseAction, toast } from './kit.js';
 import { occurrences, resolvePlan, hasSchedule } from '../core/pianificazione.js';
 import { eventsOn } from '../core/eventi.js';
 import { dateStr, addDays, formatDate } from '../core/dates.js';
-import { startFromProgram } from '../data/sessione.js';
+import { startFromProgram, startFree } from '../data/sessione.js';
 import { conControlloSeduta, undoToast } from './comuni.js';
+
+const DONE = ['completata', 'parziale', 'in_corso', 'svolto'];
+
+// Pallini del giorno: colore = tipo, forma = esito (pieno svolto, vuoto previsto, croce saltato, rombo parziale)
+export function dotsFor(items) {
+  const dots = [];
+  for (const it of items) {
+    let type = 'gym', st;
+    if (it.kind === 'event') { if ((it.e.endDate || it.e.date) !== it.e.date) continue; type = it.e.type; st = it.e.status; }
+    else if (it.kind === 'workout') st = it.w.status;
+    else st = it.occ.status;
+    if (st === 'spostata' || st === 'annullata' || st === 'annullato') continue;
+    const shape = st === 'parziale' ? 'partial' : ['saltata', 'saltato'].includes(st) ? 'skip' : DONE.includes(st) ? '' : 'planned';
+    dots.push(h('i', { class: `t-${type} ${shape}` }));
+  }
+  return dots.slice(0, 4);
+}
 
 export async function loadData(repo) {
   const [workouts, events, programs, settings, recovery, garmin] = await Promise.all([repo.listWorkouts(), repo.listEvents(), repo.listProgramsFull(), repo.getSettings(), repo.listRecovery(), repo.listGarminGiorni()]);
@@ -65,22 +82,61 @@ export async function openOccurrence(ctx, occ) {
       { label: 'Falla oggi (la sposto a oggi)', value: 'oggi', icon: 'play' },
       { label: 'Sposta a un altro giorno', value: 'sposta', icon: 'sposta' },
     ]);
-    if (v === 'oggi') {
-      // se oggi è già prevista la stessa seduta, si fa quella (niente spostamenti inutili)
-      const data = await loadData(repo);
-      const oggi = planFor(data, today, today, today).items.find((o) => o.programId === occ.programId && o.sessionId === occ.sessionId && ['programmata', 'non_registrata'].includes(o.status));
-      if (oggi) return startAt(ctx, oggi, today);
-      return conControlloSeduta(ctx, async () => {
-        if (occ.moveRecordId) await repo.cancelWorkout(occ.moveRecordId);
-        await repo.moveOccurrence(occ, today);
-        const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today, plannedDate: occ.planned || occ.date });
-        go(`#/seduta/${w.id}`);
-      });
-    }
+    if (v === 'oggi') return faiOggi(ctx, occ);
     if (v === 'sposta') return moveOccurrence(ctx, occ);
     return null;
   }
   return startAt(ctx, occ, occ.date);
+}
+
+// Una seduta prevista in un giorno futuro si fa oggi: se oggi è già prevista la stessa seduta, si fa quella (niente spostamenti inutili).
+export async function faiOggi(ctx, occ) {
+  const { repo, go } = ctx;
+  const today = dateStr();
+  const data = await loadData(repo);
+  const oggi = planFor(data, today, today, today).items.find((o) => o.programId === occ.programId && o.sessionId === occ.sessionId && ['programmata', 'non_registrata'].includes(o.status));
+  if (oggi) return startAt(ctx, oggi, today);
+  return conControlloSeduta(ctx, async () => {
+    if (occ.moveRecordId) await repo.cancelWorkout(occ.moveRecordId);
+    await repo.moveOccurrence(occ, today);
+    const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today, plannedDate: occ.planned || occ.date });
+    go(`#/seduta/${w.id}`);
+  });
+}
+
+// ---- Un solo menu per una seduta prevista, con le voci adatte al giorno (Oggi, Calendario e suggerimenti lo usano tutti):
+// passata → «Registra la seduta svolta»; oggi → «Inizia»; futura → «Falla oggi». Sempre: sposta e segna come saltata.
+export async function menuOccorrenza(ctx, o) {
+  if (o.workoutId || ['saltata', 'spostata'].includes(o.status)) return openOccurrence(ctx, o);
+  const today = dateStr();
+  const futura = o.date > today;
+  const v = await chooseAction(`${o.sessionName} · ${formatDate(o.date, { weekday: true })}`, [
+    { label: futura ? 'Falla oggi (la sposto a oggi)' : o.date < today ? 'Registra la seduta svolta' : 'Inizia la seduta', value: 'open', icon: 'play' },
+    { label: 'Sposta a un altro giorno', value: 'move', icon: 'sposta' },
+    { label: 'Segna come saltata', value: 'skip', icon: 'salta' },
+  ]);
+  if (v === 'open') return futura ? faiOggi(ctx, o) : openOccurrence(ctx, o);
+  if (v === 'move') return moveOccurrence(ctx, o);
+  if (v === 'skip') return skipOccurrence(ctx, o);
+  return null;
+}
+
+// ---- «+»: lo stesso menu in Oggi e in tutto il Calendario, con il giorno di cui si sta guardando (la data è già quella giusta nei moduli).
+// La seduta libera si registra solo per oggi o per un giorno passato (una seduta futura non esiste ancora).
+export async function menuAggiungi(ctx, date = dateStr()) {
+  const today = dateStr();
+  const v = await chooseAction(date === today ? 'Aggiungi' : `Aggiungi · ${formatDate(date, { weekday: true })}`, [
+    date <= today ? { label: 'Seduta libera in palestra', value: 'seduta', icon: 'schede' } : null,
+    { label: 'Allenamento di Ultimate', value: 'ultimate', icon: 'disco' },
+    { label: 'Torneo o partita', value: 'torneo', icon: 'trofeo' },
+    { label: 'Risultato di un test', value: 'test', icon: 'cronometro' },
+    { label: 'Altra attività o riposo', value: 'altro', icon: 'calendario' },
+  ].filter(Boolean));
+  if (v === 'seduta') return conControlloSeduta(ctx, async () => { const w = await startFree(ctx.repo, date === today ? {} : { date }); ctx.go(`#/seduta/${w.id}`); });
+  if (v === 'ultimate' || v === 'torneo') return ctx.go(`#/attivita/nuova?data=${date}&tipo=${v}`);
+  if (v === 'test') return ctx.go(`#/progressi/test?nuovo=1${date === today ? '' : `&data=${date}`}`);
+  if (v === 'altro') return ctx.go(`#/attivita/nuova?data=${date}`);
+  return null;
 }
 
 function startAt(ctx, occ, date) {

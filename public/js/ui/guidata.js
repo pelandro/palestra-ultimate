@@ -187,7 +187,7 @@ export async function view(ctx) {
         return [h('div', { class: 'list' },
           spunte('zoneDelicate', 'Zone delicate', ZONE_DELICATE, 0),
           cell({ title: 'Esercizi da evitare', sub: evitati ? `${evitati} nel profilo: esclusi dalla bozza` : 'Nessuno indicato: si scelgono nel profilo', href: '#/profilo/dati', chevron: true })),
-        groupF('Facoltativo e senza diagnosi: la bozza preferisce esercizi che caricano meno quelle zone e segnala quelli che le caricano molto, così decidi tu (anche con chi ti segue). Con dolore, rivolgiti a un professionista sanitario.')];
+        groupF('Facoltativo e senza diagnosi: la bozza preferisce esercizi che caricano meno quelle zone e segnala quelli che le caricano molto, così decidi tu (anche con chi ti segue). Con dolore, rivolgiti a un professionista sanitario.', { visibile: true })];
       },
       risposte: () => {
         const evitati = (profilo.eserciziEvitati || []).length;
@@ -311,9 +311,9 @@ export async function view(ctx) {
         h('div', { class: 'row wrap mt-3' },
           h('button', { class: 'btn sm gray grow', onClick: () => { variante += 1; risultato = genera(); disegnaAnteprima(); toast('Altri esercizi, stessa struttura'); } }, icon('ripristina'), 'Altri esercizi'),
           manuali.length ? h('button', { class: 'btn sm gray grow', onClick: () => { manuali = []; risultato = genera(); disegnaAnteprima(); } }, 'Togli le mie scelte') : null)),
-      section('Volume per muscolo', {},
+      section('Volume per muscolo', { info: 'Serie a settimana; quelle in cui il muscolo lavora solo in parte contano metà (MB41). ✓ raggiunto, ▲ sotto il riferimento: è un minimo orientativo, non un obbligo, e non tiene conto del lavoro in campo.' },
         list(...volume.map((v) => cell({ title: v.nome, sub: v.perche, value: `${String(v.previsto).replace('.', ',')} su ${v.obiettivo} ${v.mancano > 0 ? '▲' : '✓'}` }))),
-        groupF('Serie a settimana; quelle in cui il muscolo lavora solo in parte contano metà (MB41). ✓ raggiunto, ▲ sotto il riferimento: è un minimo orientativo, non un obbligo, e non tiene conto del lavoro in campo.')),
+        ),
       section('Perché così', {}, h('div', { class: 'card' },
         h('ul', { class: 'pl-4' }, spiegazione.map((t) => h('li', { class: 'mb-1 foot' }, t))),
         correzioni.length ? h('p', { class: 'fw-6 mt-3' }, 'Correzioni automatiche') : null,
@@ -328,7 +328,7 @@ export async function view(ctx) {
 
   disegna();
   const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
-  return page({ title: 'Crea con la guida', large: false, back: { href: '#/schede', label: 'Schede' } },
+  return page({ title: 'Crea con la guida', large: false, back: { href: '#/schede', label: 'Allenamento' } },
     h('p', { class: 'foot mt-2' }, 'Cinque passi brevi per una bozza da modificare, senza AI. Le risposte partono dal tuo profilo e lo cambiano solo se scegli di salvarle.'),
     mancanti.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, `Nel profilo mancano: ${mancanti.join(' e ')}. La bozza sarà più generica. `, h('a', { href: '#/profilo/dati' }, 'Completa il profilo'))) : null,
     domande,

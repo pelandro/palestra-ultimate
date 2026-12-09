@@ -327,7 +327,9 @@ export function page({ title, sub, eyebrow, back, actions = [], large = true }, 
 }
 
 function backLink({ href, label = 'Indietro', onClick }) {
-  const a = h(onClick ? 'button' : 'a', { class: 'back', href: onClick ? null : href, 'aria-label': `Indietro: ${label}`, onClick }, icon('indietro'), h('span', null, label));
+  // «Annulla» è un'azione, non un «indietro»: testo semplice, senza la freccia
+  const annulla = label === 'Annulla';
+  const a = h(onClick ? 'button' : 'a', { class: 'back', href: onClick ? null : href, 'aria-label': annulla ? 'Annulla' : `Indietro: ${label}`, onClick }, annulla ? null : icon('indietro'), h('span', null, label));
   return a;
 }
 
@@ -336,8 +338,22 @@ export function navButton(content, { href, onClick, label, strong } = {}) {
 }
 
 // ---- Sezioni, liste, celle
-export function section(title, { action, id } = {}, ...children) {
-  return h('section', { class: 'sec', id }, title ? h('div', { class: 'sec-head' }, h('h2', null, title), action || null) : null, children);
+export function section(title, { action, id, info: spiegazione } = {}, ...children) {
+  // `info`: la spiegazione della sezione sta dietro una «ⓘ» accanto al titolo (testo, oppure [testo, testo…])
+  const titolo = h('div', { class: 'sec-title' }, h('h2', null, title), spiegazione ? info(title, ...[].concat(spiegazione)) : null);
+  return h('section', { class: 'sec', id }, title ? h('div', { class: 'sec-head' }, titolo, action || null) : null, children);
+}
+
+// ---- Spiegazioni a un tocco. Visibile: una riga al massimo; il resto (come si calcola, da dove viene, che cosa non dice) dietro una «ⓘ».
+// Restano scritte solo le avvertenze che cambiano una decisione (una stima, dati che non bastano, un invito alla prudenza).
+export function apriInfo(titolo, contenuto = []) {
+  openSheet((close) => h('div', null,
+    h('h2', null, titolo),
+    ...contenuto.filter(Boolean).map((c) => (typeof c === 'string' ? h('p', { class: 'muted mb-3', style: 'line-height:1.45' }, c) : c)),
+    h('button', { class: 'btn block gray mt-3', onClick: () => close() }, 'Chiudi')), { label: titolo });
+}
+export function info(titolo, ...contenuto) {
+  return h('button', { class: 'info-btn', 'aria-label': `Spiegazione: ${titolo}`, onClick: () => apriInfo(titolo, contenuto) }, icon('info'));
 }
 
 export function list(...cells) {
@@ -362,12 +378,20 @@ function accessori(...parti) {
 
 // Intestazione di una card: icona, titolo (colorato secondo il tipo) e, a destra, un dato secondario (data, scheda…).
 // Una sola forma per tutte le card, così titoli e allineamenti sono uguali in ogni schermata.
-export function cardHead(iconName, title, { tint = '', when = null } = {}) {
-  return h('div', { class: `card-h${tint ? ` ${tint}` : ''}` }, icon(iconName), h('span', null, title), when != null && when !== '' ? h('span', { class: 'when' }, when) : null);
+export function cardHead(iconName, title, { tint = '', when = null, info: spiegazione } = {}) {
+  return h('div', { class: `card-h${tint ? ` ${tint}` : ''}` }, icon(iconName), h('span', null, title), when != null && when !== '' ? h('span', { class: 'when' }, when) : null, spiegazione ? info(title, ...[].concat(spiegazione)) : null);
 }
 
 export const groupH = (t) => h('div', { class: 'group-h' }, t);
-export const groupF = (t) => h('div', { class: 'group-f' }, t);
+// Nota sotto un gruppo: una riga breve resta scritta; una più lunga diventa «ⓘ Come si legge» che apre la spiegazione.
+// `visibile: true` la lascia sempre scritta (avvertenze che non si possono nascondere); `titolo` dà il nome al pannello.
+const SOGLIA_NOTA = 96;
+export function groupF(t, { titolo = 'Come si legge', visibile = false } = {}) {
+  if (!visibile && typeof t === 'string' && t.length > SOGLIA_NOTA) {
+    return h('div', { class: 'group-f' }, h('button', { class: 'info-riga', onClick: () => apriInfo(titolo, [t]) }, icon('info'), titolo));
+  }
+  return h('div', { class: 'group-f' }, t);
+}
 
 // Controllo segmentato. items: [[valore, etichetta]]
 // `piccolo`: per scegliere un periodo o un filtro dentro una schermata, così non sembra una seconda barra di sezioni.
@@ -400,7 +424,7 @@ function scivolaCursore(box, prima) {
 }
 
 export function segLinks(items) {
-  return h('nav', { class: 'segmented', 'aria-label': 'Sezioni' }, items.map(([href, l, cur]) => h('a', { href, 'aria-current': cur ? 'page' : null }, l)));
+  return h('nav', { class: `segmented${items.length > 3 ? ' molte' : ''}`, 'aria-label': 'Sezioni' }, items.map(([href, l, cur]) => h('a', { href, 'aria-current': cur ? 'page' : null }, l)));
 }
 
 export function switchEl(checked, onChange, label) {

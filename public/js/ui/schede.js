@@ -1,14 +1,17 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
-import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, toast, openSheet, sheetBar, askConfirm, groupH, groupF, tile, switchEl, cardHead } from './kit.js';
+import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupH, groupF, tile, switchEl, cardHead, info } from './kit.js';
 import { replace } from './dom.js';
-import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft } from '../core/programs.js';
+import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft, nextSessionIndex } from '../core/programs.js';
+import { nextPlanned } from '../core/pianificazione.js';
+import { loadData, planFor, openOccurrence } from './azioni.js';
+import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
 import { startFromProgram } from '../data/sessione.js';
 import { showExercise, conControlloSeduta, CAT_ICON, undoToast } from './comuni.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
 import { prescrizioneConsigliata } from '../core/prescrizione.js';
-import { formatDate, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
+import { formatDate, dateStr, addDays, capitalize, isoWeekday, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { elencoControlli } from './controlli.js';
@@ -20,38 +23,71 @@ import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 export const schedeTabs = (active) => segLinks([['#/schede', 'Schede', active === 'schede'], ['#/esercizi', 'Esercizi', active === 'esercizi']]);
 const giorniTesto = (wd) => (wd?.length ? [...wd].sort().map((d) => GIORNI_NOMI[d - 1].slice(0, 3)).join(', ') : '');
 
+// «Nuova scheda…»: un solo menu con i quattro modi (la porta è la stessa dalla riga e dal «+» in alto)
+async function menuNuovaScheda(ctx, daRivedere = 0) {
+  const v = await chooseAction('Nuova scheda', [
+    { label: 'Crea con la guida (senza AI)', value: 'guidata', icon: 'regola' },
+    { label: daRivedere ? `Chiedi a Claude · ${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Chiedi a Claude', value: 'claude', icon: 'lampadina' },
+    { label: 'Scrivila a mano', value: 'nuova', icon: 'matita' },
+    { label: 'Importa dal testo', value: 'importa', icon: 'carica' },
+  ]);
+  if (v) ctx.go(`#/schede/${v}`);
+}
+
 export async function list_(ctx) {
   const { repo } = ctx;
   const all = await repo.listProgramsFull();
   const programs = all.filter((p) => !p.archived);
   const archived = all.filter((p) => p.archived && !p.eliminata);
-  const root = page({ title: 'Allenamento', actions: [navButton('piu', { href: '#/schede/nuova', label: 'Nuova scheda' })] }, schedeTabs('schede'));
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
-  // modi per creare una scheda (oltre al «+», che apre l'editor vuoto): prima la scheda attuale, che si usa ogni giorno
-  const nuove = (titolo) => section(titolo, {}, list(
-    cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: daRivedere ? `${daRivedere} ${daRivedere === 1 ? 'proposta da rivedere' : 'proposte da rivedere'}` : 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' }),
-    cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Cinque passi, una bozza da modificare: senza AI', href: '#/schede/guidata' }),
-    cell({ icon: 'carica', tint: 't-gray', tileLg: true, title: 'Importa una scheda', bold: true, sub: 'Incolla il testo di una scheda', href: '#/schede/importa' })));
-  if (daRivedere && programs.length) root.append(nuove('Nuova scheda')); // una proposta da rivedere è la cosa da fare ora
+  const root = page({ title: 'Allenamento', actions: [navButton('piu', { onClick: () => menuNuovaScheda(ctx, daRivedere), label: 'Nuova scheda' })] }, schedeTabs('schede'));
+  if (daRivedere) root.append(h('a', { class: 'notice info', href: '#/schede/claude' }, icon('lampadina'), h('div', { class: 'grow' }, `${daRivedere} ${daRivedere === 1 ? 'proposta di Claude da rivedere' : 'proposte di Claude da rivedere'} `, h('b', { style: 'color:var(--accent-text)' }, 'Rivedi'))));
   if (!programs.length) {
-    root.append(nuove(null));
-    root.append(empty('schede', 'Nessuna scheda', 'Creala a mano o con uno dei modi qui sopra. Puoi anche allenarti con una seduta libera da Oggi.',
-      h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda')));
+    // stato vuoto: i tre modi restano in vista
+    root.append(section(null, {}, list(
+      cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Cinque passi, una bozza da modificare: senza AI', href: '#/schede/guidata' }),
+      cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' }),
+      cell({ icon: 'carica', tint: 't-gray', tileLg: true, title: 'Importa una scheda', bold: true, sub: 'Incolla il testo di una scheda', href: '#/schede/importa' }))));
+    root.append(empty('schede', 'Nessuna scheda', 'Creala con uno dei modi qui sopra, oppure a mano. Puoi anche allenarti con una seduta libera da Oggi.',
+      h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Scrivila a mano')));
   } else {
     const cur = programs.find((p) => p.isCurrent);
-    const row = (p) => {
-      const v = p.versions.find((x) => x.id === p.activeVersionId) || p.versions[p.versions.length - 1];
-      const days = [...new Set(v.sessions.flatMap((s) => s.weekdays || []))];
-      return cell({ icon: 'schede', tint: p.id === cur?.id ? 't-accent' : 't-gym', tileLg: true, title: p.name, bold: true,
-        sub: [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti', `versione ${v.number}`].join(' · '),
-        href: `#/schede/${p.id}`, right: p.id === cur?.id ? h('span', { class: 'tag', style: 'color:var(--accent-text);background:var(--accent-soft)' }, 'Attuale') : null });
+    const versioneDi = (p) => p.versions.find((x) => x.id === p.activeVersionId) || p.versions[p.versions.length - 1];
+    const riga = (p) => {
+      const v = versioneDi(p);
+      const days = [...new Set(v.sessions.flatMap((x) => x.weekdays || []))];
+      return cell({ icon: 'schede', tint: 't-gym', tileLg: true, title: p.name, bold: true,
+        sub: [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · '), href: `#/schede/${p.id}` });
     };
-    if (cur) root.append(section('Scheda attuale', {}, list(row(cur))));
+    if (cur) {
+      // la scheda attuale in grande, con la prossima seduta e un tocco per iniziarla
+      const v = versioneDi(cur);
+      const days = [...new Set(v.sessions.flatMap((x) => x.weekdays || []))];
+      const oggi = dateStr();
+      const data = await loadData(repo);
+      const piano = planFor(data, oggi, addDays(oggi, 14), oggi);
+      const occ = nextPlanned(piano.items.filter((o) => o.programId === cur.id), oggi);
+      const idx = nextSessionIndex(v, data.workouts, cur.id);
+      const sessione = occ ? null : v.sessions[idx];
+      const prossima = occ ? `${occ.date === oggi ? 'Oggi' : capitalize(GIORNI_NOMI[isoWeekday(occ.date) - 1])}: ${occ.sessionName}` : sessione ? `Prossima: ${sessione.name}` : null;
+      const inizia = () => (occ ? openOccurrence(ctx, occ) : conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, cur.id, v.id, sessione.id); ctx.go(`#/seduta/${w.id}`); }));
+      root.append(section('Scheda attuale', {}, h('div', { class: 'card' },
+        h('h3', null, cur.name),
+        h('p', { class: 'muted mt-1' }, [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · ')),
+        prossima ? h('p', { class: 'mt-2' }, prossima) : null,
+        h('div', { class: 'row mt-4' },
+          prossima ? h('button', { class: 'btn primary grow', onClick: inizia }, icon('play'), occ && occ.date === oggi ? 'Inizia la seduta' : 'Inizia la prossima') : null,
+          h('a', { class: `btn ${prossima ? 'gray' : 'primary'} grow`, href: `#/schede/${cur.id}` }, 'Apri')))));
+    }
     const others = programs.filter((p) => p.id !== cur?.id);
-    if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(row))));
-    if (!daRivedere) root.append(nuove('Nuova scheda'));
+    if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(riga))));
+    root.append(section(null, {}, list(cell({ icon: 'piu', tint: 't-gray', title: 'Nuova scheda…', onClick: () => menuNuovaScheda(ctx, daRivedere) }))));
   }
-  if (archived.length) root.append(groupH('Archiviate'), list(...archived.map((p) => cell({ title: p.name, sub: 'Archiviata', href: `#/schede/${p.id}` }))));
+  if (archived.length) {
+    const box = h('div', { class: 'mt-2', hidden: true }, list(...archived.map((p) => cell({ title: p.name, sub: 'Archiviata', href: `#/schede/${p.id}` }))));
+    const etichetta = `Archiviate (${archived.length})`;
+    root.append(h('div', { class: 'sec' }, h('button', { class: 'btn sm plain pl-1', 'aria-expanded': 'false', onClick: (ev) => { box.hidden = !box.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!box.hidden)); ev.currentTarget.textContent = box.hidden ? etichetta : `Nascondi archiviate`; } }, etichetta), box));
+  }
   return root;
 }
 export { list_ as list };
@@ -65,56 +101,97 @@ function mostraVariazioni(ver) {
     h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'La versione precedente e le sedute già svolte non sono state toccate.')), { label: 'Variazioni della versione' });
 }
 
+// La vista scelta (Sedute · Analisi · Storia) resta la stessa se la pagina si ridisegna (per esempio dopo aver ignorato un controllo)
+const vistaScheda = new Map();
+
+// Giorni della seduta come sette pallini: pieni i giorni scelti (colore e forma, non solo colore)
+const giorniPallini = (wd = []) => h('span', { class: 'gg', role: 'img', 'aria-label': wd.length ? `Giorni: ${[...wd].sort().map((d) => GIORNI_NOMI[d - 1]).join(', ')}` : 'Giorni non scelti' },
+  GIORNI_BREVI.map((g, i) => h('i', { class: wd.includes(i + 1) ? 'on' : '', 'aria-hidden': 'true' }, g.slice(0, 1).toUpperCase())));
+
 export async function detail(ctx, { id }) {
   const { repo, go } = ctx;
   const prog = await repo.getProgram(id);
-  if (!prog || prog.eliminata) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
+  if (!prog || prog.eliminata) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Allenamento' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const v = prog.active;
   const isCurrent = !!prog.isCurrent;
   const open = (prog.planPeriods || []).find((p) => !p.end);
-  const root = page({ title: prog.name, sub: prog.goal || `Versione ${v.number}`, back: { href: '#/schede', label: 'Schede' }, actions: prog.archived ? [] : [navButton('Modifica', { href: `#/schede/${prog.id}/modifica` })] });
+  const settings = await repo.getSettings();
+  const profilo = await repo.getProfile();
+  const minutiDisponibili = Number(profilo.minutiSeduta) || null;
+  const haSedute = (await repo.listWorkouts()).some((w) => w.source?.programId === prog.id && w.status !== 'annullata');
+  const analisi = prog.archived ? null : await sezioniScheda(ctx, prog, v, exMap);
+  const root = page({ title: prog.name, sub: prog.goal || `Versione ${v.number}`, back: { href: '#/schede', label: 'Allenamento' }, actions: prog.archived ? [] : [navButton('Modifica', { href: `#/schede/${prog.id}/modifica` })] });
 
   if (prog.archived) root.append(h('div', { class: 'notice warn' }, icon('archivio'), h('div', { class: 'grow' }, 'Scheda archiviata. Lo storico delle sedute resta intatto.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.archiveProgram(prog.id, false); ctx.render(); } }, 'Ripristina')));
-  else if (isCurrent) {
-    const anyDays = v.sessions.some((s) => s.weekdays?.length);
-    root.append(h('div', { class: 'card' }, cardHead('spunta', 'Scheda attuale', { tint: 't-gym' }),
-      h('p', { class: 'small' }, anyDays ? (open ? `Le sedute sono in programma nel calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.')));
-  } else {
-    root.append(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario. Le sedute previste della scheda precedente restano nella storia fino a ieri.'),
-      h('button', { class: 'btn primary block mt-3', onClick: async () => {
-        // cambiando scheda si vede com'è andata quella che si lascia (e si può ancora annullare)
-        const attuale = (await repo.listProgramsFull()).find((x) => x.isCurrent && !x.archived && x.id !== prog.id);
-        if (attuale && (await resocontoPrimaDelCambio(ctx, attuale, prog)) !== 'cambia') return;
-        await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render();
-      } }, 'Imposta come attuale')));
-  }
-  if (v.note) root.append(h('div', { class: 'notice info mt-3' }, icon('info'), h('div', null, v.note)));
-  if ((await repo.listWorkouts()).some((w) => w.source?.programId === prog.id && w.status !== 'annullata')) root.append(h('div', { class: 'sec' }, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Com\'è andata', sub: 'Sedute, volume, carichi, test e recupero di questa scheda', href: `#/schede/${prog.id}/resoconto` }))));
 
-  for (const s of v.sessions) {
-    root.append(section(s.name, { action: !prog.archived ? h('button', { onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, 'Inizia') : null },
-      s.weekdays?.length ? h('p', { class: 'foot', style: 'margin:calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-2)' }, `Giorni: ${s.weekdays.slice().sort().map((d) => GIORNI_NOMI[d - 1]).join(', ')}`) : null,
-      list(...(s.exercises.length ? s.exercises.map((pe) => {
-        const ex = exMap.get(pe.exerciseId);
-        return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });
-      }) : [cell({ title: 'Nessun esercizio' })]))));
-  }
-  if (!prog.archived) root.append(...(await sezioniScheda(ctx, prog, v, exMap)));
-  if (prog.versions.length > 1) {
-    root.append(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver) : undefined }))),
-      groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
-  }
-  if (prog.archived) root.append(h('div', { class: 'sec' }, list(cell({ title: 'Elimina scheda', cls: 'danger', chevron: false, onClick: async () => {
-    if (!(await askConfirm({ title: `Eliminare «${prog.name}»?`, text: 'Le sedute svolte, i carichi, i record, i test e i progressi restano com\'erano. Si elimina la scheda con le sue note e motivazioni. Resta solo una traccia minima (giorni e serie previste) perché calendario, costanza e volume delle settimane passate non cambino. Subito dopo potrai annullare; poi non si recupera più (salvo un backup).', ok: 'Elimina', danger: true }))) return;
-    const originale = await repo.eliminaScheda(prog.id);
-    go('#/schede');
-    if (originale) undoToast('Scheda eliminata', async () => { await repo.ripristinaEliminata(originale); ctx.render(); });
-  } }))));
-  if (!prog.archived) root.append(h('div', { class: 'sec' }, list(cell({ title: 'Archivia scheda', cls: 'danger', chevron: false, onClick: async () => {
-    if (!(await askConfirm({ title: 'Archiviare la scheda?', text: 'Non viene cancellata e lo storico resta intatto. Le sedute previste si fermano a ieri. Potrai ripristinarla.', ok: 'Archivia', danger: true }))) return;
-    await repo.archiveProgram(prog.id); go('#/schede');
-  } }))));
+  // ---- Sedute: cosa devo fare (stato in una riga, poi le sedute con giorni, durata e «Inizia»)
+  const vistaSedute = () => {
+    const out = [];
+    if (!prog.archived) {
+      if (isCurrent) {
+        const anyDays = v.sessions.some((x) => x.weekdays?.length);
+        out.push(h('div', { class: 'card' }, cardHead('spunta', 'Scheda attuale', { tint: 't-gym' }),
+          h('p', { class: 'small' }, anyDays ? (open ? `In calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.')));
+      } else {
+        out.push(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.'),
+          h('button', { class: 'btn primary block mt-3', onClick: async () => {
+            // cambiando scheda si vede com'è andata quella che si lascia (e si può ancora annullare)
+            const attuale = (await repo.listProgramsFull()).find((x) => x.isCurrent && !x.archived && x.id !== prog.id);
+            if (attuale && (await resocontoPrimaDelCambio(ctx, attuale, prog)) !== 'cambia') return;
+            await repo.setCurrentProgram(prog.id); toast('Impostata come scheda attuale'); ctx.render();
+          } }, 'Imposta come attuale')));
+      }
+    }
+    if (v.note) out.push(h('div', { class: 'notice info mt-3' }, icon('info'), h('div', null, v.note)));
+    for (const s of v.sessions) {
+      const d = s.exercises.length ? durataSeduta(s, exMap, { recuperoPredefinito: settings.restDefaultSec }) : null;
+      out.push(h('section', { class: 'sec' },
+        h('div', { class: 'sec-head' }, h('h2', null, s.name),
+          !prog.archived ? h('button', { class: 'btn sm gray', 'aria-label': `Inizia ${s.name}`, onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia') : null),
+        h('div', { class: 'row between gg-riga' }, giorniPallini(s.weekdays || []),
+          d ? h('span', { class: 'foot num' }, `≈ ${d.minuti} min`, minutiDisponibili && d.minuti > minutiDisponibili ? ` · oltre i ${minutiDisponibili}` : '', info('Durata stimata', NOTA_DURATA)) : null),
+        list(...(s.exercises.length ? s.exercises.map((pe) => {
+          const ex = exMap.get(pe.exerciseId);
+          return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });
+        }) : [cell({ title: 'Nessun esercizio' })]))));
+    }
+    return out;
+  };
+
+  // ---- Analisi: volume, settimana scorsa, controlli, andamento, progressione
+  const vistaAnalisi = () => analisi?.sezioni || [];
+
+  // ---- Storia: com'è andata, versioni, archivia/elimina
+  const vistaStoria = () => {
+    const out = [];
+    if (haSedute) out.push(h('div', { class: 'sec' }, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Com\'è andata', sub: 'Sedute, volume, carichi, test e recupero di questa scheda', href: `#/schede/${prog.id}/resoconto` }))));
+    if (prog.versions.length > 1) {
+      out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver) : undefined, chevron: !!ver.changeLog?.length }))),
+        groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
+    } else out.push(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1)' }, `Versione ${v.number}, creata il ${formatDate(v.createdAt.slice(0, 10))} (${ORIGINI[v.origin] || v.origin}). Quando modifichi una scheda già usata, nasce una versione nuova.`));
+    if (prog.archived) out.push(h('div', { class: 'sec' }, list(cell({ title: 'Elimina scheda', cls: 'danger', chevron: false, onClick: async () => {
+      if (!(await askConfirm({ title: `Eliminare «${prog.name}»?`, text: 'Le sedute svolte, i carichi, i record, i test e i progressi restano com\'erano. Si elimina la scheda con le sue note e motivazioni. Resta solo una traccia minima (giorni e serie previste) perché calendario, costanza e volume delle settimane passate restano uguali. Potrai annullare subito dopo.', ok: 'Elimina', danger: true }))) return;
+      const originale = await repo.eliminaScheda(prog.id);
+      go('#/schede');
+      if (originale) undoToast('Scheda eliminata', async () => { await repo.ripristinaEliminata(originale); ctx.render(); });
+    } }))));
+    else out.push(h('div', { class: 'sec' }, list(cell({ title: 'Archivia scheda', cls: 'danger', chevron: false, onClick: async () => {
+      if (!(await askConfirm({ title: 'Archiviare la scheda?', text: 'Non viene cancellata e lo storico resta intatto. Le sedute previste si fermano a ieri. Potrai ripristinarla.', ok: 'Archivia', danger: true }))) return;
+      await repo.archiveProgram(prog.id); go('#/schede');
+    } }))));
+    return out;
+  };
+
+  const viste = { sedute: vistaSedute, analisi: vistaAnalisi, storia: vistaStoria };
+  let corrente = vistaScheda.get(prog.id);
+  if (!viste[corrente] || (corrente === 'analisi' && prog.archived)) corrente = 'sedute';
+  const corpo = h('div');
+  const disegna = () => { replace(corpo, ...viste[corrente]()); };
+  const etichettaAnalisi = analisi?.importanti ? `Analisi · ${analisi.importanti}` : 'Analisi';
+  const voci = [['sedute', 'Sedute'], ...(analisi ? [['analisi', etichettaAnalisi]] : []), ['storia', 'Storia']];
+  root.append(h('div', { class: 'mt-2' }, segmented(voci, corrente, (x) => { corrente = x; vistaScheda.set(prog.id, x); disegna(); }, 'Vista della scheda')), corpo);
+  disegna();
   return root;
 }
 
@@ -127,7 +204,7 @@ export async function editor(ctx, params) {
   const { repo, go } = ctx;
   const id = params.id;
   const existing = id ? await repo.getProgram(id) : null;
-  if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', ''));
+  if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Allenamento' } }, empty('info', 'Scheda non trovata', ''));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const guidata = !existing ? bozzaGuidata : null;
   bozzaGuidata = null;
@@ -137,10 +214,12 @@ export async function editor(ctx, params) {
   let dirty = !!guidata;
   const touch = () => { dirty = true; };
   const profiloEditor = await repo.getProfile();
+  const impostazioniEditor = await repo.getSettings();
   // perché la prescrizione proposta ha quei numeri (solo per gli esercizi aggiunti ora: non si salva nella scheda)
   const perche = new Map(Object.entries(guidata?.perche || {}));
 
   const sessionsBox = h('div');
+  const statoControlli = h('div'); // riga «Controlli sulla scheda», aggiornata a ogni modifica
   const name = h('input', { type: 'text', value: draft.name, placeholder: 'Per esempio: Blocco di forza', 'aria-label': 'Nome della scheda', onInput: (e) => { draft.name = e.target.value; touch(); } });
   const goal = h('input', { type: 'text', value: draft.goal, placeholder: 'Obiettivo (facoltativo)', 'aria-label': 'Obiettivo', onInput: (e) => { draft.goal = e.target.value; touch(); } });
   // spostando un esercizio o una seduta gli elementi scivolano al loro posto (si vede che cosa si è mosso)
@@ -159,15 +238,24 @@ export async function editor(ctx, params) {
   function draw() {
     draft.sessions.forEach((s, i) => { s.order = i; s.weekdays = s.weekdays || []; });
     ricontrollaSuperset();
+    aggiornaControlli();
     replace(sessionsBox, ...draft.sessions.map((s, si) => h('div', { class: 'card mt-3', 'data-flip': `s-${s.id}` },
       h('div', { class: 'row' },
         h('input', { type: 'text', class: 'grow fw-7', value: s.name, style: 'background:var(--surface-2)', 'aria-label': `Nome seduta ${si + 1}`, onInput: (e) => { s.name = e.target.value; touch(); } }),
-        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta su', disabled: si === 0, onClick: () => move(draft.sessions, si, -1) }, icon('su')),
-        h('button', { class: 'iconbtn sm', 'aria-label': 'Sposta seduta giù', disabled: si === draft.sessions.length - 1, onClick: () => move(draft.sessions, si, 1) }, icon('giu')),
-        h('button', { class: 'iconbtn sm', 'aria-label': 'Elimina seduta', onClick: async () => {
-          if (s.exercises.length && !(await askConfirm({ title: `Eliminare «${s.name}»?`, text: 'Le sedute già registrate non cambiano.', ok: 'Elimina', danger: true }))) return;
-          draft.sessions.splice(si, 1); touch(); draw();
-        } }, icon('cestino'))),
+        // le azioni della seduta (spostare, eliminare) stanno nel menu: accanto al nome si scrive, non si tocca per sbaglio
+        h('button', { class: 'iconbtn sm', 'aria-label': `Altre azioni di ${s.name}`, onClick: async () => {
+          const v = await chooseAction(s.name, [
+            si > 0 ? { label: 'Sposta su', value: 'su', icon: 'su' } : null,
+            si < draft.sessions.length - 1 ? { label: 'Sposta giù', value: 'giu', icon: 'giu' } : null,
+            { label: 'Elimina la seduta', value: 'elimina', icon: 'cestino', danger: true },
+          ].filter(Boolean));
+          if (v === 'su') move(draft.sessions, si, -1);
+          if (v === 'giu') move(draft.sessions, si, 1);
+          if (v === 'elimina') {
+            if (s.exercises.length && !(await askConfirm({ title: `Eliminare «${s.name}»?`, text: 'Le sedute già registrate non cambiano.', ok: 'Elimina', danger: true }))) return;
+            draft.sessions.splice(si, 1); touch(); draw();
+          }
+        } }, icon('menu'))),
       h('div', { class: 'flabel mt-4' }, 'Giorni della settimana'),
       h('div', { class: 'daypick', role: 'group', 'aria-label': `Giorni di ${s.name}` }, GIORNI_BREVI.map((g, gi) => {
         const wd = gi + 1;
@@ -178,13 +266,7 @@ export async function editor(ctx, params) {
         return h('div', { class: 'cell pr-2', 'data-flip': `e-${pe.id}` },
           h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:var(--sp-1) 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, describePlan(pe, ex?.measure))),
-          // comandi di riga neutri (grigi): l'accento resta per l'azione principale della pagina; togliere si annulla dall'avviso
-          h('button', { class: 'iconbtn sm ghost neutro', 'aria-label': 'Sposta su', disabled: ei === 0, onClick: () => move(s.exercises, ei, -1) }, icon('su')),
-          h('button', { class: 'iconbtn sm ghost neutro', 'aria-label': 'Sposta giù', disabled: ei === s.exercises.length - 1, onClick: () => move(s.exercises, ei, 1) }, icon('giu')),
-          h('button', { class: 'iconbtn sm ghost neutro', 'aria-label': `Togli ${ex?.name}`, onClick: () => {
-            const [tolto] = s.exercises.splice(ei, 1); touch(); draw();
-            undoToast(`${ex?.name || 'Esercizio'} tolto`, () => { s.exercises.splice(Math.min(ei, s.exercises.length), 0, tolto); touch(); draw(); });
-          } }, icon('chiudi')));
+          icon('avanti', 'chev'));
       })),
       h('button', { class: 'btn sm plain mt-2 pl-0', onClick: async () => {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });
@@ -247,26 +329,42 @@ export async function editor(ctx, params) {
         if (errore) { toast(errore); return; }
         close(); redraw();
       };
-      return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
-        h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
-        perche.has(pe.id) ? perchePrescrizione(perche.get(pe.id)) : null,
-        ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
-          h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
-        h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
-        supersetCampo(pe),
-        h('label', { class: 'field' }, h('span', null, 'Ruolo nella scheda'), h('select', { 'aria-label': 'Ruolo nella scheda', onChange: (e) => { if (e.target.value) pe.ruolo = e.target.value; else delete pe.ruolo; touch(); } },
+      // posto dell'esercizio nella seduta: spostarlo o toglierlo si fa da qui (nella riga resta solo il testo)
+      const sess = draft.sessions.find((x) => x.exercises.includes(pe));
+      const ei = sess ? sess.exercises.indexOf(pe) : -1;
+      const compilati = ['intent', 'loadCriterion', 'progression', 'rationale', 'note'].filter((k) => (pe[k] || '').trim()).length + (pe.ruolo ? 1 : 0);
+      const dettagli = h('details', { class: 'chart-data mt-3', },
+        h('summary', null, `Dettagli (facoltativi)${compilati ? ` · ${compilati} ${compilati === 1 ? 'compilato' : 'compilati'}` : ''}`),
+        h('label', { class: 'field mt-2' }, h('span', null, 'Ruolo nella scheda'), h('select', { 'aria-label': 'Ruolo nella scheda', onChange: (e) => { if (e.target.value) pe.ruolo = e.target.value; else delete pe.ruolo; touch(); } },
           h('option', { value: '' }, `Come nel catalogo (${RUOLI[ruoloDi(ex)]})`), Object.entries(RUOLI).map(([k, v]) => h('option', { value: k, selected: pe.ruolo === k }, v)))),
         h('p', { class: 'foot', style: 'margin:0 0 var(--sp-2)' }, `${RUOLI_CONTINUI.includes(pe.ruolo || ruoloDi(ex)) ? 'Principale, di potenza e di prevenzione restano stabili tra le versioni: si cambiano solo con un motivo.' : 'Complementare o di mobilità: può variare più liberamente.'}`),
         txt('Intento / esecuzione', 'intent', 'Per esempio: concentrica esplosiva'),
         txt('Come scegliere il carico', 'loadCriterion', 'Per esempio: 2–3 ripetizioni in riserva'),
         txt('Progressione', 'progression', 'Quando e come aumentare o ridurre', true),
         txt('Perché questo esercizio', 'rationale', 'Capacità allenata'),
-        txt('Note tecniche', 'note', '', true),
-        h('div', { class: 'flabel' }, 'Alternative'), alts,
+        txt('Note tecniche', 'note', '', true));
+      return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
+        // due righe: serie e ripetizioni (o durata); sforzo e recupero
+        h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
+        h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
+        ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
+          h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
+        supersetCampo(pe),
+        perche.has(pe.id) ? perchePrescrizione(perche.get(pe.id)) : null,
+        h('div', { class: 'flabel mt-3' }, 'Alternative'), alts,
         h('button', { class: 'btn sm plain pl-1 mt-1', onClick: async () => {
           const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: preferitiPerSostituzione(ex, [...exMap.values()]), exclude: [pe.exerciseId, ...pe.alternatives] });
           if (a) { exMap.set(a.id, a); pe.alternatives.push(a.id); touch(); drawAlts(); }
-        } }, icon('piu'), 'Aggiungi alternativa'));
+        } }, icon('piu'), 'Aggiungi alternativa'),
+        dettagli,
+        sess ? h('div', { class: 'list mt-4' },
+          h('button', { class: 'cell', 'aria-label': 'Sposta su', disabled: ei === 0, onClick: () => { close(); move(sess.exercises, ei, -1); } }, icon('su', ''), h('span', { class: 't grow' }, 'Sposta su')),
+          h('button', { class: 'cell', 'aria-label': 'Sposta giù', disabled: ei === sess.exercises.length - 1, onClick: () => { close(); move(sess.exercises, ei, 1); } }, icon('giu', ''), h('span', { class: 't grow' }, 'Sposta giù')),
+          h('button', { class: 'cell danger', 'aria-label': `Togli ${ex?.name}`, onClick: () => {
+            close();
+            const [tolto] = sess.exercises.splice(ei, 1); touch(); redraw();
+            undoToast(`${ex?.name || 'Esercizio'} tolto`, () => { sess.exercises.splice(Math.min(ei, sess.exercises.length), 0, tolto); touch(); redraw(); });
+          } }, icon('chiudi', ''), h('span', { class: 't grow' }, 'Togli dalla seduta'))) : null);
     }, { label: ex?.name });
   }
 
@@ -281,17 +379,29 @@ export async function editor(ctx, params) {
     return null;
   }
 
+  // i controlli della scheda in costruzione (gli stessi della scheda salvata e delle proposte di Claude): una riga di stato, un tocco per il dettaglio
+  const controlliDellaBozza = () => {
+    const sessions = draft.sessions.filter((x) => x.exercises.length);
+    if (!sessions.length) return null;
+    return controlliProgramma({ version: { sessions }, exMap, profile: profiloEditor, ignorati: existing?.controlliIgnorati || [], recuperoPredefinito: impostazioniEditor.restDefaultSec });
+  };
+  function aggiornaControlli() {
+    const c = controlliDellaBozza();
+    if (!c) { replace(statoControlli, null); return; }
+    const attivi = c.filter((x) => !x.ignorato);
+    const n = (l) => attivi.filter((x) => x.livello === l).length;
+    const parti = [n('importante') ? `${n('importante')} ${n('importante') === 1 ? 'importante' : 'importanti'}` : null, n('avviso') ? `${n('avviso')} ${n('avviso') === 1 ? 'avviso' : 'avvisi'}` : null, n('suggerimento') ? `${n('suggerimento')} ${n('suggerimento') === 1 ? 'suggerimento' : 'suggerimenti'}` : null].filter(Boolean);
+    replace(statoControlli, h('div', { class: 'list mt-3' }, cell({ icon: n('importante') ? 'attenzione' : 'spunta', tint: n('importante') ? 't-torneo' : 't-gym', title: 'Controlli sulla scheda', sub: parti.length ? parti.join(' · ') : 'Nessuna segnalazione', onClick: controlla })));
+  }
   async function controlla() {
-    const sessions = draft.sessions.filter((s) => s.exercises.length);
+    const sessions = draft.sessions.filter((x) => x.exercises.length);
     if (!sessions.length) { toast('Aggiungi almeno un esercizio'); return; }
     const errore = erroreScheda(sessions);
     if (errore) { toast(errore); return; }
-    // gli stessi controlli della scheda salvata (e delle proposte di Claude); quelli ignorati restano a parte con il motivo
-    const salvata = existing ? await repo.getProgram(existing.id) : null;
-    const settings = await repo.getSettings();
-    const controlli = controlliProgramma({ version: { sessions }, exMap, profile: await repo.getProfile(), ignorati: salvata?.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec });
+    const controlli = controlliDellaBozza();
     openSheet((close) => h('div', null, sheetBar('Controlli sulla scheda', { onDone: close, doneLabel: 'Chiudi' }),
       elencoControlli(controlli, existing ? { repo, programId: existing.id, aggiorna: () => { close(); controlla(); } } : {}),
+      h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Sono segnalazioni, non divieti: la scheda è tua.'),
       existing ? null : h('p', { class: 'foot mt-2' }, 'Per ignorare un controllo con un motivo, salva prima la scheda.')),
     { label: 'Controlli sulla scheda' });
   }
@@ -324,9 +434,8 @@ export async function editor(ctx, params) {
     h('label', { class: 'field' }, h('span', null, 'Obiettivo'), goal),
     existing ? groupF('Se la versione attuale è già stata usata in una seduta, salvando nasce una nuova versione: le sedute passate non cambiano.') : null,
     guidata ? h('div', { class: 'notice info mt-2' }, icon('info'), h('div', null, h('b', null, 'Bozza dalla creazione guidata. '), 'Non è ancora salvata: cambia esercizi, serie e giorni come vuoi, poi tocca «Salva». Sotto ogni esercizio, «Perché questi numeri» spiega la proposta.')) : null,
-    sessionsBox,
-    h('button', { class: 'btn gray block mt-5', onClick: controlla }, 'Controlla la scheda'),
-    h('button', { class: 'btn primary block mt-3', onClick: save }, 'Salva scheda'));
+    statoControlli,
+    sessionsBox);
   draw();
   return root;
 }
@@ -367,7 +476,7 @@ export async function importa(ctx) {
         toast('Scheda importata'); go(`#/schede/${program.id}`);
       } }, 'Importa come nuova scheda'));
   };
-  return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Schede' } },
+  return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Allenamento' } },
     h('p', { class: 'muted mb-3' }, 'Incolla il testo di una scheda nel formato dell\'app. Viene controllato prima di essere importato e non sostituisce mai le schede esistenti.'),
     ta,
     h('div', { class: 'row mt-3' },

@@ -55,7 +55,7 @@ function creaControlli(nota) {
         const [a, ra] = rects[i]; const [b, rb] = rects[j];
         if (a.contains(b) || b.contains(a)) continue;
         // barre fisse e barra delle schede: il contenuto scorre sotto di loro, non è una sovrapposizione
-        const fissa = (e) => e.closest('.nav, .sessionbar, #tabbar, .sheet');
+        const fissa = (e) => e.closest('.nav, .sessionbar, #tabbar, .sheet, .barra-decisione');
         if (!!fissa(a) !== !!fissa(b)) continue;
         const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left); const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
         if (w > 2 && h > 2) out.push(`si coprono: ${nom(a)} e ${nom(b)}`);

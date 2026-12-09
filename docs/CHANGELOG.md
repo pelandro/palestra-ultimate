@@ -1,5 +1,98 @@
 # Cronologia delle modifiche
 
+## 0.32.0
+
+Revisione dell'interfaccia, gruppo 5, terza tappa: confronto, catalogo e scheda dell'esercizio. Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Confronto tra periodi**: tre righe per gruppo e «Altre»; le note dei gruppi stanno dietro la «ⓘ» del titolo; un solo avviso anche con più segnalazioni.
+- **Catalogo degli esercizi**: «Tutti · Preferiti · Recenti» e «Filtri» sulla stessa riga, filtri attivi sotto; il conteggio compare solo con una ricerca, un filtro o una vista ristretta; l'elenco completo è diviso per gruppo muscolare.
+- **Scheda dell'esercizio**: il video sta subito sotto l'intestazione; togliere, ripristinare e aggiungere link sta dietro «Gestisci i link».
+- **Seduta già in corso**: il pannello offre «Riprendi quella», «Chiudi quella (esito) e inizia» (la vecchia si chiude con l'esito che le sue serie suggeriscono: completata, parziale o non svolta) e «Tienile aperte tutte e due».
+- **Etichette «indietro»** uguali al titolo della pagina a cui si torna (Allenamento, Progressi); il riquadro «Carico» di Progressi non va più a capo; nel menu dell'attività «Segna come non registrata» al posto di «Riporta a "in programma"».
+- Prove aggiornate.
+
+## 0.31.0
+
+Revisione dell'interfaccia, gruppo 5, seconda tappa: Profilo e dati. Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Dati atleta come indice**: sei sezioni (Dati di base, Esperienza, Sport, Obiettivi e disponibilità, Limitazioni, Note) con quanti campi sono compilati; ogni sezione ha la sua pagina con il proprio «Salva», che riporta all'indice. Lo storico delle modifiche sta nell'indice. Indirizzo `profilo/dati/<n>`.
+- **Impostazioni a gruppi**: Aspetto · Registrazione delle serie (sforzo e passo dei kg) · Recupero e schermo (timer, suono, schermo acceso, recupero predefinito) · Promemoria e diario · Suggerimenti.
+- **Backup e dati**: «Ripristina da backup» sta in una sezione separata dalle esportazioni, con la spiegazione che sostituisce i dati; le finestre del ripristino hanno la barra standard (titolo, «Annulla»/«Chiudi»).
+- **Collegamento Garmin in due stati**: finché la prova non riesce si vedono i campi; dopo, una riga «Collegato · indirizzo» con «Modifica», e sotto l'aggiornamento, i giorni salvati, i tipi di attività e «Scollega».
+- Prove aggiornate (indice e sezioni dei dati atleta, finestre del ripristino).
+
+## 0.30.0
+
+Revisione dell'interfaccia, gruppo 5 («Progressi e case delle funzioni»), prima tappa: Progressi. Nessun cambio del formato dei dati né della logica di calcolo; i vecchi indirizzi continuano a funzionare.
+
+- **Progressi in quattro viste**: Riepilogo · Esercizi · Test · Recupero (il Recupero non è più una schermata a parte). In cima al Riepilogo quattro numeri (Allenamenti, Costanza, Serie di lavoro, Carico); la card della Costanza compare solo se c'erano sedute previste; «Carico e recupero» è aperto, il volume resta a richiesta.
+- **Tendenze e Record**: le prime tre righe, poi «Tutte (n)» / «Tutti (n)».
+- **Storico nel Calendario**: l'elenco delle sedute svolte sta in Calendario → «Elenco», con la ricerca per nome (il vecchio indirizzo `progressi/storico` porta lì; in Oggi il collegamento si chiama «Elenco»).
+- **«Sto diventando un atleta migliore?»** è una pagina figlia di Progressi («Atleta»), richiamata da una card in cima alla vista Test.
+- **Pagina di un esercizio**: un solo grafico alla volta, scelto con il selettore (Carico · Massimale stimato · Volume · RPE, oppure le ripetizioni); le metriche non si mescolano; con meno di 3 sedute un solo messaggio. Le sedute sono le ultime 5, con «Tutte (n)».
+- **Test**: «Test disponibili» è chiuso (in cima resta «Registra un risultato»).
+- **Profilo**: tolte le voci «Test atletici» e «Diario del recupero» (stanno in Progressi e in Oggi); la card in cima dice quante sezioni dei dati atleta sono compilate.
+- **Recupero**: «Come stai oggi?» in cima, grafici dell'orologio uno alla volta con il selettore (Riposo · HRV · Sonno · Stress · Batteria).
+- Prove aggiornate (grafici dell'esercizio, sezione «Carico e recupero», vista Recupero).
+
+## 0.29.0
+
+Revisione dell'interfaccia, gruppo 6 di 6 del documento di progettazione («Claude»; il gruppo 5, «Progressi», segue). Nessun cambio del formato dei dati né della logica di calcolo; nessuna chiamata di rete in più (resta il flusso manuale).
+
+- **Chiedi a Claude in due passi**: in cima «Le tue proposte» (prima quelle da rivedere); **1. Prepara la richiesta** (che cosa vuoi, periodo, una riga «Cosa includi · 8 di 10» che apre il pannello con gli interruttori, riquadro «Cosa viene copiato» e «Copia la richiesta»); **2. Incolla la risposta**, che si evidenzia dopo la copia. «Come funziona» si vede la prima volta, poi sta dietro «ⓘ» (`claudeComeVisto` nelle impostazioni, facoltativo).
+- **Revisione della proposta**: la decisione è il compito della schermata. In ordine: sintesi («Perché questa scheda» in poche righe con «Leggi tutto» e i contatori «+2 esercizi · −1 · 1 modificati · 0 controlli da guardare»), «Cosa cambia rispetto a…», «La scheda proposta», poi sezioni chiuse con contatore (Controlli dell'app, Incertezze, Ipotesi dati mancanti e avvertenze, Su cosa si appoggia): le avvertenze e i controlli importanti si aprono da soli.
+- **Barra «Rifiuta» · «Approva…»** che resta in vista in fondo mentre si scorre; «Approva…» apre il pannello con la scelta «Nuova versione / Scheda separata» e «Imposta come attuale». Come prima, solo l'approvazione trasforma la proposta in scheda.
+- Il controllo di impaginazione delle prove tratta la barra della decisione come le altre barre che galleggiano (il contenuto scorre sotto di lei).
+- «Annulla» del pulsante di sinistra senza freccia, già dalla 0.28.0; prove aggiornate.
+
+## 0.28.0
+
+Revisione dell'interfaccia, gruppo 4 di 6 («Allenamento»). Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Elenco schede**: la scheda attuale è una card con «3 sedute · Lun Mer Ven», la prossima seduta e i pulsanti «Inizia la prossima» e «Apri»; le altre schede sono una lista semplice (senza «versione n»); le archiviate stanno dietro «Archiviate (n)». Quando esiste già una scheda, i modi per crearne un'altra sono una sola riga «Nuova scheda…» (e il «+» in alto) che apre un menu: guida, Claude, a mano, importa. Con nessuna scheda restano visibili i tre modi. Una proposta di Claude da rivedere ha un avviso in cima.
+- **Dettaglio scheda in tre viste**: **Sedute** (stato in una riga; per ogni seduta i giorni come sette pallini, la durata stimata e «Inizia»), **Analisi** (volume, settimana scorsa, controlli, andamento, progressione; il segmento mostra quanti controlli importanti ci sono: «Analisi · 2») e **Storia** (com'è andata, versioni, archivia o elimina). La vista scelta resta se la pagina si ridisegna.
+- **Editor della scheda**: un solo «Salva» (in alto) e «Annulla» come testo, senza la freccia dell'«indietro»; le righe degli esercizi mostrano solo nome e prescrizione (spostare e togliere stanno nel pannello dell'esercizio, le azioni della seduta nel suo menu «⋯»); «Controlli sulla scheda» è una riga di stato aggiornata mentre si modifica («1 importante · 2 avvisi»), un tocco apre il dettaglio.
+- **Pannello della prescrizione**: serie e ripetizioni (o durata) in una riga, sforzo e recupero nell'altra; «Serie per lato» e «Superset» solo dove servono; ruolo, intento, criterio di carico, progressione, motivo e note dietro «Dettagli (facoltativi)» con il numero dei campi compilati.
+- **Progressione per decisione**: prima «Da cambiare» (sali, scendi, varia, da decidere), poi «Va bene così» chiuso; «Chiedi» diventa «Da decidere»; prescrizione e ruolo stanno nel pannello di dettaglio; la nota lunga è dietro «ⓘ».
+- «Annulla» come pulsante di sinistra non ha più la freccia (modulo attività, editor della scheda, esercizio personale).
+- Il pannello «Hai già una seduta in corso» ha la sua barra.
+- Prove aggiornate (viste del dettaglio, pannello dell'esercizio, menu «Nuova scheda…», progressione).
+
+## 0.27.0
+
+Revisione dell'interfaccia, gruppo 3 di 6 («Aggiungere e registrare»). Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Un solo menu «+»** (`menuAggiungi` in `azioni.js`) in Oggi e in tutto il Calendario (mese, settimana, giorno): aggiunge al giorno che stai guardando (nel mese, quello selezionato). Seduta libera solo per oggi o un giorno passato. Spariscono i due pulsanti «Attività» e «Seduta libera» sotto il giorno; un giorno vuoto ha la riga «Aggiungi».
+- **Un solo menu per la seduta prevista** (`menuOccorrenza`): «Inizia», «Registra la seduta svolta» o «Falla oggi» secondo il giorno, poi «Sposta» e «Segna come saltata».
+- **Nuova attività in un passo**: tipo, quando e, per oggi o un giorno passato, «Già svolta» con sforzo e partite nello stesso modulo (senza più il secondo pannello «Com'è andata?»); nome, luogo e note stanno dietro «Altri dettagli» (nei tornei restano in vista). Un solo pulsante «Salva» in alto.
+- **Oggi**: la seduta di oggi mostra la durata stimata e non ha più il bordo colorato; striscia dei sette giorni con i pallini (un tocco apre il giorno) e la prossima gara dei 14 giorni con i giorni che mancano; un solo suggerimento in vista e «Altri suggerimenti (n)»; ultima seduta e ultimi record senza aperture; al massimo 3 appuntamenti; gli avvisi non urgenti (backup, installazione) in fondo; se ci sono due sedute aperte si vedono entrambe; benvenuto che porta alla creazione guidata.
+- **Calendario**: legenda dei pallini dietro «ⓘ»; settimana con tre numeri (palestra, attività, carico) in una scheda sola e la spiegazione del carico dietro «ⓘ».
+- **Dettaglio attività**: «Riporta a in programma», «Annulla» ed «Elimina» (rosso) nel menu «⋯» in alto.
+- Il pannello «Hai già una seduta in corso» ha la barra con «Annulla» come gli altri.
+- Prove aggiornate (modulo attività in un passo, menu «⋯» dell'attività, menu «+» condiviso).
+
+## 0.26.0
+
+Revisione dell'interfaccia, gruppo 2 di 6 («Spiegazioni e colori»). Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Spiegazioni a un tocco («ⓘ»)**: nuovo componente `info()` nel kit, usabile nel titolo di una sezione (`section(titolo, { info })`) e di una card (`cardHead(…, { info })`). Le note lunghe sotto i gruppi (`groupF`, oltre 96 caratteri) diventano «ⓘ Come si legge» e si aprono in un pannello; restano scritte solo le avvertenze che cambiano una decisione (stime, prudenza sulla salute, dati sensibili, protocollo diverso nei test, nota sulle cause nel confronto).
+- **Colore**: stato selezionato di filtri, periodi, chip e giorni della scheda a tinta d'accento (fondo tenue, filo e testo d'accento) invece del lime pieno, riservato al pulsante principale e alla scheda attiva; titoli delle card neutri con l'icona nel colore della categoria. Il contrasto della tinta è verificato dai test.
+- **Testi corretti**: nel resoconto della scheda il grafico del volume dice «Media … a settimana» (prima mostrava il totale con la scritta «per settimana»); la frase «La scheda non aveva giorni scelti» compare una volta sola e dice anche quando la scheda non era quella attuale; lo stesso vale per «Settimana scorsa: svolte e previste».
+- Documentazione (`docs/DESIGN.md`, `CLAUDE.md`) e prove aggiornate.
+
+## 0.25.0
+
+Revisione dell'interfaccia, gruppo 1 di 6 («Seduta»), dal documento di progettazione approvato. Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Un solo «Termina»**: nella barra della seduta è un pulsante di testo (il pulsante pieno è «Fatta»); quando tutte le serie sono fatte compare in fondo «Termina la seduta», pieno. «Termina seduta» e «Annulla questa seduta» non stanno più in fondo alla pagina.
+- **Menu «⋯» della seduta**: aggiungi esercizio, cambia esito, sforzo o note, cambia data, riapri, annulla (rosso, ultimo). Una seduta chiusa si consulta e si modifica da qui: niente più «Aggiungi serie» o «Aggiungi riscaldamento» a seduta chiusa.
+- **Card compatte**: solo l'esercizio in corso (e quelli iniziati o aperti a mano, e le due metà di un superset) è aperto; quelli fatti sono una riga con la spunta e il riepilogo («Fatto · 4/4 serie · 37,5 kg»), quelli da fare una riga con la prescrizione. Un tocco li apre.
+- **Meno ripetizioni**: «Aggiungi serie» e «Aggiungi riscaldamento» solo sulle card aperte (e nel menu dell'esercizio); la proposta di carico compare solo quando c'è qualcosa da fare («Prova 40 kg», «Scendi a…», «Da decidere»), «resta a questo carico» non si scrive più (il «Perché questo carico» sta nel menu dell'esercizio); l'indicazione della fase non si ripete in ogni card (resta l'avviso in cima); «Ultima volta» raggruppa le serie uguali («20 kg × 8 (×3)»).
+- **Un solo indicatore di avanzamento**: la riga «Ora: esercizio · serie» diventa una capsula sotto la barra che compare solo quando la serie in corso è fuori schermo. «Salvato» non si mostra più: si vede solo «Salvataggio…» se è lento o «Non salvato · riprova».
+- **Fine seduta**: l'esito è un controllo a tre voci con la spiegazione della scelta sotto; con «Saltata» sforzo e durata si nascondono.
+- **Schermi stretti**: timer di recupero più basso (sotto 380 px) e, sotto 360 px, la barra della seduta mostra solo la freccia al posto di «‹ Oggi».
+- Prove: `tools/prova-browser.cjs` e `tools/prova-iphone.cjs` aggiornate ai nuovi comandi (menu «⋯», card compatte, riga «Ora» solo quando serve).
+
 ## 0.24.0
 
 Nuovo protocollo di creazione delle schede, dopo il confronto con una scheda proposta da Claude che aggiungeva sprint e mobilità, toglieva esercizi e accorciava le sedute. Nessun cambio del formato dei dati.

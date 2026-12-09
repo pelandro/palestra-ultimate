@@ -5,6 +5,8 @@ import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue }
 import { formatDate, formatShort, dateStr } from '../core/dates.js';
 import { lineChart, sparkline } from './chart.js';
 import { progressiTabs } from './progressi.js';
+import { cardAtleta } from './prestazione.js';
+import { loadData } from './azioni.js';
 import { undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 
@@ -95,20 +97,29 @@ export async function elenco(ctx, params) {
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const groups = groupSeries(tests);
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
-  root.append(section(null, {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Sto diventando un atleta migliore?', sub: 'I test a confronto in un periodo, con la forza e la costanza in palestra', href: '#/progressi/atleta' }))));
+  // in testa ai test: la sintesi «Sto diventando un atleta migliore?», costruita proprio sui test (tocco → dettaglio)
+  root.append(h('div', { class: 'sec' }, await cardAtleta(ctx, await loadData(repo))));
   if (groups.size) {
-    root.append(section('I tuoi test', {}, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
+    root.append(section('I tuoi test', { info: 'La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.' }, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
       const t = tmap.get(s[0].typeId);
       const last = s[s.length - 1];
       const ch = lastChange(s, t?.better);
       return cell({ icon: 'cronometro', tint: 't-test', title: seriesTitle(last, t, exMap), sub: `${formatTestValue(last.value, t)} · ${formatDate(last.date)} · ${s.length} ${s.length === 1 ? 'misura' : 'misure'}`,
         href: `#/progressi/test/${encodeURIComponent(key)}`, right: h('span', { class: 'row gap-2' }, s.length >= 2 ? sparkline(s.map((r) => r.value), 'var(--c-test)') : null, deltaEl(ch, t)) });
-    })), groupF('La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.')));
+    })), ));
   } else {
     root.append(h('div', { class: 'card mt-3' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
       h('p', { class: 'foot mt-2' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
   }
-  root.append(section('Test disponibili', {}, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))), groupF('Tocca un test per registrarne subito un risultato.')));
+  // l'elenco dei test che si possono registrare sta chiuso: in cima c'è già «Registra un risultato»
+  const disponibili = h('div', { hidden: true }, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))), groupF('Tocca un test per registrarne subito un risultato.'));
+  const freccia = h('span', { class: 'acc' }, icon('avanti', 'chev'));
+  const apri = h('button', { class: 'cell', 'aria-expanded': 'false', onClick: () => {
+    disponibili.hidden = !disponibili.hidden;
+    apri.setAttribute('aria-expanded', String(!disponibili.hidden));
+    freccia.replaceChildren(icon(disponibili.hidden ? 'avanti' : 'giu', 'chev'));
+  } }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Test disponibili'), h('div', { class: 's' }, `${types.length} test da registrare`)), freccia);
+  root.append(h('div', { class: 'sec' }, h('div', { class: 'list' }, apri), h('div', { class: 'mt-3' }, disponibili)));
   if (params?.query?.get('nuovo')) requestAnimationFrame(() => openTestForm(ctx, { date: params.query.get('data') || undefined, onSaved: () => { history.replaceState(null, '', '#/progressi/test'); ctx.render(); } }));
   return root;
 }
@@ -118,13 +129,13 @@ export async function serie(ctx, { chiave }) {
   const [tests, types, exercises] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true })]);
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const s = seriesOf(tests, chiave);
-  if (!s.length) return page({ title: 'Test', back: { href: '#/progressi/test', label: 'Test' } }, empty('cronometro', 'Nessun risultato', 'Questo test non ha più risultati.'));
+  if (!s.length) return page({ title: 'Test', back: { href: '#/progressi/test', label: 'Progressi' } }, empty('cronometro', 'Nessun risultato', 'Questo test non ha più risultati.'));
   const t = types.find((x) => x.id === s[0].typeId);
   const best = bestOf(s, t?.better);
   const last = s[s.length - 1];
   const ch = lastChange(s, t?.better);
   const protocols = new Set(s.map((r) => (r.protocol || '').trim().toLowerCase()));
-  const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Test' },
+  const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Progressi' },
     actions: [navButton('piu', { label: 'Nuovo risultato', onClick: () => openTestForm(ctx, { typeId: last.typeId, onSaved: () => ctx.render() }) })] });
   root.append(h('div', { class: 'grid2' },
     h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Migliore'), h('div', { class: 'mid' }, formatTestValue(best.value, t)), h('div', { class: 'foot' }, formatDate(best.date))),

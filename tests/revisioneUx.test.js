@@ -238,7 +238,8 @@ const leggi = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 test('Oggi: nessuna duplicazione delle azioni di aggiunta e ordine delle sezioni', () => {
   const oggi = leggi('js/ui/oggi.js');
   assert.ok(!/section\('Registra'/.test(oggi), 'la griglia «Registra» duplicava il «+» in alto');
-  assert.match(oggi, /aggiungi\(ctx, today\)/, 'una sola funzione per tutte le azioni di aggiunta');
+  assert.match(oggi, /menuAggiungi\(ctx, today\)/, 'una sola funzione per tutte le azioni di aggiunta');
+  assert.ok(!/async function (aggiungi|occMenu)\b/.test(oggi), 'i menu stanno in azioni.js, condivisi con il calendario');
   const ordine = ['heroOggi(', "'Questa settimana'", 'recoveryToday(', "'Suggerimenti'", "'Attività recenti'", "'Prossimi appuntamenti'"].map((k) => oggi.indexOf(k, oggi.indexOf('export async function view')));
   assert.ok(ordine.every((x) => x > 0), 'tutte le sezioni ci sono');
   assert.deepEqual([...ordine].sort((a, b) => a - b), ordine, 'seduta di oggi, settimana, recupero, suggerimenti, recenti, futuri');
@@ -253,10 +254,10 @@ test('Test atletici: un solo comando «Registra un risultato» nell\'elenco', ()
 
 test('Editor schede: i comandi di spostamento si disattivano ai bordi', () => {
   const s = leggi('js/ui/schede.js');
-  assert.match(s, /'Sposta seduta su', disabled: si === 0/);
-  assert.match(s, /'Sposta seduta giù', disabled: si === draft\.sessions\.length - 1/);
+  assert.match(s, /si > 0 \? \{ label: 'Sposta su'/, 'il menu della seduta non offre «Sposta su» alla prima');
+  assert.match(s, /si < draft\.sessions\.length - 1 \? \{ label: 'Sposta giù'/, 'né «Sposta giù» all\'ultima');
   assert.match(s, /'Sposta su', disabled: ei === 0/);
-  assert.match(s, /'Sposta giù', disabled: ei === s\.exercises\.length - 1/);
+  assert.match(s, /'Sposta giù', disabled: ei === sess\.exercises\.length - 1/);
   assert.match(leggi('css/app.css'), /\.iconbtn\[disabled\] \{ opacity/);
 });
 

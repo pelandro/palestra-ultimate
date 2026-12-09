@@ -27,7 +27,7 @@ export async function detail(ctx, { id }) {
   const { repo } = ctx;
   const all = await repo.listExercises({ withArchived: true });
   const ex = all.find((e) => e.id === id);
-  if (!ex) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Esercizi' } }, empty('info', 'Non trovato', 'Questo esercizio non è nel catalogo.'));
+  if (!ex) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Allenamento' } }, empty('info', 'Non trovato', 'Questo esercizio non è nel catalogo.'));
   const byId = new Map(all.map((e) => [e.id, e]));
   const hist = exerciseHistory(await repo.listWorkouts(), ex.id);
   let preferito = preferitiValidi((await repo.getSettings()).preferiti).includes(ex.id);
@@ -37,10 +37,12 @@ export async function detail(ctx, { id }) {
     stellaNav.setAttribute('aria-label', preferito ? 'Togli dai preferiti' : 'Aggiungi ai preferiti');
     try { await repo.setPreferito(ex.id, preferito); toast(preferito ? 'Aggiunto ai preferiti' : 'Tolto dai preferiti'); } catch { preferito = !preferito; stellaNav.setAttribute('aria-pressed', String(preferito)); toast('Non riesco a salvare: riprova'); }
   } }, icon('stella'));
-  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: { href: '#/esercizi', label: 'Esercizi' }, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
+  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: { href: '#/esercizi', label: 'Allenamento' }, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
   root.append(tagsFor(ex));
   if (ex.archived) root.append(h('div', { class: 'notice warn mt-3' }, icon('archivio'), h('div', null, 'Esercizio archiviato: non compare nelle ricerche, ma resta nello storico.')));
   if (ex.equipment?.length) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));
+  const videoSlot = h('div'); // il video sta subito dopo l'intestazione: è la prima cosa che serve per eseguire bene l'esercizio
+  root.append(videoSlot);
   const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);
   if (ex.muscoli) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
   root.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
@@ -55,6 +57,7 @@ export async function detail(ctx, { id }) {
 
   // ---- video
   const vbox = h('div');
+  let gestisci = false;
   // I link curati si possono togliere (restano in `videosHidden` e si possono ripristinare); i tuoi si tolgono davvero.
   // Per gli esercizi personali la lista `videos` è tutta tua.
   const save = (videos, hidden) => repo.patchExercise(ex.id, ex.source === 'personale' ? { videos } : { videos, videosHidden: hidden });
@@ -72,7 +75,9 @@ export async function detail(ctx, { id }) {
       toast('Link tolto', { action: { label: 'Annulla', fn: async () => { await save(ex.source === 'personale' ? before.videos : before.videos.filter((x) => x.own), before.hidden); ex.videos = before.videos; ex.videosHidden = before.hidden; drawVideos(); } } });
     } }));
     const ripristina = (ex.videosHidden || []).length ? cell({ icon: 'ripristina', tint: 't-gray', title: 'Ripristina i link curati', sub: `${ex.videosHidden.length} tolti`, cls: 'accent', chevron: false, onClick: async () => { await save(ownList(), []); toast('Link curati ripristinati'); ctx.render(); } }) : null;
-    vbox.append(h('div', { class: 'mt-3' }, list(...manage, ripristina, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' }))));
+    // togliere, ripristinare e aggiungere link sta dietro «Gestisci i link»
+    const gestione = h('div', { class: 'mt-3', hidden: !gestisci }, list(...manage, ripristina, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' })));
+    vbox.append(h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': String(gestisci), onClick: (ev) => { gestisci = !gestisci; gestione.hidden = !gestisci; ev.currentTarget.setAttribute('aria-expanded', String(gestisci)); } }, 'Gestisci i link'), gestione);
   };
   function addVideo() {
     openSheet((close, cancel) => {
@@ -93,7 +98,7 @@ export async function detail(ctx, { id }) {
         h('p', { class: 'foot' }, 'Solo indirizzi https. Controlla tu che il video mostri l\'esercizio giusto.'));
     }, { label: 'Aggiungi un video', guard: true });
   }
-  root.append(groupH('Video'), vbox);
+  videoSlot.append(groupH('Video'), vbox);
   drawVideos();
 
   const note = h('textarea', { placeholder: 'Appunti tuoi (impostazioni, sensazioni, varianti…)', 'aria-label': 'Nota personale', onChange: async (e) => { await repo.patchExercise(ex.id, { userNote: e.target.value.trim() }); toast('Nota salvata'); } }, ex.userNote || '');
@@ -109,7 +114,7 @@ export async function detail(ctx, { id }) {
 export async function form(ctx, { id }) {
   const { repo, go } = ctx;
   const cur = id ? (await repo.listExercises({ withArchived: true })).find((e) => e.id === id) : null;
-  if (id && (!cur || cur.source !== 'personale')) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Esercizi' } }, empty('info', 'Esercizio del catalogo', 'Gli esercizi del catalogo non si modificano: puoi aggiungere link video e una nota personale dalla loro scheda, oppure crearne uno tuo.'));
+  if (id && (!cur || cur.source !== 'personale')) return page({ title: 'Esercizio', back: { href: '#/esercizi', label: 'Allenamento' } }, empty('info', 'Esercizio del catalogo', 'Gli esercizi del catalogo non si modificano: puoi aggiungere link video e una nota personale dalla loro scheda, oppure crearne uno tuo.'));
   const d = cur ? { ...cur } : { name: '', aliases: [], categoria: 'forza', gruppo: 'gambe', muscoli: '', pattern: 'squat', measure: 'kg_reps', laterality: 'bilaterale', level: 1, equipment: [], instructions: '', errors: '', caution: '', capacita: '' };
   const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: d[key] || '', placeholder: ph, onInput: (e) => { d[key] = e.target.value; } }, area ? d[key] || '' : null));
   const sel = (label, key, opts, num = false) => h('label', { class: 'field' }, h('span', null, label),

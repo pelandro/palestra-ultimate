@@ -97,8 +97,17 @@ Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prim
 
 - **Controllo segmentato** (`segmented()`): capsula con cursore grigio che scivola; per scegliere una vista o un valore (al massimo
   circa 5 voci su iPhone, HIG). Etichette brevi, sostantivi.
-- **Filtri e periodi** (`segmented(..., { piccolo: true })`, `.chip`): capsule separate; **stato selezionato unico in tutta
-  l'app: accento pieno** (`--accent` / `--on-accent`, peso 600). Prima i periodi usavano il bianco e i chip l'accento.
+- **Filtri e periodi** (`segmented(..., { piccolo: true })`, `.chip`, giorni della scheda): capsule separate; **stato selezionato
+  unico in tutta l'app: tinta d'accento** (`--accent-soft`, filo di 1,5 px e testo `--accent-text`, peso 600; 0.26.0). Il riempimento
+  pieno `--accent` è riservato al pulsante principale e alla scheda attiva della barra: se tutto è lime, niente lo è. I valori da
+  inserire in seduta (RPE) e il giorno di oggi nel calendario restano pieni (devono vedersi a colpo d'occhio). Il contrasto del
+  testo sulla tinta è verificato in `tests/contrasto.test.js`. Prima (0.21.0) la selezione era l'accento pieno.
+- **Spiegazioni a un tocco** (0.26.0, `info()`, `section(titolo, { info })`, `cardHead(…, { info })`, `groupF`): visibile una riga al
+  massimo; il resto (come si calcola, da dove viene, che cosa non dice) dietro una «ⓘ» che apre un pannello. Una nota lunga sotto un
+  gruppo (`groupF`, oltre 96 caratteri) diventa da sola «ⓘ Come si legge»; `{ visibile: true }` la lascia scritta ed è per le
+  avvertenze che cambiano una decisione (una stima, un invito alla prudenza, dati che non bastano, dati sensibili). Mai un dato o un
+  avviso di sicurezza solo dentro una «ⓘ».
+- **Intestazione di una card** (`cardHead`): icona nel colore della categoria, titolo neutro.
 - **Interruttori** (`switchEl`), **giorni** (`.daypick`, tondi da 44), **RPE** (`.rpe`): selezione con l'accento.
 
 ## Liste, card, pannelli

@@ -38,3 +38,25 @@ for (const [nome, t] of [['scuro', scuro], ['chiaro', chiaro]]) {
     assert.ok(ratio(t['on-accent'], t.accent) >= 4.5, `on-accent su accent: ${ratio(t['on-accent'], t.accent).toFixed(2)}`);
   });
 }
+
+// La selezione di chip, periodi e giorni è una tinta d'accento (--accent-soft, semitrasparente) con il testo --accent-text:
+// si controlla il contrasto sul fondo finale, cioè la tinta sopra le superfici in cui compare.
+function sopra(rgba, base) {
+  const m = rgba.match(/rgba\(([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\)/);
+  const [r, g, b, a] = [1, 2, 3, 4].map((i) => Number(m[i]));
+  const bs = [1, 3, 5].map((i) => parseInt(base.slice(i, i + 2), 16));
+  return `#${[r, g, b].map((v, i) => Math.round(a * v + (1 - a) * bs[i]).toString(16).padStart(2, '0')).join('')}`;
+}
+function tinta(selector) {
+  const start = css.indexOf(selector);
+  return css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start)).match(/--accent-soft:\s*(rgba\([^)]*\))/)[1];
+}
+for (const [nome, t, sel] of [['scuro', scuro, ':root {'], ['chiaro', chiaro, ":root[data-theme='chiaro'] {"]]) {
+  test(`testo d'accento sulla tinta di selezione nel tema ${nome}`, () => {
+    const soft = tinta(sel);
+    for (const bg of SFONDI) {
+      const r = ratio(t['accent-text'], sopra(soft, t[bg]));
+      assert.ok(r >= 4.5, `accent-text sulla tinta su ${bg}: ${r.toFixed(2)}`);
+    }
+  });
+}

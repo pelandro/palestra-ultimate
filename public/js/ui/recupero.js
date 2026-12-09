@@ -10,6 +10,7 @@ import { serieInsieme } from '../core/insieme.js';
 import { confrontoRecupero, ultimoAggiornamento, testoGiorno, METRICHE, serieMetrica, riferimentoPersonale } from '../core/garmin.js';
 import { collegamentoGarmin, aggiornaDaGarmin } from './garmin.js';
 import { p } from '../core/parametri.js';
+import { progressiTabs } from './progressi.js';
 
 // «Non oggi» vale solo per oggi e solo su questo telefono: non è un dato da conservare né da esportare.
 const nascosto = (date) => { try { return localStorage.getItem('pu-recupero-no') === date; } catch { return false; } };
@@ -134,15 +135,18 @@ export function recoveryProgress(ctx, data, from, to) {
 
 
 // ---------------------------------------------------------------- schermata «Recupero»: grafici dei dati dell'orologio e giorno per giorno
+const ETICHETTA_BREVE = { riposo: 'Riposo', hrv: 'HRV', sonno: 'Sonno', stress: 'Stress', bb: 'Batteria' };
 const PERIODI_REC = [['14', '14 giorni'], ['30', '30 giorni'], ['90', '3 mesi']];
 
 export async function schermata(ctx, { query }) {
   const { repo } = ctx;
   const [recovery, garmin, workouts, events] = await Promise.all([repo.listRecovery(), repo.listGarminGiorni(), repo.listWorkouts(), repo.listEvents()]);
   let giorni = ['14', '30', '90'].includes(query?.get('g')) ? Number(query.get('g')) : 30;
-  const root = page({ title: 'Recupero', back: { href: '#/progressi', label: 'Progressi' } });
+  const root = page({ title: 'Progressi' }, progressiTabs('c'));
   const corpo = h('div');
-  root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Le tue sensazioni e i numeri dell\'orologio, uno accanto all\'altro. Descrivono come stanno cambiando: non dicono se stai bene o male né come allenarti.'),
+  let metricaScelta = null; // un solo grafico dell'orologio alla volta
+  root.append(h('button', { class: 'btn primary block mb-3', onClick: () => recoverySheet(ctx, dateStr()) }, icon('cuore'), 'Come stai oggi?'),
+    h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Le tue sensazioni e i numeri dell\'orologio, uno accanto all\'altro. Descrivono come stanno cambiando: non dicono se stai bene o male né come allenarti.'),
     segmented(PERIODI_REC, String(giorni), (v) => { giorni = Number(v); history.replaceState(null, '', `#/progressi/recupero?g=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {
@@ -152,10 +156,10 @@ export async function schermata(ctx, { query }) {
     // 0. tutto insieme: carico del giorno e numeri dell'orologio sugli stessi giorni (nessuna correlazione calcolata)
     const ins = serieInsieme({ workouts, events, garmin, from: da, to: oggi });
     if (ins.conDati >= 2) {
-      blocchi.push(section('Tutto insieme', {}, h('div', { class: 'card' },
+      blocchi.push(section('Tutto insieme', { info: 'Gli stessi giorni uno sotto l\'altro, per vedere che cosa succede negli stessi periodi. L\'app non calcola correlazioni: con pochi giorni e tanti fattori insieme (sonno, lavoro, stress, malattie) un numero sembrerebbe una prova senza esserlo.' }, h('div', { class: 'card' },
         graficiInsieme(ins.giorni, ins.righe, { describe: `Carico e dati dell'orologio, ${giorni} giorni` }),
         ins.righe.some((r) => r.tipo === 'barre') ? h('div', { class: 'legend mt-2' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare'), h('span', { class: 'muted fs-foot' }, 'più chiaro: stimato')) : null),
-        groupF('Gli stessi giorni uno sotto l\'altro, per vedere che cosa succede negli stessi periodi. L\'app non calcola correlazioni: con pochi giorni e tanti fattori insieme (sonno, lavoro, stress, malattie) un numero sembrerebbe una prova senza esserlo.')));
+        ));
     }
     // 1. grafici dell'orologio, con la propria media (riga) e la fascia di variazione abituale
     if (!garmin.length) {
@@ -176,7 +180,11 @@ export async function schermata(ctx, { query }) {
           grafico && !rif ? h('p', { class: 'foot mt-2' }, `Per la tua media servono almeno ${p('garmin.minimoBase')} giorni precedenti con il dato.`) : null,
           c && c.stato === 'confronto' ? h('p', { class: 'foot mt-1' }, `Ultimi ${p('garmin.giorniRecenti')} giorni: ${fmtN(c.mediaRecente, m.dec)}${m.unita ? ` ${m.unita}` : ''}, ${ESITO[c.esito][0].replace(/^[=↑↓] /, '').toLowerCase()} ${ESITO[c.esito][1]}.`) : null);
       });
-      blocchi.push(section('Dall\'orologio (Garmin)', {}, h('div', { class: 'grid-wide' }, grafici)));
+      if (!METRICHE.some((m) => m.id === metricaScelta)) metricaScelta = METRICHE[0].id;
+      const grafico = h('div');
+      const mostra = () => replace(grafico, grafici[METRICHE.findIndex((m) => m.id === metricaScelta)]);
+      mostra();
+      blocchi.push(section('Dall\'orologio (Garmin)', {}, segmented(METRICHE.map((m) => [m.id, ETICHETTA_BREVE[m.id] || m.nome]), metricaScelta, (v) => { metricaScelta = v; mostra(); }, 'Che cosa mostrare', { piccolo: true }), h('div', { class: 'mt-3' }, grafico)));
     }
     // 2. giorno per giorno: sensazioni e numeri dell'orologio nello stesso posto (tocca per scrivere o correggere le sensazioni)
     const date = new Set([...recovery.filter((r) => !r.deletedAt && r.date >= da).map((r) => r.date), ...garmin.filter((g) => g.date >= da).map((g) => g.date)]);
@@ -186,8 +194,7 @@ export async function schermata(ctx, { query }) {
       return cell({ title: capitalize(formatDate(d, { weekday: true })), sub: [r ? `Sensazioni: ${riga(r) || 'solo una nota'}` : 'Sensazioni: non registrate', g ? `Orologio: ${testoGiorno(g)}` : 'Orologio: nessun dato'].join(' · '), onClick: () => recoverySheet(ctx, d, r || null) });
     });
     blocchi.push(section('Giorno per giorno', {}, righe.length ? list(...righe) : h('div', { class: 'card muted' }, 'Nessun giorno nel periodo.'),
-      groupF('Tocca un giorno per scrivere o correggere le tue sensazioni. I numeri dell\'orologio arrivano da Garmin e non si modificano qui.'),
-      h('button', { class: 'btn gray block mt-3', onClick: () => recoverySheet(ctx, oggi) }, icon('cuore'), 'Come stai oggi?')));
+      groupF('Tocca un giorno per scrivere o correggere le tue sensazioni. I numeri dell\'orologio arrivano da Garmin e non si modificano qui.')));
     replace(corpo, ...blocchi);
   }
   disegna();

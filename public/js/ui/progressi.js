@@ -19,10 +19,11 @@ import { loadData, planFor } from './azioni.js';
 import { riferimentoCarico, istantanea, storiaStime } from '../core/carichi.js';
 import { blocchiRiferimento, NOTA_RIFERIMENTI } from './programmazione.js';
 
-export const progressiTabs = (cur) => segLinks([['#/progressi', 'Riepilogo', cur === 'r'], ['#/progressi/esercizi', 'Esercizi', cur === 'e'], ['#/progressi/test', 'Test', cur === 't'], ['#/progressi/storico', 'Storico', cur === 's']]);
+// Quattro voci, in una riga anche a 320 px. Lo storico cronologico sta nel Calendario («Elenco»).
+export const progressiTabs = (cur) => segLinks([['#/progressi', 'Riepilogo', cur === 'r'], ['#/progressi/esercizi', 'Esercizi', cur === 'e'], ['#/progressi/test', 'Test', cur === 't'], ['#/progressi/recupero', 'Recupero', cur === 'c']]);
 
 // Sezioni «da approfondire»: chiuse di default (la pagina resta corta), aperte a richiesta; si ricorda la scelta finché l'app resta aperta.
-const aperti = new Set();
+const aperti = new Set(['carico']); // «Carico e recupero» è la parte più utile a un atleta: aperta, il volume resta chiuso
 function approfondimento(chiave, titolo, sub, figli) {
   const box = h('div', { class: 'grid-wide mt-3', hidden: !aperti.has(chiave) }, figli);
   const freccia = h('span', { class: 'acc' }, icon(aperti.has(chiave) ? 'giu' : 'avanti', 'chev'));
@@ -137,14 +138,14 @@ export async function riepilogo(ctx, params) {
       h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-ultimate' }, h('i'), 'Ultimate e gare'), plan.items.length ? h('span', { class: 'status programmata' }, h('i'), 'Previste') : null)));
 
     // 2. Costanza: previste e svolte
-    cards.push(h('div', { class: 'card' }, cardHead('anelli', 'Costanza', { tint: 't-ultimate' }),
-      adh.planned ? h('div', null,
+    // (senza sedute previste non c'è nulla da dire: il riquadro dei numeri mostra «—»)
+    if (adh.planned) cards.push(h('div', { class: 'card' }, cardHead('anelli', 'Costanza', { tint: 't-ultimate' }),
+      h('div', null,
         h('div', { class: 'big' }, `${adh.pct}`, h('small', null, '%')),
         h('p', { class: 'muted small', style: 'margin:var(--sp-1) 0 var(--sp-3)' }, `${adh.completed + adh.partial} ${adh.completed + adh.partial === 1 ? 'seduta svolta' : 'sedute svolte'} su ${adh.planned} ${adh.planned === 1 ? 'prevista' : 'previste'} fino a oggi`),
         h('div', { class: 'meter', role: 'img', 'aria-label': `Costanza ${adh.pct}%` }, h('i', { style: `width:${adh.pct}%` })),
         h('div', { class: 'legend' }, badge('completata', `${adh.completed} ${adh.completed === 1 ? 'completata' : 'completate'}`), badge('parziale', `${adh.partial} ${adh.partial === 1 ? 'parziale' : 'parziali'}`), badge('saltata', `${adh.skipped} ${adh.skipped === 1 ? 'saltata' : 'saltate'}`), adh.missing ? badge('non_registrata', `${adh.missing} senza esito`) : null),
-        plan.extra.filter(isCounted).length ? h('p', { class: 'foot mt-2' }, `Più ${plan.extra.filter(isCounted).length} ${plan.extra.filter(isCounted).length === 1 ? 'seduta' : 'sedute'} fuori programma.`) : null)
-        : h('p', { class: 'muted small' }, 'Nessuna seduta prevista nel periodo. Scegli i giorni nella scheda attuale per confrontare previste e svolte.')));
+        plan.extra.filter(isCounted).length ? h('p', { class: 'foot mt-2' }, `Più ${plan.extra.filter(isCounted).length} ${plan.extra.filter(isCounted).length === 1 ? 'seduta' : 'sedute'} fuori programma.`) : null)))
 
     // 3. Volume
     if (sumVol > 0) {
@@ -188,64 +189,34 @@ export async function riepilogo(ctx, params) {
     // 5. Tendenze e 6. record
     const trends = trendsFor(data.workouts, exercises, from, to);
     const recs = recentRecords(data.workouts, from, to);
-    // due numeri che non hanno una card propria (allenamenti e costanza sono nelle card qui sotto), poi i grafici; il resto a richiesta
+    // quattro numeri del periodo, uno accanto all'altro (i dettagli sono nelle sezioni sotto)
     const serieLavoro = vg ? vg.serie : 0;
     const tiles = h('div', { class: 'grid2 mb-3' },
+      statTile(String(counted.length + evs.length), 'Allenamenti', { icon: 'schede', tint: 't-gym' }),
+      statTile(adh.planned ? `${adh.pct}%` : '—', 'Costanza', { icon: 'anelli', tint: 't-ultimate' }),
       statTile(serieLavoro ? String(Math.round(serieLavoro)) : '—', 'Serie di lavoro', { icon: 'progressi', tint: 't-gym' }),
-      statTile(totLoad ? kgFmt(totLoad) : '—', 'Carico (RPE × minuti)', { icon: 'fiamma', tint: 't-torneo' }));
+      statTile(totLoad ? kgFmt(totLoad) : '—', 'Carico', { icon: 'fiamma', tint: 't-torneo' }));
+    // elenchi lunghi: le prime righe subito, il resto a richiesta («Tutte (n)»)
+    const conResto = (righe, voce, titolo, nota) => {
+      const resto = h('div', { class: 'mt-3', hidden: true }, righe.length > 3 ? list(...righe.slice(3)) : null);
+      const etichetta = `${voce} (${righe.length})`;
+      return section(titolo, {}, list(...righe.slice(0, 3)), resto, righe.length > 3 ? h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', onClick: (ev) => { resto.hidden = !resto.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!resto.hidden)); ev.currentTarget.textContent = resto.hidden ? etichetta : 'Mostra meno'; } }, etichetta) : null, nota);
+    };
+    const righeTendenze = trends.map((t) => {
+      const vals = t.values; // stessa metrica in tutte le sedute
+      return cell({ icon: t.kind === 'miglioramento' ? 'tendenza' : t.kind === 'calo' ? 'giu' : 'regola', tint: t.kind === 'miglioramento' ? 't-gym' : t.kind === 'calo' ? 't-danger' : 't-gray', title: t.exercise.name,
+        sub: `${capitalize(t.label)} · ${t.sessions} sedute`, href: `#/progressi/esercizio/${t.exercise.id}`,
+        right: h('span', { class: 'row gap-2' }, sparkline(vals, t.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)'), h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`)) });
+    });
+    const righeRecord = recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/seduta/${r.workoutId}` }));
     replace(box, tiles, h('div', { class: 'grid-wide' }, cards),
-      volCards.length ? approfondimento('volume', 'Volume e serie per gruppo muscolare', 'Kg sollevati e serie di lavoro', volCards) : null,
       caricoCards.length ? approfondimento('carico', 'Carico e recupero', 'RPE × minuti, gare e diario del recupero', caricoCards) : null,
-      section('Tendenze', {}, trends.length ? list(...trends.slice(0, 6).map((t) => {
-        const vals = t.values; // stessa metrica in tutte le sedute
-        return cell({ icon: t.kind === 'miglioramento' ? 'tendenza' : t.kind === 'calo' ? 'giu' : 'regola', tint: t.kind === 'miglioramento' ? 't-gym' : t.kind === 'calo' ? 't-danger' : 't-gray', title: t.exercise.name,
-          sub: `${capitalize(t.label)} · ${t.sessions} sedute`, href: `#/progressi/esercizio/${t.exercise.id}`,
-          right: h('span', { class: 'row gap-2' }, sparkline(vals, t.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)'), h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`)) });
-      })) : h('div', { class: 'card muted small' }, 'Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.'),
-      trends.length ? groupF('Confronto tra le prime e le ultime 2 sedute del periodo. Sotto il 2,5% di variazione l\'andamento è considerato stabile.') : null),
-      recs.length ? section('Record del periodo', {}, list(...recs.slice(0, 6).map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/seduta/${r.workoutId}` }))), groupF('Carico più alto mai sollevato, misurato (non stimato).')) : null);
+      volCards.length ? approfondimento('volume', 'Volume e serie per gruppo muscolare', 'Kg sollevati e serie di lavoro', volCards) : null,
+      trends.length ? conResto(righeTendenze, 'Tutte', 'Tendenze', groupF('Confronto tra le prime e le ultime 2 sedute del periodo. Sotto il 2,5% di variazione l\'andamento è considerato stabile.'))
+        : section('Tendenze', {}, h('div', { class: 'card muted small' }, 'Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.')),
+      recs.length ? conResto(righeRecord, 'Tutti', 'Record del periodo', groupF('Carico più alto mai sollevato, misurato (non stimato).')) : null);
   }
   draw();
-  return root;
-}
-
-export async function storico(ctx, params) {
-  const { repo } = ctx;
-  const [workouts, events] = await Promise.all([repo.listWorkouts(), repo.listEvents()]);
-  const root = page({ title: 'Progressi' }, progressiTabs('s'));
-  const items = [
-    // storico = ciò che è successo: niente registrazioni future e niente salti/spostamenti annullati (senza contenuto)
-    ...workouts.filter((w) => (w.date <= dateStr() || isCounted(w)) && !(w.status === 'annullata' && !(w.entries || []).length)).map((w) => ({ date: w.date, sort: w.date + (w.startedAt || ''), kind: 'gym', w })),
-    ...events.filter((e) => e.date <= dateStr() || e.status !== 'programmato').map((e) => ({ date: e.date, sort: e.date + (e.time || ''), kind: e.type, e })),
-  ].sort((a, b) => b.sort.localeCompare(a.sort));
-  if (!items.length) { root.append(empty('lista', 'Storico vuoto', 'Le sedute e le attività che registri compariranno qui.')); return root; }
-  let filter = params?.query?.get('f') || 'tutto';
-  const chips = h('div', { class: 'chips' });
-  const box = h('div');
-  const FILTRI = [['tutto', 'Tutto'], ['gym', 'Palestra'], ['ultimate', 'Ultimate'], ['gare', 'Partite e tornei'], ['altro', 'Altro']];
-  const pass = (it) => filter === 'tutto' || (filter === 'gym' && it.kind === 'gym') || (filter === 'ultimate' && it.kind === 'ultimate') || (filter === 'gare' && ['partita', 'torneo'].includes(it.kind)) || (filter === 'altro' && ['riposo', 'test', 'altro'].includes(it.kind));
-  function draw() {
-    replace(chips, ...FILTRI.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(filter === k), onClick: () => { filter = k; draw(); } }, l)));
-    const groups = new Map();
-    for (const it of items.filter(pass)) {
-      const m = monthKey(it.date);
-      groups.set(m, [...(groups.get(m) || []), it]);
-    }
-    replace(box, ...(groups.size ? [...groups].map(([m, its]) => {
-      const d = parseDate(`${m}-01`);
-      return section(`${capitalize(nomeMese(d.getMonth()))} ${d.getFullYear()}`, {}, list(...its.map((it) => {
-        if (it.w) {
-          const s = { ...workoutSummary(it.w), sets: conteggioSeduta(it.w).fatte }; // serie come in seduta (Dx + Sx = una)
-          return cell({ icon: 'schede', tint: 't-gym', title: it.w.name, sub: `${formatDate(it.date)}${isCounted(it.w) ? ` · ${s.sets} serie${s.volume ? ` · ${kgFmt(Math.round(s.volume))} kg` : ''}` : ''}`, href: `#/seduta/${it.w.id}`, right: badge(it.w.status) });
-        }
-        const t = TIPI_EVENTO[it.e.type];
-        const l = eventLoad(it.e);
-        return cell({ icon: t.icona, tint: `t-${it.e.type}`, title: eventTitle(it.e), sub: [formatDate(it.date), l ? `carico ${kgFmt(l)}` : null].filter(Boolean).join(' · '), href: `#/attivita/${it.e.id}`, right: badge(it.e.status === 'programmato' ? 'non_registrata' : it.e.status, it.e.status === 'programmato' ? 'Da registrare' : null) });
-      })));
-    }) : [h('div', { class: 'card muted mt-3' }, 'Niente per questo filtro.')]));
-  }
-  draw();
-  root.append(chips, box);
   return root;
 }
 
@@ -299,21 +270,24 @@ export async function esercizio(ctx, { id, query }) {
   if (kg) {
     if (rif.prova || rif.stima || rif.ultimo) {
       const snap = istantanea(rif);
-      root.append(section('Massimali e carichi', {}, blocchiRiferimento(snap), ...rif.note.map((n) => h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, n)), groupF(NOTA_RIFERIMENTI)));
+      root.append(section('Massimali e carichi', { info: NOTA_RIFERIMENTI }, blocchiRiferimento(snap), ...rif.note.map((n) => h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, n))));
     }
   }
 
   let range = ['3M', '6M', 'A', 'T'].includes(query?.get('p')) ? query.get('p') : 'T';
+  let metrica = null; // la metrica mostrata: una sola alla volta (mai mescolate), scelta con il selettore
   const charts = h('div');
   root.append(section('Andamento', {}, segmented([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], range, (v) => { range = v; drawCharts(); }, 'Periodo', { piccolo: true }), charts));
   function drawCharts() {
     const from = range === 'T' ? '0000' : addDays(dateStr(), range === '3M' ? -91 : range === '6M' ? -182 : -365);
     const hist = allHist.filter((p) => p.date >= from);
-    const card = (title, ic, pts, unit, note, color) => {
+    // ogni voce: etichetta corta per il selettore e la card del grafico (lo stesso contenuto di prima, una alla volta)
+    const card = (title, ic, pts, unit, note, color, etichetta) => {
       const c = lineChart(pts, { unit, color, summary: pts.length ? { k: 'Ultimo valore', v: kgFmt(pts[pts.length - 1].y), unit, d: formatDate(pts[pts.length - 1].date) } : null });
-      return h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon(ic), h('span', null, title)),
+      const nodo = h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon(ic), h('span', null, title)),
         c || h('p', { class: 'muted small' }, `Servono almeno 3 sedute in giorni diversi per mostrare un andamento (nel periodo: ${new Set(pts.map((p) => p.date)).size}).`),
         note ? h('p', { class: 'foot mt-2' }, note) : null);
+      return { id: etichetta || title, nodo, ok: !!c };
     };
     const P = (arr, f) => arr.filter((p) => f(p)).map((p) => ({ date: p.date, label: formatShort(p.date), y: f(p), detail: p.sets.map((s) => setText(s, ex.measure)).slice(0, 4).join(' · ') }));
     const cards = [];
@@ -322,24 +296,42 @@ export async function esercizio(ctx, { id, query }) {
     const conCarico = hist.some((p) => p.sets.some((s) => s.load > 0 && !s.autoBodyweight));
     if (kg && conCarico) {
       const totale = hist.some((p) => p.usesBodyweight);
-      cards.push(card(totale ? 'Carico totale più alto per seduta' : 'Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg', totale ? 'Solo i carichi che hai scritto, corpo compreso. Il peso corporeo automatico non è un carico: si segue nelle ripetizioni.' : null));
+      cards.push(card(totale ? 'Carico totale più alto per seduta' : 'Carico più alto per seduta', 'progressi', P(hist, (p) => p.topLoad), 'kg', totale ? 'Solo i carichi che hai scritto, corpo compreso. Il peso corporeo automatico non è un carico: si segue nelle ripetizioni.' : null, undefined, 'Carico'));
       // stima del massimale: con almeno 3 stime robuste si mostra quella (mediana delle ultime sedute, come in «Massimali e carichi»),
       // altrimenti la stima seduta per seduta
       const stP = st.filter((x) => x.date >= from);
-      if (st.length >= 3) cards.push(card('Massimale stimato', 'tendenza', stP.map((x) => ({ date: x.date, label: formatShort(x.date), y: x.value, detail: `${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}` })), 'kg', 'Stima, non un massimale testato: mediana delle migliori delle ultime 3 sedute, così una seduta anomala non la sposta. Senza RPE o RIR può risultare per difetto.', 'var(--c-ultimate)'));
-      else cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie di lavoro con carico fino a 10 ripetizioni, contando anche le ripetizioni in riserva se hai registrato RPE o RIR: non è un massimale testato. Il riscaldamento e le serie lontane dal cedimento non contano.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)'));
-      cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg', hist.some((p) => p.autoBodyweightSets) ? 'Carico × ripetizioni; il peso corporeo automatico è incluso.' : null));
+      if (st.length >= 3) cards.push(card('Massimale stimato', 'tendenza', stP.map((x) => ({ date: x.date, label: formatShort(x.date), y: x.value, detail: `${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}` })), 'kg', 'Stima, non un massimale testato: mediana delle migliori delle ultime 3 sedute, così una seduta anomala non la sposta. Senza RPE o RIR può risultare per difetto.', 'var(--c-ultimate)', 'Massimale stimato'));
+      else cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie di lavoro con carico fino a 10 ripetizioni, contando anche le ripetizioni in riserva se hai registrato RPE o RIR: non è un massimale testato. Il riscaldamento e le serie lontane dal cedimento non contano.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)', 'Massimale stimato'));
+      cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg', hist.some((p) => p.autoBodyweightSets) ? 'Carico × ripetizioni; il peso corporeo automatico è incluso.' : null, undefined, 'Volume'));
     }
     // serie senza carico (per esempio trazioni a corpo libero): si segue il numero di ripetizioni
-    if (kg && hist.some((p) => p.bwMaxReps)) cards.unshift(card('Ripetizioni a corpo libero (serie migliore)', 'progressi', P(hist, (p) => p.bwMaxReps), 'rip'));
-    if (!kg && ex.measure === 'time') cards.push(card('Durata massima per seduta', 'cronometro', P(hist, (p) => p.maxDuration), 's'));
-    else if (!kg) { cards.push(card('Ripetizioni nella serie migliore', 'progressi', P(hist, (p) => p.maxSetReps), 'rip')); cards.push(card('Ripetizioni totali per seduta', 'schede', P(hist, (p) => p.totalReps), 'rip')); }
+    if (kg && hist.some((p) => p.bwMaxReps)) cards.unshift(card('Ripetizioni a corpo libero (serie migliore)', 'progressi', P(hist, (p) => p.bwMaxReps), 'rip', null, undefined, 'Ripetizioni'));
+    if (!kg && ex.measure === 'time') cards.push(card('Durata massima per seduta', 'cronometro', P(hist, (p) => p.maxDuration), 's', null, undefined, 'Durata'));
+    else if (!kg) { cards.push(card('Ripetizioni nella serie migliore', 'progressi', P(hist, (p) => p.maxSetReps), 'rip', null, undefined, 'Serie migliore')); cards.push(card('Ripetizioni totali per seduta', 'schede', P(hist, (p) => p.totalReps), 'rip', null, undefined, 'Totali')); }
     const rp = P(hist, (p) => p.rpeAvg);
-    if (rp.length) cards.push(card('Sforzo medio delle serie (RPE)', 'fiamma', rp, '', null, 'var(--c-torneo)'));
-    replace(charts, h('div', { class: 'grid-wide' }, cards));
+    if (rp.length) cards.push(card('Sforzo medio delle serie (RPE)', 'fiamma', rp, '', null, 'var(--c-torneo)', 'RPE'));
+    // un solo grafico alla volta: il selettore sceglie la metrica (mai mescolate); con troppo pochi dati un solo messaggio
+    if (!cards.length || !cards.some((c) => c.ok)) {
+      const sedute = new Set(hist.map((p) => p.date)).size;
+      replace(charts, h('p', { class: 'muted small' }, `Servono almeno 3 sedute in giorni diversi per mostrare un andamento (nel periodo: ${sedute}).`));
+      return;
+    }
+    if (!cards.some((c) => c.id === metrica)) metrica = (cards.find((c) => c.ok) || cards[0]).id;
+    const mostra = () => {
+      const c = cards.find((x) => x.id === metrica);
+      replace(charts, cards.length > 1 ? segmented(cards.map((x) => [x.id, x.id]), metrica, (v) => { metrica = v; mostra(); }, 'Che cosa mostrare', { piccolo: true }) : null, h('div', { class: 'mt-2' }, c.nodo));
+    };
+    mostra();
   }
   drawCharts();
 
-  if (allHist.length) root.append(section('Sedute', {}, list(...[...allHist].reverse().map((p) => cell({ title: formatDate(p.date), sub: p.sets.map((s) => setText(s, ex.measure)).join(' · '), href: `#/seduta/${p.workoutId}` })))));
+  if (allHist.length) {
+    const righe = [...allHist].reverse().map((p) => cell({ title: formatDate(p.date), sub: p.sets.map((s) => setText(s, ex.measure)).join(' · '), href: `#/seduta/${p.workoutId}` }));
+    const box = h('div');
+    const disegna = (tutte) => replace(box, list(...(tutte ? righe : righe.slice(0, 5))),
+      righe.length > 5 ? h('button', { type: 'button', class: 'btn plain mt-2', onclick: () => disegna(!tutte) }, tutte ? 'Meno sedute' : `Tutte (${righe.length})`) : null);
+    disegna(false);
+    root.append(section('Sedute', {}, box));
+  }
   return root;
 }

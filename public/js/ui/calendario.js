@@ -1,33 +1,15 @@
 // Calendario: vista mensile e settimanale, dettaglio del giorno. Distingue palestra, Ultimate,
 // gare, riposo e test; per ogni seduta mostra se era prevista, svolta, parziale o saltata.
-import { h, icon, page, section, list, navButton, segLinks, empty, badge, statoLabel, cardHead } from './kit.js';
+import { h, icon, page, section, list, cell, navButton, segLinks, statoLabel, cardHead, info, empty, badge } from './kit.js';
 import { replace } from './dom.js';
 import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
-import { TIPI_EVENTO, eventTitle, eventLoadInRange } from '../core/eventi.js';
+import { TIPI_EVENTO, eventTitle, eventLoadInRange, eventLoad } from '../core/eventi.js';
 import { adherence } from '../core/pianificazione.js';
-import { isCounted, kgFmt } from '../core/calc.js';
+import { isCounted, kgFmt, workoutSummary } from '../core/calc.js';
+import { conteggioSeduta } from '../core/lati.js';
 import { workoutLoad, sommaCarico } from '../core/carico.js';
-import { startFree } from '../data/sessione.js';
-import { loadData, planFor, dayAgenda } from './azioni.js';
+import { loadData, planFor, dayAgenda, dotsFor, menuAggiungi } from './azioni.js';
 import { agendaCell } from './oggi.js';
-import { conControlloSeduta } from './comuni.js';
-
-const DONE = ['completata', 'parziale', 'in_corso', 'svolto'];
-
-// Pallini del giorno: colore = tipo, forma = esito (pieno svolto, vuoto previsto, croce saltato, rombo parziale)
-function dotsFor(items) {
-  const dots = [];
-  for (const it of items) {
-    let type = 'gym', st;
-    if (it.kind === 'event') { if ((it.e.endDate || it.e.date) !== it.e.date) continue; type = it.e.type; st = it.e.status; }
-    else if (it.kind === 'workout') st = it.w.status;
-    else st = it.occ.status;
-    if (st === 'spostata' || st === 'annullata' || st === 'annullato') continue;
-    const shape = st === 'parziale' ? 'partial' : ['saltata', 'saltato'].includes(st) ? 'skip' : DONE.includes(st) ? '' : 'planned';
-    dots.push(h('i', { class: `t-${type} ${shape}` }));
-  }
-  return dots.slice(0, 4);
-}
 
 function legend() {
   const item = (cls, label) => h('span', { class: 'status', style: 'color:var(--label-2)' }, h('span', { class: `dots`, style: 'height:auto' }, h('i', { class: cls })), label);
@@ -36,22 +18,16 @@ function legend() {
     h('div', { class: 'legend mt-2' }, item('', 'Svolto'), item('planned', 'In programma'), item('partial', 'Parziale'), item('skip', 'Saltato')));
 }
 
-function dayActions(ctx, date) {
-  const today = dateStr();
-  return h('div', { class: 'row mt-3' },
-    h('a', { class: 'btn sm gray grow', href: `#/attivita/nuova?data=${date}` }, icon('piu'), 'Attività'),
-    h('button', { class: 'btn sm gray grow', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFree(ctx.repo, { date: date > today ? today : date }); ctx.go(`#/seduta/${w.id}`); }) }, icon('schede'), date > today ? 'Seduta libera oggi' : 'Seduta libera'));
-}
-
 export function dayBox(ctx, data, plan, date) {
   const items = dayAgenda(data, plan, date);
   return h('div', null,
     h('div', { class: 'group-h ml-1' }, capitalize(formatDate(date, { weekday: true }))),
-    items.length ? list(...items.map((it) => agendaCell(ctx, it))) : h('div', { class: 'card muted' }, date > dateStr() ? 'Niente in programma.' : 'Nessuna attività registrata.'),
-    dayActions(ctx, date));
+    items.length ? list(...items.map((it) => agendaCell(ctx, it)))
+      : h('div', { class: 'card row between' }, h('span', { class: 'muted' }, date > dateStr() ? 'Niente in programma.' : 'Nessuna attività registrata.'),
+        h('button', { class: 'btn sm gray', onClick: () => menuAggiungi(ctx, date) }, icon('piu'), 'Aggiungi')));
 }
 
-const tabs = (cur, date) => segLinks([[`#/calendario/${monthKey(date)}`, 'Mese', cur === 'mese'], [`#/calendario/settimana/${weekStart(date)}`, 'Settimana', cur === 'settimana']]);
+const tabs = (cur, date) => segLinks([[`#/calendario/${monthKey(date)}`, 'Mese', cur === 'mese'], [`#/calendario/settimana/${weekStart(date)}`, 'Settimana', cur === 'settimana'], ['#/calendario/elenco', 'Elenco', cur === 'elenco']]);
 
 export async function view(ctx, params) {
   const today = dateStr();
@@ -90,12 +66,13 @@ export async function view(ctx, params) {
   const monthAdh = adherence(plan.items, first, addDays(next + '-01', -1), today);
   const done = data.workouts.filter((w) => isCounted(w) && monthKey(w.date) === month).length;
   const evDone = data.events.filter((e) => e.status === 'svolto' && !e.deletedAt && monthKey(e.date) === month).length;
-  // nel mese non c'è il «+» in alto: sotto la griglia ci sono già «Attività» e «Seduta libera» per il giorno scelto (un solo posto)
-  return page({ title: 'Calendario' },
+  // un solo «+» in alto, in tutto il calendario: aggiunge al giorno scelto (nel mese quello selezionato)
+  return page({ title: 'Calendario', actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, selected), label: 'Aggiungi al giorno scelto' })] },
     tabs('mese', first),
     h('div', { class: 'card', style: 'padding:var(--sp-3) var(--sp-2)' }, // ai lati poco margine: le caselle dei giorni restano larghe da toccare anche a 320 px
       h('div', { class: 'cal-head', style: 'padding:0 var(--sp-2)' },
         h('h2', null, `${capitalize(nomeMese(m - 1))} ${y}`),
+        info('Come leggere i giorni', 'Il colore del pallino dice il tipo, la forma dice come è andata.', legend()),
         month !== monthKey(today) ? h('a', { class: 'btn sm plain', href: `#/calendario/${monthKey(today)}` }, 'Oggi') : null,
         h('a', { class: 'iconbtn sm', href: `#/calendario/${prev}`, 'aria-label': 'Mese precedente' }, icon('indietro')),
         h('a', { class: 'iconbtn sm', href: `#/calendario/${next}`, 'aria-label': 'Mese successivo' }, icon('avanti'))),
@@ -104,8 +81,7 @@ export async function view(ctx, params) {
         h('span', { class: 'foot' }, h('b', { class: 'num', style: 'color:var(--label)' }, String(done)), done === 1 ? ' seduta svolta' : ' sedute svolte'),
         evDone ? h('span', { class: 'foot' }, h('b', { class: 'num', style: 'color:var(--label)' }, String(evDone)), evDone === 1 ? ' attività svolta' : ' attività svolte') : null,
         monthAdh.planned ? h('span', { class: 'foot' }, 'Costanza ', h('b', { class: 'num', style: 'color:var(--label)' }, `${monthAdh.pct}%`)) : null)),
-    detail,
-    section(null, {}, legend()));
+    detail);
 }
 
 export async function settimana(ctx, { data: d0 }) {
@@ -114,10 +90,10 @@ export async function settimana(ctx, { data: d0 }) {
   const we = addDays(ws, 6);
   const data = await loadData(ctx.repo);
   const plan = planFor(data, ws, we, today);
-  const adh = adherence(plan.items, ws, we, today);
   const gym = data.workouts.filter((w) => isCounted(w) && w.date >= ws && w.date <= we);
   const ev = data.events.filter((e) => !e.deletedAt && e.status !== 'annullato' && e.date <= we && (e.endDate || e.date) >= ws);
   const load = gym.map(workoutLoad).filter(Boolean).reduce((a, b) => a + b, 0) + ev.map((e) => eventLoadInRange(e, ws, we).load).reduce((a, b) => a + b, 0);
+  const previste = plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length;
   const caricoSett = sommaCarico(data.workouts, data.events, ws, we); // stessa somma, scomposta per fonte
   const days = [];
   for (let i = 0; i < 7; i++) {
@@ -129,20 +105,22 @@ export async function settimana(ctx, { data: d0 }) {
       items.length ? items.map((it) => agendaCell(ctx, it)) : h('p', { class: 'foot' }, d > today ? 'Niente in programma' : 'Riposo o nessuna registrazione')));
   }
   const fmtRange = `${formatDate(ws).replace(/ \d{4}$/, '')} – ${formatDate(we)}`;
-  const root = page({ title: 'Calendario', actions: [navButton('piu', { href: `#/attivita/nuova?data=${today}`, label: 'Aggiungi un\'attività' })] },
+  const root = page({ title: 'Calendario', actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, today >= ws && today <= we ? today : ws), label: 'Aggiungi' })] },
     tabs('settimana', ws),
     h('div', { class: 'cal-head' },
       h('h2', { class: 'fs-title3' }, fmtRange),
       ws !== weekStart(today) ? h('a', { class: 'btn sm plain', href: `#/calendario/settimana/${weekStart(today)}` }, 'Oggi') : null,
       h('a', { class: 'iconbtn sm', href: `#/calendario/settimana/${addDays(ws, -7)}`, 'aria-label': 'Settimana precedente' }, icon('indietro')),
       h('a', { class: 'iconbtn sm', href: `#/calendario/settimana/${addDays(ws, 7)}`, 'aria-label': 'Settimana successiva' }, icon('avanti'))),
-    h('div', { class: 'grid2 mb-3' },
-      h('div', { class: 'card' }, cardHead('schede', 'Palestra', { tint: 't-gym' }), h('div', { class: 'mid' }, String(gym.length), adh.planned || plan.items.some((o) => o.date >= ws && o.date <= we) ? h('small', { class: 'muted fs-sub' }, ` / ${plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length} previste`) : null)),
-      h('div', { class: 'card' }, cardHead('disco', 'Attività', { tint: 't-ultimate' }), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`))),
-      h('div', { class: 'card', style: 'grid-column:1 / -1' }, cardHead('fiamma', 'Carico registrato (RPE × minuti)', { tint: 't-torneo' }),
-        h('div', { class: 'mid' }, load ? kgFmt(load) : '—'),
-        load && caricoSett.gym && caricoSett.sport ? h('p', { class: 'foot mt-1' }, `Palestra ${kgFmt(caricoSett.gym)} · Ultimate e gare ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}`) : null,
-        h('p', { class: 'foot mt-1' }, 'Somma delle sedute e attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie.'))),
+    // tre numeri in una sola scheda; come si calcola il carico sta dietro «ⓘ»
+    h('div', { class: 'card mb-3' },
+      h('div', { class: 'grid3' },
+        h('div', null, h('div', { class: 'k t-gym' }, 'Palestra'), h('div', { class: 'mid' }, String(gym.length), previste ? h('small', { class: 'muted fs-sub' }, ` / ${previste}`) : null)),
+        h('div', null, h('div', { class: 'k t-ultimate' }, 'Attività'), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`))),
+        h('div', null, h('div', { class: 'k t-torneo' }, 'Carico'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
+      h('div', { class: 'row between mt-2' },
+        h('p', { class: 'foot' }, load && caricoSett.gym && caricoSett.sport ? `Palestra ${kgFmt(caricoSett.gym)} · Ultimate e gare ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}` : 'Carico = sforzo × minuti registrati'),
+        info('Carico registrato', 'Somma di sforzo (RPE) × minuti delle sedute e delle attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie. Il «stimato» è un torneo di più giorni ripartito in parti uguali.'))),
     h('div', { class: 'week' }, days));
   return root;
 }
@@ -151,6 +129,50 @@ export async function giorno(ctx, { data: d }) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : dateStr();
   const data = await loadData(ctx.repo);
   const plan = planFor(data, addDays(date, -14), addDays(date, 14), dateStr());
-  return page({ title: capitalize(GIORNI_NOMI[isoWeekday(date) - 1]), sub: formatDate(date), back: { href: `#/calendario/${monthKey(date)}?g=${date}`, label: 'Calendario' } },
+  return page({ title: capitalize(GIORNI_NOMI[isoWeekday(date) - 1]), sub: formatDate(date), actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, date), label: 'Aggiungi a questo giorno' })], back: { href: `#/calendario/${monthKey(date)}?g=${date}`, label: 'Calendario' } },
     dayBox(ctx, data, plan, date));
 }
+
+// «Elenco»: ciò che è successo, dal più recente, con gli stessi filtri e una ricerca per nome (il tempo sta nel Calendario).
+export async function elenco(ctx, params) {
+  const { repo } = ctx;
+  const [workouts, events] = await Promise.all([repo.listWorkouts(), repo.listEvents()]);
+  const root = page({ title: 'Calendario', actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, dateStr()), label: 'Aggiungi' })] }, tabs('elenco', dateStr()));
+  const items = [
+    // storico = ciò che è successo: niente registrazioni future e niente salti/spostamenti annullati (senza contenuto)
+    ...workouts.filter((w) => (w.date <= dateStr() || isCounted(w)) && !(w.status === 'annullata' && !(w.entries || []).length)).map((w) => ({ date: w.date, sort: w.date + (w.startedAt || ''), kind: 'gym', w })),
+    ...events.filter((e) => e.date <= dateStr() || e.status !== 'programmato').map((e) => ({ date: e.date, sort: e.date + (e.time || ''), kind: e.type, e })),
+  ].sort((a, b) => b.sort.localeCompare(a.sort));
+  if (!items.length) { root.append(empty('lista', 'Ancora niente', 'Le sedute e le attività che registri compariranno qui.')); return root; }
+  let filter = params?.query?.get('f') || 'tutto';
+  const chips = h('div', { class: 'chips' });
+  const box = h('div');
+  const FILTRI = [['tutto', 'Tutto'], ['gym', 'Palestra'], ['ultimate', 'Ultimate'], ['gare', 'Partite e tornei'], ['altro', 'Altro']];
+  let cerca = '';
+  const nome = (it) => (it.w ? it.w.name : eventTitle(it.e)).toLowerCase();
+  const pass = (it) => (!cerca || nome(it).includes(cerca)) && (filter === 'tutto' || (filter === 'gym' && it.kind === 'gym') || (filter === 'ultimate' && it.kind === 'ultimate') || (filter === 'gare' && ['partita', 'torneo'].includes(it.kind)) || (filter === 'altro' && ['riposo', 'test', 'altro'].includes(it.kind)));
+  function draw() {
+    replace(chips, ...FILTRI.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(filter === k), onClick: () => { filter = k; draw(); } }, l)));
+    const groups = new Map();
+    for (const it of items.filter(pass)) {
+      const m = monthKey(it.date);
+      groups.set(m, [...(groups.get(m) || []), it]);
+    }
+    replace(box, ...(groups.size ? [...groups].map(([m, its]) => {
+      const d = parseDate(`${m}-01`);
+      return section(`${capitalize(nomeMese(d.getMonth()))} ${d.getFullYear()}`, {}, list(...its.map((it) => {
+        if (it.w) {
+          const s = { ...workoutSummary(it.w), sets: conteggioSeduta(it.w).fatte }; // serie come in seduta (Dx + Sx = una)
+          return cell({ icon: 'schede', tint: 't-gym', title: it.w.name, sub: `${formatDate(it.date)}${isCounted(it.w) ? ` · ${s.sets} serie${s.volume ? ` · ${kgFmt(Math.round(s.volume))} kg` : ''}` : ''}`, href: `#/seduta/${it.w.id}`, right: badge(it.w.status) });
+        }
+        const t = TIPI_EVENTO[it.e.type];
+        const l = eventLoad(it.e);
+        return cell({ icon: t.icona, tint: `t-${it.e.type}`, title: eventTitle(it.e), sub: [formatDate(it.date), l ? `carico ${kgFmt(l)}` : null].filter(Boolean).join(' · '), href: `#/attivita/${it.e.id}`, right: badge(it.e.status === 'programmato' ? 'non_registrata' : it.e.status, it.e.status === 'programmato' ? 'Da registrare' : null) });
+      })));
+    }) : [h('div', { class: 'card muted mt-3' }, 'Niente per questo filtro.')]));
+  }
+  draw();
+  root.append(h('label', { class: 'field' }, h('span', null, 'Cerca per nome'), h('input', { type: 'search', placeholder: 'Per esempio: squat, torneo', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Cerca per nome', onInput: (e) => { cerca = e.target.value.trim().toLowerCase(); draw(); } })), chips, box);
+  return root;
+}
+

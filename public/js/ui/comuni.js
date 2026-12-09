@@ -5,6 +5,7 @@ import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { describePlan } from '../core/programs.js';
 import { kgFmt } from '../core/calc.js';
 import { formatDate } from '../core/dates.js';
+import { finishWorkout, suggestStatus } from '../core/workout.js';
 
 export function setText(s, measure) {
   const side = s.side ? `${s.side === 'dx' ? 'Dx' : 'Sx'} · ` : '';
@@ -97,16 +98,24 @@ export function statTile(value, label, { unit, icon: ic, tint } = {}) {
     h('div', { class: 'mid' }, value, unit ? h('small', { class: 'muted fs-sub ml-1' }, unit) : null));
 }
 
+const NOME_ESITO = { completata: 'completata', parziale: 'parziale', saltata: 'non svolta' };
+
 // Evita di aprire una seconda seduta mentre ce n'è già una in corso: propone di riprendere quella.
 export async function conControlloSeduta(ctx, avvia) {
   const running = await ctx.repo.inProgress();
   if (!running) return avvia();
-  return openSheet((close) => h('div', null, h('h2', null, 'Hai già una seduta in corso'),
+  const esito = suggestStatus(running);
+  return openSheet((close, cancel) => h('div', null, sheetBar('Hai già una seduta in corso', { onCancel: cancel }),
     h('p', { class: 'muted mb-4' }, `«${running.name}» del ${formatDate(running.date)} non è ancora chiusa.`),
     h('div', { class: 'stack' },
       h('button', { class: 'btn primary block', onClick: () => { close(); ctx.go(`#/seduta/${running.id}`); } }, 'Riprendi quella'),
-      h('button', { class: 'btn gray block', onClick: () => { close(); avvia(); } }, 'Inizia una nuova (l\'altra resta aperta)'),
-      h('button', { class: 'btn plain block', onClick: () => close() }, 'Annulla'))));
+      h('button', { class: 'btn gray block', onClick: async () => {
+        // chiude la vecchia con l'esito che le sue serie suggeriscono (come «Chiudi» in seduta), poi ne inizia una nuova
+        try { await ctx.repo.saveWorkout(finishWorkout(running, esito, new Date().toISOString())); } catch { toast('Non riesco a chiudere quella seduta: riprova'); return; }
+        close(); toast(`«${running.name}» chiusa come ${NOME_ESITO[esito]}`); avvia();
+      } }, `Chiudi quella (${NOME_ESITO[esito]}) e inizia`),
+      h('button', { class: 'btn plain block', onClick: () => { close(); avvia(); } }, 'Tienile aperte tutte e due'),
+      h('button', { class: 'btn plain block', onClick: () => close() }, 'Annulla'))), { label: 'Hai già una seduta in corso' });
 }
 
 export function undoToast(msg, fn) {

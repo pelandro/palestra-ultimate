@@ -1,7 +1,7 @@
 // «Oggi»: il riepilogo. Settimana in corso (anelli solo con obiettivi reali), programma del giorno,
 // suggerimenti motivati, prossimi giorni, ultime sedute.
-import { h, icon, badge, empty, page, section, list, cell, navButton, notice, groupH, chooseAction, cardHead } from './kit.js';
-import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
+import { h, icon, badge, empty, page, section, list, cell, navButton, notice, groupH, cardHead, tile } from './kit.js';
+import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday, parseDate } from '../core/dates.js';
 import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, adherence } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
@@ -13,8 +13,9 @@ import { conteggioSeduta } from '../core/lati.js';
 import { workoutLoad } from '../core/carico.js';
 import { eventLoadInRange } from '../core/eventi.js';
 import { startFromProgram, startFree } from '../data/sessione.js';
+import { durataSeduta } from '../core/durata.js';
 import { rings } from './chart.js';
-import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, skipOccurrence, moveOccurrence, runSuggestionAction } from './azioni.js';
+import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, menuOccorrenza, menuAggiungi, dotsFor, runSuggestionAction } from './azioni.js';
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
 import { tipiAttivita, tipiUltimate, ultimateDaOrologio } from '../core/garmin.js';
@@ -56,20 +57,7 @@ export function agendaCell(ctx, item, { showDate = false } = {}) {
   }
   const o = item.occ;
   const sub = [showDate ? formatDate(o.date) : null, o.programName, o.movedFrom ? `spostata dal ${formatDate(o.movedFrom)}` : null, o.doneOn ? `svolta il ${formatDate(o.doneOn)}` : null, o.status === 'spostata' ? `al ${formatDate(o.movedTo)}` : null, o.reason || null].filter(Boolean).join(' · ');
-  return cell({ icon: 'schede', tint: 't-gym', title: o.sessionName, sub, onClick: () => occMenu(ctx, o), right: badge(o.status) });
-}
-
-async function occMenu(ctx, o) {
-  if (o.workoutId || ['saltata', 'spostata'].includes(o.status)) return openOccurrence(ctx, o);
-  const v = await chooseAction(`${o.sessionName} · ${formatDate(o.date, { weekday: true })}`, [
-    { label: o.date > dateStr() ? 'Inizia (la sposto a oggi)' : o.date < dateStr() ? 'Registra la seduta svolta' : 'Inizia la seduta', value: 'open', icon: 'play' },
-    { label: 'Sposta a un altro giorno', value: 'move', icon: 'sposta' },
-    { label: 'Segna come saltata', value: 'skip', icon: 'salta' },
-  ]);
-  if (v === 'open') return openOccurrence(ctx, o);
-  if (v === 'move') return moveOccurrence(ctx, o);
-  if (v === 'skip') return skipOccurrence(ctx, o);
-  return null;
+  return cell({ icon: 'schede', tint: 't-gym', title: o.sessionName, sub, onClick: () => menuOccorrenza(ctx, o), right: badge(o.status) });
 }
 
 function hintCard(ctx, s) {
@@ -84,7 +72,7 @@ function hintCard(ctx, s) {
 }
 
 // Una sola porta per registrare altro (seduta libera, Ultimate, torneo, test, riposo): la stessa del «+» in alto.
-const bottoneAggiungi = (ctx, today) => h('button', { class: 'btn sm gray mt-3', onClick: () => aggiungi(ctx, today) }, icon('piu'), 'Registra altro');
+const bottoneAggiungi = (ctx, today) => h('button', { class: 'btn sm gray mt-3', onClick: () => menuAggiungi(ctx, today) }, icon('piu'), 'Registra altro');
 
 // Cosa fare oggi, in una riga e un gesto: la seduta prevista (con «Inizia»), ciò che è già stato fatto, oppure il giorno libero.
 function heroOggi(ctx, { today, plan, data, exMap }) {
@@ -96,13 +84,15 @@ function heroOggi(ctx, { today, plan, data, exMap }) {
   if (pending) {
     shown.push(pending.key);
     const exs = exercisesOf(pending);
+    const seduta = data.programs.find((q) => q.id === pending.programId)?.versions.find((v) => v.id === pending.versionId)?.sessions.find((x) => x.id === pending.sessionId);
+    const minuti = seduta && exs.length ? durataSeduta(seduta, exMap).minuti : null;
     return { shown, node: h('div', { class: 'card hero' },
       cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: pending.programName || '' }),
       h('h3', null, pending.sessionName),
-      exs.length ? h('p', { class: 'muted mt-1' }, `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}: ${exs.slice(0, 3).map((pe) => exMap.get(pe.exerciseId)?.name || pe.exerciseId).join(', ')}${exs.length > 3 ? '…' : ''}`) : null,
+      exs.length ? h('p', { class: 'muted mt-1' }, `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}${minuti ? ` · circa ${minuti} min` : ''}: ${exs.slice(0, 3).map((pe) => exMap.get(pe.exerciseId)?.name || pe.exerciseId).join(', ')}${exs.length > 3 ? '…' : ''}`) : null,
       h('div', { class: 'row mt-4' },
         h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: () => openOccurrence(ctx, pending) }, icon('play'), 'Inizia la seduta'),
-        h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: sposta o segna come saltata', onClick: () => occMenu(ctx, pending) }, icon('menu')))) };
+        h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: sposta o segna come saltata', onClick: () => menuOccorrenza(ctx, pending) }, icon('menu')))) };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
   const nextTxt = next ? `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.` : null;
@@ -135,22 +125,6 @@ function inArrivo(data, today) {
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
 }
 
-// «+» in alto: un menu con le cose che si registrano più spesso, invece di portare sempre al modulo generico.
-async function aggiungi(ctx, today) {
-  const v = await chooseAction('Aggiungi', [
-    { label: 'Seduta libera in palestra', value: 'seduta', icon: 'schede' },
-    { label: 'Allenamento di Ultimate', value: 'ultimate', icon: 'disco' },
-    { label: 'Torneo o partita', value: 'torneo', icon: 'trofeo' },
-    { label: 'Risultato di un test', value: 'test', icon: 'cronometro' },
-    { label: 'Altra attività o riposo', value: 'altro', icon: 'calendario' },
-  ]);
-  if (v === 'seduta') return conControlloSeduta(ctx, async () => { const w = await startFree(ctx.repo); ctx.go(`#/seduta/${w.id}`); });
-  if (v === 'ultimate' || v === 'torneo') return ctx.go(`#/attivita/nuova?data=${today}&tipo=${v}`);
-  if (v === 'test') return ctx.go('#/progressi/test?nuovo=1');
-  if (v === 'altro') return ctx.go(`#/attivita/nuova?data=${today}`);
-  return null;
-}
-
 export async function view(ctx) {
   const { repo, go } = ctx;
   const today = dateStr();
@@ -160,10 +134,11 @@ export async function view(ctx) {
   const ws = weekStart(today);
   const we = addDays(ws, 6);
   const plan = planFor(data, addDays(today, -21), addDays(today, 14), today);
-  const running = data.workouts.find((w) => w.status === 'in_corso') || null;
+  const inCorso = data.workouts.filter((w) => w.status === 'in_corso');
+  const running = inCorso[0] || null;
   const hasData = data.workouts.length + programs.length + data.events.length > 0;
 
-  const root = page({ title: 'Oggi', eyebrow: capitalize(formatDate(today, { weekday: true })), actions: [navButton('piu', { onClick: () => aggiungi(ctx, today), label: 'Aggiungi: seduta o attività' })] });
+  const root = page({ title: 'Oggi', eyebrow: capitalize(formatDate(today, { weekday: true })), actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, today), label: 'Aggiungi: seduta o attività' })] });
   // Gli avvisi (backup, installazione) non devono spingere in basso la seduta prevista: vanno dopo la settimana.
   // Fa eccezione l'errore di archivio non disponibile, che resta in cima perché dice che i dati non si conservano.
   const avvisi = await backupNotices(ctx, hasData);
@@ -172,18 +147,18 @@ export async function view(ctx) {
   avvisiInCima.forEach((n) => root.append(n));
 
   if (!hasData) {
-    root.append(empty('anelli', 'Benvenuto', 'Comincia creando la tua scheda di palestra, oppure registra subito una seduta libera. Le attività di Ultimate e i tornei si aggiungono dal calendario.',
-      h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Crea una scheda'),
-      h('a', { class: 'btn gray block', href: '#/schede/importa' }, icon('carica'), 'Importa una scheda'),
-      h('button', { class: 'btn plain block', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }, 'Seduta libera')));
+    root.append(empty('anelli', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scrivertela da solo o registrare subito una seduta libera.',
+      h('a', { class: 'btn primary block', href: '#/schede/guidata' }, icon('piu'), 'Crea la tua scheda'),
+      h('a', { class: 'btn gray block', href: '#/schede/nuova' }, 'Scrivila da solo'),
+      h('button', { class: 'btn plain block', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }, 'Registra una seduta libera')));
     return root;
   }
 
-  if (running) {
-    const sum = conteggioSeduta(running);
-    root.append(h('a', { class: 'card tap mb-3', href: `#/seduta/${running.id}`, style: 'box-shadow:inset 0 0 0 2px var(--accent)' },
-      h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Seduta in corso'), h('span', { class: 'when' }, formatDate(running.date))),
-      h('h3', null, running.name),
+  for (const r of inCorso) {
+    const sum = conteggioSeduta(r);
+    root.append(h('a', { class: 'card tap mb-3', href: `#/seduta/${r.id}` },
+      h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Seduta in corso'), h('span', { class: 'when' }, formatDate(r.date))),
+      h('h3', null, r.name),
       h('p', { class: 'muted mt-1' }, `${sum.fatte} serie svolte${sum.previste ? ` su ${sum.previste}` : ''}`),
       h('div', { class: 'btn primary block mt-4' }, icon('play'), 'Riprendi')));
   }
@@ -194,7 +169,7 @@ export async function view(ctx) {
 
   // ---- oggi
   // la seduta in corso ha già la sua card in cima: non si ripete nell'agenda
-  const giaInCima = (it) => (it.kind === 'plan' && (heroInfo.shown.includes(it.occ.key) || (running && it.occ.workoutId === running.id))) || (it.kind === 'workout' && running && it.w.id === running.id);
+  const giaInCima = (it) => (it.kind === 'plan' && (heroInfo.shown.includes(it.occ.key) || inCorso.some((r) => it.occ.workoutId === r.id))) || (it.kind === 'workout' && inCorso.some((r) => it.w.id === r.id));
   const agenda = dayAgenda(data, plan, today).filter((it) => !giaInCima(it));
   const todayBox = section(heroInfo.node || running ? 'Anche oggi' : 'In programma oggi');
   if (agenda.length) todayBox.append(list(...agenda.map((it) => agendaCell(ctx, it))));
@@ -240,12 +215,25 @@ export async function view(ctx) {
     h('div', null, h('div', { class: 'k t-gym' }, 'Palestra'), h('div', { class: 'v' }, String(gymDone), plannedWeek ? h('small', null, ` / ${plannedWeek} previste`) : h('small', null, gymDone === 1 ? ' seduta' : ' sedute'))),
     evWeek.length ? h('div', null, h('div', { class: 'k t-ultimate' }, 'Ultimate e gare'), h('div', { class: 'v' }, String(evDone), h('small', null, ` / ${evWeek.length}`))) : null,
     loadWeek ? h('div', null, h('div', { class: 'k muted' }, 'Carico registrato'), h('div', { class: 'v' }, kgFmt(loadWeek), h('small', null, ' RPE×min'))) : null);
+  // la settimana a colpo d'occhio: un tocco su un giorno lo apre; la prossima gara dei 14 giorni, con i giorni che mancano
+  const garaVicina = inArrivo(data, today).find((e) => e.type !== 'test' && e.date <= addDays(today, 14)) || null;
+  const striscia = h('div', { class: 'cal', role: 'list', 'aria-label': 'Giorni della settimana' },
+    ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => h('div', { class: 'dow', 'aria-hidden': 'true', title: GIORNI_NOMI[i] }, d)),
+    Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(ws, i);
+      const items = dayAgenda(data, plan, d);
+      return h('a', { class: `day${d === today ? ' today' : ''}`, role: 'listitem', href: `#/calendario/giorno/${d}`, 'aria-label': formatDate(d, { weekday: true }) },
+        h('span', { class: 'n' }, String(parseDate(d).getDate())), h('span', { class: 'dots' }, dotsFor(items)));
+    }));
+  const giorniGara = garaVicina ? daysBetween(today, garaVicina.date) : 0;
   root.append(section('Questa settimana', { action: h('a', { href: `#/calendario/settimana/${ws}` }, 'Dettagli') },
-    h('a', { class: 'card tap', href: `#/calendario/settimana/${ws}` },
-      h('div', { class: 'ring-wrap' }, ringsList.length ? rings(ringsList, { label: `Palestra ${gymDone} su ${plannedWeek || gymDone}` }) : null, legend),
-      !plannedWeek ? h('p', { class: 'foot mt-3' }, 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.') : adh.planned ? h('p', { class: 'foot mt-3' }, `Costanza della settimana: ${adh.pct}% (${adh.completed + adh.partial} su ${adh.planned} fino a oggi).`) : null)));
-
-  avvisiPoi.forEach((n) => root.append(n));
+    h('div', { class: 'card' },
+      h('a', { class: 'ring-wrap', href: `#/calendario/settimana/${ws}` }, ringsList.length ? rings(ringsList, { label: `Palestra ${gymDone} su ${plannedWeek || gymDone}` }) : null, legend),
+      striscia,
+      !plannedWeek ? h('p', { class: 'foot mt-2' }, 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.') : adh.planned ? h('p', { class: 'foot mt-2' }, `Costanza della settimana: ${adh.pct}% (${adh.completed + adh.partial} su ${adh.planned} fino a oggi).`) : null,
+      garaVicina ? h('a', { class: 'cell has-ico mt-2', href: `#/attivita/${garaVicina.id}`, style: 'padding-left:0;padding-right:0' }, tile(TIPI_EVENTO[garaVicina.type].icona, `t-${garaVicina.type}`),
+        h('div', { class: 'grow' }, h('div', { class: 't' }, eventTitle(garaVicina)), h('div', { class: 's' }, `${formatDate(garaVicina.date, { weekday: true })} · ${giorniGara === 1 ? 'domani' : `tra ${giorniGara} giorni`}`)),
+        icon('avanti', 'chev')) : null)));
 
   // ---- diario del recupero (facoltativo)
   const rec = hasData ? recoveryToday(ctx, data) : null;
@@ -257,42 +245,32 @@ export async function view(ctx) {
   const ultimateOrologio = garminGiorni.length ? ultimateDaOrologio(garminGiorni, tipiUltimate(data.settings.garminTipiUltimate, tipiAttivita(garminGiorni)), addDays(today, -p('garmin.giorniAttivita')), today) : [];
   const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio });
   if (hints.length) {
-    const altri = hints.slice(1, 2);
-    const altriBox = h('div', { class: 'stack mt-3', hidden: true }, altri.map((s) => hintCard(ctx, s)));
+    const altri = hints.slice(1);
+    const altriBox = h('div', { class: 'stack mt-3', hidden: true }, altri.map((x) => hintCard(ctx, x)));
+    const etichetta = `Altri suggerimenti (${altri.length})`;
     root.append(section('Suggerimenti', {}, h('div', { class: 'stack' }, hintCard(ctx, hints[0])), altriBox,
-      altri.length ? h('button', { class: 'btn sm plain mt-2 pl-1', 'aria-expanded': 'false', onClick: (ev) => { altriBox.hidden = !altriBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altriBox.hidden)); ev.currentTarget.textContent = altriBox.hidden ? 'Mostra un altro suggerimento' : 'Nascondi'; } }, 'Mostra un altro suggerimento') : null));
+      altri.length ? h('button', { class: 'btn sm plain mt-2 pl-1', 'aria-expanded': 'false', onClick: (ev) => { altriBox.hidden = !altriBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altriBox.hidden)); ev.currentTarget.textContent = altriBox.hidden ? etichetta : 'Nascondi'; } }, etichetta) : null));
   }
 
-  // ---- attività recenti: l'ultima seduta sempre in vista; il resto (altre sedute, nuovi record) a richiesta
-  const recent = data.workouts.filter((w) => isCounted(w)).slice(0, 3);
-  const recs = recentRecords(data.workouts, addDays(today, -14), today);
+  // ---- attività recenti: l'ultima seduta e, se ci sono, gli ultimi record di carico (misurati): tutto in vista, senza aperture
+  const recent = data.workouts.filter((w) => isCounted(w)).slice(0, 1);
+  const recs = recentRecords(data.workouts, addDays(today, -14), today).slice(0, 2);
   if (recent.length || recs.length) {
-    const rigaSeduta = (w) => {
-      const n = conteggioSeduta(w).fatte;
-      return cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: `${formatDate(w.date)} · ${n} serie`, href: `#/seduta/${w.id}`, right: badge(w.status) });
-    };
-    const resto = h('div', { hidden: true },
-      recent.length > 1 ? h('div', { class: 'mt-3' }, list(...recent.slice(1).map(rigaSeduta))) : null,
-      recs.length ? h('div', { class: 'mt-3' }, groupH('Nuovi record di carico (misurati, non stimati)'), list(...recs.slice(0, 3).map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/progressi/esercizio/${r.exerciseId}` })))) : null);
-    const altri = Math.max(0, recent.length - 1) + Math.min(3, recs.length);
-    const apri = altri ? h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', onClick: (ev) => { resto.hidden = !resto.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!resto.hidden)); ev.currentTarget.textContent = resto.hidden ? `Mostra altro (${altri})` : 'Mostra meno'; } }, `Mostra altro (${altri})`) : null;
-    root.append(section('Attività recenti', { action: h('a', { href: '#/progressi/storico' }, 'Storico') }, recent.length ? list(rigaSeduta(recent[0])) : null, resto, apri));
+    const rigaSeduta = (w) => cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: `${formatDate(w.date)} · ${conteggioSeduta(w).fatte} serie`, href: `#/seduta/${w.id}`, right: badge(w.status) });
+    root.append(section('Attività recenti', { action: h('a', { href: '#/calendario/elenco' }, 'Elenco') },
+      list(...recent.map(rigaSeduta), ...recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `Nuovo record · ${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/progressi/esercizio/${r.exerciseId}` })))));
   }
 
   // ---- appuntamenti futuri: gare e prove dei prossimi 45 giorni, poi tutto ciò che c'è nei prossimi 7 giorni (senza ripetere)
-  const arrivo = inArrivo(data, today);
+  const arrivo = inArrivo(data, today).filter((e) => e.id !== garaVicina?.id);
   const arrivoIds = new Set(arrivo.map((e) => e.id));
+  if (garaVicina) arrivoIds.add(garaVicina.id); // la gara dei prossimi 14 giorni è già nella card della settimana
   const futuri = arrivo.map((e) => { const n = daysBetween(today, e.date); return cell({ icon: TIPI_EVENTO[e.type].icona, tint: `t-${e.type}`, title: eventTitle(e), sub: `${formatDate(e.date, { weekday: true })}${e.endDate && e.endDate !== e.date ? ` – ${formatDate(e.endDate)}` : ''}`, value: n === 1 ? 'domani' : `tra ${n} giorni`, href: `#/attivita/${e.id}` }); });
   for (let i = 1; i <= 7; i++) {
     const d = addDays(today, i);
     for (const it of dayAgenda(data, plan, d)) if (!(it.kind === 'plan' && it.occ.status === 'spostata') && !(it.kind === 'event' && arrivoIds.has(it.e.id))) futuri.push(agendaCell(ctx, it, { showDate: true }));
   }
-  if (futuri.length) {
-    const mostrati = futuri.slice(0, 4);
-    const altri = futuri.slice(4, 8);
-    const altriBox = h('div', { class: 'mt-3', hidden: true }, list(...altri));
-    root.append(section('Prossimi appuntamenti', { action: h('a', { href: '#/calendario' }, 'Calendario') }, list(...mostrati), altriBox,
-      altri.length ? h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', onClick: (ev) => { altriBox.hidden = !altriBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altriBox.hidden)); ev.currentTarget.textContent = altriBox.hidden ? `Mostra altri ${altri.length}` : 'Mostra meno'; } }, `Mostra altri ${altri.length}`) : null));
-  }
+  if (futuri.length) root.append(section('Prossimi appuntamenti', { action: h('a', { href: '#/calendario' }, 'Calendario') }, list(...futuri.slice(0, 3))));
+  avvisiPoi.forEach((n) => root.append(n)); // gli avvisi non urgenti stanno in fondo: non spingono giù la seduta
   return root;
 }

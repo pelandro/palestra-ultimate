@@ -1,7 +1,7 @@
 // Revisione della progressione di una scheda: per ogni esercizio che cosa dicono le sedute svolte, con il perché.
 // Si applicano solo variazioni motivate (sostituire un esercizio, togliere una serie): nasce una versione nuova della scheda,
 // la precedente e le sedute già svolte non si toccano. Il carico da provare compare in seduta, non cambia la scheda.
-import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, groupF } from './kit.js';
+import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, info } from './kit.js';
 import { describePlan } from '../core/programs.js';
 import { revisioneScheda, applicaVariazioni, MOTIVI_VARIAZIONE } from '../core/progressione.js';
 import { faseDelGiorno } from '../core/fase.js';
@@ -13,7 +13,7 @@ import { avvisoFase } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 
 const AZIONI = {
-  aumenta: ['↑ Sali', 't-gym'], mantieni: ['= Resta', 't-gray'], riduci: ['↓ Scendi', 't-danger'], varia: ['↻ Varia', 't-info'], chiedi: ['? Chiedi', 't-info'], dati: ['… Pochi dati', 't-gray'],
+  aumenta: ['↑ Sali', 't-gym'], mantieni: ['= Resta', 't-gray'], riduci: ['↓ Scendi', 't-danger'], varia: ['↻ Varia', 't-info'], chiedi: ['? Da decidere', 't-info'], dati: ['… Pochi dati', 't-gray'],
 };
 
 // Chiede il motivo di una variazione: obbligatorio, scelto tra quelli concreti e scritto in poche parole.
@@ -45,7 +45,7 @@ function chiediMotivo({ titolo, suggerito = '', preselezionato = null, avviso = 
 export async function view(ctx, { id }) {
   const { repo } = ctx;
   const prog = await repo.getProgram(id);
-  if (!prog) return page({ title: 'Progressione', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
+  if (!prog) return page({ title: 'Progressione', back: { href: '#/schede', label: 'Allenamento' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
   const [exList, workouts, events, settings] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings()]);
   const exMap = new Map(exList.map((e) => [e.id, e]));
   const v = prog.active;
@@ -58,24 +58,21 @@ export async function view(ctx, { id }) {
     root.append(empty('progressi', 'Ancora nessuna seduta svolta', 'Dopo almeno due sedute con carichi e sforzo registrati qui compaiono le indicazioni, esercizio per esercizio.'));
     return root;
   }
-  const conta = (a) => decisioni.filter((d) => d.azione === a).length;
-  root.append(h('div', { class: 'tags', style: 'margin:var(--sp-3) 0' },
-    ...['aumenta', 'mantieni', 'riduci', 'varia', 'chiedi'].filter((a) => conta(a)).map((a) => h('span', { class: 'tag' }, `${AZIONI[a][0]}: ${conta(a)}`))));
-  for (const s of v.sessions) {
-    const righe = decisioni.filter((d) => d.sessionId === s.id).map((d) => {
-      const pe = s.exercises.find((x) => x.id === d.peId);
-      const ex = exMap.get(d.exerciseId);
-      const [etichetta] = AZIONI[d.azione];
-      return cell({
-        title: d.nome,
-        sub: `${describePlan(pe, ex?.measure)} · ${RUOLI[d.ruolo]}${RUOLI_CONTINUI.includes(d.ruolo) ? ' (stabile)' : ''}`,
-        right: h('span', { class: 'tag' }, etichetta),
-        onClick: () => dettaglio(d, pe, s),
-      });
-    });
-    root.append(section(s.name, {}, list(...righe)));
+  // per decisione, non per seduta: la domanda è «che cosa devo cambiare?». Prima ciò che chiede una scelta, poi «Va bene così» (chiuso).
+  const trova = (d) => { const sess = v.sessions.find((x) => x.id === d.sessionId); return { sess, pe: sess?.exercises.find((x) => x.id === d.peId) }; };
+  const riga = (d) => {
+    const { sess, pe } = trova(d);
+    return cell({ title: d.nome, sub: sess?.name, right: h('span', { class: 'tag' }, AZIONI[d.azione][0]), onClick: () => dettaglio(d, pe, sess) });
+  };
+  const daCambiare = ['aumenta', 'riduci', 'varia', 'chiedi'].flatMap((a) => decisioni.filter((d) => d.azione === a));
+  const vaBene = decisioni.filter((d) => ['mantieni', 'dati'].includes(d.azione));
+  root.append(section('Da cambiare', { info: 'Si guarda solo il lavoro svolto: servono almeno 2 sedute allo stesso carico per proporre di salire. Gli esercizi principali, di potenza e di prevenzione restano gli stessi: si cambiano solo con un motivo concreto. I complementari possono variare di più.' },
+    daCambiare.length ? list(...daCambiare.map(riga)) : h('div', { class: 'card muted' }, 'Per ora nulla da cambiare.')));
+  if (vaBene.length) {
+    const etichetta = `Va bene così (${vaBene.length})`;
+    const box = h('div', { class: 'mt-2', hidden: true }, list(...vaBene.map(riga)));
+    root.append(h('div', { class: 'sec' }, h('button', { class: 'btn sm plain pl-1', 'aria-expanded': 'false', onClick: (ev) => { box.hidden = !box.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!box.hidden)); ev.currentTarget.textContent = box.hidden ? etichetta : 'Nascondi'; } }, etichetta), box));
   }
-  root.append(groupF('Si guarda solo il lavoro svolto: servono almeno 2 sedute allo stesso carico per proporre di salire. Gli esercizi principali, di potenza e di prevenzione restano gli stessi: si cambiano solo con un motivo concreto. I complementari possono variare di più.'));
 
   async function applica(variazione, titolo, opzioniMotivo) {
     const m = await chiediMotivo({ titolo, ...opzioniMotivo });
@@ -90,7 +87,9 @@ export async function view(ctx, { id }) {
   function dettaglio(d, pe, sessione) {
     openSheet((close) => {
       const [etichetta] = AZIONI[d.azione];
-      const corpo = [h('div', { class: 'card' }, h('div', { class: 'fw-6' }, etichetta.replace(/^\S+ /, '')), h('p', { class: 'mt-2', style: 'line-height:1.45' }, d.motivo),
+      const corpo = [h('div', { class: 'card' }, h('div', { class: 'fw-6' }, etichetta.replace(/^\S+ /, '')),
+        h('p', { class: 'foot mt-1' }, `${describePlan(pe, exMap.get(d.exerciseId)?.measure)} · ${RUOLI[d.ruolo]}${RUOLI_CONTINUI.includes(d.ruolo) ? ' (stabile)' : ''}`),
+        h('p', { class: 'mt-2', style: 'line-height:1.45' }, d.motivo),
         d.dettagli.length ? h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, d.dettagli.map((x) => h('li', null, x))) : null)];
       if (d.carico) corpo.push(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `In seduta troverai la proposta ${kgFmt(d.carico.a)} kg da applicare con un tocco: la scheda non cambia.`));
       const azioni = [];

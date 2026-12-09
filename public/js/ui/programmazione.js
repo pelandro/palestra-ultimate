@@ -1,6 +1,5 @@
 import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { elencoControlli } from './controlli.js';
-import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
 // Pezzi di interfaccia della programmazione: massimali (provato, stimato, ultimo usato), motivazione di una proposta,
 // volume settimanale, revisione della progressione. Si usano i componenti di kit.js: niente stili inventati qui.
 import { h, icon, cell, list, section, groupF, groupH, openSheet, sheetBar, notice } from './kit.js';
@@ -63,7 +62,7 @@ export function spiegaProposta(entry, { nome } = {}) {
     } else if (c.formulaNota) {
       corpo.push(section('Dal massimale', {}, h('p', { class: 'muted' }, c.formulaNota)));
     }
-    corpo.push(section('Massimali e carichi', {}, blocchiRiferimento(c), groupF(NOTA_RIFERIMENTI)));
+    corpo.push(section('Massimali e carichi', { info: NOTA_RIFERIMENTI }, blocchiRiferimento(c)));
     for (const n of c.riferimento?.note || []) corpo.push(notice('info', n));
     if (c.fase && !['lontano', 'senza-calendario'].includes(c.fase)) corpo.push(notice('warn', 'La fase del calendario può consigliare di non salire: è già considerata nella proposta.'));
     return h('div', null, sheetBar(nome || entry.exerciseName, { onDone: close, doneLabel: 'Chiudi' }), ...corpo);
@@ -88,9 +87,11 @@ async function settimanaScorsa(repo, exMap, fmt) {
     chevron: false,
   }));
   const tot = cell({ title: 'Totale', value: conPrevisto ? `${fmt(fatto.serie)} su ${fmt(prevista.serie)}` : fmt(fatto.serie), sub: `${fatto.sedute} ${fatto.sedute === 1 ? 'seduta' : 'sedute'} · riscaldamento escluso${fatto.riscaldamento ? ` (${fatto.riscaldamento} serie)` : ''}`, chevron: false });
-  return section('Settimana scorsa: svolte e previste', {}, list(tot, ...celle), groupF(conPrevisto ? 'Serie dirette svolte su quelle previste dalla scheda per quella settimana. Una seduta saltata non si recupera: si riparte dalla successiva.' : 'La scheda non ha giorni scelti: si mostrano solo le serie svolte, per gruppo.'));
+  return section('Settimana scorsa: svolte e previste', { info: 'Serie dirette svolte su quelle previste dalla scheda per quella settimana. Una seduta saltata non si recupera: si riparte dalla successiva.' }, list(tot, ...celle),
+    conPrevisto ? null : groupF('Quella settimana la scheda non prevedeva sedute (nessun giorno scelto, oppure non era la scheda attuale): si mostrano solo le serie svolte.', { visibile: true }));
 }
 
+// Le sezioni della vista «Analisi» del dettaglio scheda; `importanti` = controlli importanti non ignorati (si mostra sul segmento).
 export async function sezioniScheda(ctx, prog, v, exMap) {
   const { repo } = ctx;
   const out = [];
@@ -103,8 +104,8 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     const extra = [];
     if (vol.contattiPlio) extra.push(cell({ title: 'Contatti pliometrici', value: String(vol.contattiPlio), sub: 'ripetizioni di salto in una settimana, tutti i lati', chevron: false }));
     const scorsaBlocco = prog.isCurrent ? await settimanaScorsa(repo, exMap, fmt) : null;
-    out.push(section('Volume della settimana tipo', {}, list(...righe, ...extra), h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`),
-      groupF('Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.')));
+    out.push(section('Volume della settimana tipo', { info: 'Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.' }, list(...righe, ...extra), h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`),
+      ));
     if (scorsaBlocco) out.push(scorsaBlocco);
   }
   const workouts = await repo.listWorkouts();
@@ -125,10 +126,6 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
       })));
     }
   }
-  // durata stimata di ogni seduta, confrontata con il tempo disponibile del profilo
-  const minuti = Number(profilo.minutiSeduta) || null;
-  const durate = (v.sessions || []).filter((s) => s.exercises?.length).map((s) => ({ s, d: durataSeduta(s, exMap, { recuperoPredefinito: settings.restDefaultSec }) }));
-  if (durate.length) out.push(section('Durata stimata', {}, list(...durate.map(({ s, d }) => cell({ title: s.name, value: `≈ ${d.minuti} min`, sub: minuti ? (d.minuti > minuti ? `oltre i ${minuti} minuti disponibili` : `entro i ${minuti} minuti disponibili`) : undefined, chevron: false }))), groupF(NOTA_DURATA)));
   out.push(section('Controlli sulla scheda', {}, elencoControlli(controlli, { repo, programId: prog.id, aggiorna: () => ctx.render() }),
     groupF('Sono segnalazioni, non divieti: la scheda è tua. Puoi ignorarne una scrivendo il motivo.')));
   // andamento della scheda intera nelle ultime settimane: segnali e proposte, mai applicati da soli
@@ -141,11 +138,11 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
       ...ad.segnali.map((x) => cell({ icon: 'info', tint: 't-info', title: x.testo, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
       ...ad.proposte.map((x) => cell({ icon: 'lampadina', tint: 't-ultimate', title: `Proposta: ${x.testo}`, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
     ];
-    out.push(section('Andamento della scheda', {}, righe.length ? list(...righe) : h('p', { class: 'foot' }, ad.datiInsufficienti ? 'Ancora pochi dati per valutare la scheda intera: servono alcune settimane di sedute.' : 'Nessun segnale che chieda di rivedere la scheda.'),
-      groupF(`Ultime settimane (dal ${formatDate(ad.periodo.from)}). Le proposte non si applicano da sole e non nascono da una seduta sola: se ti convincono, modifica la scheda.`)));
+    out.push(section('Andamento della scheda', { info: `Ultime settimane (dal ${formatDate(ad.periodo.from)}). Le proposte non si applicano da sole e non nascono da una seduta sola: se ti convincono, modifica la scheda.` }, righe.length ? list(...righe) : h('p', { class: 'foot' }, ad.datiInsufficienti ? 'Ancora pochi dati per valutare la scheda intera: servono alcune settimane di sedute.' : 'Nessun segnale che chieda di rivedere la scheda.'),
+      ));
   }
   out.push(section('Progressione', {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa dicono le sedute svolte, esercizio per esercizio', href: `#/schede/${prog.id}/progressione` }))));
-  return out;
+  return { sezioni: out, importanti: controlli.filter((c) => c.livello === 'importante' && !c.ignorato).length, avvisi: controlli.filter((c) => c.livello === 'avviso' && !c.ignorato).length };
 }
 
 export { icon, groupH };
