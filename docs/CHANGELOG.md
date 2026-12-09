@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.32.0
+
+Revisione dell'interfaccia, gruppo 5, terza tappa: confronto, catalogo e scheda dell'esercizio. Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Confronto tra periodi**: tre righe per gruppo e «Altre»; le note dei gruppi stanno dietro la «ⓘ» del titolo; un solo avviso anche con più segnalazioni.
+- **Catalogo degli esercizi**: «Tutti · Preferiti · Recenti» e «Filtri» sulla stessa riga, filtri attivi sotto; il conteggio compare solo con una ricerca, un filtro o una vista ristretta; l'elenco completo è diviso per gruppo muscolare.
+- **Scheda dell'esercizio**: il video sta subito sotto l'intestazione; togliere, ripristinare e aggiungere link sta dietro «Gestisci i link».
+- Prove aggiornate.
+
 ## 0.31.0
 
 Revisione dell'interfaccia, gruppo 5, seconda tappa: Profilo e dati. Nessun cambio del formato dei dati né della logica di calcolo.
