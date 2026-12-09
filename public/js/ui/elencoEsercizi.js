@@ -43,7 +43,7 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
   const haAttrezzatura = attrezzaturaPresente(profilo);
 
   const cerca = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': etichettaRicerca, onInput: (ev) => { f.query = ev.target.value; disegna(); } });
-  const vistaBox = h('div', { class: 'grow', style: 'min-width:0' });
+  const vistaBox = h('div');
   const filtriBtn = h('button', { class: 'btn sm gray filtribtn', onClick: () => { pannelloAperto = !pannelloAperto; disegna(); } });
   const barra = h('div', { class: 'filtribar nowrap' }, vistaBox, filtriBtn); // vista e «Filtri» sulla stessa riga
   const chipsBox = h('div', { class: 'filtribar' }); // i filtri attivi, ognuno si toglie con un tocco
