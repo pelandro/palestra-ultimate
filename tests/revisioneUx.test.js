@@ -238,7 +238,8 @@ const leggi = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 test('Oggi: nessuna duplicazione delle azioni di aggiunta e ordine delle sezioni', () => {
   const oggi = leggi('js/ui/oggi.js');
   assert.ok(!/section\('Registra'/.test(oggi), 'la griglia «Registra» duplicava il «+» in alto');
-  assert.match(oggi, /aggiungi\(ctx, today\)/, 'una sola funzione per tutte le azioni di aggiunta');
+  assert.match(oggi, /menuAggiungi\(ctx, today\)/, 'una sola funzione per tutte le azioni di aggiunta');
+  assert.ok(!/async function (aggiungi|occMenu)\b/.test(oggi), 'i menu stanno in azioni.js, condivisi con il calendario');
   const ordine = ['heroOggi(', "'Questa settimana'", 'recoveryToday(', "'Suggerimenti'", "'Attività recenti'", "'Prossimi appuntamenti'"].map((k) => oggi.indexOf(k, oggi.indexOf('export async function view')));
   assert.ok(ordine.every((x) => x > 0), 'tutte le sezioni ci sono');
   assert.deepEqual([...ordine].sort((a, b) => a - b), ordine, 'seduta di oggi, settimana, recupero, suggerimenti, recenti, futuri');

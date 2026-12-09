@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.27.0
+
+Revisione dell'interfaccia, gruppo 3 di 6 («Aggiungere e registrare»). Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Un solo menu «+»** (`menuAggiungi` in `azioni.js`) in Oggi e in tutto il Calendario (mese, settimana, giorno): aggiunge al giorno che stai guardando (nel mese, quello selezionato). Seduta libera solo per oggi o un giorno passato. Spariscono i due pulsanti «Attività» e «Seduta libera» sotto il giorno; un giorno vuoto ha la riga «Aggiungi».
+- **Un solo menu per la seduta prevista** (`menuOccorrenza`): «Inizia», «Registra la seduta svolta» o «Falla oggi» secondo il giorno, poi «Sposta» e «Segna come saltata».
+- **Nuova attività in un passo**: tipo, quando e, per oggi o un giorno passato, «Già svolta» con sforzo e partite nello stesso modulo (senza più il secondo pannello «Com'è andata?»); nome, luogo e note stanno dietro «Altri dettagli» (nei tornei restano in vista). Un solo pulsante «Salva» in alto.
+- **Oggi**: la seduta di oggi mostra la durata stimata e non ha più il bordo colorato; striscia dei sette giorni con i pallini (un tocco apre il giorno) e la prossima gara dei 14 giorni con i giorni che mancano; un solo suggerimento in vista e «Altri suggerimenti (n)»; ultima seduta e ultimi record senza aperture; al massimo 3 appuntamenti; gli avvisi non urgenti (backup, installazione) in fondo; se ci sono due sedute aperte si vedono entrambe; benvenuto che porta alla creazione guidata.
+- **Calendario**: legenda dei pallini dietro «ⓘ»; settimana con tre numeri (palestra, attività, carico) in una scheda sola e la spiegazione del carico dietro «ⓘ».
+- **Dettaglio attività**: «Riporta a in programma», «Annulla» ed «Elimina» (rosso) nel menu «⋯» in alto.
+- Il pannello «Hai già una seduta in corso» ha la barra con «Annulla» come gli altri.
+- Prove aggiornate (modulo attività in un passo, menu «⋯» dell'attività, menu «+» condiviso).
+
 ## 0.26.0
 
 Revisione dell'interfaccia, gruppo 2 di 6 («Spiegazioni e colori»). Nessun cambio del formato dei dati né della logica di calcolo.

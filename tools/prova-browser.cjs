@@ -136,7 +136,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.evaluate(() => window.scrollTo(0, 300)); await page.locator('label.field', { hasText: 'Note' }).locator('textarea').blur(); await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0, 'il documento non deve restare scorso');
   await shot('11-nuovo-torneo');
-  await btn('Aggiungi attività').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('h1:text("Coppa di prova")');
   await shot('12-torneo');
   await vai('oggi');
@@ -150,12 +150,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('5. Allenamento di Ultimate svolto con carico');
   await vai(`attivita/nuova?tipo=ultimate&data=${giorno(0)}`);
-  await btn('Aggiungi attività').click();
-  await page.waitForSelector('text=Com\'è andata?');
-  await btn('Svolta').click();
-  await sheet().locator('label.field', { hasText: 'Durata' }).locator('input').fill('90');
-  await sheet().getByRole('group', { name: /Sforzo/ }).getByRole('button', { name: '7', exact: true }).click();
-  await sheet().getByRole('button', { name: 'Salva' }).click();
+  // un solo passo: «Già svolta» è acceso per oggi, durata e sforzo si scrivono nello stesso modulo
+  assert.ok(await page.getByRole('switch', { name: 'Già svolta' }).isChecked(), 'per un giorno già arrivato l\'attività si registra subito');
+  await page.locator('label.field', { hasText: 'Durata' }).locator('input').fill('90');
+  await page.getByRole('group', { name: /Sforzo/ }).getByRole('button', { name: '7', exact: true }).click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('text=Carico registrato');
   assert.ok(await page.locator('.mid', { hasText: '630' }).count(), 'carico 90 × 7 = 630');
 
@@ -294,7 +293,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai(`calendario/giorno/${giorno(2)}`);
   await page.locator('a.cell', { hasText: 'Coppa di prova' }).first().click();
   await page.waitForSelector('h1:text("Coppa di prova")');
-  await page.locator('.cell', { hasText: 'Elimina' }).click();
+  await btn('Altre azioni').click();
+  await sheet().locator('button.cell', { hasText: 'Elimina' }).click();
   await sheet().getByRole('button', { name: 'Elimina' }).click();
   await page.waitForSelector('.toast');
   await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();

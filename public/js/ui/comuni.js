@@ -101,12 +101,12 @@ export function statTile(value, label, { unit, icon: ic, tint } = {}) {
 export async function conControlloSeduta(ctx, avvia) {
   const running = await ctx.repo.inProgress();
   if (!running) return avvia();
-  return openSheet((close) => h('div', null, h('h2', null, 'Hai già una seduta in corso'),
+  return openSheet((close, cancel) => h('div', null, sheetBar('Hai già una seduta in corso', { onCancel: cancel }),
     h('p', { class: 'muted mb-4' }, `«${running.name}» del ${formatDate(running.date)} non è ancora chiusa.`),
     h('div', { class: 'stack' },
       h('button', { class: 'btn primary block', onClick: () => { close(); ctx.go(`#/seduta/${running.id}`); } }, 'Riprendi quella'),
       h('button', { class: 'btn gray block', onClick: () => { close(); avvia(); } }, 'Inizia una nuova (l\'altra resta aperta)'),
-      h('button', { class: 'btn plain block', onClick: () => close() }, 'Annulla'))));
+      h('button', { class: 'btn plain block', onClick: () => close() }, 'Annulla'))), { label: 'Hai già una seduta in corso' });
 }
 
 export function undoToast(msg, fn) {

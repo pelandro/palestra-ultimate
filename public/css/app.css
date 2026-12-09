@@ -308,6 +308,8 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .grid2 > *, .row > .field { min-width: 0; } /* sugli schermi stretti i campi (soprattutto le date) non allargano la riga */
 .grid2 > .card + .card { margin-top: 0; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.grid3 .k { font-size: var(--fs-sub); font-weight: 600; }
 
 .list { background: var(--surface); border-radius: var(--r); overflow: hidden; }
 .cell {
@@ -832,7 +834,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .card > .list:empty { display: none; }
 
 /* Scheda «oggi tocca a te»: la prima cosa da vedere nella schermata Oggi */
-.card.hero { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); margin-bottom: 4px; }
+.card.hero { margin-bottom: 4px; }
 .card.hero.done { box-shadow: none; }
 
 /* Alternativa testuale dei grafici */

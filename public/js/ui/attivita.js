@@ -1,5 +1,5 @@
 // Attività sportive: creazione/modifica e dettaglio con registrazione del carico effettivo.
-import { h, icon, page, list, cell, navButton, badge, openSheet, sheetBar, askConfirm, toast, tile, empty, groupH, groupF } from './kit.js';
+import { h, icon, page, list, cell, navButton, badge, openSheet, sheetBar, askConfirm, chooseAction, toast, tile, empty, groupH, groupF, switchEl } from './kit.js';
 import { replace } from './dom.js';
 import { TIPI_EVENTO, eventTitle, eventLoad, eventDays, eventDayRows, eventTotals, recordingMode, normalizeEvent, normalizzaGiornata, validateEvent } from '../core/eventi.js';
 import { dateStr, formatDate, monthKey, capitalize, daysBetween, addDays } from '../core/dates.js';
@@ -43,46 +43,72 @@ export async function form(ctx, params) {
   }
   function cambiaFine(v) { d.endDate = v; avvisoFine(); }
 
+  // «Com'è andata» direttamente nel modulo: per un'attività di oggi o di un giorno passato (una sola giornata) si registra tutto in un passo.
+  // Tutto facoltativo: la durata è quella del campo «Durata», lo sforzo e le partite si aggiungono qui; niente si stima.
+  const a = { rpe: null, games: null };
+  let svolta = null; // null = ancora da decidere (si decide alla prima apertura in base alla data)
+  let altriAperti = !!(editing && (editing.title || editing.location || editing.note)) || d.type === 'torneo';
+  const unGiorno = () => !(TIPI_EVENTO[d.type].piuGiorni && d.endDate && d.endDate > d.date);
+  const puoRegistrare = () => !editing && ['ultimate', 'partita', 'torneo', 'altro'].includes(d.type) && !!d.date && d.date <= dateStr() && unGiorno();
   function draw() {
     endInput = null;
     const t = TIPI_EVENTO[d.type];
-    const types = h('div', { class: 'grid2 gap-2', role: 'radiogroup', 'aria-label': 'Tipo di attività', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
-      Object.entries(TIPI_EVENTO).map(([k, v]) => h('button', { class: 'card tap', role: 'radio', 'aria-checked': String(d.type === k), style: `padding:var(--sp-3) var(--sp-2);text-align:center;${d.type === k ? 'box-shadow:inset 0 0 0 2px var(--accent)' : ''}`, onClick: () => { d.type = k; draw(); } },
-        tile(v.icona, `t-${k}`, true), h('div', { class: 'fs-foot mt-2 fw-6' }, v.breve))));
+    if (svolta === null) svolta = puoRegistrare() && d.type !== 'torneo';
+    const types = h('div', { class: 'chips', role: 'group', 'aria-label': 'Tipo di attività' },
+      Object.entries(TIPI_EVENTO).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(d.type === k), onClick: () => { d.type = k; if (k === 'torneo') altriAperti = true; svolta = null; draw(); } }, icon(v.icona), v.breve)));
+    const registra = puoRegistrare();
+    const nome = field('Nome (facoltativo)', h('input', { type: 'text', value: d.title, placeholder: d.type === 'torneo' ? 'Per esempio: Campionato regionale' : t.label, onInput: (e) => { d.title = e.target.value; } }));
+    const luogo = field('Luogo (facoltativo)', h('input', { type: 'text', value: d.location, onInput: (e) => { d.location = e.target.value; } }));
+    const note = field('Note', h('textarea', { placeholder: 'Per esempio: obiettivi, avversari, sensazioni', onInput: (e) => { d.note = e.target.value; } }, d.note || ''));
+    const importanza = ['torneo', 'partita'].includes(d.type) ? h('div', null, groupH('Importanza (facoltativa)'),
+      h('div', { class: 'chips mb-2' }, PRIORITA.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(d.priority === k), onClick: () => { d.priority = d.priority === k ? '' : k; draw(); } }, l))),
+      groupF('Serve a pianificare il carico in vista delle gare più importanti.')) : null;
+    // nei tornei nome, luogo e importanza contano per la fase della stagione: restano in vista; per il resto si apre «Altri dettagli»
+    const dettagli = d.type === 'torneo' ? [nome, luogo, importanza, note] : [
+      h('button', { class: 'btn plain sm pl-0 mt-2', 'aria-expanded': String(altriAperti), onClick: () => { altriAperti = !altriAperti; draw(); } }, icon(altriAperti ? 'su' : 'giu'), 'Altri dettagli (nome, luogo, note)'),
+      altriAperti ? h('div', null, nome, d.type !== 'riposo' ? luogo : null, importanza, note) : null];
     replace(body,
       groupH('Tipo'), types,
-      groupH('Dettagli'),
-      field('Nome (facoltativo)', h('input', { type: 'text', value: d.title, placeholder: d.type === 'torneo' ? 'Per esempio: Campionato regionale' : t.label, onInput: (e) => { d.title = e.target.value; } })),
+      groupH('Quando'),
       h('div', { class: 'grid2' },
-        field(t.piuGiorni ? 'Dal' : 'Giorno', h('input', { type: 'date', value: d.date, onInput: (e) => cambiaInizio(e.target.value) })),
-        t.piuGiorni ? field('Al (facoltativo)', endInput = h('input', { type: 'date', value: d.endDate && d.endDate !== d.date ? d.endDate : '', min: d.date, onInput: (e) => cambiaFine(e.target.value) })) : field('Ora (facoltativa)', h('input', { type: 'time', value: d.time, onInput: (e) => { d.time = e.target.value; } }))),
+        field(t.piuGiorni ? 'Dal' : 'Giorno', h('input', { type: 'date', value: d.date, onInput: (e) => { cambiaInizio(e.target.value); if (puoRegistrare() !== registra) draw(); } })),
+        t.piuGiorni ? field('Al (facoltativo)', endInput = h('input', { type: 'date', value: d.endDate && d.endDate !== d.date ? d.endDate : '', min: d.date, onInput: (e) => { cambiaFine(e.target.value); if (puoRegistrare() !== registra) draw(); } })) : field('Ora (facoltativa)', h('input', { type: 'time', value: d.time, onInput: (e) => { d.time = e.target.value; } }))),
       d.type !== 'riposo' ? h('div', { class: 'grid2' },
         field('Durata (min)', numInput('plannedMin', d.type === 'torneo' ? 'totale' : 'es. 90')),
-        d.type === 'torneo' ? field('Partite previste', numInput('gamesPlanned', 'es. 6')) : field('Luogo (facoltativo)', h('input', { type: 'text', value: d.location, onInput: (e) => { d.location = e.target.value; } }))) : null,
-      d.type === 'torneo' ? field('Luogo (facoltativo)', h('input', { type: 'text', value: d.location, onInput: (e) => { d.location = e.target.value; } })) : null,
-      ['torneo', 'partita'].includes(d.type) ? h('div', null, groupH('Importanza (facoltativa)'),
-        h('div', { class: 'chips mb-2' }, PRIORITA.map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(d.priority === k), onClick: () => { d.priority = d.priority === k ? '' : k; draw(); } }, l))),
-        groupF('Serve a pianificare il carico in vista delle gare più importanti.')) : null,
-      field('Note', h('textarea', { placeholder: 'Per esempio: obiettivi, avversari, sensazioni', onInput: (e) => { d.note = e.target.value; } }, d.note || '')),
+        d.type === 'torneo' ? field('Partite previste', numInput('gamesPlanned', 'es. 6')) : null) : null,
+      registra ? h('div', { class: 'mt-3' },
+        groupH('Com\'è andata'),
+        list(h('div', { class: 'cell' }, h('span', { class: 't grow' }, 'Già svolta'), switchEl(svolta, (v) => { svolta = v; draw(); }, 'Già svolta'))),
+        svolta ? h('div', null,
+          h('div', { class: 'flabel mt-3' }, 'Sforzo percepito (RPE 1–10, facoltativo)'), rpeGrid(),
+          ['partita', 'torneo'].includes(d.type) ? field('Partite giocate (facoltativo)', h('input', { type: 'text', inputmode: 'numeric', value: a.games ?? '', onInput: (e) => { const v = parseInt(e.target.value, 10); a.games = Number.isFinite(v) ? v : null; } })) : null,
+          groupF('Con durata e sforzo l\'app calcola il carico (RPE × minuti). Se non li sai, lasciali vuoti: non viene stimato nulla.')) : groupF('Resta «da registrare»: potrai dire com\'è andata dal dettaglio.')) : null,
+      ...dettagli,
       d.garminIds?.length ? groupF(`Ora e durata vengono dall'orologio (${d.garminIds.length === 1 ? 'un\'attività' : `${d.garminIds.length} attività`} di Garmin). Dopo il salvataggio scrivi quanto è stato faticoso.`) : null);
   }
+  const rpeGrid = () => {
+    const row = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo percepito da 1 a 10' });
+    const drawR = () => row.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(a.rpe === v), onClick: () => { a.rpe = a.rpe === v ? null : v; drawR(); } }, String(v))));
+    drawR();
+    return row;
+  };
   draw();
 
   async function save() {
-    const rec = normalizeEvent({ ...d, status: d.status || 'programmato' });
+    const subito = puoRegistrare() && svolta; // registrata nello stesso passo: stato «svolto» con i dati di «Com'è andata»
+    const rec = normalizeEvent({ ...d, status: subito ? 'svolto' : (d.status || 'programmato'), ...(subito ? { actual: { durationMin: d.plannedMin, rpe: a.rpe, games: a.games ?? (d.type === 'partita' ? 1 : d.gamesPlanned ?? null), note: '' } } : {}) });
     const errs = validateEvent(rec);
     if (errs.length) { replace(errBox, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, errs.join(' ')))); errBox.scrollIntoView({ block: 'center' }); return; }
     try {
       const saved = await repo.saveEvent(rec);
       toast(editing ? 'Attività aggiornata' : 'Attività aggiunta');
       // dall'orologio e già svolta: si apre subito «Com'è andata?» con i minuti misurati, manca solo la fatica
-      go(`#/attivita/${saved.id}${daOrologio && saved.date <= dateStr() ? '?registra=1' : ''}`);
+      go(`#/attivita/${saved.id}${daOrologio && !subito && saved.date <= dateStr() ? '?registra=1' : ''}`);
     } catch (e) { replace(errBox, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, e.message))); }
   }
   const back = editing ? `#/attivita/${editing.id}` : `#/calendario/${monthKey(d.date || dateStr())}?g=${d.date || dateStr()}`;
   return page({ title: editing ? 'Modifica attività' : 'Nuova attività', large: false, back: { href: back, label: 'Annulla' }, actions: [navButton('Salva', { onClick: save, strong: true })] },
-    h('div', { style: 'height:8px' }), errBox, body,
-    h('button', { class: 'btn primary block mt-2', onClick: save }, editing ? 'Salva modifiche' : 'Aggiungi attività'));
+    h('div', { style: 'height:8px' }), errBox, body);
 }
 
 function registerSheet(ctx, e) {
@@ -189,7 +215,7 @@ export async function detail(ctx, params) {
   const dd = daysBetween(today, e.date);
   const quando = e.status === 'programmato' && dd > 0 ? ` · ${dd === 1 ? 'domani' : `tra ${dd} giorni`}` : e.status === 'programmato' && dd === 0 ? ' · oggi' : '';
   const when = (days.length > 1 ? `${formatDate(e.date)} – ${formatDate(e.endDate)} · ${days.length} giorni` : capitalize(formatDate(e.date, { weekday: true }))) + quando;
-  const root = page({ title: eventTitle(e), sub: when, back: { href: `#/calendario/${monthKey(e.date)}?g=${e.date}`, label: 'Calendario' }, actions: [navButton('Modifica', { href: `#/attivita/${e.id}/modifica` })] });
+  const root = page({ title: eventTitle(e), sub: when, back: { href: `#/calendario/${monthKey(e.date)}?g=${e.date}`, label: 'Calendario' }, actions: [navButton('Modifica', { href: `#/attivita/${e.id}/modifica` }), navButton('menu', { onClick: () => menuAttivita(), label: 'Altre azioni' })] });
   if (e.deletedAt) root.append(h('div', { class: 'notice warn' }, icon('attenzione'), h('div', { class: 'grow' }, 'Questa attività è stata eliminata.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreEvent(e.id); ctx.render(); } }, 'Ripristina')));
 
   root.append(h('div', { class: 'card' },
@@ -226,17 +252,23 @@ export async function detail(ctx, params) {
   }
   if (e.type === 'test') root.append(h('a', { class: 'btn gray block mt-3', href: `#/progressi/test?nuovo=1&data=${e.date}` }, icon('cronometro'), 'Registra i risultati dei test'));
 
-  const acts = [];
-  if (['saltato', 'svolto'].includes(e.status)) acts.push(cell({ title: 'Riporta a «in programma»', cls: 'accent', chevron: false, onClick: async () => { await repo.saveEvent({ id: e.id, status: 'programmato', actual: null }); toast('Esito tolto'); ctx.render(); } }));
-  if (e.status !== 'annullato') acts.push(cell({ title: 'Annulla l\'attività', cls: 'accent', chevron: false, onClick: async () => { await repo.saveEvent({ id: e.id, status: 'annullato' }); undoToast('Attività annullata', async () => { await repo.saveEvent({ id: e.id, status: 'programmato' }); ctx.render(); }); ctx.render(); } }));
-  else acts.push(cell({ title: 'Ripristina (in programma)', cls: 'accent', chevron: false, onClick: async () => { await repo.saveEvent({ id: e.id, status: 'programmato' }); ctx.render(); } }));
-  if (!e.deletedAt) acts.push(cell({ title: 'Elimina', cls: 'danger', chevron: false, onClick: async () => {
-    if (!(await askConfirm({ title: 'Eliminare l\'attività?', text: 'Sparirà dal calendario e dal carico. Potrai annullare subito dopo.', ok: 'Elimina', danger: true }))) return;
-    await repo.deleteEvent(e.id);
-    go(`#/calendario/${monthKey(e.date)}?g=${e.date}`);
-    undoToast('Attività eliminata', async () => { await repo.restoreEvent(e.id); go(`#/attivita/${e.id}`); });
-  } }));
-  root.append(h('div', { class: 'sec' }, list(...acts)));
+  // le azioni rare stanno nel menu «⋯» in alto: la pagina mostra solo l'attività (elimina in rosso, per ultimo)
+  async function menuAttivita() {
+    const v = await chooseAction(eventTitle(e), [
+      ['saltato', 'svolto'].includes(e.status) ? { label: 'Riporta a «in programma»', value: 'riporta', icon: 'ripristina' } : null,
+      e.status !== 'annullato' ? { label: 'Annulla l\'attività', value: 'annulla', icon: 'salta' } : { label: 'Ripristina (in programma)', value: 'ripristina', icon: 'ripristina' },
+      !e.deletedAt ? { label: 'Elimina', value: 'elimina', icon: 'cestino', danger: true } : null,
+    ].filter(Boolean));
+    if (v === 'riporta') { await repo.saveEvent({ id: e.id, status: 'programmato', actual: null }); toast('Esito tolto'); ctx.render(); }
+    if (v === 'annulla') { await repo.saveEvent({ id: e.id, status: 'annullato' }); undoToast('Attività annullata', async () => { await repo.saveEvent({ id: e.id, status: 'programmato' }); ctx.render(); }); ctx.render(); }
+    if (v === 'ripristina') { await repo.saveEvent({ id: e.id, status: 'programmato' }); ctx.render(); }
+    if (v === 'elimina') {
+      if (!(await askConfirm({ title: 'Eliminare l\'attività?', text: 'Sparirà dal calendario e dal carico. Potrai annullare subito dopo.', ok: 'Elimina', danger: true }))) return;
+      await repo.deleteEvent(e.id);
+      go(`#/calendario/${monthKey(e.date)}?g=${e.date}`);
+      undoToast('Attività eliminata', async () => { await repo.restoreEvent(e.id); go(`#/attivita/${e.id}`); });
+    }
+  }
   // arrivando dal modulo precompilato dall'orologio: «Com'è andata?» si apre da solo una volta (la richiesta si toglie dall'indirizzo)
   if (params.query?.get('registra') === '1') {
     history.replaceState(history.state, '', `#/attivita/${e.id}`);
