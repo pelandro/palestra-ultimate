@@ -1,6 +1,5 @@
 import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { elencoControlli } from './controlli.js';
-import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
 // Pezzi di interfaccia della programmazione: massimali (provato, stimato, ultimo usato), motivazione di una proposta,
 // volume settimanale, revisione della progressione. Si usano i componenti di kit.js: niente stili inventati qui.
 import { h, icon, cell, list, section, groupF, groupH, openSheet, sheetBar, notice } from './kit.js';
@@ -92,6 +91,7 @@ async function settimanaScorsa(repo, exMap, fmt) {
     conPrevisto ? null : groupF('Quella settimana la scheda non prevedeva sedute (nessun giorno scelto, oppure non era la scheda attuale): si mostrano solo le serie svolte.', { visibile: true }));
 }
 
+// Le sezioni della vista «Analisi» del dettaglio scheda; `importanti` = controlli importanti non ignorati (si mostra sul segmento).
 export async function sezioniScheda(ctx, prog, v, exMap) {
   const { repo } = ctx;
   const out = [];
@@ -126,10 +126,6 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
       })));
     }
   }
-  // durata stimata di ogni seduta, confrontata con il tempo disponibile del profilo
-  const minuti = Number(profilo.minutiSeduta) || null;
-  const durate = (v.sessions || []).filter((s) => s.exercises?.length).map((s) => ({ s, d: durataSeduta(s, exMap, { recuperoPredefinito: settings.restDefaultSec }) }));
-  if (durate.length) out.push(section('Durata stimata', { info: NOTA_DURATA }, list(...durate.map(({ s, d }) => cell({ title: s.name, value: `≈ ${d.minuti} min`, sub: minuti ? (d.minuti > minuti ? `oltre i ${minuti} minuti disponibili` : `entro i ${minuti} minuti disponibili`) : undefined, chevron: false })))));
   out.push(section('Controlli sulla scheda', {}, elencoControlli(controlli, { repo, programId: prog.id, aggiorna: () => ctx.render() }),
     groupF('Sono segnalazioni, non divieti: la scheda è tua. Puoi ignorarne una scrivendo il motivo.')));
   // andamento della scheda intera nelle ultime settimane: segnali e proposte, mai applicati da soli
@@ -146,7 +142,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
       ));
   }
   out.push(section('Progressione', {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa dicono le sedute svolte, esercizio per esercizio', href: `#/schede/${prog.id}/progressione` }))));
-  return out;
+  return { sezioni: out, importanti: controlli.filter((c) => c.livello === 'importante' && !c.ignorato).length, avvisi: controlli.filter((c) => c.livello === 'avviso' && !c.ignorato).length };
 }
 
 export { icon, groupH };

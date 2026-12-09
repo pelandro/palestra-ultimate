@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.28.0
+
+Revisione dell'interfaccia, gruppo 4 di 6 («Allenamento»). Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Elenco schede**: la scheda attuale è una card con «3 sedute · Lun Mer Ven», la prossima seduta e i pulsanti «Inizia la prossima» e «Apri»; le altre schede sono una lista semplice (senza «versione n»); le archiviate stanno dietro «Archiviate (n)». Quando esiste già una scheda, i modi per crearne un'altra sono una sola riga «Nuova scheda…» (e il «+» in alto) che apre un menu: guida, Claude, a mano, importa. Con nessuna scheda restano visibili i tre modi. Una proposta di Claude da rivedere ha un avviso in cima.
+- **Dettaglio scheda in tre viste**: **Sedute** (stato in una riga; per ogni seduta i giorni come sette pallini, la durata stimata e «Inizia»), **Analisi** (volume, settimana scorsa, controlli, andamento, progressione; il segmento mostra quanti controlli importanti ci sono: «Analisi · 2») e **Storia** (com'è andata, versioni, archivia o elimina). La vista scelta resta se la pagina si ridisegna.
+- **Editor della scheda**: un solo «Salva» (in alto) e «Annulla» come testo, senza la freccia dell'«indietro»; le righe degli esercizi mostrano solo nome e prescrizione (spostare e togliere stanno nel pannello dell'esercizio, le azioni della seduta nel suo menu «⋯»); «Controlli sulla scheda» è una riga di stato aggiornata mentre si modifica («1 importante · 2 avvisi»), un tocco apre il dettaglio.
+- **Pannello della prescrizione**: serie e ripetizioni (o durata) in una riga, sforzo e recupero nell'altra; «Serie per lato» e «Superset» solo dove servono; ruolo, intento, criterio di carico, progressione, motivo e note dietro «Dettagli (facoltativi)» con il numero dei campi compilati.
+- **Progressione per decisione**: prima «Da cambiare» (sali, scendi, varia, da decidere), poi «Va bene così» chiuso; «Chiedi» diventa «Da decidere»; prescrizione e ruolo stanno nel pannello di dettaglio; la nota lunga è dietro «ⓘ».
+- «Annulla» come pulsante di sinistra non ha più la freccia (modulo attività, editor della scheda, esercizio personale).
+- Il pannello «Hai già una seduta in corso» ha la sua barra.
+- Prove aggiornate (viste del dettaglio, pannello dell'esercizio, menu «Nuova scheda…», progressione).
+
 ## 0.27.0
 
 Revisione dell'interfaccia, gruppo 3 di 6 («Aggiungere e registrare»). Nessun cambio del formato dei dati né della logica di calcolo.

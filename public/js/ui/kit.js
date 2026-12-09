@@ -327,7 +327,9 @@ export function page({ title, sub, eyebrow, back, actions = [], large = true }, 
 }
 
 function backLink({ href, label = 'Indietro', onClick }) {
-  const a = h(onClick ? 'button' : 'a', { class: 'back', href: onClick ? null : href, 'aria-label': `Indietro: ${label}`, onClick }, icon('indietro'), h('span', null, label));
+  // «Annulla» è un'azione, non un «indietro»: testo semplice, senza la freccia
+  const annulla = label === 'Annulla';
+  const a = h(onClick ? 'button' : 'a', { class: 'back', href: onClick ? null : href, 'aria-label': annulla ? 'Annulla' : `Indietro: ${label}`, onClick }, annulla ? null : icon('indietro'), h('span', null, label));
   return a;
 }
 

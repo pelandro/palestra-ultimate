@@ -40,6 +40,10 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // attende la fine delle animazioni finite (le entrate dei pannelli e delle schermate), non di quelle continue
   const fermo = () => page.waitForFunction(() => document.getAnimations().filter((x) => x.playState === 'running' && !(x instanceof CSSTransition) && x.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 3000 });
   const sheet = () => page.locator('.sheet');
+  // editor scheda: spostare e togliere un esercizio si fa dal suo pannello (nella riga resta solo il testo)
+  const apriEsercizio = async (nome) => { await page.locator(`.cell:has-text("${nome}") button[aria-label^="Modifica"]`).click(); await page.waitForSelector('.sheet .sheet-bar'); };
+  const spostaEsercizio = async (nome, verso) => { await apriEsercizio(nome); await sheet().locator(`button[aria-label="${verso}"]`).click(); await page.waitForSelector('.sheet', { state: 'detached' }); };
+  const statoSposta = async (nome, verso) => { await apriEsercizio(nome); const d = await sheet().locator(`button[aria-label="${verso}"]`).isDisabled(); await sheet().getByRole('button', { name: 'Fine' }).click(); await page.waitForSelector('.sheet', { state: 'detached' }); return d; };
   // azioni rare della seduta: stanno nel menu «⋯» in alto (annullare, cambiare data o esito, riaprire)
   const dalMenuSeduta = async (voce) => { await page.getByRole('button', { name: 'Altre azioni della seduta' }).click(); await sheet().locator('button.cell', { hasText: voce }).click(); };
   const vai = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(250); };
@@ -62,7 +66,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   }
   for (const g of ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica']) await page.getByRole('button', { name: g, exact: true }).click();
   await shot('03-editor-scheda');
-  await btn('Salva scheda').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('text=Scheda attuale');
   await shot('04-scheda-dettaglio');
 
@@ -348,8 +352,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   });
   const contaSedute = () => page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return JSON.stringify(await createRepo(await openBackend()).listWorkouts()); });
   const sedutePrima = await contaSedute();
-  await vai('schede'); await page.waitForSelector('text=Chiedi una scheda a Claude'); await shot('29-schede-con-claude');
-  await page.locator('a.cell', { hasText: 'Chiedi una scheda a Claude' }).click();
+  // con una scheda già presente i modi di crearne un'altra stanno in un solo menu «Nuova scheda…»
+  await vai('schede'); await page.waitForSelector('text=Nuova scheda…'); await shot('29-schede-con-claude');
+  assert.equal(await page.locator('a.cell:has-text("Chiedi una scheda a Claude")').count(), 0, 'le tre righe grandi non si ripetono a ogni visita');
+  await page.locator('button.cell', { hasText: 'Nuova scheda…' }).click();
+  await sheet().getByRole('button', { name: /Chiedi a Claude/ }).click();
   await page.waitForSelector('text=Cosa viene copiato');
   await shot('30-chiedi-a-claude');
   await controlloModuli(page, '30-chiedi-a-claude');
@@ -419,6 +426,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Approva').click();
   await sheet().getByRole('button', { name: 'Approva' }).click();
   await page.waitForSelector('h1:text("Prova forza")');
+  await btn('Storia').click(); // le versioni stanno nella vista «Storia»
   await page.waitForSelector('text=Versione 2 · attiva');
   assert.equal(await contaSedute(), sedutePrima, 'lo storico delle sedute è intatto dopo l\'approvazione');
   await shot('36-scheda-versione-ai');
@@ -656,17 +664,20 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('10c2. Revisione dell\'interfaccia: editor, preferiti, recenti, filtri, attrezzatura, Oggi, Progressi e confronto');
   // editor: i comandi di spostamento si spengono ai bordi (qui ci sono una seduta e un esercizio)
-  assert.equal(await page.locator('button[aria-label="Sposta seduta su"]').first().isDisabled(), true, 'prima seduta: «Sposta seduta su» spento');
-  assert.equal(await page.locator('button[aria-label="Sposta seduta giù"]').first().isDisabled(), true, 'unica seduta: «Sposta seduta giù» spento');
-  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta su"]').isDisabled(), true, 'primo esercizio: «Sposta su» spento');
-  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta giù"]').isDisabled(), true, 'unico esercizio: «Sposta giù» spento');
+  // (con una sola seduta il menu della seduta non offre «Sposta»: ai bordi le voci non ci sono)
+  await page.getByRole('button', { name: /Altre azioni di/ }).first().click();
+  assert.equal(await sheet().getByRole('button', { name: 'Sposta su' }).count() + await sheet().getByRole('button', { name: 'Sposta giù' }).count(), 0, 'unica seduta: nessuno spostamento offerto');
+  await sheet().getByRole('button', { name: 'Annulla' }).last().click();
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  assert.equal(await statoSposta('Curl con bilanciere', 'Sposta su'), true, 'primo esercizio: «Sposta su» spento');
+  assert.equal(await statoSposta('Curl con bilanciere', 'Sposta giù'), true, 'unico esercizio: «Sposta giù» spento');
   await btn('Aggiungi esercizio').click();
   await page.getByLabel('Cerca esercizio').fill('goblet');
   await sheet().locator('.rowmain', { hasText: 'Goblet squat' }).first().click();
   await sheet().getByRole('button', { name: 'Fine' }).click();
-  assert.equal(await page.locator('.cell:has-text("Curl con bilanciere") button[aria-label="Sposta giù"]').isDisabled(), false, 'ora il primo si può spostare giù');
-  assert.equal(await page.locator('.cell:has-text("Goblet squat") button[aria-label="Sposta giù"]').isDisabled(), true, 'ultimo: «Sposta giù» spento');
-  assert.equal(await page.locator('.cell:has-text("Goblet squat") button[aria-label="Sposta su"]').isDisabled(), false);
+  assert.equal(await statoSposta('Curl con bilanciere', 'Sposta giù'), false, 'ora il primo si può spostare giù');
+  assert.equal(await statoSposta('Goblet squat', 'Sposta giù'), true, 'ultimo: «Sposta giù» spento');
+  assert.equal(await statoSposta('Goblet squat', 'Sposta su'), false);
   await shot('49-editor-frecce-spente');
   // Oggi: un solo menu per aggiungere (niente griglia «Registra» che lo ripete)
   await vai('oggi');
@@ -751,7 +762,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [w, hgt] of [[390, 844], [320, 568]]) {
     await page.setViewportSize({ width: w, height: hgt });
     await vai('schede');
-    await page.getByRole('link', { name: /Crea con la guida/ }).click();
+    await page.locator('button.cell', { hasText: 'Nuova scheda…' }).click();
+    await sheet().getByRole('button', { name: /Crea con la guida/ }).click();
     // percorso a passi: se il profilo ha già i dati principali si parte dalle risposte, altrimenti dal passo 1
     await page.waitForSelector('h2:text("Obiettivo"), h2:text("Le tue risposte")');
     if (await page.locator('h2:text("Le tue risposte")').count()) {
@@ -822,7 +834,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('text=Bozza dalla creazione guidata.');
   assert.ok(await page.locator('.cell .t').count() >= 12, 'la bozza arriva nell\'editor con i suoi esercizi');
   await shot('55c-guidata-editor');
-  await page.getByRole('button', { name: /Indietro: Annulla/ }).click();
+  await page.locator('header.nav .back', { hasText: 'Annulla' }).click();
   await btn('Esci senza salvare').click();
   await page.waitForFunction(() => location.hash === '#/schede');
 
@@ -872,6 +884,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   });
   // scheda: volume della settimana tipo, controlli, progressione
   await vai(`schede/${seme.id}`);
+  // il dettaglio ha tre viste: Sedute (predefinita), Analisi, Storia
+  assert.ok(await btn('Sedute').getAttribute('aria-pressed') === 'true', 'si apre sulle sedute');
+  assert.ok(await page.locator('.gg').count(), 'i giorni di ogni seduta come pallini');
+  assert.ok(await page.locator('.sec:has-text("min")').count(), 'la durata stimata sta accanto a ogni seduta');
+  await btn(/^Analisi/).click();
   await page.waitForSelector('text=Volume della settimana tipo');
   assert.ok(await page.locator('.cell:has-text("Gambe e glutei")').count(), 'volume per gruppo muscolare');
   assert.ok(await page.locator('text=Contatti pliometrici').count(), 'contatti pliometrici');
@@ -881,12 +898,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('50-scheda-volume');
   // revisione della progressione: due sedute a 100 kg × 6 con RPE 8 → pronto per salire
   await page.getByRole('link', { name: /Rivedi la progressione/ }).click();
-  // la spiegazione sta dietro «ⓘ Come si legge»: una riga, e il testo completo a un tocco
-  await page.locator('.info-riga').first().click();
+  // la spiegazione sta dietro «ⓘ» accanto a «Da cambiare»: il testo completo a un tocco
+  await page.locator('.sec-title .info-btn').first().click();
   await page.waitForSelector('.sheet:has-text("Si guarda solo il lavoro svolto")');
   await page.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click();
   await page.waitForSelector('.sheet', { state: 'detached' });
   assert.ok(await page.locator('.cell:has-text("Back squat") .tag:text("Sali")').count(), 'il back squat è pronto per salire');
+  await page.getByRole('button', { name: /^Va bene così/ }).click();
   assert.ok(await page.locator('.cell:has-text("Nordic hamstring curl") .tag:text("Pochi dati")').count(), 'senza sedute non si decide');
   await shot('51-progressione');
   await page.locator('.cell:has-text("Back squat")').first().click();
@@ -904,6 +922,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Applica').click();
   await page.waitForSelector('text=Versione 2 creata');
   await vai(`schede/${seme.id}`);
+  await btn('Storia').click();
   await page.waitForSelector('.cell:has-text("1 variazione motivata")');
   await page.locator('.cell:has-text("1 variazione motivata")').first().click();
   await page.waitForSelector('.sheet:has-text("Avvicinamento al torneo")');
@@ -1032,18 +1051,18 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('61-superset-non-consigliato');
   await sheet().getByRole('button', { name: 'Fine' }).click();
   // riordinare sposta la coppia: il superset si scioglie se non regge più
-  await page.locator('.cell:has-text("Back squat") button[aria-label="Sposta su"]').click();
-  await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label="Sposta su"]').click();
+  await spostaEsercizio('Back squat', 'Sposta su');
+  await spostaEsercizio('Rematore con appoggio', 'Sposta su');
   await page.waitForSelector('text=Superset sciolto');
-  await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label="Sposta giù"]').click();
-  await page.locator('.cell:has-text("Back squat") button[aria-label="Sposta giù"]').click();
+  await spostaEsercizio('Rematore con appoggio', 'Sposta giù');
+  await spostaEsercizio('Back squat', 'Sposta giù');
   assert.equal(await page.locator('.cell:has-text("Rematore con appoggio") :text("superset")').count(), 0, 'dopo lo scioglimento non resta nessun legame');
   // si rimette (ora i due sono di nuovo vicini) e si salva
   await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label^="Modifica"]').click();
   await sheet().getByRole('switch', { name: /Superset/ }).click();
   await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.getByRole('button', { name: 'lunedì', exact: true }).click();
-  await btn('Salva scheda').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('.cell:has-text("Rematore con appoggio") :text("superset")');
   await shot('62-superset-scheda');
   const idSs = await page.evaluate(() => location.hash.split('/')[2]);

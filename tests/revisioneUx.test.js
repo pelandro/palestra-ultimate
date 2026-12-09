@@ -254,10 +254,10 @@ test('Test atletici: un solo comando «Registra un risultato» nell\'elenco', ()
 
 test('Editor schede: i comandi di spostamento si disattivano ai bordi', () => {
   const s = leggi('js/ui/schede.js');
-  assert.match(s, /'Sposta seduta su', disabled: si === 0/);
-  assert.match(s, /'Sposta seduta giù', disabled: si === draft\.sessions\.length - 1/);
+  assert.match(s, /si > 0 \? \{ label: 'Sposta su'/, 'il menu della seduta non offre «Sposta su» alla prima');
+  assert.match(s, /si < draft\.sessions\.length - 1 \? \{ label: 'Sposta giù'/, 'né «Sposta giù» all\'ultima');
   assert.match(s, /'Sposta su', disabled: ei === 0/);
-  assert.match(s, /'Sposta giù', disabled: ei === s\.exercises\.length - 1/);
+  assert.match(s, /'Sposta giù', disabled: ei === sess\.exercises\.length - 1/);
   assert.match(leggi('css/app.css'), /\.iconbtn\[disabled\] \{ opacity/);
 });
 
