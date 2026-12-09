@@ -40,6 +40,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // attende la fine delle animazioni finite (le entrate dei pannelli e delle schermate), non di quelle continue
   const fermo = () => page.waitForFunction(() => document.getAnimations().filter((x) => x.playState === 'running' && !(x instanceof CSSTransition) && x.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 3000 });
   const sheet = () => page.locator('.sheet');
+  // azioni rare della seduta: stanno nel menu «⋯» in alto (annullare, cambiare data o esito, riaprire)
+  const dalMenuSeduta = async (voce) => { await page.getByRole('button', { name: 'Altre azioni della seduta' }).click(); await sheet().locator('button.cell', { hasText: voce }).click(); };
   const vai = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(250); };
 
   console.log('1. Primo avvio');
@@ -314,12 +316,12 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.locator('a.cell[href^="#/seduta/"]:has(.status.parziale)').first().click();
   await page.waitForSelector('.sessionbar .status.parziale');
   const urlSeduta = page.url();
-  await btn('Annulla questa seduta').click();
+  await dalMenuSeduta('Annulla questa seduta');
   await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
   await page.waitForSelector('.sessionbar .status.annullata');
   await btn('Ripristina la seduta').click();
   await page.waitForSelector('.sessionbar .status.parziale');
-  await page.locator('.cell', { hasText: 'Cambia data' }).click();
+  await dalMenuSeduta('Cambia data');
   await sheet().locator('input[type=date]').fill(giorno(-1));
   await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.waitForSelector('.toast:has-text("Data aggiornata")');
@@ -329,11 +331,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.sessionbar .status, .sessionbar button:has-text("Termina")');
   const urlLibera = page.url();
   await page.goto(urlSeduta); await page.waitForTimeout(300);
-  await page.locator('.cell', { hasText: 'Riapri per continuare' }).click();
+  await dalMenuSeduta('Riapri per continuare');
   await page.waitForSelector('.toast:has-text("già una seduta in corso")');
   assert.ok(await page.locator('.sessionbar .status.parziale').count(), 'la seduta resta chiusa');
   await page.goto(urlLibera); await page.waitForTimeout(300);
-  await btn('Annulla questa seduta').click();
+  await dalMenuSeduta('Annulla questa seduta');
   await sheet().getByRole('button', { name: 'Annulla la seduta' }).click();
   await page.waitForSelector('.sessionbar .status.annullata');
   console.log('   eliminazioni annullabili, ripristino, cambio data e riapertura protetta: ok');
@@ -575,7 +577,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('Cerca esercizio').fill('goblet');
   await page.locator('.sheet .rowmain', { hasText: 'Goblet squat' }).first().click();
   await page.waitForSelector('text=restano 2 serie');
-  await page.waitForSelector('text=Salvato');
+  await page.waitForFunction(() => !document.querySelector('.sessionbar .saved:not([hidden])')); // «Salvato» non si mostra: resta visibile solo un problema
   const dopo = await page.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const w = await (await openBackend()).get('workouts', id); return w.entries.map((e) => ({ id: e.exerciseId, plan: e.plan?.sets, visibili: e.sets.filter((s) => !s.deletedAt).length, fatte: e.sets.filter((s) => s.done && !s.deletedAt).length })); }, wid);
   assert.deepEqual(dopo.slice(0, 2), [{ id: 'back_squat', plan: 1, visibili: 1, fatte: 1 }, { id: 'goblet_squat', plan: 2, visibili: 2, fatte: 0 }], 'la serie svolta resta, il nuovo esercizio ne prevede 2');
   await shot('43-seduta-sostituita');
@@ -916,6 +918,9 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.deepEqual(w1.righeBulgaro, ['dx', 'sx', 'dx', 'sx', 'dx', 'sx'], 'tre serie per lato = sei righe, Dx e Sx a turno');
   await vai(`seduta/${w1.id}`);
   await page.waitForSelector('text=Back squat');
+  // gli esercizi non ancora iniziati sono una riga compatta: si apre toccandola (e diventa quello in corso)
+  assert.equal(await page.locator('.entry.compatta:has-text("Back squat")').count() + await page.locator('.entry:not(.compatta):has-text("Back squat")').count(), 1, 'una sola card per il back squat');
+  if (await page.locator('.entry.compatta:has-text("Back squat")').count()) await page.getByRole('button', { name: 'Apri Back squat' }).click();
   assert.ok(await page.locator('button.chip:has-text("Prova 102,5 kg")').count(), 'la proposta di salire compare come tocco, non applicata da sola');
   assert.equal(await page.locator('.entry:has-text("Back squat") .setrow:has-text("102,5")').count(), 0, 'il carico non è stato cambiato in silenzio');
   await shot('55-seduta-proposta');

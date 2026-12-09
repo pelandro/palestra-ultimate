@@ -571,15 +571,28 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .sessionbar { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--gut)) 12px; padding: calc(var(--sat) + 6px) var(--gut) 10px; background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 0.5px solid var(--sep); }
 .sessionbar .meta { display: flex; align-items: center; gap: 10px; font-size: var(--fs-foot); color: var(--label-2); margin-top: 6px; }
 .sessionbar .meta .num { color: var(--label); font-weight: 600; }
-/* «Ora: esercizio · serie»: una riga sola, tocco per andare alla serie attiva */
-.nowline { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--label); font-size: var(--fs-sub); font-weight: 600; text-align: left; position: relative; }
+/* «Ora: esercizio · serie»: capsula sotto la barra, solo quando la serie attiva è fuori schermo (non sposta nulla: è sovrapposta) */
+.sessionbar .nowline { position: absolute; z-index: 21; left: var(--gut); right: var(--gut); top: calc(100% + 8px); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); color: var(--label); font-size: var(--fs-sub); font-weight: 600; text-align: left;
+  background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); box-shadow: var(--shadow); }
 .nowline > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nowline .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
-.nowline.fine { color: var(--ok); }
-.nowline.fine svg { width: 18px; height: 18px; }
+/* «Termina»: pulsante di testo nella barra (il pieno è «Fatta»; a serie finite ce n'è uno pieno in fondo) */
+.sessionbar .navbtn.termina { padding: 0 12px; font-weight: 700; color: var(--accent-text); }
+/* schermi stretti: nella barra della seduta il «‹ Oggi» diventa la sola freccia (c'è l'etichetta per i lettori di schermo) */
+@media (max-width: 359px) { .sessionbar .back span { display: none; } .sessionbar .back { padding: 0 8px; } .sessionbar .navbtn.termina { padding: 0 8px; } }
+/* Card compatte della seduta: esercizio fatto (spunta) o da fare (prescrizione), un tocco per aprirle */
+.entry.compatta { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; }
+.compatta-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; border: 0; background: none; color: var(--label); text-align: left; }
+.compatta-main .grow { display: flex; flex-direction: column; gap: 2px; }
+.compatta-nome { font-size: var(--fs-body); font-weight: 700; overflow-wrap: anywhere; }
+.compatta-sub { font-size: var(--fs-foot); color: var(--label-2); overflow-wrap: anywhere; }
+.compatta-stato { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--fill-2); color: var(--on-ok); }
+.compatta-stato.ok { background: var(--ok); box-shadow: none; }
+.compatta-stato svg { width: 16px; height: 16px; stroke-width: 3; }
+.entry.compatta.fatta .compatta-nome { color: var(--label-2); }
 /* schermi bassi: la riga «Ora» si nasconde (la barra fissa mangerebbe troppo spazio, soprattutto con il testo grande);
    in orizzontale la barra della seduta non resta nemmeno fissa (occuperebbe metà schermo) */
-@media (max-height: 600px) { .nowline { display: none; } }
+@media (max-height: 600px) { .sessionbar .nowline { display: none; } }
 @media (max-height: 480px) { .sessionbar { position: static; } }
 .saved { font-size: var(--fs-foot); color: var(--label-2); margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
 .saved.ok { color: var(--ok); }
@@ -628,6 +641,14 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .restpill .ringmini { width: 36px; height: 36px; }
 .restpill .iconbtn { width: 44px; height: 44px; font-size: var(--fs-foot); font-weight: 700; }
 .has-rest #view { padding-bottom: calc(var(--sab) + 110px); }
+/* schermi stretti: il timer diventa una capsula bassa (una riga: tempo e comandi), così la serie attiva resta visibile */
+@media (max-width: 380px) {
+  .restpill { padding: 4px 6px 4px 14px; gap: 4px; }
+  .restpill .next { display: none; }
+  .restpill .time { font-size: var(--fs-title2); min-width: 64px; }
+  .restpill .iconbtn { width: 44px; height: 44px; }
+  .has-rest #view { padding-bottom: calc(var(--sab) + 76px); }
+}
 
 /* ---------- Avvisi e suggerimenti */
 .notice { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); font-size: var(--fs-sub); line-height: 1.4; margin-bottom: 10px; color: var(--label); text-decoration: none; align-items: flex-start; }

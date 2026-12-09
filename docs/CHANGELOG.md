@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.25.0
+
+Revisione dell'interfaccia, gruppo 1 di 6 («Seduta»), dal documento di progettazione approvato. Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Un solo «Termina»**: nella barra della seduta è un pulsante di testo (il pulsante pieno è «Fatta»); quando tutte le serie sono fatte compare in fondo «Termina la seduta», pieno. «Termina seduta» e «Annulla questa seduta» non stanno più in fondo alla pagina.
+- **Menu «⋯» della seduta**: aggiungi esercizio, cambia esito, sforzo o note, cambia data, riapri, annulla (rosso, ultimo). Una seduta chiusa si consulta e si modifica da qui: niente più «Aggiungi serie» o «Aggiungi riscaldamento» a seduta chiusa.
+- **Card compatte**: solo l'esercizio in corso (e quelli iniziati o aperti a mano, e le due metà di un superset) è aperto; quelli fatti sono una riga con la spunta e il riepilogo («Fatto · 4/4 serie · 37,5 kg»), quelli da fare una riga con la prescrizione. Un tocco li apre.
+- **Meno ripetizioni**: «Aggiungi serie» e «Aggiungi riscaldamento» solo sulle card aperte (e nel menu dell'esercizio); la proposta di carico compare solo quando c'è qualcosa da fare («Prova 40 kg», «Scendi a…», «Da decidere»), «resta a questo carico» non si scrive più (il «Perché questo carico» sta nel menu dell'esercizio); l'indicazione della fase non si ripete in ogni card (resta l'avviso in cima); «Ultima volta» raggruppa le serie uguali («20 kg × 8 (×3)»).
+- **Un solo indicatore di avanzamento**: la riga «Ora: esercizio · serie» diventa una capsula sotto la barra che compare solo quando la serie in corso è fuori schermo. «Salvato» non si mostra più: si vede solo «Salvataggio…» se è lento o «Non salvato · riprova».
+- **Fine seduta**: l'esito è un controllo a tre voci con la spiegazione della scelta sotto; con «Saltata» sforzo e durata si nascondono.
+- **Schermi stretti**: timer di recupero più basso (sotto 380 px) e, sotto 360 px, la barra della seduta mostra solo la freccia al posto di «‹ Oggi».
+- Prove: `tools/prova-browser.cjs` e `tools/prova-iphone.cjs` aggiornate ai nuovi comandi (menu «⋯», card compatte, riga «Ora» solo quando serve).
+
 ## 0.24.0
 
 Nuovo protocollo di creazione delle schede, dopo il confronto con una scheda proposta da Claude che aggiungeva sprint e mobilità, toglieva esercizi e accorciava le sedute. Nessun cambio del formato dei dati.
