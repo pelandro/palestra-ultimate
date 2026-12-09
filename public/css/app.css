@@ -282,6 +282,14 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .group-h { font-size: var(--fs-foot); color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; margin: 22px 16px 7px; }
 .group-f { font-size: var(--fs-foot); color: var(--label-2); margin: 7px 16px 0; line-height: 1.4; }
 .group-f + .field { margin-top: 16px; }
+/* ⓘ: spiegazioni a un tocco (kit.js: info, groupF lungo, section con `info`) */
+.sec-title { display: flex; align-items: center; min-width: 0; }
+.info-btn { flex: none; min-width: 44px; min-height: 44px; margin: -10px -2px -10px 0; display: inline-grid; place-items: center; background: none; border: 0; padding: 0; color: var(--label-3); }
+.info-btn svg { width: 20px; height: 20px; }
+.card-h .info-btn { margin-left: auto; margin-top: -12px; margin-bottom: -12px; }
+.info-riga { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--label-2); font-size: var(--fs-foot); text-align: left; }
+.info-riga svg { width: 16px; height: 16px; flex: none; }
+.group-f:has(.info-riga) { margin-top: 0; }
 .card { background: var(--surface); border-radius: var(--r); padding: 16px; position: relative; }
 .card + .card { margin-top: var(--sp-3); }
 /* blocchi uno sotto l'altro: sempre lo stesso respiro, mai attaccati (le sezioni hanno già il loro) */
@@ -291,6 +299,8 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .card-h { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sub); font-weight: 600; margin-bottom: 10px; }
 .card-h .when { margin-left: auto; color: var(--label-2); font-weight: 400; font-size: var(--fs-foot); display: inline-flex; align-items: center; gap: 4px; }
 .card-h svg { width: 18px; height: 18px; }
+/* intestazione di una card: icona nel colore della categoria, titolo neutro (il colore dice «che cosa», non «tocca qui») */
+.card-h[class*='t-'] > span:not(.when) { color: var(--label); }
 .card h3 { font-size: var(--fs-title3); font-weight: 700; letter-spacing: -0.015em; }
 .big { font-family: var(--font-round); font-size: var(--fs-large); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .big small { font-size: var(--fs-body); font-weight: 600; color: var(--label-2); margin-left: 3px; letter-spacing: 0; }
@@ -383,12 +393,13 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .segmented.sm button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); font-weight: 500; position: relative; }
 .segmented.sm button::after { content: ''; position: absolute; inset: -4px -2px; } /* area di tocco ≥ 44 px */
 /* stato selezionato dei filtri: lo stesso dei chip (accento pieno), in tutta l'app */
-.segmented.sm [aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: none; }
+/* Stato selezionato di filtri, periodi, chip e giorni: tinta d'accento + filo + testo d'accento (il pieno è riservato al pulsante principale) */
+.segmented.sm [aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent-text); }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--gut)) 12px; padding: 2px var(--gut) 4px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); border: 0; background: var(--fill); color: var(--label); font-size: var(--fs-sub); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
-.chip[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.chip[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent-text); }
 .chip svg { width: 16px; height: 16px; }
 .tag { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-foot); font-weight: 600; padding: 3px 9px; border-radius: var(--r-pill); background: var(--fill); color: var(--label-2); white-space: nowrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -457,7 +468,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .checks label:has(input:checked) { background: var(--accent-soft); color: var(--accent-text); }
 .daypick { display: flex; gap: 6px; }
 .daypick button { flex: 1; min-width: 0; height: 44px; border-radius: 50%; border: 0; background: var(--fill); font-weight: 600; font-size: var(--fs-sub); color: var(--label); aspect-ratio: 1; max-width: 44px; }
-.daypick button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.daypick button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent-text); }
 /* schermi stretti (320): sette cerchi da 31 px erano troppo piccoli da toccare; diventano pulsanti alti 44 px e larghi quanto lo spazio */
 @media (max-width: 359px) { .daypick { gap: 3px; margin: 0 calc(-1 * var(--sp-2)); } .daypick button { aspect-ratio: auto; max-width: none; border-radius: var(--r-sm); } }
 

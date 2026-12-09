@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.26.0
+
+Revisione dell'interfaccia, gruppo 2 di 6 («Spiegazioni e colori»). Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Spiegazioni a un tocco («ⓘ»)**: nuovo componente `info()` nel kit, usabile nel titolo di una sezione (`section(titolo, { info })`) e di una card (`cardHead(…, { info })`). Le note lunghe sotto i gruppi (`groupF`, oltre 96 caratteri) diventano «ⓘ Come si legge» e si aprono in un pannello; restano scritte solo le avvertenze che cambiano una decisione (stime, prudenza sulla salute, dati sensibili, protocollo diverso nei test, nota sulle cause nel confronto).
+- **Colore**: stato selezionato di filtri, periodi, chip e giorni della scheda a tinta d'accento (fondo tenue, filo e testo d'accento) invece del lime pieno, riservato al pulsante principale e alla scheda attiva; titoli delle card neutri con l'icona nel colore della categoria. Il contrasto della tinta è verificato dai test.
+- **Testi corretti**: nel resoconto della scheda il grafico del volume dice «Media … a settimana» (prima mostrava il totale con la scritta «per settimana»); la frase «La scheda non aveva giorni scelti» compare una volta sola e dice anche quando la scheda non era quella attuale; lo stesso vale per «Settimana scorsa: svolte e previste».
+- Documentazione (`docs/DESIGN.md`, `CLAUDE.md`) e prove aggiornate.
+
 ## 0.25.0
 
 Revisione dell'interfaccia, gruppo 1 di 6 («Seduta»), dal documento di progettazione approvato. Nessun cambio del formato dei dati né della logica di calcolo.

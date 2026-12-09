@@ -97,13 +97,13 @@ export async function elenco(ctx, params) {
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
   root.append(section(null, {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Sto diventando un atleta migliore?', sub: 'I test a confronto in un periodo, con la forza e la costanza in palestra', href: '#/progressi/atleta' }))));
   if (groups.size) {
-    root.append(section('I tuoi test', {}, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
+    root.append(section('I tuoi test', { info: 'La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.' }, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
       const t = tmap.get(s[0].typeId);
       const last = s[s.length - 1];
       const ch = lastChange(s, t?.better);
       return cell({ icon: 'cronometro', tint: 't-test', title: seriesTitle(last, t, exMap), sub: `${formatTestValue(last.value, t)} · ${formatDate(last.date)} · ${s.length} ${s.length === 1 ? 'misura' : 'misure'}`,
         href: `#/progressi/test/${encodeURIComponent(key)}`, right: h('span', { class: 'row gap-2' }, s.length >= 2 ? sparkline(s.map((r) => r.value), 'var(--c-test)') : null, deltaEl(ch, t)) });
-    })), groupF('La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.')));
+    })), ));
   } else {
     root.append(h('div', { class: 'card mt-3' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
       h('p', { class: 'foot mt-2' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));

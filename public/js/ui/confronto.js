@@ -1,6 +1,6 @@
 // Confronto tra due periodi di allenamento (per esempio le ultime 8 settimane e le 8 precedenti).
 // Descrive che cosa è cambiato, non perché. La logica è in core/confrontoBlocchi.js.
-import { h, page, section, list, cell, segmented, groupF, notice, empty } from './kit.js';
+import { h, page, section, list, cell, segmented, groupF, info, notice, empty } from './kit.js';
 import { replace } from './dom.js';
 import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, SETTIMANE_PREDEFINITE } from '../core/confrontoBlocchi.js';
 import { adherence } from '../core/pianificazione.js';
@@ -92,7 +92,7 @@ export async function view(ctx, { query }) {
         g.nota ? groupF(g.nota) : null));
     }
     if (!blocchi.some((x) => x.classList?.contains('sec'))) blocchi.push(notice('info', 'Nessun dato da confrontare in questi periodi.'));
-    blocchi.push(groupF('Le differenze descrivono quello che hai registrato: non dicono quale causa le abbia prodotte (la stagione, gli impegni, la scheda, il caso). Più volume o più carico non sono di per sé «meglio». Solo i test hanno un verso, e si confrontano solo con lo stesso protocollo.'));
+    blocchi.push(h('div', { class: 'group-f' }, 'Descrive ciò che hai registrato, non le cause delle differenze. ', info('Come leggere il confronto', 'Le differenze descrivono quello che hai registrato: non dicono quale causa le abbia prodotte (la stagione, gli impegni, la scheda, il caso). Più volume o più carico non sono di per sé «meglio». Solo i test hanno un verso, e si confrontano solo con lo stesso protocollo.')));
     replace(corpo, ...blocchi);
   }
   disegna();

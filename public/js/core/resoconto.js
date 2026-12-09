@@ -55,7 +55,7 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
     previste: aderenza.planned, previsteSvolte: aderenza.completed + aderenza.partial, costanzaPct: aderenza.pct, fuoriScheda,
     allaSettimana: svolte.length ? round1(svolte.length / settimane) : 0,
   };
-  if (!aderenza.planned) out.note.push('La scheda non aveva giorni scelti nel periodo: non si può dire quante sedute erano previste.');
+  if (!aderenza.planned) out.note.push('Nel periodo la scheda non prevedeva sedute (nessun giorno scelto, oppure non era la scheda attuale): non si può dire quante erano previste.');
   if (!svolte.length) { out.vuoto = true; out.note.push('Nessuna seduta svolta con questa scheda nel periodo.'); }
 
   // ---- volume e sforzo (solo le sedute fatte con la scheda; riscaldamento escluso; unilaterali per lato)

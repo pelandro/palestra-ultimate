@@ -60,8 +60,8 @@ export async function hub(ctx) {
     cell({ icon: 'carica', tint: 't-gym', title: 'Controlla aggiornamenti', cls: 'accent', chevron: false, onClick: () => controllaAggiornamenti() })),
   h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', 'aria-controls': 'dettagli-tecnici', onClick: (ev) => { tecnici.hidden = !tecnici.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!tecnici.hidden)); ev.currentTarget.textContent = tecnici.hidden ? 'Dettagli tecnici' : 'Nascondi i dettagli tecnici'; } }, 'Dettagli tecnici'),
   tecnici,
-  groupF('Palestra Ultimate. I dati restano su questo dispositivo. Le indicazioni dell\'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.'));
-  if (app.persisted === false && !isInstalled()) root.append(groupF('Archiviazione non ancora protetta: aggiungi l\'app alla schermata Home e fai backup regolari.'));
+  groupF('Palestra Ultimate. I dati restano su questo dispositivo. Le indicazioni dell\'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.', { visibile: true }));
+  if (app.persisted === false && !isInstalled()) root.append(groupF('Archiviazione non ancora protetta: aggiungi l\'app alla schermata Home e fai backup regolari.', { visibile: true }));
   return root;
 }
 
@@ -284,7 +284,7 @@ export async function backup(ctx) {
   root.append(groupH('Conservazione dei dati'), list(
     cell({ title: 'Archivio', value: repo.backend.kind === 'indexeddb' ? 'Sul dispositivo' : 'Temporaneo' }),
     cell({ title: 'Protezione del browser', value: app.persisted === true ? 'Attiva' : isInstalled() ? 'App installata' : 'Non garantita' })));
-  if (app.persisted !== true && !isInstalled()) root.append(groupF('Per proteggere i dati su iPhone: Condividi → Aggiungi alla schermata Home, poi apri l\'app da lì. Safari può cancellare i dati dei siti non usati per giorni.'));
+  if (app.persisted !== true && !isInstalled()) root.append(groupF('Per proteggere i dati su iPhone: Condividi → Aggiungi alla schermata Home, poi apri l\'app da lì. Safari può cancellare i dati dei siti non usati per giorni.', { visibile: true }));
   return root;
 }
 

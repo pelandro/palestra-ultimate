@@ -185,8 +185,8 @@ export async function proposta(ctx, { id }) {
   const citati = new Map();
   for (const sed of p.sessions) for (const pe of sed.exercises) for (const b of pe.basis || []) citati.set(b, (citati.get(b) || 0) + 1);
   if (citati.size) {
-    root.append(section('Su cosa si appoggia', {}, list(...[...citati].sort().map(([b, n]) => { const x = baseById(b); return x ? cell({ icon: 'lista', tint: 't-gray', title: `${x.id} · ${x.tema}`, sub: `${x.fonte} · ${EVIDENZE[x.ev]}`, value: `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`, chevron: false }) : null; }).filter(Boolean)),
-      groupF('Punti della base metodologica (dalle tue ricerche) citati da Claude. Il livello di evidenza dice quanto è solido ciascun punto.')));
+    root.append(section('Su cosa si appoggia', { info: 'Punti della base metodologica (dalle tue ricerche) citati da Claude. Il livello di evidenza dice quanto è solido ciascun punto.' }, list(...[...citati].sort().map(([b, n]) => { const x = baseById(b); return x ? cell({ icon: 'lista', tint: 't-gray', title: `${x.id} · ${x.tema}`, sub: `${x.fonte} · ${EVIDENZE[x.ev]}`, value: `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`, chevron: false }) : null; }).filter(Boolean)),
+      ));
   } else if (rec.meta?.base) {
     root.append(notice('info', 'Questa proposta non cita punti della base metodologica, anche se è stata inclusa nella richiesta: chiedi a Claude da quali punti si appoggia.'));
   }
@@ -198,8 +198,8 @@ export async function proposta(ctx, { id }) {
     groupF('Confronto automatico con i dati del tuo profilo. Sono segnalazioni, non divieti.')));
 
   const lv = { bassa: 'lv-bassa', media: 'lv-media', alta: 'lv-alta' };
-  root.append(section('Incertezze', {}, list(...p.uncertainties.map((u) => cell({ title: u.topic, sub: u.note || undefined, chevron: false, right: h('span', { class: `tag ${lv[u.level]}` }, `${u.level}`) }))),
-    groupF('Quanto è incerta ogni scelta, secondo Claude. «Alta» significa che dipende molto da cose che l\'app non può sapere.')));
+  root.append(section('Incertezze', { info: 'Quanto è incerta ogni scelta, secondo Claude. «Alta» significa che dipende molto da cose che l\'app non può sapere.' }, list(...p.uncertainties.map((u) => cell({ title: u.topic, sub: u.note || undefined, chevron: false, right: h('span', { class: `tag ${lv[u.level]}` }, `${u.level}`) }))),
+    ));
   const elenco = (titolo, voci, ic, tint) => (voci.length ? section(titolo, {}, list(...voci.map((v) => cell({ icon: ic, tint, title: v, chevron: false })))) : null);
   root.append(elenco('Ipotesi fatte', p.assumptions, 'info', 't-gray'), elenco('Dati che mancano', p.missingData, 'lista', 't-gray'), elenco('Avvertenze', p.warnings, 'attenzione', 't-danger'));
 

@@ -299,7 +299,7 @@ export async function esercizio(ctx, { id, query }) {
   if (kg) {
     if (rif.prova || rif.stima || rif.ultimo) {
       const snap = istantanea(rif);
-      root.append(section('Massimali e carichi', {}, blocchiRiferimento(snap), ...rif.note.map((n) => h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, n)), groupF(NOTA_RIFERIMENTI)));
+      root.append(section('Massimali e carichi', { info: NOTA_RIFERIMENTI }, blocchiRiferimento(snap), ...rif.note.map((n) => h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, n))));
     }
   }
 

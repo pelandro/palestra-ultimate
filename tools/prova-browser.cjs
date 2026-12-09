@@ -740,7 +740,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByRole('link', { name: /Confronta due periodi/ }).click();
   await page.waitForSelector('span.fw-6:text-is("Periodo A")');
   assert.ok(await page.locator('span.fw-6:text-is("Periodo B")').count(), 'i due periodi sono nominati');
-  assert.ok(await page.locator('.group-f:has-text("non dicono quale causa")').count(), 'nessuna conclusione sulle cause');
+  assert.ok(await page.locator('.group-f:has-text("non le cause")').count(), 'nessuna conclusione sulle cause');
   await shot('54-confronto');
   await page.getByRole('button', { name: '4 + 4' }).click();
   await page.getByRole('button', { name: 'Date', exact: true }).click();
@@ -881,7 +881,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('50-scheda-volume');
   // revisione della progressione: due sedute a 100 kg × 6 con RPE 8 → pronto per salire
   await page.getByRole('link', { name: /Rivedi la progressione/ }).click();
-  await page.waitForSelector('text=Si guarda solo il lavoro svolto');
+  // la spiegazione sta dietro «ⓘ Come si legge»: una riga, e il testo completo a un tocco
+  await page.locator('.info-riga').first().click();
+  await page.waitForSelector('.sheet:has-text("Si guarda solo il lavoro svolto")');
+  await page.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click();
+  await page.waitForSelector('.sheet', { state: 'detached' });
   assert.ok(await page.locator('.cell:has-text("Back squat") .tag:text("Sali")').count(), 'il back squat è pronto per salire');
   assert.ok(await page.locator('.cell:has-text("Nordic hamstring curl") .tag:text("Pochi dati")').count(), 'senza sedute non si decide');
   await shot('51-progressione');
@@ -1081,7 +1085,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   console.log('   ok: annulla dopo «Fatta»');
   // il recupero resta visibile fuori dalla seduta e riporta alla seduta
   await page.locator('.panel button:has-text("Fatta")').first().click();
-  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
   await page.getByText('Avvia recupero').click();
   await vai('calendario');
   await page.waitForSelector('#restmini');
@@ -1095,7 +1099,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('#restmini').count(), 0, 'sulla seduta c\'è il timer grande, non la pillola');
   console.log('   ok: recupero fuori dalla seduta');
   // un pannello si chiude trascinandolo verso il basso dalla maniglia
-  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
   await page.waitForSelector('.sheet .grab');
   await fermo();
   const gb = await page.locator('.sheet .grab').boundingBox();
@@ -1108,7 +1112,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('#app[inert]').count(), 0, 'chiuso il pannello, l\'app torna utilizzabile');
   console.log('   ok: pannello trascinato');
   // un trascinamento corto non chiude: il pannello torna su
-  await page.locator('.entry button[aria-label^="Azioni per"]').first().click();
+  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
   await page.waitForSelector('.sheet .grab');
   await fermo();
   const gb2 = await page.locator('.sheet .grab').boundingBox();

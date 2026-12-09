@@ -186,6 +186,6 @@ export async function view(ctx) {
   }
   disegnaStato();
   root.append(section('Prova', {}, prova, statoBox, salvatiBox, tipiBox, esito));
-  root.append(groupF('I dati di salute sono sensibili. Garmin li fornisce solo a te, tramite la tua chiave: non condividere token e indirizzo del Worker.'));
+  root.append(groupF('I dati di salute sono sensibili. Garmin li fornisce solo a te, tramite la tua chiave: non condividere token e indirizzo del Worker.', { visibile: true }));
   return root;
 }
