@@ -10,6 +10,7 @@ Revisione dell'interfaccia, gruppo 5 («Progressi e case delle funzioni»), prim
 - **«Sto diventando un atleta migliore?»** è una pagina figlia di Progressi («Atleta»), richiamata da una card in cima alla vista Test.
 - **Pagina di un esercizio**: un solo grafico alla volta, scelto con il selettore (Carico · Massimale stimato · Volume · RPE, oppure le ripetizioni); le metriche non si mescolano; con meno di 3 sedute un solo messaggio. Le sedute sono le ultime 5, con «Tutte (n)».
 - **Test**: «Test disponibili» è chiuso (in cima resta «Registra un risultato»).
+- **Profilo**: tolte le voci «Test atletici» e «Diario del recupero» (stanno in Progressi e in Oggi); la card in cima dice quante sezioni dei dati atleta sono compilate.
 - **Recupero**: «Come stai oggi?» in cima, grafici dell'orologio uno alla volta con il selettore (Riposo · HRV · Sonno · Stress · Batteria).
 - Prove aggiornate (grafici dell'esercizio, sezione «Carico e recupero», vista Recupero).
 

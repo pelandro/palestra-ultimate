@@ -1,6 +1,5 @@
 // Profilo: dati atleta (vuoti finché non li inserisci), test, impostazioni, backup e ripristino.
 import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton } from './kit.js';
-import { recoverySheet } from './recupero.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
 import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, isProfileEmpty, validaProfilo } from '../core/profile.js';
@@ -9,7 +8,6 @@ import { pickExercise } from './elencoEsercizi.js';
 import { ATTREZZI } from '../core/catalog.js';
 import { validateBackup, migrateBackup, setsToCsv } from '../core/backup.js';
 import { formatDate, dateStr, daysBetween, addDays } from '../core/dates.js';
-import { groupSeries } from '../core/testAtletici.js';
 import { applyTheme } from './tema.js';
 import { schermoAccesoDisponibile } from './schermo.js';
 import { isInstalled } from './oggi.js';
@@ -23,24 +21,23 @@ function schermoTesto() {
   return `Pagina ${m.pagina} · schermo ${m.schermo} · area sicura ${m.areaSicura}${m.extra ? ` · estesa di ${m.extra}` : ''}${m.installata ? ' · installata' : ''}`;
 }
 
+// quante sezioni dei dati atleta hanno almeno un campo compilato (nessun campo è obbligatorio)
+const sezioniCompilate = (f) => PROFILE_FIELDS.filter((g) => g.items.some((i) => (Array.isArray(f[i.key]) ? f[i.key].length : f[i.key] !== '' && f[i.key] != null))).length;
+
 const initials = (name) => (name || '').trim().split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
 export async function hub(ctx) {
   const { repo, app } = ctx;
-  const [profile, settings, tests, history] = await Promise.all([repo.getProfile(), repo.getSettings(), repo.listTests(), repo.profileHistory()]);
+  const [profile, settings, history] = await Promise.all([repo.getProfile(), repo.getSettings(), repo.profileHistory()]);
   const days = settings.lastBackupAt ? daysBetween(settings.lastBackupAt.slice(0, 10), dateStr()) : null;
   const empty = isProfileEmpty(profile);
-  const nSeries = groupSeries(tests).size;
-  const root = page({ title: 'Profilo' });
+    const root = page({ title: 'Profilo' });
   root.append(h('a', { class: 'card tap gap-4', href: '#/profilo/dati', style: 'display:flex;align-items:center' },
     h('div', { class: 'fs-title2 fw-7', style: 'width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);flex:none' }, initials(profile.nome) || icon('profilo')),
     h('div', { class: 'grow' }, h('div', { class: 'fs-title3 fw-7' }, profile.nome || 'Il tuo profilo'),
-      h('div', { class: 'muted small' }, empty ? 'Esperienza, obiettivi, disponibilità: da compilare quando vuoi' : [profile.ruoli, profile.faseStagione, history[0] ? `aggiornato il ${formatDate(history[0].at.slice(0, 10))}` : null].filter(Boolean).join(' · '))),
+      h('div', { class: 'muted small' }, empty ? 'Esperienza, obiettivi, disponibilità: da compilare quando vuoi' : [`${sezioniCompilate(profile)} di ${PROFILE_FIELDS.length} sezioni compilate`, profile.ruoli, profile.faseStagione, history[0] ? `aggiornato il ${formatDate(history[0].at.slice(0, 10))}` : null].filter(Boolean).join(' · '))),
     icon('avanti', 'chev')));
-  // i dati dell'atleta si aprono dalla card in cima: qui non si ripetono
-  root.append(groupH('Atleta'), list(
-    cell({ icon: 'cronometro', tint: 't-test', title: 'Test atletici', value: nSeries ? String(nSeries) : '', sub: 'Salti, sprint, cambi di direzione, forza', href: '#/progressi/test' }),
-    cell({ icon: 'cuore', tint: 't-ultimate', title: 'Diario del recupero', sub: 'Sonno, stanchezza, indolenzimento (facoltativo)', onClick: () => recoverySheet(ctx, dateStr()) })));
+  // test e diario del recupero stanno in Progressi (e in Oggi): qui non si ripetono
   root.append(groupH('App'), list(
     cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
     cell({ icon: 'polso', tint: 't-info', title: 'Collegamento Garmin', sub: 'In prova: vedi quali dati arrivano dal tuo orologio', href: '#/profilo/garmin' }),
