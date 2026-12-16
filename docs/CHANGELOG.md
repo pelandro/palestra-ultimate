@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.38.3
+
+La barra delle schede nativa diventa il componente vero di iOS (segnalato dalla prova: la 0.38.2 rispondeva al tocco ma non si poteva trascinare e sembrava «una roba buttata lì»). Solo nell'app nativa.
+
+- **`UITabBarController` di sistema** (`BarraNativa.swift`) al posto dell'imitazione in SwiftUI: da iOS 26 è la capsula di vetro liquido di sistema, con «premi e trascina» (la lente segue il dito), animazioni, feedback tattile e VoiceOver del sistema; prima di iOS 26 è la barra standard.
+- Le cinque «pagine» sono viste vuote e trasparenti: la pagina web resta sotto e decide tutto (schede, scheda attiva, visibilità, tema, solo icone allo scorrimento). Fuori dalla barra i tocchi vanno solo alla pagina (`PassaTocchi`).
+- Resta il ripiego: la barra web sotto quella nativa, invisibile ma toccabile.
+
 ## 0.38.2
 
 Seconda correzione della barra delle schede nativa (la 0.38.1 si vedeva ma non rispondeva ai tocchi e altri pulsanti non funzionavano). Solo nell'app nativa.

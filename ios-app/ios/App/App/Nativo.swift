@@ -1,8 +1,8 @@
-import SwiftUI
+import Combine
 import UIKit
 import Capacitor
 
-// Parti native dell'app iOS (0.38.0): il feedback tattile di sistema e la barra delle schede in vetro liquido vero (iOS 26).
+// Parti native dell'app iOS: il feedback tattile di sistema e (in `BarraNativa.swift`) la barra delle schede di sistema, con il vetro liquido di iOS 26.
 // Tutto il resto dell'app resta la pagina web. La pagina parla con questo file tramite il plugin «Nativo» (metodi `barra` e `tocco`);
 // se qualcosa qui non parte, la pagina tiene la sua barra e le sue vibrazioni e l'app funziona lo stesso.
 
@@ -99,13 +99,9 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
             let m = BarraModello.shared
             if m.schede != elenco { m.schede = elenco }
             if m.tema != tema { m.tema = tema }
-            if m.visibile != visibile || m.ridotta != ridotta || m.attiva != attiva {
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                    m.visibile = visibile
-                    m.ridotta = ridotta
-                    m.attiva = attiva
-                }
-            }
+            if m.visibile != visibile { m.visibile = visibile }
+            if m.ridotta != ridotta { m.ridotta = ridotta }
+            if m.attiva != attiva { m.attiva = attiva }
             // la pagina nasconde la sua barra solo se questa ha davvero ricevuto tutte le schede
             call.resolve(["schede": elenco.count])
         }
@@ -118,109 +114,5 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
             Tatto.fai(stile)
             call.resolve()
         }
-    }
-}
-
-// MARK: - Barra delle schede
-
-private extension View {
-    /// Vetro liquido vero da iOS 26; prima, un materiale sfocato di sistema.
-    @ViewBuilder func vetroLiquido() -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular.interactive(), in: .capsule)
-        } else {
-            self.background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
-        }
-    }
-}
-
-private struct LarghezzaBarra: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// Il contenuto della barra: riempie la vista nativa che la ospita (`PontePalestra`), grande quanto la capsula e non di più, così il resto
-/// dello schermo tocca solo la pagina. Mostrare e nascondere la barra lo fa quella vista, non questo codice.
-struct BarraSchede: View {
-    @ObservedObject private var m = BarraModello.shared
-    @Namespace private var pastiglia
-    /// Scheda sotto il dito durante «premi e trascina».
-    @State private var sopra: String?
-    @State private var larghezza: CGFloat = 0
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(m.schede) { s in voce(s) }
-        }
-        .padding(4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .vetroLiquido()
-        .background(GeometryReader { g in Color.clear.preference(key: LarghezzaBarra.self, value: g.size.width) })
-        .onPreferenceChange(LarghezzaBarra.self) { larghezza = $0 }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 10)
-                .onChanged { v in
-                    let id = scheda(a: v.location.x, larghezza: larghezza)
-                    if id != sopra {
-                        Tatto.fai("selezione")
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { sopra = id }
-                    }
-                }
-                .onEnded { v in
-                    let id = scheda(a: v.location.x, larghezza: larghezza)
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { sopra = nil }
-                    if let id = id { scegli(id) }
-                }
-        )
-        .ignoresSafeArea()
-    }
-
-    private func evidenziata(_ s: BarraModello.Scheda) -> Bool {
-        (sopra ?? m.attiva) == s.id
-    }
-
-    private func voce(_ s: BarraModello.Scheda) -> some View {
-        Button { scegli(s.id) } label: {
-            VStack(spacing: 1) {
-                Image(systemName: s.simbolo)
-                    .symbolVariant(evidenziata(s) ? .fill : .none)
-                    .font(.system(size: m.ridotta ? 20 : 22, weight: .regular))
-                    .frame(height: 26)
-                if !m.ridotta {
-                    Text(s.titolo)
-                        .font(.system(size: 10.5, weight: evidenziata(s) ? .semibold : .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
-            .foregroundStyle(Color.primary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                if evidenziata(s) {
-                    Capsule()
-                        .fill(Color.primary.opacity(sopra == nil ? 0.10 : 0.16))
-                        .matchedGeometryEffect(id: "pastiglia", in: pastiglia)
-                }
-            }
-            .scaleEffect(sopra == s.id ? 1.06 : 1)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(s.titolo)
-        .accessibilityAddTraits(m.attiva == s.id ? [.isSelected] : [])
-    }
-
-    private func scheda(a x: CGFloat, larghezza: CGFloat) -> String? {
-        guard !m.schede.isEmpty, larghezza > 0 else { return nil }
-        let utile = max(1, larghezza - 8)
-        let i = Int(((x - 4) / utile) * CGFloat(m.schede.count))
-        return m.schede[min(max(i, 0), m.schede.count - 1)].id
-    }
-
-    private func scegli(_ id: String) {
-        if id != m.attiva { Tatto.fai("leggero") }
-        m.scegli(id)
     }
 }
