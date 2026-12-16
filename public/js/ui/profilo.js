@@ -218,7 +218,7 @@ export async function dati(ctx, params) {
 export async function impostazioni(ctx) {
   const { repo, app } = ctx;
   let s = await repo.getSettings();
-  const set = async (patch) => { s = await repo.saveSettings(patch); app.settings = s; if ('theme' in patch) applyTheme(s.theme); };
+  const set = async (patch) => { s = await repo.saveSettings(patch); app.settings = s; if ('theme' in patch) applyTheme(s.theme); document.dispatchEvent(new Event('pu-impostazioni')); };
   const sw = (label, key, sub) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label), sub ? h('div', { class: 's' }, sub) : null), switchEl(!!s[key], (v) => set({ [key]: v }), label));
   return page({ title: 'Impostazioni', back: { href: '#/profilo', label: 'Profilo' } },
     groupH('Aspetto'), segmented([['scuro', 'Scuro'], ['chiaro', 'Chiaro'], ['auto', 'Automatico']], s.theme, (v) => set({ theme: v }), 'Tema'),
@@ -228,6 +228,7 @@ export async function impostazioni(ctx) {
     h('div', { class: 'group-f' }, 'RPE: quanto è stata dura la serie, da 6 a 10. RIR: quante ripetizioni avresti ancora potuto fare, da 0 a 4.'),
     h('div', { class: 'ctl-t mt-3' }, 'Passo dei kg nei pulsanti + e −'),
     segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg nei pulsanti + e −'),
+    nativa() ? h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Barra delle schede di iOS'), h('div', { class: 's' }, 'Usa la barra in vetro liquido del sistema (iOS 26). Se la preferisci com\'era, spegnila: torna quella dell\'app.')), switchEl(s.barraNativa !== false, (v) => set({ barraNativa: v }), 'Barra delle schede di iOS')))) : null,
     h('div', { class: 'mt-3' }, list(sw('Comandi della serie in basso (prova)', 'comandiInBasso', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Occupano più spazio: se non ti trovi bene, torni a com\'era con un tocco.'))),
     groupH('Recupero e schermo'),
     list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),

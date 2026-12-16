@@ -76,6 +76,63 @@ test('Piattaforma: nell\'app nativa il file si scrive nella cache e si condivide
   } finally { delete globalThis.Capacitor; }
 });
 
+test('Parti native (0.38.0): il file Swift è nel progetto e i metodi chiamati dalla pagina esistono', () => {
+  const swift = leggi('ios-app/ios/App/App/Nativo.swift');
+  const pbx = leggi('ios-app/ios/App/App.xcodeproj/project.pbxproj');
+  // il progetto Xcode elenca i file a mano: un file Swift non registrato non verrebbe compilato
+  assert.match(pbx, /Nativo\.swift in Sources/);
+  assert.match(pbx, /path = Nativo\.swift/);
+  assert.match(leggi('ios-app/ios/App/App/CapacitorView.swift'), /registerPluginInstance\(NativoPlugin\(\)\)/);
+  assert.match(leggi('ios-app/ios/App/App/App.swift'), /BarraSchede\(\)/);
+  assert.match(swift, /jsName = "Nativo"/);
+  const dichiarati = [...swift.matchAll(/CAPPluginMethod\(name: "(\w+)"/g)].map((m) => m[1]);
+  const usati = new Set();
+  for (const f of ['public/js/ui/piattaforma.js', 'public/js/ui/barraNativa.js', 'public/js/ui/movimento.js']) {
+    for (const m of leggi(f).matchAll(/nativo\('(\w+)'/g)) usati.add(m[1]);
+  }
+  assert.ok(usati.size >= 2, 'la pagina deve chiamare «barra» e «tocco»');
+  for (const u of usati) assert.ok(dichiarati.includes(u), `metodo «${u}» non dichiarato in Nativo.swift`);
+  // ogni metodo dichiarato ha la sua funzione
+  for (const d of dichiarati) assert.match(swift, new RegExp(`@objc func ${d}\\(_ call: CAPPluginCall\\)`));
+  // il vetro vero c'è da iOS 26 e ha un ripiego per le versioni precedenti
+  assert.match(swift, /#available\(iOS 26\.0, \*\)/);
+  assert.match(swift, /glassEffect\(\.regular\.interactive\(\), in: \.capsule\)/);
+  assert.match(swift, /ultraThinMaterial/);
+});
+
+test('Barra nativa: il messaggio per iOS dice quali schede, quale attiva e quando nascondersi', async () => {
+  const { messaggioBarra, SIMBOLI } = await import('../public/js/ui/barraNativa.js');
+  const schede = [{ id: 'oggi', label: 'Oggi' }, { id: 'calendario', label: 'Calendario' }, { id: 'schede', label: 'Schede' }, { id: 'progressi', label: 'Progressi' }, { id: 'profilo', label: 'Profilo' }];
+  for (const t of schede) assert.ok(SIMBOLI[t.id], `simbolo mancante per ${t.id}`);
+  const base = { abilitata: true, nascosta: false, coperta: false, tastiera: false, ridotta: false, attiva: 'schede', tema: 'scuro' };
+  const m = messaggioBarra(schede, base);
+  assert.equal(m.visibile, true);
+  assert.equal(m.attiva, 'schede');
+  assert.deepEqual(m.schede[2], { id: 'schede', titolo: 'Schede', simbolo: SIMBOLI.schede });
+  assert.equal(m.tema, 'scuro');
+  // si nasconde con l'impostazione spenta, nelle schermate senza barra, con un pannello aperto e con la tastiera
+  for (const diverso of [{ abilitata: false }, { nascosta: true }, { coperta: true }, { tastiera: true }]) {
+    assert.equal(messaggioBarra(schede, { ...base, ...diverso }).visibile, false, JSON.stringify(diverso));
+  }
+  assert.equal(messaggioBarra(schede, { ...base, ridotta: true }).ridotta, true);
+});
+
+test('Piattaforma: «nativo» e il feedback tattile dicono se il sistema ha risposto', async () => {
+  const { nativo, toccoNativo } = await import('../public/js/ui/piattaforma.js');
+  assert.equal(await nativo('barra', {}), null);
+  assert.equal(toccoNativo('leggero'), false); // fuori dall'app: resta il ripiego della pagina
+  const chiamate = [];
+  globalThis.Capacitor = { isNativePlatform: () => true, nativePromise: async (p, m, o) => { chiamate.push([p, m, o]); return undefined; } };
+  try {
+    assert.deepEqual(await nativo('barra', { visibile: true }), {});
+    assert.equal(toccoNativo('successo'), true);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(chiamate[1], ['Nativo', 'tocco', { stile: 'successo' }]);
+    globalThis.Capacitor.nativePromise = async () => { throw new Error('plugin non trovato'); };
+    assert.equal(await nativo('barra', {}), null); // plugin assente: la pagina tiene la sua barra
+  } finally { delete globalThis.Capacitor; }
+});
+
 test('App Store Connect: il token è un JWT ES256 valido e la chiave non finisce nei file', async () => {
   const crypto = await import('node:crypto');
   const { creaToken } = await import('../ios-app/scripts/asc.mjs');

@@ -24,6 +24,7 @@ import { entraPagina, segnaEntrata, installaMolle } from './ui/movimento.js';
 import { disegnaBarra, trascinaBarra, riduciAlloScorrimento, luceAlTocco } from './ui/vetro.js';
 import { indietroConGesto } from './ui/gesti.js';
 import { restMini } from './ui/restmini.js';
+import { avviaBarraNativa } from './ui/barraNativa.js';
 
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
@@ -108,6 +109,14 @@ function renderTabs(active, visible) {
   const bar = document.getElementById('tabbar');
   document.body.classList.toggle('no-tabs', !visible);
   disegnaBarra(bar, TABS, active, visible, tocca);
+}
+
+// Apre la sezione scelta dalla barra nativa (stesso gesto di un tocco sulla barra web).
+function vaiAScheda(id) {
+  const t = TABS.find((x) => x.id === id);
+  if (!t) return;
+  if (location.hash.replace(/\?.*$/, '') === t.href) tocca({ preventDefault() {} }, t);
+  else location.hash = t.href;
 }
 
 // Storia di navigazione in memoria, per sapere se si va avanti, indietro o si cambia sezione, e per ritrovare il punto
@@ -261,6 +270,7 @@ async function boot() {
   app.repo.verificaIntegrita().catch(() => { /* il controllo è un aiuto: se fallisce l'app funziona lo stesso */ });
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
+  avviaBarraNativa({ schede: TABS, vai: vaiAScheda, abilitata: () => app.settings?.barraNativa !== false });
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }
   window.addEventListener('hashchange', alCambioRotta);

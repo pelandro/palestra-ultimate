@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.38.0
+
+Elementi nativi nell'app per iPhone: feedback tattile di sistema e barra delle schede in vetro liquido vero (iOS 26). Solo nell'app nativa: la PWA e il browser non cambiano. Nessun cambio del formato dei dati né dell'archivio.
+
+- **Plugin «Nativo»** (`ios-app/ios/App/App/Nativo.swift`, nessuna libreria in più): due metodi, `tocco` (vibrazioni di sistema: leggero, medio, forte, selezione, successo, avviso, errore) e `barra`.
+- **Feedback tattile vero** (`tocco()` e `vibra()` in `ui/movimento.js`): «Fatta», avvio del recupero, passaggio tra le schede della barra e fine del recupero usano `UIImpactFeedbackGenerator`/`UINotificationFeedbackGenerator` invece dell'interruttore nascosto. Fuori dall'app nativa resta il ripiego di prima.
+- **Barra delle schede nativa** (`BarraSchede` in SwiftUI, `ui/barraNativa.js`): capsula con `glassEffect(.regular.interactive())` su iOS 26 (materiale sfocato di sistema prima), pastiglia che scivola, «premi e trascina» con feedback a ogni scheda, versione ridotta alle sole icone scorrendo, VoiceOver. La pagina decide quali schede, quale attiva e quando nascondere la barra (schermate senza barra, pannelli aperti, tastiera); la barra web resta come ripiego e si vede se il plugin non risponde. Interruttore **Profilo → Impostazioni → «Barra delle schede di iOS»** (acceso) per tornare a quella web.
+- **Non verificato**: l'aspetto e i gesti della barra e le vibrazioni su un iPhone vero (`docs/CHECKLIST_IPHONE.md`, «App nativa»); qui si controlla solo che il codice compili (lavoro «compila» di GitHub) e che la pagina parli giusto con il plugin.
+
 ## 0.37.0
 
 App per iPhone da TestFlight: la stessa app web dentro un involucro iOS nativo (Capacitor 9). Nessun cambio del formato dei dati né dell'archivio; l'app web su Cloudflare resta com'è.
