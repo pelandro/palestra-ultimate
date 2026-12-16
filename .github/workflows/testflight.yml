@@ -45,7 +45,7 @@ jobs:
             -project App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
-      - name: Archivio Release per iPhone (senza firma: controlla icone, Info.plist e risorse)
+      - name: Archivio Release per iPhone (senza firma, controlla icone, Info.plist e risorse)
         working-directory: ios-app/ios/App
         run: |
           xcodebuild archive \
