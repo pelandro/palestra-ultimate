@@ -1,5 +1,5 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cardHead, segmented } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, cardHead, segmented } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
@@ -135,9 +135,11 @@ export async function view(ctx, { id }) {
     persist();
   }
 
-  // Porta in vista la serie in corso. Se ci sta, insieme al nome dell'esercizio (si vede sempre «che cosa» si sta facendo:
-  // prima, a pannello centrato, il nome restava sopra la barra); altrimenti con il fondo del pannello («Fatta») sopra il timer.
-  // Si scorre solo #view (il documento non scorre mai) e solo quanto serve.
+  // Porta in vista la serie in corso, scorrendo solo #view (il documento non scorre mai) e solo quanto serve. In ordine:
+  // 1. se ci sta, insieme al nome dell'esercizio (si vede «che cosa» si fa: a pannello centrato il nome restava sotto la barra);
+  // 2. altrimenti con il fondo («Fatta») sopra timer e avviso, così sopra restano le serie appena fatte;
+  // 3. se con l'avviso non ci sta, dall'inizio del pannello: l'avviso «Serie fatta · Annulla» dura pochi secondi;
+  // 4. se non ci sta nemmeno così, con «Fatta» sopra il timer (a portata di pollice).
   function mostraAttiva() {
     const p = root.querySelector('.panel');
     const sc = document.getElementById('view');
@@ -146,12 +148,16 @@ export async function view(ctx, { id }) {
     const fissa = getComputedStyle(bar).position === 'sticky';
     const alto = (fissa ? bar.getBoundingClientRect().bottom : vista.top) + 8;
     const timer = document.body.classList.contains('has-rest') ? (pill.firstElementChild?.offsetHeight || 0) + 24 : 0;
-    const avviso = document.querySelector('.toast')?.getBoundingClientRect().top; // l'avviso «Serie fatta · Annulla» dura poco ma non deve coprire «Fatta»
-    const basso = Math.min(vista.bottom, innerHeight - timer, avviso || Infinity) - 12;
+    const basso0 = Math.min(vista.bottom, innerHeight - timer) - 12;
+    const avviso = document.querySelector('.toast')?.getBoundingClientRect().top;
+    const basso = Math.min(basso0, (avviso || Infinity) - 12);
     const testa = p.closest('.entry')?.querySelector('.entry-head');
     const pr = p.getBoundingClientRect();
     const tr = testa ? testa.getBoundingClientRect() : pr;
-    const delta = pr.bottom - tr.top <= basso - alto ? tr.top - alto : pr.bottom - basso;
+    const delta = pr.bottom - tr.top <= basso - alto ? tr.top - alto
+      : pr.height <= basso - alto ? pr.bottom - basso
+        : pr.height <= basso0 - alto ? pr.top - alto
+          : pr.bottom - basso0;
     if (Math.abs(delta) < 4) return;
     sc.scrollBy({ top: delta, behavior: riduci() ? 'auto' : 'smooth' });
   }
@@ -182,11 +188,13 @@ export async function view(ctx, { id }) {
     if (!nowEl) return;
     if (!panel || !('IntersectionObserver' in globalThis)) { nowEl.hidden = false; return; }
     nowEl.hidden = true;
-    io = new IntersectionObserver(([en]) => { inVista.pannello = en.intersectionRatio >= 0.5; if (nowEl) nowEl.hidden = inVista.pannello; aggiornaTitolo(); }, { rootMargin: '-96px 0px 0px 0px', threshold: [0, 0.25, 0.5, 0.75, 1] }); // «fuori schermo» = meno di metà pannello in vista
+    // «fuori schermo» = meno di metà pannello in vista, contando come coperto ciò che sta sotto la barra (la sua altezza vera:
+    // cambia con la dimensione del testo; era fissa a 96 px e una serie mezza nascosta dalla barra non faceva comparire «Ora»)
+    const sotto = getComputedStyle(bar).position === 'sticky' ? Math.round(bar.getBoundingClientRect().height) : 0;
+    io = new IntersectionObserver(([en]) => { inVista.pannello = en.intersectionRatio >= 0.5; if (nowEl) nowEl.hidden = inVista.pannello; aggiornaTitolo(); }, { rootMargin: `-${sotto}px 0px 0px 0px`, threshold: [0, 0.25, 0.5, 0.75, 1] });
     io.observe(panel);
     const testa = panel.closest('.entry')?.querySelector('.entry-head h2');
-    if (testa && getComputedStyle(bar).position === 'sticky') {
-      const sotto = Math.round(bar.getBoundingClientRect().height);
+    if (testa && sotto) {
       ioTesta = new IntersectionObserver(([en]) => { inVista.testa = en.intersectionRatio >= 0.5; aggiornaTitolo(); }, { rootMargin: `-${sotto}px 0px 0px 0px`, threshold: [0, 0.5, 1] });
       ioTesta.observe(testa);
     }
@@ -359,7 +367,7 @@ export async function view(ctx, { id }) {
     card.append(h('div', { class: 'entry-head' },
       h('div', { class: 'grow' },
         // il nome apre video e istruzioni: la piccola «i» lo dice senza bisogno di cercarlo nel menu
-        h('h2', null, h('button', { class: 'namebtn', 'aria-label': `Informazioni su ${e.exerciseName}`, onClick: () => ex && showExercise(ex) }, h('span', null, e.exerciseName), ex ? icon('info', 'nameinfo') : null)),
+        h('h2', null, h('button', { class: 'namebtn', 'aria-label': `Informazioni su ${e.exerciseName}`, onClick: () => ex && showExercise(ex) }, e.exerciseName, ex ? icon('info', 'nameinfo') : null)),
         compagno(w.entries, e.id) ? h('div', { class: 'foot' }, h('span', { class: 'tag' }, 'Superset'), ` ${compagno(w.entries, e.id).primo ? 'poi' : 'dopo'} ${compagno(w.entries, e.id).altro.exerciseName}, un solo recupero`) : null,
         e.replacedFrom ? h('div', { class: 'foot' }, `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}`) : null,
         e.plan ? h('div', { class: 'plan num' }, describePlan({ ...e.plan, abbinato: false }, e.measure), e.plan.intent ? h('span', { style: 'font-family:var(--font)' }, ` · ${e.plan.intent}`) : '') : null,

@@ -1520,7 +1520,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       // c) contenuti pieni: card e pannello della serie restano opachi
       assert.equal(alfa((await stile('#view .card', 'backgroundColor')).backgroundColor), 1, 'le card restano superfici piene');
       // d) luce al punto del tocco su un pulsante
-      const bt = await p.getByRole('button', { name: 'Copia precedente' }).boundingBox().catch(() => null) || await p.getByRole('button', { name: 'Aggiungi serie' }).first().boundingBox();
+      await p.waitForFunction(() => new Promise((ok) => { const v = document.getElementById('view'); const a = v.scrollTop; setTimeout(() => ok(v.scrollTop === a), 150); })); // la pagina ha finito di portare in vista la serie
+      const bt = await p.locator('.panel .fatta').boundingBox(); // un pulsante nel contenuto («Copia» compare solo se cambierebbe i valori)
       await p.evaluate(([x, y]) => { const b = document.elementFromPoint(x, y).closest('.btn'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, pointerType: 'touch', isPrimary: true })); }, [bt.x + 10, bt.y + 10]);
       const luce = await p.evaluate(() => { const b = document.querySelector('.premuto'); return b ? { px: b.style.getPropertyValue('--px'), op: getComputedStyle(b, '::before').opacity } : null; });
       assert.ok(luce && luce.px === '10.0px', `la luce parte dal punto toccato (${JSON.stringify(luce)})`);
