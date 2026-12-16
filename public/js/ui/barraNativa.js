@@ -47,7 +47,8 @@ export function avviaBarraNativa({ schede, vai, abilitata }) {
     const stato = leggi();
     const r = await nativo('barra', messaggioBarra(schede, stato));
     if (r === null) { guasta = true; attiva = false; document.documentElement.classList.remove('barra-nativa'); return; }
-    attiva = !!stato.abilitata;
+    // la barra web si nasconde solo se quella nativa ha ricevuto tutte le schede (altrimenti non si potrebbe più navigare)
+    attiva = !!stato.abilitata && r.schede === schede.length;
     document.documentElement.classList.toggle('barra-nativa', attiva);
   };
   const sincronizza = () => { if (!inCorso) inCorso = requestAnimationFrame(manda); };

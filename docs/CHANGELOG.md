@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.38.1
+
+Correzione della barra delle schede nativa (segnalata dalla prova su iPhone con la 0.38.0: la barra non funzionava). Solo nell'app nativa.
+
+- **Elenco delle schede letto in modo robusto** (`Nativo.swift`): si legge l'elenco grezzo inviato dalla pagina invece dei tipi di Capacitor, che potevano non riconoscere i valori e lasciare la barra vuota.
+- **La barra web si nasconde solo se quella nativa conferma** di aver ricevuto tutte le schede (`ui/barraNativa.js`): prima, se la barra nativa restava vuota, non c'era più modo di cambiare sezione.
+- Il gesto sulla barra nativa è «simultaneo» a quello del vetro interattivo, così non viene assorbito.
+
 ## 0.38.0
 
 Elementi nativi nell'app per iPhone: feedback tattile di sistema e barra delle schede in vetro liquido vero (iOS 26). Solo nell'app nativa: la PWA e il browser non cambiano. Nessun cambio del formato dei dati né dell'archivio.

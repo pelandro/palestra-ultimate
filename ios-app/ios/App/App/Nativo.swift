@@ -84,8 +84,11 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Imposta la barra: `schede` [{id, titolo, simbolo}], `attiva`, `visibile`, `ridotta`, `tema`.
     @objc func barra(_ call: CAPPluginCall) {
-        let elenco = (call.getArray("schede", JSObject.self) ?? []).compactMap { o -> BarraModello.Scheda? in
-            guard let id = o["id"] as? String, let titolo = o["titolo"] as? String, let simbolo = o["simbolo"] as? String else { return nil }
+        // Si legge l'elenco grezzo: i tipi di Capacitor (JSObject) potrebbero non riconoscere i valori e lasciare la barra vuota senza dire nulla.
+        let grezzo = (call.options["schede"] as? [Any]) ?? []
+        let elenco = grezzo.compactMap { voce -> BarraModello.Scheda? in
+            guard let o = voce as? [String: Any],
+                  let id = o["id"] as? String, let titolo = o["titolo"] as? String, let simbolo = o["simbolo"] as? String else { return nil }
             return BarraModello.Scheda(id: id, titolo: titolo, simbolo: simbolo)
         }
         let attiva = call.getString("attiva") ?? ""
@@ -103,7 +106,8 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
                     m.attiva = attiva
                 }
             }
-            call.resolve()
+            // la pagina nasconde la sua barra solo se questa ha davvero ricevuto tutte le schede
+            call.resolve(["schede": elenco.count])
         }
     }
 
@@ -162,7 +166,7 @@ struct BarraSchede: View {
             .contentShape(Capsule())
             .background(GeometryReader { g in Color.clear.preference(key: LarghezzaBarra.self, value: g.size.width) })
             .onPreferenceChange(LarghezzaBarra.self) { larghezza = $0 }
-            .gesture(
+            .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         let id = scheda(a: v.location.x, larghezza: larghezza)
