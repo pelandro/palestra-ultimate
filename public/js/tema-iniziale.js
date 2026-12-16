@@ -8,9 +8,9 @@ try {
     globalThis.document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#F4F6F8');
   }
 } catch { /* senza localStorage resta il tema predefinito */ }
-// App installata sulla schermata Home (iPhone): serve all'impaginazione del fondo dello schermo (app.css, html.installata).
+// App installata sulla schermata Home (iPhone) o app nativa per TestFlight (ios-app): serve all'impaginazione del fondo dello schermo (app.css, html.installata).
 try {
-  if (globalThis.navigator.standalone === true || globalThis.matchMedia('(display-mode: standalone)').matches) globalThis.document.documentElement.classList.add('installata');
+  if (globalThis.Capacitor?.isNativePlatform?.() || globalThis.navigator.standalone === true || globalThis.matchMedia('(display-mode: standalone)').matches) globalThis.document.documentElement.classList.add('installata');
 } catch { /* è solo un aiuto per l'impaginazione */ }
 // iPhone con l'app installata: a volte l'area della pagina (innerHeight) è più corta dello schermo di circa 60 px e il fondo resta nero,
 // con il contenuto tagliato in modo squadrato. Qui si misura l'altezza vera dello schermo e quanto manca alla pagina:

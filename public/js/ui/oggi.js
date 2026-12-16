@@ -16,7 +16,8 @@ import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
 import { pianoRegistrazione } from '../core/garmin.js';
 
-export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export { installata as isInstalled } from './piattaforma.js';
+import { installata as isInstalled } from './piattaforma.js';
 
 export async function backupNotices(ctx, hasData) {
   const { app, repo } = ctx;

@@ -19,6 +19,8 @@ Per ogni categoria: **ricevuta**, **errore** (con il messaggio), **nessun dato**
 - **Diario del recupero**: aprendo un giorno si vedono i numeri dell'orologio di quel giorno sopra le sensazioni da scrivere; nella card di Oggi compare la riga dell'orologio.
 - **Richiesta a Claude** e **resoconto della scheda**: come contesto (`docs/PROGRAMMAZIONE.md`).
 
+**App nativa (TestFlight, `docs/TESTFLIGHT.md`)**: l'app gira con l'origine `capacitor://localhost`: il Worker deve accettarla oltre a `APP_ORIGIN`.
+
 ## La schermata (0.36.0)
 Ha due stati. **Non collegato**: indirizzo, token e la prova (un solo pulsante principale). **Collegato**: «Dati dell'orologio» con «Aggiorna ora» e l'ultimo aggiornamento, le attività riconosciute (Ultimate, Corsa o niente), l'interruttore «Scarica i dati quando apri l'app», «Aggiungi le attività al calendario» (prima «Aggiungi da sole al calendario»; se spento, Oggi le propone e le aggiungi con un tocco), «Scollega» e, dietro «Dettagli tecnici», la prova tecnica degli ultimi 7 giorni. La riga «Collegamento Garmin» del Profilo dice lo stato vero.
 

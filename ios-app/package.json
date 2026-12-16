@@ -1,0 +1,16 @@
+{
+  "name": "palestra-ultimate-ios",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Involucro iOS (Capacitor) dell'app web in ../public, per TestFlight. Non fa parte dell'app web.",
+  "scripts": {
+    "sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/share": "9.0.2"
+  }
+}
