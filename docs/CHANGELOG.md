@@ -13,6 +13,7 @@ Revisione della schermata della seduta (la parte che si usa con una mano, in pal
 - **«Aggiungi serie» e «Riscaldamento»** sulla stessa riga.
 - **Seduta chiusa**: lo stato di ogni esercizio («Fatto · 3 di 3 serie», «In parte», «Non fatto») sta nella testa della sua card; tolto l'elenco «Previsto e svolto» che ripeteva gli stessi numeri; le serie mai svolte non compaiono più come righe vuote.
 - **Correzioni**: nel pannello «Termina seduta» compariva la scritta «null» sotto la durata; nella card «Questa settimana» di Oggi giorni e numeri erano sottolineati come link di una pagina web.
+- **Progressi → Esercizi**: con più di quattro esercizi compare «Recenti · Più svolti · A–Z» per ordinare l'elenco.
 - **Prove**: un nuovo controllo in tutte le schermate segnala «null», «undefined» o «NaN» scritti come testo; prove di «Copia» aggiornate (compare solo se cambia qualcosa).
 
 ## 0.32.0

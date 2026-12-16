@@ -227,12 +227,16 @@ export async function elencoEsercizi(ctx) {
   const rows = exercises.map((e) => ({ e, hist: exerciseHistory(workouts, e.id) })).filter((r) => r.hist.length);
   if (!rows.length) { root.append(empty('progressi', 'Nessun esercizio svolto', 'Dopo la prima seduta trovi qui carichi, ripetizioni, record e andamento di ogni esercizio.')); return root; }
   let cat = '';
+  let ordine = 'recenti';
   const chips = h('div', { class: 'chips' });
   const box = h('div');
+  // con molti esercizi serve ritrovarli: per ultima seduta (come prima), per numero di sedute o in ordine alfabetico
+  const ordinamento = rows.length > 4 ? segmented([['recenti', 'Recenti'], ['piu', 'Più svolti'], ['az', 'A–Z']], ordine, (v) => { ordine = v; draw(); }, 'Ordina gli esercizi', { piccolo: true }) : null;
   const draw = () => {
     replace(chips, h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Tutti'),
       ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k)).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
-    replace(box, list(...rows.filter((r) => !cat || r.e.categoria === cat).sort((a, b) => b.hist[b.hist.length - 1].date.localeCompare(a.hist[a.hist.length - 1].date)).map(({ e, hist }) => {
+    const ordina = { recenti: (a, b) => b.hist[b.hist.length - 1].date.localeCompare(a.hist[a.hist.length - 1].date), piu: (a, b) => b.hist.length - a.hist.length || a.e.name.localeCompare(b.e.name, 'it'), az: (a, b) => a.e.name.localeCompare(b.e.name, 'it') }[ordine];
+    replace(box, list(...rows.filter((r) => !cat || r.e.categoria === cat).sort(ordina).map(({ e, hist }) => {
       const last = hist[hist.length - 1];
       const tr = exerciseTrend(hist.slice(-8), e.measure);
       const vals = sparkValues(hist.slice(-8), e.measure); // una sola metrica per esercizio
@@ -241,7 +245,7 @@ export async function elencoEsercizi(ctx) {
     })));
   };
   draw();
-  root.append(chips, box);
+  root.append(...[chips, ordinamento ? h('div', { class: 'mt-2 mb-2' }, ordinamento) : null, box].filter(Boolean));
   return root;
 }
 
