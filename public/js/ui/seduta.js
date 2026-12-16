@@ -190,6 +190,8 @@ export async function view(ctx, { id }) {
     nowEl.hidden = true;
     // «fuori schermo» = meno di metà pannello in vista, contando come coperto ciò che sta sotto la barra (la sua altezza vera:
     // cambia con la dimensione del testo; era fissa a 96 px e una serie mezza nascosta dalla barra non faceva comparire «Ora»)
+    // Al primo disegno la schermata non è ancora nella pagina (altezza 0, stile non calcolato): si rimisura al fotogramma dopo
+    if (!bar.isConnected) requestAnimationFrame(() => { if (bar.isConnected && live()) osservaPannello(root.querySelector('.panel')); });
     const sotto = getComputedStyle(bar).position === 'sticky' ? Math.round(bar.getBoundingClientRect().height) : 0;
     io = new IntersectionObserver(([en]) => { inVista.pannello = en.intersectionRatio >= 0.5; if (nowEl) nowEl.hidden = inVista.pannello; aggiornaTitolo(); }, { rootMargin: `-${sotto}px 0px 0px 0px`, threshold: [0, 0.25, 0.5, 0.75, 1] });
     io.observe(panel);
