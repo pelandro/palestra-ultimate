@@ -536,13 +536,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await sheet().getByRole('button', { name: 'Chiudi' }).click();
 
   console.log('10b. Revisione: navigazione, recupero, finestre, tornei per giornata, profilo, sostituzione, promemoria, grafici');
-  // navigazione: «Allenamento» contiene Schede ed Esercizi
+  // navigazione: «Schede» contiene Schede ed Esercizi (0.34.0: era «Allenamento»)
   await vai('oggi');
-  await page.locator('#tabbar a.tab', { hasText: 'Allenamento' }).click();
-  await page.waitForSelector('h1:text("Allenamento")');
+  await page.locator('#tabbar a.tab', { hasText: 'Schede' }).click();
+  await page.waitForSelector('h1:text("Schede")');
   await page.locator('.segmented a', { hasText: 'Esercizi' }).click();
   await page.waitForSelector('input[type=search]');
-  assert.equal(await page.locator('#tabbar a.tab[aria-current="page"]').textContent().then((t) => t.trim()), 'Allenamento', 'la voce resta evidenziata negli esercizi');
+  assert.equal(await page.locator('#tabbar a.tab[aria-current="page"]').textContent().then((t) => t.trim()), 'Schede', 'la voce resta evidenziata negli esercizi');
 
   // diario del recupero (facoltativo) e finestre: sfondo inerte, protezione dalle modifiche perse, Esc, fuoco di ritorno
   await vai('oggi');
@@ -939,6 +939,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('text=Settimana scorsa: svolte e previste').count(), 'volume svolto e previsto della settimana scorsa, per gruppo');
   await shot('50-scheda-volume');
   // revisione della progressione: due sedute a 100 kg × 6 con RPE 8 → pronto per salire
+  // «Rivedi la progressione» sta in fondo alle Sedute (0.34.0)
+  await btn('Sedute').click();
   await page.getByRole('link', { name: /Rivedi la progressione/ }).click();
   // la spiegazione sta dietro «ⓘ» accanto a «Da cambiare»: il testo completo a un tocco
   await page.locator('.sec-title .info-btn').first().click();
@@ -1035,6 +1037,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('10d2. Com\'è andata la scheda: resoconto, cambio di scheda e richiesta a Claude');
   await vai(`schede/${seme.id}`);
+  await btn('Sedute').click();
   await page.locator('a.cell', { hasText: 'Com\'è andata' }).click();
   await page.waitForSelector('h1:text-is("Com\'è andata")');
   assert.ok(await page.locator('.card:has-text("Sedute")').count(), 'il resoconto mostra le sedute');

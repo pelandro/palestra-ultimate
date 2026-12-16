@@ -89,7 +89,9 @@ export function showExercise(ex) {
   openSheet((close) => h('div', null,
     sheetBar(ex.name, { onDone: () => close(), doneLabel: 'Fine' }),
     exerciseInfoBody(ex),
-    h('a', { class: 'btn block gray mt-4', href: `#/esercizi/${ex.id}`, onClick: () => close() }, 'Scheda completa dell\'esercizio')), { label: ex.name });
+    h('div', { class: 'grid2 mt-4' },
+      h('a', { class: 'btn block gray', href: `#/esercizi/${ex.id}`, onClick: () => close() }, 'Pagina completa'),
+      h('a', { class: 'btn block gray', href: `#/progressi/esercizio/${ex.id}`, onClick: () => close() }, 'I tuoi dati'))), { label: ex.name });
 }
 
 export function statTile(value, label, { unit, icon: ic, tint } = {}) {

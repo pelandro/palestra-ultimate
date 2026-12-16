@@ -101,11 +101,16 @@ export async function riepilogo(ctx, params) {
   }
   let period = ['S', 'M', '6M', 'A'].includes(params?.query?.get('p')) ? params.query.get('p') : 'M';
   const box = h('div');
-  // la risposta a «Sto diventando un atleta migliore?» è in cima: dati reali, mai un punteggio
+  // la risposta a «Sto diventando un atleta migliore?» è in cima, con subito sotto le due letture più ampie: com'è andata la scheda
+  // attuale e il confronto tra due periodi (mai un punteggio)
   root.append(h('div', { class: 'sec mb-4' }, await cardAtleta(ctx, data)));
-  // il periodo sta subito sopra i numeri che cambia; il confronto tra due periodi chiude la pagina
-  root.append(segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo', { piccolo: true }), box,
-    section(null, {}, list(cell({ icon: 'regola', tint: 't-gray', title: 'Confronta due periodi', sub: 'Per esempio le ultime 8 settimane e le 8 precedenti', href: '#/progressi/confronto' }))));
+  const attuale = (data.programs || []).find((q) => q.isCurrent && !q.archived && !q.eliminata);
+  const attualeSvolta = attuale && data.workouts.some((w) => w.source?.programId === attuale.id && w.status !== 'annullata');
+  root.append(section(null, {}, list(
+    attualeSvolta ? cell({ icon: 'tendenza', tint: 't-gym', title: 'Scheda attuale: com\'è andata', sub: attuale.name, href: `#/schede/${attuale.id}/resoconto` }) : null,
+    cell({ icon: 'regola', tint: 't-gray', title: 'Confronta due periodi', sub: 'Per esempio le ultime 8 settimane e le 8 precedenti', href: '#/progressi/confronto' }))));
+  // il periodo sta subito sopra i numeri che cambia
+  root.append(h('div', { class: 'mt-3' }, segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo', { piccolo: true })), box);
 
   function draw() {
     const bs = buckets(period, today);
@@ -249,15 +254,17 @@ export async function elencoEsercizi(ctx) {
   return root;
 }
 
-export async function esercizio(ctx, { id, query }) {
+// «I tuoi dati» di un esercizio: record, massimali, andamento e sedute. È la seconda vista della pagina unica dell'esercizio
+// (ui/esercizi.js); restituisce un blocco da mettere sotto l'intestazione.
+export async function datiEsercizio(ctx, ex, query) {
   const { repo } = ctx;
-  const [workouts, ex, tests] = await Promise.all([repo.listWorkouts(), repo.getExercise(id), repo.listTests()]);
-  if (!ex) return page({ title: 'Esercizio', back: { href: '#/progressi/esercizi', label: 'Progressi' } }, empty('info', 'Esercizio non trovato', ''));
+  const id = ex.id;
+  const [workouts, tests] = await Promise.all([repo.listWorkouts(), repo.listTests()]);
   const allHist = exerciseHistory(workouts, id);
   const rec = personalRecords(workouts, id);
   const measured = tests.filter((t) => t.typeId === 'forza' && t.exerciseId === id).sort((a, b) => b.date.localeCompare(a.date));
-  const root = page({ title: ex.name, sub: `${allHist.length} ${allHist.length === 1 ? 'seduta registrata' : 'sedute registrate'}`, back: { href: '#/progressi/esercizi', label: 'Progressi' } });
-  if (!allHist.length && !measured.length) { root.append(empty('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio.')); return root; }
+  const root = h('div', { class: 'dati-esercizio' });
+  if (!allHist.length && !measured.length) { root.append(empty('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio: dopo la prima seduta qui compaiono record e andamento.')); return root; }
   const kg = ex.measure === 'kg_reps' || ex.measure === 'kg_time';
 
   // una sola stima del massimale in pagina: quella di «Massimali e carichi» (robusta, con data e affidabilità). La miglior stima di una

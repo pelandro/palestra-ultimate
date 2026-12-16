@@ -21,25 +21,6 @@ const nice = (v) => {
 };
 const fmtNum = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10).replace('.', ','));
 
-// Anelli concentrici (come Fitness). rings: [{value, max, color}] dall'esterno all'interno.
-export function rings(list, { size = 112, stroke = 13, label = '' } = {}) {
-  const svg = el('svg', { class: 'ring', viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': label });
-  list.forEach((r, i) => {
-    const rad = size / 2 - stroke / 2 - i * (stroke + 3);
-    if (rad <= stroke / 2) return;
-    const c = 2 * Math.PI * rad;
-    const frac = r.max > 0 ? Math.min(r.value / r.max, 1) : 0;
-    const common = { cx: size / 2, cy: size / 2, r: rad, fill: 'none', 'stroke-width': stroke, style: `stroke:${r.color}` };
-    svg.append(el('circle', { ...common, class: 'track' }));
-    const finale = String(c * (1 - frac) + (frac > 0 && frac < 0.02 ? -2 : 0));
-    const entra = inEntrata();
-    const arc = el('circle', { ...common, class: 'arc', 'stroke-linecap': 'round', 'stroke-dasharray': c, 'stroke-dashoffset': entra ? c : finale, transform: `rotate(-90 ${size / 2} ${size / 2})` });
-    svg.append(arc);
-    // piccola animazione d'ingresso, come gli anelli di Fitness: solo arrivando sulla schermata, non a ogni aggiornamento
-    if (entra) requestAnimationFrame(() => requestAnimationFrame(() => arc.setAttribute('stroke-dashoffset', finale)));
-  });
-  return svg;
-}
 
 // Valore mostrato sopra il grafico; toccando una barra o un punto mostra quel valore.
 function callout(def) {

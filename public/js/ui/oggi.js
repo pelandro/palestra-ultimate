@@ -6,15 +6,11 @@ import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, adherence } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
 import { buildSuggestions } from '../core/suggerimenti.js';
-import { recentRecords } from '../core/tendenze.js';
 import { isProfileEmpty } from '../core/profile.js';
-import { isCounted, kgFmt } from '../core/calc.js';
+import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
-import { workoutLoad } from '../core/carico.js';
-import { eventLoadInRange } from '../core/eventi.js';
 import { startFromProgram, startFree } from '../data/sessione.js';
 import { durataSeduta } from '../core/durata.js';
-import { rings } from './chart.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, menuOccorrenza, menuAggiungi, dotsFor, runSuggestionAction } from './azioni.js';
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
@@ -125,6 +121,26 @@ function inArrivo(data, today) {
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
 }
 
+// «In arrivo»: i prossimi 14 giorni (sedute previste, attività, gare) e, oltre, le gare e le prove dei 45 giorni. Sta nel Calendario,
+// sotto il mese: Oggi mostra solo ciò che riguarda oggi e la settimana.
+export function sezioneInArrivo(ctx, data, today, { massimo = 4 } = {}) {
+  const fine = addDays(today, 14);
+  const plan = planFor(data, addDays(today, 1), fine, today);
+  const righe = [];
+  for (let i = 1; i <= 14; i++) {
+    const d = addDays(today, i);
+    for (const it of dayAgenda(data, plan, d)) if (!(it.kind === 'plan' && it.occ.status === 'spostata')) righe.push({ d, cella: agendaCell(ctx, it, { showDate: true }) });
+  }
+  for (const e of inArrivo(data, today)) {
+    if (e.date <= fine) continue; // nei 14 giorni sono già nell'agenda
+    const n = daysBetween(today, e.date);
+    righe.push({ d: e.date, cella: cell({ icon: TIPI_EVENTO[e.type].icona, tint: `t-${e.type}`, title: eventTitle(e), sub: `${formatDate(e.date, { weekday: true })}${e.endDate && e.endDate !== e.date ? ` – ${formatDate(e.endDate)}` : ''}`, value: n === 1 ? 'domani' : `tra ${n} giorni`, href: `#/attivita/${e.id}` }) });
+  }
+  if (!righe.length) return null;
+  righe.sort((x, y) => x.d.localeCompare(y.d));
+  return section('In arrivo', { action: h('a', { href: '#/calendario/elenco' }, 'Elenco') }, list(...righe.slice(0, massimo).map((r) => r.cella)));
+}
+
 export async function view(ctx) {
   const { repo, go } = ctx;
   const today = dateStr();
@@ -204,18 +220,9 @@ export async function view(ctx) {
   const freeWeek = data.workouts.filter((w) => w.date >= ws && w.date <= we && isCounted(w) && !w.source).length;
   const gymDone = doneWeek + freeWeek;
   const evWeek = data.events.filter((e) => isActive(e) && e.type !== 'riposo' && e.date >= ws && e.date <= we);
-  const evLoadWeek = data.events.filter((e) => isActive(e) && e.type !== 'riposo').map((e) => eventLoadInRange(e, ws, we)); // anche i tornei che iniziano prima della settimana
   const evDone = evWeek.filter((e) => e.status === 'svolto').length;
-  const loadWeek = data.workouts.filter((w) => w.date >= ws && w.date <= we).map(workoutLoad).filter(Boolean).reduce((a, b) => a + b, 0)
-    + evLoadWeek.reduce((a, x) => a + x.load, 0);
-  const ringsList = [];
-  if (plannedWeek) ringsList.push({ value: gymDone, max: plannedWeek, color: 'var(--c-gym)' });
-  if (evWeek.length) ringsList.push({ value: evDone, max: evWeek.length, color: 'var(--c-ultimate)' });
-  const legend = h('div', { class: 'ring-legend' },
-    h('div', null, h('div', { class: 'k t-gym' }, 'Palestra'), h('div', { class: 'v' }, String(gymDone), plannedWeek ? h('small', null, ` / ${plannedWeek} previste`) : h('small', null, gymDone === 1 ? ' seduta' : ' sedute'))),
-    evWeek.length ? h('div', null, h('div', { class: 'k t-ultimate' }, 'Ultimate e gare'), h('div', { class: 'v' }, String(evDone), h('small', null, ` / ${evWeek.length}`))) : null,
-    loadWeek ? h('div', null, h('div', { class: 'k muted' }, 'Carico registrato'), h('div', { class: 'v' }, kgFmt(loadWeek), h('small', null, ' RPE×min'))) : null);
-  // la settimana a colpo d'occhio: un tocco su un giorno lo apre; la prossima gara dei 14 giorni, con i giorni che mancano
+  // la settimana a colpo d'occhio, in una riga: «2 di 4 sedute», i sette giorni con i pallini dello stato e, se c'è, la prossima gara
+  // dei 14 giorni. Un tocco su un giorno lo apre; il resto (carico, andamento) sta in Calendario e Progressi.
   const garaVicina = inArrivo(data, today).find((e) => e.type !== 'test' && e.date <= addDays(today, 14)) || null;
   const striscia = h('div', { class: 'cal', role: 'list', 'aria-label': 'Giorni della settimana' },
     ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => h('div', { class: 'dow', 'aria-hidden': 'true', title: GIORNI_NOMI[i] }, d)),
@@ -226,9 +233,13 @@ export async function view(ctx) {
         h('span', { class: 'n' }, String(parseDate(d).getDate())), h('span', { class: 'dots' }, dotsFor(items)));
     }));
   const giorniGara = garaVicina ? daysBetween(today, garaVicina.date) : 0;
+  const riepilogo = [
+    plannedWeek ? h('span', null, h('b', { class: 'num' }, String(gymDone)), ` di ${plannedWeek} ${plannedWeek === 1 ? 'seduta' : 'sedute'}`) : h('span', null, h('b', { class: 'num' }, String(gymDone)), gymDone === 1 ? ' seduta' : ' sedute'),
+    evWeek.length ? h('span', null, h('b', { class: 'num' }, String(evDone)), ` di ${evWeek.length} Ultimate e gare`) : null,
+  ].filter(Boolean);
   root.append(section('Questa settimana', { action: h('a', { href: `#/calendario/settimana/${ws}` }, 'Dettagli') },
     h('div', { class: 'card' },
-      h('a', { class: 'ring-wrap', href: `#/calendario/settimana/${ws}` }, ringsList.length ? rings(ringsList, { label: `Palestra ${gymDone} su ${plannedWeek || gymDone}` }) : null, legend),
+      h('a', { class: 'sett-riepilogo', href: `#/calendario/settimana/${ws}` }, ...riepilogo),
       striscia,
       !plannedWeek ? h('p', { class: 'foot mt-2' }, 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.') : adh.planned ? h('p', { class: 'foot mt-2' }, `Costanza della settimana: ${adh.pct}% (${adh.completed + adh.partial} su ${adh.planned} fino a oggi).`) : null,
       garaVicina ? h('a', { class: 'cell has-ico mt-2', href: `#/attivita/${garaVicina.id}`, style: 'padding-left:0;padding-right:0' }, tile(TIPI_EVENTO[garaVicina.type].icona, `t-${garaVicina.type}`),
@@ -252,25 +263,6 @@ export async function view(ctx) {
       altri.length ? h('button', { class: 'btn sm plain mt-2 pl-1', 'aria-expanded': 'false', onClick: (ev) => { altriBox.hidden = !altriBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altriBox.hidden)); ev.currentTarget.textContent = altriBox.hidden ? etichetta : 'Nascondi'; } }, etichetta) : null));
   }
 
-  // ---- attività recenti: l'ultima seduta e, se ci sono, gli ultimi record di carico (misurati): tutto in vista, senza aperture
-  const recent = data.workouts.filter((w) => isCounted(w)).slice(0, 1);
-  const recs = recentRecords(data.workouts, addDays(today, -14), today).slice(0, 2);
-  if (recent.length || recs.length) {
-    const rigaSeduta = (w) => cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: `${formatDate(w.date)} · ${conteggioSeduta(w).fatte} serie`, href: `#/seduta/${w.id}`, right: badge(w.status) });
-    root.append(section('Attività recenti', { action: h('a', { href: '#/calendario/elenco' }, 'Elenco') },
-      list(...recent.map(rigaSeduta), ...recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `Nuovo record · ${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/progressi/esercizio/${r.exerciseId}` })))));
-  }
-
-  // ---- appuntamenti futuri: gare e prove dei prossimi 45 giorni, poi tutto ciò che c'è nei prossimi 7 giorni (senza ripetere)
-  const arrivo = inArrivo(data, today).filter((e) => e.id !== garaVicina?.id);
-  const arrivoIds = new Set(arrivo.map((e) => e.id));
-  if (garaVicina) arrivoIds.add(garaVicina.id); // la gara dei prossimi 14 giorni è già nella card della settimana
-  const futuri = arrivo.map((e) => { const n = daysBetween(today, e.date); return cell({ icon: TIPI_EVENTO[e.type].icona, tint: `t-${e.type}`, title: eventTitle(e), sub: `${formatDate(e.date, { weekday: true })}${e.endDate && e.endDate !== e.date ? ` – ${formatDate(e.endDate)}` : ''}`, value: n === 1 ? 'domani' : `tra ${n} giorni`, href: `#/attivita/${e.id}` }); });
-  for (let i = 1; i <= 7; i++) {
-    const d = addDays(today, i);
-    for (const it of dayAgenda(data, plan, d)) if (!(it.kind === 'plan' && it.occ.status === 'spostata') && !(it.kind === 'event' && arrivoIds.has(it.e.id))) futuri.push(agendaCell(ctx, it, { showDate: true }));
-  }
-  if (futuri.length) root.append(section('Prossimi appuntamenti', { action: h('a', { href: '#/calendario' }, 'Calendario') }, list(...futuri.slice(0, 3))));
   avvisiPoi.forEach((n) => root.append(n)); // gli avvisi non urgenti stanno in fondo: non spingono giù la seduta
   return root;
 }

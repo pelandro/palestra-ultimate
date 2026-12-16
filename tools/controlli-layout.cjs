@@ -45,7 +45,7 @@ function creaControlli(nota) {
       const out = [];
       const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.position !== 'fixed' && !el.closest('.sr, svg, #layer, .restpill, .banner-update'); };
       const nom = (el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} «${(el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 22)}»`;
-      const BLOCCO = '.card, .list, .notice, .sec, section, .segmented, .chips, .hint, .empty, .btn.block, .stack, .grid2, .grid-wide, .ring-wrap';
+      const BLOCCO = '.card, .list, .notice, .sec, section, .segmented, .chips, .hint, .empty, .btn.block, .stack, .grid2, .grid-wide';
       // 1. blocchi consecutivi nello stesso contenitore
       for (const parent of document.querySelectorAll('#view .page, #view .sec, #view .stack, #view .card')) {
         const kids = [...parent.children].filter((c) => vis(c) && c.matches(BLOCCO) && getComputedStyle(c).position !== 'sticky');

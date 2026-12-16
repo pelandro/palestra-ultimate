@@ -6,6 +6,15 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 0000000. Novità della 0.34.0 (da provare per prime)
+Nessuna di queste voci è stata provata su un iPhone vero (solo simulazione).
+- [ ] **Comandi in basso** (Profilo → Impostazioni → «Comandi della serie in basso (prova)», **di default spenta**): accesa, in seduta la zona fissa con carico, ripetizioni e «Fatta» sta sopra la barra Home senza fascia sotto, in Safari e con l'app installata, nei due temi. Fai due sedute intere con l'impostazione accesa e due con quella spenta: **«Fatta» è davvero più comodo con il pollice?** Annota dove il dito esita e quante serie dell'elenco si vedono sopra la zona fissa su un iPhone piccolo (320–375 pt) e con il testo grande.
+- [ ] **Comandi in basso e tastiera**: toccando il carico, la zona fissa sale sopra la barra «Chiudi · Fatta» (che sta sopra la tastiera) e non copre il campo; dopo «Chiudi» torna in fondo. Con il timer acceso, il timer sta sopra i comandi.
+- [ ] **Comandi in basso: casi particolari**: un superset alterna i due esercizi nella zona fissa; una serie Dx e Sx con «Valori diversi per Dx e Sx» si compila nell'elenco (nella zona fissa resta il timer); «Annulla» dopo «Fatta» riporta la serie nella zona fissa.
+- [ ] **Pagina dell'esercizio**: dal catalogo si apre su «Come si fa», da Progressi su «I tuoi dati»; il selettore in alto passa dall'una all'altra senza perdere il punto; dalla seduta il nome dell'esercizio apre il pannello con «Pagina completa» e «I tuoi dati».
+- [ ] **Oggi** più corta: la settimana è una riga con i sette giorni; «In arrivo» è nel Calendario, sotto il giorno scelto.
+- [ ] **Colori**: link e azioni di testo (bianchi, in grassetto) si riconoscono come toccabili anche senza il lime; i filtri e i giorni selezionati si distinguono dagli altri al sole e con poca luce; il lime resta solo su «Inizia»/«Fatta», sull'avanzamento e su «oggi».
+
 ## 000000. Recupero, resoconto e richiesta a Claude (0.17.0)
 - [ ] Progressi → card «Recupero» → «Grafici e giorno per giorno»: i grafici si leggono a 320–390 pt (riga della tua media e fascia), il tocco legge il valore, l'elenco giorno per giorno non esce dallo schermo e ogni giorno si apre.
 - [ ] Dettaglio di una scheda → «Com'è andata»: il grafico delle serie per settimana e le righe si leggono con testo grande; il cambio di scheda («Imposta come attuale») mostra il riassunto e si può annullare.

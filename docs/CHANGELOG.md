@@ -1,5 +1,17 @@
 # Cronologia delle modifiche
 
+## 0.34.0
+
+Riorganizzazione dell'interfaccia, dalla proposta di riprogettazione («alternativa intermedia»): poche cose cambiano di posto, nessuna funzione si toglie. Nessun cambio del formato dei dati né della logica di calcolo.
+
+- **Pagina unica dell'esercizio**: prima c'erano due pagine (come si fa, nel catalogo; i tuoi dati, in Progressi). Ora è una sola, con due viste, «Come si fa» (video, istruzioni, errori, alternative, nota) e «I tuoi dati» (record, massimali, andamento, sedute). Dal catalogo si apre su «Come si fa», da Progressi e dalle altre schermate di numeri su «I tuoi dati». Gli indirizzi vecchi (`#/esercizi/…` e `#/progressi/esercizio/…`) funzionano ancora. In seduta il pannello dell'esercizio ha due collegamenti, «Pagina completa» e «I tuoi dati».
+- **Oggi più corta**: restano la seduta di oggi, la settimana in una riga («2 di 4 sedute», i sette giorni, la gara dei 14 giorni), «Come stai oggi?» e i suggerimenti. L'anello grande, «Attività recenti» e «Prossimi appuntamenti» sono tolti: ripetevano il Calendario, dove ora c'è «In arrivo» (prossimi 14 giorni e gare vicine), sotto il giorno scelto.
+- **«Allenamento» diventa «Schede»**: stessa scheda, nome che dice che cosa contiene (schede ed esercizi).
+- **Dettaglio della scheda**: «Com'è andata» e «Rivedi la progressione» stanno subito sotto le sedute (prima erano in Storia e in Analisi). **Progressi → Riepilogo**: sotto «Sto diventando un atleta migliore?» ci sono «Scheda attuale: com'è andata» e «Confronta due periodi».
+- **Disciplina dell'accento**: il lime serve solo al pulsante principale, all'avanzamento e al giorno di oggi. Link, azioni di testo, pulsanti terziari e voci della barra sono bianchi (nel tema chiaro neri) e in grassetto; filtri, periodi, giorni e RPE selezionati hanno un fondo più chiaro con un filo neutro, come i controlli segmentati di iOS; il colore della palestra (`--c-gym`) è un verde-giallo spento, diverso dal lime. «Termina» resta lime.
+- **Comandi in basso (prova)**: nuova impostazione «Comandi della serie in basso». Con l'impostazione attiva, carico, ripetizioni e «Fatta» della serie in corso stanno fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l'elenco; la fatica (RPE) e «Nota e disagio» si aprono con un tocco. Il timer di recupero sta nella stessa zona, sopra i comandi (si può sistemare la serie dopo anche durante il recupero). È lo stesso pannello di prima, solo spostato: stessa logica, stessi dati. Dx e Sx con valori diversi restano nell'elenco, dove c'è più spazio. **Di default è spenta**: si decide se tenerla dopo una prova su iPhone vero.
+- **Prove**: nuova sezione nella prova «da iPhone» per i comandi in basso, controlli sulla pagina dell'esercizio e su «In arrivo»; i test dell'ordine di Oggi aggiornati.
+
 ## 0.33.0
 
 Revisione della schermata della seduta (la parte che si usa con una mano, in palestra). Nessun cambio del formato dei dati né della logica di calcolo: cambiano presentazione e ordine delle informazioni.

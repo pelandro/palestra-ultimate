@@ -9,7 +9,7 @@ import { isCounted, kgFmt, workoutSummary } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
 import { workoutLoad, sommaCarico } from '../core/carico.js';
 import { loadData, planFor, dayAgenda, dotsFor, menuAggiungi } from './azioni.js';
-import { agendaCell } from './oggi.js';
+import { agendaCell, sezioneInArrivo } from './oggi.js';
 
 function legend() {
   const item = (cls, label) => h('span', { class: 'status', style: 'color:var(--label-2)' }, h('span', { class: `dots`, style: 'height:auto' }, h('i', { class: cls })), label);
@@ -81,7 +81,9 @@ export async function view(ctx, params) {
         h('span', { class: 'foot' }, h('b', { class: 'num', style: 'color:var(--label)' }, String(done)), done === 1 ? ' seduta svolta' : ' sedute svolte'),
         evDone ? h('span', { class: 'foot' }, h('b', { class: 'num', style: 'color:var(--label)' }, String(evDone)), evDone === 1 ? ' attività svolta' : ' attività svolte') : null,
         monthAdh.planned ? h('span', { class: 'foot' }, 'Costanza ', h('b', { class: 'num', style: 'color:var(--label)' }, `${monthAdh.pct}%`)) : null)),
-    detail);
+    detail,
+    // «In arrivo» (prossimi 14 giorni e gare vicine) sta sotto il giorno scelto, così il dettaglio resta subito sotto il mese
+    month === monthKey(today) ? sezioneInArrivo(ctx, data, today) : null);
 }
 
 export async function settimana(ctx, { data: d0 }) {

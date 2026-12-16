@@ -84,6 +84,14 @@ export async function view(ctx, { id }) {
   const extraAperti = new Set(); // serie per cui l'utente ha aperto «Nota e disagio»
   const latiAperti = new Set(); // serie accoppiate (Dx e Sx) di cui l'utente vuole vedere i lati separati
 
+  // Comandi in basso (prova, impostazione «comandiInBasso»): carico, ripetizioni e «Fatta» della serie in corso stanno fissi in fondo,
+  // sempre nello stesso punto; sopra scorre l'elenco. È lo stesso pannello di sempre (stessa logica), cambia solo dove sta.
+  // Dx e Sx con valori diversi restano nell'elenco, dove c'è più spazio per i due lati.
+  const dockOn = () => live() && settings.comandiInBasso === true;
+  const inDock = (u) => dockOn() && !!u && !(u.coppia && (latiAperti.has(u.id) || latiDiversi(u)));
+  const rpeAperti = new Set(); // serie per cui l'utente ha aperto la riga della fatica (nel dock è chiusa finché non serve)
+  const dockBox = h('div', { class: 'dock-serie', hidden: true, role: 'region', 'aria-label': 'Serie in corso' });
+
   const root = h('div', { class: 'page' });
   const bar = h('div', { class: 'sessionbar' });
   const summaryBox = h('div');
@@ -96,7 +104,8 @@ export async function view(ctx, { id }) {
   // il timer sta fuori dalla pagina: durante l'entrata animata la pagina si sposta, e un elemento fisso al suo interno si sposterebbe con lei
   document.querySelectorAll('body > .restwrap').forEach((n) => n.remove());
   pill.className = 'restwrap';
-  document.body.append(pill);
+  document.querySelectorAll('body > .dock-serie').forEach((n) => n.remove());
+  if (dockOn()) document.body.append(dockBox); else document.body.append(pill);
 
   // ---- salvataggio automatico (in coda: l'ordine delle scritture è quello dei tocchi)
   // persist() restituisce una promessa che dice se la scrittura è riuscita: nessun «Salvato» se non lo è.
@@ -127,6 +136,25 @@ export async function view(ctx, { id }) {
     }
     return null;
   }
+  // La serie in corso con il suo esercizio, la posizione tra le serie di lavoro (`i`) e quella tra i riscaldamenti (`k`): gli stessi numeri
+  // con cui si disegna la card.
+  function unitaAttiva() {
+    const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
+    if (!e) return null;
+    const unita = unitaSerie(e);
+    const u = unita.find((x) => x.righe.some((z) => z.id === active));
+    if (!u) return null;
+    let lavoro = 0;
+    let risc = 0;
+    let i = 0;
+    let k = 0;
+    for (const x of unita) {
+      const idx = x.warmup ? lavoro : lavoro++;
+      const kk = x.warmup ? ++risc : 0;
+      if (x.id === u.id) { i = idx; k = kk; break; }
+    }
+    return { e, u, i, k, nRisc: unita.filter((x) => x.warmup).length };
+  }
   const entryIndex = (eid) => w.entries.findIndex((e) => e.id === eid);
   function mutateEntry(eid, fn) {
     const i = entryIndex(eid);
@@ -141,8 +169,9 @@ export async function view(ctx, { id }) {
   // 3. se con l'avviso non ci sta, dall'inizio del pannello: l'avviso «Serie fatta · Annulla» dura pochi secondi;
   // 4. se non ci sta nemmeno così, con «Fatta» sopra il timer (a portata di pollice).
   function mostraAttiva() {
-    const p = root.querySelector('.panel');
     const sc = document.getElementById('view');
+    if (inDock(unitaAttiva()?.u) && sc) { mostraRigaAttiva(sc); return; }
+    const p = root.querySelector('.panel');
     if (!p || !sc) return;
     const vista = sc.getBoundingClientRect();
     const fissa = getComputedStyle(bar).position === 'sticky';
@@ -162,6 +191,21 @@ export async function view(ctx, { id }) {
     sc.scrollBy({ top: delta, behavior: riduci() ? 'auto' : 'smooth' });
   }
 
+  // Con i comandi in basso la serie in corso è una riga evidenziata nell'elenco: si porta in vista tra la barra e i comandi fissi.
+  function mostraRigaAttiva(sc) {
+    const riga = root.querySelector('.setrow.attiva');
+    if (!riga) return;
+    const alto = (getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : sc.getBoundingClientRect().top) + 8;
+    const avviso = document.querySelector('.toast')?.getBoundingClientRect().top;
+    const basso = Math.min(dockBox.hidden ? innerHeight : dockBox.getBoundingClientRect().top, avviso || Infinity) - 12;
+    const testa = riga.closest('.entry')?.querySelector('.entry-head');
+    const rr = riga.getBoundingClientRect();
+    const tr = testa ? testa.getBoundingClientRect() : rr;
+    const delta = rr.bottom - tr.top <= basso - alto ? tr.top - alto : rr.bottom - basso; // con il nome dell'esercizio, se ci sta; altrimenti la riga sopra i comandi
+    if (Math.abs(delta) < 4) return;
+    sc.scrollBy({ top: delta, behavior: riduci() ? 'auto' : 'smooth' });
+  }
+
   // «Ora: esercizio · serie»: compare (sotto la barra) solo quando la serie attiva è fuori schermo; toccandola si va alla serie.
   // (Mai la parola «termina» nel nome del pulsante: «Termina» è il pulsante della seduta.)
   let nowEl = null;
@@ -173,7 +217,7 @@ export async function view(ctx, { id }) {
   let inVista = { pannello: true, testa: true };
   function aggiornaTitolo() {
     if (!titoloEl) return;
-    const e = live() && inVista.pannello && !inVista.testa ? w.entries.find((x) => x.sets.some((z) => z.id === active)) : null;
+    const e = live() && (dockOn() || (inVista.pannello && !inVista.testa)) ? w.entries.find((x) => x.sets.some((z) => z.id === active)) : null;
     const testo = e ? e.exerciseName : w.name;
     if (titoloEl.textContent !== testo) titoloEl.textContent = testo;
     titoloEl.classList.toggle('esercizio', !!e);
@@ -203,7 +247,7 @@ export async function view(ctx, { id }) {
   }
   function oraRiga() {
     nowEl = null;
-    if (!w.entries.length || !active) return null;
+    if (!w.entries.length || !active || dockOn()) return null;
     const vaiAllaSerie = () => mostraAttiva();
     const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (!e) return null;
@@ -252,6 +296,10 @@ export async function view(ctx, { id }) {
 
   // ---- timer di recupero: si salva la fine prevista, il tempo si calcola dagli orari (regge il background)
   function drawRest() {
+    disegnaRecupero();
+    if (dockOn()) mostraDock(); // il timer sta nella zona fissa: compare e sparisce con il recupero
+  }
+  function disegnaRecupero() {
     clearInterval(restTick);
     aggiornaRecupero = null;
     const r = w.rest;
@@ -406,7 +454,8 @@ export async function view(ctx, { id }) {
       // a seduta chiusa la card è il resoconto di ciò che è stato fatto: le serie mai svolte non si elencano come righe vuote
       // (lo dice già «2 di 3 serie» nella testa); per continuarle c'è «Riapri per continuare»
       if (!live() && !unitaFatta(u)) return;
-      box.append(u.righe.some((z) => z.id === active) ? panel(e, u, idx, last, { k, nRisc }) : row(e, u, idx, { k, nRisc }));
+      const attiva = u.righe.some((z) => z.id === active);
+      box.append(attiva && !inDock(u) ? panel(e, u, idx, last, { k, nRisc }) : row(e, u, idx, { k, nRisc, attiva: attiva && inDock(u) }));
     });
     card.append(box);
     // le card aperte in seduta sono quelle in corso, quelle iniziate e quelle aperte a mano: solo lì servono questi comandi
@@ -480,12 +529,33 @@ export async function view(ctx, { id }) {
     cards.set(eid, fresh);
     old?.replaceWith(fresh);
     if (live() && nowEl) osservaPannello(root.querySelector('.panel'));
+    drawDock();
   }
   function redrawAll() {
     cards.clear();
     listBox.replaceChildren(...w.entries.map((e) => { const c = drawEntry(e); cards.set(e.id, c); return c; }));
     if (!w.entries.length) listBox.append(empty('schede', 'Seduta vuota', 'Aggiungi il primo esercizio per cominciare.'));
+    drawDock();
   }
+
+  // ---- comandi della serie in basso (impostazione «comandiInBasso»): lo stesso pannello, in una zona fissa sopra l'area sicura.
+  // Il timer di recupero sta nella stessa zona, sopra i comandi: durante il recupero si può già sistemare la serie dopo.
+  function drawDock() {
+    if (!dockOn()) return;
+    const a = unitaAttiva();
+    const conPannello = a && inDock(a.u);
+    const ultima = conPannello ? lastPerformance(others, a.e.exerciseId) : null;
+    replace(dockBox, pill, conPannello ? panel(a.e, a.u, a.i, ultima, { k: a.k, nRisc: a.nRisc, dock: true }) : null);
+    mostraDock();
+  }
+  function mostraDock() {
+    dockBox.hidden = !(live() && (dockBox.querySelector('.panel') || w.rest));
+    document.body.classList.toggle('has-dock', !dockBox.hidden);
+    document.body.classList.remove('has-rest'); // il margine in fondo alla lista lo dà --dock-h, non quello della pillola flottante
+  }
+  // l'altezza della zona fissa dice quanto spazio lasciare in fondo all'elenco e dove far comparire gli avvisi
+  const roDock = dockOn() && 'ResizeObserver' in globalThis ? new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${Math.ceil(dockBox.hidden ? 0 : dockBox.getBoundingClientRect().height)}px`)) : null;
+  roDock?.observe(dockBox);
   function setActive(sid, scroll = false) {
     const prev = active;
     active = sid;
@@ -494,7 +564,7 @@ export async function view(ctx, { id }) {
     if (scroll && sid) requestAnimationFrame(mostraAttiva);
   }
 
-  function row(e, u, i, { k = 0, nRisc = 0 } = {}) {
+  function row(e, u, i, { k = 0, nRisc = 0, attiva = false } = {}) {
     const s = u.righe[0];
     const fatta = unitaFatta(u);
     const eff = effortText(s);
@@ -502,15 +572,16 @@ export async function view(ctx, { id }) {
     const testo = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(s, e.measure);
     const nome = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1}`;
     // subito dopo «Fatta» un secondo tocco (doppio tocco) può cadere su questa riga: non deve riaprire la serie appena fatta
-    return h('button', { class: `setrow${fatta ? ' done' : ''}${u.warmup ? ' warm' : ''}`, 'data-set': s.id, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${nome}, ${fatta ? 'svolta' : 'da fare'}: ${testo}` },
+    return h('button', { class: `setrow${fatta ? ' done' : ''}${u.warmup ? ' warm' : ''}${attiva ? ' attiva' : ''}`, 'data-set': s.id, 'aria-current': attiva ? 'true' : null, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${nome}, ${attiva ? 'in corso' : fatta ? 'svolta' : 'da fare'}: ${testo}` },
       h('span', { class: 'n' }, fatta ? icon('spunta') : u.warmup ? 'R' : String(i + 1)),
-      h('span', { class: 'v' }, testo, eff ? h('small', null, `  ${eff}`) : null, flag ? h('small', null, '  · disagio') : null));
+      h('span', { class: 'v' }, testo, eff ? h('small', null, `  ${eff}`) : null, flag ? h('small', null, '  · disagio') : null),
+      attiva ? h('span', { class: 'in-corso' }, 'in corso') : null);
   }
 
   // Pannello di una serie. `u` è la serie (core/lati.js): una riga, oppure Dx e Sx insieme nei lavori unilaterali.
   // Le modifiche valgono per tutte le righe della serie (un solo carico, un solo numero di ripetizioni, un solo «Fatta»);
   // «Valori diversi per Dx e Sx» mostra i due lati separati, e si apre da solo se i valori sono già diversi.
-  function panel(e, u, i, last, { k = 0, nRisc = 0 } = {}) {
+  function panel(e, u, i, last, { k = 0, nRisc = 0, dock = false } = {}) {
     const s = u.righe[0]; // riga di riferimento
     const ids = u.righe.map((r) => r.id);
     const unilateral = e.laterality === 'unilaterale';
@@ -545,7 +616,7 @@ export async function view(ctx, { id }) {
       };
       return h('div', { class: 'stepper' },
         h('button', { 'aria-label': `Diminuisci ${label}${lato ? ` ${lato}` : ''}`, onClick: () => bump(-st) }, '−'),
-        h('div', { class: 'val' }, h('small', null, unit), input),
+        h('div', { class: 'val' }, h('small', null, dock ? ({ ripetizioni: 'rip.', secondi: 'sec' }[unit] || unit) : unit), input),
         h('button', { 'aria-label': `Aumenta ${label}${lato ? ` ${lato}` : ''}`, onClick: () => bump(st) }, '+'));
     };
     const campi = (su, lato = '') => [
@@ -557,9 +628,9 @@ export async function view(ctx, { id }) {
     const pos = unita.findIndex((x) => x.id === u.id);
     const prevU = u.warmup ? unita[pos - 1] : i > 0 ? lavoroU[i - 1] : null;
     const prevSet = prevU ? prevU.righe[0] : u.warmup ? undefined : last?.sets?.[0];
-    const el = h('div', { class: 'panel' });
+    const el = h('div', { class: `panel${dock ? ' dock' : ''}` });
     const titolo = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1} di ${total}`;
-    el.append(h('div', { class: 'head' }, h('span', null, titolo, u.coppia ? h('small', { class: 'muted fw-5' }, ' · Dx e Sx') : null),
+    el.append(h('div', { class: 'head' }, h('span', { class: dock ? 'dock-titolo' : null }, dock ? h('b', null, e.exerciseName) : null, dock ? ' · ' : null, titolo, u.coppia ? h('small', { class: 'muted fw-5' }, ' · Dx e Sx') : null),
       h('span', { class: 'row gap-2' },
         // il lato si sceglie solo per una riga sola di un lavoro unilaterale (la serie Dx + Sx li ha già tutti e due)
         unilateral && !u.coppia && !u.warmup ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
@@ -573,7 +644,7 @@ export async function view(ctx, { id }) {
     if (split) {
       for (const r of u.righe) el.append(h('div', { class: 'mb-2' }, h('div', { class: 'foot fw-6' }, r.side === 'dx' ? 'Destra' : 'Sinistra'), campi([r.id], r.side === 'dx' ? 'Dx' : 'Sx')));
     } else {
-      el.append(...campi(ids).filter(Boolean));
+      el.append(...(dock ? [h('div', { class: 'dock-campi' }, ...campi(ids).filter(Boolean))] : campi(ids).filter(Boolean)));
     }
     if (kg && e.usesBodyweight) {
       const nota = !bodyKg ? 'Inserisci il peso corporeo nel Profilo (Dati atleta) per usarlo in automatico.'
@@ -589,9 +660,18 @@ export async function view(ctx, { id }) {
     }
     const key = rpeMode;
     const opts = rpeMode === 'rpe' ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4];
-    el.append(h('div', { class: 'rpe', role: 'group', 'aria-label': rpeMode === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)' },
+    const rpeEl = h('div', { class: 'rpe', role: 'group', 'aria-label': rpeMode === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)' },
       h('span', { class: 'lbl' }, rpeMode.toUpperCase()),
-      opts.map((v) => h('button', { 'aria-pressed': String(s[key] === v && s[key] != null), onClick: () => upd({ [key]: s[key] === v ? null : v }) }, String(v)))));
+      opts.map((v) => h('button', { 'aria-pressed': String(s[key] === v && s[key] != null), onClick: () => upd({ [key]: s[key] === v ? null : v }) }, String(v))));
+    // nel dock la fatica è facoltativa e sta dietro un tocco (si apre da sola se la serie ne ha già una)
+    const rpeAperto = !dock || s[key] != null || rpeAperti.has(u.id);
+    rpeEl.hidden = !rpeAperto;
+    const rpeToggle = dock ? h('button', { class: 'btn plain sm pl-0 rpe-toggle', 'aria-expanded': String(rpeAperto), onClick: (ev) => {
+      rpeEl.hidden = !rpeEl.hidden;
+      if (rpeEl.hidden) rpeAperti.delete(u.id); else { rpeAperti.add(u.id); compare(rpeEl); }
+      ev.currentTarget.setAttribute('aria-expanded', String(!rpeEl.hidden));
+    } }, icon('fiamma'), h('span', null, `Fatica (${rpeMode.toUpperCase()})`)) : null;
+    if (!dock) el.append(rpeEl);
     // Nota e disagio servono di rado: stanno dietro un tocco, così il pannello resta leggibile durante la serie.
     // Si aprono da soli se la serie ne ha già uno. Nota e disagio stanno sulla prima riga della serie (non si contano due volte).
     const extra = h('div', { class: 'extra' });
@@ -612,7 +692,7 @@ export async function view(ctx, { id }) {
       if (extra.hidden) extraAperti.delete(u.id); else { extraAperti.add(u.id); compare(extra); }
       ev.currentTarget.setAttribute('aria-expanded', String(!extra.hidden));
     } }, icon('regola'), h('span', null, 'Nota e disagio'));
-    el.append(altro, extra);
+    if (dock) el.append(h('div', { class: 'row between dock-extra' }, rpeToggle, altro), rpeEl, extra); else el.append(altro, extra);
     // superset: dopo questa serie si passa subito all'altro esercizio, senza recupero
     if (!unitaFatta(u) && !u.warmup && compagno(w.entries, e.id)) {
       const seq = sequenzaSerie(w.entries);
@@ -984,7 +1064,8 @@ export async function view(ctx, { id }) {
   drawFoot();
   drawRest();
   return { node: root, destroy: () => {
-    clearInterval(tick); clearInterval(restTick); clearTimeout(attesaSalvataggio); osservaPannello(null); pill.remove(); document.body.classList.remove('has-rest');
+    clearInterval(tick); clearInterval(restTick); clearTimeout(attesaSalvataggio); osservaPannello(null); pill.remove(); document.body.classList.remove('has-rest', 'has-dock');
+    roDock?.disconnect(); dockBox.remove(); document.documentElement.style.removeProperty('--dock-h');
     document.removeEventListener('visibilitychange', alCambio);
     window.removeEventListener('pageshow', alRitorno);
     window.removeEventListener('pagehide', inSospeso);

@@ -45,7 +45,7 @@ export async function hub(ctx) {
   const proposte = await repo.listProposals();
   const noteRichiesta = { v: opz.richiestaUtente || '' };
 
-  const root = page({ title: 'Chiedi a Claude', sub: 'Una scheda proposta, che approvi tu', back: { href: '#/schede', label: 'Allenamento' } });
+  const root = page({ title: 'Chiedi a Claude', sub: 'Una scheda proposta, che approvi tu', back: { href: '#/schede', label: 'Schede' } });
   // le proposte già ricevute stanno in cima (prima quelle da rivedere): sono la cosa da fare, se ce ne sono
   if (proposte.length) {
     const ordinate = [...proposte].sort((a, b) => (b.status === 'in_revisione') - (a.status === 'in_revisione'));

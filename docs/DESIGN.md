@@ -68,9 +68,10 @@ Tutti token; contrasto ≥ 4,5:1 nei due temi (`tests/contrasto.test.js`).
 | Superficie (card, liste) | `--surface` | #1c1c1e | #ffffff |
 | Riempimento controlli | `--fill`, `--fill-2` | grigio traslucido | grigio traslucido |
 | Testo primario / secondario / terziario | `--label`, `--label-2`, `--label-3` | bianco / #a1a1a8 / #6e6e75 | ridefiniti |
-| Accento (azione, selezione) | `--accent`, testo sopra `--on-accent` | lime #c7f33c | ridefinito |
+| Accento (azione principale, avanzamento, oggi) | `--accent`, testo sopra `--on-accent` | lime #c7f33c | ridefinito |
 | Testo nel colore d'accento | `--accent-text` | lime | verde scuro leggibile |
-| Palestra / Ultimate / Gare / Riposo / Test | `--c-gym`, `--c-ultimate`, `--c-torneo`, `--c-riposo`, `--c-test` | | |
+| Scelta selezionata (0.34.0) | `--sel-bg`, `--sel-ring` | #48484a, filo neutro | bianco, filo neutro |
+| Palestra / Ultimate / Gare / Riposo / Test | `--c-gym` (verde-giallo spento, **non** il lime), `--c-ultimate`, `--c-torneo`, `--c-riposo`, `--c-test` | | |
 | Esito: fatto / parziale / saltato | `--ok`, `--partial`, `--skip` (sempre con la forma: ●, ◆, ✕) | | |
 | Distruttivo | `--danger` | | |
 | Informazione | `--info` | | |
@@ -84,12 +85,12 @@ Bersaglio minimo 44 × 44 px (HIG). Tutti hanno lo stato premuto (scala 0,97 e l
 |---|---|---|---|---|---|---|---|
 | Principale | `.btn.primary` | 50 (sm 44) | 20 (sm 16) | `--r` (sm `--r-sm`) | body 600 (sm sub) | `--accent` / `--on-accent`; pieno nel contenuto, vetro tinto solo nelle barre | una per schermata: «Inizia la seduta», «Fatta», «Mostra la bozza» |
 | Secondario | `.btn.gray` | 50 (sm 44) | 20 (sm 16) | come sopra | body 600 | `--fill` / `--label` | azioni accanto alla principale: «Indietro», «Copia», «Altri esercizi» |
-| Terziario (tinto) | `.btn` | 50 (sm 44) | 20 (sm 16) | come sopra | body 600 | `--fill` / `--accent-text` | azioni secondarie che portano altrove |
-| Testo | `.btn.plain` | 50 (sm 44) | 8 | — | body 600 | nessuno sfondo / `--accent-text` | «Mostra altro», «Aggiungi serie», «Dettagli tecnici» |
+| Terziario (tinto) | `.btn` | 50 (sm 44) | 20 (sm 16) | come sopra | body 600 | `--fill` / `--label` | azioni secondarie che portano altrove |
+| Testo | `.btn.plain` | 50 (sm 44) | 8 | — | body 600 | nessuno sfondo / `--label` | «Mostra altro», «Aggiungi serie», «Dettagli tecnici» |
 | Distruttivo | `.btn.danger` | 50 (sm 44) | 20 | come sopra | body 600 | `--danger` 14% / `--danger` | annullare, eliminare (mai il ruolo principale) |
-| Icona | `.iconbtn` | 44 tondo (`.sm` 40 con area di tocco estesa a 46) | — | 50% | — | `--fill` / `--label`; `.ghost` senza sfondo in accento; `.ghost.neutro` in `--label-2` per i comandi di riga | menu «…», chiudi, sposta |
-| Barra | `.navbtn` (`.strong` = conferma) | 44 | 6 | `--r-sm` | body (600 se strong) | `--accent-text`; vetro nelle barre | «Salva», «+», «Termina» |
-| Link nel testo | `.linkbtn` | 24 (dentro un paragrafo) | 0 | — | eredita | `--accent-text`, sottolineato | collegamenti dentro un testo |
+| Icona | `.iconbtn` | 44 tondo (`.sm` 40 con area di tocco estesa a 46) | — | 50% | — | `--fill` / `--label`; `.ghost` senza sfondo in `--label`; `.ghost.neutro` in `--label-2` per i comandi di riga | menu «…», chiudi, sposta |
+| Barra | `.navbtn` (`.strong` = conferma) | 44 | 6 | `--r-sm` | body (600 se strong) | `--label`; vetro nelle barre; «Termina» in seduta resta `--accent-text` | «Salva», «+», «Termina» |
+| Link nel testo | `.linkbtn` | 24 (dentro un paragrafo) | 0 | — | eredita | `--label` 600, sottolineato | collegamenti dentro un testo |
 
 Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prima del testo (dopo solo per «Avanti»).
 
@@ -97,18 +98,20 @@ Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prim
 
 - **Controllo segmentato** (`segmented()`): capsula con cursore grigio che scivola; per scegliere una vista o un valore (al massimo
   circa 5 voci su iPhone, HIG). Etichette brevi, sostantivi.
-- **Filtri e periodi** (`segmented(..., { piccolo: true })`, `.chip`, giorni della scheda): capsule separate; **stato selezionato
-  unico in tutta l'app: tinta d'accento** (`--accent-soft`, filo di 1,5 px e testo `--accent-text`, peso 600; 0.26.0). Il riempimento
-  pieno `--accent` è riservato al pulsante principale e alla scheda attiva della barra: se tutto è lime, niente lo è. I valori da
-  inserire in seduta (RPE) e il giorno di oggi nel calendario restano pieni (devono vedersi a colpo d'occhio). Il contrasto del
-  testo sulla tinta è verificato in `tests/contrasto.test.js`. Prima (0.21.0) la selezione era l'accento pieno.
+- **Filtri e periodi** (`segmented(..., { piccolo: true })`, `.chip`, giorni della scheda, RPE): capsule separate; **stato selezionato
+  unico in tutta l'app, neutro** (0.34.0): fondo `--sel-bg` (più chiaro della superficie), filo di 1,5 px `--sel-ring`, testo
+  `--label` in peso 600: come i controlli segmentati di iOS. Prima (0.26.0) era la tinta d'accento. **Il lime ha tre usi soli**: il
+  pulsante principale (`.btn.primary`, «Fatta», «Inizia»), l'avanzamento (barre e linee che si riempiono) e il giorno di oggi;
+  «Termina» in seduta resta lime perché è l'azione della schermata. Link, azioni di testo e voci della barra sono `--label` in
+  peso 600 (con link dentro un testo sottolineati): se tutto è lime, niente lo è. Il colore della palestra (`--c-gym`) è un
+  verde-giallo spento, solo per icone e punti di categoria. Il contrasto è verificato in `tests/contrasto.test.js`.
 - **Spiegazioni a un tocco** (0.26.0, `info()`, `section(titolo, { info })`, `cardHead(…, { info })`, `groupF`): visibile una riga al
   massimo; il resto (come si calcola, da dove viene, che cosa non dice) dietro una «ⓘ» che apre un pannello. Una nota lunga sotto un
   gruppo (`groupF`, oltre 96 caratteri) diventa da sola «ⓘ Come si legge»; `{ visibile: true }` la lascia scritta ed è per le
   avvertenze che cambiano una decisione (una stima, un invito alla prudenza, dati che non bastano, dati sensibili). Mai un dato o un
   avviso di sicurezza solo dentro una «ⓘ».
 - **Intestazione di una card** (`cardHead`): icona nel colore della categoria, titolo neutro.
-- **Interruttori** (`switchEl`), **giorni** (`.daypick`, tondi da 44), **RPE** (`.rpe`): selezione con l'accento.
+- **Interruttori** (`switchEl`): acceso in verde (`--ok`); **giorni** (`.daypick`, tondi da 44) e **RPE** (`.rpe`): selezione neutra come sopra.
 
 ## Liste, card, pannelli
 
@@ -140,6 +143,22 @@ La schermata che si usa con una mano, tra una serie e l'altra: deve dire **che c
   L'avviso «Serie n fatta · Annulla» sta sopra il timer.
 - **A seduta chiusa** la pagina è un resoconto: quattro numeri, record, e per ogni esercizio lo stato nella testa della card e
   solo le serie svolte.
+
+## Comandi in basso in seduta (0.34.0, prova)
+
+Impostazione «Comandi della serie in basso» (`comandiInBasso`, di default spenta). Il problema che risolve: «Fatta» cambia posizione a
+ogni serie e la pagina deve scorrere per ritrovarlo. Con l'impostazione accesa:
+
+- **Zona fissa** in basso (`.dock-serie`, vetro, sopra l'area sicura, circa 210–260 px): nome dell'esercizio e «Serie n di N»,
+  carico e ripetizioni affiancati (− e + da 44 × 52), una riga con «Fatica (RPE)» e «Nota e disagio» che si aprono con un tocco,
+  «Fatta» (56 px). È lo stesso `panel()` di sempre con la variante `dock`: stessa logica, stessi dati, nessun codice duplicato.
+- **Il timer** di recupero sta nella stessa zona, sopra i comandi (resta possibile sistemare la serie dopo durante il recupero).
+- **L'elenco** scorre sopra; la serie in corso è una riga evidenziata con «in corso» (`mostraRigaAttiva` la porta tra la barra e la
+  zona fissa). Il titolo della barra è sempre l'esercizio in corso; la riga «Ora» non serve.
+- **Dx e Sx con valori diversi** restano nell'elenco (come senza l'impostazione): il dock mostra solo il timer. Superset: il dock
+  segue la serie in corso (alternando i due esercizi). Con la tastiera aperta il dock sale sopra la barra «Chiudi · Fatta» e
+  nasconde fatica, nota e timer.
+- Da provare su iPhone vero prima di renderla predefinita (`docs/CHECKLIST_IPHONE.md`).
 
 ## Icone
 
