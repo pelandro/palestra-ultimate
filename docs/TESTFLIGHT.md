@@ -38,6 +38,7 @@ L'app nativa ha un **archivio separato** da quello della schermata Home. Prima d
 ## Che cosa cambia nell'app nativa
 
 - **Aggiornamenti**: non c'è il service worker; si aggiorna con una nuova build da TestFlight («Controlla aggiornamenti» lo dice).
+- **Parti native** (0.38.0, `Nativo.swift`): feedback tattile di sistema e barra delle schede in vetro liquido vero (iOS 26; prima, materiale sfocato di sistema), con un interruttore in Profilo per tornare alla barra web. Il resto resta la pagina web.
 - **Backup, CSV e promemoria**: si salvano con il foglio di condivisione nativo (file nella cache dell'app, poi «Salva su File» o altra app).
 - **Schermo e gesti**: l'app nativa si comporta da «installata» (gesto «indietro» dal bordo, nessun invito ad aggiungerla alla Home).
 - **Garmin**: il Worker deve accettare anche l'origine `capacitor://localhost` (oltre a quella della PWA, `APP_ORIGIN`), altrimenti il collegamento dall'app nativa viene rifiutato. Il Worker non sta in questo repository.

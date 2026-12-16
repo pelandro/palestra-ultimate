@@ -1,6 +1,7 @@
 // Movimento dell'interfaccia: animazioni brevi, interrompibili e sempre spente con «Riduci movimento».
 // Nessuna libreria: CSS e Web Animations API bastano (l'app non ha build né dipendenze a runtime).
 // Regole: durate tra 150 e 240 ms, una sola curva (quella di iOS per gli elementi che arrivano), nessuna animazione continua.
+import { toccoNativo } from './piattaforma.js';
 
 export const CURVA = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
 export const CURVA_ESCE = 'cubic-bezier(0.4, 0, 1, 1)';
@@ -98,6 +99,7 @@ let interruttore = null;
 // La vibrazione è permessa solo dopo che l'utente ha toccato la pagina: prima il browser la blocca (e lo segnala).
 export function vibra(schema) {
   try {
+    if (toccoNativo('successo')) return; // app nativa: vibrazione di sistema (recupero finito)
     if (typeof navigator.vibrate !== 'function') return;
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     navigator.vibrate(schema);
@@ -105,6 +107,7 @@ export function vibra(schema) {
 }
 export function tocco(forza = 'leggero') {
   try {
+    if (toccoNativo(forza === 'forte' ? 'medio' : 'leggero')) return; // app nativa: feedback tattile di sistema
     if (typeof navigator.vibrate === 'function' && !/iPhone|iPad|iPod/.test(navigator.userAgent)) { vibra(forza === 'forte' ? [12, 40, 12] : 10); return; }
     if (!/iPhone|iPad|iPod/.test(navigator.userAgent || '')) return;
     if (!interruttore) {

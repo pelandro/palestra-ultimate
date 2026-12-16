@@ -59,6 +59,7 @@
   "js/ui/assistente.js",
   "js/ui/attivita.js",
   "js/ui/azioni.js",
+  "js/ui/barraNativa.js",
   "js/ui/calendario.js",
   "js/ui/chart.js",
   "js/ui/comuni.js",

@@ -19,6 +19,8 @@ Mai provata su un iPhone vero: il progetto compila solo nel lavoro «compila» d
 - [ ] **Garmin** (Worker con `capacitor://localhost` accettata): il collegamento e «Aggiorna ora» funzionano.
 - [ ] **Schermo acceso in seduta**: funziona o l'interruttore dice che non è disponibile (non c'è una versione nativa).
 - [ ] **Gesto «indietro» dal bordo** e pannelli trascinabili come nella PWA.
+- [ ] **Barra delle schede nativa** (0.38.0, iOS 26): è la capsula di vetro di sistema, nello stesso punto e della stessa altezza della barra web (nessun salto del contenuto); la pastiglia scivola, «premi e trascina» sceglie la scheda sotto il dito con un tic a ogni cambio; scorrendo in giù si riduce alle icone; sparisce con un pannello o la tastiera aperti e nelle schermate senza barra (seduta); il tema chiaro/scuro scelto nell'app (anche diverso da quello di iOS) vale anche per la barra; VoiceOver legge «Oggi, pulsante, selezionato». Spegnendo **Profilo → Impostazioni → Barra delle schede di iOS** torna quella web.
+- [ ] **Vibrazioni**: un tocco leggero su «Fatta» e sull'avvio del recupero, una vibrazione di successo a fine recupero (con l'app aperta).
 
 ## 00000000. Novità della 0.35.0 (da provare per prime, con l'account Garmin vero)
 Non provato con un account Garmin vero né su un iPhone vero (solo con un Worker simulato).

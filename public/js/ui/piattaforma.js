@@ -10,6 +10,21 @@ export const nativa = () => !!globalThis.Capacitor?.isNativePlatform?.();
 // sull'archiviazione e all'impaginazione del fondo.
 export const installata = () => nativa() || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
+// Plugin «Nativo» dell'app (ios-app/ios/App/App/Nativo.swift): feedback tattile e barra delle schede. Restituisce `null` se non siamo
+// nell'app nativa o se il plugin non risponde: chi lo chiama tiene allora la versione web.
+export async function nativo(metodo, opzioni = {}) {
+  if (!nativa() || typeof globalThis.Capacitor.nativePromise !== 'function') return null;
+  try { return (await globalThis.Capacitor.nativePromise('Nativo', metodo, opzioni)) ?? {}; } catch { return null; }
+}
+
+// Feedback tattile di sistema: 'leggero', 'medio', 'forte', 'selezione', 'successo', 'avviso', 'errore'. Vero se è stato chiesto al
+// sistema (la pagina non ha più bisogno del suo ripiego), falso fuori dall'app nativa.
+export function toccoNativo(stile = 'leggero') {
+  if (!nativa() || typeof globalThis.Capacitor.nativePromise !== 'function') return false;
+  nativo('tocco', { stile });
+  return true;
+}
+
 const BLOCCO = 0x8000;
 async function inBase64(file) {
   const byte = new Uint8Array(await file.arrayBuffer());
