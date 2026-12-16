@@ -62,11 +62,18 @@ function righeAllenamenti({ workouts, events, a, b, costanza, giorniA, giorniB }
     out.push(r);
   }
   // attività sportive svolte, per tipo
-  for (const tipo of ['ultimate', 'partita', 'torneo']) {
+  for (const tipo of ['ultimate', 'corsa', 'partita', 'torneo']) {
     const conta = (r) => events.filter((e) => isActive(e) && e.status === 'svolto' && e.type === tipo && e.date >= r.from && e.date <= r.to).length;
     const ca = conta(a); const cb = conta(b);
-    if (ca || cb) out.push(riga({ id: `ev-${tipo}`, label: { ultimate: 'Allenamenti di Ultimate', partita: 'Partite', torneo: 'Tornei' }[tipo] || TIPI_EVENTO[tipo]?.label || tipo, unit: '', a: ca, b: cb, percentuale: false, dec: 0 }));
+    if (ca || cb) out.push(riga({ id: `ev-${tipo}`, label: { ultimate: 'Allenamenti di Ultimate', corsa: 'Corse', partita: 'Partite', torneo: 'Tornei' }[tipo] || TIPI_EVENTO[tipo]?.label || tipo, unit: '', a: ca, b: cb, percentuale: false, dec: 0 }));
   }
+  // chilometri di corsa misurati dall'orologio: solo se TUTTE le corse del periodo hanno la distanza (una somma parziale sembrerebbe completa)
+  const km = (r) => {
+    const corse = events.filter((e) => isActive(e) && e.status === 'svolto' && e.type === 'corsa' && e.date >= r.from && e.date <= r.to);
+    return corse.length && corse.every((e) => e.orologio?.distanzaM > 0) ? Math.round(corse.reduce((t, e) => t + e.orologio.distanzaM, 0) / 100) / 10 : null;
+  };
+  const ka = km(a); const kb = km(b);
+  if (ka != null || kb != null) out.push(riga({ id: 'km-corsa', label: 'Chilometri di corsa (dall\'orologio)', unit: 'km', a: ka, b: kb, dec: 1, percentuale: false, nota: ka == null || kb == null ? 'In uno dei due periodi non ci sono corse, oppure non tutte hanno la distanza misurata dall\'orologio.' : null }));
   return out;
 }
 
@@ -80,7 +87,7 @@ function righeCarico({ workouts, events, a, b, giorniA, giorniB }) {
   if (ca.gym || cb.gym) out.push(riga({ id: 'carico-gym', label: 'Carico registrato in palestra', unit, a: f(ca.gym, giorniA), b: f(cb.gym, giorniB), dec: 0 }));
   if (ca.sport || cb.sport) {
     const stima = ca.stimato || cb.stimato;
-    out.push(riga({ id: 'carico-sport', label: 'Carico registrato di Ultimate e gare', unit, a: f(ca.sport, giorniA), b: f(cb.sport, giorniB), dec: 0, nota: stima ? 'Parte del carico dei tornei è ripartita tra i giorni: è una stima.' : null }));
+    out.push(riga({ id: 'carico-sport', label: 'Carico registrato fuori palestra (Ultimate, gare, corsa)', unit, a: f(ca.sport, giorniA), b: f(cb.sport, giorniB), dec: 0, nota: stima ? 'Parte del carico dei tornei è ripartita tra i giorni: è una stima.' : null }));
   }
   const mancanti = { a: ca.gymMancanti + ca.sportMancanti, b: cb.gymMancanti + cb.sportMancanti };
   return { righe: out, mancanti };

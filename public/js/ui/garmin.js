@@ -1,9 +1,9 @@
 // Collegamento Garmin: si inseriscono l'indirizzo del Worker e il token, si vede quali dati arrivano davvero e si possono salvare nell'app
 // (un record per giorno, mostrato nella card «Recupero» di Progressi). Indirizzo e token restano su questo dispositivo (localStorage,
 // fuori dall'archivio che si esporta); i dati dei giorni salvati sì, sono nel backup come il resto. La logica è in core/garmin.js.
-import { h, icon, page, section, list, cell, notice, groupF, toast, askConfirm, switchEl } from './kit.js';
+import { h, icon, page, section, list, cell, notice, groupF, toast, askConfirm, switchEl, chooseAction } from './kit.js';
 import { replace } from './dom.js';
-import { normalizzaIndirizzo, validaToken, intervalloProva, messaggioErrore, leggiRisposta, strutturaSenzaValori, giorniDaRisposta, ultimoAggiornamento, GIORNI_PROVA, tipiAttivita, tipiUltimate, nomeTipo } from '../core/garmin.js';
+import { normalizzaIndirizzo, validaToken, intervalloProva, messaggioErrore, leggiRisposta, strutturaSenzaValori, giorniDaRisposta, ultimoAggiornamento, GIORNI_PROVA, tipiAttivita, nomeTipo, categoriaTipo, CATEGORIE_OROLOGIO } from '../core/garmin.js';
 import { p } from '../core/parametri.js';
 import { dateStr } from '../core/dates.js';
 
@@ -53,7 +53,14 @@ export async function aggiornaDaGarmin(ctx, giorni = p('garmin.giorniAggiornamen
   if (!letta.ok) return { ok: false, errore: letta.errore };
   const elenco = giorniDaRisposta(r.risposta);
   try { await ctx.repo.saveGarminGiorni(elenco); } catch { return { ok: false, errore: 'Non riesco a salvare i dati nell\'app: riprova.' }; }
-  return { ok: true, giorni: elenco.length };
+  const registrate = await registraAttivita(ctx);
+  return { ok: true, giorni: elenco.length, registrate };
+}
+
+// Dopo ogni salvataggio dei giorni (e all'apertura dell'app): le attività riconosciute entrano nel calendario da sole.
+// Restituisce quante ne ha aggiunte o completate; un errore non ferma nulla (resta il suggerimento in Oggi).
+export async function registraAttivita(ctx) {
+  try { const r = await ctx.repo.registraDaOrologio(); return r.creati.length + r.collegati.length; } catch { return 0; }
 }
 
 // Aggiornamento automatico: all'apertura dell'app e al ritorno in primo piano. Parte solo se Garmin è collegato, l'opzione è attiva, c'è rete,
@@ -136,7 +143,8 @@ export async function view(ctx) {
         const n = await ctx.repo.saveGarminGiorni(giorniDaRisposta(r.risposta)).catch(() => -1);
         b.disabled = false;
         if (n < 0) { toast('Non riesco a salvare: riprova'); return; }
-        toast(`Salvati ${n} ${n === 1 ? 'giorno' : 'giorni'}`); disegnaStato();
+        const reg = await registraAttivita(ctx);
+        toast(`Salvati ${n} ${n === 1 ? 'giorno' : 'giorni'}${reg ? ` · ${reg} ${reg === 1 ? 'attività aggiunta' : 'attività aggiunte'} al calendario` : ''}`); disegnaStato();
       } }, 'Salva questi giorni nell\'app') : null,
       h('div', { class: 'stack mt-3' }, letta.categorie.map(schedaCategoria)),
       h('button', { class: 'btn gray block mt-3', onClick: async () => {
@@ -148,24 +156,39 @@ export async function view(ctx) {
 
   const statoBox = h('div');
   const salvatiBox = h('div');
-  // Allenamenti dell'orologio: quali tipi di attività di Garmin contano come allenamento di Ultimate. Finché l'utente non sceglie,
-  // contano quelli con «ultimate» nella chiave (supposizione dichiarata). Le attività scelte compaiono in Oggi con i minuti misurati.
+  // Attività dell'orologio: per ogni tipo di Garmin che cosa è (Ultimate, corsa, niente). Finché l'utente non sceglie, l'app suppone dal nome
+  // (dichiarato). Con «Aggiungi da sole» le attività riconosciute entrano nel calendario con le misure dell'orologio; la fatica la scrive l'utente.
   const tipiBox = h('div');
   async function disegnaTipi(giorni) {
     const tipi = tipiAttivita(giorni);
     if (!tipi.length) { replace(tipiBox, null); return; }
-    const impostazioni = await ctx.repo.getSettings();
-    const scelti = Array.isArray(impostazioni.garminTipiUltimate) ? null : 'supposti';
-    const attivi = tipiUltimate(impostazioni.garminTipiUltimate, tipi);
+    const imp = await ctx.repo.getSettings();
+    const scegli = async (t) => {
+      const v = await chooseAction(nomeTipo(t.tipo), Object.entries(CATEGORIE_OROLOGIO).map(([k, l]) => ({ label: l, value: k, icon: k === 'ultimate' ? 'disco' : k === 'corsa' ? 'corsa' : 'chiudi' })));
+      if (!v) return;
+      const attuali = await ctx.repo.getSettings();
+      await ctx.repo.saveSettings({ garminCategorie: { ...(attuali.garminCategorie || {}), [t.tipo]: v } });
+      const reg = v !== 'ignora' ? await registraAttivita(ctx) : 0;
+      if (reg) toast(`${reg} ${reg === 1 ? 'attività aggiunta' : 'attività aggiunte'} al calendario`);
+      disegnaTipi(giorni);
+    };
+    const righe = tipi.map((t) => {
+      const c = categoriaTipo(t.tipo, imp);
+      const nome = c.categoria ? CATEGORIE_OROLOGIO[c.categoria] : 'Non registrare';
+      return cell({ title: nomeTipo(t.tipo), sub: `${t.volte === 1 ? 'Una volta' : `${t.volte} volte`} nei giorni salvati${c.supposta && c.categoria ? ' · supposto dal nome' : ''}`, value: nome, onClick: () => scegli(t) });
+    });
+    const supposti = tipi.some((t) => { const c = categoriaTipo(t.tipo, imp); return c.supposta && c.categoria; });
     replace(tipiBox, h('div', { class: 'mt-3' },
-      h('div', { class: 'fw-6' }, 'Allenamenti di Ultimate dall\'orologio'),
-      h('p', { class: 'foot mt-1 mb-2' }, 'Scegli quali attività registrate con l\'orologio sono allenamenti o partite di Ultimate: in Oggi le trovi con i minuti misurati e aggiungi solo la fatica. Le altre restano salvate ma non si usano.'),
-      list(...tipi.map((t) => cell({ title: nomeTipo(t.tipo), sub: `${t.volte} attività nei giorni salvati`, chevron: false,
-        right: switchEl(attivi.has(t.tipo), async (v) => {
-          const nuovi = new Set(attivi); if (v) nuovi.add(t.tipo); else nuovi.delete(t.tipo);
-          await ctx.repo.saveSettings({ garminTipiUltimate: [...nuovi] }); disegnaTipi(giorni);
-        }, `Conta ${nomeTipo(t.tipo)} come Ultimate`) }))),
-      scelti === 'supposti' && attivi.size ? groupF('Selezionati dall\'app perché il nome contiene «ultimate»: controlla che sia giusto.') : null));
+      h('div', { class: 'fw-6' }, 'Attività dell\'orologio'),
+      h('p', { class: 'foot mt-1 mb-2' }, 'Scegli che cosa è ogni tipo di attività registrata con l\'orologio. Ultimate e corsa entrano nel calendario con durata, distanza e battito misurati; la fatica la scrivi tu.'),
+      list(...righe),
+      supposti ? groupF('«Supposto dal nome»: l\'app l\'ha riconosciuto dalla chiave di Garmin (per esempio «running»). Tocca per confermare o cambiare.') : null,
+      h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Aggiungi da sole al calendario'), h('div', { class: 's' }, 'Se spento, Oggi te le propone e le aggiungi con un tocco')),
+        switchEl(imp.garminRegistraAuto !== false, async (v) => {
+          await ctx.repo.saveSettings({ garminRegistraAuto: v });
+          const reg = v ? await registraAttivita(ctx) : 0;
+          if (reg) toast(`${reg} ${reg === 1 ? 'attività aggiunta' : 'attività aggiunte'} al calendario`);
+        }, 'Aggiungi da sole al calendario'))))));
   }
   async function disegnaSalvati() {
     const giorni = await ctx.repo.listGarminGiorni().catch(() => []);

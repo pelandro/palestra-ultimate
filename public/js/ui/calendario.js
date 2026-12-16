@@ -121,7 +121,7 @@ export async function settimana(ctx, { data: d0 }) {
         h('div', null, h('div', { class: 'k t-ultimate' }, 'Attività'), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`))),
         h('div', null, h('div', { class: 'k t-torneo' }, 'Carico'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
       h('div', { class: 'row between mt-2' },
-        h('p', { class: 'foot' }, load && caricoSett.gym && caricoSett.sport ? `Palestra ${kgFmt(caricoSett.gym)} · Ultimate e gare ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}` : 'Carico = sforzo × minuti registrati'),
+        h('p', { class: 'foot' }, load && caricoSett.gym && caricoSett.sport ? `Palestra ${kgFmt(caricoSett.gym)} · fuori palestra ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}` : 'Carico = sforzo × minuti registrati'),
         info('Carico registrato', 'Somma di sforzo (RPE) × minuti delle sedute e delle attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie. Il «stimato» è un torneo di più giorni ripartito in parti uguali.'))),
     h('div', { class: 'week' }, days));
   return root;

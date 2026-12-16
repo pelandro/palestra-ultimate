@@ -57,6 +57,7 @@ const ICONE = {
   core: '<rect x="7" y="3.5" width="10" height="17" rx="4"/><path d="M7 9.2h10M7 14.8h10M12 3.5v17"/>',
   scudo: '<path d="M12 3.5 5 6.2v5.3c0 4.4 3 7.8 7 9 4-1.2 7-4.6 7-9V6.2z"/><path d="m9 12 2.2 2.2L15.3 10"/>',
   // orologio da polso (dati dell'orologio): diverso dall'orologio dei promemoria e dal cuore del diario
+  corsa: '<path d="M3.5 17V9.2l3.4-1.4 1.7 2.7 2.4-.8-.8-2.3 2.6-1.1 2.5 4.4 4.2 1.1a2.8 2.8 0 0 1 2 2.7V17z"/><path d="M3.5 20h17M11.6 12.2l1.4-.5M12.9 14.4l1.4-.5"/>',
   polso: '<rect x="6.5" y="7" width="11" height="10" rx="3"/><path d="M9 7l.7-3.5h4.6L15 7M9 17l.7 3.5h4.6L15 17M12 10v2.3l1.5 1"/>',
 };
 

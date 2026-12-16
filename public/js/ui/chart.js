@@ -199,7 +199,7 @@ export function graficiInsieme(giorni, righe, { fmt = (v, dec = 0) => fmtNum(dec
     if (r.tipo === 'barre') {
       if (!v) return '—';
       if (!v.totale) return 'senza sforzo o durata';
-      const parti = [v.gym ? `palestra ${fmt(v.gym)}` : null, v.sport ? `campo ${fmt(v.sport)}${v.stimato ? ' (stimato)' : ''}` : null].filter(Boolean);
+      const parti = [v.gym ? `palestra ${fmt(v.gym)}` : null, v.sport ? `fuori palestra ${fmt(v.sport)}${v.stimato ? ' (stimato)' : ''}` : null].filter(Boolean);
       return `${fmt(v.totale)} ${r.unita} · ${parti.join(' · ')}`;
     }
     return v === null ? '—' : `${fmt(v, r.dec)}${r.unita ? ` ${r.unita}` : ''}`;

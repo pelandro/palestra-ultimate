@@ -329,7 +329,7 @@ l'utente li ha registrati**: durata e sforzo della seduta, o durata e sforzo del
   rischio** (MB28); l'unico effetto è che *non è il momento di aumentare i carichi* e che compare un «valuta di ridurre il volume».
 - **Progressi → Carico registrato**: grafico a barre (palestra e Ultimate/gare), sotto la scomposizione per fonte e, solo se c'è, la
   **settimana più carica rispetto alle tue settimane precedenti** (stessa regola), con le gare vicine; è un confronto, non un limite.
-  **Calendario → settimana**: il totale con la scomposizione palestra / Ultimate e gare.
+  **Calendario → settimana**: il totale con la scomposizione palestra / fuori palestra (Ultimate, gare, corse).
 
 ## Prestazione atletica
 
@@ -425,6 +425,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `garmin.oreAggiornamento` | 6 | scelta applicata | L'aggiornamento automatico parte solo se l'ultimo è più vecchio di 6 ore. |
 | `garmin.minutiTraTentativi` | 30 | scelta applicata | Dopo un tentativo, riuscito o no, non se ne fa un altro prima di 30 minuti. |
 | `garmin.giorniAttivita` | 7 | scelta applicata | Allenamento di Ultimate registrato dall'orologio e non ancora nell'app: proposto in Oggi per 7 giorni (oggi compreso), con i minuti misurati; la fatica la scrive l'utente. |
+| `garmin.giorniRegistrazione` | 14 | scelta applicata | Con la registrazione automatica si guardano le attività dell'orologio degli ultimi 14 giorni (oggi compreso), gli stessi di ogni aggiornamento; le più vecchie non si aggiungono da sole. Per gli stessi giorni Oggi chiede la fatica di quelle che ne sono senza. |
 | `garmin.giorniAggiornamento` | 14 | scelta applicata | Ogni aggiornamento scarica gli ultimi 14 giorni (il Worker ne ammette fino a 31). |
 | `prestazione.minimoMisure` | 2 | scelta applicata | Per dire «migliorato» o «peggiorato» servono almeno 2 risultati dello stesso test. |
 | `prestazione.giorniLatiVicini` | 14 | scelta applicata | Destra e sinistra dello stesso test si confrontano solo se misurate a non più di 14 giorni di distanza. |
@@ -551,6 +552,26 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
   attività in `garminIds`, campo facoltativo) e, salvato, chiede subito la **fatica**. Il carico resta RPE × minuti: i minuti
   sono misurati, la fatica la scrive l'utente, **mai** dedotta dalla frequenza cardiaca o da un punteggio. Nei tornei si
   registra per giornata come prima. Più attività nello stesso giorno si sommano.
+- **Riconoscimento e registrazione automatica** (0.35.0, `categoriaTipo`, `pianoRegistrazione`, `repo.registraDaOrologio`): ogni
+  tipo di attività di Garmin è **Ultimate**, **Corsa** oppure «Non registrare». Vince la scelta dell'utente nella schermata
+  Garmin (`garminCategorie`; la scelta delle versioni precedenti, `garminTipiUltimate`, resta valida); senza scelta l'app
+  **suppone** dal nome della chiave («ultimate» → Ultimate; «running», «trail_running», «treadmill_running», «virtual_run»… →
+  Corsa) e lo dice («supposto dal nome»). Con «Aggiungi da sole al calendario» (`garminRegistraAuto`, acceso di default) le
+  attività riconosciute degli ultimi `garmin.giorniRegistrazione` giorni entrano nel calendario da sole, dopo ogni
+  aggiornamento e all'apertura dell'app: stato «svolto», ora e minuti misurati, misure dell'orologio copiate nell'attività
+  (`orologio`: durata, distanza, battito medio pesato sui minuti e massimo; restano anche se si cancellano i dati Garmin),
+  `origine: 'orologio'`. Regole: le attività di Ultimate dello stesso giorno sono **un** allenamento, ogni corsa è a sé; se nel
+  calendario c'è già l'attività di quel giorno (Ultimate o partita di un giorno, corsa senza orologio) le misure si
+  **collegano** a quella (una prevista diventa svolta con i minuti misurati; ciò che l'utente ha scritto non si sovrascrive mai);
+  un torneo o un'attività di più giorni prende solo il collegamento (le giornate le registra l'utente); una «saltata» non si
+  tocca; un'attività dell'orologio già legata a un'attività dell'app, **anche eliminata**, non si riprende (eliminarla vuol dire
+  «non la voglio»). Ripetibile senza doppioni, in una transazione. La **fatica non si deduce mai**: finché manca, il carico manca
+  (non si stima) e Oggi chiede «quanto è stata faticosa?» con le misure. Nella corsa il **passo medio** si calcola da durata e
+  distanza (detto «calcolato»); distanza e battito si mostrano solo se li hanno tutte le attività sommate. Con l'interruttore
+  spento Oggi propone le attività riconosciute non ancora nell'app (Ultimate e corsa) e «Registra» apre il modulo già compilato; al
+  salvataggio le misure si copiano nell'attività come nella registrazione automatica. Il carico «fuori palestra» comprende Ultimate, gare, corse
+  e altre attività; il confronto tra periodi conta le corse e, se tutte hanno la distanza, i chilometri; nella richiesta a
+  Claude la corsa porta solo la distanza (`distanceKm`).
 - **Aggiornamento automatico**: all'apertura dell'app e al ritorno in primo piano, se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento ha più di 6 ore, i dati si scaricano da soli (ultimi 14 giorni, senza duplicati). Senza rete o con un errore non succede nulla di visibile e si riprova non prima di 30 minuti. Una PWA **non può aggiornarsi con l'app chiusa** (iPhone non lo permette senza un server): i dati si aggiornano quando l'app si apre.
 
 ## Com'è andata la scheda (resoconto)

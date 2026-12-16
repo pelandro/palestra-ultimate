@@ -6,7 +6,17 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
-## 0000000. Novità della 0.34.0 (da provare per prime)
+## 00000000. Novità della 0.35.0 (da provare per prime, con l'account Garmin vero)
+Non provato con un account Garmin vero né su un iPhone vero (solo con un Worker simulato).
+
+- [ ] **Tipi**: Profilo → Collegamento Garmin → «Attività dell'orologio»: compaiono i tipi delle tue attività; quello delle corse è «Corsa» e quello dell'Ultimate è «Ultimate» (se Garmin usa una chiave senza «ultimate», sceglila tu).
+- [ ] **Aggiunte da sole**: dopo una corsa e un allenamento con l'orologio, aprendo l'app le due attività sono nel calendario, una volta sola, con ora, durata, distanza e battito giusti (confronta con Garmin Connect).
+- [ ] **Fatica**: in Oggi «Corsa di …: quanto è stata faticosa?» apre «Com'è andata?» con i minuti già scritti; dopo il salvataggio il carico compare nella settimana.
+- [ ] **Passo**: il passo medio mostrato è vicino a quello di Garmin Connect (l'app lo calcola da durata e distanza: con le pause può differire un po').
+- [ ] **Allenamento già in calendario**: con un allenamento di Ultimate previsto quel giorno, l'attività dell'orologio lo completa invece di crearne un altro.
+- [ ] **Eliminata**: eliminando un'attività aggiunta dall'orologio, al prossimo aggiornamento non ricompare.
+
+## 0000000. Novità della 0.34.0
 Nessuna di queste voci è stata provata su un iPhone vero (solo simulazione).
 - [ ] **Comandi in basso** (Profilo → Impostazioni → «Comandi della serie in basso (prova)», **di default spenta**): accesa, in seduta la zona fissa con carico, ripetizioni e «Fatta» sta sopra la barra Home senza fascia sotto, in Safari e con l'app installata, nei due temi. Fai due sedute intere con l'impostazione accesa e due con quella spenta: **«Fatta» è davvero più comodo con il pollice?** Annota dove il dito esita e quante serie dell'elenco si vedono sopra la zona fissa su un iPhone piccolo (320–375 pt) e con il testo grande.
 - [ ] **Comandi in basso e tastiera**: toccando il carico, la zona fissa sale sopra la barra «Chiudi · Fatta» (che sta sopra la tastiera) e non copre il campo; dopo «Chiudi» torna in fondo. Con il timer acceso, il timer sta sopra i comandi.

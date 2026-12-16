@@ -177,11 +177,115 @@ export function tipiAttivita(giorni) {
 }
 // Nome leggibile di un tipo di Garmin: «ultimate_disc» → «ultimate disc». Non si traduce: è la chiave di Garmin.
 export const nomeTipo = (tipo) => String(tipo || '').replace(/_/g, ' ');
-// Quali tipi contano come allenamento di Ultimate: quelli scelti dall'utente (impostazione `garminTipiUltimate`); se non ha mai
-// scelto, quelli che hanno «ultimate» nella chiave (una supposizione dell'app, da confermare nella schermata Garmin).
+// Che cosa è ogni tipo di attività dell'orologio: «ultimate», «corsa» oppure nulla (non si registra).
+// Vince la scelta dell'utente (impostazione `garminCategorie`, { tipoGarmin: 'ultimate' | 'corsa' | 'ignora' }); con l'impostazione delle
+// versioni prima della 0.35.0 (`garminTipiUltimate`, elenco dei tipi di Ultimate) i tipi elencati sono Ultimate e quelli con «ultimate» nel
+// nome che l'utente aveva spento restano spenti. Senza una scelta l'app SUPPONE dal nome della chiave di Garmin (`supposta: true`, da
+// confermare nella schermata Garmin): «ultimate» → Ultimate; «running», «trail_running», «treadmill_running», «virtual_run»… → corsa.
+export const CATEGORIE_OROLOGIO = { ultimate: 'Ultimate', corsa: 'Corsa', ignora: 'Non registrare' };
+const CORSA_RE = /(^|_)run(ning)?($|_)/i;
+export function categoriaTipo(tipo, { garminCategorie = null, garminTipiUltimate = null } = {}) {
+  const scelta = garminCategorie && typeof garminCategorie === 'object' && Object.prototype.hasOwnProperty.call(garminCategorie, tipo) ? garminCategorie[tipo] : undefined;
+  if (CATEGORIE_OROLOGIO[scelta]) return { categoria: scelta === 'ignora' ? null : scelta, supposta: false };
+  if (Array.isArray(garminTipiUltimate)) {
+    if (garminTipiUltimate.includes(tipo)) return { categoria: 'ultimate', supposta: false };
+    if (/ultimate/i.test(tipo)) return { categoria: null, supposta: false }; // spento dall'utente nelle versioni precedenti
+  }
+  if (/ultimate/i.test(tipo)) return { categoria: 'ultimate', supposta: true };
+  if (CORSA_RE.test(tipo)) return { categoria: 'corsa', supposta: true };
+  return { categoria: null, supposta: true };
+}
+
+// Quali tipi contano come allenamento di Ultimate. `scelti` è l'impostazione delle versioni precedenti (`garminTipiUltimate`) oppure
+// l'intero oggetto delle impostazioni (con `garminCategorie`); `tipi` sono i tipi trovati nei giorni salvati.
 export function tipiUltimate(scelti, tipi = []) {
-  if (Array.isArray(scelti)) return new Set(scelti);
-  return new Set(tipi.map((t) => (typeof t === 'string' ? t : t.tipo)).filter((t) => /ultimate/i.test(t)));
+  const imp = scelti && !Array.isArray(scelti) && typeof scelti === 'object' ? scelti : { garminTipiUltimate: scelti };
+  return new Set(tipi.map((t) => (typeof t === 'string' ? t : t.tipo)).concat(Array.isArray(imp.garminTipiUltimate) ? imp.garminTipiUltimate : [])
+    .filter((t) => categoriaTipo(t, imp).categoria === 'ultimate'));
+}
+
+// ---------------------------------------------------------------- misure di una o più attività
+// Somme e medie di ciò che l'orologio ha misurato. Distanza e battito ci sono solo se li hanno TUTTE le attività (una somma parziale
+// sembrerebbe un dato completo); il battito medio è pesato sui minuti di ogni attività, il massimo è il più alto.
+export function misureOrologio(attivita = []) {
+  const att = attivita.filter((a) => a && a.durataMin > 0);
+  if (!att.length) return null;
+  const tutte = (k) => att.every((a) => typeof a[k] === 'number' && a[k] > 0);
+  const durataMin = att.reduce((s, a) => s + a.durataMin, 0);
+  return {
+    durataMin,
+    distanzaM: tutte('distanzaM') ? Math.round(att.reduce((s, a) => s + a.distanzaM, 0)) : null,
+    fcMedia: tutte('fcMedia') ? Math.round(att.reduce((s, a) => s + a.fcMedia * a.durataMin, 0) / durataMin) : null,
+    fcMax: tutte('fcMax') ? Math.max(...att.map((a) => a.fcMax)) : null,
+    n: att.length,
+  };
+}
+// Passo medio in secondi al chilometro: calcolato da durata e distanza misurate (non è un dato di Garmin). Null senza distanza.
+export const passoSecKm = (distanzaM, durataMin) => (distanzaM > 0 && durataMin > 0 ? Math.round((durataMin * 60) / (distanzaM / 1000)) : null);
+export const passoTesto = (sec) => (sec > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} /km` : '');
+export const kmTesto = (m) => (m > 0 ? `${String(Math.round(m / 10) / 100).replace('.', ',')} km` : '');
+
+// ---------------------------------------------------------------- registrazione automatica delle attività riconosciute
+// Che cosa fare con le attività dell'orologio degli ultimi giorni (garmin.giorniRegistrazione), senza scrivere nulla: un elenco di
+// { azione: 'crea', evento } oppure { azione: 'collega', id, campi }. Regole:
+// - un'attività già legata a un'attività dell'app (`garminIds`, anche se eliminata: eliminarla vuol dire «non la voglio») non si riprende;
+// - le attività di Ultimate dello stesso giorno sono UN allenamento (due partite registrate a parte si sommano); ogni corsa è a sé;
+// - se nel calendario c'è già l'attività di quel giorno (Ultimate o partita, oppure la corsa senza orologio) le misure si collegano a
+//   quella: una prevista diventa svolta con i minuti misurati; ciò che ha scritto l'utente non si sovrascrive mai;
+// - un torneo o una partita di più giorni prende solo il collegamento (le giornate le registra l'utente); una «saltata» non si tocca;
+// - la fatica (RPE) non si deduce mai: resta vuota e la scrive l'utente (finché manca, il carico manca e non si stima).
+export function pianoRegistrazione({ giorni = [], events = [], impostazioni = {}, today }) {
+  const da = addDays(today, -(p('garmin.giorniRegistrazione') - 1));
+  const usati = new Set(events.flatMap((e) => (Array.isArray(e.garminIds) ? e.garminIds : [])));
+  const vivi = events.filter((e) => !e.deletedAt && e.status !== 'annullato');
+  const copre = (e, d) => e.date <= d && (e.endDate || e.date) >= d;
+  const unGiorno = (e) => !e.endDate || e.endDate === e.date;
+  const out = [];
+  for (const g of giorni) {
+    if (!g?.date || g.date < da || g.date > today) continue;
+    const tutte = Array.isArray(g.attivita) ? g.attivita : [];
+    const nuove = { ultimate: [], corsa: [] };
+    for (const a of tutte) {
+      if (usati.has(a.id)) continue;
+      const c = categoriaTipo(a.tipo, impostazioni).categoria;
+      if (c) nuove[c].push(a);
+    }
+    if (nuove.ultimate.length) {
+      const idGiorno = new Set(tutte.map((a) => a.id));
+      const gia = vivi.find((e) => ['ultimate', 'partita', 'torneo'].includes(e.type) && copre(e, g.date) && (e.garminIds || []).some((id) => idGiorno.has(id)));
+      const esistente = gia || vivi.find((e) => ['ultimate', 'partita'].includes(e.type) && unGiorno(e) && copre(e, g.date)) || vivi.find((e) => e.type === 'torneo' && copre(e, g.date));
+      out.push(azione(esistente, 'ultimate', g.date, nuove.ultimate, tutte));
+    }
+    for (const a of nuove.corsa) {
+      const esistente = vivi.find((e) => e.type === 'corsa' && e.date === g.date && !(e.garminIds || []).length && !out.some((x) => x.id === e.id));
+      out.push(azione(esistente, 'corsa', g.date, [a], tutte));
+    }
+  }
+  return out.filter(Boolean);
+
+  function azione(e, tipo, data, att, delGiorno) {
+    const ids = att.map((a) => a.id);
+    const ora = att.map((a) => a.ora).filter(Boolean).sort()[0] || '';
+    if (!e) {
+      const m = misureOrologio(att);
+      if (!m) return null;
+      return { azione: 'crea', evento: { type: tipo, date: data, time: ora, status: 'svolto', origine: 'orologio', garminIds: ids, orologio: m, actual: { durationMin: m.durataMin, rpe: null, games: null, note: '' } } };
+    }
+    if (e.status === 'saltato') return null; // l'utente ha detto che non l'ha fatta: non si contraddice da soli
+    const garminIds = [...(e.garminIds || []), ...ids];
+    if (!unGiorno(e)) return { azione: 'collega', id: e.id, campi: { garminIds } };
+    const m = misureOrologio(delGiorno.filter((a) => garminIds.includes(a.id)));
+    if (!m) return null;
+    const campi = { garminIds, orologio: m };
+    if (!e.time && ora) campi.time = ora;
+    if (e.status === 'programmato') campi.status = 'svolto';
+    const prima = e.actual || null;
+    // i minuti si scrivono solo se mancano o se erano quelli dell'orologio (una seconda attività dello stesso allenamento li aggiorna)
+    if (e.status === 'programmato' || prima?.durationMin == null || prima.durationMin === e.orologio?.durataMin) {
+      campi.actual = { durationMin: m.durataMin, rpe: prima?.rpe ?? null, games: prima?.games ?? (e.type === 'partita' ? 1 : null), note: prima?.note || '' };
+    }
+    return { azione: 'collega', id: e.id, campi };
+  }
 }
 
 // Per ogni giorno tra `from` e `to`, le attività di Ultimate dell'orologio riunite: minuti misurati in tutto, ora della prima,
