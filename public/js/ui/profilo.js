@@ -43,7 +43,7 @@ export async function hub(ctx) {
     cell({ icon: 'polso', tint: 't-info', title: 'Collegamento Garmin', sub: 'In prova: vedi quali dati arrivano dal tuo orologio', href: '#/profilo/garmin' }),
     cell({ icon: 'orologio', tint: 't-ultimate', title: 'Promemoria', sub: 'Sedute, tornei, test e backup nel Calendario del telefono', href: '#/profilo/promemoria' }),
     cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultimo backup oggi' : `Ultimo backup ${days} giorni fa`, href: '#/profilo/backup' })));
-  // «Chiedi una scheda a Claude» sta in Allenamento, accanto alle schede: non si ripete qui
+  // «Chiedi una scheda a Claude» sta in Schede, accanto alle schede: non si ripete qui
   // Identificativo dei file in uso: lo comunica il service worker attivo (se c'è).
   const build = h('span', { class: 'num' }, '…');
   chiediBuild().then((b) => { build.textContent = b || 'non disponibile'; });
@@ -217,6 +217,7 @@ export async function impostazioni(ctx) {
     groupF('RPE: quanto è stata dura la serie, da 6 a 10. RIR: quante ripetizioni avresti ancora potuto fare, da 0 a 4.'),
     h('div', { class: 'mt-3' }, segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg nei pulsanti + e −')),
     groupF('Passo dei kg nei pulsanti + e −.'),
+    h('div', { class: 'mt-3' }, list(sw('Comandi della serie in basso (prova)', 'comandiInBasso', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Occupano più spazio: se non ti trovi bene, torni a com\'era con un tocco.'))),
     groupH('Recupero e schermo'),
     list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),
       sw('Schermo sempre acceso in seduta', 'schermoAcceso', schermoAccesoDisponibile()

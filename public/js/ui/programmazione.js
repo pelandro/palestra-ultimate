@@ -141,7 +141,6 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     out.push(section('Andamento della scheda', { info: `Ultime settimane (dal ${formatDate(ad.periodo.from)}). Le proposte non si applicano da sole e non nascono da una seduta sola: se ti convincono, modifica la scheda.` }, righe.length ? list(...righe) : h('p', { class: 'foot' }, ad.datiInsufficienti ? 'Ancora pochi dati per valutare la scheda intera: servono alcune settimane di sedute.' : 'Nessun segnale che chieda di rivedere la scheda.'),
       ));
   }
-  out.push(section('Progressione', {}, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa dicono le sedute svolte, esercizio per esercizio', href: `#/schede/${prog.id}/progressione` }))));
   return { sezioni: out, importanti: controlli.filter((c) => c.livello === 'importante' && !c.ignorato).length, avvisi: controlli.filter((c) => c.livello === 'avviso' && !c.ignorato).length };
 }
 

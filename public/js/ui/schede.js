@@ -40,7 +40,7 @@ export async function list_(ctx) {
   const programs = all.filter((p) => !p.archived);
   const archived = all.filter((p) => p.archived && !p.eliminata);
   const daRivedere = (await repo.listProposals()).filter((x) => x.status === 'in_revisione').length;
-  const root = page({ title: 'Allenamento', actions: [navButton('piu', { onClick: () => menuNuovaScheda(ctx, daRivedere), label: 'Nuova scheda' })] }, schedeTabs('schede'));
+  const root = page({ title: 'Schede', actions: [navButton('piu', { onClick: () => menuNuovaScheda(ctx, daRivedere), label: 'Nuova scheda' })] }, schedeTabs('schede'));
   if (daRivedere) root.append(h('a', { class: 'notice info', href: '#/schede/claude' }, icon('lampadina'), h('div', { class: 'grow' }, `${daRivedere} ${daRivedere === 1 ? 'proposta di Claude da rivedere' : 'proposte di Claude da rivedere'} `, h('b', { style: 'color:var(--accent-text)' }, 'Rivedi'))));
   if (!programs.length) {
     // stato vuoto: i tre modi restano in vista
@@ -111,7 +111,7 @@ const giorniPallini = (wd = []) => h('span', { class: 'gg', role: 'img', 'aria-l
 export async function detail(ctx, { id }) {
   const { repo, go } = ctx;
   const prog = await repo.getProgram(id);
-  if (!prog || prog.eliminata) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Allenamento' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
+  if (!prog || prog.eliminata) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const v = prog.active;
   const isCurrent = !!prog.isCurrent;
@@ -121,7 +121,7 @@ export async function detail(ctx, { id }) {
   const minutiDisponibili = Number(profilo.minutiSeduta) || null;
   const haSedute = (await repo.listWorkouts()).some((w) => w.source?.programId === prog.id && w.status !== 'annullata');
   const analisi = prog.archived ? null : await sezioniScheda(ctx, prog, v, exMap);
-  const root = page({ title: prog.name, sub: prog.goal || `Versione ${v.number}`, back: { href: '#/schede', label: 'Allenamento' }, actions: prog.archived ? [] : [navButton('Modifica', { href: `#/schede/${prog.id}/modifica` })] });
+  const root = page({ title: prog.name, sub: prog.goal || `Versione ${v.number}`, back: { href: '#/schede', label: 'Schede' }, actions: prog.archived ? [] : [navButton('Modifica', { href: `#/schede/${prog.id}/modifica` })] });
 
   if (prog.archived) root.append(h('div', { class: 'notice warn' }, icon('archivio'), h('div', { class: 'grow' }, 'Scheda archiviata. Lo storico delle sedute resta intatto.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.archiveProgram(prog.id, false); ctx.render(); } }, 'Ripristina')));
 
@@ -156,6 +156,12 @@ export async function detail(ctx, { id }) {
           return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });
         }) : [cell({ title: 'Nessun esercizio' })]))));
     }
+    // com'è andata e progressione stanno subito sotto le sedute: sono le due domande che si fanno guardando la scheda
+    const guarda = [
+      haSedute ? cell({ icon: 'tendenza', tint: 't-gym', title: 'Com\'è andata', sub: 'Sedute, volume, carichi, test e recupero di questa scheda', href: `#/schede/${prog.id}/resoconto` }) : null,
+      !prog.archived ? cell({ icon: 'tendenza', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa dicono le sedute svolte, esercizio per esercizio', href: `#/schede/${prog.id}/progressione` }) : null,
+    ].filter(Boolean);
+    if (guarda.length) out.push(h('div', { class: 'sec' }, list(...guarda)));
     return out;
   };
 
@@ -165,7 +171,6 @@ export async function detail(ctx, { id }) {
   // ---- Storia: com'è andata, versioni, archivia/elimina
   const vistaStoria = () => {
     const out = [];
-    if (haSedute) out.push(h('div', { class: 'sec' }, list(cell({ icon: 'tendenza', tint: 't-gym', title: 'Com\'è andata', sub: 'Sedute, volume, carichi, test e recupero di questa scheda', href: `#/schede/${prog.id}/resoconto` }))));
     if (prog.versions.length > 1) {
       out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver) : undefined, chevron: !!ver.changeLog?.length }))),
         groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
@@ -204,7 +209,7 @@ export async function editor(ctx, params) {
   const { repo, go } = ctx;
   const id = params.id;
   const existing = id ? await repo.getProgram(id) : null;
-  if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Allenamento' } }, empty('info', 'Scheda non trovata', ''));
+  if (id && !existing) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', ''));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const guidata = !existing ? bozzaGuidata : null;
   bozzaGuidata = null;
@@ -476,7 +481,7 @@ export async function importa(ctx) {
         toast('Scheda importata'); go(`#/schede/${program.id}`);
       } }, 'Importa come nuova scheda'));
   };
-  return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Allenamento' } },
+  return page({ title: 'Importa scheda', back: { href: '#/schede', label: 'Schede' } },
     h('p', { class: 'muted mb-3' }, 'Incolla il testo di una scheda nel formato dell\'app. Viene controllato prima di essere importato e non sostituisce mai le schede esistenti.'),
     ta,
     h('div', { class: 'row mt-3' },

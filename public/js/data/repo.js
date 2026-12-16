@@ -24,6 +24,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   restAuto: true, // il timer di recupero parte da solo dopo «Fatta»
   restSound: true,
   schermoAcceso: true, // durante la seduta il telefono non si blocca (dove il browser lo consente)
+  comandiInBasso: false, // in seduta i comandi della serie in corso stanno fissi in basso (prova, 0.34.0); di default restano nell'elenco
   dismissedHints: [], // suggerimenti chiusi dall'utente
   preferiti: [], // ID degli esercizi con la stella (catalogo e selettore); i «recenti» si ricavano dalle sedute
   recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)

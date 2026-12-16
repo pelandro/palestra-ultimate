@@ -295,7 +295,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
 
   await prova('2. Navigazione con il tocco: schede in basso, indietro, cronologia, ricarica', async () => {
     await riparti(page);
-    for (const [nome, rotta] of [['Calendario', '#/calendario'], ['Allenamento', '#/schede'], ['Progressi', '#/progressi'], ['Profilo', '#/profilo'], ['Oggi', '#/oggi']]) {
+    for (const [nome, rotta] of [['Calendario', '#/calendario'], ['Schede', '#/schede'], ['Progressi', '#/progressi'], ['Profilo', '#/profilo'], ['Oggi', '#/oggi']]) {
       await page.locator('#tabbar').getByRole('link', { name: nome }).tap();
       await page.waitForFunction((r) => location.hash.startsWith(r), rotta);
       await animazioniFinite(page);
@@ -1721,6 +1721,60 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   });
 
   // ===================================================================================================================
+  await prova('29b. Comandi della serie in basso (impostazione): «Fatta» sempre nello stesso punto, timer nella stessa zona, elenco sopra', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { standalone: true, area: { t: 47, b: 34, l: 0, r: 0 } });
+    try {
+      const p = c.page; const H = p.viewportSize().height;
+      const imposta = (v) => p.evaluate(async (valore) => {
+        const { openBackend } = await import('/js/data/backends.js');
+        const { createRepo } = await import('/js/data/repo.js');
+        await createRepo(await openBackend()).saveSettings({ comandiInBasso: valore });
+      }, v);
+      // di default l'impostazione è spenta: il pannello sta nell'elenco, nessuna zona fissa
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.entry .panel');
+      assert.equal(await p.locator('.dock-serie:not([hidden])').count(), 0, 'di default nessuna zona fissa');
+      // accesa: il pannello passa nella zona fissa, l'elenco resta sopra
+      await imposta(true);
+      await vai(p, 'oggi'); await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .panel.dock');
+      assert.equal(await p.locator('.entry .panel').count(), 0, 'nell\'elenco non resta un secondo pannello');
+      assert.ok(await p.locator('.setrow.attiva').count() === 1, 'la serie in corso è una riga evidenziata');
+      const zona = () => p.evaluate(() => { const r = document.querySelector('.dock-serie').getBoundingClientRect(); const f = document.querySelector('.dock-serie .fatta').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, fattaBottom: f.bottom, fattaTop: f.top, pad: parseFloat(getComputedStyle(document.getElementById('view')).paddingBottom) }; });
+      const z1 = await zona();
+      assert.ok(Math.abs(H - z1.bottom) <= 1, `la zona fissa arriva al fondo dello schermo (${Math.round(H - z1.bottom)} px)`);
+      assert.ok(z1.fattaBottom <= H - 34 + 1, `«Fatta» sta sopra la barra Home (area sicura di 34 px): ${Math.round(H - z1.fattaBottom)} px dal fondo`);
+      assert.ok(z1.h <= H * 0.4, `la zona fissa non supera il 40% dello schermo (${Math.round(z1.h)} px su ${H})`);
+      assert.ok(z1.pad >= z1.h, 'in fondo all\'elenco resta tanto spazio quanto è alta la zona fissa');
+      // il primo «Fatta»: «Fatta» non si sposta di un pixel, il timer compare nella stessa zona, sopra i comandi
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8'); await p.getByLabel('ripetizioni (ripetizioni)').blur();
+      await p.locator('.dock-serie .fatta').tap();
+      await p.waitForSelector('.dock-serie .restpill'); await p.waitForSelector('.toast');
+      const z2 = await zona();
+      assert.ok(Math.abs(z2.fattaBottom - z1.fattaBottom) <= 1, `«Fatta» resta nello stesso punto (${z1.fattaBottom} → ${z2.fattaBottom})`);
+      assert.ok(z2.h > z1.h, 'la zona cresce verso l\'alto per far posto al timer');
+      assert.match(await p.locator('.dock-serie .restpill .next').textContent(), /Poi: serie 2 di/, 'il timer dice la serie che viene');
+      assert.equal(await p.locator('.setrow.done').count(), 1, 'la prima serie risulta fatta');
+      assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 2 di/, 'il comando passa alla serie dopo');
+      assert.equal(await p.locator('.sessionbar .titolo').textContent(), (await p.locator('.entry .entry-head h2').first().textContent()).trim(), 'la barra mostra l\'esercizio in corso');
+      await p.waitForTimeout(450); // finita l'animazione d'ingresso dell'avviso
+      const av = await p.evaluate(() => { const t = document.querySelector('.toast').getBoundingClientRect(); const d = document.querySelector('.dock-serie').getBoundingClientRect(); return { tb: t.bottom, dt: d.top }; });
+      assert.ok(av.tb <= av.dt + 1, `l'avviso «Annulla» sta sopra la zona fissa (${Math.round(av.dt - av.tb)} px)`);
+      // «Annulla» riporta la serie nella zona fissa
+      await p.locator('.toast button').tap(); await p.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 0);
+      assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 1 di/, 'dopo «Annulla» il comando è di nuovo sulla prima serie');
+      // la fatica sta dietro un tocco
+      assert.equal(await p.locator('.dock-serie .rpe:not([hidden])').count(), 0, 'la fatica è chiusa finché non serve');
+      await p.locator('.dock-serie .rpe-toggle').tap(); await p.waitForSelector('.dock-serie .rpe:not([hidden])');
+      await p.locator('.dock-serie .rpe button').nth(2).tap();
+      assert.equal(await p.locator('.dock-serie .rpe button[aria-pressed="true"]').count(), 1, 'la fatica scelta resta evidenziata e aperta');
+      await controlloLayout(p, 'seduta-comandi-in-basso'); await controlloFuoriSchermo(p, 'seduta-comandi-in-basso');
+      await p.screenshot({ path: path.join(SHOTS, 'seduta-comandi-in-basso.png') });
+      // spenta: si torna all'elenco di sempre
+      await imposta(false);
+      await vai(p, 'oggi'); await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.entry .panel');
+      assert.equal(await p.locator('.dock-serie:not([hidden])').count(), 0, 'spenta l\'impostazione la zona fissa non c\'è più');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
   await prova('30. Nessun errore nella console né eccezioni durante la prova', async () => {
     const unici = [...new Set(tuttiErrori)];
     unici.forEach((e) => console.log(' - ' + e));

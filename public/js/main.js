@@ -29,7 +29,7 @@ import { restMini } from './ui/restmini.js';
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
   { id: 'calendario', label: 'Calendario', href: '#/calendario', icon: 'calendario' },
-  { id: 'schede', label: 'Allenamento', href: '#/schede', icon: 'schede' },
+  { id: 'schede', label: 'Schede', href: '#/schede', icon: 'schede' },
   { id: 'progressi', label: 'Progressi', href: '#/progressi', icon: 'progressi' },
   { id: 'profilo', label: 'Profilo', href: '#/profilo', icon: 'profilo' },
 ];
@@ -62,7 +62,7 @@ const ROUTES = [
   ['progressi', progressi.riepilogo, 'progressi', true],
   ['progressi/storico', calendario.elenco, 'calendario', true], // vecchio indirizzo: lo storico sta ora nel Calendario («Elenco»)
   ['progressi/esercizi', progressi.elencoEsercizi, 'progressi', true],
-  ['progressi/esercizio/:id', progressi.esercizio, 'progressi', true],
+  ['progressi/esercizio/:id', esercizi.dettaglioDati, 'progressi', true], // stessa pagina dell'esercizio, aperta su «I tuoi dati»
   ['progressi/atleta', prestazione.view, 'progressi', true],
   ['progressi/confronto', confronto.view, 'progressi', true],
   ['progressi/recupero', recupero.schermata, 'progressi', true],
