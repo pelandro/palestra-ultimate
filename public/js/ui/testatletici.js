@@ -1,12 +1,11 @@
 // Test atletici: registrazione, storico e confronto (solo tra risultati omogenei).
-import { h, icon, page, section, list, cell, empty, openSheet, sheetBar, askConfirm, toast, groupH, groupF, navButton } from './kit.js';
+import { h, icon, page, section, list, cell, empty, openSheet, sheetBar, askConfirm, toast, groupF, navButton } from './kit.js';
 import { replace } from './dom.js';
 import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue } from '../core/testAtletici.js';
 import { formatDate, formatShort, dateStr } from '../core/dates.js';
 import { lineChart, sparkline } from './chart.js';
 import { progressiTabs } from './progressi.js';
-import { cardAtleta } from './prestazione.js';
-import { loadData } from './azioni.js';
+import { analisi } from './prestazione.js';
 import { undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 
@@ -97,8 +96,8 @@ export async function elenco(ctx, params) {
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const groups = groupSeries(tests);
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
-  // in testa ai test: la sintesi «Sto diventando un atleta migliore?», costruita proprio sui test (tocco → dettaglio)
-  root.append(h('div', { class: 'sec' }, await cardAtleta(ctx, await loadData(repo))));
+  // in testa ai test: «Sto diventando un atleta migliore?», costruito proprio sui test, con il periodo da scegliere (0.36.0: una sola pagina, prima c'era anche «Atleta»)
+  if (tests.length) root.append(h('div', { class: 'sec' }, h('div', { class: 'group-h' }, 'Sto diventando un atleta migliore?'), h('div', { class: 'mt-2' }, ...(await analisi(ctx, params?.query)))));
   if (groups.size) {
     root.append(section('I tuoi test', { info: 'La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.' }, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
       const t = tmap.get(s[0].typeId);

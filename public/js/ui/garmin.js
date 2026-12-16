@@ -134,6 +134,7 @@ export async function view(ctx) {
     const letta = leggiRisposta(r.risposta);
     if (!letta.ok) { replace(esito, notice('danger', letta.errore)); return; }
     scrivi({ ...config, ultimaProva: new Date().toISOString() });
+    dettagliAperti = true; // il risultato della prova resta in vista
     disegnaStato();
     const ricevute = letta.categorie.filter((c) => c.stato === 'ricevuto').length;
     replace(esito,
@@ -157,7 +158,7 @@ export async function view(ctx) {
   const statoBox = h('div');
   const salvatiBox = h('div');
   // Attività dell'orologio: per ogni tipo di Garmin che cosa è (Ultimate, corsa, niente). Finché l'utente non sceglie, l'app suppone dal nome
-  // (dichiarato). Con «Aggiungi da sole» le attività riconosciute entrano nel calendario con le misure dell'orologio; la fatica la scrive l'utente.
+  // (dichiarato). Con «Aggiungi le attività al calendario» le attività riconosciute entrano nel calendario con le misure dell'orologio; la fatica la scrive l'utente.
   const tipiBox = h('div');
   async function disegnaTipi(giorni) {
     const tipi = tipiAttivita(giorni);
@@ -183,15 +184,18 @@ export async function view(ctx) {
       h('p', { class: 'foot mt-1 mb-2' }, 'Scegli che cosa è ogni tipo di attività registrata con l\'orologio. Ultimate e corsa entrano nel calendario con durata, distanza e battito misurati; la fatica la scrivi tu.'),
       list(...righe),
       supposti ? groupF('«Supposto dal nome»: l\'app l\'ha riconosciuto dalla chiave di Garmin (per esempio «running»). Tocca per confermare o cambiare.') : null,
-      h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Aggiungi da sole al calendario'), h('div', { class: 's' }, 'Se spento, Oggi te le propone e le aggiungi con un tocco')),
+      h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Aggiungi le attività al calendario'), h('div', { class: 's' }, 'Se spento, Oggi te le propone e le aggiungi con un tocco')),
         switchEl(imp.garminRegistraAuto !== false, async (v) => {
           await ctx.repo.saveSettings({ garminRegistraAuto: v });
           const reg = v ? await registraAttivita(ctx) : 0;
           if (reg) toast(`${reg} ${reg === 1 ? 'attività aggiunta' : 'attività aggiunte'} al calendario`);
-        }, 'Aggiungi da sole al calendario'))))));
+        }, 'Aggiungi le attività al calendario'))))));
   }
+  const ultimoBox = h('p', { class: 'foot mt-2' });
   async function disegnaSalvati() {
     const giorni = await ctx.repo.listGarminGiorni().catch(() => []);
+    const u = ultimoAggiornamento(giorni);
+    ultimoBox.textContent = u ? `Ultimo aggiornamento: ${oraBreve(u)}` : 'Ancora nessun dato salvato nell\'app.';
     disegnaTipi(giorni);
     replace(salvatiBox, giorni.length ? [h('p', { class: 'foot mt-3' }, `Nell'app: ${giorni.length} ${giorni.length === 1 ? 'giorno' : 'giorni'} di dati Garmin (dal ${giorni[0].date} al ${giorni[giorni.length - 1].date}).`),
       list(cell({ title: 'Cancella i dati Garmin salvati', sub: 'Toglie solo i giorni salvati nell\'app, non il collegamento', cls: 'danger', chevron: false, onClick: async () => {
@@ -207,20 +211,47 @@ export async function view(ctx) {
       replace(formBox, h('div', { class: 'sec' }, list(cell({ icon: 'polso', tint: 't-info', title: 'Collegato', sub: host, right: h('span', { class: 'muted' }, 'Modifica'), onClick: () => { modifica = true; disegnaForm(); } }))));
     } else replace(formBox, formSezione);
   }
+  // Due stati. Non collegato: modulo e «Prova». Collegato: stato e «Aggiorna ora», tipi di attività, automatismi; la prova tecnica
+  // (campi ricevuti, copia della struttura) sta sotto «Dettagli tecnici», perché serve solo per una diagnosi.
+  const corpo = h('div');
+  let dettagliAperti = false;
+  const aggiorna = h('button', { class: 'btn primary block', onClick: async (ev) => {
+    const b = ev.currentTarget; b.disabled = true; b.textContent = 'Scarico…';
+    const r = await aggiornaDaGarmin(ctx);
+    b.disabled = false; b.textContent = 'Aggiorna ora';
+    if (!r.ok) { toast(r.errore); return; }
+    toast(`Aggiornato${r.registrate ? ` · ${r.registrate} ${r.registrate === 1 ? 'attività aggiunta' : 'attività aggiunte'} al calendario` : ''}`);
+    scrivi({ ...leggi(), ultimoTentativo: new Date().toISOString() });
+    disegnaStato();
+  } }, 'Aggiorna ora');
   function disegnaStato() {
     disegnaForm();
     disegnaSalvati();
     const s = leggi();
-    replace(statoBox, s.url ? h('div', { class: 'row between mb-2' }, h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, 'Aggiorna da solo'), h('div', { class: 'foot' }, `Aprendo l'app, se l'ultimo aggiornamento ha più di ${p('garmin.oreAggiornamento')} ore. Con l'app chiusa non è possibile.`)),
-        switchEl(s.auto !== false, (v) => { scrivi({ ...leggi(), auto: v }); }, 'Aggiorna da solo')) : null,
-      s.ultimaProva ? h('p', { class: 'foot' }, `Ultima prova: ${oraBreve(s.ultimaProva)}`) : null,
-      s.url ? list(cell({ title: 'Scollega', sub: 'Toglie indirizzo e token da questo dispositivo', cls: 'danger', chevron: false, onClick: async () => {
-        if (!(await askConfirm({ title: 'Scollegare Garmin?', text: 'Indirizzo e token vengono tolti da questo dispositivo. Il Worker e i dati su Garmin non cambiano.', ok: 'Scollega', danger: true }))) return;
-        cancella(); stato.url = ''; stato.token = ''; url.value = ''; token.value = ''; replace(esito); disegnaStato(); toast('Scollegato');
-      } })) : null);
+    const collegato = !!(s.url && s.ultimaProva && !modifica);
+    prova.className = collegato ? 'btn gray block' : 'btn primary block';
+    aggiorna.className = dettagliAperti ? 'btn gray block' : 'btn primary block'; // un solo principale: con i dettagli aperti lo è «Salva questi giorni»
+    const scollega = s.url ? list(cell({ title: 'Scollega', sub: 'Toglie indirizzo e token da questo dispositivo', cls: 'danger', chevron: false, onClick: async () => {
+      if (!(await askConfirm({ title: 'Scollegare Garmin?', text: 'Indirizzo e token vengono tolti da questo dispositivo. Il Worker e i dati su Garmin non cambiano.', ok: 'Scollega', danger: true }))) return;
+      cancella(); stato.url = ''; stato.token = ''; url.value = ''; token.value = ''; modifica = false; replace(esito); disegnaStato(); toast('Scollegato');
+    } })) : null;
+    const automatico = s.url ? h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Scarica i dati quando apri l\'app'), h('div', { class: 's' }, `Se l'ultimo aggiornamento ha più di ${p('garmin.oreAggiornamento')} ore. Con l'app chiusa non è possibile.`)),
+      switchEl(s.auto !== false, (v) => { scrivi({ ...leggi(), auto: v }); }, 'Scarica i dati quando apri l\'app')) : null;
+    if (collegato) {
+      const dettagli = h('div', { hidden: !dettagliAperti, id: 'garmin-dettagli' }, prova, esito);
+      replace(corpo,
+        section('Dati dell\'orologio', {}, aggiorna, ultimoBox, salvatiBox),
+        tipiBox,
+        section('Aggiornamento', {}, list(automatico)),
+        scollega ? h('div', { class: 'mt-3' }, scollega) : null,
+        h('button', { class: 'btn sm plain pl-1 mt-3', 'aria-expanded': String(dettagliAperti), 'aria-controls': 'garmin-dettagli', onClick: (ev) => { dettagliAperti = !dettagliAperti; dettagli.hidden = !dettagliAperti; aggiorna.className = dettagliAperti ? 'btn gray block' : 'btn primary block'; ev.currentTarget.setAttribute('aria-expanded', String(dettagliAperti)); } }, 'Dettagli tecnici'),
+        dettagli);
+    } else {
+      replace(corpo, section('Prova', {}, prova, s.ultimaProva ? h('p', { class: 'foot mt-2' }, `Ultima prova: ${oraBreve(s.ultimaProva)}`) : null, esito, scollega ? h('div', { class: 'mt-3' }, scollega) : null));
+    }
   }
   disegnaStato();
-  root.append(section('Prova', {}, prova, statoBox, salvatiBox, tipiBox, esito));
+  root.append(corpo);
   root.append(groupF('I dati di salute sono sensibili. Garmin li fornisce solo a te, tramite la tua chiave: non condividere token e indirizzo del Worker.', { visibile: true }));
   return root;
 }

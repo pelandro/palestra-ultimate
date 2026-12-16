@@ -1,6 +1,6 @@
-// «Oggi»: il riepilogo. Settimana in corso (anelli solo con obiettivi reali), programma del giorno,
-// suggerimenti motivati, prossimi giorni, ultime sedute.
-import { h, icon, badge, empty, page, section, list, cell, navButton, notice, groupH, cardHead, tile } from './kit.js';
+// «Oggi»: cosa fare oggi (seduta prevista o prossima della scheda), la settimana in una riga, il diario del recupero e i suggerimenti.
+// I prossimi giorni stanno nel Calendario («In arrivo»).
+import { h, icon, badge, empty, page, section, list, cell, navButton, notice, cardHead, tile } from './kit.js';
 import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday, parseDate } from '../core/dates.js';
 import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, adherence } from '../core/pianificazione.js';
@@ -66,11 +66,9 @@ function hintCard(ctx, s) {
       s.actions.map((a) => h('button', { class: 'btn sm gray', onClick: () => runSuggestionAction(ctx, a) }, a.label))));
 }
 
-// Una sola porta per registrare altro (seduta libera, Ultimate, torneo, test, riposo): la stessa del «+» in alto.
-const bottoneAggiungi = (ctx, today) => h('button', { class: 'btn sm gray mt-3', onClick: () => menuAggiungi(ctx, today) }, icon('piu'), 'Registra altro');
 
 // Cosa fare oggi, in una riga e un gesto: la seduta prevista (con «Inizia»), ciò che è già stato fatto, oppure il giorno libero.
-function heroOggi(ctx, { today, plan, data, exMap }) {
+function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
   const todays = plan.items.filter((o) => o.date === today && o.status !== 'spostata');
   const pending = todays.find((o) => ['programmata', 'non_registrata'].includes(o.status));
   const done = todays.filter((o) => ['completata', 'parziale'].includes(o.status));
@@ -98,18 +96,19 @@ function heroOggi(ctx, { today, plan, data, exMap }) {
       cardHead('spunta', 'Fatto per oggi', { tint: 't-gym' }),
       h('h3', null, done.map((o) => o.sessionName).join(' · ')),
       h('p', { class: 'muted mt-1' }, `${done.some((o) => o.status === 'parziale') ? 'Seduta parziale' : 'Seduta completata'}${sets ? ` · ${sets} serie` : ''}.`),
-      nextTxt ? h('p', { class: 'foot mt-2' }, nextTxt) : null,
-      bottoneAggiungi(ctx, today)) };
+      nextTxt ? h('p', { class: 'foot mt-2' }, nextTxt) : null) };
   }
   if (todays.some((o) => o.status === 'saltata')) {
     shown.push(...todays.map((o) => o.key));
-    return { shown, node: h('div', { class: 'card hero' }, cardHead('salta', 'Seduta saltata', { tint: 't-gym' }), h('h3', null, todays[0].sessionName), nextTxt ? h('p', { class: 'foot mt-2' }, nextTxt) : null, bottoneAggiungi(ctx, today)) };
+    return { shown, node: h('div', { class: 'card hero' }, cardHead('salta', 'Seduta saltata', { tint: 't-gym' }), h('h3', null, todays[0].sessionName), nextTxt ? h('p', { class: 'foot mt-2' }, nextTxt) : null) };
   }
+  // senza giorni previsti la seduta da fare oggi segue la rotazione della scheda attuale: è la card in cima, con «Inizia»
+  if (rotazione) return { shown, node: rotazione };
   if (data.programs.some((p) => p.isCurrent && !p.archived)) {
     return { shown, node: h('div', { class: 'card hero' },
       cardHead('luna', 'Oggi nessuna seduta prevista', { tint: 't-gym' }),
-      nextTxt ? h('p', null, nextTxt) : h('p', { class: 'muted' }, 'Puoi comunque registrare una seduta libera o un\'attività.'),
-      bottoneAggiungi(ctx, today)) };
+      nextTxt ? h('p', null, nextTxt) : null,
+      h('p', { class: 'foot mt-1' }, 'Per registrare una seduta libera o un\'attività usa il «+» in alto.')) };
   }
   return { shown, node: null };
 }
@@ -162,7 +161,7 @@ export async function view(ctx) {
   avvisiInCima.forEach((n) => root.append(n));
 
   if (!hasData) {
-    root.append(empty('anelli', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scrivertela da solo o registrare subito una seduta libera.',
+    root.append(empty('oggi', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scrivertela da solo o registrare subito una seduta libera.',
       h('a', { class: 'btn primary block', href: '#/schede/guidata' }, icon('piu'), 'Crea la tua scheda'),
       h('a', { class: 'btn gray block', href: '#/schede/nuova' }, 'Scrivila da solo'),
       h('button', { class: 'btn plain block', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }, 'Registra una seduta libera')));
@@ -179,7 +178,23 @@ export async function view(ctx) {
   }
 
   // ---- cosa fare oggi
-  const heroInfo = running ? { shown: [], node: null } : heroOggi(ctx, { today, plan, data, exMap });
+  // senza giorni previsti: la prossima seduta segue la rotazione della scheda attuale (card in cima, non una seconda card più sotto)
+  let rotazione = null;
+  const current = programs.find((p) => p.isCurrent) || null;
+  if (current && !running && !plan.items.some((o) => o.programId === current.id)) {
+    const prog = await repo.getProgram(current.id);
+    const v = prog.active;
+    const nx = v.sessions[nextSessionIndex(v, data.workouts, prog.id)];
+    if (nx) {
+      rotazione = h('div', { class: 'card hero' },
+        cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: prog.name }),
+        h('h3', null, nx.name),
+        h('div', { class: 'stack mt-3' }, nx.exercises.slice(0, 3).map((pe) => h('div', { class: 'row between' }, h('span', { class: 'grow' }, exMap.get(pe.exerciseId)?.name || pe.exerciseId), h('span', { class: 'muted small num' }, describePlan(pe, exMap.get(pe.exerciseId)?.measure))))),
+        nx.exercises.length > 3 ? h('p', { class: 'foot mt-2' }, `e altri ${nx.exercises.length - 3}`) : null,
+        h('button', { class: 'btn primary block mt-4', style: 'min-height:54px', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, nx.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia la seduta'));
+    }
+  }
+  const heroInfo = running ? { shown: [], node: null } : heroOggi(ctx, { today, plan, data, exMap, rotazione });
   if (heroInfo.node) root.append(heroInfo.node);
 
   // ---- oggi
@@ -191,28 +206,11 @@ export async function view(ctx) {
   else if (!heroInfo.node && !running) {
     const next = nextPlanned(plan.items, addDays(today, 1));
     todayBox.append(h('div', { class: 'card' }, h('p', null, 'Niente in programma oggi.'),
-      next ? h('p', { class: 'foot mt-1' }, `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.`) : null,
-      bottoneAggiungi(ctx, today)));
-  }
-  // senza giorni previsti: la prossima seduta segue la rotazione della scheda attuale
-  const current = programs.find((p) => p.isCurrent) || null;
-  if (current && !running && !plan.items.some((o) => o.programId === current.id)) {
-    const prog = await repo.getProgram(current.id);
-    const v = prog.active;
-    const idx = nextSessionIndex(v, data.workouts, prog.id);
-    const nx = v.sessions[idx];
-    if (nx) {
-      todayBox.append(h('div', { class: 'card mt-3' },
-        cardHead('schede', 'Prossima della scheda', { tint: 't-gym', when: prog.name }),
-        h('h3', null, nx.name),
-        h('div', { class: 'stack mt-3' }, nx.exercises.slice(0, 5).map((pe) => h('div', { class: 'row between' }, h('span', { class: 'grow' }, exMap.get(pe.exerciseId)?.name || pe.exerciseId), h('span', { class: 'muted small num' }, describePlan(pe, exMap.get(pe.exerciseId)?.measure))))),
-        nx.exercises.length > 5 ? h('p', { class: 'foot mt-2' }, `e altri ${nx.exercises.length - 5}`) : null,
-        h('button', { class: 'btn primary block mt-4', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, nx.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia')));
-    }
+      next ? h('p', { class: 'foot mt-1' }, `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.`) : null));
   }
   if (agenda.length || todayBox.children.length > 1) root.append(todayBox);
 
-  // ---- settimana: anelli solo quando c'è un obiettivo reale (giorni scelti o attività inserite)
+  // ---- settimana: aderenza al programma solo quando c'è un obiettivo reale (giorni scelti o attività inserite)
   const adh = adherence(plan.items, ws, we, today);
   const plannedWeek = plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length;
   const doneWeek = plan.items.filter((o) => o.date >= ws && o.date <= we && ['completata', 'parziale'].includes(o.status)).length + plan.extra.filter((w) => isCounted(w) && w.date >= ws && w.date <= we).length;

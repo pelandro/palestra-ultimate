@@ -1,7 +1,7 @@
 // «Chiedi a Claude»: preparazione della richiesta, lettura della risposta, revisione e approvazione.
 // Niente cambia nelle schede finché l'utente non approva: ogni proposta si controlla, si confronta con
 // la scheda attuale e si può rifiutare.
-import { h, icon, page, section, list, cell, notice, groupH, groupF, switchEl, segmented, badge, openSheet, sheetBar, askConfirm, toast, empty, tile, cardHead } from './kit.js';
+import { h, icon, page, section, list, cell, notice, groupH, groupF, switchEl, segmented, badge, openSheet, sheetBar, toast, empty, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { fornitore } from '../core/assistente.js';
 import { buildSummary, riassuntoContenuto, confrontaConAttuale, OPZIONI_PREDEFINITE } from '../core/proposteAI.js';
@@ -79,23 +79,32 @@ export async function hub(ctx) {
     stato.testo = testo; stato.summary = summary;
     const ri = riassuntoContenuto(summary, testo, { base: opz.base });
     const completo = h('textarea', { class: 'fs-foot', readonly: true, 'aria-label': 'Testo completo della richiesta', style: 'min-height:260px;font-family:ui-monospace,Menlo,monospace;line-height:1.4', spellcheck: 'false' }, testo);
-    completo.hidden = !stato.mostra;
+    completo.hidden = !(stato.mostra && stato.dettagli);
     replace(anteprima,
       summary.criticalMissing?.length ? notice('warn', h('span', null, 'Nel profilo mancano dati importanti (', summary.criticalMissing.join(', '), '). Claude ti farà delle domande invece di inventarli. ', h('a', { class: 'fw-6', href: '#/profilo/dati' }, 'Compila il profilo'))) : null,
-      h('div', { class: 'card' },
-        cardHead('lista', 'Cosa viene copiato'),
+      // una sola riga: si apre solo per vedere che cosa contiene la richiesta
+      list(cell({ icon: 'lista', title: 'Cosa viene copiato', sub: `${ri.caratteri.toLocaleString('it-IT')} caratteri · il nome non viene mai incluso`, value: stato.dettagli ? 'Chiudi' : 'Mostra', onClick: () => { stato.dettagli = !stato.dettagli; aggiorna(); } })),
+      stato.dettagli ? h('div', { class: 'card' },
         h('div', { class: 'stack small' }, ri.righe.map((x) => h('div', null, x))),
-        h('p', { class: 'foot mt-3' }, `${ri.caratteri.toLocaleString('it-IT')} caratteri (circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token). Il nome non viene mai incluso.`),
+        h('p', { class: 'foot mt-3' }, `Circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token.`),
         h('button', { class: 'btn sm gray mt-3', 'aria-expanded': String(!!stato.mostra), onClick: () => { stato.mostra = !stato.mostra; aggiorna(); } }, stato.mostra ? 'Nascondi il testo' : 'Mostra il testo completo'),
-        completo));
+        completo) : completo);
   }
   async function copia() {
     const ok = await copiaNegliAppunti(stato.testo);
-    if (ok) { toast('Copiato: incollalo in Claude'); passo2.classList.add('attivo'); }
-    else { stato.mostra = true; aggiorna(); toast('Non riesco a copiare da solo: seleziona il testo e copialo'); }
+    if (ok) { toast('Copiato: incollalo in Claude'); passo2.classList.add('attivo'); stato.copiato = true; primari(); }
+    else { stato.mostra = true; stato.dettagli = true; aggiorna(); toast('Non riesco a copiare da solo: seleziona il testo e copialo'); }
+  }
+  // un solo pulsante principale per volta: prima «Copia», poi «Controlla» quando c'è una risposta
+  const btnCopia = h('button', { class: 'btn primary block', onClick: copia }, icon('copia'), 'Copia la richiesta');
+  const btnControlla = h('button', { class: 'btn gray block mt-3', onClick: () => controlla() }, 'Controlla la proposta');
+  function primari() {
+    const haRisposta = ta.value.trim().length > 0;
+    btnCopia.className = `btn block ${haRisposta || stato.copiato ? 'gray' : 'primary'}`;
+    btnControlla.className = `btn block mt-3 ${haRisposta ? 'primary' : 'gray'}`;
   }
   replace(bottoni,
-    h('button', { class: 'btn primary block', onClick: copia }, icon('copia'), 'Copia la richiesta'),
+    btnCopia,
     navigator.share ? h('button', { class: 'btn gray block', onClick: async () => { try { await navigator.share({ text: stato.testo, title: 'Richiesta di scheda' }); } catch { /* annullato */ } } }, 'Condividi…') : null);
 
   const salva = () => repo.saveSettings({ assistente: { ...opz, richiestaUtente: noteRichiesta.v } });
@@ -160,7 +169,8 @@ export async function hub(ctx) {
       r.erroriTotali > r.errors.length ? h('p', { class: 'foot' }, `…e altri ${r.erroriTotali - r.errors.length} errori.`) : null,
       h('p', { class: 'foot mt-2' }, 'Nulla è stato importato. Puoi chiedere a Claude di correggere questi punti e incollare di nuovo la risposta.'))));
   }
-  passo2.append(ta, h('button', { class: 'btn primary block mt-3', onClick: controlla }, 'Controlla la proposta'), esito);
+  ta.addEventListener('input', primari);
+  passo2.append(ta, btnControlla, esito);
   root.append(passo2);
 
   return root;

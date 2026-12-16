@@ -398,6 +398,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('text=Cosa viene copiato');
   await shot('30-chiedi-a-claude');
   await controlloModuli(page, '30-chiedi-a-claude');
+  await page.locator('.cell', { hasText: 'Cosa viene copiato' }).click(); // una riga che si apre (0.36.0)
   await btn('Mostra il testo completo').click();
   const testoRichiesta = await page.getByLabel('Testo completo della richiesta').inputValue();
   assert.ok(!testoRichiesta.includes('Nome Prova'), 'il nome non viene mai copiato');
@@ -1022,7 +1023,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   const txt = await page.locator('.sessionbar .meta').innerText();
   assert.match(txt, /\b0\/\d+ serie/, 'il riscaldamento svolto non conta nelle serie di lavoro');
   // atleta: confronto dei test
-  await vai('progressi/atleta');
+  await vai('progressi/test');
   await page.waitForSelector('text=Sto diventando un atleta migliore');
   assert.ok(await page.locator('text=/Su \\d+ test confrontabili/').count(), 'i test confrontabili');
   assert.ok(await page.locator('.cell:has-text("Squat jump") .tag:text("Migliorato")').count(), 'squat jump migliorato');
@@ -1071,6 +1072,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await sheet().getByRole('switch', { name: 'Recupero e orologio' }).count(), 'interruttore del recupero');
   await sheet().getByRole('button', { name: 'Fine' }).click(); await page.waitForSelector('.sheet', { state: 'detached' });
   await page.getByRole('button', { name: 'Dalla scheda' }).click();
+  await page.locator('.cell', { hasText: 'Cosa viene copiato' }).click(); // le righe della richiesta stanno dietro una riga (0.36.0)
   await page.waitForSelector('.card:has-text("Com\'è andata la scheda attuale: dal")');
   await shot('61-richiesta-periodo');
 
@@ -1282,7 +1284,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.ok(await page.locator('text=Nell\'app: 2 giorni di dati Garmin').count(), 'salvare due volte non duplica i giorni');
     // 0.35.0: la corsa è riconosciuta dal tipo («supposto dal nome»), aggiunta una volta sola con le sue misure; la fatica la scrive l'utente
     await page.waitForSelector('.cell:has-text("running"):has-text("supposto dal nome"):has-text("Corsa")');
-    assert.ok(await page.getByRole('switch', { name: 'Aggiungi da sole al calendario' }).count(), 'interruttore della registrazione automatica');
+    assert.ok(await page.getByRole('switch', { name: 'Aggiungi le attività al calendario' }).count(), 'interruttore della registrazione automatica');
     await shot('56b-garmin-tipi');
     const corse = await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).listEvents()).filter((e) => e.type === 'corsa'); });
     assert.equal(corse.length, 1, 'una corsa sola anche salvando due volte');

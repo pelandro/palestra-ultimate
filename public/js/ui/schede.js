@@ -1,5 +1,5 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
-import { h, icon, badge, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupH, groupF, tile, switchEl, cardHead, info } from './kit.js';
+import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, switchEl, cardHead, info } from './kit.js';
 import { replace } from './dom.js';
 import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft, nextSessionIndex } from '../core/programs.js';
 import { nextPlanned } from '../core/pianificazione.js';

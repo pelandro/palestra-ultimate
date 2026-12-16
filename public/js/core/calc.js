@@ -37,10 +37,6 @@ export function riserva(s) {
 //   e confronti di carico.
 export const isBodyweightSet = (s) => !(s.load > 0) || !!s.autoBodyweight;
 export const isWrittenLoad = (s) => s.load > 0 && !s.autoBodyweight;
-// Sovraccarico esterno di una serie «con peso corporeo» (il carico scritto è il totale): totale meno il peso di quel
-// giorno, se registrato. Altrimenti non si può sapere e non si inventa.
-export const addedLoad = (s) => (isWrittenLoad(s) && s.bodyKg > 0 && s.load >= s.bodyKg ? Math.round((s.load - s.bodyKg) * 10) / 10 : null);
-
 // Stima del massimale da UNA serie, tenendo conto della riserva: Epley su «ripetizioni + riserva». Solo carichi scritti,
 // fino a 10 ripetizioni, mai da serie lontane dal cedimento. L'affidabilità dice quanto la serie dice sul massimale:
 // alta = sforzo noto e poche ripetizioni effettive; media = sforzo noto con più ripetizioni, o ignoto ma serie corta;

@@ -172,7 +172,8 @@ nei pulsanti, 24 nelle barre, 26 per «indietro». **Un simbolo per significato*
 | Ultimate | `disco` |
 | Gare | `trofeo` |
 | Test, durata | `cronometro` |
-| Potenza | `fiamma` |
+| Potenza, sforzo (RPE) | `fiamma` |
+| Riscaldamento | `riscalda` (sole, nuova 0.36.0) |
 | Salti e pliometria | `salto` (nuova) |
 | Core | `core` (nuova) |
 | Prevenzione | `scudo` (nuova) |

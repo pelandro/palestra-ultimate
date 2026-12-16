@@ -76,27 +76,6 @@ export function muscoliDi(ex) {
 
 export const monoarticolare = (ex) => !!ex && MONO.has(ex.pattern);
 
-// Fatica sistemica (qualitativa): alta per squat e stacchi a due gambe con carico e per i sollevamenti olimpici; bassa per gli
-// esercizi monoarticolari, core, prevenzione e mobilità; media per il resto. Serve a ordinare e a scegliere lo sforzo.
-export function faticaDi(ex) {
-  if (!ex) return 'media';
-  if (ex.categoria === 'mobilita') return 'bassa';
-  if (ex.categoria === 'forza' && ['squat', 'hinge'].includes(ex.pattern) && ex.laterality !== 'unilaterale' && ex.measure === 'kg_reps' && (ex.level || 1) > 1) return 'alta';
-  if (ex.categoria === 'potenza' && ex.measure === 'kg_reps' && (ex.level || 1) >= p('prescrizione.livelloAvanzato')) return 'alta';
-  if (monoarticolare(ex) || ex.categoria === 'core' || ex.categoria === 'prevenzione') return ex.id === 'nordic_curl' || ex.id === 'reverse_nordic' ? 'media' : 'bassa';
-  return 'media';
-}
-
-const ECCENTRICI = new Set(['nordic_curl', 'reverse_nordic', 'decel_stick', 'drop_landing', 'step_down_controlled', 'single_leg_hop_hold']);
-// Tipo di contrazione prevalente (qualitativo): eccentrica, isometrica, balistica o dinamica.
-export function contrazioneDi(ex) {
-  if (!ex) return 'dinamica';
-  if (ECCENTRICI.has(ex.id) || ex.pattern === 'decel') return 'eccentrica';
-  if (ex.categoria === 'pliometria' || ex.categoria === 'potenza') return 'balistica';
-  if ((ex.measure === 'time' || ex.measure === 'kg_time') && ex.categoria !== 'condizionamento') return 'isometrica';
-  return 'dinamica';
-}
-
 // Zone del corpo che l'esercizio carica molto (per le «zone delicate» del profilo). Classificazione prudente e dichiarata:
 // serve solo a SEGNALARE gli esercizi della bozza e a preferire, a parità di scopo, uno che carichi meno quella zona.
 export function zoneCaricate(ex) {

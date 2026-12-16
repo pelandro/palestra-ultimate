@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { faseDaMesi } from '../public/js/core/fase.js';
 import { contesto } from '../public/js/core/obiettivi.js';
 import { validaProfilo, emptyProfile } from '../public/js/core/profile.js';
-import { giorniDaRisposta, unisciGiorno, attivitaDaElemento, tipiAttivita, tipiUltimate, ultimateDaOrologio, leggiRisposta, CATEGORIE } from '../public/js/core/garmin.js';
+import { giorniDaRisposta, unisciGiorno, attivitaDaElemento, tipiAttivita, leggiRisposta, CATEGORIE } from '../public/js/core/garmin.js';
 import { buildSuggestions } from '../public/js/core/suggerimenti.js';
 import { generaBozza } from '../public/js/core/generatore.js';
 import { CATALOGO } from '../public/js/core/catalog.js';
@@ -83,11 +83,6 @@ test('attività dell\'orologio: salvate nel giorno, unite per id senza doppioni,
 test('tipi che contano come Ultimate: scelti dall\'utente, altrimenti quelli con «ultimate» nella chiave', () => {
   const giorni = [{ attivita: [{ tipo: 'ultimate_disc' }, { tipo: 'running' }, { tipo: 'running' }] }];
   assert.deepEqual(tipiAttivita(giorni), [{ tipo: 'running', volte: 2 }, { tipo: 'ultimate_disc', volte: 1 }]);
-  assert.deepEqual([...tipiUltimate(undefined, tipiAttivita(giorni))], ['ultimate_disc']);
-  assert.deepEqual([...tipiUltimate(['soccer'], tipiAttivita(giorni))], ['soccer'], 'la scelta dell\'utente vince');
-  assert.deepEqual([...tipiUltimate([], tipiAttivita(giorni))], [], 'anche una scelta vuota');
-  const due = [{ date: '2026-12-06', attivita: [{ id: '1', tipo: 'ultimate_disc', ora: '16:00', durataMin: 40 }, { id: '2', tipo: 'ultimate_disc', ora: '11:00', durataMin: 45 }, { id: '3', tipo: 'running', ora: '09:00', durataMin: 20 }] }];
-  assert.deepEqual(ultimateDaOrologio(due, new Set(['ultimate_disc']), '2026-12-01', '2026-12-07'), [{ date: '2026-12-06', ids: ['1', '2'], minuti: 85, ora: '11:00', n: 2 }]);
 });
 
 test('Oggi: un allenamento dell\'orologio non registrato si propone con i minuti misurati; mai se è già nell\'app o troppo vecchio', () => {
