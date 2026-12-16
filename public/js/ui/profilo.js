@@ -11,6 +11,7 @@ import { formatDate, dateStr, daysBetween, addDays } from '../core/dates.js';
 import { applyTheme } from './tema.js';
 import { schermoAccesoDisponibile } from './schermo.js';
 import { isInstalled } from './oggi.js';
+import { nativa, condividiFileNativo } from './piattaforma.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { FORMATO } from '../core/backup.js';
 import { misureSchermo } from './vista.js';
@@ -55,7 +56,7 @@ export async function hub(ctx) {
   // «Chiedi una scheda a Claude» sta in Schede, accanto alle schede: non si ripete qui
   // Identificativo dei file in uso: lo comunica il service worker attivo (se c'è).
   const build = h('span', { class: 'num' }, '…');
-  chiediBuild().then((b) => { build.textContent = b || 'non disponibile'; });
+  chiediBuild().then((b) => { build.textContent = b || (nativa() ? 'app per iPhone' : 'non disponibile'); });
   // i dettagli tecnici (file, formato, misure dello schermo) servono per una diagnosi: restano a un tocco, chiusi
   const tecnici = h('div', { class: 'mt-3', hidden: true, id: 'dettagli-tecnici' }, list(
     cell({ icon: 'lista', tint: 't-gray', title: 'Identificativo dei file', right: build }),
@@ -250,6 +251,8 @@ export async function impostazioni(ctx) {
 // Il file va costruito PRIMA del tocco: la condivisione deve partire subito dal gesto dell'utente.
 // Restituisce 'condiviso', 'scaricato' (solo dove la condivisione non esiste), 'annullato' o 'errore'.
 async function saveFile(file) {
+  const nativo = await condividiFileNativo(file); // app iOS per TestFlight: foglio di condivisione nativo
+  if (nativo) return nativo;
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: file.name }); return 'condiviso'; } catch (e) { return e.name === 'AbortError' ? 'annullato' : 'errore'; }
   }
@@ -349,6 +352,7 @@ function chiediBuild() {
 }
 
 async function controllaAggiornamenti() {
+  if (nativa()) { toast('Questa app si aggiorna da TestFlight: apri TestFlight per l\'ultima versione'); return; }
   const reg = await navigator.serviceWorker?.getRegistration?.();
   if (!reg) { toast('Aggiornamenti automatici non disponibili qui'); return; }
   toast('Controllo…');

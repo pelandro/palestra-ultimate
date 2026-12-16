@@ -73,6 +73,7 @@
   "js/ui/kit.js",
   "js/ui/movimento.js",
   "js/ui/oggi.js",
+  "js/ui/piattaforma.js",
   "js/ui/prestazione.js",
   "js/ui/profilo.js",
   "js/ui/programmazione.js",

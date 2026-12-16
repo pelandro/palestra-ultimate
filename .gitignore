@@ -6,3 +6,9 @@ node_modules/
 prova-schermate/
 palestra-ultimate-*.json
 palestra-ultimate-*.csv
+# App iOS: certificati, profili e chiavi non vanno mai in Git
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+ios-app/ios/App/build/

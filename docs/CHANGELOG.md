@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.37.0
+
+App per iPhone da TestFlight: la stessa app web dentro un involucro iOS nativo (Capacitor 9). Nessun cambio del formato dei dati né dell'archivio; l'app web su Cloudflare resta com'è.
+
+- **`ios-app/`**: progetto Capacitor con il progetto Xcode pronto, solo iPhone e verticale, icona 1024 e schermata iniziale generate da `npm run icone`. L'app web è copiata nel pacchetto a ogni build: funziona offline e non dipende da Cloudflare. Nessuna dipendenza aggiunta all'app (restano solo nella cartella dell'involucro).
+- **Flusso `.github/workflows/testflight.yml`**: «compila» (build senza firma per il simulatore, a ogni pull request che tocca `ios-app/`) e «testflight» (a richiesta: firma con la chiave dell'API di App Store Connect, senza certificati nel repository, e carica la build). Segreti solo come secrets di GitHub.
+- **Nell'app nativa** (`ui/piattaforma.js`): backup, CSV e promemoria si condividono con il foglio nativo (file nella cache dell'app); l'app si comporta da «installata» (gesto «indietro», niente inviti ad aggiungerla alla Home); «Controlla aggiornamenti» rimanda a TestFlight. Fuori dall'app nativa non cambia nulla.
+- **Istruzioni**: `docs/TESTFLIGHT.md` (una volta sola, ogni build, passaggio dei dati con il backup, limiti). **Non verificato**: firma, caricamento e uso su un iPhone vero (`docs/CHECKLIST_IPHONE.md`, sezione «App nativa»); il Worker Garmin deve accettare l'origine `capacitor://localhost`.
+
 ## 0.36.0
 
 Revisione dopo l'audit di funzionalità, utilità, coerenza e qualità: correzioni, semplificazioni e pulizia del codice. Nessun cambio del formato dei dati né dell'archivio; nessuna funzione tolta senza una ragione (le uniche rimozioni sono ripetizioni di numeri, pulsanti doppi e codice mai usato).

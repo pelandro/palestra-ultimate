@@ -23,6 +23,10 @@ Da quel momento ogni modifica unita in `main` viene pubblicata da sola. Se un de
 3. Apri l'app **da quell'icona**: così funziona a schermo intero, offline e Safari non cancella i dati per inattività.
 4. Fai subito un backup di prova da **Profilo → Backup e dati**.
 
+## App per iPhone (TestFlight)
+
+In alternativa alla schermata Home: l'app dentro un involucro nativo, da TestFlight (`docs/TESTFLIGHT.md`).
+
 ## Cose da sapere
 
 - **I dati restano sul telefono** (IndexedDB). Cloudflare ospita solo il codice: chi apre l'indirizzo vede un'app vuota, non i tuoi allenamenti.

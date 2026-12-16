@@ -5,9 +5,9 @@
 // Interruzioni: un gesto che il sistema annulla (touchcancel) o che cambia natura (arriva un secondo dito) NON è un «indietro»:
 // la schermata torna al suo posto, non si cambia pagina e lo stato del gesto si azzera. Solo un dito alzato conclude il gesto.
 import { anima, riduci, fine, CURVA, CURVA_ESCE } from './movimento.js';
+import { installata } from './piattaforma.js';
 
 const BORDO = 22; // px dal bordo sinistro in cui deve iniziare il gesto
-const installata = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 export function indietroConGesto() {
   if (!installata()) return;

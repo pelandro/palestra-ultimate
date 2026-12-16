@@ -6,6 +6,20 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 000000000. App nativa da TestFlight (0.37.0, `docs/TESTFLIGHT.md`; da provare per prima)
+Mai provata su un iPhone vero: il progetto compila solo nel lavoro «compila» di GitHub (simulatore, senza firma).
+- [ ] **Installazione**: la build compare in TestFlight, si installa e si apre; la schermata iniziale è scura con il disco, senza lampi bianchi.
+- [ ] **Schermo intero**: la pagina e la barra delle schede arrivano al fondo vero e sotto la Dynamic Island/tacca non c'è una fascia di colore diverso (è il punto più delicato: l'app nativa usa `contentInset: never` e l'area sicura della pagina). **Profilo → Informazioni → Schermo** dice «installata»? Con testo grande e con la tastiera aperta la barra «Chiudi · Fatta» sta sulla tastiera.
+- [ ] **Scorrimento**: il documento non si muove (nessun «rimbalzo» della pagina intera), ma le liste scorrono.
+- [ ] **Dati**: dopo «Ripristina» da un backup della PWA c'è tutto (sedute, schede, test, recupero, profilo); chiudendo e riaprendo l'app i dati restano.
+- [ ] **Backup, CSV e promemoria**: si apre il foglio di condivisione con il file e «Salva su File» lo salva; annullando, il backup NON risulta fatto.
+- [ ] **Offline**: in modalità aereo l'app si apre e funziona.
+- [ ] **Link esterni** (video, ricerca YouTube): si aprono in Safari e si torna all'app.
+- [ ] **Controlla aggiornamenti** dice di usare TestFlight; **Informazioni** non mostra errori.
+- [ ] **Garmin** (Worker con `capacitor://localhost` accettata): il collegamento e «Aggiorna ora» funzionano.
+- [ ] **Schermo acceso in seduta**: funziona o l'interruttore dice che non è disponibile (non c'è una versione nativa).
+- [ ] **Gesto «indietro» dal bordo** e pannelli trascinabili come nella PWA.
+
 ## 00000000. Novità della 0.35.0 (da provare per prime, con l'account Garmin vero)
 Non provato con un account Garmin vero né su un iPhone vero (solo con un Worker simulato).
 
