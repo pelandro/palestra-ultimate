@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.38.2
+
+Seconda correzione della barra delle schede nativa (la 0.38.1 si vedeva ma non rispondeva ai tocchi e altri pulsanti non funzionavano). Solo nell'app nativa.
+
+- **Niente più livello SwiftUI a tutto schermo** sopra la pagina (`App.swift` torna com'era nella 0.37.0): la barra è una piccola vista nativa (`UIHostingController` in `PontePalestra`) grande quanto la capsula, quindi il resto dello schermo tocca solo la pagina.
+- **Ogni scheda è un vero `Button`** (tocco e VoiceOver affidabili); «premi e trascina» resta come gesto in più.
+- **Ripiego più solido**: la barra web resta sotto quella nativa, invisibile ma toccabile; se i tocchi non arrivassero alla nativa, arriverebbero a quella web.
+
 ## 0.38.1
 
 Correzione della barra delle schede nativa (segnalata dalla prova su iPhone con la 0.38.0: la barra non funzionava). Solo nell'app nativa.

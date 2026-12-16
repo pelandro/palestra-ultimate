@@ -83,7 +83,9 @@ test('Parti native (0.38.0): il file Swift è nel progetto e i metodi chiamati d
   assert.match(pbx, /Nativo\.swift in Sources/);
   assert.match(pbx, /path = Nativo\.swift/);
   assert.match(leggi('ios-app/ios/App/App/CapacitorView.swift'), /registerPluginInstance\(NativoPlugin\(\)\)/);
-  assert.match(leggi('ios-app/ios/App/App/App.swift'), /BarraSchede\(\)/);
+  // la barra è una piccola vista nativa sopra la pagina, non un livello SwiftUI a tutto schermo che intercetta i tocchi
+  assert.match(leggi('ios-app/ios/App/App/CapacitorView.swift'), /UIHostingController\(rootView: BarraSchede\(\)\)/);
+  assert.doesNotMatch(leggi('ios-app/ios/App/App/App.swift'), /BarraSchede|ZStack/);
   assert.match(swift, /jsName = "Nativo"/);
   const dichiarati = [...swift.matchAll(/CAPPluginMethod\(name: "(\w+)"/g)].map((m) => m[1]);
   const usati = new Set();
@@ -99,6 +101,7 @@ test('Parti native (0.38.0): il file Swift è nel progetto e i metodi chiamati d
   assert.match(leggi('public/js/ui/barraNativa.js'), /r\.schede === schede\.length/);
   // il vetro vero c'è da iOS 26 e ha un ripiego per le versioni precedenti
   assert.match(swift, /#available\(iOS 26\.0, \*\)/);
+  assert.match(swift, /Button \{ scegli\(s\.id\) \}/);
   assert.match(swift, /glassEffect\(\.regular\.interactive\(\), in: \.capsule\)/);
   assert.match(swift, /ultraThinMaterial/);
 });
