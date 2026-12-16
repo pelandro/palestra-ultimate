@@ -121,6 +121,26 @@ Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prim
 - **Avvisi**: `notice()` nel contenuto (pieno), `toast()` flottante (vetro) con «Annulla» per le cancellazioni.
 - **Stati vuoti** (`empty()`): icona, titolo, una frase e l'azione per cominciare (HIG Writing: «clear next steps»).
 
+## Seduta (0.33.0)
+
+La schermata che si usa con una mano, tra una serie e l'altra: deve dire **che cosa fare adesso** senza scorrere né leggere.
+
+- **Un solo esercizio aperto** (quello in corso, o il superset): gli altri sono righe compatte con il **numero d'ordine** (da
+  fare) o la **spunta** (fatto). Un tocco li apre.
+- **Le serie sono un elenco**, non riquadri: righe da 48 px separate da un filo. Fatta = spunta verde piena; da fare = numero in
+  un anello e valori tenui (sono quelli previsti); riscaldamento = «R» in un anello tratteggiato. Stato sempre con forma e colore.
+- **La serie in corso è l'unico blocco in rilievo** (`.panel`: superficie più chiara e filo d'accento). Dentro: carico e
+  ripetizioni con − e + da 64 px, sforzo, «Nota e disagio» dietro un tocco e **«Fatta»**, l'unico pulsante pieno (56 px). I
+  pulsanti secondari compaiono solo quando servono («Copia» solo se cambierebbe i valori).
+- **Il contesto è un solo riquadro** (`.last`): l'ultima volta e, sotto un filo, la proposta di carico con «Perché?».
+- **Dopo «Fatta»** (`mostraAttiva`): la pagina scorre quanto basta per mostrare la serie successiva con il nome
+  dell'esercizio; se non ci sta, «Fatta» resta sopra timer e avviso, a portata di pollice. Se il nome esce sotto la barra,
+  il titolo della barra diventa quel nome (titolo compatto, una riga con i puntini: la barra non cambia altezza).
+- **Timer di recupero** flottante in vetro: tempo grande, linea che si riempie, «Poi:» con la serie che viene, −15/+15/chiudi.
+  L'avviso «Serie n fatta · Annulla» sta sopra il timer.
+- **A seduta chiusa** la pagina è un resoconto: quattro numeri, record, e per ogni esercizio lo stato nella testa della card e
+  solo le serie svolte.
+
 ## Icone
 
 Un solo sistema: tratti di 2 px su griglia 24 × 24, angoli arrotondati (`icon()` in `kit.js`, mappa `ICONE`), dimensioni 20 px

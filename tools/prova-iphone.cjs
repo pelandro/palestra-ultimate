@@ -503,6 +503,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     await page.getByLabel('carico (kg)').fill('20'); await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
     await page.getByRole('button', { name: 'Fatta', exact: true }).tap();
     await page.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 1);
+    // «Copia» compare solo quando cambierebbe qualcosa: si cambia il carico e si riportano i valori della serie precedente
+    await page.getByRole('button', { name: 'Aumenta carico' }).tap();
     await page.getByRole('button', { name: 'Copia precedente', exact: true }).tap();
     assert.equal(await page.getByLabel('carico (kg)').inputValue(), '20');
     await page.getByRole('button', { name: 'Aumenta carico' }).tap();

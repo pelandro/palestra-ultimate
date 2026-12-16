@@ -478,7 +478,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 @media (max-width: 359px) { .daypick { gap: 3px; margin: 0 calc(-1 * var(--sp-2)); } .daypick button { aspect-ratio: auto; max-width: none; border-radius: var(--r-sm); } }
 
 /* ---------- Anelli, grafici */
-.ring-wrap { display: flex; align-items: center; gap: 18px; }
+.ring-wrap { display: flex; align-items: center; gap: 18px; color: inherit; text-decoration: none; }
+a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono collegamenti: niente sottolineatura da pagina web */
 .ring { width: 112px; height: 112px; flex: none; }
 .ring .track { opacity: 0.22; }
 .ring .arc { transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -551,22 +552,30 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .entry-head { display: flex; align-items: flex-start; gap: 8px; }
 .entry-head h2 { font-size: var(--fs-title3); line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
 .namebtn { background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; text-align: left; font: inherit; font-weight: 700; color: var(--label); }
+.namebtn .nameinfo { width: 18px; height: 18px; flex: none; margin-left: 6px; color: var(--label-3); }
 .plan { color: var(--label-2); font-size: var(--fs-sub); margin-top: 2px; }
 .last { font-size: var(--fs-sub); margin-top: 8px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--fill); color: var(--label-2); }
 .last b { color: var(--label); font-weight: 600; }
-.sets { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* colonna che si stringe: con caratteri più larghi le righe non escono dallo schermo */
-.setrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: var(--r-sm); background: var(--surface-2); border: 0; width: 100%; text-align: left; color: var(--label); }
-.setrow .n { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); font-weight: 700; font-size: var(--fs-sub); }
+.last .proposta { margin-top: 8px; padding-top: 8px; border-top: 0.5px solid var(--sep); }
+.last > .proposta:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.proposta p { color: var(--label); margin-bottom: 4px; }
+/* Le serie sono un elenco, non una pila di riquadri: righe piene di testo separate da un filo, la serie in corso è l'unico blocco
+   in rilievo. Fatta = spunta verde piena; da fare = numero in un anello e valori più tenui (sono quelli previsti). */
+.sets { margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* colonna che si stringe: con caratteri più larghi le righe non escono dallo schermo */
+.setrow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px 6px 2px; border-radius: var(--r-sm); background: none; border: 0; width: 100%; text-align: left; color: var(--label-2); }
+.setrow + .setrow::before { content: ''; position: absolute; left: 42px; right: 0; top: 0; border-top: 0.5px solid var(--sep); }
+.setrow.done { color: var(--label); }
+.setrow .n { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--fill-2); color: var(--label-2); font-weight: 700; font-size: var(--fs-sub); }
 .setrow .v { flex: 1; min-width: 0; font-weight: 600; font-size: var(--fs-body); font-family: var(--font-round); font-variant-numeric: tabular-nums; }
+.sets > .panel { margin: 4px 0; }
 .setrow .v small { color: var(--label-2); font-weight: 500; font-size: var(--fs-foot); font-family: var(--font); }
-.setrow.done .n { background: var(--ok); color: var(--on-ok); }
+.setrow.done .n { background: var(--ok); color: var(--on-ok); box-shadow: none; }
 .setrow.done .n svg { width: 16px; height: 16px; stroke-width: 3; }
 /* il riscaldamento si distingue anche dalla forma (contorno tratteggiato), non solo dalla lettera «R» */
-.setrow.warm { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fill-2); }
-.setrow.warm .n { background: none; border: 1.5px dashed var(--label-2); color: var(--label-2); }
+.setrow.warm .n { background: none; box-shadow: none; border: 1.5px dashed var(--label-2); color: var(--label-2); }
 .setrow.warm.done .n { border-style: solid; background: var(--ok); border-color: var(--ok); color: var(--on-ok); }
-.setrow:active { transform: scale(0.985); }
-.setrow { transition: transform var(--dur-s); }
+.setrow:active { background: var(--fill); }
+.setrow { transition: background var(--dur-s); }
 .panel .altro { padding-left: 0; margin: -2px 0 8px; min-height: 40px; font-size: var(--fs-sub); color: var(--label-2); max-width: 100%; justify-content: flex-start; }
 .panel .altro > :not(svg) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .panel .altro svg { width: 18px; height: 18px; }
@@ -576,7 +585,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .stepper { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
 .stepper button { width: 64px; min-height: 64px; border-radius: var(--r); border: 0; background: var(--fill-2); font-size: var(--fs-title1); font-weight: 500; color: var(--label); flex: none; }
 .stepper button:active { background: var(--accent); color: var(--on-accent); }
-.stepper .val { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--r); background: var(--bg); min-width: 0; }
+.stepper .val { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--r); background: var(--fill); min-width: 0; }
+.stepper .val:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .stepper .val input { width: 100%; min-height: 40px; text-align: center; font-family: var(--font-round); font-size: var(--fs-title1); font-weight: 700; border: 0; background: none; padding: 0; font-variant-numeric: tabular-nums; }
 .stepper .val small { color: var(--label-2); font-weight: 600; font-size: var(--fs-cap); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
 .rpe { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
@@ -587,6 +597,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 /* schermi stretti: l'etichetta RPE/RIR va sopra, così i cinque pulsanti restano larghi abbastanza da toccare */
 @media (max-width: 359px) { .rpe { flex-wrap: wrap; } .rpe .lbl { flex-basis: 100%; width: auto; } .panel { padding: 12px; } }
 .sessionbar { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--gut)) 12px; padding: calc(var(--sat) + 6px) var(--gut) 10px; background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 0.5px solid var(--sep); }
+/* titolo su una riga: quando diventa il nome dell'esercizio in corso la barra non cambia altezza */
+.sessionbar .titolo { letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sessionbar .meta { display: flex; align-items: center; gap: 10px; font-size: var(--fs-foot); color: var(--label-2); margin-top: 6px; }
 .sessionbar .meta .num { color: var(--label); font-weight: 600; }
 /* «Ora: esercizio · serie»: capsula sotto la barra, solo quando la serie attiva è fuori schermo (non sposta nulla: è sovrapposta) */
@@ -604,8 +616,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .compatta-main .grow { display: flex; flex-direction: column; gap: 2px; }
 .compatta-nome { font-size: var(--fs-body); font-weight: 700; overflow-wrap: anywhere; }
 .compatta-sub { font-size: var(--fs-foot); color: var(--label-2); overflow-wrap: anywhere; }
-.compatta-stato { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--fill-2); color: var(--on-ok); }
-.compatta-stato.ok { background: var(--ok); box-shadow: none; }
+.compatta-stato { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--fill-2); color: var(--label-2); font-weight: 700; font-size: var(--fs-sub); font-family: var(--font-round); }
+.compatta-stato.ok { background: var(--ok); box-shadow: none; color: var(--on-ok); }
 .compatta-stato svg { width: 16px; height: 16px; stroke-width: 3; }
 .entry.compatta.fatta .compatta-nome { color: var(--label-2); }
 /* schermi bassi: la riga «Ora» si nasconde (la barra fissa mangerebbe troppo spazio, soprattutto con il testo grande);

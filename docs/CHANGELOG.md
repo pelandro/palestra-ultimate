@@ -1,5 +1,20 @@
 # Cronologia delle modifiche
 
+## 0.33.0
+
+Revisione della schermata della seduta (la parte che si usa con una mano, in palestra). Nessun cambio del formato dei dati né della logica di calcolo: cambiano presentazione e ordine delle informazioni.
+
+- **Si vede sempre che cosa si sta facendo**: dopo «Fatta» la pagina porta in vista la serie successiva insieme al nome dell'esercizio quando ci sta; altrimenti con «Fatta» sopra il timer e l'avviso. Se il nome dell'esercizio esce sotto la barra in alto, la barra mostra quel nome al posto di quello della seduta (come il titolo compatto di iOS).
+- **Serie come elenco**: le serie non sono più riquadri impilati ma righe separate da un filo; fatta = spunta verde piena, da fare = numero in un anello con i valori previsti più tenui (senza la scritta «da fare»). L'unico blocco in rilievo è la serie in corso.
+- **Pannello della serie più pulito**: i valori stanno su un fondo tenue invece che nero; «Copia» compare solo quando cambierebbe qualcosa (di solito la serie parte già dai valori della precedente), così «Fatta» occupa tutta la riga.
+- **Esercizi da fare numerati**: la riga di ogni esercizio non ancora iniziato mostra il suo numero d'ordine nella seduta (si vede dove si è e quanto manca); a esercizio finito la spunta conferma e l'avviso dice «esercizio completato».
+- **Ultima volta e proposta di carico in un solo riquadro**: sotto un filo la proposta («Prova 102,5 kg», «Perché?») al posto di tre righe sparse. Il nome dell'esercizio ha una piccola «i»: apre video e istruzioni.
+- **Timer di recupero più utile**: «Poi:» dice la serie che viene («serie 2 di 4 · 80 kg × 5») o, se si cambia esercizio, il suo nome.
+- **«Aggiungi serie» e «Riscaldamento»** sulla stessa riga.
+- **Seduta chiusa**: lo stato di ogni esercizio («Fatto · 3 di 3 serie», «In parte», «Non fatto») sta nella testa della sua card; tolto l'elenco «Previsto e svolto» che ripeteva gli stessi numeri; le serie mai svolte non compaiono più come righe vuote.
+- **Correzioni**: nel pannello «Termina seduta» compariva la scritta «null» sotto la durata; nella card «Questa settimana» di Oggi giorni e numeri erano sottolineati come link di una pagina web.
+- **Prove**: un nuovo controllo in tutte le schermate segnala «null», «undefined» o «NaN» scritti come testo; prove di «Copia» aggiornate (compare solo se cambia qualcosa).
+
 ## 0.32.0
 
 Revisione dell'interfaccia, gruppo 5, terza tappa: confronto, catalogo e scheda dell'esercizio. Nessun cambio del formato dei dati né della logica di calcolo.
