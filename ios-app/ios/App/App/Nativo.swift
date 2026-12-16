@@ -141,6 +141,8 @@ private struct LarghezzaBarra: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// Il contenuto della barra: riempie la vista nativa che la ospita (`PontePalestra`), grande quanto la capsula e non di più, così il resto
+/// dello schermo tocca solo la pagina. Mostrare e nascondere la barra lo fa quella vista, non questo codice.
 struct BarraSchede: View {
     @ObservedObject private var m = BarraModello.shared
     @Namespace private var pastiglia
@@ -148,81 +150,66 @@ struct BarraSchede: View {
     @State private var sopra: String?
     @State private var larghezza: CGFloat = 0
 
-    private var schemaColori: ColorScheme? {
-        switch m.tema {
-        case "scuro": return .dark
-        case "chiaro": return .light
-        default: return nil
-        }
-    }
-
     var body: some View {
-        if m.visibile && !m.schede.isEmpty {
-            HStack(spacing: 0) {
-                ForEach(m.schede) { s in voce(s) }
-            }
-            .padding(4)
-            .vetroLiquido()
-            .contentShape(Capsule())
-            .background(GeometryReader { g in Color.clear.preference(key: LarghezzaBarra.self, value: g.size.width) })
-            .onPreferenceChange(LarghezzaBarra.self) { larghezza = $0 }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { v in
-                        let id = scheda(a: v.location.x, larghezza: larghezza)
-                        if id != sopra {
-                            if sopra != nil { Tatto.fai("selezione") }
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { sopra = id }
-                        }
-                    }
-                    .onEnded { v in
-                        let id = scheda(a: v.location.x, larghezza: larghezza)
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { sopra = nil }
-                        if let id = id { scegli(id) }
-                    }
-            )
-            .frame(maxWidth: m.ridotta ? 280 : 440)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 15)
-            .padding(.bottom, 8)
-            .environment(\.colorScheme, schemaColori ?? colorSchemeDiSistema)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+        HStack(spacing: 0) {
+            ForEach(m.schede) { s in voce(s) }
         }
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .vetroLiquido()
+        .background(GeometryReader { g in Color.clear.preference(key: LarghezzaBarra.self, value: g.size.width) })
+        .onPreferenceChange(LarghezzaBarra.self) { larghezza = $0 }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 10)
+                .onChanged { v in
+                    let id = scheda(a: v.location.x, larghezza: larghezza)
+                    if id != sopra {
+                        Tatto.fai("selezione")
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { sopra = id }
+                    }
+                }
+                .onEnded { v in
+                    let id = scheda(a: v.location.x, larghezza: larghezza)
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { sopra = nil }
+                    if let id = id { scegli(id) }
+                }
+        )
+        .ignoresSafeArea()
     }
-
-    @Environment(\.colorScheme) private var colorSchemeDiSistema
 
     private func evidenziata(_ s: BarraModello.Scheda) -> Bool {
         (sopra ?? m.attiva) == s.id
     }
 
     private func voce(_ s: BarraModello.Scheda) -> some View {
-        VStack(spacing: 1) {
-            Image(systemName: s.simbolo)
-                .symbolVariant(evidenziata(s) ? .fill : .none)
-                .font(.system(size: m.ridotta ? 20 : 22, weight: .regular))
-                .frame(height: 26)
-            if !m.ridotta {
-                Text(s.titolo)
-                    .font(.system(size: 10.5, weight: evidenziata(s) ? .semibold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+        Button { scegli(s.id) } label: {
+            VStack(spacing: 1) {
+                Image(systemName: s.simbolo)
+                    .symbolVariant(evidenziata(s) ? .fill : .none)
+                    .font(.system(size: m.ridotta ? 20 : 22, weight: .regular))
+                    .frame(height: 26)
+                if !m.ridotta {
+                    Text(s.titolo)
+                        .font(.system(size: 10.5, weight: evidenziata(s) ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
-        }
-        .foregroundStyle(Color.primary)
-        .frame(maxWidth: .infinity, minHeight: m.ridotta ? 42 : 56)
-        .background {
-            if evidenziata(s) {
-                Capsule()
-                    .fill(Color.primary.opacity(sopra == nil ? 0.10 : 0.16))
-                    .matchedGeometryEffect(id: "pastiglia", in: pastiglia)
+            .foregroundStyle(Color.primary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if evidenziata(s) {
+                    Capsule()
+                        .fill(Color.primary.opacity(sopra == nil ? 0.10 : 0.16))
+                        .matchedGeometryEffect(id: "pastiglia", in: pastiglia)
+                }
             }
+            .scaleEffect(sopra == s.id ? 1.06 : 1)
+            .contentShape(Capsule())
         }
-        .scaleEffect(sopra == s.id ? 1.06 : 1)
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
         .accessibilityLabel(s.titolo)
-        .accessibilityAddTraits(m.attiva == s.id ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { scegli(s.id) }
+        .accessibilityAddTraits(m.attiva == s.id ? [.isSelected] : [])
     }
 
     private func scheda(a x: CGFloat, larghezza: CGFloat) -> String? {
