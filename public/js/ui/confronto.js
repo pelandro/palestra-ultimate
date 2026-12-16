@@ -1,6 +1,6 @@
 // Confronto tra due periodi di allenamento (per esempio le ultime 8 settimane e le 8 precedenti).
 // Descrive che cosa è cambiato, non perché. La logica è in core/confrontoBlocchi.js.
-import { h, page, section, list, cell, segmented, groupF, info, notice, empty } from './kit.js';
+import { h, page, section, list, cell, segmented, info, notice, empty } from './kit.js';
 import { replace } from './dom.js';
 import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, SETTIMANE_PREDEFINITE } from '../core/confrontoBlocchi.js';
 import { adherence } from '../core/pianificazione.js';

@@ -652,6 +652,23 @@ CATALOGO.push(...ESERCIZI_GENERALI.map((g) => { const { id, name, categoria, pat
 // ogni proposta dice da dove viene: nel nucleo dal documento (o orientativa), negli esercizi generali sempre orientativa
 for (const e of CATALOGO) if (e.proposta && !e.proposta.fonte) e.proposta = { ...e.proposta, fonte: 'orientativo' };
 
+// I testi del catalogo citano i punti del documento di partenza con codici interni (MB6, docs/kit/07): all'utente
+// non dicono nulla, quindi si tolgono al momento di mostrarli (il dato nel catalogo resta com'è).
+export function senzaCodiciFonte(testo) {
+  if (typeof testo !== 'string') return testo;
+  const cod = 'MB\\d+(?:[, ]+MB\\d+)*';
+  return testo
+    .replace(new RegExp(` ?\\((?:citato in )?(?:docs/kit/\\d+)(?:,\\s*${cod})?\\)`, 'g'), '')
+    .replace(new RegExp(` ?\\(${cod}\\)`, 'g'), '')
+    .replace(new RegExp(`\\(${cod}:\\s*`, 'g'), '(')
+    .replace(/\bMB\d+\b/g, 'il documento di partenza')
+    .replace(/\(([^()]*?),\s*docs\/kit\/\d+(?:,\s*[^()]*?)?\)/g, '($1)')
+    .replace(/\(docs\/kit\/\d+,\s*/g, '(')
+    .replace(/\bin docs\/kit\/\d+/g, 'nei documenti di partenza')
+    .replace(/\bdocs\/kit\/\d+/g, 'i documenti di partenza')
+    .replace(/\s+([.,;])/g, '$1');
+}
+
 export const CATALOGO_MAP = new Map(CATALOGO.map((e) => [e.id, e]));
 
 // Il catalogo è una base: l'utente può aggiungere esercizi propri (custom) e modificare

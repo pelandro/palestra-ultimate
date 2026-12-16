@@ -1,7 +1,7 @@
 // Catalogo esercizi: elenco, scheda dettagliata con video, esercizi personali.
 import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section, switchEl, segmented } from './kit.js';
 import { replace } from './dom.js';
-import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, cleanVideoUrl } from '../core/catalog.js';
+import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, cleanVideoUrl, senzaCodiciFonte } from '../core/catalog.js';
 import { elencoEsercizi } from './elencoEsercizi.js';
 import { esercizioRecenti, preferitiValidi } from '../core/elenco.js';
 import { alternativeTipizzate } from '../core/alternative.js';
@@ -52,12 +52,22 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   if (ex.muscoli) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
   come.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
   if (ex.proposta) come.append(groupH('Come proporlo'), proposalBlock(ex));
-  if (ex.caution) come.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, ex.caution)));
+  if (ex.caution) come.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))));
   // Alternative tipizzate (core/alternative.js): ogni gruppo dice perché quegli esercizi possono prenderne il posto
   const profilo = await repo.getProfile();
   const gruppiAlt = alternativeTipizzate(ex, all, { attrezzi: profilo.attrezzatura || [], evita: profilo.eserciziEvitati || [] });
-  for (const g of gruppiAlt) {
-    come.append(groupH(g.titolo), h('div', { class: 'chips', style: 'flex-wrap:wrap' }, g.esercizi.map((e) => h('a', { class: 'chip', href: `#/esercizi/${e.id}` }, e.name))), groupF(g.perche));
+  // un solo gruppo chiuso: serve a chi cerca un'alternativa, non a chi vuole solo sapere come si fa
+  if (gruppiAlt.length) {
+    const totale = new Set(gruppiAlt.flatMap((g) => g.esercizi.map((e) => e.id))).size;
+    const corpoAlt = h('div', { class: 'alternative', hidden: true },
+      ...gruppiAlt.flatMap((g) => [h('div', { class: 'ctl-t mt-3' }, g.titolo), h('div', { class: 'chips', style: 'flex-wrap:wrap' }, g.esercizi.map((e) => h('a', { class: 'chip', href: `#/esercizi/${e.id}` }, e.name))), h('p', { class: 'group-f' }, g.perche)]));
+    const bottoneAlt = cell({ title: 'Alternative', sub: 'Più facili, più difficili, con altri attrezzi', value: `${totale}`, chevron: false, onClick: () => {
+      corpoAlt.hidden = !corpoAlt.hidden;
+      bottoneAlt.setAttribute('aria-expanded', String(!corpoAlt.hidden));
+      bottoneAlt.querySelector('.v').textContent = corpoAlt.hidden ? `${totale}` : 'Chiudi';
+    } });
+    bottoneAlt.setAttribute('aria-expanded', 'false');
+    come.append(h('div', { class: 'mt-4' }, list(bottoneAlt)), corpoAlt);
   }
 
   // ---- video

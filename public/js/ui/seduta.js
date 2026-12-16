@@ -461,7 +461,7 @@ export async function view(ctx, { id }) {
     // le card aperte in seduta sono quelle in corso, quelle iniziate e quelle aperte a mano: solo lì servono questi comandi
     if (live()) card.append(h('div', { class: 'row wrap gap-3 mt-2' },
       h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
-      riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi riscaldamento', onClick: () => addWarmup(e) }, icon('fiamma'), 'Riscaldamento') : null));
+      riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi riscaldamento', onClick: () => addWarmup(e) }, icon('riscalda'), 'Riscaldamento') : null));
     return card;
   }
   // Rispetto all'ultima volta: solo con almeno una serie di lavoro già fatta oggi; a parole, non solo con un colore.
@@ -633,14 +633,14 @@ export async function view(ctx, { id }) {
     el.append(h('div', { class: 'head' }, h('span', { class: dock ? 'dock-titolo' : null }, dock ? h('b', null, e.exerciseName) : null, dock ? ' · ' : null, titolo, u.coppia ? h('small', { class: 'muted fw-5' }, ' · Dx e Sx') : null),
       h('span', { class: 'row gap-2' },
         // il lato si sceglie solo per una riga sola di un lavoro unilaterale (la serie Dx + Sx li ha già tutti e due)
-        unilateral && !u.coppia && !u.warmup ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null,
-        h('button', { class: 'iconbtn sm', 'aria-label': 'Togli questa serie', onClick: async () => {
+        unilateral && !u.coppia && !u.warmup ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null)));
+    const togli = async () => {
           if (unitaFatta(u) && !(await askConfirm({ title: 'Togliere la serie?', text: 'Non conterà più nelle statistiche, ma resta nello storico delle correzioni.', ok: 'Togli la serie', danger: true }))) return;
           mutateEntry(e.id, (x) => ids.reduce((acc, id) => removeSet(acc, id, nowIso()), x));
           active = ids.includes(active) ? firstUndone() : active;
           redrawEntry(e.id); drawBar();
           undoToast('Serie tolta', () => { mutateEntry(e.id, (x) => ({ ...x, sets: x.sets.map((z) => (ids.includes(z.id) ? { ...z, deletedAt: null } : z)) })); redrawEntry(e.id); drawBar(); });
-        } }, icon('cestino')))));
+        };
     if (split) {
       for (const r of u.righe) el.append(h('div', { class: 'mb-2' }, h('div', { class: 'foot fw-6' }, r.side === 'dx' ? 'Destra' : 'Sinistra'), campi([r.id], r.side === 'dx' ? 'Dx' : 'Sx')));
     } else {
@@ -685,13 +685,15 @@ export async function view(ctx, { id }) {
         h('button', { class: 'chip', onClick: () => upd({ warmup: false }) }, 'Non è un riscaldamento'),
         h('span', { class: 'foot' }, 'Non conta come serie di lavoro né nei massimali.')));
     }
+    // togliere la serie è raro e distruttivo: sta qui dentro, non accanto al titolo dove si tocca per sbaglio
+    extra.append(h('button', { class: 'btn plain danger sm pl-0', onClick: togli }, icon('cestino'), 'Togli questa serie'));
     const aperto = !!(s.note || flagAny || extraAperti.has(u.id));
     extra.hidden = !aperto;
     const altro = h('button', { class: 'btn plain sm altro', 'aria-expanded': String(aperto), onClick: (ev) => {
       extra.hidden = !extra.hidden;
       if (extra.hidden) extraAperti.delete(u.id); else { extraAperti.add(u.id); compare(extra); }
       ev.currentTarget.setAttribute('aria-expanded', String(!extra.hidden));
-    } }, icon('regola'), h('span', null, 'Nota e disagio'));
+    } }, icon('regola'), h('span', null, 'Altro'));
     if (dock) el.append(h('div', { class: 'row between dock-extra' }, rpeToggle, altro), rpeEl, extra); else el.append(altro, extra);
     // superset: dopo questa serie si passa subito all'altro esercizio, senza recupero
     if (!unitaFatta(u) && !u.warmup && compagno(w.entries, e.id)) {
@@ -807,7 +809,7 @@ export async function view(ctx, { id }) {
       ex ? { label: 'Come si esegue (video e istruzioni)', value: 'info', icon: 'video' } : null,
       { label: 'Sostituisci esercizio', value: 'swap', icon: 'scambia' },
       !e.skipped ? { label: 'Aggiungi una serie', value: 'serie', icon: 'piu' } : null,
-      riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'fiamma' } : null,
+      riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'riscalda' } : null,
       e.caricoProposto ? { label: 'Perché questo carico', value: 'perche', icon: 'info' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
       e.skipped ? null : { label: 'Salta esercizio', value: 'skip', icon: 'salta' },
@@ -886,6 +888,9 @@ export async function view(ctx, { id }) {
       const aggiorna = () => {
         const d = opts.find(([k]) => k === status)[1];
         spiega.textContent = d + (status === suggested && live() ? ' Suggerito in base alle serie svolte.' : '');
+        // una seduta saltata non conta mai come lavoro svolto: con serie già fatte lo si dice subito, prima di salvare
+        const fatte = conteggioSeduta(w).fatte;
+        if (status === 'saltata' && fatte > 0) spiega.textContent += ` Hai già fatto ${fatte} serie: con «Saltata» non contano in volume, record e carico. Per tenerle scegli «Parziale».`;
         dettagli.hidden = status === 'saltata';
       };
       const seg = segmented([['completata', 'Completata'], ['parziale', 'Parziale'], ['saltata', 'Saltata']], status, (v) => { status = v; aggiorna(); }, 'Esito della seduta', { piccolo: true });
@@ -894,6 +899,8 @@ export async function view(ctx, { id }) {
       const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(srpe === v), onClick: () => { srpe = srpe === v ? null : v; drawR(); } }, String(v))));
       drawR();
       const save = async () => {
+        const fatte = conteggioSeduta(w).fatte;
+        if (status === 'saltata' && fatte > 0 && !(await askConfirm({ title: 'Segnare la seduta come saltata?', text: `Hai ${fatte} ${fatte === 1 ? 'serie fatta' : 'serie fatte'}: una seduta saltata non conta come lavoro svolto, quindi non entrano in volume, record e carico. Per tenerle scegli «Parziale».`, ok: 'Segna come saltata', danger: true }))) return;
         const dm = parseInt(String(durIn.value).replace(/[^\d]/g, ''), 10);
         const manual = Number.isFinite(dm) && dm > 0 && dm !== auto ? dm : null; // corretta a mano
         let nw = live() ? finishWorkout(w, status, nowIso(), { durationMin: manual }) : { ...w, status, updatedAt: nowIso(), ...(manual ? { durationMin: manual, activeMs: manual * 60000 } : {}) };

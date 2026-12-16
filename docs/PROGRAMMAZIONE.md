@@ -556,7 +556,7 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
   tipo di attività di Garmin è **Ultimate**, **Corsa** oppure «Non registrare». Vince la scelta dell'utente nella schermata
   Garmin (`garminCategorie`; la scelta delle versioni precedenti, `garminTipiUltimate`, resta valida); senza scelta l'app
   **suppone** dal nome della chiave («ultimate» → Ultimate; «running», «trail_running», «treadmill_running», «virtual_run»… →
-  Corsa) e lo dice («supposto dal nome»). Con «Aggiungi da sole al calendario» (`garminRegistraAuto`, acceso di default) le
+  Corsa) e lo dice («supposto dal nome»). Con «Aggiungi le attività al calendario» (0.36.0; prima «Aggiungi da sole al calendario») (`garminRegistraAuto`, acceso di default) le
   attività riconosciute degli ultimi `garmin.giorniRegistrazione` giorni entrano nel calendario da sole, dopo ogni
   aggiornamento e all'apertura dell'app: stato «svolto», ora e minuti misurati, misure dell'orologio copiate nell'attività
   (`orologio`: durata, distanza, battito medio pesato sui minuti e massimo; restano anche se si cancellano i dati Garmin),

@@ -1,6 +1,6 @@
 // Calendario: vista mensile e settimanale, dettaglio del giorno. Distingue palestra, Ultimate,
 // gare, riposo e test; per ogni seduta mostra se era prevista, svolta, parziale o saltata.
-import { h, icon, page, section, list, cell, navButton, segLinks, statoLabel, cardHead, info, empty, badge } from './kit.js';
+import { h, icon, page, section, list, cell, navButton, segLinks, statoLabel, info, empty, badge } from './kit.js';
 import { replace } from './dom.js';
 import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
 import { TIPI_EVENTO, eventTitle, eventLoadInRange, eventLoad } from '../core/eventi.js';

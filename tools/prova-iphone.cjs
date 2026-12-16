@@ -1689,6 +1689,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.deepEqual(st.bulgaro.slice(6).map((r) => r.side), ['dx', 'sx']);
       assert.equal(st.bulgaro[6].coppia, st.bulgaro[7].coppia);
       // f) «Togli questa serie» toglie Dx e Sx, e «Annulla» li rimette
+      await bulg.getByRole('button', { name: 'Altro' }).first().tap();
       await bulg.getByRole('button', { name: 'Togli questa serie' }).tap(); await animazioniFinite(p);
       st = await leggi();
       assert.equal(st.bulgaro.length, 6, 'tolta la serie intera');

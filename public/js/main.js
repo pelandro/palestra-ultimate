@@ -17,7 +17,6 @@ import * as recupero from './ui/recupero.js';
 import * as resoconto from './ui/resoconto.js';
 import * as seduta from './ui/seduta.js';
 import * as progressione from './ui/progressione.js';
-import * as prestazione from './ui/prestazione.js';
 import * as confronto from './ui/confronto.js';
 import { applyTheme } from './ui/tema.js';
 import { proteggiVista, seguiTastiera } from './ui/vista.js';
@@ -63,7 +62,7 @@ const ROUTES = [
   ['progressi/storico', calendario.elenco, 'calendario', true], // vecchio indirizzo: lo storico sta ora nel Calendario («Elenco»)
   ['progressi/esercizi', progressi.elencoEsercizi, 'progressi', true],
   ['progressi/esercizio/:id', esercizi.dettaglioDati, 'progressi', true], // stessa pagina dell'esercizio, aperta su «I tuoi dati»
-  ['progressi/atleta', prestazione.view, 'progressi', true],
+  ['progressi/atleta', test.elenco, 'progressi', true], // vecchio indirizzo: l'analisi dei test sta ora in «Test»
   ['progressi/confronto', confronto.view, 'progressi', true],
   ['progressi/recupero', recupero.schermata, 'progressi', true],
   ['progressi/test', test.elenco, 'progressi', true],

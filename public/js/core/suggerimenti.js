@@ -85,7 +85,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
 
   // 3b. Allenamento di Ultimate abituale (giorni di campo del profilo) non ancora registrato: nei giorni dopo, un promemoria per
   // scrivere minuti e fatica (il carico è solo RPE × minuti registrati: niente stime al posto dell'utente). Uno per giorno, chiudibile.
-  // Se l'orologio ha registrato un'attività di Ultimate (ultimateOrologio, da core/garmin.js ultimateDaOrologio), il promemoria porta già
+  // Se l'orologio ha registrato un'attività di Ultimate (`ultimateOrologio`, preparato da Oggi con `pianoRegistrazione`), il promemoria porta già
   // i minuti misurati: l'utente aggiunge solo la fatica. Vale anche per oggi e per i giorni che non sono di campo.
   const copre = (d, tipi) => events.some((e) => isActive(e) && tipi.includes(e.type) && e.date <= d && (e.endDate || e.date) >= d);
   const conOrologio = new Set();

@@ -13,7 +13,7 @@ import { addDays, daysBetween } from './dates.js';
 import { uid } from './ids.js';
 import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
 import { RUOLI } from './catalogoNucleo.js';
-import { contattiPrevisti, volumeSettimane, volumePrevisto } from './volume.js';
+import { volumeSettimane, volumePrevisto } from './volume.js';
 import { controlliProgramma } from './qualitaProgramma.js';
 import { durataSeduta } from './durata.js';
 import { riferimentoCarico } from './carichi.js';

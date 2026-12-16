@@ -1,5 +1,19 @@
 # Cronologia delle modifiche
 
+## 0.36.0
+
+Revisione dopo l'audit di funzionalità, utilità, coerenza e qualità: correzioni, semplificazioni e pulizia del codice. Nessun cambio del formato dei dati né dell'archivio; nessuna funzione tolta senza una ragione (le uniche rimozioni sono ripetizioni di numeri, pulsanti doppi e codice mai usato).
+
+- **Oggi**: senza giorni scelti nella scheda, la prossima seduta della scheda è la scheda in alto con «Inizia la seduta» (prima Oggi diceva «nessuna seduta prevista» e la offriva solo sotto «Anche oggi»). Tolto «Registra altro»: per una seduta libera o un'attività c'è il «+» in alto. In «Come stai oggi?» «Registra» è grigio: il pulsante principale resta uno solo.
+- **Seduta**: con serie già fatte, «Saltata» chiede conferma e dice che quelle serie non conteranno (si può scegliere «Parziale»). Il cestino della serie sta ora in «Altro» (con nota e disagio), non più accanto al titolo dove si toccava per sbaglio. Icona nuova per il riscaldamento (sole), distinta da quella dello sforzo.
+- **Profilo**: la riga «Collegamento Garmin» dice lo stato vero (non collegato, o collegato e l'ultimo aggiornamento). Il pulsante dei promemoria dice «Niente da aggiungere per ora» quando le opzioni sono accese ma non c'è nulla da esportare. Impostazioni: ogni controllo ha il suo titolo sopra (sforzo, passo dei kg, recupero predefinito, promemoria del backup) e non c'è più la riga «Unità di misura».
+- **Garmin**: la schermata ha due stati. Prima del collegamento c'è solo la prova; una volta collegato si vedono i dati, «Aggiorna ora», le attività e, dietro «Dettagli tecnici», la prova tecnica. Gli interruttori hanno nomi chiari: «Aggiungi le attività al calendario» e «Scarica i dati quando apri l'app».
+- **Progressi**: nel Riepilogo non ci sono più le quattro caselle di numeri che ripetevano quelli delle schede sotto. Le attività «fuori palestra» hanno lo stesso colore in tutti i grafici. I periodi dicono ciò che mostrano («30 giorni», «1 anno»). «Atleta» e «Test» sono una sola scheda: l'analisi «Sto diventando un atleta migliore?» sta in cima a «Test» (il vecchio indirizzo funziona ancora).
+- **Chiedi a Claude**: «Cosa viene copiato» è una riga che si apre; «Copia la richiesta» e «Controlla la proposta» non sono mai principali insieme (il secondo lo diventa quando c'è una risposta incollata).
+- **Esercizio**: le alternative stanno in un solo gruppo chiuso «Alternative» (con i tipi dentro); dai testi mostrati spariscono i codici interni delle fonti (come «MB6» e «docs/kit/07»).
+- **Pulizia**: tolte funzioni mai usate (`addedLoad`, `descriviRiferimento`, `nomeGiorno`, `faticaDi`, `contrazioneDi`, `tipiUltimate`, `ultimateDaOrologio`, `statTile`) e importazioni inutili; aggiornati commenti e prove.
+- **Non cambia**: «Comandi della serie in basso» resta un'impostazione di prova, spenta: non si può decidere se renderla predefinita senza provarla su un iPhone vero (`docs/CHECKLIST_IPHONE.md`).
+
 ## 0.35.0
 
 Attività dell'orologio riconosciute e aggiunte da sole, ognuna con le sue misure. Nessun cambio del formato del backup né dell'archivio: il tipo «Corsa» e i campi `orologio` e `origine` delle attività sono facoltativi.

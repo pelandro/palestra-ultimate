@@ -72,8 +72,8 @@ export function recoveryToday(ctx, data) {
     h('p', { class: 'muted small' }, 'Sonno, stanchezza, indolenzimento: pochi tocchi, facoltativo. Ti aiuta a leggere l\'andamento accanto agli allenamenti.'),
     orologio ? h('p', { class: 'foot mt-1' }, `Dall'orologio oggi: ${orologio}`) : null,
     h('div', { class: 'row mt-3' },
-      h('button', { class: 'btn sm primary grow', onClick: () => recoverySheet(ctx, today) }, 'Registra'),
-      h('button', { class: 'btn sm gray', onClick: () => { nascondi(today); ctx.render(); } }, 'Non oggi')));
+      h('button', { class: 'btn sm gray grow', onClick: () => recoverySheet(ctx, today) }, 'Registra'),
+      h('button', { class: 'btn sm plain', onClick: () => { nascondi(today); ctx.render(); } }, 'Non oggi')));
 }
 
 // Riepilogo per i progressi: medie dei giorni registrati e andamento giornaliero, senza interpretazioni.

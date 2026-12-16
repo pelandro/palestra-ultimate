@@ -288,6 +288,8 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .sec-head a, .sec-head button { font-size: var(--fs-sub); font-weight: 600; color: var(--label); text-decoration: none; background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: flex-end; }
 .group-h { font-size: var(--fs-foot); color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; margin: 22px 16px 7px; }
 .group-f { font-size: var(--fs-foot); color: var(--label-2); margin: 7px 16px 0; line-height: 1.4; }
+.ctl-t { font-size: var(--fs-sub); font-weight: 600; color: var(--label); margin: 0 16px 8px; }
+.ctl-t.mt-3 { margin-top: var(--sp-3); }
 .group-f + .field { margin-top: 16px; }
 /* ⓘ: spiegazioni a un tocco (kit.js: info, groupF lungo, section con `info`) */
 .sec-title { display: flex; align-items: center; min-width: 0; }

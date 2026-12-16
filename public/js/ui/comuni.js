@@ -1,6 +1,6 @@
 // Componenti condivisi tra le schermate.
-import { h, icon, openSheet, append, tile, list, cell, sheetBar, toast, notice } from './kit.js';
-import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, ruoloDi } from '../core/catalog.js';
+import { h, icon, openSheet, tile, list, cell, sheetBar, toast, notice } from './kit.js';
+import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, ruoloDi, senzaCodiciFonte } from '../core/catalog.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { describePlan } from '../core/programs.js';
 import { kgFmt } from '../core/calc.js';
@@ -43,7 +43,7 @@ export function proposalBlock(ex) {
   const p = ex.proposta;
   return h('div', { class: 'card' },
     h('div', { class: 'fw-6' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec, perLato: ex.laterality === 'unilaterale' }, ex.measure)),
-    p.nota ? h('p', { class: 'mt-2', style: 'line-height:1.45' }, p.nota) : null,
+    p.nota ? h('p', { class: 'mt-2', style: 'line-height:1.45' }, senzaCodiciFonte(p.nota)) : null,
     h('p', { class: 'foot mt-2' }, p.fonte === 'documento'
       ? 'Valori di partenza dentro una fascia riportata dal documento di partenza (il punto è citato nella nota). Sono orientativi: li adatti tu (o chi ti segue) a livello, obiettivo e fase.'
       : 'Valori di partenza scelti dall\'app: il documento di partenza non dà una fascia per questo esercizio. Li adatti tu (o chi ti segue) a livello, obiettivo e fase.'));
@@ -79,7 +79,7 @@ export function exerciseInfoBody(ex) {
     line('Errori comuni', ex.errors),
     line('Quando fermarsi', ex.stop),
     ex.proposta ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Come proporlo'), proposalBlock(ex)) : null,
-    ex.caution ? h('div', { class: 'notice warn mt-4' }, icon('attenzione'), h('div', null, ex.caution)) : null,
+    ex.caution ? h('div', { class: 'notice warn mt-4' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))) : null,
     ex.userNote ? line('La tua nota', ex.userNote) : null,
     h('div', { class: 'group-h ml-0' }, 'Video'),
     videoBlock(ex));
@@ -92,12 +92,6 @@ export function showExercise(ex) {
     h('div', { class: 'grid2 mt-4' },
       h('a', { class: 'btn block gray', href: `#/esercizi/${ex.id}`, onClick: () => close() }, 'Pagina completa'),
       h('a', { class: 'btn block gray', href: `#/progressi/esercizio/${ex.id}`, onClick: () => close() }, 'I tuoi dati'))), { label: ex.name });
-}
-
-export function statTile(value, label, { unit, icon: ic, tint } = {}) {
-  return h('div', { class: 'card' },
-    ic ? h('div', { class: `card-h ${tint || ''}` }, icon(ic), h('span', null, label)) : h('div', { class: 'foot mb-1' }, label),
-    h('div', { class: 'mid' }, value, unit ? h('small', { class: 'muted fs-sub ml-1' }, unit) : null));
 }
 
 const NOME_ESITO = { completata: 'completata', parziale: 'parziale', saltata: 'non svolta' };

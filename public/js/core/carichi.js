@@ -187,11 +187,3 @@ export function istantanea(rif) {
     note: rif.note || [],
   };
 }
-
-// Descrizione breve del riferimento, per le schermate.
-export function descriviRiferimento(rif) {
-  if (!rif || rif.e1rm == null) return 'Nessun massimale di riferimento.';
-  const aff = `affidabilità ${rif.affidabilita}${rif.datato ? ', datato' : ''}`;
-  if (rif.fonte === 'prova') return `Prova di forza del ${formatDate(rif.date)} (${fmt(rif.prova.kg)} kg × ${rif.prova.reps}): massimale equivalente ${fmt(rif.e1rm)} kg · ${aff}.`;
-  return `Stima dalle sedute (${rif.n}, ultima il ${formatDate(rif.date)}): ${fmt(rif.e1rm)} kg · ${aff}.`;
-}

@@ -1,10 +1,9 @@
 // «Sto diventando un atleta migliore per giocare a Ultimate?» Solo ciò che l'app misura davvero: test confrontabili,
 // forza stimata dalle sedute, differenza tra i lati e costanza in palestra, uno accanto all'altro e senza dire che uno
 // causa l'altro. Non misura il gioco, la velocità massima né le decisioni in campo.
-import { h, page, section, list, cell, empty, segmented, groupF, notice, cardHead } from './kit.js';
+import { h, section, list, cell, empty, segmented, groupF, notice, cardHead } from './kit.js';
 import { replace } from './dom.js';
-import { progressiTabs } from './progressi.js';
-import { allTestTypes, formatTestValue } from '../core/testAtletici.js';
+import { formatTestValue } from '../core/testAtletici.js';
 import { confrontoTest, differenzaLati, forzaStimata, lettura, pesiDaStorico, CAPACITA } from '../core/prestazione.js';
 import { adherence } from '../core/pianificazione.js';
 import { addDays, dateStr, formatDate, daysBetween } from '../core/dates.js';
@@ -48,7 +47,7 @@ export async function cardAtleta(ctx, data) {
   if (fuori) etichette.push(h('span', { class: 'tag tagwrap' }, `${fuori} senza test negli ultimi 3 mesi`));
   const ultimi = tests.length ? tests.reduce((a, t) => (t.date > a ? t.date : a), '') : null;
   const vecchio = ultimi && daysBetween(ultimi, oggi) > p('prestazione.testVecchioGiorni');
-  return h('a', { class: 'card tap', href: '#/progressi/atleta' },
+  return h('a', { class: 'card tap', href: '#/progressi/test' },
     cardHead('tendenza', 'Sto diventando un atleta migliore?', { tint: 't-gym', when: 'ultimi 3 mesi' }),
     h('h3', null, l.titolo),
     h('p', { class: 'mt-1', style: 'line-height:1.45' }, l.testo),
@@ -57,17 +56,16 @@ export async function cardAtleta(ctx, data) {
     h('p', { class: 'foot mt-2' }, 'Solo test registrati dello stesso tipo e con lo stesso metodo. Tocca per i dettagli.'));
 }
 
-export async function view(ctx, { query }) {
+// Analisi dei test nel periodo (la parte «Sto diventando un atleta migliore?» della scheda Test di Progressi):
+// restituisce i due blocchi da mettere nella pagina, il selettore del periodo e il corpo.
+export async function analisi(ctx, query) {
   const { repo } = ctx;
   const [tests, customTypes, exercises, profHist, profile, data] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true }), repo.profileHistory(), repo.getProfile(), loadData(repo)]);
   const types = customTypes;
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   let periodo = PERIODI.some(([k]) => k === query?.get('p')) ? query.get('p') : '3M';
-  // pagina figlia: titolo proprio e «‹ Progressi», senza il segmentato del genitore
-  const root = page({ title: 'Atleta', sub: 'Sto diventando un atleta migliore per giocare a Ultimate?', back: { href: '#/progressi', label: 'Progressi' } });
   const corpo = h('div');
-  root.append(
-    segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/atleta?p=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
+  const selettore = segmented(PERIODI.map(([k, l]) => [k, l]), periodo, (v) => { periodo = v; window.history.replaceState(null, '', `#/progressi/test?p=${v}`); disegna(); }, 'Periodo', { piccolo: true });
 
   function disegna() {
     const oggi = dateStr();
@@ -123,5 +121,5 @@ export async function view(ctx, { query }) {
     replace(corpo, ...blocchi);
   }
   disegna();
-  return root;
+  return [selettore, corpo];
 }

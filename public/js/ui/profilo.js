@@ -14,6 +14,8 @@ import { isInstalled } from './oggi.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { FORMATO } from '../core/backup.js';
 import { misureSchermo } from './vista.js';
+import { collegamentoGarmin } from './garmin.js';
+import { ultimoAggiornamento } from '../core/garmin.js';
 
 // «Schermo» in Informazioni: misure per capire a distanza perché la pagina non arrivi in fondo (vedi vista.js)
 function schermoTesto() {
@@ -26,9 +28,16 @@ const sezioniCompilate = (f) => PROFILE_FIELDS.filter((g) => g.items.some((i) =>
 
 const initials = (name) => (name || '').trim().split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
+// Stato del collegamento per il sottotitolo del Profilo: non collegato, oppure collegato con l'ultimo aggiornamento dei dati salvati.
+function statoGarmin(giorni) {
+  if (!collegamentoGarmin()) return 'Non collegato: porta qui riposo, sonno e attività dell\'orologio';
+  const u = ultimoAggiornamento(giorni);
+  return u ? `Collegato · aggiornato il ${formatDate(u.slice(0, 10))}` : 'Collegato · ancora nessun dato scaricato';
+}
+
 export async function hub(ctx) {
   const { repo, app } = ctx;
-  const [profile, settings, history] = await Promise.all([repo.getProfile(), repo.getSettings(), repo.profileHistory()]);
+  const [profile, settings, history, garminGiorni] = await Promise.all([repo.getProfile(), repo.getSettings(), repo.profileHistory(), repo.listGarminGiorni().catch(() => [])]);
   const days = settings.lastBackupAt ? daysBetween(settings.lastBackupAt.slice(0, 10), dateStr()) : null;
   const empty = isProfileEmpty(profile);
     const root = page({ title: 'Profilo' });
@@ -40,7 +49,7 @@ export async function hub(ctx) {
   // test e diario del recupero stanno in Progressi (e in Oggi): qui non si ripetono
   root.append(groupH('App'), list(
     cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
-    cell({ icon: 'polso', tint: 't-info', title: 'Collegamento Garmin', sub: 'In prova: vedi quali dati arrivano dal tuo orologio', href: '#/profilo/garmin' }),
+    cell({ icon: 'polso', tint: 't-info', title: 'Collegamento Garmin', sub: statoGarmin(garminGiorni), href: '#/profilo/garmin' }),
     cell({ icon: 'orologio', tint: 't-ultimate', title: 'Promemoria', sub: 'Sedute, tornei, test e backup nel Calendario del telefono', href: '#/profilo/promemoria' }),
     cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultimo backup oggi' : `Ultimo backup ${days} giorni fa`, href: '#/profilo/backup' })));
   // «Chiedi una scheda a Claude» sta in Schede, accanto alle schede: non si ripete qui
@@ -213,25 +222,28 @@ export async function impostazioni(ctx) {
   return page({ title: 'Impostazioni', back: { href: '#/profilo', label: 'Profilo' } },
     groupH('Aspetto'), segmented([['scuro', 'Scuro'], ['chiaro', 'Chiaro'], ['auto', 'Automatico']], s.theme, (v) => set({ theme: v }), 'Tema'),
     groupH('Registrazione delle serie'),
+    h('div', { class: 'ctl-t' }, 'Come misuri lo sforzo'),
     segmented([['rpe', 'RPE'], ['rir', 'RIR']], s.effort, (v) => set({ effort: v }), 'Sforzo percepito'),
-    groupF('RPE: quanto è stata dura la serie, da 6 a 10. RIR: quante ripetizioni avresti ancora potuto fare, da 0 a 4.'),
-    h('div', { class: 'mt-3' }, segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg nei pulsanti + e −')),
-    groupF('Passo dei kg nei pulsanti + e −.'),
+    h('div', { class: 'group-f' }, 'RPE: quanto è stata dura la serie, da 6 a 10. RIR: quante ripetizioni avresti ancora potuto fare, da 0 a 4.'),
+    h('div', { class: 'ctl-t mt-3' }, 'Passo dei kg nei pulsanti + e −'),
+    segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg nei pulsanti + e −'),
     h('div', { class: 'mt-3' }, list(sw('Comandi della serie in basso (prova)', 'comandiInBasso', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Occupano più spazio: se non ti trovi bene, torni a com\'era con un tocco.'))),
     groupH('Recupero e schermo'),
     list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),
       sw('Schermo sempre acceso in seduta', 'schermoAcceso', schermoAccesoDisponibile()
         ? 'Mentre la seduta è aperta il telefono non si blocca, così tra una serie e l\'altra non devi sbloccarlo. Usa un po\' più di batteria.'
         : 'Questo browser non lo consente: su iPhone serve iOS 16.4 in Safari, iOS 18.4 con l\'app sulla schermata Home.')),
-    h('div', { class: 'mt-3' }, segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito')),
-    groupF('Recupero predefinito: si usa quando la scheda non indica il recupero dell\'esercizio.'),
+    h('div', { class: 'ctl-t mt-3' }, 'Recupero predefinito'),
+    segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito'),
+    h('div', { class: 'group-f' }, 'Si usa quando la scheda non indica il recupero dell\'esercizio.'),
     groupH('Promemoria e diario'),
     list(sw('Proponi «Come stai oggi?» in Oggi', 'recoveryPrompt', 'Facoltativo: sonno, stanchezza, indolenzimento')),
-    h('div', { class: 'mt-3' }, segmented([[7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni']], s.backupReminderDays, (v) => set({ backupReminderDays: v }), 'Promemoria backup')),
-    groupF('Promemoria del backup: ogni quanti giorni ricordartelo.'),
+    h('div', { class: 'ctl-t mt-3' }, 'Promemoria del backup'),
+    segmented([[7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni']], s.backupReminderDays, (v) => set({ backupReminderDays: v }), 'Promemoria backup'),
+    h('div', { class: 'group-f' }, 'Ogni quanti giorni ricordarti di fare il backup.'),
     groupH('Suggerimenti'),
     list(cell({ title: 'Mostra di nuovo i suggerimenti chiusi', cls: 'accent', chevron: false, onClick: async () => { await set({ dismissedHints: [] }); toast('Suggerimenti ripristinati'); } })),
-    groupF('Unità di misura: chilogrammi.'));
+  );
 }
 
 // ---- Salvataggio file: su iPhone la condivisione è l'unico modo affidabile dall'app installata.
@@ -364,7 +376,7 @@ export async function promemoria(ctx) {
   const info = h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0', 'aria-live': 'polite' });
   const refresh = () => {
     const n = eventi().length;
-    btn.replaceChildren(icon('carica'), n ? `Aggiungi al Calendario (${n} ${n === 1 ? 'evento' : 'eventi'})` : 'Scegli almeno un promemoria');
+    btn.replaceChildren(icon('carica'), n ? `Aggiungi al Calendario (${n} ${n === 1 ? 'evento' : 'eventi'})` : Object.values(opz).some(Boolean) ? 'Niente da aggiungere per ora' : 'Scegli almeno un promemoria');
     btn.disabled = !n;
     info.textContent = n ? 'Si apre la condivisione del telefono: scegli «Calendario» (o apri il file) e conferma.' : '';
   };

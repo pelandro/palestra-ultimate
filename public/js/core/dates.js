@@ -32,7 +32,6 @@ const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'lug
 const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 
 export const nomeMese = (i) => MESI[i];
-export const nomeGiorno = (i) => GIORNI[i];
 
 // Come iOS: l'anno si mostra solo se diverso da quello in corso (o se richiesto).
 export function formatDate(s, { weekday = false, year = 'auto' } = {}) {

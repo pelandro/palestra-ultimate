@@ -196,14 +196,6 @@ export function categoriaTipo(tipo, { garminCategorie = null, garminTipiUltimate
   return { categoria: null, supposta: true };
 }
 
-// Quali tipi contano come allenamento di Ultimate. `scelti` è l'impostazione delle versioni precedenti (`garminTipiUltimate`) oppure
-// l'intero oggetto delle impostazioni (con `garminCategorie`); `tipi` sono i tipi trovati nei giorni salvati.
-export function tipiUltimate(scelti, tipi = []) {
-  const imp = scelti && !Array.isArray(scelti) && typeof scelti === 'object' ? scelti : { garminTipiUltimate: scelti };
-  return new Set(tipi.map((t) => (typeof t === 'string' ? t : t.tipo)).concat(Array.isArray(imp.garminTipiUltimate) ? imp.garminTipiUltimate : [])
-    .filter((t) => categoriaTipo(t, imp).categoria === 'ultimate'));
-}
-
 // ---------------------------------------------------------------- misure di una o più attività
 // Somme e medie di ciò che l'orologio ha misurato. Distanza e battito ci sono solo se li hanno TUTTE le attività (una somma parziale
 // sembrerebbe un dato completo); il battito medio è pesato sui minuti di ogni attività, il massimo è il più alto.
@@ -286,19 +278,6 @@ export function pianoRegistrazione({ giorni = [], events = [], impostazioni = {}
     }
     return { azione: 'collega', id: e.id, campi };
   }
-}
-
-// Per ogni giorno tra `from` e `to`, le attività di Ultimate dell'orologio riunite: minuti misurati in tutto, ora della prima,
-// id delle attività. Un giorno con due attività (per esempio due partite registrate a parte) le somma.
-export function ultimateDaOrologio(giorni, tipi, from, to) {
-  const out = [];
-  for (const g of giorni || []) {
-    if (g.date < from || g.date > to) continue;
-    const att = (g.attivita || []).filter((a) => tipi.has(a.tipo));
-    if (!att.length) continue;
-    out.push({ date: g.date, ids: att.map((a) => a.id), minuti: att.reduce((s, a) => s + a.durataMin, 0), ora: att.map((a) => a.ora).filter(Boolean).sort()[0] || '', n: att.length });
-  }
-  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // ---------------------------------------------------------------- confronto con la propria media

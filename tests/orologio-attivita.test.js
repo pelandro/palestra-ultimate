@@ -2,7 +2,7 @@
 // Dati di esempio, non di nessuno.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { categoriaTipo, tipiUltimate, misureOrologio, passoSecKm, passoTesto, kmTesto, pianoRegistrazione, giorniDaRisposta } from '../public/js/core/garmin.js';
+import { categoriaTipo, misureOrologio, passoSecKm, passoTesto, kmTesto, pianoRegistrazione, giorniDaRisposta } from '../public/js/core/garmin.js';
 import { normalizeEvent, validateEvent, TIPI_EVENTO, loadByDay } from '../public/js/core/eventi.js';
 import { buildSuggestions } from '../public/js/core/suggerimenti.js';
 import { validateBackup } from '../public/js/core/backup.js';
@@ -26,8 +26,6 @@ test('categoria: la scelta dell\'utente vince, poi la scelta delle versioni prec
   assert.equal(categoriaTipo('soccer', { garminTipiUltimate: ['soccer'] }).categoria, 'ultimate');
   assert.equal(categoriaTipo('ultimate_disc', { garminTipiUltimate: [] }).categoria, null);
   assert.equal(categoriaTipo('running', { garminTipiUltimate: [] }).categoria, 'corsa', 'la corsa non dipendeva da quell\'impostazione');
-  assert.deepEqual([...tipiUltimate({ garminCategorie: { soccer: 'ultimate' } }, ['soccer', 'running', 'ultimate_disc'])].sort(), ['soccer', 'ultimate_disc']);
-  assert.deepEqual([...tipiUltimate(['soccer'], ['soccer', 'ultimate_disc'])], ['soccer'], 'compatibile con la chiamata di prima');
 });
 
 test('misure: somme, battito pesato sui minuti, distanza e battito solo se li hanno tutte; passo calcolato', () => {
