@@ -94,6 +94,9 @@ test('Parti native (0.38.0): il file Swift è nel progetto e i metodi chiamati d
   for (const u of usati) assert.ok(dichiarati.includes(u), `metodo «${u}» non dichiarato in Nativo.swift`);
   // ogni metodo dichiarato ha la sua funzione
   for (const d of dichiarati) assert.match(swift, new RegExp(`@objc func ${d}\\(_ call: CAPPluginCall\\)`));
+  // la pagina nasconde la sua barra solo se la nativa conferma di aver ricevuto tutte le schede
+  assert.match(swift, /call\.resolve\(\["schede": elenco\.count\]\)/);
+  assert.match(leggi('public/js/ui/barraNativa.js'), /r\.schede === schede\.length/);
   // il vetro vero c'è da iOS 26 e ha un ripiego per le versioni precedenti
   assert.match(swift, /#available\(iOS 26\.0, \*\)/);
   assert.match(swift, /glassEffect\(\.regular\.interactive\(\), in: \.capsule\)/);
