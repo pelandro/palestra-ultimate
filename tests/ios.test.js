@@ -83,9 +83,15 @@ test('Parti native (0.38.0): il file Swift è nel progetto e i metodi chiamati d
   assert.match(pbx, /Nativo\.swift in Sources/);
   assert.match(pbx, /path = Nativo\.swift/);
   assert.match(leggi('ios-app/ios/App/App/CapacitorView.swift'), /registerPluginInstance\(NativoPlugin\(\)\)/);
-  // la barra è una piccola vista nativa sopra la pagina, non un livello SwiftUI a tutto schermo che intercetta i tocchi
-  assert.match(leggi('ios-app/ios/App/App/CapacitorView.swift'), /UIHostingController\(rootView: BarraSchede\(\)\)/);
+  // la barra è il vero UITabBarController (vetro, lente e gesti di sistema), non un'imitazione in SwiftUI, e non copre la pagina
+  const barra = leggi('ios-app/ios/App/App/BarraNativa.swift');
+  assert.match(pbx, /BarraNativa\.swift in Sources/);
+  assert.match(barra, /UITabBarController\(\)/);
+  assert.match(barra, /UITabBarControllerDelegate/);
+  assert.match(barra, /class PassaTocchi/); // fuori dalla barra i tocchi vanno alla pagina
+  assert.match(leggi('ios-app/ios/App/App/CapacitorView.swift'), /barra\.installa\(in: self\)/);
   assert.doesNotMatch(leggi('ios-app/ios/App/App/App.swift'), /BarraSchede|ZStack/);
+  assert.doesNotMatch(swift, /glassEffect|UIHostingController/);
   assert.match(swift, /jsName = "Nativo"/);
   const dichiarati = [...swift.matchAll(/CAPPluginMethod\(name: "(\w+)"/g)].map((m) => m[1]);
   const usati = new Set();
@@ -99,11 +105,6 @@ test('Parti native (0.38.0): il file Swift è nel progetto e i metodi chiamati d
   // la pagina nasconde la sua barra solo se la nativa conferma di aver ricevuto tutte le schede
   assert.match(swift, /call\.resolve\(\["schede": elenco\.count\]\)/);
   assert.match(leggi('public/js/ui/barraNativa.js'), /r\.schede === schede\.length/);
-  // il vetro vero c'è da iOS 26 e ha un ripiego per le versioni precedenti
-  assert.match(swift, /#available\(iOS 26\.0, \*\)/);
-  assert.match(swift, /Button \{ scegli\(s\.id\) \}/);
-  assert.match(swift, /glassEffect\(\.regular\.interactive\(\), in: \.capsule\)/);
-  assert.match(swift, /ultraThinMaterial/);
 });
 
 test('Barra nativa: il messaggio per iOS dice quali schede, quale attiva e quando nascondersi', async () => {
