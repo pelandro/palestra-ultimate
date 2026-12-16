@@ -5,6 +5,7 @@ import { TIPI_EVENTO, eventTitle, eventLoad, eventDays, eventDayRows, eventTotal
 import { dateStr, formatDate, monthKey, capitalize, daysBetween, addDays } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { undoToast } from './comuni.js';
+import { passoSecKm, passoTesto, kmTesto, misureOrologio } from '../core/garmin.js';
 
 const PRIORITA = [['A', 'Principale'], ['B', 'Importante'], ['C', 'Secondaria']];
 
@@ -49,7 +50,7 @@ export async function form(ctx, params) {
   let svolta = null; // null = ancora da decidere (si decide alla prima apertura in base alla data)
   let altriAperti = !!(editing && (editing.title || editing.location || editing.note)) || d.type === 'torneo';
   const unGiorno = () => !(TIPI_EVENTO[d.type].piuGiorni && d.endDate && d.endDate > d.date);
-  const puoRegistrare = () => !editing && ['ultimate', 'partita', 'torneo', 'altro'].includes(d.type) && !!d.date && d.date <= dateStr() && unGiorno();
+  const puoRegistrare = () => !editing && ['ultimate', 'corsa', 'partita', 'torneo', 'altro'].includes(d.type) && !!d.date && d.date <= dateStr() && unGiorno();
   function draw() {
     endInput = null;
     const t = TIPI_EVENTO[d.type];
@@ -97,6 +98,12 @@ export async function form(ctx, params) {
   async function save() {
     const subito = puoRegistrare() && svolta; // registrata nello stesso passo: stato «svolto» con i dati di «Com'è andata»
     const rec = normalizeEvent({ ...d, status: subito ? 'svolto' : (d.status || 'programmato'), ...(subito ? { actual: { durationMin: d.plannedMin, rpe: a.rpe, games: a.games ?? (d.type === 'partita' ? 1 : d.gamesPlanned ?? null), note: '' } } : {}) });
+    // dall'orologio: le misure delle attività di Garmin si copiano nell'attività (restano anche se i dati Garmin si cancellano)
+    if (daOrologio && rec.garminIds?.length) {
+      const att = (await repo.listGarminGiorni().catch(() => [])).flatMap((g) => g.attivita || []).filter((x) => rec.garminIds.includes(x.id));
+      const m = att.length === rec.garminIds.length ? misureOrologio(att) : null;
+      if (m) { rec.orologio = m; rec.origine = 'orologio'; }
+    }
     const errs = validateEvent(rec);
     if (errs.length) { replace(errBox, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, errs.join(' ')))); errBox.scrollIntoView({ block: 'center' }); return; }
     try {
@@ -203,6 +210,25 @@ function giornateSection(ctx, e) {
       h('div', { class: 'mt-2' }, h('button', { class: 'btn sm gray', onClick: () => registerSheet(ctx, e) }, 'Modifica il blocco complessivo')))) : null);
 }
 
+// Misure dell'orologio copiate nell'attività: distanza, passo (calcolato: durata ÷ distanza, solo per la corsa) e battito.
+// La durata non si ripete: sta già nel carico registrato. Solo numeri misurati, mai punteggi di Garmin.
+function sezioneOrologio(e) {
+  const o = e.orologio;
+  const passo = e.type === 'corsa' ? passoSecKm(o.distanzaM, o.durataMin) : null;
+  const box = (titolo, valore, unita) => h('div', { class: 'card' }, h('div', { class: 'foot' }, titolo), h('div', { class: 'mid' }, valore, unita ? h('small', { class: 'muted fs-sub' }, ` ${unita}`) : null));
+  const caselle = [
+    o.distanzaM ? box('Distanza', kmTesto(o.distanzaM).replace(' km', ''), 'km') : null,
+    passo ? box('Passo medio', passoTesto(passo).replace(' /km', ''), '/km') : null,
+    o.fcMedia ? box('Battito medio', String(o.fcMedia), 'bpm') : null,
+    o.fcMax ? box('Battito massimo', String(o.fcMax), 'bpm') : null,
+    e.status !== 'svolto' ? box('Durata', String(o.durataMin), 'min') : null,
+  ].filter(Boolean);
+  const n = e.garminIds?.length || o.n || 1;
+  return h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, 'Dall\'orologio')),
+    caselle.length ? h('div', { class: 'grid2' }, caselle) : null,
+    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `${n === 1 ? 'Un\'attività' : `${n} attività`} di Garmin: misure dell'orologio${passo ? '; il passo è calcolato da durata e distanza' : ''}${n > 1 && o.fcMedia ? '; il battito medio è pesato sui minuti' : ''}.`));
+}
+
 export async function detail(ctx, params) {
   const { id } = params;
   const { repo, go } = ctx;
@@ -223,7 +249,7 @@ export async function detail(ctx, params) {
     list(
       e.time ? cell({ icon: 'orologio', title: 'Ora', value: e.time }) : null,
       e.plannedMin && !(e.garminIds?.length && e.status === 'svolto') ? cell({ icon: 'cronometro', title: e.garminIds?.length ? 'Durata misurata' : 'Durata prevista', value: `${e.plannedMin} min` }) : null,
-      e.garminIds?.length ? cell({ icon: 'polso', title: 'Dall\'orologio', value: e.garminIds.length === 1 ? '1 attività Garmin' : `${e.garminIds.length} attività Garmin`, chevron: false }) : null,
+      e.garminIds?.length && !e.orologio ? cell({ icon: 'polso', title: 'Dall\'orologio', value: e.garminIds.length === 1 ? '1 attività Garmin' : `${e.garminIds.length} attività Garmin`, chevron: false }) : null,
       e.gamesPlanned != null ? cell({ icon: 'partita', title: 'Partite previste', value: String(e.gamesPlanned) }) : null,
       e.location ? cell({ icon: 'luogo', title: 'Luogo', value: e.location }) : null,
       e.priority ? cell({ icon: 'stella', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null)));
@@ -240,7 +266,8 @@ export async function detail(ctx, params) {
           h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo (RPE)'), h('div', { class: 'mid' }, e.actual?.rpe ? `${e.actual.rpe}/10` : '—')),
           e.actual?.games != null ? h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Partite giocate'), h('div', { class: 'mid' }, String(e.actual.games))) : null,
           h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Carico (RPE × min)'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
-        !load ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Senza durata e sforzo il carico non si calcola (e non viene stimato).') : null,
+        !load && e.actual?.durationMin && !e.actual?.rpe ? h('button', { class: 'btn primary block mt-3', onClick: () => registerSheet(ctx, e) }, 'Scrivi quanto è stata faticosa') : null,
+        !load ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, e.orologio && !e.actual?.rpe ? 'I minuti li ha misurati l\'orologio; la fatica (RPE) la scrivi tu: con tutte e due l\'app calcola il carico. Non viene stimata.' : 'Senza durata e sforzo il carico non si calcola (e non viene stimato).') : null,
         e.actual?.note ? h('div', { class: 'card mt-3' }, h('p', null, e.actual.note)) : null));
     } else if (e.status === 'programmato' && e.date <= today) {
       root.append(h('div', { class: 'sec' }, h('div', { class: 'card' }, h('h3', null, 'Com\'è andata?'),
@@ -250,6 +277,7 @@ export async function detail(ctx, params) {
           h('button', { class: 'btn gray grow', onClick: async () => { await repo.saveEvent({ id: e.id, status: 'saltato' }); toast('Segnata come saltata'); ctx.render(); } }, 'Non svolta')))));
     }
   }
+  if (e.orologio) root.append(sezioneOrologio(e));
   if (e.type === 'test') root.append(h('a', { class: 'btn gray block mt-3', href: `#/progressi/test?nuovo=1&data=${e.date}` }, icon('cronometro'), 'Registra i risultati dei test'));
 
   // le azioni rare stanno nel menu «⋯» in alto: la pagina mostra solo l'attività (elimina in rosso, per ultimo)
@@ -269,10 +297,12 @@ export async function detail(ctx, params) {
       undoToast('Attività eliminata', async () => { await repo.restoreEvent(e.id); go(`#/attivita/${e.id}`); });
     }
   }
-  // arrivando dal modulo precompilato dall'orologio: «Com'è andata?» si apre da solo una volta (la richiesta si toglie dall'indirizzo)
+  // arrivando dal modulo precompilato dall'orologio o dal suggerimento «scrivi la fatica»: «Com'è andata?» si apre da solo una volta
+  // (la richiesta si toglie dall'indirizzo)
   if (params.query?.get('registra') === '1') {
     history.replaceState(history.state, '', `#/attivita/${e.id}`);
-    if (e.status === 'programmato' && e.type !== 'riposo' && days.length === 1 && !e.deletedAt && e.date <= today) setTimeout(() => registerSheet(ctx, e), 0);
+    const daCompletare = e.status === 'programmato' || (e.status === 'svolto' && !e.actual?.rpe);
+    if (daCompletare && e.type !== 'riposo' && days.length === 1 && !e.deletedAt && e.date <= today) setTimeout(() => registerSheet(ctx, e), 0);
   }
   return root;
 }

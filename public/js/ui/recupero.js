@@ -158,7 +158,7 @@ export async function schermata(ctx, { query }) {
     if (ins.conDati >= 2) {
       blocchi.push(section('Tutto insieme', { info: 'Gli stessi giorni uno sotto l\'altro, per vedere che cosa succede negli stessi periodi. L\'app non calcola correlazioni: con pochi giorni e tanti fattori insieme (sonno, lavoro, stress, malattie) un numero sembrerebbe una prova senza esserlo.' }, h('div', { class: 'card' },
         graficiInsieme(ins.giorni, ins.righe, { describe: `Carico e dati dell'orologio, ${giorni} giorni` }),
-        ins.righe.some((r) => r.tipo === 'barre') ? h('div', { class: 'legend mt-2' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Ultimate e gare'), h('span', { class: 'muted fs-foot' }, 'più chiaro: stimato')) : null),
+        ins.righe.some((r) => r.tipo === 'barre') ? h('div', { class: 'legend mt-2' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Fuori palestra'), h('span', { class: 'muted fs-foot' }, 'più chiaro: stimato')) : null),
         ));
     }
     // 1. grafici dell'orologio, con la propria media (riga) e la fascia di variazione abituale

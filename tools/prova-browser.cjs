@@ -1244,7 +1244,9 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
         if (opzioni.headers?.Authorization !== 'Bearer token-di-prova-molto-lungo-123') return risposta(401, { error: 'Non autorizzato' });
         const giorno = (indietro) => { const d = new Date(); d.setDate(d.getDate() - indietro); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
         return risposta(200, { source: 'garmin-connect-personal-api', from: corpo.from, to: corpo.to, retrievedAt: new Date().toISOString(),
-          data: { hrv: { hrvSummaries: [{ calendarDate: giorno(1), lastNightAvg: 61, status: 'BALANCED' }, { calendarDate: giorno(0), lastNightAvg: 58 }] }, sleep: null, stress: [], heartRate: [{ date: giorno(0), data: { restingHeartRate: 49 } }] }, errors: { stress: 'Garmin API: HTTP 404' } });
+          data: { hrv: { hrvSummaries: [{ calendarDate: giorno(1), lastNightAvg: 61, status: 'BALANCED' }, { calendarDate: giorno(0), lastNightAvg: 58 }] }, sleep: null, stress: [], heartRate: [{ date: giorno(0), data: { restingHeartRate: 49 } }],
+            // una corsa di ieri (dati di esempio): l'app la riconosce dal tipo e la aggiunge da sola al calendario
+            activities: [{ activityId: 9001, startTimeLocal: `${giorno(1)} 07:30:00`, duration: 42 * 60, distance: 8200, averageHR: 152, maxHR: 171, activityType: { typeKey: 'running' } }] }, errors: { stress: 'Garmin API: HTTP 404' } });
       };
     };
     await page.evaluate(mockWorker);
@@ -1278,6 +1280,32 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await page.getByRole('button', { name: /Salva questi giorni nell'app/ }).click();
     await page.waitForTimeout(400);
     assert.ok(await page.locator('text=Nell\'app: 2 giorni di dati Garmin').count(), 'salvare due volte non duplica i giorni');
+    // 0.35.0: la corsa è riconosciuta dal tipo («supposto dal nome»), aggiunta una volta sola con le sue misure; la fatica la scrive l'utente
+    await page.waitForSelector('.cell:has-text("running"):has-text("supposto dal nome"):has-text("Corsa")');
+    assert.ok(await page.getByRole('switch', { name: 'Aggiungi da sole al calendario' }).count(), 'interruttore della registrazione automatica');
+    await shot('56b-garmin-tipi');
+    const corse = await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).listEvents()).filter((e) => e.type === 'corsa'); });
+    assert.equal(corse.length, 1, 'una corsa sola anche salvando due volte');
+    assert.equal(corse[0].orologio.distanzaM, 8200);
+    assert.equal(corse[0].actual.rpe, null, 'la fatica non si deduce');
+    await vai('oggi');
+    const suggCorsa = page.locator('.card.hint', { hasText: 'Corsa di ieri: quanto è stata faticosa?' });
+    await suggCorsa.waitFor({ state: 'attached' });
+    if (!(await suggCorsa.isVisible())) await page.getByRole('button', { name: /^Altri suggerimenti/ }).click();
+    assert.match(await suggCorsa.textContent(), /8,2 km · 5:07 \/km · battito medio 152/, 'il suggerimento mostra le misure della corsa');
+    await suggCorsa.getByRole('button', { name: 'Scrivi la fatica' }).click();
+    await page.waitForSelector('.sheet:has-text("Com\'è andata?")');
+    assert.equal(await page.locator('.sheet input').first().inputValue(), '42', 'i minuti sono quelli dell\'orologio');
+    await page.locator('.sheet .rpe button', { hasText: /^6$/ }).click();
+    await page.locator('.sheet').getByRole('button', { name: 'Salva' }).click();
+    await page.waitForSelector('.sheet', { state: 'detached' });
+    await page.waitForSelector('h2:text-is("Dall\'orologio")');
+    assert.ok(await page.locator('.card:has-text("Distanza"):has-text("8,2")').count() && await page.locator('.card:has-text("Passo medio"):has-text("5:07")').count(), 'distanza e passo della corsa');
+    assert.ok(await page.locator('.card:has-text("Battito medio"):has-text("152")').count(), 'battito medio');
+    assert.ok(await page.locator('.card:has-text("Carico (RPE × min)"):has-text("252")').count(), 'carico = fatica × minuti misurati');
+    await shot('56c-corsa-orologio');
+    await vai('profilo/garmin');
+    await page.waitForSelector('text=Nell\'app: 2 giorni di dati Garmin');
     const dopo = await nelBackup();
     assert.ok(/garmin-\d{4}-\d{2}-\d{2}/.test(dopo), 'i giorni salvati sono nel backup');
     assert.equal(/token-di-prova|prova-worker/.test(dopo), false, 'token e indirizzo non sono nel backup');

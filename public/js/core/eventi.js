@@ -1,10 +1,11 @@
-// Attività sportive fuori dalla palestra: allenamenti di Ultimate, partite, tornei, riposi, test.
+// Attività sportive fuori dalla palestra: allenamenti di Ultimate, corse, partite, tornei, riposi, test.
 // Il carico è registrato solo se l'utente lo inserisce (durata × RPE): niente stime inventate.
 import { uid } from './ids.js';
 import { eachDay } from './dates.js';
 
 export const TIPI_EVENTO = {
   ultimate: { label: 'Allenamento di Ultimate', breve: 'Ultimate', icona: 'disco', colore: 'ultimate' },
+  corsa: { label: 'Corsa', breve: 'Corsa', icona: 'corsa', colore: 'corsa' },
   partita: { label: 'Partita', breve: 'Partita', icona: 'partita', colore: 'torneo' },
   torneo: { label: 'Torneo', breve: 'Torneo', icona: 'trofeo', colore: 'torneo', piuGiorni: true },
   riposo: { label: 'Riposo', breve: 'Riposo', icona: 'luna', colore: 'riposo' },
@@ -62,6 +63,18 @@ export function normalizeEvent(e) {
       note: String(out.actual.note || '').trim(),
     };
   }
+  // dall'orologio (facoltativo): id delle attività di Garmin e le loro misure copiate nell'attività (come la prescrizione nella seduta:
+  // restano anche se i dati Garmin si cancellano). Solo numeri misurati; il passo si calcola quando si mostra.
+  if (out.garminIds != null) {
+    const ids = [...new Set((Array.isArray(out.garminIds) ? out.garminIds : []).map(String).filter((x) => /^[\w-]{1,40}$/.test(x)))];
+    if (ids.length) out.garminIds = ids; else delete out.garminIds;
+  }
+  if (out.orologio != null) {
+    const o = out.orologio || {};
+    const pos = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+    const m = { durataMin: pos(o.durataMin), distanzaM: pos(o.distanzaM), fcMedia: pos(o.fcMedia), fcMax: pos(o.fcMax), n: pos(o.n) };
+    if (m.durataMin) out.orologio = m; else delete out.orologio;
+  }
   if (out.dailyActual != null) {
     const d = normalizzaGiornate(out.dailyActual);
     if (Object.keys(d).length) out.dailyActual = d; else delete out.dailyActual;
@@ -95,6 +108,12 @@ export function validateEvent(e) {
   if (e.plannedMin != null && !(e.plannedMin > 0 && e.plannedMin <= 1440)) err.push('Durata prevista non valida.');
   if (e.gamesPlanned != null && !(Number.isInteger(e.gamesPlanned) && e.gamesPlanned >= 0 && e.gamesPlanned <= 30)) err.push('Numero di partite non valido.');
   if (!STATI_EVENTO[e.status]) err.push('Stato non valido.');
+  if (e.orologio) {
+    const o = e.orologio;
+    if (!(o.durataMin > 0 && o.durataMin <= 1440)) err.push('Durata misurata dall\'orologio non valida.');
+    if (o.distanzaM != null && !(o.distanzaM > 0 && o.distanzaM <= 500000)) err.push('Distanza misurata dall\'orologio non valida.');
+    if ((o.fcMedia != null && !(o.fcMedia >= 20 && o.fcMedia <= 250)) || (o.fcMax != null && !(o.fcMax >= 20 && o.fcMax <= 250))) err.push('Battito misurato dall\'orologio non valido.');
+  }
   if (e.actual) {
     const a = e.actual;
     if (a.durationMin != null && !(a.durationMin > 0 && a.durationMin <= 1440 * MAX_GIORNI_EVENTO)) err.push('Durata svolta non valida.');

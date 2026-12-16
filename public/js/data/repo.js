@@ -10,7 +10,7 @@ import { emptyWorkout, finishWorkout, reopenedWorkout } from '../core/workout.js
 import { dateStr, addDays } from '../core/dates.js';
 import { sedutePerNuovaVersione } from '../core/proposteAI.js';
 import { conPreferito } from '../core/elenco.js';
-import { unisciGiorno, giornoGarminValido } from '../core/garmin.js';
+import { unisciGiorno, giornoGarminValido, pianoRegistrazione } from '../core/garmin.js';
 import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
 import { compattaScheda } from '../core/programs.js';
 
@@ -24,6 +24,8 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   restAuto: true, // il timer di recupero parte da solo dopo «Fatta»
   restSound: true,
   schermoAcceso: true, // durante la seduta il telefono non si blocca (dove il browser lo consente)
+  // garminRegistraAuto (0.35.0): senza valore vale «acceso» (le attività dell'orologio riconosciute si aggiungono da sole); non sta tra i
+  // predefiniti perché nel backup non compaia nulla che riguarda Garmin finché l'utente non lo usa
   comandiInBasso: false, // in seduta i comandi della serie in corso stanno fissi in basso (prova, 0.34.0); di default restano nell'elenco
   dismissedHints: [], // suggerimenti chiusi dall'utente
   preferiti: [], // ID degli esercizi con la stella (catalogo e selettore); i «recenti» si ricavano dalle sedute
@@ -436,6 +438,28 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         const esistenti = new Map((await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno').map((x) => [x.id, x]));
         await batch(validi.map((g) => put('kv', unisciGiorno(esistenti.get(g.id), g))));
         return validi.length;
+      });
+    },
+    // Registrazione automatica delle attività dell'orologio riconosciute (core/garmin.js pianoRegistrazione): crea le attività nuove e
+    // collega le misure a quelle già nel calendario, in una transazione. Ripetibile senza doppioni (un'attività legata, anche eliminata,
+    // non si riprende). Con `garminRegistraAuto` spento non fa nulla. Restituisce { creati: [eventi], collegati: [eventi] }.
+    async registraDaOrologio({ today = dateStr() } = {}) {
+      return exclusive(async () => {
+        const impostazioni = await this.getSettings();
+        if (impostazioni.garminRegistraAuto === false) return { creati: [], collegati: [] };
+        const giorni = (await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno');
+        if (!giorni.length) return { creati: [], collegati: [] };
+        const events = await backend.getAll('events');
+        const at = now();
+        const creati = []; const collegati = [];
+        for (const a of pianoRegistrazione({ giorni, events, impostazioni, today })) {
+          const cur = a.azione === 'collega' ? events.find((e) => e.id === a.id) : null;
+          const rec = cur ? normalizeEvent({ ...cur, ...a.campi, updatedAt: at }) : normalizeEvent(newEvent(a.evento, at));
+          if (validateEvent(rec).length) continue; // un dato strano dell'orologio non blocca le altre
+          (cur ? collegati : creati).push(rec);
+        }
+        await batch([...creati, ...collegati].map((e) => put('events', e)));
+        return { creati, collegati };
       });
     },
     async listGarminGiorni() {

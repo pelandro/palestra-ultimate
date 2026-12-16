@@ -1,5 +1,17 @@
 # Cronologia delle modifiche
 
+## 0.35.0
+
+Attività dell'orologio riconosciute e aggiunte da sole, ognuna con le sue misure. Nessun cambio del formato del backup né dell'archivio: il tipo «Corsa» e i campi `orologio` e `origine` delle attività sono facoltativi.
+
+- **Nuovo tipo di attività: Corsa** (icona e colore propri, anche nel menu «+»). Conta nel carico «fuori palestra» come le altre attività (fatica × minuti).
+- **Riconoscimento del tipo**: ogni tipo di attività di Garmin è «Ultimate», «Corsa» o «Non registrare». Si sceglie in Profilo → Collegamento Garmin → «Attività dell'orologio»; finché non scegli, l'app lo suppone dal nome della chiave di Garmin («ultimate…» → Ultimate, «running», «trail_running», «treadmill_running»… → Corsa) e lo dice («supposto dal nome»). La scelta fatta nelle versioni precedenti resta valida.
+- **Aggiunte da sole al calendario** (interruttore «Aggiungi da sole al calendario», acceso): dopo ogni aggiornamento da Garmin e all'apertura dell'app, le attività riconosciute degli ultimi 14 giorni diventano attività svolte con ora, durata, distanza e battito medio e massimo misurati. Le partite di Ultimate dello stesso giorno sono un solo allenamento; ogni corsa è a sé.
+- **Niente doppioni e niente sovrascritture**: se nel calendario c'è già l'allenamento di quel giorno (anche solo previsto) le misure si collegano a quello; ciò che hai scritto tu non si cambia; un torneo di più giorni prende solo il collegamento; un'attività segnata «non svolta» non si tocca; un'attività eliminata non torna. Con l'interruttore spento, Oggi propone le attività riconosciute (anche le corse) e «Registra» apre il modulo già compilato.
+- **La fatica la scrivi tu**: l'app non la deduce dal battito né dai punteggi di Garmin. Finché manca, Oggi chiede «Corsa di ieri: quanto è stata faticosa?» con le misure (per esempio «42 min · 8,2 km · 5:07 /km · battito medio 152») e un tocco apre «Com'è andata?» con i minuti già scritti; nel dettaglio c'è «Scrivi quanto è stata faticosa».
+- **Dettaglio dell'attività**: sezione «Dall'orologio» con distanza, passo medio (solo corsa: calcolato da durata e distanza), battito medio e massimo. Le misure sono copiate nell'attività e restano anche se cancelli i dati Garmin.
+- **Carico, confronto e Claude**: «Ultimate e gare» diventa «Fuori palestra» (comprende anche corse e altre attività); il confronto tra periodi conta le corse e, se tutte hanno la distanza, i chilometri; nella richiesta a Claude la corsa porta solo la distanza.
+
 ## 0.34.0
 
 Riorganizzazione dell'interfaccia, dalla proposta di riprogettazione («alternativa intermedia»): poche cose cambiano di posto, nessuna funzione si toglie. Nessun cambio del formato dei dati né della logica di calcolo.

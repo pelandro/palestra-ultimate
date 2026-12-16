@@ -3,7 +3,8 @@
 // Non si usano regole rigide («niente palestra X giorni prima»): si invita a valutare.
 import { addDays, daysBetween, formatDate, isoWeekday, GIORNI_NOMI } from './dates.js';
 import { p } from './parametri.js';
-import { eventTitle, isActive } from './eventi.js';
+import { eventTitle, isActive, TIPI_EVENTO } from './eventi.js';
+import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets } from './calc.js';
 import { trendsFor } from './tendenze.js';
 
@@ -88,19 +89,42 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   // i minuti misurati: l'utente aggiunge solo la fatica. Vale anche per oggi e per i giorni che non sono di campo.
   const copre = (d, tipi) => events.some((e) => isActive(e) && tipi.includes(e.type) && e.date <= d && (e.endDate || e.date) >= d);
   const conOrologio = new Set();
+  // Dalla 0.35.0 la stessa proposta vale per la corsa (`tipo: 'corsa'`, con la distanza se c'è): serve quando la registrazione automatica
+  // è spenta (con quella accesa le attività sono già nel calendario e qui non compaiono).
   for (const o of ultimateOrologio) {
+    const tipo = o.tipo === 'corsa' ? 'corsa' : 'ultimate';
     if (o.date > today || daysBetween(o.date, today) >= p('garmin.giorniAttivita')) continue;
-    if (copre(o.date, ['ultimate', 'torneo', 'partita', 'altro'])) continue;
-    conOrologio.add(o.date);
-    const q = new URLSearchParams({ data: o.date, tipo: 'ultimate', min: String(o.minuti), ...(o.ora ? { ora: o.ora } : {}), garmin: o.ids.join(',') });
+    if (tipo === 'ultimate' && copre(o.date, ['ultimate', 'torneo', 'partita', 'altro'])) continue;
+    if (tipo === 'ultimate') conOrologio.add(o.date);
+    const q = new URLSearchParams({ data: o.date, tipo, min: String(o.minuti), ...(o.ora ? { ora: o.ora } : {}), garmin: o.ids.join(',') });
+    const km = tipo === 'corsa' ? kmTesto(o.distanzaM) : '';
     out.push({
       id: `orologio:${o.date}:${o.ids.join(',')}`,
       level: 'info',
-      title: `Ultimate di ${o.date === today ? 'oggi' : `${GIORNI_NOMI[isoWeekday(o.date) - 1]} ${formatDate(o.date)}`}: ${o.minuti} minuti dall'orologio`,
-      text: `Garmin ha misurato la durata${o.n > 1 ? ` (${o.n} attività)` : ''}. Aggiungi quanto è stato faticoso: entra nel carico della settimana insieme alla palestra.`,
+      title: `${tipo === 'corsa' ? 'Corsa' : 'Ultimate'} di ${o.date === today ? 'oggi' : `${GIORNI_NOMI[isoWeekday(o.date) - 1]} ${formatDate(o.date)}`}: ${o.minuti} minuti dall'orologio${km ? `, ${km}` : ''}`,
+      text: `Garmin ha misurato ${km ? 'durata e distanza' : 'la durata'}${o.n > 1 ? ` (${o.n} attività)` : ''}. Aggiungi quanto è ${tipo === 'corsa' ? 'stata faticosa' : 'stato faticoso'}: entra nel carico della settimana insieme alla palestra.`,
       why: 'Il carico è fatica × minuti: i minuti li misura l\'orologio, la fatica (RPE) la scrivi tu. L\'app non usa punteggi di Garmin al posto della tua sensazione.',
       uncertainty: 'bassa',
       actions: [{ label: 'Registra', kind: 'nav', href: `#/attivita/nuova?${q}` }],
+    });
+  }
+  // 3c. Attività aggiunte dall'orologio (registrazione automatica) a cui manca la fatica: le misure ci sono, l'RPE lo scrive l'utente.
+  // Una per attività, chiudibile, per i giorni della registrazione automatica.
+  for (const e of events) {
+    if (!isActive(e) || e.status !== 'svolto' || !e.orologio || e.actual?.rpe || (e.endDate && e.endDate !== e.date)) continue;
+    if (e.date > today || daysBetween(e.date, today) >= p('garmin.giorniRegistrazione')) continue;
+    const o = e.orologio;
+    const passo = e.type === 'corsa' ? passoSecKm(o.distanzaM, o.durataMin) : null;
+    const misure = [`${o.durataMin} min`, kmTesto(o.distanzaM), passo ? passoTesto(passo) : '', o.fcMedia ? `battito medio ${o.fcMedia}` : ''].filter(Boolean).join(' · ');
+    const quando = e.date === today ? 'oggi' : daysBetween(e.date, today) === 1 ? 'ieri' : `${GIORNI_NOMI[isoWeekday(e.date) - 1].toLowerCase()} ${formatDate(e.date)}`;
+    out.push({
+      id: `fatica:${e.id}`,
+      level: 'info',
+      title: `${TIPI_EVENTO[e.type]?.breve || 'Attività'} di ${quando}: quanto è stata faticosa?`,
+      text: `Aggiunta dall'orologio: ${misure}. Scrivi la fatica (RPE): entra nel carico della settimana insieme alla palestra.`,
+      why: 'Il carico è fatica × minuti: i minuti li misura l\'orologio, la fatica la scrivi tu. L\'app non la deduce dal battito né dai punteggi di Garmin.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Scrivi la fatica', kind: 'nav', href: `#/attivita/${e.id}?registra=1` }],
     });
   }
   const campo = new Set(giorniCampo.filter(Number.isInteger));

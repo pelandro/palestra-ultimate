@@ -74,7 +74,7 @@ export async function view(ctx, { id, query }) {
       const f = r.sforzo;
       blocchi.push(h('div', { class: 'card' }, cardHead('fiamma', 'Sforzo', { tint: 't-torneo' }),
         f.rpeMedioSerie || f.rpeMedioSeduta || f.durataMediaMin ? h('p', null, [f.rpeMedioSerie ? `RPE medio delle serie ${fmtN(f.rpeMedioSerie)}` : null, f.rpeMedioSeduta ? `RPE medio delle sedute ${fmtN(f.rpeMedioSeduta)}` : null, f.durataMediaMin ? `durata media ${f.durataMediaMin} min` : null].filter(Boolean).join(' · ')) : h('p', { class: 'muted' }, 'Nessun RPE o durata registrati.'),
-        r.carico.palestra || r.carico.sport ? h('p', { class: 'foot mt-2' }, `Carico registrato (RPE × minuti): palestra ${fmtN(r.carico.palestra, 0)}${r.carico.sport ? `, Ultimate e gare ${fmtN(r.carico.sport, 0)}${r.carico.stimato ? ` (di cui stimato ${fmtN(r.carico.stimato, 0)})` : ''}` : ''}.${r.carico.senzaDati ? ` ${r.carico.senzaDati} allenamenti senza sforzo o durata non sono conteggiati.` : ''}`) : null));
+        r.carico.palestra || r.carico.sport ? h('p', { class: 'foot mt-2' }, `Carico registrato (RPE × minuti): palestra ${fmtN(r.carico.palestra, 0)}${r.carico.sport ? `, fuori palestra ${fmtN(r.carico.sport, 0)}${r.carico.stimato ? ` (di cui stimato ${fmtN(r.carico.stimato, 0)})` : ''}` : ''}.${r.carico.senzaDati ? ` ${r.carico.senzaDati} allenamenti senza sforzo o durata non sono conteggiati.` : ''}`) : null));
     }
     // esercizi
     if (r.esercizi.length) {

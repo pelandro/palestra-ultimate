@@ -29,6 +29,7 @@
   /* tipi di attività */
   --c-gym: #a9c45a; /* verde-giallo spento: icone e punti della palestra, distinto dal lime dell'accento */
   --c-ultimate: #40cbe0;
+  --c-corsa: #ff85aa;
   --c-torneo: #ff9f0a;
   --c-riposo: #9d9bff;
   --c-test: #cf7bf7;
@@ -142,6 +143,7 @@
   --sel-bg: #ffffff;
   --c-gym: #5d6f12;
   --c-ultimate: #006a86;
+  --c-corsa: #a8285a;
   --c-torneo: #a84500;
   --c-riposo: #5856d6;
   --c-test: #8e3fbf;
@@ -344,10 +346,11 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .tile.lg { width: 40px; height: 40px; border-radius: var(--r-sm); }
 .tile.lg svg { width: 22px; height: 22px; }
 /* colori per tipo: icone su fondo tenue, leggibili nei due temi */
-.t-gym { color: var(--c-gym); } .t-ultimate { color: var(--c-ultimate); } .t-torneo, .t-partita { color: var(--c-torneo); }
+.t-gym { color: var(--c-gym); } .t-ultimate { color: var(--c-ultimate); } .t-corsa { color: var(--c-corsa); } .t-torneo, .t-partita { color: var(--c-torneo); }
 .t-riposo { color: var(--c-riposo); } .t-test { color: var(--c-test); } .t-altro { color: var(--c-altro); }
 .tile.t-gym { background: color-mix(in srgb, var(--c-gym) 18%, transparent); }
 .tile.t-ultimate { background: color-mix(in srgb, var(--c-ultimate) 18%, transparent); }
+.tile.t-corsa { background: color-mix(in srgb, var(--c-corsa) 18%, transparent); }
 .tile.t-torneo, .tile.t-partita { background: color-mix(in srgb, var(--c-torneo) 18%, transparent); }
 .tile.t-riposo { background: color-mix(in srgb, var(--c-riposo) 18%, transparent); }
 .tile.t-test { background: color-mix(in srgb, var(--c-test) 18%, transparent); }
@@ -425,7 +428,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .status.saltata, .status.saltato, .status.annullata, .status.annullato { color: var(--skip); }
 .status.saltata i, .status.saltato i, .status.annullata i, .status.annullato i { border-radius: 0; clip-path: polygon(0 12%, 12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%); }
 .status.in_corso { color: var(--accent-text); }
-.status.t-gym { color: var(--c-gym); } .status.t-ultimate { color: var(--c-ultimate); } .status.t-torneo { color: var(--c-torneo); }
+.status.t-gym { color: var(--c-gym); } .status.t-ultimate { color: var(--c-ultimate); } .status.t-corsa { color: var(--c-corsa); } .status.t-torneo { color: var(--c-torneo); }
 .status.t-riposo { color: var(--c-riposo); } .status.t-test { color: var(--c-test); }
 .status.programmata, .status.programmato, .status.non_registrata, .status.spostata { color: var(--label-2); }
 .status.programmata i, .status.programmato i { background: none; border: 2px solid currentColor; }

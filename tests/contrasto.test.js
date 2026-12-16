@@ -21,7 +21,7 @@ const lum = (hex) => {
 };
 export const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-const TESTI = ['label', 'label-2', 'accent-text', 'c-gym', 'c-ultimate', 'c-torneo', 'c-riposo', 'c-test', 'ok', 'partial', 'skip', 'danger', 'info'];
+const TESTI = ['label', 'label-2', 'accent-text', 'c-gym', 'c-ultimate', 'c-corsa', 'c-torneo', 'c-riposo', 'c-test', 'ok', 'partial', 'skip', 'danger', 'info'];
 const SFONDI = ['bg', 'surface', 'surface-2'];
 
 for (const [nome, t] of [['scuro', scuro], ['chiaro', chiaro]]) {

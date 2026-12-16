@@ -14,8 +14,7 @@ import { durataSeduta } from '../core/durata.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, menuOccorrenza, menuAggiungi, dotsFor, runSuggestionAction } from './azioni.js';
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
-import { tipiAttivita, tipiUltimate, ultimateDaOrologio } from '../core/garmin.js';
-import { p } from '../core/parametri.js';
+import { pianoRegistrazione } from '../core/garmin.js';
 
 export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -235,7 +234,7 @@ export async function view(ctx) {
   const giorniGara = garaVicina ? daysBetween(today, garaVicina.date) : 0;
   const riepilogo = [
     plannedWeek ? h('span', null, h('b', { class: 'num' }, String(gymDone)), ` di ${plannedWeek} ${plannedWeek === 1 ? 'seduta' : 'sedute'}`) : h('span', null, h('b', { class: 'num' }, String(gymDone)), gymDone === 1 ? ' seduta' : ' sedute'),
-    evWeek.length ? h('span', null, h('b', { class: 'num' }, String(evDone)), ` di ${evWeek.length} Ultimate e gare`) : null,
+    evWeek.length ? h('span', null, h('b', { class: 'num' }, String(evDone)), ` di ${evWeek.length} attività fuori palestra`) : null,
   ].filter(Boolean);
   root.append(section('Questa settimana', { action: h('a', { href: `#/calendario/settimana/${ws}` }, 'Dettagli') },
     h('div', { class: 'card' },
@@ -253,7 +252,12 @@ export async function view(ctx) {
   // ---- suggerimenti: il primo si legge subito, l'altro sta dietro un tocco (la pagina non si allunga)
   // allenamenti di Ultimate registrati dall'orologio (Garmin, se collegato): minuti misurati, la fatica la scrive l'utente
   const garminGiorni = await repo.listGarminGiorni().catch(() => []);
-  const ultimateOrologio = garminGiorni.length ? ultimateDaOrologio(garminGiorni, tipiUltimate(data.settings.garminTipiUltimate, tipiAttivita(garminGiorni)), addDays(today, -p('garmin.giorniAttivita')), today) : [];
+  // con la registrazione automatica spenta: le attività riconosciute (Ultimate e corsa) che non sono ancora nell'app si propongono qui;
+  // accesa, sono già nel calendario (e qui si chiede solo la fatica)
+  const ultimateOrologio = garminGiorni.length && data.settings.garminRegistraAuto === false
+    ? pianoRegistrazione({ giorni: garminGiorni, events: await repo.listEvents({ withDeleted: true }), impostazioni: data.settings, today }).filter((a) => a.azione === 'crea')
+      .map(({ evento: e }) => ({ tipo: e.type, date: e.date, ids: e.garminIds, minuti: e.orologio.durataMin, ora: e.time, n: e.garminIds.length, distanzaM: e.orologio.distanzaM }))
+    : [];
   const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio });
   if (hints.length) {
     const altri = hints.slice(1);

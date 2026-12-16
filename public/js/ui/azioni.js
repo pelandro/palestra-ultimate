@@ -128,12 +128,13 @@ export async function menuAggiungi(ctx, date = dateStr()) {
   const v = await chooseAction(date === today ? 'Aggiungi' : `Aggiungi · ${formatDate(date, { weekday: true })}`, [
     date <= today ? { label: 'Seduta libera in palestra', value: 'seduta', icon: 'schede' } : null,
     { label: 'Allenamento di Ultimate', value: 'ultimate', icon: 'disco' },
+    { label: 'Corsa', value: 'corsa', icon: 'corsa' },
     { label: 'Torneo o partita', value: 'torneo', icon: 'trofeo' },
     { label: 'Risultato di un test', value: 'test', icon: 'cronometro' },
     { label: 'Altra attività o riposo', value: 'altro', icon: 'calendario' },
   ].filter(Boolean));
   if (v === 'seduta') return conControlloSeduta(ctx, async () => { const w = await startFree(ctx.repo, date === today ? {} : { date }); ctx.go(`#/seduta/${w.id}`); });
-  if (v === 'ultimate' || v === 'torneo') return ctx.go(`#/attivita/nuova?data=${date}&tipo=${v}`);
+  if (v === 'ultimate' || v === 'corsa' || v === 'torneo') return ctx.go(`#/attivita/nuova?data=${date}&tipo=${v}`);
   if (v === 'test') return ctx.go(`#/progressi/test?nuovo=1${date === today ? '' : `&data=${date}`}`);
   if (v === 'altro') return ctx.go(`#/attivita/nuova?data=${date}`);
   return null;

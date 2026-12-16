@@ -270,7 +270,10 @@ async function boot() {
   registraSW();
   await render();
   // Dati Garmin: aggiornamento automatico (solo se collegato e se serve); la pagina Progressi si ridisegna se è aperta e senza pannelli
-  const garminAuto = () => garmin.aggiornaSeServe({ repo: app.repo }, { dopo: () => { if ((location.hash.startsWith('#/progressi') || location.hash === '' || location.hash.startsWith('#/oggi')) && !document.querySelector('#layer .sheet')) render(); } });
+  const ridisegnaSeServe = () => { if ((location.hash.startsWith('#/progressi') || location.hash === '' || location.hash.startsWith('#/oggi') || location.hash.startsWith('#/calendario')) && !document.querySelector('#layer .sheet')) render(); };
+  const garminAuto = () => garmin.aggiornaSeServe({ repo: app.repo }, { dopo: ridisegnaSeServe });
+  // le attività dell'orologio già salvate (anche prima di questa versione) entrano nel calendario all'apertura, senza aspettare un aggiornamento
+  garmin.registraAttivita({ repo: app.repo }).then((n) => { if (n) ridisegnaSeServe(); });
   garminAuto();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') garminAuto(); });
 }
