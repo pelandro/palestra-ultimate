@@ -101,6 +101,9 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(sec(t2) > sec(t1), `+15 s deve allungare il recupero (${t1} → ${t2})`);
   await shot('07-timer-recupero');
   await btn('Chiudi il timer').click();
+  // «Copia» compare solo quando cambierebbe qualcosa: si cambia il carico e si riportano i valori della serie precedente
+  assert.equal(await btn('Copia precedente', { exact: true }).count(), 0, 'con gli stessi valori della serie precedente «Copia» non serve');
+  await btn('Aumenta carico').click();
   await btn('Copia precedente', { exact: true }).click();
   assert.equal(await page.getByLabel('carico (kg)').inputValue(), '20', 'Copia precedente deve riportare 20 kg');
   await btn('Fatta', { exact: true }).click();
@@ -231,7 +234,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.setrow.done');
   assert.match(await page.locator('.setrow.done').first().textContent(), /76 kg \(corpo\) × 12/, 'peso corporeo inserito in automatico');
   // con una zavorra, il carico scritto vale così com'è
-  await page.locator('.setrow', { hasText: 'da fare' }).first().click();
+  await page.locator('.setrow:not(.done)').first().click();
   await page.getByLabel('carico (kg)').fill('86');
   await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
   await btn('Fatta', { exact: true }).click();

@@ -15,12 +15,19 @@ function creaControlli(nota) {
       for (const el of document.querySelectorAll('.btn, .cell .t, .chip, .tab span')) {
         if (vis(el) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && getComputedStyle(el).textOverflow !== 'ellipsis') out.tagliati.push((el.textContent || '').trim().slice(0, 30));
       }
+      // valori mancanti scritti come testo: un `append(null)` del DOM scrive «null» (successo nel pannello «Termina seduta»)
+      out.vuoti = [];
+      const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        if (/(^|[^\p{L}])(null|undefined|NaN)([^\p{L}]|$)/u.test(n.nodeValue) && n.parentElement && !n.parentElement.closest('script, style, .sr') && vis(n.parentElement)) out.vuoti.push(n.nodeValue.trim().slice(0, 40));
+      }
       // per capire da dove viene lo scorrimento: gli elementi che escono dal bordo destro
       out.largi = out.overflow ? [...document.querySelectorAll('#view *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.right > document.documentElement.clientWidth + 1 && !el.closest('svg, .sr'); }).slice(0, 4).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} «${(el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24)}»`) : [];
       return out;
     });
     if (r.overflow) nota(`${nome}: scorrimento orizzontale${r.largi?.length ? ` (escono dal bordo: ${r.largi.join(' | ')})` : ''}`);
     if (r.piccoli.length) nota(`${nome}: controlli piccoli: ${[...new Set(r.piccoli)].slice(0, 6).join(' | ')}`);
+    if (r.vuoti.length) nota(`${nome}: valori mancanti scritti come testo: ${[...new Set(r.vuoti)].slice(0, 4).join(' | ')}`);
     if (r.tagliati.length) nota(`${nome}: testi tagliati: ${[...new Set(r.tagliati)].slice(0, 4).join(' | ')}`);
     await controlloBarre(page, nome);
     await controlloSpazi(page, nome);

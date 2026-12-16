@@ -1,5 +1,5 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, notice, cell, list, groupH, cardHead, segmented } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, cardHead, segmented } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
@@ -135,23 +135,76 @@ export async function view(ctx, { id }) {
     persist();
   }
 
+  // Porta in vista la serie in corso, scorrendo solo #view (il documento non scorre mai) e solo quanto serve. In ordine:
+  // 1. se ci sta, insieme al nome dell'esercizio (si vede «che cosa» si fa: a pannello centrato il nome restava sotto la barra);
+  // 2. altrimenti con il fondo («Fatta») sopra timer e avviso, così sopra restano le serie appena fatte;
+  // 3. se con l'avviso non ci sta, dall'inizio del pannello: l'avviso «Serie fatta · Annulla» dura pochi secondi;
+  // 4. se non ci sta nemmeno così, con «Fatta» sopra il timer (a portata di pollice).
+  function mostraAttiva() {
+    const p = root.querySelector('.panel');
+    const sc = document.getElementById('view');
+    if (!p || !sc) return;
+    const vista = sc.getBoundingClientRect();
+    const fissa = getComputedStyle(bar).position === 'sticky';
+    const alto = (fissa ? bar.getBoundingClientRect().bottom : vista.top) + 8;
+    const timer = document.body.classList.contains('has-rest') ? (pill.firstElementChild?.offsetHeight || 0) + 24 : 0;
+    const basso0 = Math.min(vista.bottom, innerHeight - timer) - 12;
+    const avviso = document.querySelector('.toast')?.getBoundingClientRect().top;
+    const basso = Math.min(basso0, (avviso || Infinity) - 12);
+    const testa = p.closest('.entry')?.querySelector('.entry-head');
+    const pr = p.getBoundingClientRect();
+    const tr = testa ? testa.getBoundingClientRect() : pr;
+    const delta = pr.bottom - tr.top <= basso - alto ? tr.top - alto
+      : pr.height <= basso - alto ? pr.bottom - basso
+        : pr.height <= basso0 - alto ? pr.top - alto
+          : pr.bottom - basso0;
+    if (Math.abs(delta) < 4) return;
+    sc.scrollBy({ top: delta, behavior: riduci() ? 'auto' : 'smooth' });
+  }
+
   // «Ora: esercizio · serie»: compare (sotto la barra) solo quando la serie attiva è fuori schermo; toccandola si va alla serie.
   // (Mai la parola «termina» nel nome del pulsante: «Termina» è il pulsante della seduta.)
   let nowEl = null;
   let io = null;
+  // Titolo della barra: il nome della seduta; quando la serie in corso è in vista ma il nome del suo esercizio è uscito sotto
+  // la barra (serie più in basso nella card), il nome dell'esercizio, come il titolo compatto di iOS: si sa sempre che cosa si fa.
+  let titoloEl = null;
+  let ioTesta = null;
+  let inVista = { pannello: true, testa: true };
+  function aggiornaTitolo() {
+    if (!titoloEl) return;
+    const e = live() && inVista.pannello && !inVista.testa ? w.entries.find((x) => x.sets.some((z) => z.id === active)) : null;
+    const testo = e ? e.exerciseName : w.name;
+    if (titoloEl.textContent !== testo) titoloEl.textContent = testo;
+    titoloEl.classList.toggle('esercizio', !!e);
+  }
   function osservaPannello(panel) {
     io?.disconnect();
+    ioTesta?.disconnect();
     io = null;
+    ioTesta = null;
+    inVista = { pannello: true, testa: true };
+    aggiornaTitolo();
     if (!nowEl) return;
     if (!panel || !('IntersectionObserver' in globalThis)) { nowEl.hidden = false; return; }
     nowEl.hidden = true;
-    io = new IntersectionObserver(([en]) => { if (nowEl) nowEl.hidden = en.intersectionRatio >= 0.5; }, { rootMargin: '-96px 0px 0px 0px', threshold: [0, 0.25, 0.5, 0.75, 1] }); // «fuori schermo» = meno di metà pannello in vista
+    // «fuori schermo» = meno di metà pannello in vista, contando come coperto ciò che sta sotto la barra (la sua altezza vera:
+    // cambia con la dimensione del testo; era fissa a 96 px e una serie mezza nascosta dalla barra non faceva comparire «Ora»)
+    // Al primo disegno la schermata non è ancora nella pagina (altezza 0, stile non calcolato): si rimisura al fotogramma dopo
+    if (!bar.isConnected) requestAnimationFrame(() => { if (bar.isConnected && live()) osservaPannello(root.querySelector('.panel')); });
+    const sotto = getComputedStyle(bar).position === 'sticky' ? Math.round(bar.getBoundingClientRect().height) : 0;
+    io = new IntersectionObserver(([en]) => { inVista.pannello = en.intersectionRatio >= 0.5; if (nowEl) nowEl.hidden = inVista.pannello; aggiornaTitolo(); }, { rootMargin: `-${sotto}px 0px 0px 0px`, threshold: [0, 0.25, 0.5, 0.75, 1] });
     io.observe(panel);
+    const testa = panel.closest('.entry')?.querySelector('.entry-head h2');
+    if (testa && sotto) {
+      ioTesta = new IntersectionObserver(([en]) => { inVista.testa = en.intersectionRatio >= 0.5; aggiornaTitolo(); }, { rootMargin: `-${sotto}px 0px 0px 0px`, threshold: [0, 0.5, 1] });
+      ioTesta.observe(testa);
+    }
   }
   function oraRiga() {
     nowEl = null;
     if (!w.entries.length || !active) return null;
-    const vaiAllaSerie = () => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: riduci() ? 'auto' : 'smooth' });
+    const vaiAllaSerie = () => mostraAttiva();
     const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (!e) return null;
     const unita = unitaSerie(e);
@@ -185,7 +238,7 @@ export async function view(ctx, { id }) {
         recBtn,
         h('button', { class: 'iconbtn sm ghost', 'aria-label': 'Altre azioni della seduta', onClick: menuSeduta }, icon('menu')),
         live() ? h('button', { class: 'navbtn termina', onClick: finishSheet }, 'Termina') : badge(w.status)),
-      h('div', { class: 'mt-1' }, h('div', { class: 'fs-title2 fw-7', style: 'letter-spacing:-0.02em;line-height:1.2' }, w.name),
+      h('div', { class: 'mt-1' }, titoloEl = h('div', { class: 'titolo fs-title2 fw-7' }, w.name),
         live()
           ? h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${cs.fatte}/${planned} serie` : `${cs.fatte} serie`), savedEl)
           : h('div', { class: 'meta' }, h('span', null, formatDate(w.date, { weekday: true })), savedEl)),
@@ -210,8 +263,7 @@ export async function view(ctx, { id }) {
     const time = h('div', { class: 'time num' });
     const lab = h('div', { class: 'lab' });
     // dopo il recupero: quale esercizio e quale serie (così non serve scorrere per saperlo)
-    const prossima = w.entries.find((x) => x.sets.some((z) => z.id === active));
-    const dopo = prossima ? h('div', { class: 'next' }, `Poi: ${prossima.exerciseName}`) : null;
+    const dopo = prossima() ? h('div', { class: 'next' }, `Poi: ${prossima()}`) : null;
     const barra = h('i');
     const box = h('div', { class: 'restpill', role: 'timer', 'aria-label': 'Timer di recupero' },
       h('div', { class: 'restbar', 'aria-hidden': 'true' }, barra),
@@ -235,6 +287,19 @@ export async function view(ctx, { id }) {
     aggiornaRecupero = upd;
     restTick = setInterval(upd, 500);
     replace(pill, box);
+  }
+  // La serie che viene dopo il recupero, a parole. Dello stesso esercizio appena fatto basta «serie 2 di 4 · 80 kg × 5»;
+  // se cambia esercizio, il nome (è la cosa da sapere mentre si prepara l'attrezzo).
+  let ultimoFatto = null; // esercizio dell'ultima serie segnata «Fatta»
+  function prossima() {
+    const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
+    if (!e) return '';
+    const u = unitaDi(e, active);
+    if (!u || e.id !== ultimoFatto) return e.exerciseName;
+    if (u.warmup) return 'riscaldamento';
+    const lav = unitaSerie(e).filter((x) => !x.warmup);
+    const val = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(u.righe[0], e.measure);
+    return `serie ${lav.findIndex((x) => x.id === u.id) + 1} di ${lav.length}${val.includes('—') ? '' : ` · ${val}`}`;
   }
   function startRest(sec) {
     w = { ...w, rest: { endsAt: new Date(Date.now() + sec * 1000).toISOString(), durationSec: sec } };
@@ -287,7 +352,8 @@ export async function view(ctx, { id }) {
     };
     return h('section', { class: `card entry compatta ${stato}`, 'data-entry': e.id },
       h('button', { class: 'compatta-main', 'aria-label': `${stato === 'fatta' ? 'Riapri' : 'Apri'} ${e.exerciseName}`, onClick: apri },
-        h('span', { class: `compatta-stato${stato === 'fatta' ? ' ok' : ''}`, 'aria-hidden': 'true' }, stato === 'fatta' ? icon('spunta') : null),
+        // fatto: la spunta; da fare: il numero d'ordine nella seduta (si vede dove si è e quanto manca)
+        h('span', { class: `compatta-stato${stato === 'fatta' ? ' ok' : ''}`, 'aria-hidden': 'true' }, stato === 'fatta' ? icon('spunta') : String(entryIndex(e.id) + 1)),
         h('span', { class: 'grow', style: 'min-width:0' },
           h('span', { class: 'compatta-nome' }, e.exerciseName),
           h('span', { class: 'compatta-sub num' }, stato === 'fatta' ? `Fatto · ${sub}` : sub))),
@@ -302,10 +368,12 @@ export async function view(ctx, { id }) {
     const card = h('section', { class: `card entry${e.skipped ? ' skipped' : ''}`, 'data-entry': e.id });
     card.append(h('div', { class: 'entry-head' },
       h('div', { class: 'grow' },
-        h('h2', null, h('button', { class: 'namebtn', 'aria-label': `Informazioni su ${e.exerciseName}`, onClick: () => ex && showExercise(ex) }, e.exerciseName)),
+        // il nome apre video e istruzioni: la piccola «i» lo dice senza bisogno di cercarlo nel menu
+        h('h2', null, h('button', { class: 'namebtn', 'aria-label': `Informazioni su ${e.exerciseName}`, onClick: () => ex && showExercise(ex) }, e.exerciseName, ex ? icon('info', 'nameinfo') : null)),
         compagno(w.entries, e.id) ? h('div', { class: 'foot' }, h('span', { class: 'tag' }, 'Superset'), ` ${compagno(w.entries, e.id).primo ? 'poi' : 'dopo'} ${compagno(w.entries, e.id).altro.exerciseName}, un solo recupero`) : null,
         e.replacedFrom ? h('div', { class: 'foot' }, `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}`) : null,
-        e.plan ? h('div', { class: 'plan num' }, describePlan({ ...e.plan, abbinato: false }, e.measure), e.plan.intent ? h('span', { style: 'font-family:var(--font)' }, ` · ${e.plan.intent}`) : '') : null),
+        e.plan ? h('div', { class: 'plan num' }, describePlan({ ...e.plan, abbinato: false }, e.measure), e.plan.intent ? h('span', { style: 'font-family:var(--font)' }, ` · ${e.plan.intent}`) : '') : null,
+        esitoEsercizio(e)),
       h('button', { class: 'iconbtn sm', 'aria-label': `Azioni per ${e.exerciseName}`, onClick: () => entryMenu(e) }, icon('menu'))));
     if (e.skipped) {
       card.append(h('p', { class: 'muted mt-3' }, e.skipReason === 'sostituito' ? 'Sostituito.' : 'Esercizio saltato.'),
@@ -317,11 +385,15 @@ export async function view(ctx, { id }) {
     const corrente = live() && unitaSerie(e).some((u) => u.righe.some((z) => z.id === active));
     const criteri = [corrente || !live() ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean);
     if (criteri.length) card.append(h('p', { class: 'foot mt-2' }, criteri.join(' — ')));
-    if (last) card.append(h('div', { class: 'last' }, 'Ultima volta · ', h('b', { class: 'num' }, lastText(last, e.measure)), ` · ${formatDate(last.date)}`));
+    // Un solo riquadro di contesto: l'ultima volta e, sotto un filo, la proposta di carico (prima erano due blocchi e tre righe)
+    const proposta = e.caricoProposto ? propostaBox(e) : null; // null se non c'è nulla da proporre
+    if (last || proposta) {
+      card.append(h('div', { class: 'last' },
+        last ? h('div', null, 'Ultima volta · ', h('b', { class: 'num' }, lastText(last, e.measure)), ` · ${formatDate(last.date)}`) : null,
+        proposta));
+    }
     const cmp = confrontoUltima(e, last);
     if (cmp) card.append(h('div', { class: 'foot mt-1' }, cmp));
-    const proposta = e.caricoProposto ? propostaBox(e) : null; // null se non c'è nulla da proporre
-    if (proposta) card.append(proposta);
     const box = h('div', { class: 'sets' });
     // Si disegnano le «serie»: nei lavori unilaterali Dx e Sx insieme sono una riga sola (core/lati.js).
     // La numerazione conta solo le serie di lavoro: il riscaldamento si vede come «R» (e, se sono più d'uno, «Riscaldamento 1, 2…»).
@@ -331,13 +403,16 @@ export async function view(ctx, { id }) {
     unitaSerie(e).forEach((u) => {
       const idx = u.warmup ? lavoro : lavoro++;
       const k = u.warmup ? ++risc : 0;
+      // a seduta chiusa la card è il resoconto di ciò che è stato fatto: le serie mai svolte non si elencano come righe vuote
+      // (lo dice già «2 di 3 serie» nella testa); per continuarle c'è «Riapri per continuare»
+      if (!live() && !unitaFatta(u)) return;
       box.append(u.righe.some((z) => z.id === active) ? panel(e, u, idx, last, { k, nRisc }) : row(e, u, idx, { k, nRisc }));
     });
     card.append(box);
     // le card aperte in seduta sono quelle in corso, quelle iniziate e quelle aperte a mano: solo lì servono questi comandi
     if (live()) card.append(h('div', { class: 'row wrap gap-3 mt-2' },
       h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
-      riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', onClick: () => addWarmup(e) }, icon('fiamma'), 'Aggiungi riscaldamento') : null));
+      riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi riscaldamento', onClick: () => addWarmup(e) }, icon('fiamma'), 'Riscaldamento') : null));
     return card;
   }
   // Rispetto all'ultima volta: solo con almeno una serie di lavoro già fatta oggi; a parole, non solo con un colore.
@@ -380,11 +455,13 @@ export async function view(ctx, { id }) {
       redrawEntry(e.id); drawBar();
       toast(`Carico ${kgFmt(proposto)} kg sulle serie ancora da fare`);
     };
-    return h('div', { class: 'row mt-2 gap-2', style: 'flex-wrap:wrap' },
-      proposto && !applicata ? h('button', { class: 'chip', 'aria-label': `${etichetta} ${kgFmt(proposto)} chilogrammi sulle serie da fare`, onClick: applica }, `${etichetta} ${kgFmt(proposto)} kg`) : null,
-      proposto && applicata ? h('span', { class: 'tag' }, `${kgFmt(proposto)} kg applicato`) : null,
-      h('span', { class: 'foot grow', style: 'min-width:140px' }, testo),
-      h('button', { class: 'btn sm plain', onClick: () => spiegaProposta(e) }, 'Perché?'));
+    return h('div', { class: 'proposta' },
+      h('p', null, testo),
+      h('div', { class: 'row gap-2' },
+        proposto && !applicata ? h('button', { class: 'chip', 'aria-label': `${etichetta} ${kgFmt(proposto)} chilogrammi sulle serie da fare`, onClick: applica }, `${etichetta} ${kgFmt(proposto)} kg`) : null,
+        proposto && applicata ? h('span', { class: 'tag' }, `${kgFmt(proposto)} kg applicato`) : null,
+        h('div', { class: 'grow' }),
+        h('button', { class: 'btn sm plain pr-0', onClick: () => spiegaProposta(e) }, 'Perché?')));
   }
   // «Ultima volta»: le serie uguali si raggruppano («20 kg × 8 (×3)»), al massimo tre gruppi
   const lastText = (p, measure) => {
@@ -414,7 +491,7 @@ export async function view(ctx, { id }) {
     active = sid;
     for (const e of w.entries) if (e.sets.some((s) => s.id === prev || s.id === sid)) redrawEntry(e.id);
     drawBar();
-    if (scroll && sid) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    if (scroll && sid) requestAnimationFrame(mostraAttiva);
   }
 
   function row(e, u, i, { k = 0, nRisc = 0 } = {}) {
@@ -427,8 +504,7 @@ export async function view(ctx, { id }) {
     // subito dopo «Fatta» un secondo tocco (doppio tocco) può cadere su questa riga: non deve riaprire la serie appena fatta
     return h('button', { class: `setrow${fatta ? ' done' : ''}${u.warmup ? ' warm' : ''}`, 'data-set': s.id, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${nome}, ${fatta ? 'svolta' : 'da fare'}: ${testo}` },
       h('span', { class: 'n' }, fatta ? icon('spunta') : u.warmup ? 'R' : String(i + 1)),
-      h('span', { class: 'v' }, testo, eff ? h('small', null, `  ${eff}`) : null, flag ? h('small', null, '  · disagio') : null),
-      fatta ? null : h('small', { class: 'muted' }, 'da fare'));
+      h('span', { class: 'v' }, testo, eff ? h('small', null, `  ${eff}`) : null, flag ? h('small', null, '  · disagio') : null));
   }
 
   // Pannello di una serie. `u` è la serie (core/lati.js): una riga, oppure Dx e Sx insieme nei lavori unilaterali.
@@ -545,7 +621,10 @@ export async function view(ctx, { id }) {
       el.append(h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, dopo ? `Poi: ${dopo.exerciseName}, senza recupero.` : 'Fine del giro: poi il recupero.'));
     }
     const actions = h('div', { class: 'row' });
-    if (prevSet && !unitaFatta(u)) {
+    // «Copia» solo quando cambierebbe qualcosa: di solito la serie parte già dai valori della precedente (propagateLoad),
+    // e un pulsante che non fa nulla toglie spazio a «Fatta»
+    const diversa = prevSet && u.righe.some((r) => ['load', 'reps', 'durationSec'].some((k) => (prevSet[k] ?? null) !== (r[k] ?? null)));
+    if (diversa && !unitaFatta(u)) {
       actions.append(h('button', { class: 'btn gray', 'aria-label': 'Copia precedente', title: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', onClick: () => {
         upd({ load: prevSet.load ?? null, reps: prevSet.reps ?? null, durationSec: prevSet.durationSec ?? null });
         toast(i > 0 ? 'Valori della serie precedente' : 'Valori dell\'ultima volta');
@@ -570,6 +649,7 @@ export async function view(ctx, { id }) {
   function finishSet(e, u, ev) {
     if (doppioTocco(ev)) return;
     ultimaFatta = { t: adesso(), x: ev?.clientX ?? 0, y: ev?.clientY ?? 0 };
+    ultimoFatto = e.id;
     unlockAudio();
     tocco();
     const s = u.righe[0];
@@ -587,14 +667,16 @@ export async function view(ctx, { id }) {
     }
     active = firstUndone();
     redrawEntry(e.id);
-    conferma(root.querySelector(`.setrow[data-set="${s.id}"] .n`));
+    // a esercizio finito la card si chiude in una riga con la spunta: la conferma la dà quella spunta
+    const chiusa = cards.get(e.id)?.classList.contains('fatta');
+    conferma(chiusa ? cards.get(e.id).querySelector('.compatta-stato') : root.querySelector(`.setrow[data-set="${s.id}"] .n`));
     const nxtEntry = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (nxtEntry && nxtEntry.id !== e.id) redrawEntry(nxtEntry.id);
     drawBar();
     // il recupero parte solo a fine giro: in un superset, dopo la serie del secondo esercizio (e dura quanto il più lungo dei due)
     const fineGiro = sequenzaSerie(w.entries).find((x) => x.setId === ultimaRiga.id)?.fineGiro !== false;
     if (settings.restAuto && active && !u.warmup && fineGiro) startRest(recuperoDelGiro(w.entries, e.id, ultimaRiga.id, settings.restDefaultSec || 90));
-    if (active) requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    if (active) requestAnimationFrame(mostraAttiva);
     else stopRest();
     // un tocco sbagliato su «Fatta» si annulla subito: la serie torna da fare e il recupero appena partito si ferma
     const restNuovo = w.rest && w.rest !== restPrima ? w.rest : null;
@@ -605,9 +687,9 @@ export async function view(ctx, { id }) {
       if (restNuovo && w.rest === restNuovo) stopRest();
       active = s.id;
       redrawAll(); drawBar();
-      requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      requestAnimationFrame(mostraAttiva);
     };
-    const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : u.warmup ? 'Riscaldamento fatto' : `Serie ${numero} fatta`;
+    const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : u.warmup ? 'Riscaldamento fatto' : chiusa ? `Serie ${numero} fatta: esercizio completato` : `Serie ${numero} fatta`;
     toast(testo, { action: { label: 'Annulla', fn: annulla }, soloQui: true });
   }
 
@@ -635,7 +717,7 @@ export async function view(ctx, { id }) {
     mutateEntry(e.id, (x) => { const r = addRiscaldamento(x, vals, nowIso()); nuovaId = r.nuova.id; return r.entry; });
     active = nuovaId;
     redrawAll(); drawBar();
-    requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: riduci() ? 'auto' : 'smooth' }));
+    requestAnimationFrame(mostraAttiva);
   }
 
   async function entryMenu(e) {
@@ -703,7 +785,7 @@ export async function view(ctx, { id }) {
     persist();
     active = visibleSets(entry)[0]?.id || active;
     redrawAll(); drawBar();
-    requestAnimationFrame(() => root.querySelector('.panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(mostraAttiva);
   }
 
   // ---- chiusura e stato della seduta
@@ -744,30 +826,29 @@ export async function view(ctx, { id }) {
         toast(!ok ? 'Non sono riuscito a salvare: riprova' : status === 'saltata' ? 'Seduta segnata come saltata' : 'Seduta salvata');
         ctx.render();
       };
-      dettagli.append(
-        h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE della seduta, facoltativo)'), rpeRow,
+      // (append di DOM scrive «null» per un valore assente: gli elementi facoltativi si filtrano)
+      dettagli.append(...[
+        h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE 1–10, facoltativo)'), rpeRow,
         h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn, durNote,
-        h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.'));
+        h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.')].filter(Boolean));
       return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
         seg, spiega, dettagli,
         h('div', { class: 'group-h' }, 'Note'), noteIn);
     }, { label: 'Termina seduta', guard: true });
   }
 
-  // A seduta chiusa: previsto e svolto esercizio per esercizio, con la forma dello stato (non solo il colore).
-  function confronto() {
-    if (!['completata', 'parziale'].includes(w.status)) return null;
-    const righe = w.entries.filter((e) => e.plan || visibleSets(e).some((x) => x.done)).map((e) => {
-      // nei lavori unilaterali una serie comprende Dx e Sx (core/lati.js); le sedute con i lati scritti a mano contano le righe
-      const c = conteggioSerie(e);
-      const righeFatte = visibleSets(e).filter((x) => x.done && !x.warmup).length; // anche un solo lato di una serie conta come «in parte»
-      const fatte = c.fatte;
-      const previste = c.previste || null;
-      const stato = e.skipped || !righeFatte ? 'saltata' : previste && fatte < previste ? 'parziale' : 'completata';
-      const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${fatte}${previste ? ` di ${previste}` : ''} serie`;
-      return cell({ title: e.exerciseName, sub, right: badge(stato, stato === 'completata' ? 'Fatto' : stato === 'parziale' ? 'In parte' : 'Non fatto') });
-    });
-    return righe.length ? h('div', { class: 'mb-3' }, groupH('Previsto e svolto'), list(...righe)) : null;
+  // A seduta chiusa: previsto e svolto di un esercizio, con la forma dello stato (non solo il colore). Sta nella testa della sua
+  // card (prima era anche un elenco a parte sopra le card: gli stessi numeri due volte nella stessa schermata).
+  function esitoEsercizio(e) {
+    if (live() || !['completata', 'parziale'].includes(w.status)) return null;
+    if (!e.plan && !visibleSets(e).some((x) => x.done)) return null;
+    // nei lavori unilaterali una serie comprende Dx e Sx (core/lati.js); le sedute con i lati scritti a mano contano le righe
+    const c = conteggioSerie(e);
+    const righeFatte = visibleSets(e).filter((x) => x.done && !x.warmup).length; // anche un solo lato di una serie conta come «in parte»
+    const previste = c.previste || null;
+    const stato = e.skipped || !righeFatte ? 'saltata' : previste && c.fatte < previste ? 'parziale' : 'completata';
+    const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${c.fatte}${previste ? ` di ${previste}` : ''} serie`;
+    return h('div', { class: 'row gap-2 mt-1 fs-foot' }, badge(stato, stato === 'completata' ? 'Fatto' : stato === 'parziale' ? 'In parte' : 'Non fatto'), h('span', { class: 'muted num' }, sub));
   }
 
   function drawSummary() {
@@ -783,7 +864,6 @@ export async function view(ctx, { id }) {
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo della seduta'), h('div', { class: 'mid' }, w.sessionRpe ? `${w.sessionRpe}/10` : '—'))),
       recs.length ? h('div', { class: 'card mb-3' }, cardHead('medaglia', 'Nuovi record misurati', { tint: 't-torneo' }),
         recs.map((r) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted fw-5' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
-      confronto(),
       w.note ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, w.note)) : null,
       w.skipReason ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Motivo'), h('p', null, w.skipReason)) : null,
       w.movedTo ? h('div', { class: 'card mb-3' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null);
