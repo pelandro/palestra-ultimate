@@ -75,3 +75,16 @@ test('Piattaforma: nell\'app nativa il file si scrive nella cache e si condivide
     assert.equal(await condividiFileNativo(new File(['x'], 'c.json')), 'errore');
   } finally { delete globalThis.Capacitor; }
 });
+
+test('App Store Connect: il token è un JWT ES256 valido e la chiave non finisce nei file', async () => {
+  const crypto = await import('node:crypto');
+  const { creaToken } = await import('../ios-app/scripts/asc.mjs');
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const t = creaToken({ keyId: 'ABC123DEFG', issuerId: '11111111-2222-3333-4444-555555555555', chiave: pem, adesso: 1000 });
+  const [i, c, f] = t.split('.');
+  assert.deepEqual(JSON.parse(Buffer.from(i, 'base64url')), { alg: 'ES256', kid: 'ABC123DEFG', typ: 'JWT' });
+  assert.deepEqual(JSON.parse(Buffer.from(c, 'base64url')), { iss: '11111111-2222-3333-4444-555555555555', iat: 1000, exp: 1600, aud: 'appstoreconnect-v1' });
+  assert.ok(crypto.verify('sha256', Buffer.from(`${i}.${c}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(f, 'base64url')), 'firma valida');
+  assert.ok(!/BEGIN (EC )?PRIVATE KEY/.test(leggi('ios-app/scripts/asc.mjs')));
+});

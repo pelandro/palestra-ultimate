@@ -78,6 +78,8 @@ jobs:
         run: |
           echo "VERSIONE=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
           echo "BUNDLE_ID=$(node -p "require('./ios-app/capacitor.config.json').appId")" >> "$GITHUB_ENV"
+      - name: Controllo di App Store Connect (la chiave funziona e l'app esiste)
+        run: node ios-app/scripts/asc.mjs verifica
       - name: Chiave di App Store Connect
         run: |
           printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
@@ -120,6 +122,9 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Gruppo interno di TestFlight (facoltativo)
+        continue-on-error: true
+        run: node ios-app/scripts/asc.mjs gruppo
       - name: Pulizia della chiave
         if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"

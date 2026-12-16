@@ -6,12 +6,13 @@ La stessa app web (`public/`) dentro un involucro iOS nativo (Capacitor), per in
 
 - `ios-app/`: progetto Capacitor 9 (serve Node 24) con il progetto Xcode già pronto (`ios-app/ios/`), icona e schermata iniziale. L'app web viene **copiata dentro il pacchetto** a ogni build (`cap sync`): funziona offline come da Safari e non dipende da Cloudflare.
 - `.github/workflows/testflight.yml`: costruisce l'app su un computer macOS di GitHub, la firma con la tua chiave di App Store Connect e la carica su TestFlight. **Non serve un Mac tuo.**
+- `ios-app/scripts/asc.mjs`: due piccoli controlli sull'API di App Store Connect (la chiave funziona e l'app esiste; gruppo interno di TestFlight). Solo Node, nessuna dipendenza.
 - `public/js/ui/piattaforma.js`: le poche differenze quando l'app gira nell'involucro (condivisione dei file, «installata», aggiornamenti).
 
 ## Una volta sola
 
 1. **Identificativo dell'app.** In `ios-app/capacitor.config.json` c'è `appId`: `it.palestraultimate.app` è un esempio. Se non lo hai già usato, puoi lasciarlo; altrimenti cambialo (lettere minuscole e punti) **prima** del passo 2. Il flusso lo usa da solo.
-2. **App Store Connect → App → «+» → Nuova app**: piattaforma iOS, nome (per esempio «Palestra Ultimate»), lingua italiana, identificativo del bundle uguale a `appId` (se non c'è in elenco: Certificati, identificativi e profili → Identificativi → «+» → App ID), SKU a piacere.
+2. **App Store Connect → App → «+» → Nuova app**: piattaforma iOS, nome (per esempio «Palestra Ultimate»), lingua italiana, identificativo del bundle uguale a `appId`, SKU a piacere. (L'identificativo si registra da solo durante la build; la scheda dell'app invece non si può creare da un programma: Apple vuole che la crei tu. Il flusso controlla che esista **prima** di costruire e, se manca, si ferma subito con il messaggio giusto.)
 3. **App Store Connect → Utenti e accessi → Integrazioni → Chiavi API → «+»**, ruolo **Admin** (serve per far creare i certificati a Xcode). Scarica il file `.p8` (si scarica **una volta sola**) e annota **ID della chiave** e **Issuer ID**.
 4. **Team ID**: developer.apple.com → Account → Appartenenza (10 caratteri).
 5. **GitHub → Settings → Secrets and variables → Actions → New repository secret**, quattro segreti:
@@ -25,7 +26,7 @@ La stessa app web (`public/`) dentro un involucro iOS nativo (Capacitor), per in
 
 1. GitHub → Actions → **App iOS (TestFlight)** → **Run workflow**, ramo `main`, con **«Carica la build su TestFlight»** acceso.
 2. Dopo circa 15–25 minuti la build compare in App Store Connect → TestFlight (qualche minuto di «elaborazione»).
-3. **Test interni**: App Store Connect → TestFlight → Test interni → crea un gruppo, aggiungi il tuo ID Apple. Niente revisione di Apple. Installa dall'app **TestFlight** sull'iPhone.
+3. **Test interni**: a fine flusso il gruppo interno «Interni» viene creato da solo e ci entra il titolare dell'account (passo facoltativo: se non riesce, il flusso va avanti e lo vedi in giallo; in quel caso App Store Connect → TestFlight → Test interni → crea il gruppo e aggiungi il tuo ID Apple). Niente revisione di Apple. Installa dall'app **TestFlight** sull'iPhone.
 4. Numero di versione = quello dell'app (`package.json`); numero di build = numero dell'esecuzione del flusso (cresce da solo).
 
 **Ogni build di TestFlight scade dopo 90 giorni**: ricarica una nuova build prima della scadenza (stessi passi). I dati restano sul telefono.
