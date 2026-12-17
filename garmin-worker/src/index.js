@@ -5,9 +5,14 @@ const MAX_DAYS = 31;
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
 }
+// APP_ORIGIN può contenere più origini separate da virgola (la PWA e l'app per iPhone, «capacitor://localhost»): il confronto resta esatto.
+function originAmmessa(request, env) {
+  const origin = request.headers.get("Origin");
+  return !!origin && String(env.APP_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean).includes(origin);
+}
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  return origin === env.APP_ORIGIN ? { "access-control-allow-origin": origin, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "Authorization, Content-Type", "access-control-max-age": "86400", "vary": "Origin" } : {};
+  return originAmmessa(request, env) ? { "access-control-allow-origin": origin, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "Authorization, Content-Type", "access-control-max-age": "86400", "vary": "Origin" } : {};
 }
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
@@ -76,7 +81,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "palestra-ultimate-garmin" }, 200, cors);
     if (!env.GARMIN_PERSONAL_API_KEY || !env.GARMIN_APP_TOKEN || !env.APP_ORIGIN) return json({ error: "Servizio non configurato" }, 503, cors);
-    if (request.headers.get("Origin") !== env.APP_ORIGIN) return json({ error: "Origine non autorizzata" }, 403, cors);
+    if (!originAmmessa(request, env)) return json({ error: "Origine non autorizzata" }, 403, cors);
     if ((request.headers.get("Authorization") || "") !== "Bearer " + env.GARMIN_APP_TOKEN) return json({ error: "Non autorizzato" }, 401, cors);
     if (url.pathname === "/api/garmin/sync" && request.method === "POST") {
       try {

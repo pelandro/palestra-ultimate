@@ -12,7 +12,7 @@ La Personal API è personale e read-only. La chiave Garmin viene conservata come
 
 ## Configurazione
 
-1. Modifica APP_ORIGIN in wrangler.toml con l'origine esatta della PWA.
+1. Modifica APP_ORIGIN in wrangler.toml con l'origine esatta della PWA; per usare anche l'app per iPhone (TestFlight) aggiungi, separata da virgola, `capacitor://localhost`.
 2. Installa le dipendenze da questa cartella: npm install.
 3. Accedi a Cloudflare: npx wrangler login.
 4. Imposta i secret, senza inserirli in file o commit:
