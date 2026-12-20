@@ -74,6 +74,62 @@ export function muscoliDi(ex) {
   return { diretti: [...diretti], indiretti: indiretti.filter((m) => !diretti.includes(m)) };
 }
 
+// ---- Mappa dei muscoli (ui/mappaMuscoli.js)
+// Salti, frenate, sprint, equilibrio e lanci non entrano nel volume per muscolo (vedi sopra), ma sulla mappa dell'esercizio è
+// utile vedere dove lavorano. Questa classificazione è INDICATIVA, una scelta applicata dell'app: si mostra solo nella pagina
+// dell'esercizio, dichiarata tale, e non entra mai in volume, controlli o creazione delle schede. Mobilità e condizionamento
+// restano senza mappa (lavorano su tutto il corpo o su qualità che non sono un muscolo).
+const MAPPA_INDICATIVA = {
+  jump: [['quadricipiti', 'glutei', 'polpacci'], ['ischiocrurali', 'core']],
+  decel: [['quadricipiti', 'glutei'], ['ischiocrurali', 'adduttori', 'polpacci']],
+  sprint: [['glutei', 'ischiocrurali', 'polpacci'], ['quadricipiti', 'core']],
+  balance: [['polpacci', 'tibiali'], ['glutei']],
+  rotation: [['core'], ['glutei', 'spalle']],
+};
+// Eccezioni per esercizio (stesse regole: solo mappa, mai volume): il movimento li descriverebbe male.
+const MAPPA_PER_ID = {
+  pogo_jump: [['polpacci'], ['quadricipiti']], // saltelli di caviglia: lavora soprattutto il polpaccio
+  push_press: [['spalle', 'tricipiti'], ['quadricipiti', 'glutei', 'core']], // spinta sopra la testa aiutata dalle gambe
+};
+const SENZA_MAPPA = new Set(['mobilita', 'condizionamento']);
+
+// Quale parte della spalla mostrare: davanti nelle spinte, dietro nelle tirate e negli esercizi per la parte posteriore,
+// tutte e due altrimenti (alzate laterali, lanci, prevenzione generica). È un dettaglio della sola mappa: il volume conta
+// «spalle» come un muscolo unico.
+const SPALLA_DIETRO = new Set(['reverse_fly', 'face_pull', 'band_external_rotation', 'prone_ytw']);
+function latoSpalla(ex) {
+  if (ex.pattern === 'pull' || SPALLA_DIETRO.has(ex.id)) return 'dietro';
+  if (['push', 'fly'].includes(ex.pattern)) return 'davanti';
+  return 'entrambe';
+}
+
+// {diretti, indiretti, indicativo, spalla}: muscoli da colorare sulla mappa di UN esercizio. `indicativo` vale true quando
+// l'esercizio non ha volume per muscolo e la mappa usa la classificazione indicativa qui sopra; `spalla` dice quale parte
+// della spalla mostrare ('davanti', 'dietro', 'entrambe').
+export function muscoliPerMappa(ex) {
+  const vuoto = { diretti: [], indiretti: [], indicativo: false, spalla: 'entrambe' };
+  if (!ex || SENZA_MAPPA.has(ex.categoria)) return vuoto;
+  const conVolume = muscoliDi(ex);
+  if (conVolume.diretti.length) return { ...conVolume, indicativo: false, spalla: latoSpalla(ex) };
+  const [diretti, indiretti] = MAPPA_PER_ID[ex.id] || MAPPA_INDICATIVA[ex.pattern] || PER_ID[ex.id] || daPattern(ex);
+  if (!diretti.length) return vuoto;
+  return { diretti: [...diretti], indiretti: indiretti.filter((m) => !diretti.includes(m)), indicativo: true, spalla: latoSpalla(ex) };
+}
+
+// Intensità del colore di ogni muscolo sulla mappa della scheda: da 1 a `mappa.livelli`, in proporzione al muscolo con più
+// serie (0 = nessuna serie). È solo un modo di disegnare i numeri, che restano visibili accanto: non è un giudizio né un
+// confronto con un riferimento.
+export function livelliMuscoli(valori = {}) {
+  const n = p('mappa.livelli');
+  const max = Math.max(0, ...Object.values(valori).filter((v) => Number.isFinite(v)));
+  const out = {};
+  for (const m of Object.keys(MUSCOLI)) {
+    const v = Number(valori[m]) || 0;
+    out[m] = v > 0 && max > 0 ? Math.max(1, Math.ceil((v / max) * n)) : 0;
+  }
+  return out;
+}
+
 export const monoarticolare = (ex) => !!ex && MONO.has(ex.pattern);
 
 // Zone del corpo che l'esercizio carica molto (per le «zone delicate» del profilo). Classificazione prudente e dichiarata:

@@ -9,6 +9,8 @@ import { GRUPPI, CATEGORIE } from '../core/catalog.js';
 import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte } from '../core/volume.js';
 import { conflittiCalendario, faseDelGiorno } from '../core/fase.js';
 import { adattamentoScheda } from '../core/adattamento.js';
+import { volumeFrazionario } from '../core/muscoli.js';
+import { mappaVolume } from './mappaMuscoli.js';
 import { planInRange } from '../core/pianificazione.js';
 
 const livello = { bassa: 'bassa', media: 'media', alta: 'alta' };
@@ -107,6 +109,9 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     out.push(section('Volume della settimana tipo', { info: 'Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.' }, list(...righe, ...extra), h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`),
       ));
     if (scorsaBlocco) out.push(scorsaBlocco);
+    // mappa dei muscoli della settimana tipo (serie frazionarie): un altro modo di leggere lo stesso volume
+    const mappa = mappaVolume(volumeFrazionario(v, exMap).muscoli);
+    if (mappa) out.push(section('Muscoli della settimana tipo', {}, h('div', { class: 'card' }, mappa)));
   }
   const workouts = await repo.listWorkouts();
   const settings = await repo.getSettings();

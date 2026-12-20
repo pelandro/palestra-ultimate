@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.41.0
+
+**Mappa dei muscoli** (proposta della revisione del prodotto, `docs/REVISIONE_PRODOTTO.md`, 4.5).
+- Pagina e pannello dell'esercizio: una sagoma vista davanti e dietro, disegnata in SVG senza immagini esterne, con i muscoli allenati direttamente (pieni) e indirettamente (tenui e tratteggiati: si distinguono anche senza colori). Sotto, gli stessi muscoli scritti a parole e il testo del catalogo («In dettaglio»).
+- Salti, frenate, sprint, equilibrio e lanci, che non hanno volume per muscolo, hanno una mappa **indicativa** (scelta applicata, detta sotto la mappa) che non entra mai in volume, controlli o creazione delle schede. Mobilità e condizionamento restano senza mappa.
+- Analisi della scheda: «Muscoli della settimana tipo», le serie frazionarie per muscolo (diretti 1, indiretti metà) in tre gradini di colore rispetto al muscolo con più serie, con i numeri in tabella e i muscoli senza serie. È un modo di leggere il volume, non un giudizio.
+- Nuovi token `--c-muscolo` e `--mm-corpo` (contrasto ≥ 3:1 verificato nei due temi), parametro `mappa.livelli`.
+
 ## 0.40.0
 
 Revisione del prodotto (documento `docs/REVISIONE_PRODOTTO.md`), in una sola versione.
