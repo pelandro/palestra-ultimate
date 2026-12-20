@@ -72,6 +72,7 @@ Tutti token; contrasto ≥ 4,5:1 nei due temi (`tests/contrasto.test.js`).
 | Testo nel colore d'accento | `--accent-text` | lime | verde scuro leggibile |
 | Scelta selezionata (0.34.0) | `--sel-bg`, `--sel-ring` | #48484a, filo neutro | bianco, filo neutro |
 | Palestra / Ultimate / Gare / Riposo / Test | `--c-gym` (verde-giallo spento, **non** il lime), `--c-ultimate`, `--c-torneo`, `--c-riposo`, `--c-test` | | |
+| Mappa dei muscoli (0.41.0) | `--c-muscolo` (corallo, **non** il lime), sagoma `--mm-corpo`; diretti pieni, indiretti tenui con bordo tratteggiato | #ff8a65 / #48484a | #b5400f / #d1d1d6 |
 | Esito: fatto / parziale / saltato | `--ok`, `--partial`, `--skip` (sempre con la forma: ●, ◆, ✕) | | |
 | Distruttivo | `--danger` | | |
 | Informazione | `--info` | | |

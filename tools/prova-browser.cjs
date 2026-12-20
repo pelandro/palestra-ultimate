@@ -290,9 +290,14 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('a.cell:has-text("Tecnica del back squat")'); // video curato, con canale e data di verifica
   assert.ok(await page.locator('a.cell:has-text("Squat University")').count() && await page.locator('a.cell:has-text("verificato il")').count(), 'il video curato mostra canale e data di verifica');
   await page.waitForSelector('text=Cerca altri video');
+  // mappa dei muscoli (0.41.0): sagoma davanti e dietro, diretti e indiretti scritti anche a parole
+  assert.equal(await page.locator('.mappa-blocco .mm-svg').count(), 2, 'la pagina dell\'esercizio mostra la mappa davanti e dietro');
+  assert.ok(await page.locator('.mm-voce:has-text("Diretti: Quadricipiti, Glutei")').count(), 'la mappa dice a parole i muscoli diretti');
+  assert.ok(await page.locator('.mappa-blocco .mm-m.mm-l3').count() > 0 && await page.locator('.mappa-blocco .mm-m.mm-ind').count() > 0, 'diretti pieni e indiretti tratteggiati');
   await shot('20-esercizio');
   await vai('esercizi/sled_push');
   await page.waitForSelector('text=Cerca su YouTube'); // nessun video curato: resta la ricerca di ripiego
+  assert.equal(await page.locator('.mappa-blocco').count(), 0, 'il condizionamento non ha la mappa dei muscoli');
   await vai('profilo');
   await page.waitForSelector('.cell:has-text("Versione")');
   const ver = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8').match(/"version": "([^"]+)"/)[1];
@@ -688,7 +693,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('46-esercizi-schiena');
   await vai('esercizi/barbell_row');
   await page.waitForSelector('text=Come proporlo');
-  assert.ok(await page.locator('text=Muscoli coinvolti').count(), 'i muscoli coinvolti');
+  assert.ok(await page.locator('.mappa-blocco').count() && await page.locator('.foot:has-text("In dettaglio:")').count(), 'i muscoli coinvolti: mappa e testo del catalogo');
   assert.ok(await page.locator('.card:has-text("3 × 6–10")').count(), 'la proposta di partenza: 3 × 6–10');
   await shot('47-esercizio-come-proporlo');
   // l'esercizio entra in una scheda con i valori di partenza della proposta (e il gruppo muscolare si può filtrare nel selettore)

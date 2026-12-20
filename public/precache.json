@@ -79,6 +79,7 @@
   "js/ui/gesti.js",
   "js/ui/guidata.js",
   "js/ui/kit.js",
+  "js/ui/mappaMuscoli.js",
   "js/ui/movimento.js",
   "js/ui/oggi.js",
   "js/ui/piattaforma.js",

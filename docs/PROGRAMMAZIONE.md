@@ -146,6 +146,14 @@ seduta, `carichi.js`).
 indirettamente (da movimento, gruppo e piano, con eccezioni per esercizio), monoarticolare o multiarticolare, fatica (alta, media,
 bassa), tipo di contrazione, zone caricate.
 
+**Mappa dei muscoli** (0.41.0, `muscoliPerMappa`, `livelliMuscoli`, `ui/mappaMuscoli.js`): una sagoma davanti e dietro disegnata in
+SVG, senza immagini esterne. Nella pagina dell'esercizio colora i muscoli diretti (pieni) e indiretti (tenui e tratteggiati) di
+`muscoliDi`; per salti, frenate, sprint, equilibrio e lanci, che non hanno volume per muscolo, usa una classificazione **indicativa**
+(scelta applicata, dichiarata sotto la mappa) che non entra mai in volume, controlli o creazione; mobilità e condizionamento non hanno
+mappa. Nell'Analisi della scheda colora le serie frazionarie della settimana tipo (`volumeFrazionario`) in `mappa.livelli` gradini
+rispetto al muscolo con più serie: è un modo di disegnare i numeri (sempre scritti accanto), non un giudizio né un confronto con il
+riferimento.
+
 **Volume per muscolo.** Si conta in serie **frazionarie**: 1 per i muscoli diretti, `volume.pesoIndiretto` per gli indiretti (MB41);
 una serie unilaterale vecchia (senza `perLato`) vale metà. Il riferimento minimo a settimana (`volumeRiferimento`) dipende
 dall'obiettivo: massa `dose.ipertrofiaMin` (MB32) o `dose.ipertrofiaAllenato` con almeno un anno di esperienza (scelta); forza e
@@ -507,6 +515,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `blocco.settimaneMin` | 2 | scelta applicata | Durata minima di un blocco di scheda che l'utente può impostare, in settimane. |
 | `blocco.settimaneMax` | 16 | scelta applicata | Durata massima di un blocco di scheda che l'utente può impostare, in settimane. |
 | `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |
+| `mappa.livelli` | 3 | scelta applicata | Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto. |
 | `test.recuperoTraProveSec` | 120 | scelta applicata | Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare). |
 
 ## Che cosa dicono le ricerche (e che cosa no)

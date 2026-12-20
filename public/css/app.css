@@ -34,6 +34,8 @@
   --c-riposo: #9d9bff;
   --c-test: #cf7bf7;
   --c-altro: #a1a1a8;
+  --c-muscolo: #ff8a65; /* mappa dei muscoli: muscoli allenati (mai il lime dell'accento) */
+  --mm-corpo: #48484a;  /* mappa dei muscoli: sagoma */
   /* esiti */
   --ok: #30d158;
   --partial: #ffd60a;
@@ -148,6 +150,8 @@
   --c-riposo: #5856d6;
   --c-test: #8e3fbf;
   --c-altro: #6c6c70;
+  --c-muscolo: #b5400f;
+  --mm-corpo: #d1d1d6;
   --ok: #16773a;
   --partial: #9a5c00;
   --skip: #d70015;
@@ -876,6 +880,27 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .chart-data summary::before { content: '▸'; margin-right: 6px; font-size: var(--fs-cap); }
 .chart-data[open] summary::before { content: '▾'; }
 .chart-data .tw { overflow-x: auto; }
+/* Mappa dei muscoli (ui/mappaMuscoli.js): sagoma davanti e dietro. Diretti pieni, indiretti tenui con il bordo tratteggiato
+   (forma oltre al colore); nella scheda tre gradini di colore in proporzione al muscolo con più serie. */
+.mappa-muscoli { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); max-width: 300px; margin: 0 auto; }
+.mm-vista { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.mm-svg { display: block; width: 100%; max-width: 130px; height: auto; }
+.mm-didascalia { font-size: var(--fs-foot); color: var(--label-2); margin-top: var(--sp-1); }
+.mm-corpo { fill: var(--mm-corpo); }
+.mm-m { fill: var(--mm-corpo); stroke: var(--surface); stroke-width: 0.8; stroke-linejoin: round; }
+.mm-l1 { fill: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-corpo)); }
+.mm-l2 { fill: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-corpo)); }
+.mm-l3 { fill: var(--c-muscolo); }
+.mm-m.mm-ind { stroke: var(--c-muscolo); stroke-width: 1; stroke-dasharray: 2 1.6; }
+.mm-legenda { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-sub); color: var(--label); }
+.mm-voce { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.mm-chiave { flex: none; width: 16px; height: 16px; border-radius: var(--r-pill); margin-top: 2px; background: var(--mm-corpo); }
+.mm-chiave.mm-l1 { background: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-corpo)); }
+.mm-chiave.mm-l2 { background: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-corpo)); }
+.mm-chiave.mm-l3 { background: var(--c-muscolo); }
+.mm-chiave.mm-ind { border: 1.5px dashed var(--c-muscolo); }
+.mm-scala { flex-direction: row; align-items: center; justify-content: center; }
+.mm-scala .mm-chiave { margin-top: 0; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); }
 .chart-table th, .chart-table td { text-align: left; padding: 7px 8px 7px 0; border-top: 0.5px solid var(--sep); font-weight: 500; vertical-align: top; }
 .chart-table thead th { font-size: var(--fs-cap); color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; border-top: 0; }

@@ -6,6 +6,7 @@ import { describePlan } from '../core/programs.js';
 import { kgFmt } from '../core/calc.js';
 import { formatDate } from '../core/dates.js';
 import { finishWorkout, suggestStatus } from '../core/workout.js';
+import { mappaEsercizio } from './mappaMuscoli.js';
 
 export function setText(s, measure) {
   const side = s.side ? `${s.side === 'dx' ? 'Dx' : 'Sx'} · ` : '';
@@ -76,11 +77,18 @@ function line(title, text) {
   return text ? h('div', null, h('div', { class: 'group-h ml-0' }, title), h('p', { style: 'line-height:1.45' }, text)) : null;
 }
 
+// Muscoli nel pannello dell'esercizio: mappa (se c'è) e testo del catalogo.
+function muscoliBlocco(ex) {
+  const mappa = mappaEsercizio(ex);
+  if (!mappa) return ex.muscoli ? line('Muscoli coinvolti', ex.muscoli) : null;
+  return h('div', null, h('div', { class: 'group-h ml-0' }, 'Muscoli'), mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null);
+}
+
 export function exerciseInfoBody(ex) {
   return h('div', null,
     tagsFor(ex),
     ex.equipment?.length ? h('p', { class: 'foot mt-3' }, `Attrezzatura: ${equipmentText(ex)}`) : null,
-    ex.muscoli ? line('Muscoli coinvolti', ex.muscoli) : null,
+    muscoliBlocco(ex),
     line('Come si esegue', ex.instructions),
     line('Errori comuni', ex.errors),
     line('Quando fermarsi', ex.stop),
