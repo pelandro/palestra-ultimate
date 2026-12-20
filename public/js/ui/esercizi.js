@@ -49,11 +49,11 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   if (ex.equipment?.length) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));
   const videoSlot = h('div');
   const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);
-  // mappa dei muscoli (0.41.0): sagoma con diretti e indiretti; il testo del catalogo resta sotto, più preciso
+  come.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
+  // mappa dei muscoli (0.41.0) dopo come si fa (la cosa principale resta in cima); il testo del catalogo sotto, più preciso
   const mappa = mappaEsercizio(ex);
   if (mappa) come.append(groupH('Muscoli'), h('div', { class: 'card' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
   else if (ex.muscoli) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
-  come.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
   if (ex.proposta) come.append(groupH('Come proporlo'), proposalBlock(ex));
   if (ex.caution) come.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))));
   come.append(videoSlot);

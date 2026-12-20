@@ -86,18 +86,34 @@ const MAPPA_INDICATIVA = {
   balance: [['polpacci', 'tibiali'], ['glutei']],
   rotation: [['core'], ['glutei', 'spalle']],
 };
+// Eccezioni per esercizio (stesse regole: solo mappa, mai volume): il movimento li descriverebbe male.
+const MAPPA_PER_ID = {
+  pogo_jump: [['polpacci'], ['quadricipiti']], // saltelli di caviglia: lavora soprattutto il polpaccio
+  push_press: [['spalle', 'tricipiti'], ['quadricipiti', 'glutei', 'core']], // spinta sopra la testa aiutata dalle gambe
+};
 const SENZA_MAPPA = new Set(['mobilita', 'condizionamento']);
 
-// {diretti, indiretti, indicativo}: muscoli da colorare sulla mappa di UN esercizio. `indicativo` vale true quando l'esercizio
-// non ha volume per muscolo e la mappa usa la classificazione indicativa qui sopra.
+// Quale parte della spalla mostrare: davanti nelle spinte, dietro nelle tirate e negli esercizi per la parte posteriore,
+// tutte e due altrimenti (alzate laterali, lanci, prevenzione generica). È un dettaglio della sola mappa: il volume conta
+// «spalle» come un muscolo unico.
+const SPALLA_DIETRO = new Set(['reverse_fly', 'face_pull', 'band_external_rotation', 'prone_ytw']);
+function latoSpalla(ex) {
+  if (ex.pattern === 'pull' || SPALLA_DIETRO.has(ex.id)) return 'dietro';
+  if (['push', 'fly'].includes(ex.pattern)) return 'davanti';
+  return 'entrambe';
+}
+
+// {diretti, indiretti, indicativo, spalla}: muscoli da colorare sulla mappa di UN esercizio. `indicativo` vale true quando
+// l'esercizio non ha volume per muscolo e la mappa usa la classificazione indicativa qui sopra; `spalla` dice quale parte
+// della spalla mostrare ('davanti', 'dietro', 'entrambe').
 export function muscoliPerMappa(ex) {
-  const vuoto = { diretti: [], indiretti: [], indicativo: false };
+  const vuoto = { diretti: [], indiretti: [], indicativo: false, spalla: 'entrambe' };
   if (!ex || SENZA_MAPPA.has(ex.categoria)) return vuoto;
   const conVolume = muscoliDi(ex);
-  if (conVolume.diretti.length) return { ...conVolume, indicativo: false };
-  const [diretti, indiretti] = MAPPA_INDICATIVA[ex.pattern] || PER_ID[ex.id] || daPattern(ex);
+  if (conVolume.diretti.length) return { ...conVolume, indicativo: false, spalla: latoSpalla(ex) };
+  const [diretti, indiretti] = MAPPA_PER_ID[ex.id] || MAPPA_INDICATIVA[ex.pattern] || PER_ID[ex.id] || daPattern(ex);
   if (!diretti.length) return vuoto;
-  return { diretti: [...diretti], indiretti: indiretti.filter((m) => !diretti.includes(m)), indicativo: true };
+  return { diretti: [...diretti], indiretti: indiretti.filter((m) => !diretti.includes(m)), indicativo: true, spalla: latoSpalla(ex) };
 }
 
 // Intensità del colore di ogni muscolo sulla mappa della scheda: da 1 a `mappa.livelli`, in proporzione al muscolo con più

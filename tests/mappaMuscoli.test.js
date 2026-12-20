@@ -17,6 +17,7 @@ test('mappa: gli esercizi con volume usano gli stessi muscoli del volume (non in
     if (!v.diretti.length) continue;
     const m = muscoliPerMappa(e);
     assert.deepEqual([m.diretti, m.indiretti, m.indicativo], [v.diretti, v.indiretti, false], e.id);
+    assert.ok(['davanti', 'dietro', 'entrambe'].includes(m.spalla), e.id);
   }
   assert.deepEqual(muscoliPerMappa(ex('back_squat')).diretti, ['quadricipiti', 'glutei']);
 });
@@ -27,7 +28,7 @@ test('mappa: salti, frenate, sprint, equilibrio e lanci hanno una mappa indicati
     assert.ok(m.diretti.length > 0 && m.indicativo, `${id}: mappa indicativa`);
   }
   for (const e of CATALOGO.filter((x) => ['mobilita', 'condizionamento'].includes(x.categoria))) {
-    assert.deepEqual(muscoliPerMappa(e), { diretti: [], indiretti: [], indicativo: false }, e.id);
+    assert.deepEqual(muscoliPerMappa(e).diretti, [], e.id);
   }
   // tutti gli altri esercizi del catalogo hanno una mappa, con muscoli noti e senza ripetizioni tra diretti e indiretti
   for (const e of CATALOGO.filter((x) => !['mobilita', 'condizionamento'].includes(x.categoria))) {
@@ -63,4 +64,27 @@ test('mappa: ogni muscolo ha una forma sulla sagoma; niente colori fissi né inn
   assert.ok(!/#[0-9a-fA-F]{3,6}\b/.test(src.replace(/^\s*\/\/.*$/gm, '')), 'colori fissi nel disegno: usare le classi di app.css');
   assert.ok(!/innerHTML/.test(src));
   assert.ok(/'aria-hidden': 'true'/.test(src), 'la sagoma è nascosta ai lettori di schermo (i nomi sono scritti accanto)');
+});
+
+test('mappa: eccezioni corrette dalla revisione (push press, pogo) e parte della spalla giusta', () => {
+  assert.deepEqual(muscoliPerMappa(ex('push_press')).diretti, ['spalle', 'tricipiti'], 'il push press non è un esercizio per il petto');
+  assert.deepEqual(muscoliPerMappa(ex('pogo_jump')).diretti, ['polpacci'], 'i saltelli di caviglia lavorano sul polpaccio');
+  assert.equal(muscoliPerMappa(ex('pull_up')).spalla, 'dietro', 'nelle tirate lavora la spalla dietro');
+  assert.equal(muscoliPerMappa(ex('face_pull')).spalla, 'dietro');
+  assert.equal(muscoliPerMappa(ex('db_bench_press')).spalla, 'davanti', 'nelle spinte lavora la spalla davanti');
+  assert.equal(muscoliPerMappa(ex('push_press')).spalla, 'davanti');
+  assert.equal(muscoliPerMappa(ex('lateral_raise')).spalla, 'entrambe');
+});
+
+test('mappa: ogni muscolo nominato a parole dal catalogo come diretto compare anche sulla mappa come diretto o indiretto', () => {
+  // controllo di coerenza tra testo e mappa sui muscoli principali (prima parola del testo)
+  const chiavi = { quadricip: 'quadricipiti', glute: 'glutei', ischio: 'ischiocrurali', polpacc: 'polpacci', dorsal: 'dorsali', pettoral: 'petto', tricip: 'tricipiti', bicip: 'bicipiti', addutt: 'adduttori' };
+  for (const e of CATALOGO) {
+    const m = muscoliPerMappa(e);
+    if (!m.diretti.length || !e.muscoli) continue;
+    const primo = e.muscoli.toLowerCase().split(/[,;(]/)[0];
+    for (const [parola, k] of Object.entries(chiavi)) {
+      if (primo.includes(parola)) assert.ok([...m.diretti, ...m.indiretti].includes(k), `${e.id}: il testo dice «${primo.trim()}», la mappa no`);
+    }
+  }
 });

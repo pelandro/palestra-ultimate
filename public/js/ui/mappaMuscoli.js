@@ -39,7 +39,7 @@ const BRACCIO = 'M24,50 C19,52 18,62 19,72 C20,76 24,76 25,72 C27,64 27,56 24,50
 const AVAMBRACCIO = 'M18,86 C15,94 14,104 14,114 C15,117 18,117 19,114 C21,104 23,94 24,86 Z';
 
 const DAVANTI = [
-  { m: 'spalle', d: SPALLA },
+  { m: 'spalle', d: SPALLA, spalla: 'davanti' },
   { m: 'petto', d: 'M49,37 C43,36 37,37 35,40 C33,46 33,52 36,56 C40,59 46,59 49,57 Z' },
   { m: 'bicipiti', d: BRACCIO },
   { m: 'avambracci', d: AVAMBRACCIO },
@@ -51,7 +51,7 @@ const DAVANTI = [
 
 const DIETRO = [
   { m: 'trapezi', d: 'M50,26 C47,30 40,32 34,34 C40,38 45,46 50,62 C55,46 60,38 66,34 C60,32 53,30 50,26 Z', centro: true },
-  { m: 'spalle', d: SPALLA },
+  { m: 'spalle', d: SPALLA, spalla: 'dietro' },
   { m: 'dorsali', d: 'M35,44 C40,46 46,52 48,60 L48,84 C44,82 39,78 36,74 C34,64 33,52 35,44 Z' },
   { m: 'lombari', d: 'M44,86 L56,86 L57,104 L43,104 Z', centro: true },
   { m: 'tricipiti', d: BRACCIO },
@@ -67,7 +67,7 @@ function forma(f, cls) {
   return f.e ? el(f.e, { ...f.a, class: cls }) : el('path', { d: f.d, class: cls });
 }
 
-// `stato(m)` → classi della forma del muscolo m ('' = non coinvolto).
+// `stato(m, forma)` → classi della forma del muscolo m ('' = non coinvolto).
 function sagoma(forme, stato) {
   const svg = el('svg', { viewBox: '0 0 100 232', class: 'mm-svg', 'aria-hidden': 'true', focusable: 'false' });
   // prima tutta la sagoma (le due metà), poi tutti i muscoli: altrimenti la metà a specchio coprirebbe quelli sull'asse
@@ -81,7 +81,7 @@ function sagoma(forme, stato) {
     svg.append(sinistra, destra);
   };
   strato(CORPO, () => 'mm-corpo');
-  strato(forme, (f) => `mm-m ${stato(f.m)}`.trim());
+  strato(forme, (f) => `mm-m ${stato(f.m, f)}`.trim());
   return svg;
 }
 
@@ -97,11 +97,14 @@ const nomi = (lista) => lista.map((m) => MUSCOLI[m] || m).join(', ');
 
 // Pagina e pannello dell'esercizio. Restituisce null se l'esercizio non ha mappa (mobilità, condizionamento, movimento ignoto).
 export function mappaEsercizio(ex) {
-  const { diretti, indiretti, indicativo } = muscoliPerMappa(ex);
+  const { diretti, indiretti, indicativo, spalla } = muscoliPerMappa(ex);
   if (!diretti.length) return null;
   const d = new Set(diretti);
   const i = new Set(indiretti);
-  const stato = (m) => (d.has(m) ? 'mm-l3' : i.has(m) ? 'mm-l1 mm-ind' : '');
+  const stato = (m, f) => {
+    if (f.spalla && spalla !== 'entrambe' && f.spalla !== spalla) return ''; // spinta: spalla davanti; tirata: dietro
+    return d.has(m) ? 'mm-l3' : i.has(m) ? 'mm-l1 mm-ind' : '';
+  };
   return h('div', { class: 'mappa-blocco' },
     figura(stato),
     h('div', { class: 'mm-legenda' },
@@ -129,7 +132,7 @@ export function mappaVolume(muscoli = {}) {
     figura((m) => classe(livelli[m])),
     h('div', { class: 'mm-legenda mm-scala', 'aria-hidden': 'true' },
       h('span', { class: 'foot' }, 'Meno serie'), h('span', { class: 'mm-chiave mm-l1' }), h('span', { class: 'mm-chiave mm-l2' }), h('span', { class: 'mm-chiave mm-l3' }), h('span', { class: 'foot' }, 'Più serie')),
-    h('p', { class: 'foot mt-2' }, `Più serie: ${ordinati.slice(0, 3).map((m) => `${MUSCOLI[m]} ${fmt(muscoli[m])}`).join(' · ')}.`, senza.length ? ` Senza serie: ${nomi(senza)}.` : ''),
+    h('p', { class: 'foot mt-2' }, `Più serie: ${nomi(ordinati.slice(0, 3))}.`, senza.length ? ` Senza serie: ${nomi(senza)}.` : ''),
     h('details', { class: 'chart-data' }, h('summary', null, 'Serie per muscolo'), h('div', { class: 'tw' }, tabella)),
     groupF('Ogni serie conta 1 per i muscoli che allena direttamente e metà per quelli che coinvolge. Il colore è in proporzione al muscolo con più serie: non dice se sono tante o poche. Salti, sprint, lanci e mobilità non sono contati; il riscaldamento nemmeno.'));
 }

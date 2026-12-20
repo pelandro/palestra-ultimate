@@ -882,6 +882,8 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .chart-data .tw { overflow-x: auto; }
 /* Mappa dei muscoli (ui/mappaMuscoli.js): sagoma davanti e dietro. Diretti pieni, indiretti tenui con il bordo tratteggiato
    (forma oltre al colore); nella scheda tre gradini di colore in proporzione al muscolo con più serie. */
+/* sui grandi schermi legenda e note restano sotto la sagoma, non al bordo della card */
+.mappa-blocco { max-width: 420px; margin-left: auto; margin-right: auto; }
 .mappa-muscoli { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); max-width: 300px; margin: 0 auto; }
 .mm-vista { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .mm-svg { display: block; width: 100%; max-width: 130px; height: auto; }
@@ -891,14 +893,17 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .mm-l1 { fill: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-corpo)); }
 .mm-l2 { fill: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-corpo)); }
 .mm-l3 { fill: var(--c-muscolo); }
-.mm-m.mm-ind { stroke: var(--c-muscolo); stroke-width: 1; stroke-dasharray: 2 1.6; }
+/* gradini tenui: bordo pieno del colore dei muscoli, così ogni muscolo coinvolto si distingue dalla sagoma (≥ 3:1) */
+.mm-m.mm-l1, .mm-m.mm-l2 { stroke: var(--c-muscolo); stroke-width: 1; }
+.mm-m.mm-ind { stroke-dasharray: 2 1.6; }
 .mm-legenda { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-sub); color: var(--label); }
 .mm-voce { display: flex; align-items: flex-start; gap: var(--sp-2); }
 .mm-chiave { flex: none; width: 16px; height: 16px; border-radius: var(--r-pill); margin-top: 2px; background: var(--mm-corpo); }
 .mm-chiave.mm-l1 { background: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-corpo)); }
 .mm-chiave.mm-l2 { background: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-corpo)); }
 .mm-chiave.mm-l3 { background: var(--c-muscolo); }
-.mm-chiave.mm-ind { border: 1.5px dashed var(--c-muscolo); }
+.mm-chiave.mm-l1, .mm-chiave.mm-l2 { border: 1.5px solid var(--c-muscolo); }
+.mm-chiave.mm-ind { border-style: dashed; }
 .mm-scala { flex-direction: row; align-items: center; justify-content: center; }
 .mm-scala .mm-chiave { margin-top: 0; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); }

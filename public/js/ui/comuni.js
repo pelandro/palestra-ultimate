@@ -81,17 +81,18 @@ function line(title, text) {
 function muscoliBlocco(ex) {
   const mappa = mappaEsercizio(ex);
   if (!mappa) return ex.muscoli ? line('Muscoli coinvolti', ex.muscoli) : null;
-  return h('div', null, h('div', { class: 'group-h ml-0' }, 'Muscoli'), mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null);
+  // nel pannello (spesso aperto in seduta) basta la mappa con i nomi: il testo lungo resta nella pagina completa
+  return h('div', null, h('div', { class: 'group-h ml-0' }, 'Muscoli'), mappa);
 }
 
 export function exerciseInfoBody(ex) {
   return h('div', null,
     tagsFor(ex),
     ex.equipment?.length ? h('p', { class: 'foot mt-3' }, `Attrezzatura: ${equipmentText(ex)}`) : null,
-    muscoliBlocco(ex),
     line('Come si esegue', ex.instructions),
     line('Errori comuni', ex.errors),
     line('Quando fermarsi', ex.stop),
+    muscoliBlocco(ex),
     ex.proposta ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Come proporlo'), proposalBlock(ex)) : null,
     ex.caution ? h('div', { class: 'notice warn mt-4' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))) : null,
     ex.userNote ? line('La tua nota', ex.userNote) : null,
