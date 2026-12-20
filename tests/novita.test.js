@@ -56,10 +56,10 @@ test('test atletici: confronto solo tra serie omogenee, protocollo diverso segna
   assert.equal(bestOf(s, cmj.better).value, 42);
   const ch = lastChange(s, cmj.better);
   assert.equal(ch.delta, -1);
-  assert.equal(ch.improved, false);
+  assert.equal(ch.improved, null);
   assert.equal(ch.protocolDiffers, true);
   // per i tempi «meno è meglio»
-  const sp = [{ value: 1.9, date: 'a', createdAt: 'a' }, { value: 1.85, date: 'b', createdAt: 'b' }];
+  const sp = [{ value: 1.9, protocol: 'video', date: 'a', createdAt: 'a' }, { value: 1.85, protocol: 'video', date: 'b', createdAt: 'b' }];
   assert.equal(lastChange(sp, s10.better).improved, true);
   assert.equal(formatTestValue(1.854, s10), '1,85 s');
   // lati separati

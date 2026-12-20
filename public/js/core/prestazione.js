@@ -4,11 +4,11 @@
 // Niente cause: un test migliorato e una buona costanza in palestra stanno uno accanto all'altra, ma non si dimostra che una
 // abbia prodotto l'altra (MB12, MB14: il trasferimento sull'Ultimate non è direttamente stabilito). L'app non misura il gioco,
 // la velocità massima (serve uno sprint lanciato, che l'utente può aggiungere come test suo) né la rapidità di decisione.
-import { groupSeries, bestOf } from './testAtletici.js';
+import { groupSeries, bestOf, metodoTest, stessoMetodo } from './testAtletici.js';
 import { storiaStime } from './carichi.js';
 import { isCounted } from './calc.js';
 import { daysBetween } from './dates.js';
-import { isActive } from './eventi.js';
+import { isActive, eventDays } from './eventi.js';
 import { p } from './parametri.js';
 
 export const CAPACITA = {
@@ -23,20 +23,25 @@ export const capacitaDi = (typeId) => Object.keys(CAPACITA).find((k) => CAPACITA
 // Soglia sotto la quale un cambiamento non si distingue dalla variabilità del test, dalle ricerche (MB26): CMJ dal coefficiente di
 // variazione; sprint 10 e 20 m dalla variazione minima rilevabile con fotocellule (solo se il protocollo lo indica);
 // per gli altri test una soglia di partenza non validata.
-const CON_FOTOCELLULE = /fotocell|photocell|timing gate|cancelletti/i;
+const CON_FOTOCELLULE = /^(fotocellule|photocells|timing gates|cancelletti)(?:$|[ ,:])/i;
 const CON_STRUMENTO = /fotocell|photocell|timing gate|cancelletti|radar|laser|video/i;
-export function sogliaCambio(typeId, protocol = '') {
+export function sogliaCambio(typeId, protocol = '', instrument = '') {
   if (typeId === 'cmj') return { pct: p('prestazione.cmjVariabilitaPct'), fonte: 'coefficiente di variazione del CMJ (MB26)' };
-  if (typeId === 'sprint_10' && CON_FOTOCELLULE.test(protocol)) return { assoluta: p('prestazione.mdcSprint10'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
-  if (typeId === 'sprint_20' && CON_FOTOCELLULE.test(protocol)) return { assoluta: p('prestazione.mdcSprint20'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
+  if (typeId === 'sprint_10' && (instrument ? instrument === 'fotocellule' : CON_FOTOCELLULE.test(protocol.trim()))) return { assoluta: p('prestazione.mdcSprint10'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
+  if (typeId === 'sprint_20' && (instrument ? instrument === 'fotocellule' : CON_FOTOCELLULE.test(protocol.trim()))) return { assoluta: p('prestazione.mdcSprint20'), fonte: 'variazione minima rilevabile con fotocellule (MB26)' };
   if (typeId === 'yoyo_ir1') return { pct: p('prestazione.cvYoyo'), fonte: 'coefficiente di variazione dello Yo-Yo IR1 (MB40)' };
-  if (typeId === 'sprint_lanciato') return { pct: p('prestazione.cambioMinimoPct'), fonte: CON_STRUMENTO.test(protocol) ? 'soglia di partenza, non validata (con strumenti validi la ricerca riporta una variabilità sotto il 2,5%: documento 05)' : 'soglia di partenza: indica fotocellule, radar o video, senza i quali la velocità massima non è affidabile (MB40)' };
+  if (typeId === 'sprint_lanciato') return { pct: p('prestazione.cambioMinimoPct'), fonte: (['fotocellule', 'radar', 'video'].includes(instrument) || (!instrument && CON_STRUMENTO.test(protocol))) ? 'soglia di partenza, non validata (con strumenti validi la ricerca riporta una variabilità sotto il 2,5%: documento 05)' : 'soglia di partenza: indica fotocellule, radar o video, senza i quali la velocità massima non è affidabile (MB40)' };
   return { pct: p('prestazione.cambioMinimoPct'), fonte: 'soglia di partenza, non validata per questo test' };
 }
 
-const norm = (s) => String(s || '').trim().toLowerCase();
 const round1 = (n) => Math.round(n * 10) / 10;
-const migliore = (a, b, better) => (better === 'lower' ? a < b : a > b);
+export function variazioneTest(prima, dopo, better, soglia) {
+  const delta = Number((dopo - prima).toFixed(9));
+  const pct = delta / prima * 100;
+  const piccolo = soglia.assoluta != null ? Math.abs(delta) < soglia.assoluta : Math.abs(pct) + 1e-9 < soglia.pct;
+  const meglio = better === 'lower' ? delta < 0 : delta > 0;
+  return { delta, pct: round1(pct), stato: piccolo || delta === 0 ? 'stabile' : meglio ? 'migliorato' : 'peggiorato' };
+}
 
 // Peso corporeo a una data, dalla cronologia del profilo (le variazioni di «pesoKg») e dal valore attuale.
 export function pesiDaStorico(history, pesoAttuale = null) {
@@ -54,7 +59,7 @@ export function pesoAl(pesi, date) {
 }
 
 // Test vicini a una gara (±2 giorni): il confronto è meno affidabile.
-const vicinoAGara = (date, events) => events.some((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && Math.abs(daysBetween(date, e.date)) <= p('prestazione.giorniDaGara'));
+const vicinoAGara = (date, events) => events.some((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status !== 'saltato' && eventDays(e).some((d) => Math.abs(daysBetween(date, d)) <= p('prestazione.giorniDaGara')));
 
 // Una voce per ogni serie di risultati confrontabili.
 export function confrontoTest({ tests, types, from, to, events = [], pesi = null }) {
@@ -67,21 +72,27 @@ export function confrontoTest({ tests, types, from, to, events = [], pesi = null
     const voce = { key, typeId: t.id, capacita: capacitaDi(t.id), label: t.breve || t.label, side: serie[0].side || null, exerciseId: serie[0].exerciseId || null, reps: serie[0].reps || null, unit: t.unit, better: t.better, dec: t.dec, totale: serie.length, nelPeriodo: nelPeriodo.length, valori: serie.map((r) => ({ date: r.date, value: r.value })) };
     if (!nelPeriodo.length) { out.push({ ...voce, stato: 'nessun-dato-nel-periodo', ultimo: serie[serie.length - 1] }); continue; }
     const ultimo = nelPeriodo[nelPeriodo.length - 1];
-    const base = prima.length ? prima[prima.length - 1] : nelPeriodo.length >= p('prestazione.minimoMisure') ? nelPeriodo[0] : null;
+    const stesso = (r) => stessoMetodo(r, ultimo);
+    const disponibili = [...prima, ...nelPeriodo.slice(0, -1)].filter((r) => r.date !== ultimo.date);
+    const base = prima.filter(stesso).at(-1) || disponibili.find(stesso);
     const note = [];
-    if (vicinoAGara(ultimo.date, events) || (base && vicinoAGara(base.date, events))) note.push('Uno dei due test è vicino a una gara: il confronto può essere meno affidabile.');
-    if (!base || serie.length < p('prestazione.minimoMisure')) { out.push({ ...voce, stato: 'dati-insufficienti', ultimo, base: null, note: [...note, `Serve almeno un secondo risultato dello stesso test per confrontare.`] }); continue; }
-    const delta = Math.round((ultimo.value - base.value) * 100) / 100;
-    const pct = round1((delta / base.value) * 100);
-    const protocolloDiverso = norm(ultimo.protocol) !== norm(base.protocol);
-    let stato;
-    const soglia = sogliaCambio(t.id, ultimo.protocol);
+    if (!base) {
+      const altro = disponibili.at(-1);
+      const stato = !metodoTest(ultimo) || (altro && !metodoTest(altro)) ? 'metodo-mancante' : altro ? 'protocollo-diverso' : 'dati-insufficienti';
+      const testo = {
+        'metodo-mancante': 'Conferma il metodo di misura prima di confrontare.',
+        'protocollo-diverso': 'I test disponibili sono stati misurati con protocolli diversi.',
+        'dati-insufficienti': 'Serve un secondo risultato in un giorno diverso, con lo stesso metodo.',
+      }[stato];
+      out.push({ ...voce, stato, ultimo, base: altro || null, note: [testo] });
+      continue;
+    }
+    if (vicinoAGara(ultimo.date, events) || vicinoAGara(base.date, events)) note.push('Uno dei due test è vicino a una gara: il confronto può essere meno affidabile.');
+    const soglia = sogliaCambio(t.id, ultimo.protocol, ultimo.instrument);
+    const cambio = variazioneTest(base.value, ultimo.value, t.better, soglia);
     const giorniTra = daysBetween(base.date, ultimo.date);
-    if (giorniTra < p('prestazione.giorniMinimiTest')) note.push(`I due test sono a ${giorniTra} ${giorniTra === 1 ? 'giorno' : 'giorni'} di distanza: la finestra più usata negli studi è di ${p('prestazione.giorniMinimiTest')} giorni.`);
-    if (protocolloDiverso) { stato = 'protocollo-diverso'; note.push('I due test hanno protocolli diversi (per esempio un altro metodo di misura): non sono confrontabili.'); }
-    else if (soglia.assoluta != null ? Math.abs(delta) < soglia.assoluta : Math.abs(pct) < soglia.pct) stato = 'stabile';
-    else stato = migliore(ultimo.value, base.value, t.better) ? 'migliorato' : 'peggiorato';
-    const v = { ...voce, stato, ultimo, base, delta, pct, giorni: giorniTra, soglia, note, migliore: bestOf(serie, t.better) };
+    if (giorniTra < p('prestazione.giorniMinimiTest')) note.push('Le misure sono a ' + giorniTra + ' giorni di distanza. Negli studi la finestra più usata è di ' + p('prestazione.giorniMinimiTest') + ' giorni.');
+    const v = { ...voce, valori: voce.valori.filter((_, i) => stesso(serie[i])), ...cambio, ultimo, base, giorni: giorniTra, soglia, note, migliore: bestOf(serie.filter((r) => r.date <= to && stesso(r)), t.better) };
     // forza relativa (carico ÷ peso corporeo): solo per le prove di forza e solo se si conosce il peso
     if (t.id === 'forza' && pesi) {
       const p1 = pesoAl(pesi, ultimo.date); const p0 = pesoAl(pesi, base.date);
@@ -92,17 +103,17 @@ export function confrontoTest({ tests, types, from, to, events = [], pesi = null
     }
     out.push(v);
   }
-  const ordine = { migliorato: 0, peggiorato: 1, stabile: 2, 'protocollo-diverso': 3, 'dati-insufficienti': 4, 'nessun-dato-nel-periodo': 5 };
+  const ordine = { migliorato: 0, peggiorato: 1, stabile: 2, 'protocollo-diverso': 3, 'metodo-mancante': 4, 'dati-insufficienti': 5, 'nessun-dato-nel-periodo': 6 };
   return out.sort((a, b) => (ordine[a.stato] - ordine[b.stato]) || a.label.localeCompare(b.label));
 }
 
 // Differenza tra i lati (Dx e Sx) negli ultimi risultati dello stesso test: descrittiva, mai una diagnosi.
-export function differenzaLati(tests, types) {
+export function differenzaLati(tests, types, { from = '', to = '9999-12-31' } = {}) {
   const out = [];
   for (const t of types.filter((x) => x.sided)) {
-    const ultimo = (lato) => [...tests].filter((r) => !r.deletedAt && r.typeId === t.id && r.side === lato).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).pop();
+    const ultimo = (lato) => tests.filter((r) => !r.deletedAt && r.date >= from && r.date <= to && r.typeId === t.id && r.side === lato).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).pop();
     const dx = ultimo('dx'); const sx = ultimo('sx');
-    if (!dx || !sx || Math.abs(daysBetween(dx.date, sx.date)) > p('prestazione.giorniLatiVicini')) continue;
+    if (!dx || !sx || !stessoMetodo(dx, sx) || dx.exerciseId !== sx.exerciseId || dx.reps !== sx.reps || Math.abs(daysBetween(dx.date, sx.date)) > p('prestazione.giorniLatiVicini')) continue;
     const alto = Math.max(dx.value, sx.value); const basso = Math.min(dx.value, sx.value);
     out.push({ typeId: t.id, label: t.breve || t.label, dx: dx.value, sx: sx.value, unit: t.unit, diffPct: round1(((alto - basso) / alto) * 100), dec: t.dec, date: dx.date > sx.date ? dx.date : sx.date });
   }
@@ -145,6 +156,6 @@ export function lettura(confronti, { costanza = null, periodoGiorni = null } = {
   let testo = `Su ${confrontabili} test confrontabili: ${parti.join(', ')}.`;
   if (costanza && costanza.previste > 0) testo += ` Nello stesso periodo hai svolto ${costanza.svolte} sedute su ${costanza.previste} previste. Le due cose si affiancano, ma non dimostrano che una abbia causato l'altra.`;
   if (periodoGiorni != null && periodoGiorni < p('prestazione.periodoBreveGiorni')) limiti.push('Il periodo è breve: i risultati possono variare per errore di misura o per il giorno.');
-  return { n, confrontabili, titolo: n.peggiorato > n.migliorato ? 'Alcuni segnali in calo' : n.migliorato ? 'Segnali nel complesso positivi' : 'Andamento stabile', testo, limiti };
+  return { n, confrontabili, titolo: n.peggiorato > n.migliorato ? 'Alcuni segnali in calo' : n.migliorato > n.peggiorato ? 'Segnali nel complesso positivi' : n.migliorato ? 'Risultati misti' : 'Entro la variabilità', testo, limiti };
 }
 

@@ -52,7 +52,7 @@ export async function hub(ctx) {
     cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
     cell({ icon: 'polso', tint: 't-info', title: 'Collegamento Garmin', sub: statoGarmin(garminGiorni), href: '#/profilo/garmin' }),
     cell({ icon: 'orologio', tint: 't-ultimate', title: 'Promemoria', sub: 'Sedute, tornei, test e backup nel Calendario del telefono', href: '#/profilo/promemoria' }),
-    cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultimo backup oggi' : `Ultimo backup ${days} giorni fa`, href: '#/profilo/backup' })));
+    cell({ icon: 'archivio', tint: days === null || days >= settings.backupReminderDays ? 't-danger' : 't-info', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultima esportazione oggi' : `Ultima esportazione ${days} giorni fa`, href: '#/profilo/backup' })));
   // «Chiedi una scheda a Claude» sta in Schede, accanto alle schede: non si ripete qui
   // Identificativo dei file in uso: lo comunica il service worker attivo (se c'è).
   const build = h('span', { class: 'num' }, '…');
@@ -84,6 +84,9 @@ export async function dati(ctx, params) {
     const lab = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items.map((i) => [i.key, i.label])));
     const radice = page({ title: 'Dati atleta', back: { href: '#/profilo', label: 'Profilo' } });
     if (isProfileEmpty(profile)) radice.append(notice('info', 'Nessun campo è obbligatorio e nessun valore viene inventato: compila quello che vuoi, quando vuoi.'));
+    const utili = [['esperienzaPalestra', 'esperienza'], ['giorniDisponibili', 'giorni disponibili'], ['attrezzatura', 'attrezzatura'], ['obiettivoPrimario', 'obiettivo principale']]
+      .filter(([k]) => !campoCompilato(profile, k)).map(([, nome]) => nome);
+    if (utili.length) radice.append(h('p', { class: 'foot mx-1 mb-3' }, 'Per personalizzare la prossima scheda puoi indicare ' + utili.join(', ') + '.'));
     radice.append(list(...PROFILE_FIELDS.map((g, i) => {
       const fatti = g.items.filter((f) => campoCompilato(profile, f.key)).length;
       return cell({ title: g.group, sub: fatti ? `${fatti} di ${g.items.length} compilati` : 'Da compilare', href: `#/profilo/dati/${i}` });
@@ -299,11 +302,11 @@ export async function backup(ctx) {
   root.append(h('div', { class: 'card' },
     h('div', { class: 'grid2', style: 'grid-template-columns:repeat(4,1fr);text-align:center' },
       ...[[workouts.length, 'sedute'], [programs.filter((p) => !p.eliminata).length, 'schede'], [events.length, 'attività'], [tests.length, 'test']].map(([n, l]) => h('div', null, h('div', { class: 'mid' }, String(n)), h('div', { class: 'foot' }, l)))),
-    h('p', { class: 'foot mt-3', style: 'text-align:center' }, days === null ? 'Non hai ancora fatto nessun backup.' : `Ultimo backup: ${formatDate(settings.lastBackupAt.slice(0, 10))}${days ? ` (${days} giorni fa)` : ' (oggi)'}.`)));
+    h('p', { class: 'foot mt-3', style: 'text-align:center' }, days === null ? 'Nessuna esportazione del backup registrata.' : `Ultima esportazione · ${formatDate(settings.lastBackupAt.slice(0, 10))}${days ? ` (${days} giorni fa)` : ' (oggi)'}.`)));
   root.append(h('div', { class: 'stack mt-4' },
     h('button', { class: 'btn primary block', onClick: () => esportaFile(fileBackup, ctx) }, icon('scarica'), 'Esporta backup completo'),
     h('button', { class: 'btn gray block', onClick: () => esportaFile(fileCsv, ctx, { segna: false }) }, icon('scarica'), 'Esporta serie in CSV')));
-  root.append(groupF('Il backup è un file JSON aperto che puoi conservare dove vuoi (File, iCloud Drive, e-mail). Il CSV contiene le serie, per i fogli di calcolo.'));
+  root.append(groupF('Il backup JSON contiene anche dati personali. Conservalo in una posizione privata e verifica che il file si apra. Il CSV contiene le serie per i fogli di calcolo.'));
   // il ripristino sostituisce i dati: sta separato dalle esportazioni, in una sezione sua
   root.append(groupH('Ripristino'), h('div', { class: 'stack' },
     h('label', { class: 'btn gray block', style: 'cursor:pointer' }, icon('carica'), 'Ripristina da backup',
@@ -327,8 +330,11 @@ async function restore(file, ctx, fileAttuali) {
     return;
   }
   const c = check.counts;
+  const attuali = validateBackup(JSON.parse(await fileAttuali.text())).counts;
   openSheet((close) => h('div', null, sheetBar('Ripristinare questo backup?', { onCancel: close }),
     h('p', null, `Contiene ${c.workouts || 0} sedute, ${c.programs || 0} schede, ${c.events || 0} attività e ${c.tests || 0} test${obj.exportedAt ? `, esportati il ${formatDate(obj.exportedAt.slice(0, 10))}` : ''}.`),
+    h('div', { class: 'list mt-3' }, ...[['workouts', 'Sedute'], ['programs', 'Schede'], ['events', 'Attività'], ['tests', 'Test']].map(([key, title]) =>
+      cell({ title, sub: 'Sul dispositivo → nel backup', value: (attuali?.[key] || 0) + ' → ' + (c[key] || 0), chevron: false }))),
     obj.formato === 1 ? h('p', { class: 'foot mt-2' }, 'Backup di una versione precedente: viene convertito senza perdere nulla.') : null,
     h('div', { class: 'notice danger mt-3' }, icon('attenzione'), h('div', null, 'I dati attuali di questo dispositivo verranno SOSTITUITI da quelli del backup.')),
     h('div', { class: 'stack mt-3' },
@@ -403,7 +409,7 @@ export async function promemoria(ctx) {
       sw('Sedute previste', nSed ? `Le prossime 4 settimane (${nSed}). Avviso la mattina alle 8.` : 'Nessuna seduta prevista nelle prossime 4 settimane.', 'sedute'),
       sw('Tornei e attività', nAtt ? `In programma (${nAtt}). Avviso il giorno prima alle 18.` : 'Nessuna attività in programma.', 'attivita'),
       sw('Ripeti i test atletici', 'Ogni 6 settimane, come promemoria ricorrente.', 'test'),
-      sw('Fai il backup', `Ogni ${Math.max(1, Math.round((data.settings.backupReminderDays || 14) / 7))} settimane, come promemoria ricorrente.`, 'backup')),
+      sw('Fai il backup', `Ogni ${data.settings.backupReminderDays || 14} giorni, come promemoria ricorrente.`, 'backup')),
     btn, info,
-    groupF('È una copia di oggi: se cambi scheda o date, esporta di nuovo (gli eventi si aggiornano invece di duplicarsi). Nel file ci sono solo nomi di sedute e attività, date e brevi frasi.'));
+    groupF('È una copia di oggi: se cambi scheda o date, esporta di nuovo e controlla nel Calendario gli eventi già importati. Nel file ci sono solo nomi di sedute e attività, date e brevi frasi.'));
 }

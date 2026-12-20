@@ -27,6 +27,8 @@ test('durata: riscaldamento, ripetizioni, preparazione, recuperi e cambi; i lati
   const sup = durataSeduta(seduta('C', [], pe('db_bench_press', 3, { repsMin: 8, repsMax: 8, restSec: 60 }), pe('one_arm_db_row', 3, { repsMin: 8, repsMax: 8, restSec: 90, perLato: false, abbinato: true })), exMap, { riscaldamento: false });
   const senza = durataSeduta(seduta('C', [], pe('db_bench_press', 3, { repsMin: 8, repsMax: 8, restSec: 60 }), pe('one_arm_db_row', 3, { repsMin: 8, repsMax: 8, restSec: 90, perLato: false })), exMap, { riscaldamento: false });
   assert.ok(sup.secondi < senza.secondi);
+  assert.equal(sup.blocchi.length, 1);
+  assert.equal(sup.blocchi[0].secondi, sup.secondi);
   // senza recupero scritto si usa quello predefinito
   assert.ok(durataSeduta(seduta('D', [], { exerciseId: 'goblet_squat', sets: 3, repsMin: 8, repsMax: 8 }), exMap, { recuperoPredefinito: 120 }).secondi > durataSeduta(seduta('D', [], { exerciseId: 'goblet_squat', sets: 3, repsMin: 8, repsMax: 8 }), exMap, { recuperoPredefinito: 60 }).secondi);
 });
@@ -38,6 +40,9 @@ test('durata: oltre il tempo disponibile si propone di togliere prima i compleme
   assert.match(r.proposte[0].testo, /Panca|Pushdown|Push|Curl|tricipiti|curl/i);
   assert.ok(!r.proposte.some((x) => /Nordic/.test(x.testo)), 'la prevenzione non si toglie');
   assert.deepEqual(proposteRiduzione(s, exMap, { minuti: 300 }).proposte, []);
+  const solo = seduta('B', [], pe('back_squat', 4), pe('db_curl', 3));
+  const daTogliere = proposteRiduzione(solo, exMap, { minuti: 15, priorita: ['forza'] }).proposte[0];
+  assert.equal(daTogliere.risparmioSec, durataSeduta(solo, exMap).secondi - durataSeduta({ exercises: solo.exercises.slice(0, 1) }, exMap).secondi);
 });
 
 test('controlli: ogni voce ha livello, area, perché, affidabilità e soluzione', () => {

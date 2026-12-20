@@ -51,7 +51,7 @@ export async function view(ctx, { id }) {
   const v = prog.active;
   const oggi = dateStr();
   const fase = faseDelGiorno({ today: oggi, events, workouts });
-  const decisioni = revisioneScheda({ version: v, exMap, workouts, fase, passo: (ex) => passoPer(ex, settings) });
+  const decisioni = revisioneScheda({ version: v, programId: prog.id, exMap, workouts, fase, passo: (ex) => passoPer(ex, settings) });
   const root = page({ title: 'Progressione', sub: prog.name, back: { href: `#/schede/${prog.id}`, label: 'Scheda' } });
   root.append(avvisoFase(fase.etichetta, fase.indicazione + (fase.note.length ? ` ${fase.note.join(' ')}` : '')));
   if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) {
@@ -65,7 +65,8 @@ export async function view(ctx, { id }) {
     return cell({ title: d.nome, sub: sess?.name, right: h('span', { class: 'tag' }, AZIONI[d.azione][0]), onClick: () => dettaglio(d, pe, sess) });
   };
   const daCambiare = ['aumenta', 'riduci', 'varia', 'chiedi'].flatMap((a) => decisioni.filter((d) => d.azione === a));
-  const vaBene = decisioni.filter((d) => ['mantieni', 'dati'].includes(d.azione));
+  const vaBene = decisioni.filter((d) => d.azione === 'mantieni');
+  const senzaDati = decisioni.filter((d) => d.azione === 'dati');
   root.append(section('Da cambiare', { info: 'Si guarda solo il lavoro svolto: servono almeno 2 sedute allo stesso carico per proporre di salire. Gli esercizi principali, di potenza e di prevenzione restano gli stessi: si cambiano solo con un motivo concreto. I complementari possono variare di più.' },
     daCambiare.length ? list(...daCambiare.map(riga)) : h('div', { class: 'card muted' }, 'Per ora nulla da cambiare.')));
   if (vaBene.length) {
@@ -73,6 +74,8 @@ export async function view(ctx, { id }) {
     const box = h('div', { class: 'mt-2', hidden: true }, list(...vaBene.map(riga)));
     root.append(h('div', { class: 'sec' }, h('button', { class: 'btn sm plain pl-1', 'aria-expanded': 'false', onClick: (ev) => { box.hidden = !box.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!box.hidden)); ev.currentTarget.textContent = box.hidden ? etichetta : 'Nascondi'; } }, etichetta), box));
   }
+
+  if (senzaDati.length) root.append(section('Dati insufficienti', {}, list(...senzaDati.map(riga))));
 
   async function applica(variazione, titolo, opzioniMotivo) {
     const m = await chiediMotivo({ titolo, ...opzioniMotivo });

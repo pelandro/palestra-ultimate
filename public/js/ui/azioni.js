@@ -1,6 +1,6 @@
 // Dati e azioni condivise da Oggi, Calendario e suggerimenti: sedute previste e svolte, attività.
 import { h, openSheet, sheetBar, chooseAction, toast } from './kit.js';
-import { occurrences, resolvePlan, hasSchedule } from '../core/pianificazione.js';
+import { planInRange, hasSchedule } from '../core/pianificazione.js';
 import { eventsOn } from '../core/eventi.js';
 import { dateStr, addDays, formatDate } from '../core/dates.js';
 import { startFromProgram, startFree } from '../data/sessione.js';
@@ -20,7 +20,7 @@ export function dotsFor(items) {
     const shape = st === 'parziale' ? 'partial' : ['saltata', 'saltato'].includes(st) ? 'skip' : DONE.includes(st) ? '' : 'planned';
     dots.push(h('i', { class: `t-${type} ${shape}` }));
   }
-  return dots.slice(0, 4);
+  return dots.length > 4 ? [...dots.slice(0, 2), h('small', { class: 'cal-extra', 'aria-hidden': 'true' }, '+' + (dots.length - 2))] : dots;
 }
 
 export async function loadData(repo) {
@@ -29,7 +29,7 @@ export async function loadData(repo) {
 }
 
 export function planFor(data, from, to, today = dateStr()) {
-  return resolvePlan(occurrences(data.programs, from, to), data.workouts, today);
+  return planInRange(data.programs, data.workouts, from, to, today);
 }
 
 export function scheduleSet(data) {
@@ -97,7 +97,6 @@ export async function faiOggi(ctx, occ) {
   const oggi = planFor(data, today, today, today).items.find((o) => o.programId === occ.programId && o.sessionId === occ.sessionId && ['programmata', 'non_registrata'].includes(o.status));
   if (oggi) return startAt(ctx, oggi, today);
   return conControlloSeduta(ctx, async () => {
-    if (occ.moveRecordId) await repo.cancelWorkout(occ.moveRecordId);
     await repo.moveOccurrence(occ, today);
     const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today, plannedDate: occ.planned || occ.date });
     go(`#/seduta/${w.id}`);
@@ -140,9 +139,34 @@ export async function menuAggiungi(ctx, date = dateStr()) {
   return null;
 }
 
-function startAt(ctx, occ, date) {
+// Dal dettaglio di una scheda, l'utente può registrare una seduta diversa al
+// posto di quella prevista. L'identità della seduta svolta rimane nello storico.
+export async function avviaSedutaScheda(ctx, programId, versionId, sessionId) {
+  const { repo, go } = ctx;
+  const oggi = dateStr();
+  const data = await loadData(repo);
+  const candidates = planFor(data, oggi, oggi, oggi).items.filter((o) => o.programId === programId && o.status === 'programmata');
+  const esatte = candidates.filter((o) => o.sessionId === sessionId);
+  let scelta = esatte.length === 1 ? esatte[0] : null;
+  if (!scelta && candidates.length) {
+    const v = await chooseAction('Come vuoi registrare la seduta?', [
+      ...candidates.map((o) => ({ label: 'Al posto di «' + o.sessionName + '»' + (o.movedFrom ? ' (spostata dal ' + formatDate(o.movedFrom) + ')' : ''), value: o.key, icon: 'scambia' })),
+      { label: 'Come seduta extra', value: 'extra', icon: 'piu' },
+    ]);
+    if (!v) return;
+    scelta = candidates.find((o) => o.key === v);
+  }
   return conControlloSeduta(ctx, async () => {
-    const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date });
+    const w = await startFromProgram(repo, programId, versionId, sessionId, {
+      date: oggi, plannedDate: scelta?.planned || scelta?.date, plannedSessionId: scelta?.sessionId || null, fuoriProgramma: !scelta,
+    });
+    go('#/seduta/' + w.id);
+  });
+}
+
+export function startAt(ctx, occ, date, { alleggerita = false } = {}) {
+  return conControlloSeduta(ctx, async () => {
+    const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date, alleggerita });
     ctx.go(`#/seduta/${w.id}`);
   });
 }
@@ -181,8 +205,7 @@ export function moveOccurrence(ctx, occ) {
       const err = h('p', { class: 'foot', style: 'color:var(--danger);min-height:18px' });
       const save = async () => {
         if (!input.value || input.value === occ.date) { err.textContent = 'Scegli un giorno diverso.'; return; }
-        // una seduta già spostata si sposta di nuovo partendo dal giorno originale
-        if (occ.moveRecordId) await ctx.repo.cancelWorkout(occ.moveRecordId);
+        // Conserva lo spostamento precedente: annullare questo riporta a quello.
         const rec = await ctx.repo.moveOccurrence(occ, input.value);
         close();
         undoToast(`Spostata a ${formatDate(input.value)}`, async () => { await ctx.repo.cancelWorkout(rec.id); ctx.render(); });

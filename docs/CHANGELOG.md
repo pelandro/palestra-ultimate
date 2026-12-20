@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.39.0
+
+- Pianificazione coerente tra settimane, anche quando si sposta due volte la stessa seduta. Una seduta diversa si collega al piano con una scelta esplicita.
+- Progressione separata per seduta quando un esercizio ricorre nella stessa scheda, con dose di partenza e protezione delle correzioni manuali.
+- Sostituzioni che rispettano riscaldamento e serie per lato, registrazione facoltativa della qualità, variante di seduta ridotta a ridosso di una gara.
+- Test con metodo di misura riutilizzabile e soglie calcolate prima dell’arrotondamento. Totali del carico con copertura delle registrazioni e ripartizione coerente dei tornei.
+- Anteprima della scheda e dei conflitti della prima settimana, stima dei minuti per blocco, comandi della seduta più leggibili e confronto dei dati prima del ripristino.
+- Riepilogo per Claude con periodo effettivo e controllo sui testi delle registrazioni. L’abbinamento Garmin su più giorni conserva tutte le tracce e permette di confermare i minuti misurati o inserire quelli effettivi.
+
 ## 0.38.3
 
 La barra delle schede nativa diventa il componente vero di iOS (segnalato dalla prova: la 0.38.2 rispondeva al tocco ma non si poteva trascinare e sembrava «una roba buttata lì»). Solo nell'app nativa.

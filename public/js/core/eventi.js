@@ -61,6 +61,7 @@ export function normalizeEvent(e) {
       rpe: num(out.actual.rpe),
       games: num(out.actual.games),
       note: String(out.actual.note || '').trim(),
+      ...contestoCampo(out.actual),
     };
   }
   // dall'orologio (facoltativo): id delle attività di Garmin e le loro misure copiate nell'attività (come la prescrizione nella seduta:
@@ -84,10 +85,17 @@ export function normalizeEvent(e) {
 
 // Registrazione per giornata (tornei e attività di più giorni): { 'AAAA-MM-GG': { games, durationMin, rpe, note } }.
 // Contiene solo le giornate compilate; i campi non compilati restano null.
-export function normalizzaGiornata(r) {
-  return { games: num(r?.games), durationMin: num(r?.durationMin), rpe: num(r?.rpe), note: String(r?.note || '').trim() };
+function contestoCampo(r) {
+  return {
+    ...(typeof r?.azioniIntense === 'boolean' ? { azioniIntense: r.azioniIntense } : {}),
+    ...(num(r?.durationMin) > 0 && ['orologio', 'manuale'].includes(r?.fonteDurata) ? { fonteDurata: r.fonteDurata } : {}),
+  };
 }
-const giornataVuota = (r) => r.games == null && r.durationMin == null && r.rpe == null && !r.note;
+
+export function normalizzaGiornata(r) {
+  return { games: num(r?.games), durationMin: num(r?.durationMin), rpe: num(r?.rpe), note: String(r?.note || '').trim(), ...contestoCampo(r) };
+}
+const giornataVuota = (r) => r.games == null && r.durationMin == null && r.rpe == null && !r.note && r.azioniIntense == null;
 function normalizzaGiornate(obj) {
   const out = {};
   for (const [date, r] of Object.entries(obj || {})) {
@@ -164,7 +172,7 @@ export function eventDayRows(e) {
   const mode = recordingMode(e);
   return days.map((date) => {
     const r = mode === 'giornaliera' ? e.dailyActual[date] || null : null;
-    return { date, registrata: !!r, games: r?.games ?? null, durationMin: r?.durationMin ?? null, rpe: r?.rpe ?? null, note: r?.note || '', load: caricoDi(r) };
+    return { date, registrata: !!r, games: r?.games ?? null, durationMin: r?.durationMin ?? null, rpe: r?.rpe ?? null, note: r?.note || '', ...contestoCampo(r), load: caricoDi(r) };
   });
 }
 
@@ -179,7 +187,9 @@ export function loadByDay(e) {
   if (l == null) return [];
   const days = eventDays(e);
   if (days.length <= 1) return [{ date: days[0] || e.date, load: l, stimato: false }];
-  return days.map((date) => ({ date, load: Math.round(l / days.length), stimato: true }));
+  const quota = Math.floor(l / days.length);
+  const resto = l % days.length;
+  return days.map((date, i) => ({ date, load: quota + (i < resto ? 1 : 0), stimato: true }));
 }
 
 // Carico totale dell'evento (somma delle giornate registrate, oppure il blocco complessivo), o null se non c'è.
@@ -192,10 +202,24 @@ export function eventLoad(e) {
   return caricoDi(e.actual);
 }
 
+// Un blocco legacy è una sola registrazione, con data di inizio. Le
+// giornate reali si contano individualmente solo se registrate come tali.
+export function dateRegistrazioni(e) {
+  if (!isActive(e) || e.status !== 'svolto' || e.type === 'riposo') return [];
+  return recordingMode(e) === 'giornaliera' ? eventDayRows(e).filter((r) => r.registrata).map((r) => r.date) : [e.date];
+}
+
 // Carico dell'evento dentro un intervallo di date (per settimane e periodi): {load, stimato, giorni}.
 export function eventLoadInRange(e, from, to) {
   const parti = loadByDay(e).filter((x) => x.date >= from && x.date <= to);
   return { load: parti.reduce((t, x) => t + x.load, 0), stimato: parti.some((x) => x.stimato), giorni: parti.length };
+}
+
+// Elenca le date in cui un evento svolto non ha ancora durata e sforzo.
+export function giorniCaricoMancante(e, from, to) {
+  if (!isActive(e) || e.status !== 'svolto' || e.type === 'riposo') return [];
+  const conCarico = new Set(loadByDay(e).map((x) => x.date));
+  return eventDays(e).filter((d) => d >= from && d <= to && !conCarico.has(d));
 }
 
 // Riepilogo di un evento a più giorni: giornate registrate, partite, durata e carico totali (null se nessun dato).

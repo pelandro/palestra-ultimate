@@ -9,7 +9,7 @@ import { GRUPPI, CATEGORIE } from '../core/catalog.js';
 import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte } from '../core/volume.js';
 import { conflittiCalendario, faseDelGiorno } from '../core/fase.js';
 import { adattamentoScheda } from '../core/adattamento.js';
-import { occurrences } from '../core/pianificazione.js';
+import { planInRange } from '../core/pianificazione.js';
 
 const livello = { bassa: 'bassa', media: 'media', alta: 'alta' };
 const kg = (n) => `${kgFmt(n)} kg`;
@@ -17,10 +17,10 @@ const kg = (n) => `${kgFmt(n)} kg`;
 // Le tre cose distinte, ciascuna con data e affidabilità, e quale guida i calcoli. `snap`: forma di `istantanea()`.
 export function blocchiRiferimento(snap) {
   const celle = [];
-  const guida = snap.riferimento?.fonte;
+  const guida = !snap.riferimento?.datato && snap.riferimento?.affidabilita !== 'bassa' ? snap.riferimento?.fonte : null;
   if (snap.prova) {
     celle.push(cell({
-      title: 'Massimale testato', chevron: false,
+      title: snap.prova.reps === 1 ? 'Massimale testato' : 'Prova di forza · ' + snap.prova.reps + ' ripetizioni', chevron: false,
       sub: `${formatDate(snap.prova.data)} · misurato in una prova di forza${snap.prova.datata ? ' · datato' : ''}${guida === 'prova' ? ' · guida i calcoli' : ''}`,
       value: `${kg(snap.prova.kg)} × ${snap.prova.reps}`,
     }));
@@ -57,7 +57,7 @@ export function spiegaProposta(entry, { nome } = {}) {
         c.decisione.dettagli?.length ? h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, c.decisione.dettagli.map((d) => h('li', null, d))) : null)));
     }
     if (c.formula) {
-      corpo.push(section('Dal massimale', {}, h('div', { class: 'card' }, h('div', { class: 'fw-6' }, kg(c.formula.kg)), h('p', { class: 'mt-2', style: 'line-height:1.45' }, c.formula.motivo),
+      corpo.push(section('Stima teorica dal massimale', {}, h('div', { class: 'card' }, h('div', { class: 'fw-6' }, kg(c.formula.kg)), h('p', { class: 'mt-2', style: 'line-height:1.45' }, c.formula.motivo),
         h('p', { class: 'foot mt-2' }, `Arrotondato al salto di ${kgFmt(c.passo)} kg.`))));
     } else if (c.formulaNota) {
       corpo.push(section('Dal massimale', {}, h('p', { class: 'muted' }, c.formulaNota)));
@@ -77,7 +77,7 @@ async function settimanaScorsa(repo, exMap, fmt) {
   const workouts = await repo.listWorkouts();
   const fatto = volumeSvolto(workouts, exMap, scorsa);
   if (!fatto.sedute) return null;
-  const prevista = volumePrevistoSettimana(await repo.listProgramsFull(), exMap, scorsa);
+  const prevista = volumePrevistoSettimana(await repo.listProgramsFull(), exMap, scorsa, workouts);
   const conPrevisto = prevista.serie > 0;
   const righe = previsteVsSvolte(conPrevisto ? prevista : { gruppi: {} }, fatto).filter((r) => r.previste > 0 || r.svolte > 0 || r.indirette > 0);
   const celle = righe.map((r) => cell({
@@ -117,7 +117,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);
     if (pf) {
       const oggi = dateStr();
-      const occs = occurrences([pf], oggi, addDays(oggi, 14));
+      const occs = planInRange([pf], await repo.listWorkouts(), oggi, addDays(oggi, 14), oggi).items.filter((o) => ['programmata', 'in_corso'].includes(o.status));
       const ign = new Map((prog.controlliIgnorati || []).map((x) => [x.id, x]));
       controlli.push(...conflittiCalendario({ occs, events: await repo.listEvents(), exMap, versioni: new Map(pf.versions.map((x) => [x.id, x])) }).map((c) => ({
         id: c.id, livello: c.livello === 'attenzione' ? 'avviso' : 'suggerimento', area: 'calendario', testo: c.testo, perche: c.perche, affidabilita: c.livello === 'attenzione' ? 'documento di partenza (MB25)' : 'scelta applicata',

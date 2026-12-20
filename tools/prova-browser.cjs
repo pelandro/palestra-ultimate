@@ -120,7 +120,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.match(await page.locator('.sessionbar .meta').innerText(), /\b4\/6 serie/, '3 serie bilaterali + 1 serie unilaterale (Dx e Sx) su 6 previste');
   await shot('08-seduta-unilaterale');
   await page.locator('.sessionbar').getByRole('button', { name: 'Termina' }).click();
-  await page.waitForSelector('.sheet .ttl:text("Termina seduta")');
+  await page.waitForSelector('.sheet .ttl:text("Esito")');
   await sheet().getByRole('group', { name: /Sforzo della seduta/ }).getByRole('button', { name: '7', exact: true }).click();
   await shot('09-termina-seduta');
   await sheet().getByRole('button', { name: 'Salva' }).click();
@@ -205,7 +205,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // ripetizioni massime a corpo libero: nessun limite a 10 (trazioni, 12 ripetizioni)
   await vai('progressi/test');
   await btn('Registra un risultato').click();
-  await sheet().locator('select').selectOption({ label: 'Ripetizioni massime (a corpo libero)' });
+  await sheet().getByRole('combobox', { name: 'Test', exact: true }).selectOption({ label: 'Ripetizioni massime (a corpo libero)' });
   await sheet().locator('.field', { hasText: 'Esercizio' }).getByRole('button').click();
   await page.getByLabel('Cerca esercizio').fill('trazioni');
   await page.locator('.sheet .rowmain', { hasText: 'Trazioni alla sbarra' }).first().click();
@@ -275,7 +275,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
 
   console.log('9. Progressi e storico');
   await vai('progressi');
-  await page.waitForSelector('text=Costanza');
+  await page.waitForSelector('text=Presenza');
   await shot('17-progressi');
   await vai('progressi/esercizio/goblet_squat');
   await page.waitForSelector('text=Carico massimo');
@@ -857,7 +857,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await btn('Mostra la bozza').click();
     await page.waitForSelector('h2:text("Bozza")');
     assert.equal(await page.locator('.card .card-h:has-text("Seduta")').count(), 3, 'tre sedute nella bozza');
-    assert.ok(await page.locator('h2:text("Riepilogo dei dati")').count(), 'riepilogo con l\'origine dei dati');
+    assert.ok(await page.locator('summary:text("Riepilogo dei dati")').count(), 'riepilogo con l\'origine dei dati');
     assert.ok(await page.locator('h2:text("Volume per muscolo")').count(), 'volume per muscolo');
     assert.ok(await page.locator('h2:text("Perché così")').count(), 'la bozza spiega le scelte');
     assert.ok(await page.locator('text=scelte dell\'app').count(), 'modelli dichiarati come scelte applicate');
@@ -949,7 +949,6 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click();
   await page.waitForSelector('.sheet', { state: 'detached' });
   assert.ok(await page.locator('.cell:has-text("Back squat") .tag:text("Sali")').count(), 'il back squat è pronto per salire');
-  await page.getByRole('button', { name: /^Va bene così/ }).click();
   assert.ok(await page.locator('.cell:has-text("Nordic hamstring curl") .tag:text("Pochi dati")').count(), 'senza sedute non si decide');
   await shot('51-progressione');
   await page.locator('.cell:has-text("Back squat")').first().click();
@@ -1000,6 +999,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Chiudi').click();
   await page.locator('button.chip:has-text("Prova 102,5 kg")').click();
   await page.waitForSelector('.entry:has-text("Back squat") .tag:has-text("102,5 kg applicato")');
+  assert.equal(await page.locator('.entry:has-text("Back squat") input[aria-label^="ripetizioni"]').inputValue(), '3', 'applicare l’aumento riporta le ripetizioni al minimo');
   // riscaldamento: si aggiunge in più (anche più volte, con carichi diversi), non conta nelle serie e non toglie serie di lavoro
   const card = page.locator('.entry:has-text("Back squat")');
   const lavoro = () => card.evaluate((el) => [...el.querySelectorAll('.setrow:not(.warm), .panel')].filter((x) => !/Riscaldamento/.test(x.classList.contains('panel') ? x.querySelector('.head').textContent : '')).length);

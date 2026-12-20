@@ -4,8 +4,8 @@
 // degli esercizi, test, carico complessivo, sensazioni di recupero e dati dell'orologio (rispetto ai giorni prima), variazioni applicate alla scheda.
 // I dati mancanti si dichiarano e non si stimano. Serve a chi cambia scheda (resoconto della scheda che lascia) e alla richiesta a Claude.
 import { addDays, daysBetween } from './dates.js';
-import { isCounted, exerciseHistory, workoutSummary, countedSets } from './calc.js';
-import { occurrences, resolvePlan, adherence } from './pianificazione.js';
+import { isCounted, exerciseHistory, workoutSummary, countedSets, rpeSerie } from './calc.js';
+import { planInRange, adherence } from './pianificazione.js';
 import { volumeSvolto } from './volume.js';
 import { seriesMetric } from './tendenze.js';
 import { sommaCarico } from './carico.js';
@@ -46,7 +46,7 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
   const out = { periodo: { from, to, giorni, settimane }, scheda: program ? { nome: program.name, obiettivo: program.goal || null } : null, note: [] };
 
   // ---- sedute e costanza
-  const piano = resolvePlan(occurrences(programs, from, to), vive, today);
+  const piano = planInRange(programs, vive, from, to, today);
   const aderenza = adherence(piano.items.filter((o) => !program || o.programId === program.id), from, to, today);
   const fuoriScheda = vive.filter((w) => inPeriodo(w) && isCounted(w) && w.source?.programId !== program?.id).length;
   out.sedute = {
@@ -64,10 +64,10 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
     serie: vol.serie, serieASettimana: round1(vol.serie / settimane), tonnellaggioKg: Math.round(svolte.reduce((t, w) => t + workoutSummary(w).volume, 0)),
     gruppi: Object.entries(vol.gruppi).filter(([, g]) => g.dirette > 0).map(([k, g]) => ({ id: k, nome: GRUPPI[k] || (k === 'altro' ? 'Altro' : k), serie: g.dirette, serieASettimana: round1(g.dirette / settimane) })).sort((a, b) => b.serie - a.serie),
   };
-  const rpeSerie = svolte.flatMap((w) => (w.entries || []).flatMap((e) => countedSets(e).map((s) => s.rpe).filter((v) => v > 0)));
+  const sforziSerie = svolte.flatMap((w) => (w.entries || []).flatMap((e) => countedSets(e).map(rpeSerie).filter((v) => v != null)));
   const rpeSedute = svolte.map((w) => w.sessionRpe).filter((v) => v > 0);
   const durate = svolte.map((w) => w.durationMin).filter((v) => v > 0);
-  out.sforzo = { rpeMedioSerie: rpeSerie.length ? round1(media(rpeSerie)) : null, serieConRpe: rpeSerie.length, rpeMedioSeduta: rpeSedute.length ? round1(media(rpeSedute)) : null, durataMediaMin: durate.length ? Math.round(media(durate)) : null };
+  out.sforzo = { rpeMedioSerie: sforziSerie.length ? round1(media(sforziSerie)) : null, serieConRpe: sforziSerie.length, rpeMedioSeduta: rpeSedute.length ? round1(media(rpeSedute)) : null, durataMediaMin: durate.length ? Math.round(media(durate)) : null };
 
   // ---- esercizi: com'è cambiato il valore migliore tra la prima e l'ultima seduta del periodo (sempre la stessa metrica)
   const ids = new Set(); const saltati = new Map();
@@ -90,7 +90,8 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
 
   // ---- carico complessivo (palestra e Ultimate, registrato; stimato dichiarato)
   const c = sommaCarico(vive, events, from, to);
-  out.carico = { palestra: Math.round(c.gym), sport: Math.round(c.sport), stimato: Math.round(c.stimato), senzaDati: c.gymMancanti + c.sportMancanti };
+  const caricoScheda = sommaCarico(svolte, [], from, to);
+  out.carico = { palestra: Math.round(c.gym), palestraScheda: Math.round(caricoScheda.gym), sport: Math.round(c.sport), stimato: Math.round(c.stimato), senzaDati: c.gymMancanti + c.sportMancanti };
 
   // ---- test atletici (stesso test, stesso protocollo; risultato ultimo del periodo contro il precedente)
   out.test = confrontoTest({ tests, types: testTypes, from, to, events }).filter((t) => t.stato !== 'nessun-dato-nel-periodo').map((t) => ({
@@ -117,7 +118,7 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
 
 // Versione compatta per la richiesta a Claude: solo numeri e nomi (mai note né il nome dell'atleta), senza giudizi.
 const senzaVuoti = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length) && !(v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)));
-export function resocontoPerAI(r) {
+export function resocontoPerAI(r, { testoLibero = true } = {}) {
   if (!r) return null;
   return senzaVuoti({
     program: r.scheda?.nome, goal: r.scheda?.obiettivo || undefined,
@@ -127,13 +128,13 @@ export function resocontoPerAI(r) {
     effort: senzaVuoti({ avgSetRpe: r.sforzo.rpeMedioSerie, setsWithRpe: r.sforzo.serieConRpe || undefined, avgSessionRpe: r.sforzo.rpeMedioSeduta, avgSessionMin: r.sforzo.durataMediaMin }),
     exercises: r.esercizi.slice(0, 20).map((e) => senzaVuoti({ exerciseId: e.exerciseId, sessions: e.sedute, skipped: e.saltato || undefined, metric: e.metrica, unit: e.unita, first: e.primo, last: e.ultimo, changePct: e.pct ?? undefined })),
     skippedExercises: r.eserciziSaltati.map((e) => ({ exerciseId: e.exerciseId, times: e.volte })),
-    load: senzaVuoti({ gymRpeMin: r.carico.palestra || undefined, sportRpeMin: r.carico.sport || undefined, estimatedPart: r.carico.stimato || undefined }),
+    load: senzaVuoti({ gymRpeMin: r.carico.palestra || undefined, sportRpeMin: r.carico.sport || undefined, estimatedPart: r.carico.stimato || undefined, missingRecords: r.carico.senzaDati || undefined }),
     tests: r.test.map((t) => senzaVuoti({ test: t.test, side: t.lato, state: t.stato, from: t.da, to: t.a, changePct: t.pct ?? undefined, unit: t.unita })),
     recovery: senzaVuoti({
       selfRated1to5: r.recupero.sensazioni ? senzaVuoti({ days: r.recupero.sensazioni.giorni, sleepQuality: r.recupero.sensazioni.sonno, fatigue: r.recupero.sensazioni.stanchezza, soreness: r.recupero.sensazioni.indolenzimento, recovery: r.recupero.sensazioni.recupero }) : undefined,
       watch: r.recupero.orologio.length ? r.recupero.orologio.map((o) => senzaVuoti({ metric: { riposo: 'resting_heart_rate_bpm', hrv: 'overnight_hrv_ms', sonno: 'sleep_hours', stress: 'avg_stress', bb: 'body_battery_charge' }[o.id], days: o.giorni, average: o.media, versusEarlierAverage: o.confronto.stato === 'confronto' ? { earlierAverage: round1(o.confronto.mediaBase), result: { 'in-linea': 'in_line', 'piu-alta': 'higher', 'piu-bassa': 'lower' }[o.confronto.esito] } : undefined })) : undefined,
     }),
-    appliedChanges: r.variazioni.slice(0, 20).map((v) => senzaVuoti({ version: v.versione, date: v.data, from: v.da, to: v.a, reason: v.motivo })),
+    appliedChanges: r.variazioni.slice(0, 20).map((v) => senzaVuoti({ version: v.versione, date: v.data, from: v.da, to: v.a, reason: testoLibero ? v.motivo : undefined })),
     notes: r.note,
   });
 }

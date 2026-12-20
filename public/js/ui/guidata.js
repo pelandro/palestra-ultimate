@@ -10,8 +10,9 @@ import { replace } from './dom.js';
 import { generaBozza, alternativePosto, sostituisciInBozza } from '../core/generatore.js';
 import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo } from '../core/obiettivi.js';
 import { PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, PROFILE_FIELDS } from '../core/profile.js';
-import { GIORNI_BREVI, GIORNI_NOMI, dateStr, nomeMese } from '../core/dates.js';
-import { gareVicine } from '../core/fase.js';
+import { GIORNI_BREVI, GIORNI_NOMI, dateStr, nomeMese, addDays, formatDate } from '../core/dates.js';
+import { conflittiCalendario, gareVicine } from '../core/fase.js';
+import { occurrences } from '../core/pianificazione.js';
 import { describePlan } from '../core/programs.js';
 import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
 import { elencoControlli } from './controlli.js';
@@ -177,7 +178,7 @@ export async function view(ctx) {
         chiediRpe() ? scelta('familiaritaRpe', 'Usi RPE o ripetizioni in riserva?') : null),
       groupF(chiediRpe()
         ? 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. RPE: quanto è stata dura una serie da 1 a 10; ripetizioni in riserva: quante ne avresti fatte ancora. Se non li usi, la scheda si regola sulle ripetizioni.'
-        : 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. All\'inizio la scheda si regola sulle ripetizioni, senza chiedere l\'RPE (scelta dell\'app).')],
+        : 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. Per iniziare segui le ripetizioni e cura la tecnica. Per proporti un aumento, l’app avrà bisogno anche dello sforzo registrato.')],
       risposte: () => [r.esperienzaPalestra || 'Esperienza non indicata', chiediRpe() && r.familiaritaRpe ? `RPE: ${r.familiaritaRpe}` : null],
     },
     {
@@ -283,21 +284,18 @@ export async function view(ctx) {
   function disegnaAnteprima() {
     const { draft, spiegazione, correzioni, controlli, contesto, volume, avvisiZone, sedute, nonRimesse } = risultato;
     const focus = new Map(sedute.map((s) => [s.id, s.focus]));
+    const oggi = dateStr();
+    const versione = { id: 'bozza', number: 1, createdAt: oggi, sessions: draft.sessions };
+    const calendario = occurrences([{ id: 'bozza', name: draft.name, versions: [versione], planPeriods: [{ start: oggi }] }], oggi, addDays(oggi, 6));
+    const conflitti = conflittiCalendario({ occs: calendario, events: eventi, exMap, versioni: new Map([[versione.id, versione]]) });
     const daSalvare = [...toccate].filter((k) => JSON.stringify(r[k]) !== JSON.stringify(profilo[k] ?? (Array.isArray(r[k]) ? [] : '')));
     replace(anteprima,
-      section('Riepilogo dei dati', {},
-        list(...contesto.map((d) => cell({ title: d.etichetta, sub: `${testoValore(d)} · ${ORIGINE[d.origine] || d.origine}` }))),
-        groupF('Per ogni dato: il valore usato e da dove viene. «Scelta dell\'app» è un valore predefinito, «mancante» un dato non indicato: la bozza è più generica.'),
-        daSalvare.length ? h('button', { class: 'btn sm gray mt-2', onClick: async () => {
-          try {
-            const { fields } = await repo.saveProfile(Object.fromEntries(daSalvare.map((k) => [k, r[k]])));
-            Object.assign(profilo, fields); toccate.clear();
-            toast('Risposte salvate nel profilo'); disegnaAnteprima();
-          } catch (e) { toast(e?.message ? `Non salvate: ${e.message}` : 'Non riesco a salvare: riprova'); }
-        } }, icon('profilo'), `Salva le risposte nel profilo (${daSalvare.length})`) : null),
       section('Bozza', {},
+        conflitti.length ? h('div', { class: 'notice warn mb-3' }, icon('attenzione'), h('div', null,
+          h('b', null, 'Da verificare nella prima settimana'),
+          ...conflitti.slice(0, 3).map((c) => h('p', { class: 'foot mt-1' }, c.testo)))) : null,
         ...draft.sessions.map((s, si) => h('div', { class: 'card' },
-          cardHead('schede', s.name, { when: [s.weekdays?.length ? GIORNI_NOMI[s.weekdays[0] - 1] : 'senza giorno', `~${durataSeduta(s, exMap).minuti} min`].join(' · ') }),
+          cardHead('schede', s.name, { when: [s.weekdays?.length ? formatDate(calendario.find((o) => o.sessionId === s.id)?.date || oggi, { weekday: true }) : 'senza giorno', `~${durataSeduta(s, exMap).minuti} min`].join(' · ') }),
           focus.get(s.id) ? h('p', { class: 'foot muted mt-1' }, focus.get(s.id)) : null,
           h('div', { class: 'list mt-2' }, s.exercises.map((pe) => {
             const ex = exMap.get(pe.exerciseId);
@@ -311,7 +309,17 @@ export async function view(ctx) {
         h('div', { class: 'row wrap mt-3' },
           h('button', { class: 'btn sm gray grow', onClick: () => { variante += 1; risultato = genera(); disegnaAnteprima(); toast('Altri esercizi, stessa struttura'); } }, icon('ripristina'), 'Altri esercizi'),
           manuali.length ? h('button', { class: 'btn sm gray grow', onClick: () => { manuali = []; risultato = genera(); disegnaAnteprima(); } }, 'Togli le mie scelte') : null)),
-      section('Volume per muscolo', { info: 'Serie a settimana; quelle in cui il muscolo lavora solo in parte contano metà (MB41). ✓ raggiunto, ▲ sotto il riferimento: è un minimo orientativo, non un obbligo, e non tiene conto del lavoro in campo.' },
+      h('details', { class: 'card mt-3' }, h('summary', { class: 'fw-6' }, 'Riepilogo dei dati'), h('div', { class: 'mt-3' },
+        list(...contesto.map((d) => cell({ title: d.etichetta, sub: `${testoValore(d)} · ${ORIGINE[d.origine] || d.origine}` }))),
+        groupF('Per ogni dato: il valore usato e da dove viene. «Scelta dell\'app» è un valore predefinito, «mancante» un dato non indicato: la bozza è più generica.'),
+        daSalvare.length ? h('button', { class: 'btn sm gray mt-2', onClick: async () => {
+          try {
+            const { fields } = await repo.saveProfile(Object.fromEntries(daSalvare.map((k) => [k, r[k]])));
+            Object.assign(profilo, fields); toccate.clear();
+            toast('Risposte salvate nel profilo'); disegnaAnteprima();
+          } catch (e) { toast(e?.message ? `Non salvate: ${e.message}` : 'Non riesco a salvare: riprova'); }
+        } }, icon('profilo'), `Salva le risposte nel profilo (${daSalvare.length})`) : null)),
+      section('Volume per muscolo', { info: 'Serie equivalenti stimate a settimana; quelle in cui il muscolo lavora solo in parte contano metà (MB41). ✓ raggiunto, ▲ sotto il riferimento: è un minimo orientativo, non un obbligo, e non tiene conto del lavoro in campo.' },
         list(...volume.map((v) => cell({ title: v.nome, sub: v.perche, value: `${String(v.previsto).replace('.', ',')} su ${v.obiettivo} ${v.mancano > 0 ? '▲' : '✓'}` }))),
         ),
       section('Perché così', {}, h('div', { class: 'card' },

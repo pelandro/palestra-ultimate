@@ -56,6 +56,35 @@ export function statoAttrezzatura(ex, profilo) {
   return serve.length > indicabili.length ? 'sconosciuta' : 'manca';
 }
 
+// Ogni gruppo indica una configurazione utilizzabile. Gli altri elenchi
+// richiedono gli attrezzi insieme, salvo le varianti con solo peso corporeo.
+const CONFIGURAZIONI_ATTREZZI = {
+  inverted_row: [['sbarra'], ['rack', 'bilanciere']],
+  preacher_curl: [['macchina'], ['panca', 'bilanciere']],
+  skull_crusher: [['panca', 'bilanciere'], ['panca', 'manubri']],
+  triceps_kickback: [['manubri', 'panca'], ['cavo']],
+  bench_dips: [['panca']],
+  incline_push_up: [['panca'], ['box']],
+  lateral_step_up: [['box']],
+  step_up: [['box']],
+};
+const ATTREZZI_ALTERNATIVI = new Set([
+  'goblet_squat', 'rdl', 'single_leg_rdl', 'staggered_rdl', 'lat_pulldown',
+  'face_pull', 'pallof_press', 'suitcase_carry', 'farmer_carry', 'cable_chop',
+  'seated_cable_row', 'shrug', 'back_extension', 'reverse_curl',
+  'overhead_triceps_ext', 'reverse_fly', 'seated_calf_raise', 'pike_push_up',
+]);
+
+export function attrezzaturaPerScheda(ex, profilo) {
+  if (!profilo?.length) return 'sconosciuta';
+  const equip = ex?.equipment || [];
+  const configurazioni = CONFIGURAZIONI_ATTREZZI[ex?.id] || (equip.includes('corpo-libero') || ATTREZZI_ALTERNATIVI.has(ex?.id)
+    ? equip.map((q) => [q])
+    : [equip]);
+  if (configurazioni.some((gruppo) => gruppo.every((q) => q === 'corpo-libero' || profilo.includes(q)))) return 'completa';
+  return configurazioni.some((gruppo) => gruppo.every((q) => !(q in ATTREZZI) || profilo.includes(q))) ? 'sconosciuta' : 'manca';
+}
+
 export const attrezzaturaPresente = (profilo) => Array.isArray(profilo) && profilo.length > 0;
 
 // ---- Filtri

@@ -5,15 +5,15 @@
 // con la scheda attuale → approvazione dell'utente. Nulla entra nelle schede senza passare da qui e
 // senza approvazione. Nessuna chiave API e nessuna chiamata di rete in questo modulo.
 import { PROFILE_FIELDS, giaFattoAltrove } from './profile.js';
-import { occurrences, resolvePlan, adherence } from './pianificazione.js';
+import { planInRange, adherence } from './pianificazione.js';
 import { isCounted, countedSets } from './calc.js';
 import { describePlan, erroriMisura } from './programs.js';
 import { eventDays, isActive } from './eventi.js';
-import { addDays, daysBetween } from './dates.js';
+import { weekStart, addDays, daysBetween } from './dates.js';
 import { uid } from './ids.js';
 import { BASE, BASE_IDS, testoBase } from './baseMetodologica.js';
 import { RUOLI } from './catalogoNucleo.js';
-import { volumeSettimane, volumePrevisto } from './volume.js';
+import { volumeSvolto, volumePrevisto } from './volume.js';
 import { controlliProgramma } from './qualitaProgramma.js';
 import { durataSeduta } from './durata.js';
 import { riferimentoCarico } from './carichi.js';
@@ -51,6 +51,7 @@ const ETICHETTA = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items.map((
 export const OPZIONI_PREDEFINITE = {
   profilo: true, // dati atleta (mai il nome)
   limitazioni: true, // limitazioni e infortuni che l'utente ha scritto (serve a escludere esercizi)
+  testoLibero: false, // titoli di attività, motivi e testo dei protocolli
   note: false, // note libere: di norma non servono
   storico: true, // sedute recenti
   eventi: true, // tornei e attività
@@ -91,7 +92,7 @@ export function buildSummary(input, optIn = {}) {
   const schedaAtt = programs.find((p) => p.isCurrent && !p.archived) || null;
   const perScheda = o.periodoScheda && schedaAtt ? periodoScheda(schedaAtt, workouts, today) : null;
   const giorniPeriodo = perScheda ? Math.min(365, Math.max(28, daysBetween(perScheda.from, today) + 1)) : o.periodoGiorni;
-  const daGiorno = addDays(today, -giorniPeriodo);
+  const daGiorno = addDays(today, 1 - giorniPeriodo);
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const tipiTest = new Map(testTypes.map((t) => [t.id, t]));
 
@@ -100,7 +101,7 @@ export function buildSummary(input, optIn = {}) {
   let athlete = null;
   if (o.profilo) {
     athlete = {};
-    for (const k of Object.keys(profile)) if (!esclusi.has(k) && !vuoto(profile[k])) athlete[k] = profile[k];
+    for (const k of Object.keys(ETICHETTA)) if (!esclusi.has(k) && !vuoto(profile[k])) athlete[k] = profile[k];
   }
 
   // ---- scheda attuale e versioni
@@ -113,7 +114,7 @@ export function buildSummary(input, optIn = {}) {
       versions: cur.versions.map((x) => ({ number: x.number, createdAt: x.createdAt?.slice(0, 10), origin: x.origin, sessions: x.sessions.length })),
       // durata stimata dall'app (tempi medi dichiarati in durata.js) e controlli di qualità non ignorati: solo il testo, mai i motivi scritti dall'utente
       sessions: (v?.sessions || []).map((x) => ({ ...sedutaPerAI(x, exMap), estimatedMin: x.exercises?.length ? durataSeduta(x, exMap).minuti : undefined })),
-      qualityChecks: v ? controlliProgramma({ version: v, exMap, profile, ignorati: cur.controlliIgnorati || [] }).filter((c) => !c.ignorato).slice(0, 12).map((c) => ({ level: c.livello, text: c.testo })) : undefined,
+      qualityChecks: v ? controlliProgramma({ version: v, exMap, profile: athlete || {}, ignorati: cur.controlliIgnorati || [] }).filter((c) => !c.ignorato).slice(0, 12).map((c) => ({ level: c.livello, text: c.testo })) : undefined,
     };
     currentProgram = senzaVuoti(currentProgram);
   }
@@ -122,17 +123,19 @@ export function buildSummary(input, optIn = {}) {
   const live = workouts.filter((w) => w.status !== 'annullata');
   let adh = null;
   let recentWorkouts = [];
+  let seduteNelPeriodo = 0;
   if (o.storico) {
-    const plan = resolvePlan(occurrences(programs, daGiorno, today), live, today);
+    const plan = planInRange(programs, live, daGiorno, today, today);
     const a = adherence(plan.items, daGiorno, today, today);
     adh = a.planned ? { days: giorniPeriodo, planned: a.planned, completed: a.completed, partial: a.partial, skipped: a.skipped, noOutcome: a.missing } : null;
-    recentWorkouts = live
-      .filter((w) => w.date >= daGiorno && w.date <= today && ['completata', 'parziale', 'saltata'].includes(w.status))
+    const nelPeriodo = live.filter((w) => w.date >= daGiorno && w.date <= today && ['completata', 'parziale', 'saltata'].includes(w.status));
+    seduteNelPeriodo = nelPeriodo.length;
+    recentWorkouts = nelPeriodo
       .sort((a, b) => (a.date + (a.startedAt || '')).localeCompare(b.date + (b.startedAt || '')))
       .slice(-30)
       .map((w) => senzaVuoti({
         date: w.date, outcome: w.status, session: w.name, sessionRpe: w.sessionRpe, durationMin: w.durationMin,
-        skipReason: w.status === 'saltata' ? w.skipReason : undefined,
+        skipReason: o.testoLibero && w.status === 'saltata' ? w.skipReason : undefined,
         exercises: isCounted(w) ? (w.entries || []).map((e) => ({ e, sets: countedSets(e) })).filter((x) => x.sets.length).map(({ e, sets }) => ({
           exerciseId: e.exerciseId,
           sets: sets.map((s) => senzaVuoti({ kg: s.load > 0 ? tondo(s.load) : undefined, bodyweight: s.autoBodyweight ? true : undefined, reps: s.reps, sec: s.durationSec, rpe: s.rpe, rir: s.rir, side: s.side })),
@@ -145,7 +148,7 @@ export function buildSummary(input, optIn = {}) {
   if (o.eventi) {
     evs = events.filter((e) => isActive(e) && eventDays(e).some((d) => d >= addDays(today, -56) && d <= addDays(today, 150)))
       .map((e) => senzaVuoti({
-        type: e.type, title: e.title, date: e.date, endDate: e.endDate !== e.date ? e.endDate : undefined, status: e.status,
+        type: e.type, title: o.testoLibero ? e.title : undefined, date: e.date, endDate: e.endDate !== e.date ? e.endDate : undefined, status: e.status,
         gamesPlanned: e.gamesPlanned, priority: e.priority,
         actual: e.actual ? senzaVuoti({ durationMin: e.actual.durationMin, rpe: e.actual.rpe, games: e.actual.games }) : undefined,
         // corsa misurata dall'orologio: solo la distanza (numero, mai punteggi di Garmin)
@@ -160,7 +163,7 @@ export function buildSummary(input, optIn = {}) {
   if (o.test) {
     testi = tests.filter((t) => !t.deletedAt).sort((a, b) => a.date.localeCompare(b.date)).slice(-30).map((t) => {
       const tipo = tipiTest.get(t.typeId);
-      return senzaVuoti({ test: tipo?.label || t.typeId, value: t.value, unit: tipo?.unit, date: t.date, side: t.side, exerciseId: t.exerciseId, reps: t.reps, protocol: t.protocol });
+      return senzaVuoti({ test: tipo?.label || t.typeId, value: t.value, unit: tipo?.unit, date: t.date, side: t.side, exerciseId: t.exerciseId, reps: t.reps, instrument: t.instrument, protocol: o.testoLibero ? t.protocol : undefined });
     });
   }
 
@@ -175,7 +178,7 @@ export function buildSummary(input, optIn = {}) {
       const r = riferimentoCarico({ workouts: o.storico ? live : [], tests: o.test ? tests : [], exerciseId: id, today });
       return senzaVuoti({
         exerciseId: id,
-        tested: r.prova ? senzaVuoti({ kg: r.prova.kg, reps: r.prova.reps, date: r.prova.date, protocol: r.prova.protocol, stale: r.prova.datata || undefined }) : undefined,
+        tested: r.prova ? senzaVuoti({ kg: r.prova.kg, reps: r.prova.reps, date: r.prova.date, protocol: o.testoLibero ? r.prova.protocol : undefined, stale: r.prova.datata || undefined }) : undefined,
         estimated: r.stima ? senzaVuoti({ e1rmKg: r.stima.value, date: r.stima.date, sessions: r.stima.n, reliability: r.stima.affidabilita, stale: r.stima.datata || undefined }) : undefined,
         lastUsed: r.ultimo ? senzaVuoti({ kg: tondo(r.ultimo.load), reps: r.ultimo.reps, rpe: r.ultimo.rpe, date: r.ultimo.date }) : undefined,
       });
@@ -187,7 +190,13 @@ export function buildSummary(input, optIn = {}) {
   let weeklyVolume = [];
   let plannedWeeklyVolume = null;
   if (o.storico) {
-    weeklyVolume = volumeSettimane(live, exMap, today, 4).filter((w) => w.serie > 0).map((w) => ({ week: w.week, ...compat(w) }));
+    for (let week = weekStart(daGiorno); week <= today; week = addDays(week, 7)) {
+      const from = week < daGiorno ? daGiorno : week;
+      const fine = addDays(week, 6);
+      const to = fine > today ? today : fine;
+      const volume = volumeSvolto(live, exMap, from, to);
+      if (volume.serie > 0) weeklyVolume.push({ week, from, to, ...compat(volume) });
+    }
     const vAtt2 = cur ? cur.versions.find((x) => x.id === cur.activeVersionId) || cur.versions[cur.versions.length - 1] : null;
     if (vAtt2) plannedWeeklyVolume = compat(volumePrevisto(vAtt2, exMap));
   }
@@ -209,7 +218,7 @@ export function buildSummary(input, optIn = {}) {
     const per = periodoScheda(cur, workouts, today);
     if (per) {
       const rr = resocontoPeriodo({ program: cur, programs, workouts: live, events: o.eventi ? events : [], exercises, tests: o.test ? tests : [], testTypes, recovery: o.recupero ? recovery : [], garmin: o.recupero ? garmin : [], from: per.from > daGiorno ? per.from : daGiorno, to: today, today });
-      previousProgramReport = rr.vuoto ? null : resocontoPerAI(rr);
+      previousProgramReport = rr.vuoto ? null : resocontoPerAI(rr, { testoLibero: o.testoLibero });
     }
   }
   let recentRecovery = null;
@@ -261,6 +270,7 @@ export function buildSummary(input, optIn = {}) {
     previousProgramReport,
     recentRecovery,
     recentWorkouts,
+    workoutPeriod: o.storico ? { from: daGiorno, to: today, total: seduteNelPeriodo, included: recentWorkouts.length } : undefined,
     events: evs,
     tests: testi,
     loadReferences,
@@ -280,7 +290,10 @@ export function riassuntoContenuto(summary, testo, { base = false } = {}) {
   if (summary.athlete) righe.push(`Dati atleta: ${Object.keys(summary.athlete).length} campi (mai il nome)`);
   else righe.push('Dati atleta: non inclusi');
   righe.push(summary.currentProgram ? `Scheda attuale: «${summary.currentProgram.name}», ${n(summary.currentProgram.sessions)} sedute` : 'Scheda attuale: nessuna');
-  righe.push(`Sedute recenti: ${n(summary.recentWorkouts)}`);
+  const periodo = summary.workoutPeriod;
+  if (periodo) righe.push('Sedute recenti · ' + periodo.included + ' di ' + periodo.total + ' dal ' + periodo.from + ' al ' + periodo.to);
+  if (summary.athlete?.limitazioni || summary.athlete?.zoneDelicate) righe.push('Include limitazioni o zone delicate dal profilo');
+  if (summary.loadReferences?.length) righe.push('I riferimenti di carico possono risalire a prima del periodo scelto');
   if (summary.previousProgramReport) righe.push(`Com'è andata la scheda attuale: dal ${summary.previousProgramReport.period.from} al ${summary.previousProgramReport.period.to} (sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test)`);
   if (summary.recentRecovery) righe.push(`Recupero: ${summary.recentRecovery.selfRated1to5Last14Days ? `sensazioni di ${summary.recentRecovery.selfRated1to5Last14Days.days} giorni` : 'nessuna sensazione scritta'}${summary.recentRecovery.watchLast7DaysVersusEarlier28 ? `, ${summary.recentRecovery.watchLast7DaysVersusEarlier28.length} dati dell'orologio (medie, confrontate con la tua)` : ''}`);
   righe.push(`Tornei e attività: ${n(summary.events)}`);

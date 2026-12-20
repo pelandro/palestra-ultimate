@@ -443,16 +443,17 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     // Registrazione automatica delle attività dell'orologio riconosciute (core/garmin.js pianoRegistrazione): crea le attività nuove e
     // collega le misure a quelle già nel calendario, in una transazione. Ripetibile senza doppioni (un'attività legata, anche eliminata,
     // non si riprende). Con `garminRegistraAuto` spento non fa nulla. Restituisce { creati: [eventi], collegati: [eventi] }.
-    async registraDaOrologio({ today = dateStr() } = {}) {
+    async registraDaOrologio({ today = dateStr(), scelta = null } = {}) {
       return exclusive(async () => {
         const impostazioni = await this.getSettings();
-        if (impostazioni.garminRegistraAuto === false) return { creati: [], collegati: [] };
+        if (impostazioni.garminRegistraAuto === false && !scelta) return { creati: [], collegati: [] };
         const giorni = (await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno');
         if (!giorni.length) return { creati: [], collegati: [] };
         const events = await backend.getAll('events');
         const at = now();
         const creati = []; const collegati = [];
-        for (const a of pianoRegistrazione({ giorni, events, impostazioni, today })) {
+        for (const a of pianoRegistrazione({ giorni, events, impostazioni, today, scelta })) {
+          if (a.azione === 'da-abbinare') continue;
           const cur = a.azione === 'collega' ? events.find((e) => e.id === a.id) : null;
           const rec = cur ? normalizeEvent({ ...cur, ...a.campi, updatedAt: at }) : normalizeEvent(newEvent(a.evento, at));
           if (validateEvent(rec).length) continue; // un dato strano dell'orologio non blocca le altre

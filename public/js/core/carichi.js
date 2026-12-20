@@ -1,7 +1,7 @@
 // Massimali e carichi: dalla prova di forza (misurata), dalle sedute normali (stimata) e dall'ultimo carico usato.
 // Tre cose distinte, sempre con data, origine e affidabilità; nessuna scrive nello storico (tutto si ricalcola).
 // Non si inventa mai un massimale: senza dati sufficienti il carico resta un criterio (RPE/RIR) e lo si dice.
-import { isCounted, countedSets, isWrittenLoad, e1rmSerie, e1rm as epley, lastWorkingLoad } from './calc.js';
+import { isCounted, countedSets, isWrittenLoad, e1rmSerie, e1rm as epley, lastWorkingLoad, rpeSerie } from './calc.js';
 import { daysBetween, formatDate } from './dates.js';
 import { p } from './parametri.js';
 
@@ -62,7 +62,8 @@ export function stimaCorrente(workouts, exerciseId, { today = null, side = null 
 
 function stimaDa(sedute, today) {
   if (!sedute.length) return null;
-  const ultime = sedute.slice(-p('stima.sedute'));
+  const dataUltima = sedute.at(-1).date;
+  const ultime = sedute.filter((s) => daysBetween(s.date, dataUltima) <= p('stima.giorniDatata')).slice(-p('stima.sedute'));
   const n = ultime.length;
   const valori = ultime.map((x) => x.e1rm);
   const value = n >= p('stima.sedute') ? mediana(valori) : n >= p('stima.minSedute') ? Math.min(...valori) : valori[0];
@@ -106,15 +107,17 @@ export function provaForza(tests, exerciseId, { today = null } = {}) {
 // - solo una stima con 1 seduta → solo indicativa (non basta per proporre un carico).
 // Prova e stima si mostrano sempre entrambe: se divergono, lo si dice.
 export function riferimentoCarico({ workouts, tests = [], exerciseId, today, side = null }) {
-  const stima = stimaCorrente(workouts, exerciseId, { today, side });
-  const prova = provaForza(tests, exerciseId, { today });
+  const precedenti = today ? workouts.filter((w) => w.date <= today) : workouts;
+  const stima = stimaCorrente(precedenti, exerciseId, { today, side });
+  const prove = today ? tests.filter((t) => t.date <= today) : tests;
+  const prova = provaForza(side ? prove.filter((t) => t.side === side) : prove, exerciseId, { today });
   const provaUsabile = prova && prova.e1rm != null;
-  const ultimo = ultimoUsato(workouts, exerciseId);
+  const ultimo = ultimoUsato(precedenti, exerciseId, side);
   const out = { exerciseId, fonte: null, e1rm: null, date: null, affidabilita: null, datato: false, n: 0, prova, stima, ultimo, scartoPct: null, note: [] };
   if (prova && !provaUsabile) out.note.push(`La prova del ${formatDate(prova.date)} è a ${prova.reps} ripetizioni: resta un dato misurato ma non basta per calcolare i carichi.`);
   if (provaUsabile && stima && stima.n >= p('stima.minSedute')) out.scartoPct = Math.round(((stima.value - prova.e1rm) / prova.e1rm) * 1000) / 10;
   // una stima conta come «solida» solo con almeno 2 sedute E un'affidabilità non bassa: due sedute senza RPE non scalzano una prova recente
-  const stimaSolida = !!stima && stima.n >= p('stima.minSedute') && stima.affidabilita !== 'bassa';
+  const stimaSolida = !!stima && !stima.datata && stima.n >= p('stima.minSedute') && stima.affidabilita !== 'bassa';
   if (provaUsabile && !prova.datata && !(stimaSolida && stima.date > prova.date)) {
     Object.assign(out, { fonte: 'prova', e1rm: prova.e1rm, date: prova.date, affidabilita: 'alta', datato: false });
   } else if (stimaSolida && (!provaUsabile || prova.datata || stima.date > prova.date)) {
@@ -124,7 +127,9 @@ export function riferimentoCarico({ workouts, tests = [], exerciseId, today, sid
     out.note.push('La prova è datata: ripetila per avere un riferimento aggiornato.');
   } else if (stima) {
     Object.assign(out, { fonte: 'stima', e1rm: stima.value, date: stima.date, affidabilita: 'bassa', datato: stima.datata, n: stima.n });
-    out.note.push('Stima basata su una sola seduta: serve almeno una seconda seduta per proporre un carico.');
+    out.note.push(stima.datata ? 'La stima è datata: servono sedute recenti per proporre un carico.' : stima.n < p('stima.minSedute')
+      ? 'Stima basata su una sola seduta: serve almeno una seconda seduta recente per proporre un carico.'
+      : 'Stima poco affidabile: registra RPE o RIR nelle prossime sedute di lavoro.');
   }
   if (out.scartoPct != null && Math.abs(out.scartoPct) >= p('riferimento.divergenzaPct')) {
     out.note.push(`La stima dalle sedute (${fmt(stima.value)} kg) differisce di ${out.scartoPct > 0 ? '+' : ''}${fmt(out.scartoPct)}% dalla prova (${fmt(prova.e1rm)} kg equivalenti): conta la più recente.`);
@@ -133,15 +138,15 @@ export function riferimentoCarico({ workouts, tests = [], exerciseId, today, sid
 }
 
 // Ultimo carico di lavoro realmente usato, con ripetizioni e sforzo di quella seduta.
-export function ultimoUsato(workouts, exerciseId) {
-  const kg = lastWorkingLoad(workouts, exerciseId);
+export function ultimoUsato(workouts, exerciseId, side = null) {
+  const kg = lastWorkingLoad(workouts, exerciseId, null, side);
   if (kg == null) return null;
   for (const w of [...workouts].filter(isCounted).sort((a, b) => byDate(b, a))) {
     for (const e of w.entries || []) {
       if (e.exerciseId !== exerciseId) continue;
-      const s = countedSets(e).filter((x) => isWrittenLoad(x) && x.load === kg);
+      const s = countedSets(e).filter((x) => isWrittenLoad(x) && x.load === kg && (!side || x.side === side));
       if (!s.length) continue;
-      const rpe = s.map((x) => x.rpe).filter((v) => v > 0);
+      const rpe = s.map(rpeSerie).filter((v) => v != null);
       return { load: kg, date: w.date, reps: s[s.length - 1].reps ?? null, sets: s.length, rpe: rpe.length ? round1(rpe.reduce((a, b) => a + b, 0) / rpe.length) : null };
     }
   }
@@ -161,7 +166,7 @@ export function caricoSuggerito(rif, plan, { passo = p('carico.passoKg') } = {})
   if (!(reps >= 1)) return niente('La prescrizione non indica le ripetizioni.');
   if (!(plan.rpe > 0)) return niente('La prescrizione non indica un RPE obiettivo: il carico si sceglie a sensazione.');
   if (!rif || rif.e1rm == null) return niente('Nessun massimale di riferimento: scegli il carico con il criterio di sforzo.');
-  if (rif.affidabilita === 'bassa') return niente(rif.fonte === 'prova' ? 'Prova datata: ripetila prima di fidarti del calcolo.' : 'Stima ancora poco affidabile: servono più sedute con RPE o RIR registrati.');
+  if (rif.datato || rif.affidabilita === 'bassa') return niente(rif.fonte === 'prova' ? 'Prova datata: ripetila prima di fidarti del calcolo.' : 'Stima ancora poco affidabile: servono più sedute con RPE o RIR registrati.');
   const rir = Math.max(0, Math.round((10 - plan.rpe) * 10) / 10);
   const eff = reps + rir;
   if (eff > p('stima.maxRepEffettive')) return niente('Troppe ripetizioni per un calcolo affidabile: scegli il carico con il criterio di sforzo.');

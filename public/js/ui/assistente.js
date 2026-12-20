@@ -111,7 +111,7 @@ export async function hub(ctx) {
   const passo2 = section('2. Incolla la risposta di Claude', {}); // si evidenzia dopo la copia
   const sw = (chiave, titolo, sotto) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, titolo), sotto ? h('div', { class: 's' }, sotto) : null),
     switchEl(!!opz[chiave], async (v) => { opz[chiave] = v; await salva(); aggiorna(); }, titolo));
-  const CHIAVI = ['profilo', 'limitazioni', 'note', 'storico', 'resoconto', 'recupero', 'eventi', 'test', 'generali', 'base'];
+  const CHIAVI = ['profilo', 'limitazioni', 'note', 'testoLibero', 'storico', 'resoconto', 'recupero', 'eventi', 'test', 'generali', 'base'];
   const rigaInclude = h('div');
   const disegnaInclude = () => replace(rigaInclude, list(cell({ title: 'Cosa includi', sub: 'Dati, periodo e base metodologica: tocca per cambiare', value: `${CHIAVI.filter((k) => opz[k]).length} di ${CHIAVI.length}`, onClick: apriInclude })));
   // gli interruttori stanno in un pannello: sono una scelta che si fa una volta, non una colonna sempre aperta
@@ -122,6 +122,7 @@ export async function hub(ctx) {
         sw('profilo', 'Dati atleta', 'Esperienza, disponibilità, attrezzatura, obiettivi (senza nome)'),
         sw('limitazioni', 'Limitazioni, infortuni e zone delicate', 'Solo se li hai scritti nel profilo: servono a evitare esercizi'),
         sw('note', 'Note libere del profilo', 'Di solito non servono'),
+        sw('testoLibero', 'Testi delle registrazioni', 'Titoli di attività, motivi di assenza e testo dei protocolli'),
         sw('storico', 'Sedute recenti', 'Nel periodo scelto: carichi, serie, sforzo, sedute saltate'),
         sw('resoconto', 'Com\'è andata la scheda attuale', 'Sedute fatte e previste, volume, sforzo, come sono cambiati i carichi, test: un riassunto, non i dati grezzi'),
         sw('recupero', 'Recupero e orologio', 'Sensazioni scritte da te e numeri dell\'orologio (battito a riposo, HRV, sonno, stress), confrontati con la tua media: solo numeri, nessuna nota'),

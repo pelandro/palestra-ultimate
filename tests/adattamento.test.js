@@ -16,7 +16,7 @@ const date5 = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-
 test('salti a ripetizioni fisse: mai «aumenta» né richiesta di RPE; dopo diverse sedute complete si propone la variante', () => {
   for (const rpe of [null, 8]) {
     const pe = { ...newPrescription(ex('cmj')), id: 'p' };
-    const w = date5.map((d) => seduta(d, 'cmj', [riga({ load: 0, reps: 3, rpe }), riga({ load: 0, reps: 3, rpe }), riga({ load: 0, reps: 3, rpe })], pe));
+    const w = date5.map((d) => seduta(d, 'cmj', [riga({ load: 0, reps: 3, quality: 'mantenuta', rpe }), riga({ load: 0, reps: 3, quality: 'mantenuta', rpe }), riga({ load: 0, reps: 3, quality: 'mantenuta', rpe })], pe));
     const d = valutaEsercizio({ pe, ex: ex('cmj'), workouts: w });
     assert.equal(d.azione, 'mantieni');
     assert.doesNotMatch(d.motivo, /RPE o RIR|aggiungere ripetizioni/);

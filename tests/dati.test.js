@@ -172,7 +172,7 @@ test('rotazione delle sedute: segue l\'ultima svolta, ignora le saltate', () => 
 test('serie precompilate dall\'ultima volta, senza inventare carichi', () => {
   assert.deepEqual(prefillSets({ sets: 2, repsMin: 5 }, 'kg_reps', null).map((s) => [s.load, s.reps]), [[null, 5], [null, 5]]);
   const last = { sets: [{ load: 80, reps: 5 }, { load: 85, reps: 4 }] };
-  assert.deepEqual(prefillSets({ sets: 3, repsMin: 5 }, 'kg_reps', last).map((s) => [s.load, s.reps]), [[80, 5], [85, 4], [85, 4]]);
+  assert.deepEqual(prefillSets({ sets: 3, repsMin: 5 }, 'kg_reps', last).map((s) => [s.load, s.reps]), [[80, 5], [85, 5], [85, 5]]);
 });
 
 import { startFromProgram, startFree, entryFor } from '../public/js/data/sessione.js';

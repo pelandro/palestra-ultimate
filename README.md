@@ -4,7 +4,7 @@ App personale per pianificare, registrare e monitorare gli allenamenti in palest
 
 > Le schede e le indicazioni dell'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.
 
-## Cosa fa (versione 0.20.0)
+## Cosa fa
 
 - **Oggi**: in cima la seduta prevista con un solo gesto per iniziarla (o riprenderla); poi ciò che c'è anche oggi, la settimana in una riga, il diario del recupero, pochi suggerimenti motivati (mai applicati da soli). Le attività recenti e i prossimi appuntamenti stanno nel Calendario («In arrivo»). Tutto ciò che si può registrare (seduta libera, Ultimate, torneo o partita, test, riposo) sta in un solo menu: il «+» in alto.
 - **Seduta**: serie, ripetizioni, kg, durata, RPE/RIR, lato, note; ultimo carico sempre visibile; timer di recupero; salvataggio a ogni tocco; esito completata/parziale/saltata; riapertura (il tempo conta solo quando la seduta è aperta), cambio data (resta collegata alla seduta prevista), sostituzione di un esercizio anche a metà. Nei lavori unilaterali una serie comprende Dx e Sx con un solo «Fatta». Il **riscaldamento** si aggiunge (quante serie servono, ognuna col suo carico o la sua durata) dove ha senso, e non conta mai come lavoro.
@@ -26,7 +26,7 @@ La cronologia delle versioni è in [`docs/CHANGELOG.md`](docs/CHANGELOG.md); il 
 
 ## Promemoria e notifiche
 
-Una PWA su iPhone può ricevere notifiche solo da un server (Web Push) e non può programmarle da sola. Qui non c'è nessun server, per scelta: i dati restano sul telefono. Per questo i promemoria sono un **file di calendario** (Profilo → Promemoria): lo aggiungi al Calendario del telefono, che ti avvisa in modo affidabile anche con l'app chiusa. È una copia del momento: se cambi scheda o date, esportalo di nuovo (gli eventi si aggiornano, non si duplicano). Dentro l'app restano i promemoria visibili in «Oggi» (backup, gare in arrivo).
+Una PWA su iPhone può ricevere notifiche solo da un server (Web Push) e non può programmarle da sola. Qui non c'è nessun server, per scelta: i dati restano sul telefono. Per questo i promemoria sono un **file di calendario** (Profilo → Promemoria): lo aggiungi al Calendario del telefono, che ti avvisa in modo affidabile anche con l'app chiusa. È una copia del momento: se cambi scheda o date, esportalo di nuovo (controlla gli eventi già importati nel Calendario). Dentro l'app restano i promemoria visibili in «Oggi» (backup, gare in arrivo).
 
 ## Avvio, test, pubblicazione
 
@@ -45,7 +45,9 @@ Pubblicazione su Cloudflare e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md
 
 ## Privacy e backup
 
-- Nessun dato lascia il dispositivo, a meno che tu non lo esporti o lo copi.
+Per passare dalla PWA all’app di TestFlight, esporta un backup dalla PWA e ripristinalo in TestFlight. Controlla che sedute, schede, attività e test siano presenti prima di lasciare la PWA.
+
+- Il diario è conservato sul dispositivo. Esportazioni, copia verso Claude e collegamento Garmin passano da azioni esplicite nelle rispettive schermate.
 - **Fai backup regolari** da Profilo → Backup e dati. Su iPhone, aggiungi l'app alla schermata Home: Safari può cancellare i dati dei siti non usati per giorni.
 - Il formato di backup è un JSON aperto; le serie si esportano anche in CSV.
 

@@ -28,14 +28,16 @@ export function newSet(vals, now) {
   };
 }
 
-const TRACKED = ['load', 'reps', 'durationSec', 'rpe', 'rir', 'side', 'warmup'];
+const TRACKED = ['load', 'reps', 'durationSec', 'rpe', 'rir', 'side', 'warmup', 'quality'];
 
 export function updateSet(entry, setId, patch, now) {
+  if (patch.rpe != null && !('rir' in patch)) patch = { ...patch, rir: null };
+  if (patch.rir != null && !('rpe' in patch)) patch = { ...patch, rpe: null };
   const sets = entry.sets.map((s) => {
     if (s.id !== setId) return s;
     const changed = TRACKED.some((k) => k in patch && patch[k] !== s[k]);
     const revisions = s.done && changed
-      ? [...s.revisions, { at: now, load: s.load, reps: s.reps, durationSec: s.durationSec, rpe: s.rpe, rir: s.rir, side: s.side, warmup: !!s.warmup }]
+      ? [...s.revisions, { at: now, load: s.load, reps: s.reps, durationSec: s.durationSec, rpe: s.rpe, rir: s.rir, side: s.side, warmup: !!s.warmup, quality: s.quality ?? null }]
       : s.revisions;
     const next = { ...s, ...patch, revisions, updatedAt: now };
     if (patch.done === true && !s.done) next.doneAt = now;
@@ -85,23 +87,27 @@ export const doneSetsOf = (entry) => entry.sets.filter((s) => s.done && !s.delet
 //   esercizio prevede solo le serie rimaste. Le serie dell'originale non ancora svolte vengono tolte.
 // - Tutte le serie previste già svolte: non c'è niente da sostituire (`bloccata`), per continuare si aggiunge un esercizio.
 // `remaining` è il numero di serie del nuovo esercizio.
-export function replaceEntry(entry, newExercise, now) {
+export function replaceEntry(entry, newExercise, now, nuovaDose = entry.plan) {
   const done = doneSetsOf(entry);
   const visible = entry.sets.filter((s) => !s.deletedAt && !s.warmup);
-  const total = righePreviste(entry.plan, entry.laterality) || visible.length;
-  if (!done.length) {
-    const fresh = { ...newEntry(newExercise, entry.plan, now), replacedFrom: entry.exerciseId };
-    return { keep: { ...entry, skipped: true, skipReason: 'sostituito' }, fresh, remaining: total || null, bloccata: false };
-  }
-  const remaining = total - done.length;
-  if (remaining <= 0) return { keep: entry, fresh: null, remaining: 0, bloccata: true };
+  const perLato = entry.laterality === 'unilaterale' && (entry.plan?.perLato || (!entry.plan && visible.some((s) => s.coppia)));
+  const total = entry.plan?.sets || (perLato ? Math.ceil(visible.length / 2) : visible.length);
+  const parziali = perLato && done.length % 2 !== 0;
+  // Una coppia già iniziata rimane sull'esercizio originale. La nuova
+  // prescrizione parte da coppie intere e non riscrive il lavoro salvato.
+  const fatte = perLato ? Math.ceil(done.length / 2) : done.length;
+  const rimanenti = total - fatte;
+  if (done.length && rimanenti <= 0) return { keep: entry, fresh: null, remaining: 0, bloccata: true };
+  const nuovoUnilaterale = newExercise.laterality === 'unilaterale';
+  const freshPlan = nuovaDose ? { ...nuovaDose, exerciseId: newExercise.id, sets: rimanenti, perLato: nuovoUnilaterale } : null;
+  const fresh = { ...newEntry(newExercise, freshPlan, now), replacedFrom: entry.exerciseId };
+  const remaining = rimanenti > 0 ? rimanenti * (nuovoUnilaterale ? 2 : 1) : null;
+  if (!done.length) return { keep: { ...entry, skipped: true, skipReason: 'sostituito' }, fresh, remaining, bloccata: false };
   const keep = {
     ...entry,
-    plan: entry.plan ? { ...entry.plan, sets: done.length } : null,
+    plan: entry.plan ? { ...entry.plan, sets: parziali ? done.length : fatte, perLato: perLato && !parziali } : null,
     sets: entry.sets.map((s) => (s.done || s.deletedAt ? s : { ...s, deletedAt: now, updatedAt: now })),
   };
-  const freshPlan = entry.plan ? { ...entry.plan, sets: remaining } : null;
-  const fresh = { ...newEntry(newExercise, freshPlan, now), replacedFrom: entry.exerciseId };
   return { keep, fresh, remaining, bloccata: false };
 }
 
@@ -170,16 +176,10 @@ export function reopenedWorkout(workout, now) {
 
 // Stato suggerito alla chiusura: tutte le serie previste fatte = completata.
 export function suggestStatus(workout) {
-  let done = 0;
-  let planned = 0;
-  for (const e of workout.entries) {
-    done += e.sets.filter((s) => s.done && !s.deletedAt && !s.warmup).length;
-    planned += e.skipped ? 0 : righePreviste(e.plan, e.laterality);
-  }
-  if (done === 0) return 'saltata';
-  if (planned && done < planned) return 'parziale';
-  const skippedAny = workout.entries.some((e) => e.skipped && !e.replacedFrom && e.skipReason !== 'sostituito');
-  return skippedAny ? 'parziale' : 'completata';
+  const attivi = workout.entries.filter((e) => !(e.skipped && e.skipReason === 'sostituito'));
+  if (!attivi.some((e) => !e.skipped && doneSetsOf(e).length)) return 'saltata';
+  const incompleto = attivi.some((e) => e.skipped || e.stopped || doneSetsOf(e).length < righePreviste(e.plan, e.laterality));
+  return incompleto ? 'parziale' : 'completata';
 }
 
 // Carico di una serie che si completa: se l'esercizio usa il peso corporeo e non è stato indicato
@@ -201,7 +201,7 @@ export function propagateLoad(entry, setId) {
   if (!src || src.warmup || !(src.load > 0) || src.autoBodyweight) return entry; // il carico del riscaldamento non si propaga alle serie di lavoro
   // ereditano le serie senza carico e quelle con un carico solo proposto (`autoLoad`: preso dall'ultima volta o da una serie
   // precedente); un carico scritto dall'utente non si tocca mai
-  const ids = new Set(vis.slice(i + 1).filter((x) => !x.warmup && !x.done && (!(x.load > 0) || x.autoLoad)).map((x) => x.id));
+  const ids = new Set(vis.slice(i + 1).filter((x) => !x.warmup && !x.done && !x.caricoManuale && (!src.side || !x.side || x.side === src.side) && (!(x.load > 0) || x.autoLoad)).map((x) => x.id));
   if (!ids.size) return entry;
   return { ...entry, sets: entry.sets.map((x) => (ids.has(x.id) ? { ...x, load: src.load, autoLoad: true, autoBodyweight: false } : x)) };
 }

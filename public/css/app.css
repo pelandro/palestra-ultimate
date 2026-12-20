@@ -563,6 +563,8 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .last b { color: var(--label); font-weight: 600; }
 .last .proposta { margin-top: 8px; padding-top: 8px; border-top: 0.5px solid var(--sep); }
 .last > .proposta:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.cal-extra { font-size: 0.65rem; line-height: 1; color: var(--label-2); }
+.proposta-obiettivo { white-space: normal; text-align: left; min-height: 44px; }
 .proposta p { color: var(--label); margin-bottom: 4px; }
 /* Le serie sono un elenco, non una pila di riquadri: righe piene di testo separate da un filo, la serie in corso è l'unico blocco
    in rilievo. Fatta = spunta verde piena; da fare = numero in un anello e valori più tenui (sono quelli previsti). */
@@ -733,8 +735,8 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
    SOTTO la barra nativa e ancora toccabile: se la barra nativa non riceve i tocchi, quelli arrivano a questa e si naviga lo stesso.
    Lo spazio che occupa è lo stesso della barra nativa, quindi l'impaginazione non cambia */
 html.barra-nativa #tabbar { opacity: 0; }
-#tabbar .in { position: relative; display: flex; width: 100%; }
-.tab { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+#tabbar .in { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: 100%; }
+.tab { position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   min-height: 56px; padding: 3px 2px; border-radius: var(--r-pill); color: var(--label); text-decoration: none; font-size: var(--fs-tab); font-weight: 500; letter-spacing: 0; /* 500 come le etichette di iOS: più strette, «Allenamento» resta intero anche a 320 px */
   transition: color 0.3s ease, transform var(--spr-rimbalzo-d, 0.3s) var(--spr-rimbalzo, var(--ease)), min-height var(--spr-morbida-d, 0.26s) var(--spr-morbida, var(--ease)); }
 .tab[aria-current='page'] { color: var(--label); }
@@ -1042,7 +1044,10 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 .dock-serie .panel .foot { margin-top: 0; }
 .dock-serie .extra { margin-top: var(--sp-1); }
 .has-dock #view { padding-bottom: calc(var(--dock-h, 260px) + var(--sp-4)); }
-.has-dock .toast { bottom: calc(var(--dock-h, 260px) + var(--sp-3)); }
+.has-dock .toast {
+  bottom: calc(var(--dock-h, 260px) + var(--sp-3));
+  animation-name: fade; /* «Annulla» compare sopra il timer senza attraversare i comandi */
+}
 .kb-aperta .dock-serie { bottom: calc(var(--kb) + 64px); padding-bottom: var(--sp-2); border-radius: var(--r-xl); }
 .kb-aperta .dock-serie .rpe, .kb-aperta .dock-serie .dock-extra, .kb-aperta .dock-serie .restpill { display: none; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

@@ -9,6 +9,8 @@ import { passoSecKm, passoTesto, kmTesto, misureOrologio } from '../core/garmin.
 
 const PRIORITA = [['A', 'Principale'], ['B', 'Importante'], ['C', 'Secondaria']];
 
+const field = (label, input, hint) => h('label', { class: 'field' }, h('span', null, label), input, hint ? h('small', null, hint) : null);
+
 export async function form(ctx, params) {
   const { repo, go } = ctx;
   const editing = params.id ? await repo.getEvent(params.id) : null;
@@ -17,17 +19,22 @@ export async function form(ctx, params) {
   const d = editing ? { ...editing } : { type: TIPI_EVENTO[q.get('tipo')] ? q.get('tipo') : 'ultimate', date: q.get('data') || dateStr(), endDate: '', time: '', title: '', plannedMin: null, gamesPlanned: null, location: '', priority: '', note: '', status: 'programmato' };
   // dall'orologio (suggerimento di Oggi): ora e minuti misurati da Garmin e gli id delle attività; la fatica si chiede subito dopo
   const daOrologio = !editing && /^\d+(,\d+)*$/.test(q.get('garmin') || '');
+  let durataOrologio = null;
+  let fonteDurata = 'manuale';
   if (daOrologio) {
     d.garminIds = q.get('garmin').split(',');
     const min = parseInt(q.get('min'), 10);
-    if (Number.isFinite(min) && min > 0) d.plannedMin = min;
+    if (Number.isFinite(min) && min > 0) { durataOrologio = d.plannedMin = min; fonteDurata = 'orologio'; }
     if (/^([01]\d|2[0-3]):[0-5]\d$/.test(q.get('ora') || '')) d.time = q.get('ora');
   }
   const errBox = h('div');
   const body = h('div');
 
-  const field = (label, input, hint) => h('label', { class: 'field' }, h('span', null, label), input, hint ? h('small', null, hint) : null);
-  const numInput = (key, ph) => h('input', { type: 'text', inputmode: 'numeric', value: d[key] ?? '', placeholder: ph, onInput: (e) => { const v = parseInt(e.target.value, 10); d[key] = Number.isFinite(v) ? v : null; } });
+  const numInput = (key, ph) => h('input', { type: 'text', inputmode: 'numeric', value: d[key] ?? '', placeholder: ph, onInput: (e) => {
+    const v = parseInt(e.target.value, 10);
+    d[key] = Number.isFinite(v) ? v : null;
+    if (key === 'plannedMin') fonteDurata = 'manuale';
+  } });
 
   // La data di fine non può precedere l'inizio: il selettore di iOS non sempre rispetta `min`, quindi si controlla qui.
   let endInput = null;
@@ -46,11 +53,11 @@ export async function form(ctx, params) {
 
   // «Com'è andata» direttamente nel modulo: per un'attività di oggi o di un giorno passato (una sola giornata) si registra tutto in un passo.
   // Tutto facoltativo: la durata è quella del campo «Durata», lo sforzo e le partite si aggiungono qui; niente si stima.
-  const a = { rpe: null, games: null };
+  const a = { rpe: null, games: null, azioniIntense: undefined };
   let svolta = null; // null = ancora da decidere (si decide alla prima apertura in base alla data)
   let altriAperti = !!(editing && (editing.title || editing.location || editing.note)) || d.type === 'torneo';
   const unGiorno = () => !(TIPI_EVENTO[d.type].piuGiorni && d.endDate && d.endDate > d.date);
-  const puoRegistrare = () => !editing && ['ultimate', 'corsa', 'partita', 'torneo', 'altro'].includes(d.type) && !!d.date && d.date <= dateStr() && unGiorno();
+  const puoRegistrare = () => !editing && d.type !== 'test' && !!d.date && d.date <= dateStr() && unGiorno();
   function draw() {
     endInput = null;
     const t = TIPI_EVENTO[d.type];
@@ -58,6 +65,7 @@ export async function form(ctx, params) {
     const types = h('div', { class: 'chips', role: 'group', 'aria-label': 'Tipo di attività' },
       Object.entries(TIPI_EVENTO).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(d.type === k), onClick: () => { d.type = k; if (k === 'torneo') altriAperti = true; svolta = null; draw(); } }, icon(v.icona), v.breve)));
     const registra = puoRegistrare();
+    const stato = d.type === 'riposo' ? 'Riposo fatto' : 'Già svolta';
     const nome = field('Nome (facoltativo)', h('input', { type: 'text', value: d.title, placeholder: d.type === 'torneo' ? 'Per esempio: Campionato regionale' : t.label, onInput: (e) => { d.title = e.target.value; } }));
     const luogo = field('Luogo (facoltativo)', h('input', { type: 'text', value: d.location, onInput: (e) => { d.location = e.target.value; } }));
     const note = field('Note', h('textarea', { placeholder: 'Per esempio: obiettivi, avversari, sensazioni', onInput: (e) => { d.note = e.target.value; } }, d.note || ''));
@@ -75,15 +83,17 @@ export async function form(ctx, params) {
         field(t.piuGiorni ? 'Dal' : 'Giorno', h('input', { type: 'date', value: d.date, onInput: (e) => { cambiaInizio(e.target.value); if (puoRegistrare() !== registra) draw(); } })),
         t.piuGiorni ? field('Al (facoltativo)', endInput = h('input', { type: 'date', value: d.endDate && d.endDate !== d.date ? d.endDate : '', min: d.date, onInput: (e) => { cambiaFine(e.target.value); if (puoRegistrare() !== registra) draw(); } })) : field('Ora (facoltativa)', h('input', { type: 'time', value: d.time, onInput: (e) => { d.time = e.target.value; } }))),
       d.type !== 'riposo' ? h('div', { class: 'grid2' },
-        field('Durata (min)', numInput('plannedMin', d.type === 'torneo' ? 'totale' : 'es. 90')),
+        field('Durata (min)', numInput('plannedMin', d.type === 'torneo' ? 'totale' : 'es. 90'), durataOrologio ? 'Puoi scrivere i minuti effettivi.' : null),
         d.type === 'torneo' ? field('Partite previste', numInput('gamesPlanned', 'es. 6')) : null) : null,
+      d.type !== 'riposo' ? usaDurataOrologio(durataOrologio, () => { d.plannedMin = durataOrologio; fonteDurata = 'orologio'; draw(); }) : null,
       registra ? h('div', { class: 'mt-3' },
         groupH('Com\'è andata'),
-        list(h('div', { class: 'cell' }, h('span', { class: 't grow' }, 'Già svolta'), switchEl(svolta, (v) => { svolta = v; draw(); }, 'Già svolta'))),
-        svolta ? h('div', null,
+        list(h('div', { class: 'cell' }, h('span', { class: 't grow' }, stato), switchEl(svolta, (v) => { svolta = v; draw(); }, stato))),
+        svolta && d.type !== 'riposo' ? h('div', null,
           h('div', { class: 'flabel mt-3' }, 'Sforzo percepito (RPE 1–10, facoltativo)'), rpeGrid(),
+          ['torneo', 'partita', 'ultimate'].includes(d.type) ? intensitaCampo(a) : null,
           ['partita', 'torneo'].includes(d.type) ? field('Partite giocate (facoltativo)', h('input', { type: 'text', inputmode: 'numeric', value: a.games ?? '', onInput: (e) => { const v = parseInt(e.target.value, 10); a.games = Number.isFinite(v) ? v : null; } })) : null,
-          groupF('Con durata e sforzo l\'app calcola il carico (RPE × minuti). Se non li sai, lasciali vuoti: non viene stimato nulla.')) : groupF('Resta «da registrare»: potrai dire com\'è andata dal dettaglio.')) : null,
+          groupF('Con durata e sforzo l\'app calcola il carico (RPE × minuti). Se non li sai, lasciali vuoti: non viene stimato nulla.')) : !svolta ? groupF('Potrai confermare dal dettaglio.') : null) : null,
       ...dettagli,
       d.garminIds?.length ? groupF(`Ora e durata vengono dall'orologio (${d.garminIds.length === 1 ? 'un\'attività' : `${d.garminIds.length} attività`} di Garmin). Dopo il salvataggio scrivi quanto è stato faticoso.`) : null);
   }
@@ -97,7 +107,8 @@ export async function form(ctx, params) {
 
   async function save() {
     const subito = puoRegistrare() && svolta; // registrata nello stesso passo: stato «svolto» con i dati di «Com'è andata»
-    const rec = normalizeEvent({ ...d, status: subito ? 'svolto' : (d.status || 'programmato'), ...(subito ? { actual: { durationMin: d.plannedMin, rpe: a.rpe, games: a.games ?? (d.type === 'partita' ? 1 : d.gamesPlanned ?? null), note: '' } } : {}) });
+    const actual = subito && d.type !== 'riposo' ? { durationMin: d.plannedMin, ...(daOrologio ? { fonteDurata } : {}), rpe: a.rpe, games: a.games ?? (d.type === 'partita' ? 1 : d.gamesPlanned ?? null), note: '', azioniIntense: a.azioniIntense } : d.actual ?? null;
+    const rec = normalizeEvent({ ...d, status: subito ? 'svolto' : (d.status || 'programmato'), actual });
     // dall'orologio: le misure delle attività di Garmin si copiano nell'attività (restano anche se i dati Garmin si cancellano)
     if (daOrologio && rec.garminIds?.length) {
       const att = (await repo.listGarminGiorni().catch(() => [])).flatMap((g) => g.attivita || []).filter((x) => rec.garminIds.includes(x.id));
@@ -118,13 +129,20 @@ export async function form(ctx, params) {
     h('div', { style: 'height:8px' }), errBox, body);
 }
 
+function usaDurataOrologio(minuti, usa) {
+  return minuti > 0 ? h('button', { type: 'button', class: 'btn gray mb-2', onClick: usa }, `Usa ${minuti} min di Garmin`) : null;
+}
+
 function registerSheet(ctx, e) {
-  const a = { durationMin: e.actual?.durationMin ?? e.plannedMin ?? null, rpe: e.actual?.rpe ?? null, games: e.actual?.games ?? (e.type === 'partita' ? 1 : e.gamesPlanned ?? null), note: e.actual?.note || '' };
+  const misurati = e.orologio?.durataMin;
+  const a = { azioniIntense: e.actual?.azioniIntense, durationMin: e.actual?.durationMin ?? e.plannedMin ?? null, fonteDurata: e.actual?.fonteDurata, rpe: e.actual?.rpe ?? null, games: e.actual?.games ?? (e.type === 'partita' ? 1 : e.gamesPlanned ?? null), note: e.actual?.note || '' };
   openSheet((close, cancel) => {
     const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo percepito da 1 a 10' });
     const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(a.rpe === v), onClick: () => { a.rpe = a.rpe === v ? null : v; drawR(); } }, String(v))));
     drawR();
     const num = (key) => h('input', { type: 'text', inputmode: 'numeric', value: a[key] ?? '', onInput: (ev) => { const v = parseInt(ev.target.value, 10); a[key] = Number.isFinite(v) ? v : null; } });
+    const durata = num('durationMin');
+    durata.addEventListener('input', () => { if (misurati) a.fonteDurata = 'manuale'; });
     const err = h('p', { class: 'foot', style: 'color:var(--danger);min-height:18px' });
     const save = async () => {
       try {
@@ -133,23 +151,35 @@ function registerSheet(ctx, e) {
       } catch (x) { err.textContent = x.message; }
     };
     return h('div', null, sheetBar('Com\'è andata?', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
-      h('label', { class: 'field' }, h('span', null, e.type === 'torneo' ? 'Minuti giocati in totale' : 'Durata (minuti)'), num('durationMin')),
+      field(e.type === 'torneo' ? 'Minuti giocati in totale' : 'Durata (minuti)', durata, misurati ? 'Puoi scrivere i minuti effettivi.' : null),
+      usaDurataOrologio(misurati, () => { durata.value = misurati; durata.dispatchEvent(new Event('input', { bubbles: true })); a.fonteDurata = 'orologio'; }),
       ['torneo', 'partita'].includes(e.type) ? h('label', { class: 'field' }, h('span', null, 'Partite giocate'), num('games')) : null,
       h('div', { class: 'flabel' }, e.type === 'torneo' ? 'Sforzo medio percepito (RPE 1–10)' : 'Sforzo percepito (RPE 1–10)'), rpeRow,
+      ['torneo', 'partita', 'ultimate'].includes(e.type) ? intensitaCampo(a) : null,
       h('label', { class: 'field' }, h('span', null, 'Note'), h('textarea', { onInput: (ev) => { a.note = ev.target.value; } }, a.note)),
       h('p', { class: 'foot' }, 'Con durata e sforzo l\'app calcola il carico (RPE × minuti) e lo usa nel riepilogo settimanale. Se non li sai, lasciali vuoti: non viene stimato nulla.'), err);
   }, { label: 'Registra attività', guard: true });
 }
 
+function intensitaCampo(a) {
+  return field('Sprint o cambi di direzione intensi (facoltativo)', h('select', {
+    onChange: (e) => { a.azioniIntense = e.target.value === '' ? undefined : e.target.value === 'si'; },
+  }, h('option', { value: '' }, 'Non indicato'),
+    h('option', { value: 'si', selected: a.azioniIntense === true }, 'Sì'),
+    h('option', { value: 'no', selected: a.azioniIntense === false }, 'No')));
+}
+
 // ---- Registrazione per giornata (tornei e attività di più giorni): tutto facoltativo, nessun valore stimato.
-function daySheet(ctx, e, row) {
+function daySheet(ctx, e, row, minutiOrologio) {
   const cur = e.dailyActual?.[row.date] || {};
-  const a = { games: cur.games ?? null, durationMin: cur.durationMin ?? null, rpe: cur.rpe ?? null, note: cur.note || '' };
+  const a = { ...cur, games: cur.games ?? null, durationMin: cur.durationMin ?? null, rpe: cur.rpe ?? null, note: cur.note || '' };
   openSheet((close, cancel) => {
     const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo medio percepito della giornata da 1 a 10' });
     const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(a.rpe === v), onClick: () => { a.rpe = a.rpe === v ? null : v; drawR(); } }, String(v))));
     drawR();
     const num = (key, label) => h('input', { type: 'text', inputmode: 'numeric', value: a[key] ?? '', 'aria-label': label, onInput: (ev) => { const v = parseInt(ev.target.value, 10); a[key] = Number.isFinite(v) ? v : null; } });
+    const durata = num('durationMin', 'Durata complessiva del gioco in minuti');
+    durata.addEventListener('input', () => { if (minutiOrologio) a.fonteDurata = 'manuale'; });
     const err = h('p', { class: 'foot', role: 'alert', style: 'color:var(--danger);min-height:18px' });
     const write = async (daily, toast_) => {
       const status = Object.keys(daily).length || e.actual ? 'svolto' : 'programmato';
@@ -161,7 +191,7 @@ function daySheet(ctx, e, row) {
     const save = () => {
       const n = normalizzaGiornata(a);
       const daily = { ...(e.dailyActual || {}) };
-      if (n.games == null && n.durationMin == null && n.rpe == null && !n.note) delete daily[row.date]; else daily[row.date] = n;
+      if (n.games == null && n.durationMin == null && n.rpe == null && !n.note && n.azioniIntense == null) delete daily[row.date]; else daily[row.date] = n;
       return write(daily, 'Giornata registrata');
     };
     const remove = async () => {
@@ -172,27 +202,30 @@ function daySheet(ctx, e, row) {
     };
     return h('div', null, sheetBar(capitalize(formatDate(row.date, { weekday: true })), { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
       h('label', { class: 'field' }, h('span', null, 'Partite giocate'), num('games', 'Partite giocate')),
-      h('label', { class: 'field' }, h('span', null, 'Durata complessiva del gioco (minuti)'), num('durationMin', 'Durata complessiva del gioco in minuti')),
+      field('Durata complessiva del gioco (minuti)', durata),
+      usaDurataOrologio(minutiOrologio, () => { durata.value = minutiOrologio; durata.dispatchEvent(new Event('input', { bubbles: true })); a.fonteDurata = 'orologio'; }),
       h('div', { class: 'flabel' }, 'Sforzo medio percepito (RPE 1–10)'), rpeRow,
+      e.type === 'torneo' ? intensitaCampo(a) : null,
       h('label', { class: 'field' }, h('span', null, 'Note'), h('textarea', { 'aria-label': 'Note della giornata', onInput: (ev) => { a.note = ev.target.value; } }, a.note)),
       h('p', { class: 'foot' }, 'Compila solo quello che sai. Il carico della giornata (RPE × minuti) c\'è solo se inserisci sia lo sforzo sia la durata: nulla viene stimato.'),
       err, row.registrata ? h('button', { class: 'btn danger block mt-3', onClick: remove }, 'Togli i dati di questa giornata') : null);
   }, { label: 'Registra la giornata', guard: true });
 }
 
-function giornateSection(ctx, e) {
+function giornateSection(ctx, e, giorniGarmin) {
   const today = dateStr();
   const rows = eventDayRows(e);
   const tot = eventTotals(e);
   const items = rows.map((r) => {
-    const parts = r.registrata ? [r.games != null ? `${r.games} ${r.games === 1 ? 'partita' : 'partite'}` : null, r.durationMin ? `${r.durationMin} min` : null, r.rpe ? `RPE ${r.rpe}` : null, r.load ? `carico ${kgFmt(r.load)}` : 'carico non calcolabile (servono durata e RPE)'] : [];
+    const misurati = giorniGarmin.get(r.date);
+    const parts = r.registrata ? [r.games != null ? `${r.games} ${r.games === 1 ? 'partita' : 'partite'}` : null, r.durationMin ? `${r.durationMin} min` : null, r.rpe ? `RPE ${r.rpe}` : null, r.azioniIntense === true ? 'sprint o cambi intensi' : null, r.load ? `carico ${kgFmt(r.load)}` : 'carico non calcolabile (servono durata e RPE)'] : [];
     const futura = r.date > today;
     return cell({
       icon: r.registrata ? 'spunta' : 'orologio', tint: r.registrata ? 't-gym' : 't-gray',
       title: capitalize(formatDate(r.date, { weekday: true })),
-      sub: r.registrata ? parts.filter(Boolean).join(' · ') : futura ? 'In programma' : 'Da registrare',
+      sub: r.registrata ? parts.filter(Boolean).join(' · ') : futura ? 'In programma' : misurati ? `${misurati} min da Garmin da confermare` : 'Da registrare',
       right: futura && !r.registrata ? null : badge(r.registrata ? 'svolto' : 'non_registrata', r.registrata ? null : 'Da registrare'),
-      onClick: futura && !r.registrata ? null : () => daySheet(ctx, e, r),
+      onClick: futura && !r.registrata ? null : () => daySheet(ctx, e, r, misurati),
     });
   });
   const legacy = tot.mode === 'complessiva';
@@ -202,7 +235,7 @@ function giornateSection(ctx, e) {
     tot.mode === 'giornaliera'
       ? h('div', { class: 'card mt-3' }, h('div', { class: 'foot' }, 'Carico del torneo (somma delle giornate)'),
         h('div', { class: 'mid' }, tot.load != null ? kgFmt(tot.load) : '—', tot.load != null ? h('small', { class: 'muted fs-sub' }, ' RPE × min') : null),
-        h('p', { class: 'foot mt-2' }, [`${tot.registrate} ${tot.registrate === 1 ? 'giornata registrata' : 'giornate registrate'} su ${tot.giorni}`, tot.games != null ? `${tot.games} partite` : null, tot.durationMin ? `${tot.durationMin} min di gioco` : null, tot.conCarico < tot.registrate ? `${tot.registrate - tot.conCarico} senza carico` : null].filter(Boolean).join(' · '),
+        h('p', { class: 'foot mt-2' }, [`${tot.registrate} ${tot.registrate === 1 ? 'giornata registrata' : 'giornate registrate'} su ${tot.giorni}`, tot.games != null ? `${tot.games} partite` : null, tot.durationMin ? `${tot.durationMin} min di gioco` : null, tot.conCarico + ' su ' + tot.giorni + ' con durata e sforzo'].filter(Boolean).join(' · '),
           tot.load != null && tot.conCarico < tot.giorni ? ' Il totale conta solo le giornate con durata e sforzo.' : ''))
       : null,
     legacy ? h('div', { class: 'notice warn mt-3' }, icon('info'), h('div', { class: 'grow' }, h('b', null, 'Registrazione complessiva. '),
@@ -211,7 +244,6 @@ function giornateSection(ctx, e) {
 }
 
 // Misure dell'orologio copiate nell'attività: distanza, passo (calcolato: durata ÷ distanza, solo per la corsa) e battito.
-// La durata non si ripete: sta già nel carico registrato. Solo numeri misurati, mai punteggi di Garmin.
 function sezioneOrologio(e) {
   const o = e.orologio;
   const passo = e.type === 'corsa' ? passoSecKm(o.distanzaM, o.durataMin) : null;
@@ -221,7 +253,7 @@ function sezioneOrologio(e) {
     passo ? box('Passo medio', passoTesto(passo).replace(' /km', ''), '/km') : null,
     o.fcMedia ? box('Battito medio', String(o.fcMedia), 'bpm') : null,
     o.fcMax ? box('Battito massimo', String(o.fcMax), 'bpm') : null,
-    e.status !== 'svolto' ? box('Durata', String(o.durataMin), 'min') : null,
+    e.status !== 'svolto' || e.actual?.durationMin !== o.durataMin ? box('Durata misurata', String(o.durataMin), 'min') : null,
   ].filter(Boolean);
   const n = e.garminIds?.length || o.n || 1;
   return h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, 'Dall\'orologio')),
@@ -255,8 +287,22 @@ export async function detail(ctx, params) {
       e.priority ? cell({ icon: 'stella', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null)));
   if (e.note) root.append(h('div', { class: 'card mt-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, e.note)));
 
+  if (e.type === 'riposo' && !e.deletedAt && e.status === 'programmato' && e.date <= today) {
+    root.append(h('button', { class: 'btn primary block mt-3', onClick: async () => {
+      await repo.saveEvent({ id: e.id, status: 'svolto' });
+      toast('Riposo registrato');
+      ctx.render();
+    } }, 'Conferma il riposo'));
+  }
   if (e.type !== 'riposo' && days.length > 1) {
-    root.append(giornateSection(ctx, e));
+    const minutiPerGiorno = new Map();
+    if (e.garminIds?.length) {
+      for (const giorno of await repo.listGarminGiorni().catch(() => [])) {
+        const misure = misureOrologio((giorno.attivita || []).filter((a) => e.garminIds.includes(a.id)));
+        if (misure) minutiPerGiorno.set(giorno.date, misure.durataMin);
+      }
+    }
+    root.append(giornateSection(ctx, e, minutiPerGiorno));
     if (e.status === 'programmato' && e.date <= today && !recordingMode(e)) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Tocca una giornata per registrare partite, durata e sforzo: puoi compilare solo ciò che sai.'));
   } else if (e.type !== 'riposo') {
     if (e.status === 'svolto') {
@@ -267,7 +313,7 @@ export async function detail(ctx, params) {
           e.actual?.games != null ? h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Partite giocate'), h('div', { class: 'mid' }, String(e.actual.games))) : null,
           h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Carico (RPE × min)'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
         !load && e.actual?.durationMin && !e.actual?.rpe ? h('button', { class: 'btn primary block mt-3', onClick: () => registerSheet(ctx, e) }, 'Scrivi quanto è stata faticosa') : null,
-        !load ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, e.orologio && !e.actual?.rpe ? 'I minuti li ha misurati l\'orologio; la fatica (RPE) la scrivi tu: con tutte e due l\'app calcola il carico. Non viene stimata.' : 'Senza durata e sforzo il carico non si calcola (e non viene stimato).') : null,
+        !load ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, e.actual?.durationMin && !e.actual?.rpe ? 'Aggiungi lo sforzo percepito per calcolare il carico sui minuti registrati.' : 'Per calcolare il carico servono durata e sforzo.') : null,
         e.actual?.note ? h('div', { class: 'card mt-3' }, h('p', null, e.actual.note)) : null));
     } else if (e.status === 'programmato' && e.date <= today) {
       root.append(h('div', { class: 'sec' }, h('div', { class: 'card' }, h('h3', null, 'Com\'è andata?'),

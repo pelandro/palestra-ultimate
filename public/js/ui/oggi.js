@@ -1,17 +1,18 @@
 // «Oggi»: cosa fare oggi (seduta prevista o prossima della scheda), la settimana in una riga, il diario del recupero e i suggerimenti.
 // I prossimi giorni stanno nel Calendario («In arrivo»).
-import { h, icon, badge, empty, page, section, list, cell, navButton, notice, cardHead, tile } from './kit.js';
+import { chooseAction, h, icon, badge, empty, page, section, list, cell, navButton, notice, cardHead, tile } from './kit.js';
 import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday, parseDate } from '../core/dates.js';
 import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, adherence } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
+import { faseDelGiorno } from '../core/fase.js';
 import { buildSuggestions } from '../core/suggerimenti.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
-import { startFromProgram, startFree } from '../data/sessione.js';
+import { sedutaAlleggerita, startFromProgram, startFree } from '../data/sessione.js';
 import { durataSeduta } from '../core/durata.js';
-import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, menuOccorrenza, menuAggiungi, dotsFor, runSuggestionAction } from './azioni.js';
+import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, dotsFor, runSuggestionAction } from './azioni.js';
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
 import { pianoRegistrazione } from '../core/garmin.js';
@@ -80,12 +81,25 @@ function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const exs = exercisesOf(pending);
     const seduta = data.programs.find((q) => q.id === pending.programId)?.versions.find((v) => v.id === pending.versionId)?.sessions.find((x) => x.id === pending.sessionId);
     const minuti = seduta && exs.length ? durataSeduta(seduta, exMap).minuti : null;
+    const fase = faseDelGiorno({ today, events: data.events, workouts: data.workouts });
+    const adatta = seduta && fase.evento && ['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase);
+    const ridotta = adatta ? sedutaAlleggerita(seduta, exMap) : null;
+    const differenze = ridotta ? ridotta.exercises.flatMap((pe, i) => pe.sets < exs[i].sets
+      ? [(exMap.get(pe.exerciseId)?.name || pe.exerciseId) + ' · ' + exs[i].sets + ' → ' + pe.sets + ' serie'] : []) : [];
+    const apriAdattamento = async () => {
+      const scelta = await chooseAction('Quante serie vuoi fare oggi?', [
+        { label: 'Inizia come da scheda', value: 'normale', icon: 'play' },
+        { label: 'Riduci le serie solo oggi', value: 'riduci', icon: 'regola' },
+      ], differenze.join(' · ') + '. Circa ' + durataSeduta(ridotta, exMap).minuti + ' minuti. I carichi restano da confermare in seduta.');
+      if (scelta) await startAt(ctx, pending, today, { alleggerita: scelta === 'riduci' });
+    };
     return { shown, node: h('div', { class: 'card hero' },
       cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: pending.programName || '' }),
       h('h3', null, pending.sessionName),
       exs.length ? h('p', { class: 'muted mt-1' }, `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}${minuti ? ` · circa ${minuti} min` : ''}: ${exs.slice(0, 3).map((pe) => exMap.get(pe.exerciseId)?.name || pe.exerciseId).join(', ')}${exs.length > 3 ? '…' : ''}`) : null,
+      adatta ? h('p', { class: 'foot mt-2' }, fase.etichetta + ' · ' + fase.evento.titolo) : null,
       h('div', { class: 'row mt-4' },
-        h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: () => openOccurrence(ctx, pending) }, icon('play'), 'Inizia la seduta'),
+        h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: differenze.length ? apriAdattamento : () => openOccurrence(ctx, pending) }, icon('play'), differenze.length ? 'Rivedi seduta' : 'Inizia la seduta'),
         h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: sposta o segna come saltata', onClick: () => menuOccorrenza(ctx, pending) }, icon('menu')))) };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
@@ -165,7 +179,10 @@ export async function view(ctx) {
     root.append(empty('oggi', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scrivertela da solo o registrare subito una seduta libera.',
       h('a', { class: 'btn primary block', href: '#/schede/guidata' }, icon('piu'), 'Crea la tua scheda'),
       h('a', { class: 'btn gray block', href: '#/schede/nuova' }, 'Scrivila da solo'),
-      h('button', { class: 'btn plain block', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }, 'Registra una seduta libera')));
+      h('button', { class: 'btn plain block', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }, 'Registra una seduta libera'),
+      h('div', { class: 'row wrap gap-2' },
+        h('a', { class: 'btn plain sm', href: '#/schede/importa' }, 'Importa una scheda'),
+        h('a', { class: 'btn plain sm', href: '#/profilo/backup' }, 'Ripristina da backup'))));
     return root;
   }
 
@@ -174,6 +191,7 @@ export async function view(ctx) {
     root.append(h('a', { class: 'card tap mb-3', href: `#/seduta/${r.id}` },
       h('div', { class: 'card-h t-gym' }, icon('schede'), h('span', null, 'Seduta in corso'), h('span', { class: 'when' }, formatDate(r.date))),
       h('h3', null, r.name),
+      inCorso.length > 1 ? h('p', { class: 'foot' }, [r.source?.programName, r.startedAt ? new Date(r.startedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : null].filter(Boolean).join(' · ')) : null,
       h('p', { class: 'muted mt-1' }, `${sum.fatte} serie svolte${sum.previste ? ` su ${sum.previste}` : ''}`),
       h('div', { class: 'btn primary block mt-4' }, icon('play'), 'Riprendi')));
   }
@@ -253,10 +271,26 @@ export async function view(ctx) {
   const garminGiorni = await repo.listGarminGiorni().catch(() => []);
   // con la registrazione automatica spenta: le attività riconosciute (Ultimate e corsa) che non sono ancora nell'app si propongono qui;
   // accesa, sono già nel calendario (e qui si chiede solo la fatica)
-  const ultimateOrologio = garminGiorni.length && data.settings.garminRegistraAuto === false
-    ? pianoRegistrazione({ giorni: garminGiorni, events: await repo.listEvents({ withDeleted: true }), impostazioni: data.settings, today }).filter((a) => a.azione === 'crea')
-      .map(({ evento: e }) => ({ tipo: e.type, date: e.date, ids: e.garminIds, minuti: e.orologio.durataMin, ora: e.time, n: e.garminIds.length, distanzaM: e.orologio.distanzaM }))
+  const azioniOrologio = garminGiorni.length
+    ? pianoRegistrazione({ giorni: garminGiorni, events: await repo.listEvents({ withDeleted: true }), impostazioni: data.settings, today })
     : [];
+  const ultimateOrologio = data.settings.garminRegistraAuto === false
+    ? azioniOrologio.filter((a) => a.azione === 'crea').map(({ evento: e }) => ({ tipo: e.type, date: e.date, ids: e.garminIds, minuti: e.orologio.durataMin, ora: e.time, n: e.garminIds.length, distanzaM: e.orologio.distanzaM }))
+    : [];
+  const ambiguities = azioniOrologio.filter((a) => a.azione === 'da-abbinare');
+  if (ambiguities.length) root.append(section('Attività da abbinare', {}, list(...ambiguities.map((a) => cell({
+    title: 'Ultimate da Garmin', sub: [formatDate(a.date), a.ora, a.minuti ? a.minuti + ' min' : null].filter(Boolean).join(' · '),
+    onClick: async () => {
+      const ids = await chooseAction('A quale attività appartiene la traccia?', [
+        ...a.candidati.map((id) => ({ label: eventTitle(data.events.find((e) => e.id === id)), value: id, icon: 'disco' })),
+        { label: 'Registra come nuova attività', value: 'nuova', icon: 'piu' },
+      ]);
+      if (!ids) return;
+      const r = await repo.registraDaOrologio({ today, scelta: { date: a.date, ids: a.ids, eventId: ids === 'nuova' ? null : ids } });
+      toast(r.creati.length || r.collegati.length ? 'Attività Garmin abbinata' : 'Nessuna nuova traccia da abbinare');
+      ctx.render();
+    },
+  })))));
   const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio });
   if (hints.length) {
     const altri = hints.slice(1);

@@ -55,11 +55,11 @@ export function addCoppia(entry, vals, now) {
 // Una serie a metà (solo un lato fatto) non è ancora una serie fatta. Senza serie accoppiate (bilaterali, o vecchie sedute
 // con i lati scritti a mano) si contano le righe, come sempre. Un esercizio saltato resta tra le previste (come prima).
 export function conteggioSerie(entry) {
-  if (!entry) return { fatte: 0, previste: 0 };
+  if (!entry || (entry.skipped && entry.skipReason === 'sostituito')) return { fatte: 0, previste: 0 };
   const lavoro = unitaSerie(entry).filter((u) => !u.warmup);
   const accoppiata = lavoro.some((u) => u.coppia);
   const righe = righePreviste(entry.plan, entry.laterality);
-  return { fatte: lavoro.filter(unitaFatta).length, previste: righe ? (accoppiata ? Math.ceil(righe / 2) : righe) : 0 };
+  return { fatte: entry.skipped ? 0 : lavoro.filter(unitaFatta).length, previste: righe ? (entry.plan?.perLato && entry.laterality === 'unilaterale' ? entry.plan.sets : accoppiata ? Math.ceil(righe / 2) : righe) : 0 };
 }
 
 export function conteggioSeduta(workout) {

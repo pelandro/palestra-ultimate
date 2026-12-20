@@ -63,7 +63,7 @@ export function resolvePlan(occs, workouts, today) {
   const all = [];
   for (const o of occs) {
     const m = moved.get(o.key);
-    if (m) {
+    if (m && m.movedTo !== o.date) {
       all.push({ ...o, status: 'spostata', movedTo: m.movedTo, recordId: m.id });
       all.push({ ...o, key: `${o.key}|da:${o.date}`, date: m.movedTo, movedFrom: o.date, moveRecordId: m.id });
     } else all.push({ ...o });
@@ -75,27 +75,39 @@ export function resolvePlan(occs, workouts, today) {
     if (sk && sk.date === o.date) { o.status = 'saltata'; o.recordId = sk.id; o.reason = sk.skipReason || sk.note || ''; }
   }
   const used = new Set();
-  const done = live.filter(okDone);
+  const done = live.filter((w) => okDone(w) && !w.fuoriProgramma);
   // Prima le sedute svolte che ricordano il giorno previsto (`plannedDate`): cambiare la data effettiva non le fa
   // diventare «extra» né lascia la seduta prevista senza esito. La seduta prevista resta nel suo giorno
   // (conta per la costanza di quella settimana) e ricorda quando è stata svolta (`doneOn`).
   for (const o of all) {
     if (o.status) continue;
-    const w = done.find((x) => !used.has(x.id) && x.plannedDate && x.source.programId === o.programId && x.source.sessionId === o.sessionId && x.plannedDate === (o.planned || o.date));
+    const w = done.find((x) => !used.has(x.id) && x.plannedDate && x.source.programId === o.programId && (x.plannedSessionId || x.source.sessionId) === o.sessionId && x.plannedDate === (o.planned || o.date));
     if (w) { used.add(w.id); o.status = w.status; o.workoutId = w.id; if (w.date !== o.date) o.doneOn = w.date; }
   }
-  const pick = (o, sameSession) => done.find((w) => !used.has(w.id) && w.date === o.date && w.source.programId === o.programId && (!sameSession || w.source.sessionId === o.sessionId));
-  // prima gli abbinamenti esatti (stessa seduta), poi qualsiasi seduta della scheda nello stesso giorno
-  for (const pass of [true, false]) {
-    for (const o of all) {
-      if (o.status) continue;
-      const w = pick(o, pass);
-      if (w) { used.add(w.id); o.status = w.status; o.workoutId = w.id; }
-    }
+  for (const o of all) {
+    if (o.status) continue;
+    const w = done.find((x) => !used.has(x.id) && !x.plannedDate && x.date === o.date && x.source.programId === o.programId && x.source.sessionId === o.sessionId);
+    if (w) { used.add(w.id); o.status = w.status; o.workoutId = w.id; }
   }
   for (const o of all) if (!o.status) o.status = o.date < today ? 'non_registrata' : 'programmata';
-  const extra = done.filter((w) => !used.has(w.id));
+  const extra = live.filter((w) => okDone(w) && !used.has(w.id));
   return { items: all.sort((x, y) => x.date.localeCompare(y.date)), extra };
+}
+
+// Risolvi anche le origini fuori finestra delle sedute spostate e delle sedute
+// registrate in una data diversa. La finestra limita il risultato, non le associazioni.
+export function planInRange(programs, workouts, from, to, today) {
+  const dentro = (date) => !!date && date >= from && date <= to;
+  const origini = new Set();
+  for (const w of workouts) {
+    if (w.status === 'annullata' || !w.source?.programId) continue;
+    const origine = w.plannedDate || w.date;
+    if (!dentro(origine) && (dentro(w.movedTo) || (w.plannedDate && dentro(w.date)))) origini.add(origine);
+  }
+  const occs = occurrences(programs, from, to);
+  for (const date of origini) occs.push(...occurrences(programs, date, date));
+  const plan = resolvePlan(occs, workouts, today);
+  return { items: plan.items.filter((o) => dentro(o.date)), extra: plan.extra.filter((w) => dentro(w.date)) };
 }
 
 // Costanza in un periodo: previste fino a oggi (le spostate contano nel nuovo giorno).

@@ -57,9 +57,12 @@ test('riepilogo: niente nome, niente campi vuoti, note escluse, dati reali', asy
   assert.equal(s.currentProgram.sessions[0].exercises[0].exerciseId, 'goblet_squat');
   assert.equal(s.recentWorkouts.length, 2);
   assert.equal(s.recentWorkouts[0].exercises[0].sets[0].kg, 24);
-  assert.equal(s.recentWorkouts[1].skipReason, 'Impegni');
-  assert.equal(s.events[0].title, 'Nazionali');
-  assert.equal(s.tests[0].protocol, 'mani sui fianchi');
+  assert.equal(s.recentWorkouts[1].skipReason, undefined);
+  assert.equal(buildSummary(await input(r), { testoLibero: true }).recentWorkouts[1].skipReason, 'Impegni');
+  assert.equal(s.events[0].title, undefined);
+  assert.equal(buildSummary(await input(r), { testoLibero: true }).events[0].title, 'Nazionali');
+  assert.equal(s.tests[0].protocol, undefined);
+  assert.equal(buildSummary(await input(r), { testoLibero: true }).tests[0].protocol, 'mani sui fianchi');
   assert.ok(s.allowedExercises.length >= 59 && s.allowedExercises.every((e) => e.id && e.name));
   assert.ok(!json.includes('instructions'), 'niente istruzioni lunghe del catalogo');
 });
@@ -405,7 +408,8 @@ test('la fase esportata rispetta la selezione dello storico e distingue il rient
   const workouts = ['2026-10-10', '2026-10-11'].map(intensa);
   assert.equal(buildSummary({ ...dati, workouts }).phase.canIncreaseLoads, false);
   assert.equal(buildSummary({ ...dati, workouts }, { storico: false }).phase.canIncreaseLoads, undefined);
-  const rientro = buildSummary({ ...dati, today: '2026-11-23' }, { storico: false }).phase;
+  const eventiSvolti = dati.events.map((e) => ({ ...e, status: 'svolto' }));
+  const rientro = buildSummary({ ...dati, today: '2026-11-23', events: eventiSvolti }, { storico: false }).phase;
   assert.equal(rientro.phase, 'dopo-torneo');
   assert.equal(rientro.canIncreaseLoads, false);
   assert.equal(rientro.daysSinceEvent, 1);

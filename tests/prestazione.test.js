@@ -7,7 +7,7 @@ import { CATALOGO_MAP } from '../public/js/core/catalog.js';
 
 const types = allTestTypes();
 let n = 0;
-const t = (typeId, date, value, extra = {}) => ({ id: `t${++n}`, typeId, date, value, side: null, exerciseId: null, reps: null, protocol: '', createdAt: `${date}T09:00:00Z`, deletedAt: null, ...extra });
+const t = (typeId, date, value, extra = {}) => ({ id: `t${++n}`, typeId, date, value, side: null, exerciseId: null, reps: null, protocol: 'Protocollo standard', createdAt: `${date}T09:00:00Z`, deletedAt: null, ...extra });
 const confronto = (tests, extra = {}) => confrontoTest({ tests, types, from: '2026-10-01', to: '2026-11-30', ...extra });
 
 test('CMJ migliorato: ultimo del periodo contro l\'ultimo prima del periodo', () => {

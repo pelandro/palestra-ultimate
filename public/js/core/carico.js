@@ -1,8 +1,8 @@
 // Carico registrato (session RPE × minuti): descrittivo, solo con dati inseriti dall'utente.
 // Nessuna soglia, nessun allarme: le fonti non definiscono limiti validi per tutti.
-import { weekStart, addDays } from './dates.js';
+import { weekStart, addDays, daysBetween } from './dates.js';
 import { isCounted } from './calc.js';
-import { loadByDay, eventDayRows, recordingMode, isActive, eventDays, eventTitle } from './eventi.js';
+import { loadByDay, giorniCaricoMancante, isActive, eventDays, eventTitle } from './eventi.js';
 import { p } from './parametri.js';
 
 export function workoutLoad(w) {
@@ -12,31 +12,11 @@ export function workoutLoad(w) {
 
 export function weeklyLoad(workouts, events, from, to) {
   const weeks = [];
-  for (let wk = weekStart(from); wk <= to; wk = addDays(wk, 7)) weeks.push({ week: wk, gym: 0, sport: 0, gymMissing: 0, sportMissing: 0, sportStimato: false });
-  const find = (d) => weeks.find((w) => d >= w.week && d <= addDays(w.week, 6));
-  for (const w of workouts) {
-    if (!isCounted(w) || w.date < weeks[0]?.week || w.date > to) continue;
-    const row = find(w.date);
-    if (!row) continue;
-    const l = workoutLoad(w);
-    if (l == null) row.gymMissing += 1; else row.gym += l;
-  }
-  for (const e of events) {
-    if (!isActive(e) || e.status !== 'svolto' || e.type === 'riposo') continue;
-    // il carico di ogni giorno va nella sua settimana: con la registrazione giornaliera è il dato reale di quel giorno;
-    // un blocco complessivo su più giorni è ripartito in parti uguali e la settimana è segnata come «stimata»
-    const parti = loadByDay(e);
-    for (const x of parti) {
-      if (x.date < (weeks[0]?.week || from) || x.date > to) continue;
-      const row = find(x.date);
-      if (!row) continue;
-      row.sport += x.load;
-      if (x.stimato) row.sportStimato = true;
-    }
-    // senza carico (o con giornate senza durata o RPE) si segnala che manca, una volta per evento, nella prima settimana interessata
-    const giorni = recordingMode(e) === 'giornaliera' ? eventDayRows(e).filter((r) => r.load == null) : parti.length ? [] : eventDayRows(e).slice(0, 1);
-    const primo = giorni.map((r) => r.date).find((d) => d >= (weeks[0]?.week || from) && d <= to);
-    if (primo) { const row = find(primo); if (row) row.sportMissing += 1; }
+  for (let week = weekStart(from); week <= to; week = addDays(week, 7)) {
+    const fine = addDays(week, 6);
+    const c = sommaCarico(workouts, events, week < from ? from : week, fine > to ? to : fine);
+    weeks.push({ week, gym: c.gym, sport: c.sport, gymMissing: c.gymMancanti, sportMissing: c.sportMancanti,
+      sportStimato: c.stimato > 0, ...(c.riposo ? { riposo: true } : {}) });
   }
   return weeks;
 }
@@ -57,9 +37,12 @@ export function sommaCarico(workouts, events, from, to) {
     if (!isActive(e) || e.status !== 'svolto' || e.type === 'riposo') continue;
     const parti = loadByDay(e).filter((x) => x.date >= from && x.date <= to);
     for (const x of parti) { sport += x.load; if (x.stimato) stimato += x.load; }
-    if (!parti.length && eventDays(e).some((d) => d >= from && d <= to)) sportMancanti += 1; // svolto nell'intervallo, ma senza durata o sforzo
+    sportMancanti += giorniCaricoMancante(e, from, to).length;
   }
-  return { gym, sport, totale: gym + sport, stimato, gymMancanti, sportMancanti };
+  const riposi = new Set(events.filter((e) => isActive(e) && e.status === 'svolto' && e.type === 'riposo')
+    .flatMap(eventDays).filter((d) => d >= from && d <= to));
+  const riposo = !gym && !sport && !gymMancanti && !sportMancanti && riposi.size > 0 && riposi.size === daysBetween(from, to) + 1;
+  return { gym, sport, totale: gym + sport, stimato, gymMancanti, sportMancanti, ...(riposo ? { riposo } : {}) };
 }
 
 // Gli ultimi giorni (finestra mobile, non la settimana di calendario) e le finestre uguali che li precedono.
@@ -76,7 +59,7 @@ export function caricoMobile({ workouts, events, today }) {
     precedenti.push({ from, to, ...sommaCarico(workouts, events, from, to) });
   }
   const media = (chiave) => {
-    const v = precedenti.map((x) => x[chiave]).filter((x) => x > 0);
+    const v = precedenti.filter((x) => !x.sportMancanti && (chiave === 'sport' || !x.gymMancanti) && (x[chiave] > 0 || x.riposo)).map((x) => x[chiave]);
     return v.length >= p('fase.settimaneMinime') ? v.reduce((a, b) => a + b, 0) / v.length : null;
   };
   return { ultima, precedenti, mediaSport: media('sport'), mediaTotale: media('totale') };
@@ -89,10 +72,10 @@ export function confrontoSettimane(settimane) {
   const minimo = p('fase.settimaneMinime');
   const fattore = p('fase.saltoCarico');
   return settimane.map((s, i) => {
-    const prec = settimane.slice(Math.max(0, i - quante), i).map((x) => x.gym + x.sport).filter((v) => v > 0);
+    const prec = settimane.slice(Math.max(0, i - quante), i).filter((x) => !x.gymMissing && !x.sportMissing && (x.gym + x.sport > 0 || x.riposo)).map((x) => x.gym + x.sport);
     const totale = s.gym + s.sport;
     const media = prec.length >= minimo ? prec.reduce((a, b) => a + b, 0) / prec.length : null;
-    return { ...s, totale, media: media != null ? Math.round(media) : null, settimanePrecedenti: prec.length, piuAltaDelSolito: !!(media && totale > media * fattore) };
+    return { ...s, totale, media: media != null ? Math.round(media) : null, settimanePrecedenti: prec.length, piuAltaDelSolito: !!(media && !s.gymMissing && !s.sportMissing && totale > media * fattore) };
   });
 }
 
