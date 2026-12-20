@@ -67,13 +67,11 @@ export function recoveryToday(ctx, data) {
     return cell({ icon: 'cuore', tint: 't-gym', title: 'Recupero di oggi', sub: [riga(rec) || 'Solo una nota', orologio ? `Orologio: ${orologio}` : null].filter(Boolean).join(' · '), onClick: () => recoverySheet(ctx, today, rec) });
   }
   if (nascosto(today)) return null;
+  // una riga sola: l'invito a registrare le sensazioni (facoltativo) e «Non oggi»; i numeri dell'orologio si vedono nel foglio
   return h('div', { class: 'card' },
-    cardHead('cuore', 'Come stai oggi?', { tint: 't-ultimate' }),
-    h('p', { class: 'muted small' }, 'Sonno, stanchezza, indolenzimento: pochi tocchi, facoltativo. Ti aiuta a leggere l\'andamento accanto agli allenamenti.'),
-    orologio ? h('p', { class: 'foot mt-1' }, `Dall'orologio oggi: ${orologio}`) : null,
-    h('div', { class: 'row mt-3' },
-      h('button', { class: 'btn sm gray grow', onClick: () => recoverySheet(ctx, today) }, 'Registra'),
-      h('button', { class: 'btn sm plain', onClick: () => { nascondi(today); ctx.render(); } }, 'Non oggi')));
+    h('div', { class: 'row gap-2' },
+      h('button', { class: 'btn gray grow', onClick: () => recoverySheet(ctx, today) }, icon('cuore'), 'Come stai oggi?'),
+      h('button', { class: 'iconbtn ghost', 'aria-label': 'Non oggi', title: 'Non oggi', onClick: () => { nascondi(today); ctx.render(); } }, icon('chiudi'))));
 }
 
 // Riepilogo per i progressi: medie dei giorni registrati e andamento giornaliero, senza interpretazioni.

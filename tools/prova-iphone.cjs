@@ -1308,17 +1308,14 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
         const w = await startFromProgram(repo, prog.id, pr.active.id, pr.active.sessions[0].id); return w.id;
       }, giorno(3));
       await vai(p, `seduta/${fase}`); await p.waitForSelector('.sessionbar');
-      const testo = (await p.locator('#view .notice.info').first().textContent()).trim();
-      assert.ok(testo.length > 0, 'c\'è l\'avviso della fase');
-      const titoloFase = testo.split(':')[0];
-      assert.equal(testo.split(titoloFase + ':').length - 1, 1, `il titolo della fase compare una volta sola («${testo.slice(0, 60)}…»)`);
-      const btn = p.locator('#view .notice.info').first().getByRole('button', { name: 'Dettagli' });
-      if (await btn.count()) {
-        const prima = (await p.locator('#view .notice.info').first().boundingBox()).height;
-        await btn.tap();
-        assert.ok((await p.locator('#view .notice.info').first().boundingBox()).height > prima, '«Dettagli» mostra il resto');
-        assert.equal(await p.locator('#view .notice.info').first().getByRole('button', { name: 'Meno' }).getAttribute('aria-expanded'), 'true');
-      }
+      // dalla 0.40.0 la fase è un gettone nella barra («Gara tra 3 g»); il testo lungo si apre toccandolo
+      const gettone = p.locator('.sessionbar .gettone-fase');
+      await gettone.waitFor();
+      assert.match((await gettone.textContent()).trim(), /^Gara tra 3 g$/, 'il gettone dice quanti giorni mancano');
+      assert.equal(await p.locator('#view .notice.info').count(), 0, 'niente più riquadro della fase in seduta');
+      await gettone.tap();
+      await p.waitForSelector('#layer .sheet');
+      await p.locator('#layer .sheet').getByRole('button', { name: 'Chiudi' }).tap();
     } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
   });
 

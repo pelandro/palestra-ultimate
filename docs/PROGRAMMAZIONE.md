@@ -494,6 +494,20 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `motore.stagionePassataGiorni` | 28 | scelta applicata | Con gare anche negli ultimi 28 giorni la stagione stimata è «in corso», con gare solo in arrivo «preparazione». |
 | `motore.cavigliaSedute` | 1 | scelta applicata (MB53) | Sport di campo: equilibrio su una gamba in almeno 1 seduta a settimana (prove dal calcio, docs/kit/07). |
 | `prestazione.cvYoyo` | 4,9 | documento di partenza (MB40) | Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura. |
+| `riscaldamento.percentuale1` | 40 | scelta applicata | Rampa di riscaldamento, serie 1: carico al 40% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro. |
+| `riscaldamento.percentuale2` | 60 | scelta applicata | Rampa di riscaldamento, serie 2: carico al 60% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro. |
+| `riscaldamento.percentuale3` | 80 | scelta applicata | Rampa di riscaldamento, serie 3: carico al 80% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro. |
+| `riscaldamento.ripetizioni1` | 8 | scelta applicata | Ripetizioni della serie 1 della rampa di riscaldamento (8): poche, per non stancarsi prima della serie di lavoro. |
+| `riscaldamento.ripetizioni2` | 5 | scelta applicata | Ripetizioni della serie 2 della rampa di riscaldamento (5): poche, per non stancarsi prima della serie di lavoro. |
+| `riscaldamento.ripetizioni3` | 3 | scelta applicata | Ripetizioni della serie 3 della rampa di riscaldamento (3): poche, per non stancarsi prima della serie di lavoro. |
+| `riscaldamento.caricoMinimoKg` | 30 | scelta applicata | Sotto 30 kg di carico di lavoro la rampa non si propone: basta il bilanciere o un carico leggero. |
+| `tempo.preparazioneSec` | 3 | scelta applicata | Secondi di preparazione prima di una serie a tempo (conto alla rovescia prima di iniziare la tenuta). |
+| `tempo.cambioLatoSec` | 5 | scelta applicata | Secondi di pausa per cambiare lato nelle tenute unilaterali a tempo. |
+| `pianificazione.anticipoMaxGiorni` | 3 | scelta applicata | Nel giorno di riposo si propone «Anticipa» la prossima seduta solo se è entro 3 giorni. |
+| `blocco.settimaneMin` | 2 | scelta applicata | Durata minima di un blocco di scheda che l'utente può impostare, in settimane. |
+| `blocco.settimaneMax` | 16 | scelta applicata | Durata massima di un blocco di scheda che l'utente può impostare, in settimane. |
+| `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |
+| `test.recuperoTraProveSec` | 120 | scelta applicata | Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare). |
 
 ## Che cosa dicono le ricerche (e che cosa no)
 

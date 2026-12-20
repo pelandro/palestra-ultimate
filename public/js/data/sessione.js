@@ -8,6 +8,7 @@ import { storicoPerSeduta, valutaEsercizio } from '../core/progressione.js';
 import { faseDelGiorno } from '../core/fase.js';
 import { normalizzaRighe } from '../core/superset.js';
 import { uid } from '../core/ids.js';
+import { stimaSensata } from '../core/stimabile.js';
 
 const SERIE_LIBERE = 3;
 
@@ -23,7 +24,7 @@ export async function contestoCarichi(repo, workouts, date) {
 export function proponiCarico({ exercise, plan, workouts, ctx, storico = workouts }) {
   if (!ctx || exercise.measure !== 'kg_reps') return null;
   const passo = passoPer(exercise, ctx.settings);
-  const rif = riferimentoCarico({ workouts, tests: ctx.tests, exerciseId: exercise.id, today: ctx.date });
+  const rif = riferimentoCarico({ workouts, tests: ctx.tests, exerciseId: exercise.id, today: ctx.date, stima: stimaSensata(exercise) });
   const dec = plan ? valutaEsercizio({ pe: { ...plan, exerciseId: exercise.id }, ex: exercise, workouts: storico, fase: ctx.fase, passo }) : null;
   const formula = plan ? caricoSuggerito(rif, plan, { passo }) : null;
   const out = {

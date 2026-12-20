@@ -16,6 +16,10 @@ import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, men
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
 import { pianoRegistrazione } from '../core/garmin.js';
+import { GRUPPI } from '../core/catalog.js';
+import { p } from '../core/parametri.js';
+import { statoBlocco } from '../core/blocco.js';
+import { cardFineBlocco } from './blocco.js';
 
 export { installata as isInstalled } from './piattaforma.js';
 import { installata as isInstalled } from './piattaforma.js';
@@ -29,7 +33,7 @@ export async function backupNotices(ctx, hasData) {
     const days = s.lastBackupAt ? daysBetween(s.lastBackupAt.slice(0, 10), dateStr()) : null;
     if (days === null || days >= s.backupReminderDays) {
       out.push(h('a', { class: 'notice warn', href: '#/profilo/backup' }, icon('archivio'),
-        h('div', { class: 'grow' }, days === null ? 'Non hai ancora fatto un backup: i dati sono solo su questo telefono. ' : `Ultimo backup ${days} giorni fa. `, h('b', { style: 'color:var(--accent-text)' }, 'Esporta ora'))));
+        h('div', { class: 'grow' }, days === null ? 'Non hai ancora fatto un backup: i dati sono solo su questo telefono. ' : `Ultimo backup ${days} giorni fa. `, h('b', { style: 'color:var(--label)' }, 'Esporta ora'))));
     }
     if (!isInstalled() && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
       out.push(notice('info', 'Su iPhone aggiungi l\'app alla schermata Home (Condividi → Aggiungi a Home): così Safari non cancella i dati.'));
@@ -44,8 +48,8 @@ export function agendaCell(ctx, item, { showDate = false } = {}) {
     const e = item.e;
     const t = TIPI_EVENTO[e.type];
     const multi = e.endDate && e.endDate !== e.date;
-    const sub = [showDate ? formatDate(e.date) : null, multi ? `fino al ${formatDate(e.endDate)}` : null, e.time || null, e.location || null, e.gamesPlanned ? `${e.gamesPlanned} partite previste` : null].filter(Boolean).join(' · ');
-    return cell({ icon: t.icona, tint: `t-${e.type}`, title: eventTitle(e), sub: sub || (e.title ? t.label : null), href: `#/attivita/${e.id}`, right: badge(e.status === 'programmato' && e.date < dateStr() ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < dateStr() ? 'Da registrare' : null) });
+    const sub = [showDate ? formatDate(e.date, { weekday: true }) : null, multi ? `fino al ${formatDate(e.endDate)}` : null, e.time || null, e.location || null, e.gamesPlanned ? `${e.gamesPlanned} partite previste` : null].filter(Boolean).join(' · ');
+    return cell({ icon: t.icona, tint: `t-${e.type}`, title: eventTitle(e), sub: sub || (e.title ? t.label : null), href: `#/attivita/${e.id}`, right: showDate && e.status === 'programmato' && e.date >= dateStr() ? null : badge(e.status === 'programmato' && e.date < dateStr() ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < dateStr() ? 'Da registrare' : null) });
   }
   if (item.kind === 'workout') {
     const w = item.w;
@@ -53,8 +57,8 @@ export function agendaCell(ctx, item, { showDate = false } = {}) {
     return cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: [showDate ? formatDate(w.date) : null, isCounted(w) ? `${s.sets} serie` : w.status === 'spostata' ? `spostata al ${formatDate(w.movedTo)}` : null, w.source ? 'fuori programma' : null].filter(Boolean).join(' · ') || 'Palestra', href: `#/seduta/${w.id}`, right: badge(w.status) });
   }
   const o = item.occ;
-  const sub = [showDate ? formatDate(o.date) : null, o.programName, o.movedFrom ? `spostata dal ${formatDate(o.movedFrom)}` : null, o.doneOn ? `svolta il ${formatDate(o.doneOn)}` : null, o.status === 'spostata' ? `al ${formatDate(o.movedTo)}` : null, o.reason || null].filter(Boolean).join(' · ');
-  return cell({ icon: 'schede', tint: 't-gym', title: o.sessionName, sub, onClick: () => menuOccorrenza(ctx, o), right: badge(o.status) });
+  const sub = [showDate ? formatDate(o.date, { weekday: true }) : null, o.programName, o.movedFrom ? `spostata dal ${formatDate(o.movedFrom)}` : null, o.doneOn ? `svolta il ${formatDate(o.doneOn)}` : null, o.status === 'spostata' ? `al ${formatDate(o.movedTo)}` : null, o.reason || null].filter(Boolean).join(' · ');
+  return cell({ icon: 'schede', tint: 't-gym', title: o.sessionName, sub, onClick: () => menuOccorrenza(ctx, o), right: showDate && o.status === 'programmata' ? null : badge(o.status) });
 }
 
 function hintCard(ctx, s) {
@@ -70,6 +74,12 @@ function hintCard(ctx, s) {
 
 
 // Cosa fare oggi, in una riga e un gesto: la seduta prevista (con «Inizia»), ciò che è già stato fatto, oppure il giorno libero.
+// Di che cosa parla la seduta, in poche parole: i gruppi muscolari principali (non l'elenco troncato dei primi tre esercizi).
+function scopoSeduta(exs, exMap) {
+  const gruppi = [...new Set(exs.map((pe) => exMap.get(pe.exerciseId)).filter((e) => e && !['mobilita', 'prevenzione'].includes(e.categoria)).map((e) => GRUPPI[e.gruppo] || null).filter(Boolean))];
+  return gruppi.slice(0, 3).join(', ');
+}
+
 function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
   const todays = plan.items.filter((o) => o.date === today && o.status !== 'spostata');
   const pending = todays.find((o) => ['programmata', 'non_registrata'].includes(o.status));
@@ -82,7 +92,11 @@ function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const seduta = data.programs.find((q) => q.id === pending.programId)?.versions.find((v) => v.id === pending.versionId)?.sessions.find((x) => x.id === pending.sessionId);
     const minuti = seduta && exs.length ? durataSeduta(seduta, exMap).minuti : null;
     const fase = faseDelGiorno({ today, events: data.events, workouts: data.workouts });
-    const adatta = seduta && fase.evento && ['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase);
+    const progDi = data.programs.find((q) => q.id === pending.programId);
+    const blocco = progDi ? statoBlocco({ program: progDi, today }) : null;
+    const adattaFase = !!(seduta && fase.evento && ['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase));
+    // ultima settimana del blocco più leggera (se l'utente l'ha chiesta): si propone di ridurre le serie, la scelta resta sua
+    const adatta = adattaFase || !!(seduta && blocco?.scarico);
     const ridotta = adatta ? sedutaAlleggerita(seduta, exMap) : null;
     const differenze = ridotta ? ridotta.exercises.flatMap((pe, i) => pe.sets < exs[i].sets
       ? [(exMap.get(pe.exerciseId)?.name || pe.exerciseId) + ' · ' + exs[i].sets + ' → ' + pe.sets + ' serie'] : []) : [];
@@ -94,10 +108,10 @@ function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
       if (scelta) await startAt(ctx, pending, today, { alleggerita: scelta === 'riduci' });
     };
     return { shown, node: h('div', { class: 'card hero' },
-      cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: pending.programName || '' }),
+      cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: [pending.programName, blocco && !blocco.finito ? blocco.testo : null].filter(Boolean).join(' · ') }),
       h('h3', null, pending.sessionName),
-      exs.length ? h('p', { class: 'muted mt-1' }, `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}${minuti ? ` · circa ${minuti} min` : ''}: ${exs.slice(0, 3).map((pe) => exMap.get(pe.exerciseId)?.name || pe.exerciseId).join(', ')}${exs.length > 3 ? '…' : ''}`) : null,
-      adatta ? h('p', { class: 'foot mt-2' }, fase.etichetta + ' · ' + fase.evento.titolo) : null,
+      exs.length ? h('p', { class: 'muted mt-1' }, [scopoSeduta(exs, exMap), `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}`, minuti ? `circa ${minuti} min` : null].filter(Boolean).join(' · ')) : null,
+      adatta ? h('p', { class: 'foot mt-2' }, adattaFase ? fase.etichetta + ' · ' + fase.evento.titolo : 'Ultima settimana del blocco, più leggera: puoi ridurre le serie.') : null,
       h('div', { class: 'row mt-4' },
         h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: differenze.length ? apriAdattamento : () => openOccurrence(ctx, pending) }, icon('play'), differenze.length ? 'Rivedi seduta' : 'Inizia la seduta'),
         h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: sposta o segna come saltata', onClick: () => menuOccorrenza(ctx, pending) }, icon('menu')))) };
@@ -120,10 +134,15 @@ function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
   // senza giorni previsti la seduta da fare oggi segue la rotazione della scheda attuale: è la card in cima, con «Inizia»
   if (rotazione) return { shown, node: rotazione };
   if (data.programs.some((p) => p.isCurrent && !p.archived)) {
+    // la prossima seduta è vicina: si può anticiparla a oggi (resta «prevista» per il giorno scelto; mai recuperata da sola)
+    const vicina = next && daysBetween(today, next.date) <= p('pianificazione.anticipoMaxGiorni') && ['programmata', 'non_registrata'].includes(next.status);
+    const giorniAlla = next ? daysBetween(today, next.date) : null;
+    const quando = giorniAlla === 1 ? 'Domani' : next ? GIORNI_NOMI[isoWeekday(next.date) - 1] : '';
     return { shown, node: h('div', { class: 'card hero' },
-      cardHead('luna', 'Oggi nessuna seduta prevista', { tint: 't-gym' }),
-      nextTxt ? h('p', null, nextTxt) : null,
-      h('p', { class: 'foot mt-1' }, 'Per registrare una seduta libera o un\'attività usa il «+» in alto.')) };
+      cardHead('luna', 'Oggi riposo', { tint: 't-gym' }),
+      next ? h('p', null, `${quando}: ${next.sessionName}.`) : null,
+      vicina ? h('div', { class: 'row mt-3' }, h('button', { class: 'btn gray grow', onClick: () => startAt(ctx, next, today) }, icon('play'), `Anticipa «${next.sessionName}»`)) : null,
+      h('p', { class: 'foot mt-2' }, 'Per registrare una seduta libera o un\'attività usa il «+» in alto.')) };
   }
   return { shown, node: null };
 }
@@ -215,6 +234,14 @@ export async function view(ctx) {
   }
   const heroInfo = running ? { shown: [], node: null } : heroOggi(ctx, { today, plan, data, exMap, rotazione });
   if (heroInfo.node) root.append(heroInfo.node);
+  // fine del blocco della scheda attuale: com'è andata e come preparare la prossima (si chiude e non ricompare per lo stesso blocco)
+  if (current && !running) {
+    const stB = statoBlocco({ program: current, today });
+    if (stB?.finito) {
+      const fb = cardFineBlocco(ctx, current, stB);
+      if (!(data.settings.dismissedHints || []).includes(fb.id)) root.append(fb.node);
+    }
+  }
 
   // ---- oggi
   // la seduta in corso ha già la sua card in cima: non si ripete nell'agenda
@@ -257,7 +284,7 @@ export async function view(ctx) {
     h('div', { class: 'card' },
       h('a', { class: 'sett-riepilogo', href: `#/calendario/settimana/${ws}` }, ...riepilogo),
       striscia,
-      !plannedWeek ? h('p', { class: 'foot mt-2' }, 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.') : adh.planned ? h('p', { class: 'foot mt-2' }, `Costanza della settimana: ${adh.pct}% (${adh.completed + adh.partial} su ${adh.planned} fino a oggi).`) : null,
+      !plannedWeek ? h('p', { class: 'foot mt-2' }, 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.') : null,
       garaVicina ? h('a', { class: 'cell has-ico mt-2', href: `#/attivita/${garaVicina.id}`, style: 'padding-left:0;padding-right:0' }, tile(TIPI_EVENTO[garaVicina.type].icona, `t-${garaVicina.type}`),
         h('div', { class: 'grow' }, h('div', { class: 't' }, eventTitle(garaVicina)), h('div', { class: 's' }, `${formatDate(garaVicina.date, { weekday: true })} · ${giorniGara === 1 ? 'domani' : `tra ${giorniGara} giorni`}`)),
         icon('avanti', 'chev')) : null)));

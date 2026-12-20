@@ -10,6 +10,7 @@ import { validateBackup, migrateBackup, setsToCsv } from '../core/backup.js';
 import { formatDate, dateStr, daysBetween, addDays } from '../core/dates.js';
 import { applyTheme } from './tema.js';
 import { schermoAccesoDisponibile } from './schermo.js';
+import { BARRE, DISCHI_PREDEFINITI, normalizzaDischi } from '../core/dischi.js';
 import { isInstalled } from './oggi.js';
 import { nativa, condividiFileNativo } from './piattaforma.js';
 import { VERSIONE_APP } from '../core/versione.js';
@@ -231,7 +232,16 @@ export async function impostazioni(ctx) {
     h('div', { class: 'group-f' }, 'RPE: quanto è stata dura la serie, da 6 a 10. RIR: quante ripetizioni avresti ancora potuto fare, da 0 a 4.'),
     h('div', { class: 'ctl-t mt-3' }, 'Passo dei kg nei pulsanti + e −'),
     segmented([[1, '1'], [1.25, '1,25'], [2.5, '2,5'], [5, '5']], s.weightStep, (v) => set({ weightStep: v }), 'Passo dei kg nei pulsanti + e −'),
+    h('div', { class: 'ctl-t mt-3' }, 'Bilanciere'),
+    segmented(BARRE.map((x) => [x, `${x} kg`]), Number(s.barraKg) || 20, (v) => set({ barraKg: v }), 'Peso del bilanciere'),
+    h('div', { class: 'ctl-t mt-3' }, 'Dischi che hai (kg, uno per lato)'),
+    h('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Dischi disponibili in kg, separati da virgole', value: (normalizzaDischi(s.dischiKg).length ? normalizzaDischi(s.dischiKg) : DISCHI_PREDEFINITI).map((x) => String(x).replace('.', ',')).join('; '),
+      onChange: (ev) => set({ dischiKg: normalizzaDischi(String(ev.target.value).split(/[;\s]+/).map((x) => parseFloat(x.replace(',', '.')))) }) }),
+    h('div', { class: 'group-f' }, 'In seduta, sotto il carico dei lavori con il bilanciere, vedi quali dischi mettere per lato. Separa i valori con un punto e virgola.'),
     nativa() ? h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Barra delle schede di iOS'), h('div', { class: 's' }, 'Usa la barra in vetro liquido del sistema (iOS 26). Se la preferisci com\'era, spegnila: torna quella dell\'app.')), switchEl(s.barraNativa !== false, (v) => set({ barraNativa: v }), 'Barra delle schede di iOS')))) : null,
+    nativa() ? h('div', { class: 'mt-3' }, list(
+      sw('Avviso a fine recupero', 'avvisoRecupero', 'Una notifica del telefono quando il recupero finisce, anche con lo schermo bloccato o in un\'altra app. La prima volta iOS chiede il permesso.'),
+      sw('Copia automatica dei dati', 'backupAutomatico', 'Una volta al giorno salva una copia dei dati nella cartella «File» dell\'app (ultime 7 copie). È sullo stesso telefono: non sostituisce il backup salvato altrove.'))) : null,
     h('div', { class: 'mt-3' }, list(sw('Comandi della serie in basso (prova)', 'comandiInBasso', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Occupano più spazio: se non ti trovi bene, torni a com\'era con un tocco.'))),
     groupH('Recupero e schermo'),
     list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),

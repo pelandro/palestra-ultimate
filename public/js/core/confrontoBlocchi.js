@@ -12,6 +12,7 @@ import { isActive, TIPI_EVENTO } from './eventi.js';
 import { groupSeries, bestOf, nomeMetodo, stessoMetodo } from './testAtletici.js';
 import { sogliaCambio, variazioneTest } from './prestazione.js';
 import { GRUPPI } from './catalog.js';
+import { stimaSensata } from './stimabile.js';
 
 export const SETTIMANE_PREDEFINITE = [4, 8, 12];
 
@@ -122,7 +123,7 @@ function righeEsercizi({ workouts, exercises, a, b }) {
   for (const w of workouts) if (isCounted(w)) for (const e of w.entries || []) if (!e.skipped) ids.add(e.exerciseId);
   for (const ex of exercises) {
     if (!ids.has(ex.id)) continue;
-    const punti = exerciseHistory(workouts, ex.id);
+    const punti = exerciseHistory(workouts, ex.id, { stima: stimaSensata(ex) });
     const pa = punti.filter((p) => p.date >= a.from && p.date <= a.to);
     const pb = punti.filter((p) => p.date >= b.from && p.date <= b.to);
     if (!pa.length && !pb.length) continue;

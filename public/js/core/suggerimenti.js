@@ -7,6 +7,7 @@ import { eventTitle, isActive, TIPI_EVENTO } from './eventi.js';
 import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { trendsFor } from './tendenze.js';
+import { andamentoSignificativo } from './stimabile.js';
 
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
@@ -172,9 +173,9 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   }
 
   // 5. Andamento stabile da diverse sedute (non è per forza un problema)
-  // Salti, mobilità e potenza a ripetizioni progrediscono per qualità, non per numeri: un valore stabile lì non dice nulla.
-  const qualitativo = (ex) => ex?.categoria === 'mobilita' || ex?.categoria === 'pliometria' || (ex?.categoria === 'potenza' && ex?.measure === 'reps');
-  const stabili = trendsFor(workouts, exercises, addDays(today, -56), today).filter((t) => t.kind === 'stabile' && t.sessions >= 5 && !qualitativo(t.exercise)).slice(0, 2);
+  // Solo per i lavori di forza: salti, potenza, core, prevenzione e mobilità progrediscono per qualità, non per numeri, e un valore
+  // che resta uguale lì è normale (core/stimabile.js).
+  const stabili = trendsFor(workouts, exercises, addDays(today, -56), today).filter((t) => t.kind === 'stabile' && t.sessions >= 5 && andamentoSignificativo(t.exercise)).slice(0, 2);
   for (const t of stabili) {
     out.push({
       id: `stabile:${t.exercise.id}:${t.sessions}`,

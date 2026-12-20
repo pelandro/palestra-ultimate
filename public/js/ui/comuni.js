@@ -26,15 +26,21 @@ export function effortText(s) {
 // Icona e colore per categoria di esercizio
 export const CAT_ICON = { forza: 'schede', potenza: 'fiamma', pliometria: 'salto', core: 'core', prevenzione: 'scudo', mobilita: 'regola', condizionamento: 'cronometro' };
 
-export function tagsFor(ex) {
-  return h('div', { class: 'tags' },
-    ex.gruppo ? h('span', { class: 'tag' }, GRUPPI[ex.gruppo] || ex.gruppo) : null,
+export function tagsFor(ex, { compatto = false } = {}) {
+  const ruolo = h('span', { class: 'tag', title: RUOLI_CONTINUI.includes(ruoloDi(ex)) ? 'Resta stabile nella scheda: si cambia solo con un motivo' : 'Può variare più liberamente' }, `Ruolo: ${RUOLI[ruoloDi(ex)]}`);
+  const gruppo = ex.gruppo ? h('span', { class: 'tag' }, GRUPPI[ex.gruppo] || ex.gruppo) : null;
+  const altri = [
     h('span', { class: 'tag' }, CATEGORIE[ex.categoria] || ex.categoria),
     h('span', { class: 'tag' }, PATTERN[ex.pattern] || ex.pattern),
     h('span', { class: 'tag' }, ex.laterality === 'unilaterale' ? 'Unilaterale' : 'Bilaterale'),
     h('span', { class: 'tag' }, LIVELLI[ex.level] || ex.level),
     ex.ambito === 'generale' ? h('span', { class: 'tag' }, AMBITI.generale) : null,
-    h('span', { class: 'tag', title: RUOLI_CONTINUI.includes(ruoloDi(ex)) ? 'Resta stabile nella scheda: si cambia solo con un motivo' : 'Può variare più liberamente' }, `Ruolo: ${RUOLI[ruoloDi(ex)]}`));
+  ].filter(Boolean);
+  if (!compatto) return h('div', { class: 'tags' }, gruppo, ...altri, ruolo);
+  // pagina dell'esercizio: due gettoni (gruppo e ruolo), il resto dietro «Dettagli»
+  const resto = h('div', { class: 'tags mt-2', hidden: true }, ...altri);
+  const apri = h('button', { class: 'chip', 'aria-expanded': 'false', onClick: () => { resto.hidden = !resto.hidden; apri.setAttribute('aria-expanded', String(!resto.hidden)); apri.textContent = resto.hidden ? 'Dettagli' : 'Meno'; } }, 'Dettagli');
+  return h('div', null, h('div', { class: 'tags' }, gruppo, ruolo, apri), resto);
 }
 
 // «Come proporlo»: serie, ripetizioni o durata, sforzo e recupero di partenza, con la nota su dove metterlo (orientativo).

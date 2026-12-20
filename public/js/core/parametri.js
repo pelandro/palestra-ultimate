@@ -139,6 +139,20 @@ export const PARAMETRI = {
   'motore.stagionePassataGiorni': { v: 28, fonte: 'scelta', nota: "Stima della fase: con gare anche negli ultimi 28 giorni la stagione è «in corso» (volume di mantenimento); con gare solo in arrivo è «preparazione»." },
   'motore.cavigliaSedute': { v: 1, fonte: 'scelta', rif: 'MB53', nota: "Per chi gioca uno sport di campo la creazione guidata mette l'equilibrio su una gamba in almeno 1 seduta a settimana: le prove sulle distorsioni vengono dal calcio (docs/kit/07), la frequenza minima è una scelta applicata." },
   'prestazione.cvYoyo': { v: 4.9, fonte: 'documento', rif: 'MB40', nota: "Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura." },
+  'riscaldamento.percentuale1': { v: 40, fonte: 'scelta', nota: "Rampa di riscaldamento, serie 1: carico al 40% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro." },
+  'riscaldamento.percentuale2': { v: 60, fonte: 'scelta', nota: "Rampa di riscaldamento, serie 2: carico al 60% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro." },
+  'riscaldamento.percentuale3': { v: 80, fonte: 'scelta', nota: "Rampa di riscaldamento, serie 3: carico al 80% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro." },
+  'riscaldamento.ripetizioni1': { v: 8, fonte: 'scelta', nota: "Ripetizioni della serie 1 della rampa di riscaldamento (8): poche, per non stancarsi prima della serie di lavoro." },
+  'riscaldamento.ripetizioni2': { v: 5, fonte: 'scelta', nota: "Ripetizioni della serie 2 della rampa di riscaldamento (5): poche, per non stancarsi prima della serie di lavoro." },
+  'riscaldamento.ripetizioni3': { v: 3, fonte: 'scelta', nota: "Ripetizioni della serie 3 della rampa di riscaldamento (3): poche, per non stancarsi prima della serie di lavoro." },
+  'riscaldamento.caricoMinimoKg': { v: 30, fonte: 'scelta', nota: "Sotto 30 kg di carico di lavoro la rampa non si propone: basta il bilanciere o un carico leggero." },
+  'tempo.preparazioneSec': { v: 3, fonte: 'scelta', nota: "Secondi di preparazione prima di una serie a tempo (conto alla rovescia prima di iniziare la tenuta)." },
+  'tempo.cambioLatoSec': { v: 5, fonte: 'scelta', nota: "Secondi di pausa per cambiare lato nelle tenute unilaterali a tempo." },
+  'pianificazione.anticipoMaxGiorni': { v: 3, fonte: 'scelta', nota: "Nel giorno di riposo si propone «Anticipa» la prossima seduta solo se è entro 3 giorni." },
+  'blocco.settimaneMin': { v: 2, fonte: 'scelta', nota: "Durata minima di un blocco di scheda che l'utente può impostare, in settimane." },
+  'blocco.settimaneMax': { v: 16, fonte: 'scelta', nota: "Durata massima di un blocco di scheda che l'utente può impostare, in settimane." },
+  'blocco.settimanePredefinite': { v: 6, fonte: 'scelta', nota: "Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile)." },
+  'test.recuperoTraProveSec': { v: 120, fonte: 'scelta', nota: "Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare)." },
 };
 
 export const p = (chiave) => {

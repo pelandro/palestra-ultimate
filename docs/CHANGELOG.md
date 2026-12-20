@@ -1,5 +1,39 @@
 # Cronologia delle modifiche
 
+## 0.40.0
+
+Revisione del prodotto (documento `docs/REVISIONE_PRODOTTO.md`), in una sola versione.
+
+**Metodo**
+- Niente massimale stimato per i lavori balistici (swing, lanci, salti, potenza): la formula del massimale non vale per loro. Lo storico, i record, i carichi proposti, il Test, il resoconto, il confronto tra periodi e la richiesta a Claude usano per loro solo ciò che è misurato (`core/stimabile.js`). Il suggerimento «andamento stabile» riguarda solo la forza principale e complementare.
+
+**Seduta**
+- Serie a tempo con conto alla rovescia (preparazione, tenuta, cambio lato per i lavori unilaterali); il tempo si calcola dagli orari, quindi regge lo schermo bloccato. Alla fine scrive la durata e segna «Fatta»; «Ferma» scrive il tempo davvero tenuto.
+- Dischi da mettere sul bilanciere sotto il carico (bilanciere e dischi si scelgono in Impostazioni; solo un aiuto visivo, con il resto non componibile dichiarato).
+- «Rampa» di riscaldamento (40 · 60 · 80 % del carico di lavoro) per i lavori principali: si aggiunge, non trasforma mai una serie di lavoro e non conta come lavoro.
+- «Attrezzo occupato?» come voce del menu dell'esercizio, nota personale per esercizio, superset con indicazione A1/A2 e bordo, «Ultima volta» leggibile per i lavori unilaterali («5 per lato»).
+- La fase rispetto alle gare è un gettone nella barra («Gara tra 3 g»), non più un riquadro.
+- A seduta chiusa: «Rispetto all'ultima volta», esercizio per esercizio, solo descrittivo.
+
+**Oggi e Calendario**
+- Giorno di riposo con «Anticipa» la seduta dei prossimi 3 giorni; la seduta mostra i gruppi muscolari invece dei primi tre esercizi; «Come stai oggi?» in una riga; tolta la percentuale di costanza; «In arrivo» con il giorno della settimana e senza badge superflui.
+
+**Schede a blocchi**
+- Durata del blocco in settimane («Settimana 3 di 6»), ultima settimana più leggera (proposta, mai imposta) e a fine blocco una card con «Com'è andata», nuova scheda guidata o richiesta a Claude. Tutto facoltativo, nessun cambio di formato dei dati.
+
+**Progressi e Test**
+- «Sto diventando un atleta migliore?» in Riepilogo ridotta a titolo e rimando; periodo scritto nella card della presenza; totali con il punto delle migliaia; Esercizi con ordinamento «Più migliorati» e percentuali che dicono che cosa misurano; confronto tra periodi con un messaggio chiaro se un periodo è vuoto.
+- «Giornata dei test»: più prove di seguito con il metodo dell'ultima volta e un recupero tra l'una e l'altra. Peso corporeo nel tempo nella scheda Test (solo valori scritti nel Profilo).
+- Pagina dell'esercizio con due gettoni e il resto dietro «Dettagli».
+
+**Richiesta a Claude**
+- Stesso contenuto con circa la metà dei caratteri nei dati (serie uguali raggruppate, una riga per voce); il riepilogo resta mostrato per intero e senza il nome.
+
+**App nativa (iOS)**
+- Avviso del sistema a fine recupero e copia automatica dei dati nella cartella «File» dell'app (ultime 7 copie), entrambi spenti di default, con interruttore nelle Impostazioni. **Codice nuovo non provato su un iPhone vero** (`docs/CHECKLIST_IPHONE.md`).
+
+**Non fatto in questa versione:** Live Activity e widget (richiedono nuovi target Xcode), mappa dei muscoli, esportazione del bilancio.
+
 ## 0.39.0
 
 - Pianificazione coerente tra settimane, anche quando si sposta due volte la stessa seduta. Una seduta diversa si collega al piano con una scelta esplicita.

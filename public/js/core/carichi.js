@@ -106,9 +106,10 @@ export function provaForza(tests, exerciseId, { today = null } = {}) {
 // - solo una prova datata → la prova, ma con bassa affidabilità;
 // - solo una stima con 1 seduta → solo indicativa (non basta per proporre un carico).
 // Prova e stima si mostrano sempre entrambe: se divergono, lo si dice.
-export function riferimentoCarico({ workouts, tests = [], exerciseId, today, side = null }) {
+// `stima: false` (lavori balistici): nessuna stima dalle sedute, restano la prova misurata e l'ultimo carico usato.
+export function riferimentoCarico({ workouts, tests = [], exerciseId, today, side = null, stima: conStima = true }) {
   const precedenti = today ? workouts.filter((w) => w.date <= today) : workouts;
-  const stima = stimaCorrente(precedenti, exerciseId, { today, side });
+  const stima = conStima ? stimaCorrente(precedenti, exerciseId, { today, side }) : null;
   const prove = today ? tests.filter((t) => t.date <= today) : tests;
   const prova = provaForza(side ? prove.filter((t) => t.side === side) : prove, exerciseId, { today });
   const provaUsabile = prova && prova.e1rm != null;

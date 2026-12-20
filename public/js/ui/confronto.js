@@ -74,12 +74,27 @@ export async function view(ctx, { query }) {
     } else ({ a, b } = periodiPredefiniti(today, Number(modo)));
     const costanzaDi = (r) => { const piano = planFor(data, r.from, r.to, today); const x = adherence(piano.items, r.from, r.to, today); return { previste: x.planned, svolte: x.completed + x.partial }; };
     const res = confrontaBlocchi({ workouts: data.workouts, events: data.events, exercises, tests, testTypes: tipiTest, a, b, costanza: { a: costanzaDi(a), b: costanzaDi(b) } });
-    const blocchi = [
-      h('div', { class: 'card' },
+    const cardPeriodi = h('div', { class: 'card' },
         h('div', { class: 'row between' }, h('span', { class: 'fw-6' }, 'Periodo A'), h('span', { class: 'muted' }, `${formatDate(a.from)} – ${formatDate(a.to)}`)),
         h('p', { class: 'foot' }, `${res.giorniA} giorni · ${res.nA} ${res.nA === 1 ? 'seduta svolta' : 'sedute svolte'}`),
         h('div', { class: 'row between mt-3' }, h('span', { class: 'fw-6' }, 'Periodo B'), h('span', { class: 'muted' }, `${formatDate(b.from)} – ${formatDate(b.to)}`)),
-        h('p', { class: 'foot' }, `${res.giorniB} giorni · ${res.nB} ${res.nB === 1 ? 'seduta svolta' : 'sedute svolte'}`)),
+        h('p', { class: 'foot' }, `${res.giorniB} giorni · ${res.nB} ${res.nB === 1 ? 'seduta svolta' : 'sedute svolte'}`));
+    // un periodo senza sedute non si confronta: un messaggio solo, e si propone un periodo che ha dati in tutti e due
+    if (!res.nA || !res.nB) {
+      const validi = SETTIMANE_PREDEFINITE.filter((n) => {
+        const pp = periodiPredefiniti(today, n);
+        const r = confrontaBlocchi({ workouts: data.workouts, events: data.events, exercises, tests, testTypes: tipiTest, a: pp.a, b: pp.b });
+        return r.nA > 0 && r.nB > 0;
+      });
+      replace(corpo, cardPeriodi, h('div', { class: 'card mt-3' },
+        h('p', null, !res.nA && !res.nB ? 'In questi due periodi non c\'è nessuna seduta svolta.' : `Nel periodo ${res.nA ? 'B' : 'A'} non c'è nessuna seduta svolta: non c'è nulla da confrontare.`),
+        validi.length ? h('p', { class: 'foot mt-1' }, 'Prova con un periodo in cui hai sedute in tutti e due:') : h('p', { class: 'foot mt-1' }, 'Servono sedute svolte in entrambi i periodi: dopo qualche settimana di allenamento potrai confrontarli.'),
+        validi.length ? h('div', { class: 'row wrap gap-2 mt-3' }, validi.map((n) => h('button', { class: 'btn gray sm', onClick: () => { modo = String(n); history.replaceState(null, '', `#/progressi/confronto?n=${n}`); pannelloDate.hidden = true; ctx.render(); } }, `${n} settimane`))) : null),
+        h('div', { class: 'group-f' }, 'Descrive ciò che hai registrato, non le cause delle differenze.'));
+      return;
+    }
+    const blocchi = [
+      cardPeriodi,
       // un solo avviso, anche con più segnalazioni
       res.avvisi.length ? notice('warn', res.avvisi.length === 1 ? res.avvisi[0] : h('ul', { class: 'pl-4' }, res.avvisi.map((x) => h('li', null, x)))) : null,
     ];

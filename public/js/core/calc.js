@@ -102,7 +102,8 @@ export function workoutSummary(workout) {
 }
 
 // Un punto per ogni seduta in cui l'esercizio è stato svolto.
-export function exerciseHistory(workouts, exerciseId) {
+// `stima: false` (lavori balistici, vedi stimabile.js): il punto non porta alcun massimale stimato.
+export function exerciseHistory(workouts, exerciseId, { stima = true } = {}) {
   const out = [];
   for (const w of [...workouts].filter(isCounted).sort(byDate)) {
     for (const e of w.entries || []) {
@@ -115,7 +116,7 @@ export function exerciseHistory(workouts, exerciseId) {
       for (const s of sets) {
         if (!isWrittenLoad(s)) continue; // il peso corporeo automatico non è un carico scritto
         if (!top || s.load > top.load || (s.load === top.load && s.reps > top.reps)) top = s;
-        const est = e1rmSerie(s);
+        const est = stima ? e1rmSerie(s) : null;
         if (est && (!bestE1 || est.value > bestE1)) { bestE1 = est.value; bestAff = est.affidabilita; }
       }
       const rpes = sets.map(rpeSerie).filter((v) => v != null);
@@ -165,8 +166,8 @@ export function lastWorkingLoad(workouts, exerciseId, excludeWorkoutId = null, s
 }
 
 // Record misurati (carico realmente sollevato) separati dalla stima del massimale.
-export function personalRecords(workouts, exerciseId) {
-  const hist = exerciseHistory(workouts, exerciseId);
+export function personalRecords(workouts, exerciseId, { stima = true } = {}) {
+  const hist = exerciseHistory(workouts, exerciseId, { stima });
   const rec = { maxLoad: null, byReps: {}, bestE1rm: null, maxReps: null, maxDuration: null };
   for (const p of hist) {
     for (const s of p.sets) {
@@ -174,7 +175,7 @@ export function personalRecords(workouts, exerciseId) {
         if (!rec.maxLoad || s.load > rec.maxLoad.load) rec.maxLoad = { load: s.load, reps: s.reps, date: p.date, totale: p.usesBodyweight };
         const cur = rec.byReps[s.reps];
         if (!cur || s.load > cur.load) rec.byReps[s.reps] = { load: s.load, date: p.date };
-        const est = e1rmSerie(s)?.value;
+        const est = stima ? e1rmSerie(s)?.value : null;
         if (est && (!rec.bestE1rm || est > rec.bestE1rm.value)) {
           rec.bestE1rm = { value: est, date: p.date, load: s.load, reps: s.reps, totale: p.usesBodyweight };
         }
@@ -213,3 +214,5 @@ export function enoughForTrend(points, min = 3) {
 }
 
 export const kgFmt = (n) => (Number.isInteger(n) ? String(n) : String(round1(n)).replace('.', ','));
+// Come kgFmt, con il punto per le migliaia (86.690): per i totali grandi (volume, carico) che altrimenti si leggono male.
+export const migliaia = (n) => { const [i, d] = kgFmt(n).split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? `,${d}` : ''); };

@@ -13,10 +13,16 @@ import { conPreferito } from '../core/elenco.js';
 import { unisciGiorno, giornoGarminValido, pianoRegistrazione } from '../core/garmin.js';
 import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
 import { compattaScheda } from '../core/programs.js';
+import { p as par } from '../core/parametri.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
   weightStep: 2.5,
+  barraKg: 20,
+  dischiKg: [25, 20, 15, 10, 5, 2.5, 1.25],
+  noteEsercizi: {},
+  avvisoRecupero: false, // app nativa: notifica locale a fine recupero (si chiede il permesso la prima volta)
+  backupAutomatico: false, // app nativa: copia dei dati una volta al giorno nella cartella «File» dell'app
   effort: 'rpe', // rpe | rir
   lastBackupAt: null,
   backupReminderDays: 14,
@@ -229,6 +235,22 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         const controlliIgnorati = testo ? [...altri, { id: controlloId, motivo: testo, at: now() }] : altri;
         await backend.put('programs', { ...prog, controlliIgnorati });
         return controlliIgnorati;
+      });
+    },
+
+    // Blocco della scheda (settimane, ultima settimana più leggera, inizio): solo un'indicazione dell'utente, sul record della scheda.
+    // `blocco` null lo toglie. Non tocca versioni né sedute.
+    impostaBlocco(programId, blocco) {
+      return exclusive(async () => {
+        const prog = await backend.get('programs', programId);
+        if (!prog) throw new Error('Scheda non trovata');
+        const { blocco: _vecchio, ...resto } = prog;
+        if (blocco == null) { await backend.put('programs', { ...resto, updatedAt: now() }); return null; }
+        const settimane = Number(blocco.settimane);
+        if (!Number.isInteger(settimane) || settimane < par('blocco.settimaneMin') || settimane > par('blocco.settimaneMax')) throw new Error('Durata del blocco non valida');
+        const nuovo = { settimane, scarico: !!blocco.scarico, ...(blocco.inizio ? { inizio: String(blocco.inizio).slice(0, 10) } : {}) };
+        await backend.put('programs', { ...resto, blocco: nuovo, updatedAt: now() });
+        return nuovo;
       });
     },
 

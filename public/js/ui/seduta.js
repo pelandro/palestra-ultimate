@@ -1,9 +1,10 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, cardHead, segmented } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, cardHead, segmented, apriInfo } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, doneSetsOf, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
-import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
+import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad, isCounted } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
+import { confrontoFineSeduta } from '../core/fineSeduta.js';
 import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, riscaldamentoPossibile, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../core/lati.js';
 import { describePlan, newPrescription } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
@@ -11,12 +12,18 @@ import { entryFor } from '../data/sessione.js';
 import { indicazioneFase, FASI } from '../core/fase.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
 import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
+import { avvisoRecuperoNativo, annullaAvvisoRecupero } from './piattaforma.js';
 import { restMini } from './restmini.js';
 import { schermoAcceso } from './schermo.js';
 import { spiegaProposta } from './programmazione.js';
 import { setText, effortText, showExercise, undoToast, avvisoFase } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
+import { usaDischi, dischiPerLato, testoDischi, normalizzaDischi, BARRA_PREDEFINITA, DISCHI_PREDEFINITI } from '../core/dischi.js';
+import { rampaRiscaldamento } from '../core/rampa.js';
+import { p as par } from '../core/parametri.js';
+import { faseDelGiorno } from '../core/fase.js';
+import { ruoloDi } from '../core/catalog.js';
 
 const nowIso = () => new Date().toISOString();
 const clock = (ms) => {
@@ -74,12 +81,20 @@ export async function view(ctx, { id }) {
   const bodyKg = Number(profiloSeduta.pesoKg) || null; // peso corporeo del profilo
   const rpeMode = settings.effort === 'rir' ? 'rir' : 'rpe';
   const step = Number(settings.weightStep) || 2.5;
+  // bilanciere e dischi dell'utente (Impostazioni → «Bilanciere e dischi»): solo un aiuto visivo sotto il carico
+  const barraKg = Number(settings.barraKg) > 0 ? Number(settings.barraKg) : BARRA_PREDEFINITA;
+  const dischiKg = normalizzaDischi(settings.dischiKg).length ? normalizzaDischi(settings.dischiKg) : DISCHI_PREDEFINITI;
+  // fase rispetto a tornei e partite, calcolata dal calendario: un gettone nella barra, mai un riquadro in più
+  const eventiSeduta = await repo.listEvents();
+  const faseSeduta = w.status === 'in_corso' ? faseDelGiorno({ today: w.date, events: eventiSeduta, workouts: others }) : null;
   const live = () => w.status === 'in_corso';
   let active = live() ? firstUndone() : null;
   let tick = null;
   let restTick = null;
   let aggiornaTempo = null; // ricalcola il tempo di seduta dagli orari
   let aggiornaRecupero = null; // ricalcola il recupero dagli orari
+  let tenuta = null; // conto alla rovescia di una serie a tempo: { uid, eid, passi, i, endsAt, tempoEl, nomeEl }
+  let tenutaTick = null;
   let recBtn = null; // pulsante «Avvia il recupero» nella barra
   const extraAperti = new Set(); // serie per cui l'utente ha aperto «Nota e disagio»
   const latiAperti = new Set(); // serie accoppiate (Dx e Sx) di cui l'utente vuole vedere i lati separati
@@ -99,7 +114,12 @@ export async function view(ctx, { id }) {
   const foot = h('div');
   const pill = h('div');
   const faseBox = h('div');
-  if (live() && ['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(w.fase)) faseBox.append(avvisoFase(FASI[w.fase], indicazioneFase(w.fase), { breve: true }));
+  const gettoneFase = () => {
+    const f = faseSeduta;
+    if (!live() || !f || !['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(f.fase)) return null;
+    const testo = f.fase === 'dopo-torneo' ? 'Dopo la gara' : f.fase === 'torneo' || f.giorni === 0 ? 'Giorno di gara' : `Gara tra ${f.giorni} g`;
+    return h('button', { class: 'chip gettone-fase', 'aria-label': `${testo}: che cosa significa`, onClick: () => apriInfo(FASI[f.fase], [indicazioneFase(f.fase)]) }, testo);
+  };
   root.append(bar, faseBox, summaryBox, listBox, foot);
   // il timer sta fuori dalla pagina: durante l'entrata animata la pagina si sposta, e un elemento fisso al suo interno si sposterebbe con lei
   document.querySelectorAll('body > .restwrap').forEach((n) => n.remove());
@@ -303,7 +323,7 @@ export async function view(ctx, { id }) {
         live() ? h('button', { class: 'navbtn termina', onClick: finishSheet }, 'Termina') : badge(w.status)),
       h('div', { class: 'mt-1' }, titoloEl = h('div', { class: 'titolo fs-title2 fw-7' }, w.name),
         live()
-          ? h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${cs.fatte}/${planned} serie` : `${cs.fatte} serie`), savedEl)
+          ? h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${cs.fatte}/${planned} serie` : `${cs.fatte} serie`), savedEl, gettoneFase())
           : h('div', { class: 'meta' }, h('span', null, formatDate(w.date, { weekday: true })), savedEl)),
       live() ? h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Serie svolte', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: `width:${pct}%` })) : null,
       live() ? oraRiga() : null);
@@ -372,18 +392,27 @@ export async function view(ctx, { id }) {
     w = { ...w, rest: { endsAt: new Date(Date.now() + sec * 1000).toISOString(), durationSec: sec } };
     persist();
     drawRest();
+    avvisaFineRecupero();
   }
   function shiftRest(d) {
     if (!w.rest) return;
     w = { ...w, rest: { ...w.rest, endsAt: new Date(Date.parse(w.rest.endsAt) + d * 1000).toISOString() } };
     persist();
     drawRest();
+    avvisaFineRecupero();
   }
   function stopRest() {
     if (!w.rest) return;
     w = { ...w, rest: null };
     persist();
     drawRest();
+    if (settings.avvisoRecupero) annullaAvvisoRecupero();
+  }
+  // Avviso del sistema a fine recupero (solo app nativa e solo se acceso nelle Impostazioni): serve con lo schermo bloccato o in un'altra app.
+  function avvisaFineRecupero() {
+    if (!settings.avvisoRecupero || !w.rest) return;
+    const secondi = (Date.parse(w.rest.endsAt) - Date.now()) / 1000;
+    if (secondi >= 1) avvisoRecuperoNativo(secondi, { testo: prossima() ? `Poi: ${prossima()}` : 'Tocca a te.' });
   }
 
   // ---- una card per esercizio
@@ -432,12 +461,14 @@ export async function view(ctx, { id }) {
     const ex = exMap.get(e.exerciseId);
     const last = lastPerformance(others, e.exerciseId);
     const sets = visibleSets(e);
-    const card = h('section', { class: `card entry${e.skipped ? ' skipped' : ''}`, 'data-entry': e.id });
+    const comp = compagno(w.entries, e.id);
+    const card = h('section', { class: `card entry${e.skipped ? ' skipped' : ''}${comp ? ' superset' : ''}`, 'data-entry': e.id });
     card.append(h('div', { class: 'entry-head' },
       h('div', { class: 'grow' },
         // il nome apre video e istruzioni: la piccola «i» lo dice senza bisogno di cercarlo nel menu
         h('h2', null, h('button', { class: 'namebtn', 'aria-label': `Informazioni su ${e.exerciseName}`, onClick: () => ex && showExercise(ex) }, e.exerciseName, ex ? icon('info', 'nameinfo') : null)),
-        compagno(w.entries, e.id) ? h('div', { class: 'foot' }, h('span', { class: 'tag' }, 'Superset'), ` ${compagno(w.entries, e.id).primo ? 'poi' : 'dopo'} ${compagno(w.entries, e.id).altro.exerciseName}, un solo recupero`) : null,
+        comp ? h('div', { class: 'foot' }, h('span', { class: 'tag' }, `Superset ${comp.primo ? 'A1' : 'A2'}`), ` ${comp.primo ? 'poi' : 'dopo'} ${comp.altro.exerciseName}, un solo recupero`) : null,
+        settings.noteEsercizi?.[e.exerciseId] ? h('div', { class: 'foot nota-esercizio' }, icon('matita'), ' ', settings.noteEsercizi[e.exerciseId]) : null,
         e.replacedFrom ? h('div', { class: 'foot' }, `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}`) : null,
         e.plan ? h('div', { class: 'plan num' }, describePlan({ ...e.plan, abbinato: false }, e.measure), e.plan.intent ? h('span', { style: 'font-family:var(--font)' }, ` · ${e.plan.intent}`) : '') : null,
         esitoEsercizio(e)),
@@ -484,6 +515,7 @@ export async function view(ctx, { id }) {
     } }, 'Riprendi esercizio'));
     if (live() && !e.stopped) card.append(h('div', { class: 'row wrap gap-3 mt-2' },
       h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
+      rampaDi(e).length ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi la rampa di riscaldamento', onClick: () => addRampa(e) }, icon('riscalda'), 'Rampa') : null,
       riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi riscaldamento', onClick: () => addWarmup(e) }, icon('riscalda'), 'Riscaldamento') : null));
     return card;
   }
@@ -550,10 +582,22 @@ export async function view(ctx, { id }) {
         h('button', { class: 'btn sm plain pr-0', onClick: () => spiegaProposta(e) }, 'Perché?')));
   }
   // «Ultima volta»: le serie uguali si raggruppano («20 kg × 8 (×3)»), al massimo tre gruppi
-  const lastText = (p, measure) => {
+  const lastText = (pr, measure) => {
+    // un lavoro unilaterale si legge «2 × 5 per lato» o «Dx 5 · Sx 4», non come righe separate
+    const voci = [];
+    const righe = pr.sets;
+    for (let i = 0; i < righe.length; i++) {
+      const x = righe[i];
+      const y = righe[i + 1];
+      if (x.side && y?.side && y.side !== x.side) {
+        const dx = setText({ ...(x.side === 'dx' ? x : y), side: null }, measure);
+        const sx = setText({ ...(x.side === 'sx' ? x : y), side: null }, measure);
+        voci.push(dx === sx ? `${dx} per lato` : `Dx ${dx} · Sx ${sx}`);
+        i += 1;
+      } else voci.push(setText(x, measure));
+    }
     const gruppi = [];
-    for (const x of p.sets) {
-      const t = setText(x, measure);
+    for (const t of voci) {
       if (gruppi.length && gruppi[gruppi.length - 1].t === t) gruppi[gruppi.length - 1].n += 1; else gruppi.push({ t, n: 1 });
     }
     return gruppi.slice(0, 3).map((g) => (g.n > 1 ? `${g.t} (×${g.n})` : g.t)).join(' · ') + (gruppi.length > 3 ? ' …' : '');
@@ -638,9 +682,10 @@ export async function view(ctx, { id }) {
     // `quiet`: i campi di testo salvano senza ridisegnare il pannello. Altrimenti, se scrivi un valore e
     // tocchi subito «Fatta», il campo perde il fuoco, il pannello viene ricostruito e il tocco va perso.
     // `su`: le righe da aggiornare (di norma tutte quelle della serie).
+    let aggDischi = () => {};
     const upd = (patch, { quiet = false, su = ids } = {}) => {
       mutateEntry(e.id, (x) => su.reduce((acc, id) => updateSet(acc, id, patch, nowIso()), x));
-      if (!quiet) redrawEntry(e.id);
+      if (!quiet) redrawEntry(e.id); else aggDischi();
       drawBar();
     };
     const cur = (id = s.id) => w.entries.find((x) => x.id === e.id).sets.find((x) => x.id === id);
@@ -691,6 +736,17 @@ export async function view(ctx, { id }) {
       for (const r of u.righe) el.append(h('div', { class: 'mb-2' }, h('div', { class: 'foot fw-6' }, r.side === 'dx' ? 'Destra' : 'Sinistra'), campi([r.id], r.side === 'dx' ? 'Dx' : 'Sx')));
     } else {
       el.append(...(dock ? [h('div', { class: 'dock-campi' }, ...campi(ids).filter(Boolean))] : campi(ids).filter(Boolean)));
+    }
+    // dischi da mettere sul bilanciere: una riga tenue sotto il carico (solo per bilanciere e trap bar, solo un aiuto)
+    if (kg && usaDischi(exMap.get(e.exerciseId)) && !split) {
+      const dischiEl = h('p', { class: 'foot dischi' });
+      aggDischi = () => {
+        const r = dischiPerLato(Number(cur(s.id).load), { barraKg, dischi: dischiKg });
+        dischiEl.textContent = r ? testoDischi(r) : '';
+        dischiEl.hidden = !r;
+      };
+      aggDischi();
+      el.append(dischiEl);
     }
     if (kg && e.usesBodyweight) {
       const nota = !bodyKg ? 'Inserisci il peso corporeo nel Profilo (Dati atleta) per usarlo in automatico.'
@@ -755,6 +811,7 @@ export async function view(ctx, { id }) {
       const dopo = kk >= 0 && !seq[kk].fineGiro ? w.entries.find((x) => x.id === seq[kk + 1]?.entryId) : null;
       el.append(h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, dopo ? `Poi: ${dopo.exerciseName}, senza recupero.` : 'Fine del giro: poi il recupero.'));
     }
+    if (tenuta && tenuta.uid === u.id && !unitaFatta(u)) { el.append(boxTenuta()); return el; }
     const actions = h('div', { class: 'row' });
     // «Copia» solo quando cambierebbe qualcosa: di solito la serie parte già dai valori della precedente (propagateLoad),
     // e un pulsante che non fa nulla toglie spazio a «Fatta»
@@ -769,7 +826,10 @@ export async function view(ctx, { id }) {
       } }, icon('copia'), 'Copia'));
     }
     if (unitaFatta(u)) actions.append(h('button', { class: 'btn gray grow', onClick: () => upd({ done: false }) }, 'Segna non fatta'), h('button', { class: 'btn primary grow', onClick: () => setActive(firstUndone(), true) }, 'Ok'));
-    else actions.append(h('button', { class: 'btn primary grow fs-title3 fatta', style: 'min-height:56px', onClick: (ev) => finishSet(e, u, ev) }, icon('spunta'), 'Fatta'));
+    else {
+      if (time && live()) actions.append(h('button', { class: 'btn gray', 'aria-label': 'Avvia il conto alla rovescia', onClick: () => avviaTenuta(e, u) }, icon('cronometro'), 'Avvia'));
+      actions.append(h('button', { class: 'btn primary grow fs-title3 fatta', style: 'min-height:56px', onClick: (ev) => finishSet(e, u, ev) }, icon('spunta'), 'Fatta'));
+    }
     el.append(actions);
     return el;
   }
@@ -846,6 +906,94 @@ export async function view(ctx, { id }) {
     redrawAll(); drawBar();
   }
 
+  // ---- serie a tempo: conto alla rovescia (preparazione, tenuta, cambio lato). Il tempo si calcola dagli orari, non dai tick:
+  // al ritorno in primo piano si ricalcola subito. Alla fine scrive la durata nelle righe e segna la serie «Fatta».
+  function avviaTenuta(e, u) {
+    unlockAudio(); tocco();
+    const en = w.entries.find((x) => x.id === e.id);
+    const righe = u.righe.map((r) => en.sets.find((z) => z.id === r.id)).filter(Boolean);
+    const passi = [{ nome: 'Preparati', sec: par('tempo.preparazioneSec') }];
+    righe.forEach((r, i) => {
+      passi.push({ nome: righe.length > 1 ? `Tenuta · ${r.side === 'sx' ? 'Sinistra' : 'Destra'}` : 'Tenuta', sec: Number(r.durationSec) > 0 ? Number(r.durationSec) : 30, riga: r.id });
+      if (i < righe.length - 1) passi.push({ nome: 'Cambia lato', sec: par('tempo.cambioLatoSec') });
+    });
+    tenuta = { uid: u.id, eid: e.id, passi, i: 0, endsAt: Date.now() + passi[0].sec * 1000, tempoEl: null, nomeEl: null };
+    clearInterval(tenutaTick);
+    tenutaTick = setInterval(tickTenuta, 250);
+    redrawEntry(e.id);
+  }
+  function fermaTenuta() {
+    if (!tenuta) return;
+    const t = tenuta;
+    const passo = t.passi[t.i];
+    // fermata a metà tenuta: si scrive il tempo davvero tenuto, la serie la conferma l'utente con «Fatta»
+    if (passo.riga) {
+      const fatti = Math.max(0, Math.round(passo.sec - (t.endsAt - Date.now()) / 1000));
+      if (fatti > 0) mutateEntry(t.eid, (x) => updateSet(x, passo.riga, { durationSec: fatti, doseManuale: true }, nowIso()));
+    }
+    tenuta = null;
+    clearInterval(tenutaTick);
+    redrawEntry(t.eid); drawBar();
+  }
+  function tickTenuta() {
+    if (!tenuta) return;
+    const now = Date.now();
+    while (tenuta && now >= tenuta.endsAt) {
+      const passo = tenuta.passi[tenuta.i];
+      if (settings.restSound) beep();
+      vibra([120, 80, 120]);
+      if (tenuta.i + 1 >= tenuta.passi.length) {
+        const t = tenuta;
+        tenuta = null;
+        clearInterval(tenutaTick);
+        mutateEntry(t.eid, (x) => t.passi.filter((q) => q.riga).reduce((acc, q) => updateSet(acc, q.riga, { durationSec: q.sec, doseManuale: true }, nowIso()), x));
+        const en = w.entries.find((x) => x.id === t.eid);
+        const u = en && unitaDi(en, t.passi.find((q) => q.riga).riga);
+        if (en && u && !unitaFatta(u)) finishSet(en, u, null); else redrawEntry(t.eid);
+        return;
+      }
+      tenuta.i += 1;
+      tenuta.endsAt += tenuta.passi[tenuta.i].sec * 1000;
+      if (passo.riga && tenuta) mutateEntry(tenuta.eid, (x) => updateSet(x, passo.riga, { durationSec: passo.sec, doseManuale: true }, nowIso()));
+    }
+    if (tenuta?.tempoEl) { const t = tenuta; t.nomeEl.textContent = t.passi[t.i].nome; t.tempoEl.textContent = clock(Math.max(0, t.endsAt - now) + 999); }
+  }
+  function boxTenuta() {
+    const t = tenuta;
+    t.nomeEl = h('div', { class: 'foot fw-6' });
+    t.tempoEl = h('div', { class: 'tempo num', role: 'timer', 'aria-live': 'off' });
+    const box = h('div', { class: 'tenuta' }, t.nomeEl, t.tempoEl,
+      h('button', { class: 'btn gray', onClick: fermaTenuta }, 'Ferma'));
+    const passo = t.passi[t.i];
+    t.nomeEl.textContent = passo.nome;
+    t.tempoEl.textContent = clock(Math.max(0, t.endsAt - Date.now()) + 999);
+    return box;
+  }
+
+  // «Rampa»: tre serie di riscaldamento con carichi crescenti verso la serie di lavoro (core/rampa.js). Si aggiunge, non trasforma mai una
+  // serie di lavoro, e non conta come lavoro. Si propone solo per i lavori principali con un carico di lavoro già scritto e nessun riscaldamento.
+  const caricoLavoroDi = (e) => { const x = visibleSets(e).find((z) => !z.warmup && Number(z.load) > 0 && !z.autoBodyweight); return x ? Number(x.load) : null; };
+  function rampaDi(e) {
+    const ex = exMap.get(e.exerciseId);
+    if (!live() || e.stopped || e.skipped || !ex || e.measure !== 'kg_reps' || ruoloDi(ex) !== 'principale') return [];
+    if (!riscaldamentoPossibile(e, ex) || visibleSets(e).some((x) => x.warmup)) return [];
+    const lavoro = caricoLavoroDi(e);
+    return lavoro ? rampaRiscaldamento({ caricoLavoro: lavoro, passo: step, barraKg, conBarra: usaDischi(ex) }) : [];
+  }
+  function addRampa(e) {
+    const rampa = rampaDi(e);
+    if (!rampa.length) return;
+    let primaId = null;
+    mutateEntry(e.id, (x) => rampa.reduce((acc, r, i) => {
+      const o = addRiscaldamento(acc, { load: r.load, reps: r.reps }, nowIso());
+      if (i === 0) primaId = o.nuova.id;
+      return o.entry;
+    }, x));
+    active = primaId;
+    redrawAll(); drawBar();
+    requestAnimationFrame(mostraAttiva);
+  }
+
   // «Aggiungi riscaldamento»: una serie in più, mai una serie di lavoro trasformata. Si può ripetere quante volte serve, ognuna
   // con il suo carico: la nuova parte dai valori dell'ultimo riscaldamento (da cambiare), oppure vuota la prima volta.
   function addWarmup(e) {
@@ -863,7 +1011,8 @@ export async function view(ctx, { id }) {
     const hasDone = e.sets.some((s) => s.done && !s.deletedAt);
     const v = await chooseAction(e.exerciseName, [
       ex ? { label: 'Come si esegue (video e istruzioni)', value: 'info', icon: 'video' } : null,
-      { label: 'Sostituisci esercizio', value: 'swap', icon: 'scambia' },
+      { label: 'Sostituisci esercizio (attrezzo occupato?)', value: 'swap', icon: 'scambia' },
+      { label: settings.noteEsercizi?.[e.exerciseId] ? 'Modifica la tua nota' : 'Scrivi una nota per questo esercizio', value: 'nota', icon: 'matita' },
       !e.skipped && !e.stopped ? { label: 'Aggiungi una serie', value: 'serie', icon: 'piu' } : null,
       riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'riscalda' } : null,
       e.caricoProposto ? { label: 'Perché questo carico', value: 'perche', icon: 'info' } : null,
@@ -873,12 +1022,35 @@ export async function view(ctx, { id }) {
     ].filter(Boolean));
     if (v === 'info') showExercise(ex);
     if (v === 'swap') substitute(e);
+    if (v === 'nota') notaEsercizio(e);
     if (v === 'serie') { aperte.add(e.id); addNewSet(e); }
     if (v === 'warm') addWarmup(e);
     if (v === 'perche') spiegaProposta(e);
     if (v === 'rest') { unlockAudio(); startRest(e.plan?.restSec || settings.restDefaultSec || 90); }
     if (v === 'skip') { mutateEntry(e.id, (x) => (doneSetsOf(x).length ? { ...x, stopped: true } : { ...x, skipped: true, skipReason: 'saltato' })); active = firstUndone(); redrawAll(); drawBar(); }
     if (v === 'remove') { w = { ...w, entries: w.entries.filter((x) => x.id !== e.id) }; persist(); active = firstUndone(); redrawAll(); drawBar(); }
+  }
+
+  // Nota personale dell'esercizio (es. «sedile 4, presa stretta»): resta con l'esercizio in ogni seduta, nelle impostazioni (finisce nel backup).
+  function notaEsercizio(e) {
+    const att = settings.noteEsercizi?.[e.exerciseId] || '';
+    const ta = h('textarea', { rows: '3', maxlength: '200', 'aria-label': `Nota per ${e.exerciseName}`, placeholder: 'Per esempio: sedile 4, presa stretta' });
+    ta.value = att;
+    openSheet((close) => h('div', null,
+      h('h2', null, e.exerciseName),
+      h('p', { class: 'foot mb-3' }, 'Resta con l\'esercizio, in ogni seduta. Non viene mai inviata a Claude.'),
+      ta,
+      h('div', { class: 'row gap-2 mt-3' },
+        h('button', { class: 'btn gray grow', onClick: () => close() }, 'Annulla'),
+        h('button', { class: 'btn primary grow', onClick: async () => {
+          const testo = ta.value.trim().slice(0, 200);
+          const nuove = { ...(settings.noteEsercizi || {}) };
+          if (testo) nuove[e.exerciseId] = testo; else delete nuove[e.exerciseId];
+          await repo.saveSettings({ noteEsercizi: nuove });
+          settings.noteEsercizi = nuove;
+          close();
+          redrawAll();
+        } }, 'Salva'))), { label: 'Nota personale' });
   }
 
   async function substitute(e) {
@@ -1006,6 +1178,7 @@ export async function view(ctx, { id }) {
     const sum = workoutSummary(w);
     const recs = ['completata', 'parziale'].includes(w.status) ? workoutRecords(others.concat([w]), w) : [];
     const cs = conteggioSeduta(w);
+    const confronti = ['completata', 'parziale'].includes(w.status) ? confrontoFineSeduta(w, others.filter(isCounted), exMap) : [];
     replace(summaryBox,
       h('div', { class: 'grid2 mb-3' },
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Serie svolte'), h('div', { class: 'mid' }, String(cs.fatte), cs.previste ? h('small', { class: 'muted fs-sub' }, ` / ${cs.previste}`) : null)),
@@ -1014,6 +1187,10 @@ export async function view(ctx, { id }) {
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo della seduta'), h('div', { class: 'mid' }, w.sessionRpe ? `${w.sessionRpe}/10` : '—'))),
       recs.length ? h('div', { class: 'card mb-3' }, cardHead('medaglia', 'Nuovi record misurati', { tint: 't-torneo' }),
         recs.map((r) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted fw-5' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
+      confronti.length ? h('div', { class: 'card mb-3' }, cardHead('tendenza', 'Rispetto all\'ultima volta', { tint: 't-gym' }),
+        confronti.slice(0, 6).map((c) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, c.nome), h('b', { class: 'num' }, c.testo))),
+        confronti.length > 6 ? h('p', { class: 'foot mt-1' }, `e altri ${confronti.length - 6} esercizi`) : null,
+        h('p', { class: 'foot mt-1' }, 'Solo un confronto dei numeri, esercizio per esercizio.')) : null,
       w.note ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, w.note)) : null,
       w.skipReason ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Motivo'), h('p', null, w.skipReason)) : null,
       w.movedTo ? h('div', { class: 'card mb-3' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null);
@@ -1093,7 +1270,7 @@ export async function view(ctx, { id }) {
     const a = document.activeElement;
     if (live() && a?.matches?.('.panel input, .panel textarea')) a.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  const alRitorno = () => { if (document.visibilityState === 'hidden') return; aggiornaTempo?.(); aggiornaRecupero?.(); };
+  const alRitorno = () => { if (document.visibilityState === 'hidden') return; aggiornaTempo?.(); aggiornaRecupero?.(); tickTenuta(); };
   const alCambio = () => { if (document.visibilityState === 'hidden') inSospeso(); else alRitorno(); };
   document.addEventListener('visibilitychange', alCambio);
   window.addEventListener('pageshow', alRitorno);
@@ -1134,7 +1311,7 @@ export async function view(ctx, { id }) {
   drawFoot();
   drawRest();
   return { node: root, destroy: () => {
-    clearInterval(tick); clearInterval(restTick); clearTimeout(attesaSalvataggio); osservaPannello(null); pill.remove(); document.body.classList.remove('has-rest', 'has-dock');
+    clearInterval(tick); clearInterval(restTick); clearInterval(tenutaTick); clearTimeout(attesaSalvataggio); osservaPannello(null); pill.remove(); document.body.classList.remove('has-rest', 'has-dock');
     areaSeduta?.removeEventListener('scroll', alMovimento);
     roDock?.disconnect(); dockBox.remove(); document.documentElement.style.removeProperty('--dock-h');
     document.removeEventListener('visibilitychange', alCambio);

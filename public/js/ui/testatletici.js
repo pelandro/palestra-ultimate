@@ -8,6 +8,8 @@ import { progressiTabs } from './progressi.js';
 import { analisi } from './prestazione.js';
 import { undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
+import { p } from '../core/parametri.js';
+import { pesiDaStorico } from '../core/prestazione.js';
 
 const sideLabel = (s) => (s === 'dx' ? 'destra' : s === 'sx' ? 'sinistra' : '');
 
@@ -33,6 +35,12 @@ export async function openTestForm(ctx, opts = {}) {
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const all = await repo.listTests();
   const d = { typeId: opts.typeId || types[0].id, date: opts.date || dateStr(), value: null, protocol: '', instrument: '', note: '', side: opts.side || null, exerciseId: opts.exerciseId || null, reps: opts.reps ?? null, ...(opts.edit || {}) };
+  // nella giornata dei test il metodo (protocollo e strumento) è quello dell'ultima volta: non si riscrive a ogni prova
+  if (opts.riusaMetodo) {
+    const prima = all.find((r) => seriesKey(r) === seriesKey(d) && metodoTest(r));
+    if (prima) { d.protocol = d.protocol || prima.protocol || ''; d.instrument = d.instrument || prima.instrument || ''; }
+  }
+  let salvato = false;
   openSheet((close, cancel) => {
     const body = h('div');
     const err = h('div');
@@ -85,13 +93,66 @@ export async function openTestForm(ctx, opts = {}) {
     const save = async () => {
       try {
         const rec = await repo.saveTest({ ...d, protocol: d.protocol.trim(), note: d.note.trim() });
+        salvato = true;
         close();
         toast(opts.edit ? 'Risultato aggiornato' : 'Risultato salvato');
         opts.onSaved?.(rec);
       } catch (e) { replace(err, h('div', { class: 'notice danger' }, icon('attenzione'), h('div', null, (e.errors || [e.message]).join(' ')))); }
     };
     return h('div', null, sheetBar(opts.edit ? 'Modifica risultato' : 'Nuovo risultato', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }), err, body);
-  }, { label: 'Registra un test', guard: true });
+  }, { label: 'Registra un test', guard: true, onClose: () => { if (!salvato) opts.onChiuso?.(); } });
+}
+
+// Giornata dei test: si scelgono i test da fare e li si registra uno dopo l'altro, con il metodo dell'ultima volta e un recupero tra le prove.
+// Non cambia i dati: ogni risultato è un test normale, che si confronta solo con i propri simili (stesso test, lato e metodo).
+export async function giornataTest(ctx) {
+  const { repo } = ctx;
+  const [types, tests] = await Promise.all([repo.testTypes(), repo.listTests()]);
+  const ultimaVolta = new Map();
+  for (const t of tests) if (!ultimaVolta.has(t.typeId) || t.date > ultimaVolta.get(t.typeId)) ultimaVolta.set(t.typeId, t.date);
+  // si propongono per primi i test già fatti (dal più recente), poi gli altri
+  const ordinati = [...types].sort((a, b) => (ultimaVolta.get(b.id) || '').localeCompare(ultimaVolta.get(a.id) || '') || a.label.localeCompare(b.label, 'it'));
+  const scelti = new Set(ordinati.filter((t) => ultimaVolta.has(t.id)).slice(0, 4).map((t) => t.id));
+  openSheet((close) => {
+    const righe = h('div');
+    const disegna = () => replace(righe, list(...ordinati.map((t) => h('label', { class: 'cell' },
+      h('div', { class: 'grow' }, h('div', { class: 't' }, t.label), h('div', { class: 's' }, ultimaVolta.has(t.id) ? `Ultima volta ${formatDate(ultimaVolta.get(t.id))}` : 'Mai registrato')),
+      h('input', { type: 'checkbox', checked: scelti.has(t.id), 'aria-label': t.label, onChange: (e) => { if (e.target.checked) scelti.add(t.id); else scelti.delete(t.id); } })))));
+    disegna();
+    return h('div', null, sheetBar('Giornata dei test', { onCancel: () => close(), doneLabel: 'Inizia', onDone: () => { const coda = ordinati.filter((t) => scelti.has(t.id)).map((t) => t.id); if (!coda.length) { toast('Scegli almeno un test'); return; } close(); eseguiCoda(ctx, coda); } }),
+      h('p', { class: 'foot mb-3' }, 'Scegli i test da fare oggi: li registri uno dopo l\'altro, con lo stesso metodo dell\'ultima volta e un recupero tra le prove.'),
+      righe);
+  }, { label: 'Giornata dei test' });
+}
+
+function eseguiCoda(ctx, coda, i = 0) {
+  if (i >= coda.length) { toast('Giornata dei test completata'); ctx.render(); return; }
+  openTestForm(ctx, {
+    typeId: coda[i], riusaMetodo: true,
+    onSaved: () => {
+      if (i + 1 >= coda.length) { eseguiCoda(ctx, coda, i + 1); return; }
+      attesaProssimo(ctx, coda, i + 1);
+    },
+    onChiuso: () => ctx.render(),
+  });
+}
+
+// Recupero tra una prova e l'altra: conto alla rovescia dagli orari, «Pronto» passa subito al test seguente.
+function attesaProssimo(ctx, coda, i) {
+  const fine = Date.now() + p('test.recuperoTraProveSec') * 1000;
+  let tick = null;
+  ctx.repo.testTypes().then((types) => {
+    const nome = types.find((t) => t.id === coda[i])?.label || 'il prossimo test';
+    openSheet((close) => {
+      const tempo = h('div', { class: 'num fs-large fw-7', role: 'timer' });
+      const agg = () => { const s = Math.max(0, Math.ceil((fine - Date.now()) / 1000)); tempo.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+      agg(); tick = setInterval(agg, 500);
+      return h('div', { class: 'stack' }, h('h2', null, 'Recupera'), tempo,
+        h('p', { class: 'muted' }, `Prossimo test: ${nome}. Il recupero giusto cambia da test a test: quando sei pronto, vai.`),
+        h('button', { class: 'btn primary block', onClick: () => { close(); clearInterval(tick); eseguiCoda(ctx, coda, i); } }, 'Pronto'),
+        h('button', { class: 'btn plain block', onClick: () => { close(); clearInterval(tick); ctx.render(); } }, 'Fermati qui'));
+    }, { label: 'Recupero tra i test', onClose: () => clearInterval(tick) });
+  });
 }
 
 export async function elenco(ctx, params) {
@@ -102,7 +163,8 @@ export async function elenco(ctx, params) {
   // un solo comando per registrare un risultato: il pulsante qui sotto (niente «+» in alto che fa la stessa cosa)
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const groups = groupSeries(tests);
-  root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
+  root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'),
+    h('button', { class: 'btn plain block mt-3', onClick: () => giornataTest(ctx) }, 'Giornata dei test: più prove di seguito'));
   // in testa ai test: «Sto diventando un atleta migliore?», costruito proprio sui test, con il periodo da scegliere (0.36.0: una sola pagina, prima c'era anche «Atleta»)
   if (tests.length) root.append(h('div', { class: 'sec' }, h('div', { class: 'group-h' }, 'Sto diventando un atleta migliore?'), h('div', { class: 'mt-2' }, ...(await analisi(ctx, params?.query)))));
   if (groups.size) {
@@ -117,6 +179,11 @@ export async function elenco(ctx, params) {
     root.append(h('div', { class: 'card mt-3' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
       h('p', { class: 'foot mt-2' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
   }
+  // peso corporeo nel tempo: solo i valori scritti nel Profilo (con la loro data), nessuna stima; serve per leggere i test rispetto al peso
+  const pesi = pesiDaStorico(await repo.profileHistory(), (await repo.getProfile()).pesoKg).punti;
+  const pesiPunti = pesi.filter((x, i) => pesi.findIndex((y) => y.date === x.date) === i).map((x) => ({ date: x.date, label: formatShort(x.date), y: x.kg }));
+  const graficoPeso = pesiPunti.length >= 3 ? lineChart(pesiPunti, { unit: 'kg', color: 'var(--c-test)', summary: { k: 'Ultimo', v: String(pesiPunti[pesiPunti.length - 1].y).replace('.', ','), unit: 'kg', d: formatDate(pesiPunti[pesiPunti.length - 1].date) } }) : null;
+  if (graficoPeso) root.append(section('Peso corporeo', { info: 'I valori che scrivi nel Profilo, con la data in cui li hai cambiati. Servono a leggere i test rispetto al peso.' }, h('div', { class: 'card' }, graficoPeso)));
   // l'elenco dei test che si possono registrare sta chiuso: in cima c'è già «Registra un risultato»
   const disponibili = h('div', { hidden: true }, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))), groupF('Tocca un test per registrarne subito un risultato.'));
   const freccia = h('span', { class: 'acc' }, icon('avanti', 'chev'));

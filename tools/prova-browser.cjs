@@ -548,7 +548,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // diario del recupero (facoltativo) e finestre: sfondo inerte, protezione dalle modifiche perse, Esc, fuoco di ritorno
   await vai('oggi');
   await page.waitForSelector('text=Come stai oggi?');
-  await btn('Registra', { exact: true }).click();
+  await btn('Come stai oggi?', { exact: true }).click();
   await sheet().waitFor();
   assert.equal(await page.locator('#app').getAttribute('inert'), '', 'con una finestra aperta lo sfondo è inerte');
   await sheet().getByRole('button', { name: 'Qualità del sonno 4', exact: true }).click();
