@@ -160,6 +160,14 @@ ogni serie e la pagina deve scorrere per ritrovarlo. Con l'impostazione accesa:
   nasconde fatica, nota e timer.
 - Da provare su iPhone vero prima di renderla predefinita (`docs/CHECKLIST_IPHONE.md`).
 
+## Revisione 0.40.0
+
+- **Regola di scrittura**: prima il numero o la cosa da fare, poi in tre parole che cos'è; il resto dietro «ⓘ» o «Dettagli». Una schermata non ripete lo stesso numero.
+- **Gettone della fase** (`.gettone-fase`, nella barra della seduta): «Gara tra 3 g», «Giorno di gara», «Dopo la gara»; il testo lungo si apre toccandolo. Niente riquadro in più in seduta.
+- **Serie a tempo** (`.tenuta`): nome del passo (Preparati, Tenuta, Cambia lato) e tempo grande al posto di «Fatta» finché corre; un solo pulsante secondario, «Ferma».
+- **Superset in seduta**: bordo a sinistra con `--sel-ring` e tag A1/A2 (mai il lime). **Dischi** (`.dischi`): una riga tenue sotto il carico.
+- **Oggi**: giorno di riposo con una frase e «Anticipa»; «Come stai oggi?» è una sola riga con «Non oggi».
+
 ## Icone
 
 Un solo sistema: tratti di 2 px su griglia 24 × 24, angoli arrotondati (`icon()` in `kit.js`, mappa `ICONE`), dimensioni 20 px

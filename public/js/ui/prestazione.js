@@ -33,29 +33,13 @@ export async function cardAtleta(ctx, data) {
   const plan = planFor(data, from, oggi, oggi);
   const costanza = adherence(plan.items, from, oggi, oggi);
   const l = lettura(conf, { costanza: costanza.planned ? { previste: costanza.planned, svolte: costanza.completed + costanza.partial } : null, periodoGiorni: giorni });
-  const conta = (s) => conf.filter((c) => c.stato === s).length;
-  const etichette = [
-    [conta('migliorato'), '↑', 'migliorat', 'o', 'i', 't-gym'],
-    [conta('stabile'), '=', 'stabil', 'e', 'i', 't-gray'],
-    [conta('peggiorato'), '↓', 'peggiorat', 'o', 'i', 't-danger'],
-  ].filter(([n]) => n > 0).map(([n, sim, rad, s1, sn, cls]) => h('span', { class: `tag tagwrap ${cls}` }, `${sim} ${n} ${rad}${n === 1 ? s1 : sn}`));
-  const nonConf = conta('protocollo-diverso');
-  const pochi = conta('dati-insufficienti');
-  const senzaMetodo = conta('metodo-mancante');
-  if (senzaMetodo) etichette.push(h('span', { class: 'tag tagwrap' }, senzaMetodo + ' con metodo da confermare'));
-  const fuori = conta('nessun-dato-nel-periodo');
-  if (nonConf) etichette.push(h('span', { class: 'tag tagwrap' }, `≠ ${nonConf} con protocollo diverso`));
-  if (pochi) etichette.push(h('span', { class: 'tag tagwrap' }, `… ${pochi} con un solo risultato`));
-  if (fuori) etichette.push(h('span', { class: 'tag tagwrap' }, `${fuori} senza test negli ultimi 3 mesi`));
+  // nel Riepilogo basta il titolo della lettura: i conteggi, i limiti e i dettagli stanno nella scheda Test
   const ultimi = tests.length ? tests.reduce((a, t) => (t.date > a ? t.date : a), '') : null;
   const vecchio = ultimi && daysBetween(ultimi, oggi) > p('prestazione.testVecchioGiorni');
   return h('a', { class: 'card tap', href: '#/progressi/test' },
     cardHead('tendenza', 'Sto diventando un atleta migliore?', { tint: 't-gym', when: 'ultimi 3 mesi' }),
     h('h3', null, l.titolo),
-    h('p', { class: 'mt-1', style: 'line-height:1.45' }, l.testo),
-    etichette.length ? h('div', { class: 'tags mt-3' }, etichette) : null,
-    vecchio ? h('p', { class: 'foot mt-2' }, `L'ultimo test è del ${formatDate(ultimi)}: per rispondere serve ripeterli di tanto in tanto.`) : null,
-    h('p', { class: 'foot mt-2' }, 'Solo test registrati dello stesso tipo e con lo stesso metodo. Tocca per i dettagli.'));
+    vecchio ? h('p', { class: 'foot mt-1' }, `L'ultimo test è del ${formatDate(ultimi)}: ripetili per rispondere.`) : h('p', { class: 'foot mt-1' }, 'Solo test dello stesso tipo e metodo. Tocca per i dettagli.'));
 }
 
 // Analisi dei test nel periodo (la parte «Sto diventando un atleta migliore?» della scheda Test di Progressi):

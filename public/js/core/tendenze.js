@@ -2,6 +2,7 @@
 // in 3 giorni diversi; con meno dati non si dice nulla.
 import { exerciseHistory, isCounted, countedSets, isWrittenLoad } from './calc.js';
 import { p } from './parametri.js';
+import { stimaSensata } from './stimabile.js';
 
 export const SOGLIA_PCT = p('prestazione.cambioMinimoPct'); // sotto questa variazione si parla di andamento stabile
 
@@ -62,7 +63,7 @@ export function trendsFor(workouts, exercises, from, to) {
   const inRange = workouts.filter((w) => w.date >= from && w.date <= to);
   const out = [];
   for (const ex of exercises) {
-    const pts = exerciseHistory(inRange, ex.id);
+    const pts = exerciseHistory(inRange, ex.id, { stima: stimaSensata(ex) });
     if (pts.length < 4) continue;
     const t = exerciseTrend(pts, ex.measure);
     if (t) out.push({ exercise: ex, ...t });

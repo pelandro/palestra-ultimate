@@ -44,7 +44,7 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   } }, icon('stella'));
   const root = page({ title: ex.name, sub: ex.capacita || undefined, back: indietro, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
   const come = h('div', { class: 'vista-esercizio' });
-  come.append(tagsFor(ex));
+  come.append(tagsFor(ex, { compatto: true }));
   if (ex.equipment?.length) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));
   const videoSlot = h('div');
   const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);

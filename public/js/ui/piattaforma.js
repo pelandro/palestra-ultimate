@@ -25,6 +25,20 @@ export function toccoNativo(stile = 'leggero') {
   return true;
 }
 
+// Notifica locale di fine recupero (solo app nativa, solo con l'impostazione accesa): si programma sul telefono, nessun server.
+// Restituisce true se il sistema l'ha programmata (permesso concesso). Fuori dall'app nativa non fa nulla.
+export async function avvisoRecuperoNativo(secondi, { titolo = 'Recupero finito', testo = 'Tocca a te.' } = {}) {
+  const r = await nativo('avvisoRecupero', { secondi, titolo, testo });
+  return !!r?.programmato;
+}
+export const annullaAvvisoRecupero = () => { nativo('annullaAvviso'); };
+
+// Copia automatica dei dati: una volta al giorno, nella cartella dell'app (visibile in «File»). Vero se è stata scritta.
+export async function salvaBackupNativo(nome, testo) {
+  const r = await nativo('salvaBackup', { nome, testo });
+  return !!r?.salvato;
+}
+
 const BLOCCO = 0x8000;
 async function inBase64(file) {
   const byte = new Uint8Array(await file.arrayBuffer());

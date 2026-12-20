@@ -1,4 +1,5 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
+import { cardBlocco } from './blocco.js';
 import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, switchEl, cardHead, info } from './kit.js';
 import { replace } from './dom.js';
 import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft, nextSessionIndex } from '../core/programs.js';
@@ -133,7 +134,8 @@ export async function detail(ctx, { id }) {
       if (isCurrent) {
         const anyDays = v.sessions.some((x) => x.weekdays?.length);
         out.push(h('div', { class: 'card' }, cardHead('spunta', 'Scheda attuale', { tint: 't-gym' }),
-          h('p', { class: 'small' }, anyDays ? (open ? `In calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.')));
+          h('p', { class: 'small' }, anyDays ? (open ? `In calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.'),
+          cardBlocco(ctx, prog)));
       } else {
         out.push(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.'),
           h('button', { class: 'btn primary block mt-3', onClick: async () => {

@@ -1,4 +1,5 @@
 // Avvio dell'app: archivio, tema, navigazione, aggiornamenti.
+import { copiaAutomatica } from './ui/copiaAutomatica.js';
 import { openBackend } from './data/backends.js';
 import { createRepo } from './data/repo.js';
 import { h, clear, icon, skeleton, toast, chiudiPannelli, pannelliAperti, chiudiPannelliConConferma } from './ui/kit.js';
@@ -270,6 +271,7 @@ async function boot() {
   app.repo.verificaIntegrita().catch(() => { /* il controllo è un aiuto: se fallisce l'app funziona lo stesso */ });
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
+  copiaAutomatica(app.repo, app.settings);
   avviaBarraNativa({ schede: TABS, vai: vaiAScheda, abilitata: () => app.settings?.barraNativa !== false });
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }

@@ -23,6 +23,7 @@ import { normalizza } from './superset.js';
 import { periodoScheda, resocontoPeriodo, resocontoPerAI } from './resoconto.js';
 import { confrontoRecupero } from './garmin.js';
 import { recoverySummary } from './recupero.js';
+import { stimaSensata } from './stimabile.js';
 
 const RUOLI_VALIDI = Object.keys(RUOLI);
 
@@ -85,6 +86,35 @@ export function sedutaPerAI(s, exMap = new Map()) {
   });
 }
 
+// Serie consecutive identiche → una voce con «n». Le serie con lato (Dx/Sx) restano separate: il lato è un dato.
+export function raggruppaSerie(serie) {
+  const out = [];
+  for (const x of serie) {
+    const ultimo = out[out.length - 1];
+    if (ultimo && !x.side && JSON.stringify({ ...ultimo, n: undefined }) === JSON.stringify(x)) ultimo.n = (ultimo.n || 1) + 1;
+    else out.push({ ...x });
+  }
+  return out;
+}
+
+// JSON leggibile ma corto: una riga per ogni campo e per ogni elemento degli elenchi (esercizi, sedute, eventi), senza rientri dentro le righe.
+// Stesso contenuto di JSON.stringify(x, null, 2), circa un terzo in meno di caratteri: la richiesta resta intera e visibile.
+export function jsonCompatto(x, livello = 0) {
+  const pad = '  '.repeat(livello + 1);
+  const chiudi = '  '.repeat(livello);
+  if (Array.isArray(x)) {
+    if (!x.length) return '[]';
+    if (x.every((v) => v === null || typeof v !== 'object')) return JSON.stringify(x);
+    return `[\n${x.map((v) => pad + JSON.stringify(v)).join(',\n')}\n${chiudi}]`;
+  }
+  if (x && typeof x === 'object') {
+    const chiavi = Object.keys(x);
+    if (!chiavi.length) return '{}';
+    return `{\n${chiavi.map((k) => `${pad}${JSON.stringify(k)}: ${livello < 1 ? jsonCompatto(x[k], livello + 1) : JSON.stringify(x[k])}`).join(',\n')}\n${chiudi}}`;
+  }
+  return JSON.stringify(x);
+}
+
 export function buildSummary(input, optIn = {}) {
   const o = { ...OPZIONI_PREDEFINITE, ...optIn };
   const { today, profile = {}, programs = [], workouts = [], events = [], tests = [], testTypes = [], exercises = [], recovery = [], garmin = [], versioneApp = '' } = input;
@@ -138,7 +168,8 @@ export function buildSummary(input, optIn = {}) {
         skipReason: o.testoLibero && w.status === 'saltata' ? w.skipReason : undefined,
         exercises: isCounted(w) ? (w.entries || []).map((e) => ({ e, sets: countedSets(e) })).filter((x) => x.sets.length).map(({ e, sets }) => ({
           exerciseId: e.exerciseId,
-          sets: sets.map((s) => senzaVuoti({ kg: s.load > 0 ? tondo(s.load) : undefined, bodyweight: s.autoBodyweight ? true : undefined, reps: s.reps, sec: s.durationSec, rpe: s.rpe, rir: s.rir, side: s.side })),
+          // serie consecutive uguali in una sola voce con «n» (3 serie da 80 kg × 5 diventano una riga): stessi dati, molto meno testo
+          sets: raggruppaSerie(sets.map((s) => senzaVuoti({ kg: s.load > 0 ? tondo(s.load) : undefined, bodyweight: s.autoBodyweight ? true : undefined, reps: s.reps, sec: s.durationSec, rpe: s.rpe, rir: s.rir, side: s.side }))),
         })) : undefined,
       }));
   }
@@ -175,7 +206,7 @@ export function buildSummary(input, optIn = {}) {
     for (const se of vAtt?.sessions || []) for (const pe of se.exercises || []) ids.add(pe.exerciseId);
     for (const w of live.filter((x) => isCounted(x) && x.date >= daGiorno)) for (const e of w.entries || []) if (!e.skipped) ids.add(e.exerciseId);
     loadReferences = [...ids].filter((id) => exMap.get(id)?.measure === 'kg_reps').slice(0, 25).map((id) => {
-      const r = riferimentoCarico({ workouts: o.storico ? live : [], tests: o.test ? tests : [], exerciseId: id, today });
+      const r = riferimentoCarico({ workouts: o.storico ? live : [], tests: o.test ? tests : [], exerciseId: id, today, stima: stimaSensata(exMap.get(id)) });
       return senzaVuoti({
         exerciseId: id,
         tested: r.prova ? senzaVuoti({ kg: r.prova.kg, reps: r.prova.reps, date: r.prova.date, protocol: o.testoLibero ? r.prova.protocol : undefined, stale: r.prova.datata || undefined }) : undefined,
@@ -338,7 +369,7 @@ const ESEMPIO_RISPOSTA = {
 
 export function buildRequestText(summary, { base = true } = {}) {
   const ci = summary.criticalMissing || [];
-  const json = JSON.stringify(summary, null, 2);
+  const json = jsonCompatto(summary);
   // l'esempio cita la base metodologica solo se è inclusa nella richiesta
   const esempio = base ? ESEMPIO_RISPOSTA : { ...ESEMPIO_RISPOSTA, sessions: ESEMPIO_RISPOSTA.sessions.map((x) => ({ ...x, exercises: x.exercises.map(({ basis, ...resto }) => resto) })) };
   return `Sei un preparatore atletico esperto di Ultimate Frisbee e di preparazione fisica per sport di squadra. Devi proporre una SCHEDA DI PALESTRA per un giocatore, usando solo i dati che trovi in fondo a questo messaggio (formato JSON, schemaVersion ${SCHEMA_RICHIESTA}). Non sei un medico né un fisioterapista.
@@ -349,7 +380,7 @@ REGOLE DI METODO
 3. Lavoro rotazionale e lanci con palla medica possono essere complementari, ma NON promettere che migliorino il lancio del disco. La palestra non sostituisce allenamenti tecnici, frenate e cambi di direzione sul campo.
 4. Evita il cedimento sistematico e un volume pliometrico eccessivo quando l'obiettivo è la qualità esplosiva. Cambia poche variabili per volta e spiega le progressioni.
 5. Tieni conto di calendario, tornei, partite e allenamenti di Ultimate (campo "events"): carico prima delle gare, recupero dopo, ripresa graduale. Non dare regole rigide valide per tutti: proponi opzioni e spiega il motivo. Il carico effettivo conta solo se registrato (RPE × minuti).
-6. Basa l'analisi sul lavoro REALMENTE svolto ("recentWorkouts", "adherence"), non su quello previsto. Una seduta saltata non è una seduta fatta e non va recuperata in blocco. Non presumere il motivo di una seduta saltata. Per le serie a corpo libero ("bodyweight": true) il carico è il peso corporeo.
+6. Basa l'analisi sul lavoro REALMENTE svolto ("recentWorkouts", "adherence"), non su quello previsto (nelle serie, "n" indica quante serie consecutive sono identiche). Una seduta saltata non è una seduta fatta e non va recuperata in blocco. Non presumere il motivo di una seduta saltata. Per le serie a corpo libero ("bodyweight": true) il carico è il peso corporeo.
 7. Se l'utente segnala dolore, infortuni o limitazioni, NON fare diagnosi e NON proporre riabilitazione: scegli alternative prudenti, avvisa e suggerisci di rivolgersi a un professionista sanitario.
 8. Ogni scelta importante deve avere un razionale breve e un livello di incertezza onesto (bassa, media o alta).
 9. Usa SOLO esercizi presenti in "allowedExercises", citandoli con il loro "id" esatto. Non inventare esercizi, ID o dati.

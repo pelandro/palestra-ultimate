@@ -1,6 +1,7 @@
 import Combine
 import UIKit
 import Capacitor
+import UserNotifications
 
 // Parti native dell'app iOS: il feedback tattile di sistema e (in `BarraNativa.swift`) la barra delle schede di sistema, con il vetro liquido di iOS 26.
 // Tutto il resto dell'app resta la pagina web. La pagina parla con questo file tramite il plugin «Nativo» (metodi `barra` e `tocco`);
@@ -73,7 +74,10 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Nativo"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "barra", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "tocco", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "tocco", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "avvisoRecupero", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "annullaAvviso", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "salvaBackup", returnType: CAPPluginReturnPromise)
     ]
 
     @objc override public func load() {
@@ -113,6 +117,63 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             Tatto.fai(stile)
             call.resolve()
+        }
+    }
+
+    /// Notifica locale a fine recupero: `secondi` da adesso, `titolo` e `testo`. Si programma sul telefono (nessun server) e suona anche
+    /// con l'app in secondo piano. Il permesso si chiede la prima volta; se è negato non succede nulla e la pagina tiene il suo timer.
+    @objc func avvisoRecupero(_ call: CAPPluginCall) {
+        let secondi = call.getDouble("secondi") ?? 0
+        guard secondi >= 1 else { call.resolve(["programmato": false]); return }
+        let titolo = call.getString("titolo") ?? "Recupero finito"
+        let testo = call.getString("testo") ?? ""
+        let centro = UNUserNotificationCenter.current()
+        centro.requestAuthorization(options: [.alert, .sound]) { concesso, _ in
+            guard concesso else { call.resolve(["programmato": false]); return }
+            let contenuto = UNMutableNotificationContent()
+            contenuto.title = titolo
+            contenuto.body = testo
+            contenuto.sound = UNNotificationSound.default
+            let quando = UNTimeIntervalNotificationTrigger(timeInterval: secondi, repeats: false)
+            let richiesta = UNNotificationRequest(identifier: "recupero", content: contenuto, trigger: quando)
+            centro.removePendingNotificationRequests(withIdentifiers: ["recupero"])
+            centro.add(richiesta) { errore in
+                call.resolve(["programmato": errore == nil])
+            }
+        }
+    }
+
+    /// Toglie l'avviso di fine recupero (recupero chiuso o cambiato).
+    @objc func annullaAvviso(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["recupero"])
+        call.resolve()
+    }
+
+    /// Copia automatica dei dati: scrive il file di backup nella cartella dell'app, visibile nell'app «File» (Su iPhone → Palestra).
+    /// Si tengono solo le ultime 7 copie. È una copia sullo stesso telefono: non sostituisce il backup salvato altrove.
+    @objc func salvaBackup(_ call: CAPPluginCall) {
+        guard let nome = call.getString("nome"), let testo = call.getString("testo"),
+              nome.hasPrefix("palestra-backup-"), nome.hasSuffix(".json"), !nome.contains("/") else {
+            call.reject("Dati del backup non validi")
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            do {
+                let gestore = FileManager.default
+                let cartella = try gestore.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                try testo.write(to: cartella.appendingPathComponent(nome), atomically: true, encoding: .utf8)
+                let copie = ((try? gestore.contentsOfDirectory(atPath: cartella.path)) ?? [])
+                    .filter { $0.hasPrefix("palestra-backup-") && $0.hasSuffix(".json") }
+                    .sorted()
+                if copie.count > 7 {
+                    for vecchia in copie.prefix(copie.count - 7) {
+                        try? gestore.removeItem(at: cartella.appendingPathComponent(vecchia))
+                    }
+                }
+                call.resolve(["salvato": true])
+            } catch {
+                call.reject("Non riesco a salvare la copia dei dati")
+            }
         }
     }
 }

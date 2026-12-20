@@ -17,6 +17,7 @@ import { ruoloDi } from './catalog.js';
 import { uid } from './ids.js';
 import { p } from './parametri.js';
 import { normalizza } from './superset.js';
+import { stimaSensata } from './stimabile.js';
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const fmt = (n) => String(round1(n)).replace('.', ',');
@@ -166,7 +167,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
 
   // 6) stallo documentato: nessun miglioramento della stessa misura per diverse sedute
   const k = p('stallo.sedute');
-  const sm = seriesMetric(exerciseHistory(workouts, pe.exerciseId), ex?.measure);
+  const sm = seriesMetric(exerciseHistory(workouts, pe.exerciseId, { stima: stimaSensata(ex) }), ex?.measure);
   const vals = sm?.values || [];
   if (vals.length >= k) {
     const finestra = vals.slice(-k).map((x) => x.v);

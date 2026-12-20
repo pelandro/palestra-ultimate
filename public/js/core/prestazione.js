@@ -10,6 +10,7 @@ import { isCounted } from './calc.js';
 import { daysBetween } from './dates.js';
 import { isActive, eventDays } from './eventi.js';
 import { p } from './parametri.js';
+import { stimaSensata } from './stimabile.js';
 
 export const CAPACITA = {
   salto: { label: 'Salto', test: ['cmj', 'squat_jump', 'broad_jump', 'sl_broad_jump', 'rsi_dj'] },
@@ -127,7 +128,7 @@ export function forzaStimata({ workouts, exMap, from, to, today }) {
   const out = [];
   for (const id of ids) {
     const ex = exMap.get(id);
-    if (!ex || ex.measure !== 'kg_reps') continue;
+    if (!ex || ex.measure !== 'kg_reps' || !stimaSensata(ex)) continue;
     const storia = storiaStime(workouts.filter((w) => w.date <= to), id);
     if (storia.length < p('prestazione.minimoMisure')) continue;
     const fine = storia[storia.length - 1];

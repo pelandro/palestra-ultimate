@@ -14,6 +14,7 @@ import { recoverySummary, CAMPI_RECUPERO } from './recupero.js';
 import { METRICHE, confrontaValori } from './garmin.js';
 import { GRUPPI } from './catalog.js';
 import { p } from './parametri.js';
+import { stimaSensata } from './stimabile.js';
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const media = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
@@ -75,7 +76,7 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
   const esercizi = [];
   for (const id of ids) {
     const ex = exMap.get(id);
-    const punti = exerciseHistory(svolte, id);
+    const punti = exerciseHistory(svolte, id, { stima: stimaSensata(ex) });
     if (!ex || !punti.length) continue;
     const r = { exerciseId: id, nome: ex.name, sedute: punti.length, saltato: saltati.get(id) || 0 };
     const sm = punti.length >= 2 ? seriesMetric(punti, ex.measure) : null;
