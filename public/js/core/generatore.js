@@ -20,7 +20,7 @@
 // dell'app (documento di partenza MB16 per la sequenza; MB4, MB11, MB47 per la copertura), non risultati di ricerca.
 // Dati puri.
 import { uid } from './ids.js';
-import { statoAttrezzatura } from './elenco.js';
+import { attrezzaturaPerScheda } from './elenco.js';
 import { qualitaDi } from './qualitaAtletiche.js';
 import { prescrizioneConsigliata, METODI } from './prescrizione.js';
 import { durataSeduta } from './durata.js';
@@ -275,7 +275,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const livelloMax = LIVELLO_MAX[ctx.livello] || 2;
   // lavori che l'atleta fa già altrove (sprint in campo, mobilità e riscaldamento): mai nella bozza, nemmeno come variante di un altro posto
   const altrove = ctx.altrove || [];
-  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && statoAttrezzatura(e, ctx.attrezzatura) !== 'manca');
+  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const capacitaObiettivi = [...new Set([ctx.primario, ...ctx.secondari].flatMap((k) => CAPACITA_OBIETTIVO[k] || []))];
   const protette = [...new Set([...ctx.priorita, ...capacitaObiettivi])];
@@ -286,7 +286,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     `${n} ${n === 1 ? 'seduta' : 'sedute'} a settimana, con l'ordine del documento di partenza: salti e potenza da freschi, poi forza principale, lavoro su una gamba, parte alta, core e prevenzione (MB16).`,
     campo ? 'Sport con corsa, salti e cambi di direzione: la scheda comprende salti, frenate, lavoro su una gamba e la prevenzione per ischiocrurali, adduttori e caviglia (MB4, MB11, MB38, MB47, MB53).' : 'Senza uno sport di campo: forza generale senza salti né sprint, se non li chiedi con le priorità o con l\'obiettivo potenza e velocità.',
     ctx.livello ? `Esperienza «${profilo.esperienzaPalestra}»: esercizi fino al livello ${livelloMax}${ctx.livello === 'principiante' ? ', scegliendo i più semplici' : ''}.` : 'Esperienza non indicata: esercizi di livello base e intermedio.',
-    ctx.attrezzatura.length ? 'Solo esercizi che puoi fare con l\'attrezzatura indicata.' : 'Attrezzatura non indicata: nessun esercizio escluso per questo, controlla tu che cosa hai.',
+    ctx.attrezzatura.length ? 'La bozza esclude gli esercizi con un requisito mancante. Controlla gli attrezzi che il profilo non permette di indicare.' : 'Attrezzatura non indicata: nessun esercizio escluso per questo, controlla tu che cosa hai.',
     `Metodo di progressione: ${METODI[metodo.tipo].toLowerCase()}. ${metodo.perche}`,
     testoAutoregolazione(ctx),
   ];
@@ -554,7 +554,7 @@ export function alternativePosto(risultato, peId, { profilo = {}, esercizi = [] 
   const s = risultato.draft.sessions.find((x) => x.exercises.some((pe) => pe.id === peId));
   const presenti = new Set(s.exercises.map((pe) => pe.exerciseId));
   const usati = new Set(risultato.draft.sessions.flatMap((x) => x.exercises.map((pe) => pe.exerciseId)));
-  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !presenti.has(e.id) && statoAttrezzatura(e, ctx.attrezzatura) !== 'manca');
+  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !presenti.has(e.id) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
   return ordinaCandidati(candidatiPosto(posto, candidati, risultato.meta.livelloMax), { usati, ctx, preferiti: new Set(risultato.meta.opzioni.preferiti || []), posto })
     .slice(0, p('motore.alternativePosto'));
 }

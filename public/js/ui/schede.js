@@ -3,7 +3,7 @@ import { h, icon, empty, page, section, list, cell, navButton, segLinks, segment
 import { replace } from './dom.js';
 import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft, nextSessionIndex } from '../core/programs.js';
 import { nextPlanned } from '../core/pianificazione.js';
-import { loadData, planFor, openOccurrence } from './azioni.js';
+import { loadData, planFor, openOccurrence, avviaSedutaScheda } from './azioni.js';
 import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
 import { startFromProgram } from '../data/sessione.js';
 import { showExercise, conControlloSeduta, CAT_ICON, undoToast } from './comuni.js';
@@ -119,7 +119,8 @@ export async function detail(ctx, { id }) {
   const settings = await repo.getSettings();
   const profilo = await repo.getProfile();
   const minutiDisponibili = Number(profilo.minutiSeduta) || null;
-  const haSedute = (await repo.listWorkouts()).some((w) => w.source?.programId === prog.id && w.status !== 'annullata');
+  const seduteRegistrate = (await repo.listWorkouts()).filter((w) => w.source?.programId === prog.id && w.status !== 'annullata');
+  const haSedute = seduteRegistrate.length > 0;
   const analisi = prog.archived ? null : await sezioniScheda(ctx, prog, v, exMap);
   const root = page({ title: prog.name, sub: prog.goal || `Versione ${v.number}`, back: { href: '#/schede', label: 'Schede' }, actions: prog.archived ? [] : [navButton('Modifica', { href: `#/schede/${prog.id}/modifica` })] });
 
@@ -146,11 +147,17 @@ export async function detail(ctx, { id }) {
     if (v.note) out.push(h('div', { class: 'notice info mt-3' }, icon('info'), h('div', null, v.note)));
     for (const s of v.sessions) {
       const d = s.exercises.length ? durataSeduta(s, exMap, { recuperoPredefinito: settings.restDefaultSec }) : null;
+      const recenti = seduteRegistrate.filter((w) => w.status === 'completata' && w.source?.versionId === v.id && w.source?.sessionId === s.id && w.durationMin > 0 && !w.adattamento).slice(0, 3);
+      const dettagliDurata = d ? list(
+        cell({ title: 'Riscaldamento', value: `${d.riscaldamentoMin} min` }),
+        ...d.blocchi.map((b) => cell({ title: b.nomi.join(' + '), value: b.secondi < 60 ? `${Math.round(b.secondi)} s` : `≈ ${Math.round(b.secondi / 60)} min` })),
+        d.cambiMin ? cell({ title: 'Cambi di esercizio', value: `≈ ${d.cambiMin} min` }) : null,
+        recenti.length ? cell({ title: 'Durate registrate di recente', value: recenti.map((w) => w.durationMin).join(' · ') + ' min' }) : null) : null;
       out.push(h('section', { class: 'sec' },
         h('div', { class: 'sec-head' }, h('h2', null, s.name),
-          !prog.archived ? h('button', { class: 'btn sm gray', 'aria-label': `Inizia ${s.name}`, onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, s.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia') : null),
+          !prog.archived ? h('button', { class: 'btn sm gray', 'aria-label': `Inizia ${s.name}`, onClick: () => avviaSedutaScheda(ctx, prog.id, v.id, s.id) }, icon('play'), 'Inizia') : null),
         h('div', { class: 'row between gg-riga' }, giorniPallini(s.weekdays || []),
-          d ? h('span', { class: 'foot num' }, `≈ ${d.minuti} min`, minutiDisponibili && d.minuti > minutiDisponibili ? ` · oltre i ${minutiDisponibili}` : '', info('Durata stimata', NOTA_DURATA)) : null),
+          d ? h('span', { class: 'foot num' }, `≈ ${d.minuti} min`, minutiDisponibili && d.secondi > minutiDisponibili * 60 ? ` · oltre i ${minutiDisponibili}` : '', info('Durata stimata', dettagliDurata, NOTA_DURATA)) : null),
         list(...(s.exercises.length ? s.exercises.map((pe) => {
           const ex = exMap.get(pe.exerciseId);
           return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });

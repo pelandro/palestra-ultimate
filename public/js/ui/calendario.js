@@ -3,11 +3,11 @@
 import { h, icon, page, section, list, cell, navButton, segLinks, statoLabel, info, empty, badge } from './kit.js';
 import { replace } from './dom.js';
 import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
-import { TIPI_EVENTO, eventTitle, eventLoadInRange, eventLoad } from '../core/eventi.js';
+import { TIPI_EVENTO, eventTitle, eventLoad } from '../core/eventi.js';
 import { adherence } from '../core/pianificazione.js';
 import { isCounted, kgFmt, workoutSummary } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
-import { workoutLoad, sommaCarico } from '../core/carico.js';
+import { sommaCarico } from '../core/carico.js';
 import { loadData, planFor, dayAgenda, dotsFor, menuAggiungi } from './azioni.js';
 import { agendaCell, sezioneInArrivo } from './oggi.js';
 
@@ -45,7 +45,7 @@ export async function view(ctx, params) {
   const grid = h('div', { class: 'cal', role: 'grid', 'aria-label': `${nomeMese(m - 1)} ${y}` });
   const detail = h('div', { class: 'mt-2' });
   function draw() {
-    const cells = ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => h('div', { class: 'dow', 'aria-hidden': 'true', title: GIORNI_NOMI[i] }, d));
+    const cells = ['Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa', 'Do'].map((d, i) => h('div', { class: 'dow', 'aria-hidden': 'true', title: GIORNI_NOMI[i] }, d));
     for (let i = 0; i < 42; i++) {
       const d = addDays(start, i);
       if (i >= 35 && monthKey(d) !== month) break;
@@ -94,9 +94,9 @@ export async function settimana(ctx, { data: d0 }) {
   const plan = planFor(data, ws, we, today);
   const gym = data.workouts.filter((w) => isCounted(w) && w.date >= ws && w.date <= we);
   const ev = data.events.filter((e) => !e.deletedAt && e.status !== 'annullato' && e.date <= we && (e.endDate || e.date) >= ws);
-  const load = gym.map(workoutLoad).filter(Boolean).reduce((a, b) => a + b, 0) + ev.map((e) => eventLoadInRange(e, ws, we).load).reduce((a, b) => a + b, 0);
+  const caricoSett = sommaCarico(data.workouts, data.events, ws, we < today ? we : today);
+  const load = caricoSett.totale;
   const previste = plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length;
-  const caricoSett = sommaCarico(data.workouts, data.events, ws, we); // stessa somma, scomposta per fonte
   const days = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);
@@ -119,7 +119,7 @@ export async function settimana(ctx, { data: d0 }) {
       h('div', { class: 'grid3' },
         h('div', null, h('div', { class: 'k t-gym' }, 'Palestra'), h('div', { class: 'mid' }, String(gym.length), previste ? h('small', { class: 'muted fs-sub' }, ` / ${previste}`) : null)),
         h('div', null, h('div', { class: 'k t-ultimate' }, 'Attività'), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`))),
-        h('div', null, h('div', { class: 'k t-torneo' }, 'Carico'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
+        h('div', null, h('div', { class: 'k t-torneo' }, caricoSett.gymMancanti || caricoSett.sportMancanti ? 'Carico parziale' : 'Carico'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
       h('div', { class: 'row between mt-2' },
         h('p', { class: 'foot' }, load && caricoSett.gym && caricoSett.sport ? `Palestra ${kgFmt(caricoSett.gym)} · fuori palestra ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}` : 'Carico = sforzo × minuti registrati'),
         info('Carico registrato', 'Somma di sforzo (RPE) × minuti delle sedute e delle attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie. Il «stimato» è un torneo di più giorni ripartito in parti uguali.'))),

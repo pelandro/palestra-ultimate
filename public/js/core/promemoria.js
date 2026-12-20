@@ -57,7 +57,7 @@ export function promemoriaEventi({ plan, events, settings, today, opzioni, giorn
   const out = [];
   if (opzioni.sedute) {
     for (const o of plan.items.filter((x) => x.date >= today && x.date <= addDays(today, giorni) && ['programmata', 'in_corso'].includes(x.status))) {
-      out.push({ uid: `seduta-${o.key.replace(/[^A-Za-z0-9_-]+/g, '-')}`, title: `Palestra: ${o.sessionName}`, date: o.date, alarm: 'giorno', description: o.programName ? `Scheda: ${o.programName}` : '' });
+      out.push({ uid: `seduta-${o.key.split('|da:')[0].replace(/[^A-Za-z0-9_-]+/g, '-')}`, title: `Palestra: ${o.sessionName}`, date: o.date, alarm: 'giorno', description: o.programName ? `Scheda: ${o.programName}` : '' });
     }
   }
   if (opzioni.attivita) {
@@ -66,7 +66,7 @@ export function promemoriaEventi({ plan, events, settings, today, opzioni, giorn
     }
   }
   if (opzioni.test) out.push({ uid: 'test-atletici', title: 'Ripeti i test atletici', date: addDays(today, 42), alarm: 'giorno', repeat: { freq: 'WEEKLY', interval: 6 }, description: 'Ogni 6 settimane, con lo stesso protocollo.' });
-  if (opzioni.backup) out.push({ uid: 'backup-dati', title: 'Fai il backup di Palestra Ultimate', date: addDays(today, 1), alarm: 'giorno', repeat: { freq: 'WEEKLY', interval: Math.max(1, Math.round((settings.backupReminderDays || 14) / 7)) }, description: 'Profilo → Backup e dati → Esporta.' });
+  if (opzioni.backup) out.push({ uid: 'backup-dati', title: 'Fai il backup di Palestra Ultimate', date: addDays(today, 1), alarm: 'giorno', repeat: { freq: 'DAILY', interval: settings.backupReminderDays || 14 }, description: 'Profilo → Backup e dati → Esporta.' });
   return out;
 }
 

@@ -50,7 +50,7 @@ test('promemoria: sedute previste, attività in programma, test e backup; niente
   const tutto = promemoriaEventi({ plan, events, settings: { backupReminderDays: 14 }, today: '2026-11-23', opzioni: { sedute: true, attivita: true, test: true, backup: true } });
   assert.deepEqual(tutto.map((e) => e.title), ['Palestra: Seduta A', 'Torneo: DDT', 'Ripeti i test atletici', 'Fai il backup di Palestra Ultimate']);
   assert.equal(tutto.find((e) => e.uid.startsWith('attivita-')).endDate, '2026-12-06');
-  assert.equal(tutto.find((e) => e.uid === 'backup-dati').repeat.interval, 2);
+  assert.deepEqual(tutto.find((e) => e.uid === 'backup-dati').repeat, { freq: 'DAILY', interval: 14 });
   assert.equal(promemoriaEventi({ plan, events, settings: {}, today: '2026-11-23', opzioni: {} }).length, 0, 'senza scelte non si crea nulla');
   // gli identificativi sono stabili: esportando di nuovo il calendario aggiorna gli eventi invece di duplicarli
   const di_nuovo = promemoriaEventi({ plan, events, settings: { backupReminderDays: 14 }, today: '2026-11-23', opzioni: { sedute: true, attivita: true } });

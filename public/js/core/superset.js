@@ -90,8 +90,8 @@ export function sequenzaSerie(tutte) {
   while (i < entries.length) {
     const e = entries[i];
     const next = entries[i + 1];
-    if (e.skipped) { i += 1; continue; }
-    const inCoppia = !!next && !!next.plan?.abbinato && !e.plan?.abbinato && !next.skipped;
+    if (e.skipped || e.stopped) { i += 1; continue; }
+    const inCoppia = !!next && !!next.plan?.abbinato && !e.plan?.abbinato && !next.skipped && !next.stopped;
     if (!inCoppia) { for (const s of vis(e)) out.push({ entryId: e.id, setId: s.id, fineGiro: true }); i += 1; continue; }
     for (const x of [e, next]) for (const s of vis(x).filter((y) => y.warmup)) out.push({ entryId: x.id, setId: s.id, fineGiro: true });
     const ga = giri(e);
@@ -110,11 +110,11 @@ export function sequenzaSerie(tutte) {
 export function compagno(tutte, entryId) {
   const entries = tutte.filter(conta);
   const i = entries.findIndex((e) => e.id === entryId);
-  if (i < 0 || entries[i].skipped) return null;
+  if (i < 0 || (entries[i].skipped || entries[i].stopped)) return null;
   const e = entries[i];
-  if (e.plan?.abbinato) { const prev = entries[i - 1]; return prev && !prev.skipped && !prev.plan?.abbinato ? { altro: prev, primo: false } : null; }
+  if (e.plan?.abbinato) { const prev = entries[i - 1]; return prev && !prev.skipped && !prev.stopped && !prev.plan?.abbinato ? { altro: prev, primo: false } : null; }
   const next = entries[i + 1];
-  return next && next.plan?.abbinato && !next.skipped ? { altro: next, primo: true } : null;
+  return next && next.plan?.abbinato && !next.skipped && !next.stopped ? { altro: next, primo: true } : null;
 }
 
 // Recupero a fine giro: il più lungo tra gli esercizi che hanno fatto quel giro (da solo, è il suo).

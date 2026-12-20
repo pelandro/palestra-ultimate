@@ -11,7 +11,7 @@
 //  voluto       quando lo squilibrio può essere una scelta (per esempio una scheda solo per la parte alta): lo si dice
 // Dati puri.
 import { righePreviste } from './calc.js';
-import { statoAttrezzatura } from './elenco.js';
+import { attrezzaturaPerScheda } from './elenco.js';
 import { normalizza } from './superset.js';
 import { controlliVolume, volumePrevisto } from './volume.js';
 import { p, provenienza } from './parametri.js';
@@ -124,7 +124,7 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
       if (visti.has(pe.exerciseId)) add({ id: `doppio:${s.id}:${pe.exerciseId}`, livello: 'suggerimento', area: 'volume', testo: `«${s.name}»: ${n} compare più volte.`, perche: 'Può essere voluto (per esempio con carichi diversi), ma spesso è una ripetizione per errore.', affidabilita: CALCOLO, soluzione: 'Se non è voluto, togli la seconda voce o aggiungi serie alla prima.' });
       visti.add(pe.exerciseId);
       if (!ex) continue;
-      if (statoAttrezzatura(ex, profile.attrezzatura) === 'manca') {
+      if (attrezzaturaPerScheda(ex, profile.attrezzatura) === 'manca') {
         const alt = alternativeTipizzate(ex, tutti, { attrezzi: profile.attrezzatura, evita: [...evitati] }).find((g) => g.tipo === 'attrezzatura');
         add({ id: `attrezzi:${s.id}:${pe.exerciseId}`, livello: 'importante', area: 'attrezzatura', testo: `«${s.name}»: per ${n} manca l'attrezzatura indicata nel profilo.`, perche: 'Con l\'attrezzatura che hai indicato questo esercizio non si può fare.', affidabilita: CALCOLO,
           soluzione: alt?.esercizi.length ? `Sostituiscilo, per esempio con ${alt.esercizi.slice(0, 3).map((e) => e.name).join(', ')}; oppure aggiorna l'attrezzatura nel profilo.` : 'Scegli un esercizio con lo stesso scopo che puoi fare, o aggiorna l\'attrezzatura nel profilo.' });
@@ -151,8 +151,13 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
       const d = durataSeduta(s, exMap, { recuperoPredefinito });
       if (d.secondi > minuti * 60) {
         const rid = proposteRiduzione(s, exMap, { minuti, priorita, recuperoPredefinito });
+        const soluzione = rid.proposte.slice(0, 3).map(({ testo, risparmioSec }) => {
+          if (!risparmioSec) return testo;
+          const min = Math.round(risparmioSec / 60);
+          return `${testo} Risparmi circa ${min ? `${min} min` : `${risparmioSec} secondi`}.`;
+        }).join(' ');
         add({ id: `durata:${s.id}`, livello: 'avviso', area: 'tempo', testo: `«${s.name}»: durata stimata circa ${d.minuti} minuti, oltre i ${minuti} minuti disponibili.`, perche: 'La stima comprende riscaldamento, lavoro, recuperi e cambi di esercizio, con tempi medi: è indicativa.', affidabilita: provenienza('durata.secondiRipetizione'),
-          soluzione: rid.proposte.slice(0, 3).map((x) => x.testo).join(' ') || 'Riduci serie o esercizi complementari.' });
+          soluzione: soluzione || 'Riduci serie o esercizi complementari.' });
       }
     }
   }
@@ -175,7 +180,7 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
     if (servite.has(k)) continue; // allenata fuori dalla palestra: non si cerca un esercizio qui
     const n = sedutePer(k);
     if (!n) {
-      const esempi = tutti.filter((e) => !e.archived && e.ambito === 'ultimate' && qualitaDi(e).has(k) && !evitati.has(e.id) && statoAttrezzatura(e, profile.attrezzatura) !== 'manca' && (e.level || 1) <= (esperto === 'principiante' ? 1 : 2)).slice(0, 3);
+      const esempi = tutti.filter((e) => !e.archived && e.ambito === 'ultimate' && qualitaDi(e).has(k) && !evitati.has(e.id) && attrezzaturaPerScheda(e, profile.attrezzatura) !== 'manca' && (e.level || 1) <= (esperto === 'principiante' ? 1 : 2)).slice(0, 3);
       add({ id: `priorita:${k}`, livello: 'avviso', area: 'priorita', testo: `«${PRIORITA[k]}» è tra le tue priorità, ma nessun esercizio della scheda la allena.`, perche: 'Le priorità del profilo dicono dove mettere più lavoro.', affidabilita: CALCOLO,
         soluzione: esempi.length ? `Aggiungi per esempio ${esempi.map((e) => e.name).join(', ')}.` : 'Aggiungi un esercizio che la alleni.' });
     } else if (k === 'forza' && n < p('qualita.frequenzaForza') && sessions.length >= p('qualita.frequenzaForza')) {

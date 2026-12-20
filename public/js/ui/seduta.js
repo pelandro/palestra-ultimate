@@ -1,11 +1,11 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, cardHead, segmented } from './kit.js';
 import { replace } from './dom.js';
-import { addSet, updateSet, removeSet, replaceEntry, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
+import { addSet, updateSet, removeSet, replaceEntry, doneSetsOf, finishWorkout, suggestStatus, visibleSets, autoBodyweightPatch, elapsedMs, minutesOf, propagateLoad } from '../core/workout.js';
 import { workoutSummary, lastPerformance, kgFmt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, riscaldamentoPossibile, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../core/lati.js';
-import { describePlan } from '../core/programs.js';
+import { describePlan, newPrescription } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
 import { indicazioneFase, FASI } from '../core/fase.js';
@@ -214,6 +214,7 @@ export async function view(ctx, { id }) {
   // la barra (serie più in basso nella card), il nome dell'esercizio, come il titolo compatto di iOS: si sa sempre che cosa si fa.
   let titoloEl = null;
   let ioTesta = null;
+  let aggiornaOra = () => {};
   let inVista = { pannello: true, testa: true };
   function aggiornaTitolo() {
     if (!titoloEl) return;
@@ -222,7 +223,12 @@ export async function view(ctx, { id }) {
     if (titoloEl.textContent !== testo) titoloEl.textContent = testo;
     titoloEl.classList.toggle('esercizio', !!e);
   }
+  const areaSeduta = document.getElementById('view');
+  const alMovimento = () => aggiornaOra();
+  areaSeduta?.addEventListener('scroll', alMovimento, { passive: true });
+
   function osservaPannello(panel) {
+    aggiornaOra = () => {};
     io?.disconnect();
     ioTesta?.disconnect();
     io = null;
@@ -232,13 +238,26 @@ export async function view(ctx, { id }) {
     if (!nowEl) return;
     if (!panel || !('IntersectionObserver' in globalThis)) { nowEl.hidden = false; return; }
     nowEl.hidden = true;
-    // «fuori schermo» = meno di metà pannello in vista, contando come coperto ciò che sta sotto la barra (la sua altezza vera:
-    // cambia con la dimensione del testo; era fissa a 96 px e una serie mezza nascosta dalla barra non faceva comparire «Ora»)
+    // «Ora» resta raggiungibile se la barra o il timer coprono il pannello.
+    // Lo scroll aggiorna lo stato subito, anche quando il rapporto osservato
+    // dal browser non passa una soglia di IntersectionObserver.
     // Al primo disegno la schermata non è ancora nella pagina (altezza 0, stile non calcolato): si rimisura al fotogramma dopo
     if (!bar.isConnected) requestAnimationFrame(() => { if (bar.isConnected && live()) osservaPannello(root.querySelector('.panel')); });
     const sotto = getComputedStyle(bar).position === 'sticky' ? Math.round(bar.getBoundingClientRect().height) : 0;
-    io = new IntersectionObserver(([en]) => { inVista.pannello = en.intersectionRatio >= 0.5; if (nowEl) nowEl.hidden = inVista.pannello; aggiornaTitolo(); }, { rootMargin: `-${sotto}px 0px 0px 0px`, threshold: [0, 0.25, 0.5, 0.75, 1] });
+    aggiornaOra = () => {
+      if (!panel.isConnected || !nowEl) return;
+      const r = panel.getBoundingClientRect();
+      const p = panel.querySelector('.fatta')?.getBoundingClientRect();
+      const alto = Math.max(areaSeduta?.getBoundingClientRect().top || 0, getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0);
+      const basso = Math.min(innerHeight, pill.querySelector('.restpill')?.getBoundingClientRect().top ?? innerHeight);
+      const comandiVisibili = p ? p.top >= alto && p.bottom <= basso : r.bottom <= basso;
+      inVista.pannello = r.top >= alto - 1 && comandiVisibili;
+      nowEl.hidden = inVista.pannello;
+      aggiornaTitolo();
+    };
+    io = new IntersectionObserver(aggiornaOra, { threshold: [0, 0.25, 0.5, 0.75, 1] });
     io.observe(panel);
+    requestAnimationFrame(aggiornaOra);
     const testa = panel.closest('.entry')?.querySelector('.entry-head h2');
     if (testa && sotto) {
       ioTesta = new IntersectionObserver(([en]) => { inVista.testa = en.intersectionRatio >= 0.5; aggiornaTitolo(); }, { rootMargin: `-${sotto}px 0px 0px 0px`, threshold: [0, 0.5, 1] });
@@ -374,7 +393,7 @@ export async function view(ctx, { id }) {
   const aperte = new Set(); // esercizi che l'utente ha aperto a mano
   const haSerieAttiva = (e) => !!e && unitaSerie(e).some((u) => u.righe.some((z) => z.id === active));
   function statoCard(e) {
-    if (!live() || e.skipped || aperte.has(e.id)) return 'aperta';
+    if (!live() || e.skipped || e.stopped || aperte.has(e.id)) return 'aperta';
     const altro = compagno(w.entries, e.id)?.altro;
     if (haSerieAttiva(e) || haSerieAttiva(altro)) return 'aperta';
     const unita = unitaSerie(e);
@@ -453,13 +472,17 @@ export async function view(ctx, { id }) {
       const k = u.warmup ? ++risc : 0;
       // a seduta chiusa la card è il resoconto di ciò che è stato fatto: le serie mai svolte non si elencano come righe vuote
       // (lo dice già «2 di 3 serie» nella testa); per continuarle c'è «Riapri per continuare»
-      if (!live() && !unitaFatta(u)) return;
+      if ((!live() || e.stopped) && !u.righe.some((r) => r.done)) return;
       const attiva = u.righe.some((z) => z.id === active);
       box.append(attiva && !inDock(u) ? panel(e, u, idx, last, { k, nRisc }) : row(e, u, idx, { k, nRisc, attiva: attiva && inDock(u) }));
     });
     card.append(box);
     // le card aperte in seduta sono quelle in corso, quelle iniziate e quelle aperte a mano: solo lì servono questi comandi
-    if (live()) card.append(h('div', { class: 'row wrap gap-3 mt-2' },
+    if (live() && e.stopped) card.append(h('button', { class: 'btn sm gray mt-2', onClick: () => {
+      mutateEntry(e.id, (x) => ({ ...x, stopped: false }));
+      active = firstUndone(); redrawAll(); drawBar();
+    } }, 'Riprendi esercizio'));
+    if (live() && !e.stopped) card.append(h('div', { class: 'row wrap gap-3 mt-2' },
       h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
       riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi riscaldamento', onClick: () => addWarmup(e) }, icon('riscalda'), 'Riscaldamento') : null));
     return card;
@@ -494,21 +517,35 @@ export async function view(ctx, { id }) {
     else if (dec?.azione === 'chiedi') testo = 'Lo hai saltato spesso: vuoi cambiarlo?';
     else if (c.formula && !c.ultimo) { proposto = c.formula.kg; etichetta = 'Suggerito'; testo = 'Dal tuo massimale, per questa prescrizione.'; }
     if (!proposto && !testo) return null;
-    const applicata = proposto != null && lav.some((x) => x.load === proposto);
+    const aumento = dec?.azione === 'aumenta';
+    const riduzione = dec?.azione === 'riduci';
+    const ripetizioni = aumento ? dec.ripetizioni ?? e.plan?.repsMin : !riduzione ? e.plan?.repsMin : null;
+    const inAttesa = lav.filter((s) => !s.done);
+    const allineate = inAttesa.every((s) => s.load == null || dec?.da == null || s.load === dec.da || s.load === proposto);
+    const ammissibili = inAttesa.filter((s) => !s.caricoManuale && (!ripetizioni || !s.doseManuale)
+      && (!(s.load > 0) || s.autoLoad) && (!riduzione || s.load > proposto) && (!aumento || s.load == null || s.load < proposto));
+    const modificabili = new Set(ammissibili.map((s) => s.id));
+    const applicata = c.applicato === proposto && proposto != null && c.applicatoAt;
     const applica = () => {
       mutateEntry(e.id, (x) => ({
         ...x,
-        sets: x.sets.map((s) => (!s.done && !s.deletedAt && !s.warmup && (!(s.load > 0) || s.autoLoad) ? { ...s, load: proposto, autoLoad: true, autoBodyweight: false, updatedAt: nowIso() } : s)),
+        sets: x.sets.map((s) => modificabili.has(s.id) ? {
+          ...s, load: proposto, ...(ripetizioni ? { reps: ripetizioni } : {}), autoLoad: false, autoBodyweight: false, updatedAt: nowIso(),
+        } : s),
         caricoProposto: { ...x.caricoProposto, applicato: proposto, applicatoAt: nowIso() },
       }));
       redrawEntry(e.id); drawBar();
       toast(`Carico ${kgFmt(proposto)} kg sulle serie ancora da fare`);
     };
+    const nSerie = unitaSerie(e).filter((u) => u.righe.some((s) => modificabili.has(s.id))).length;
+    const valida = proposto && allineate && nSerie > 0 && !e.stopped;
+    const obiettivo = ripetizioni ? ' × ' + ripetizioni + (e.plan?.rpe ? ' · RPE ' + e.plan.rpe : '') : '';
     return h('div', { class: 'proposta' },
-      h('p', null, testo),
-      h('div', { class: 'row gap-2' },
-        proposto && !applicata ? h('button', { class: 'chip', 'aria-label': `${etichetta} ${kgFmt(proposto)} chilogrammi sulle serie da fare`, onClick: applica }, `${etichetta} ${kgFmt(proposto)} kg`) : null,
+      h('p', null, proposto && !applicata && !valida ? 'Mantieni i valori della seduta. La proposta non si applica ai carichi diversi o modificati a mano.' : testo),
+      h('div', { class: 'row wrap gap-2' },
+        valida && !applicata ? h('button', { class: 'chip proposta-obiettivo', 'aria-label': `${etichetta} ${kgFmt(proposto)} chilogrammi sulle serie da fare`, onClick: applica }, etichetta + ' ' + kgFmt(proposto) + ' kg' + obiettivo) : null,
         proposto && applicata ? h('span', { class: 'tag' }, `${kgFmt(proposto)} kg applicato`) : null,
+        valida && !applicata ? h('span', { class: 'foot' }, nSerie + (nSerie === 1 ? ' serie da aggiornare' : ' serie da aggiornare')) : null,
         h('div', { class: 'grow' }),
         h('button', { class: 'btn sm plain pr-0', onClick: () => spiegaProposta(e) }, 'Perché?')));
   }
@@ -551,10 +588,15 @@ export async function view(ctx, { id }) {
   function mostraDock() {
     dockBox.hidden = !(live() && (dockBox.querySelector('.panel') || w.rest));
     document.body.classList.toggle('has-dock', !dockBox.hidden);
-    document.body.classList.remove('has-rest'); // il margine in fondo alla lista lo dà --dock-h, non quello della pillola flottante
+    document.body.classList.remove('has-rest');
+    misuraDock();
   }
-  // l'altezza della zona fissa dice quanto spazio lasciare in fondo all'elenco e dove far comparire gli avvisi
-  const roDock = dockOn() && 'ResizeObserver' in globalThis ? new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${Math.ceil(dockBox.hidden ? 0 : dockBox.getBoundingClientRect().height)}px`)) : null;
+  function misuraDock() {
+    // Alla comparsa del timer il toast deve usare subito la nuova altezza.
+    const altezza = dockBox.hidden ? 0 : Math.ceil(dockBox.getBoundingClientRect().height);
+    document.documentElement.style.setProperty('--dock-h', altezza + 'px');
+  }
+  const roDock = dockOn() && 'ResizeObserver' in globalThis ? new ResizeObserver(misuraDock) : null;
   roDock?.observe(dockBox);
   function setActive(sid, scroll = false) {
     const prev = active;
@@ -607,12 +649,12 @@ export async function view(ctx, { id }) {
       const input = h('input', { type: 'text', inputmode: dec ? 'decimal' : 'numeric', value: cur(rif)[key] ?? '', 'aria-label': `${label}${lato ? ` ${lato}` : ''} (${unit})`, placeholder: key === 'load' && e.usesBodyweight && bodyKg ? String(bodyKg).replace('.', ',') : '—',
         onChange: (ev) => {
           const v = parseFloat(String(ev.target.value).replace(',', '.'));
-          upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) }, { quiet: true, su });
+          upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false, autoLoad: false, caricoManuale: true } : { doseManuale: true }) }, { quiet: true, su });
         } });
       const bump = (d) => {
         const base = Number(cur(rif)[key]) || 0;
         // dal peso corporeo automatico si parte per aggiungere o togliere zavorra
-        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100), ...(key === 'load' ? { autoBodyweight: false, autoLoad: false } : {}) }, { su });
+        upd({ [key]: Math.max(min, Math.round((base + d) * 100) / 100), ...(key === 'load' ? { autoBodyweight: false, autoLoad: false, caricoManuale: true } : { doseManuale: true }) }, { su });
       };
       return h('div', { class: 'stepper' },
         h('button', { 'aria-label': `Diminuisci ${label}${lato ? ` ${lato}` : ''}`, onClick: () => bump(-st) }, '−'),
@@ -627,7 +669,11 @@ export async function view(ctx, { id }) {
     // per le serie di lavoro la precedente è l'ultima serie di lavoro (mai il riscaldamento); per il riscaldamento, quella prima
     const pos = unita.findIndex((x) => x.id === u.id);
     const prevU = u.warmup ? unita[pos - 1] : i > 0 ? lavoroU[i - 1] : null;
-    const prevSet = prevU ? prevU.righe[0] : u.warmup ? undefined : last?.sets?.[0];
+    const precedenti = prevU ? prevU.righe : u.warmup ? [] : last?.sets || [];
+    const riferimenti = u.righe.map((r) => {
+      const ref = r.side ? precedenti.find((p) => p.side === r.side) || precedenti.find((p) => !p.side) : precedenti[0];
+      return ref && { load: ref.autoBodyweight ? null : ref.load ?? null, reps: ref.reps ?? null, durationSec: ref.durationSec ?? null };
+    });
     const el = h('div', { class: `panel${dock ? ' dock' : ''}` });
     const titolo = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1} di ${total}`;
     el.append(h('div', { class: 'head' }, h('span', { class: dock ? 'dock-titolo' : null }, dock ? h('b', null, e.exerciseName) : null, dock ? ' · ' : null, titolo, u.coppia ? h('small', { class: 'muted fw-5' }, ' · Dx e Sx') : null),
@@ -687,7 +733,14 @@ export async function view(ctx, { id }) {
     }
     // togliere la serie è raro e distruttivo: sta qui dentro, non accanto al titolo dove si tocca per sbaglio
     extra.append(h('button', { class: 'btn plain danger sm pl-0', onClick: togli }, icon('cestino'), 'Togli questa serie'));
-    const aperto = !!(s.note || flagAny || extraAperti.has(u.id));
+    const categoria = exMap.get(e.exerciseId)?.categoria;
+    if (!u.warmup && ['pliometria', 'potenza'].includes(categoria)) {
+      extra.append(h('div', { class: 'stack gap-1 mt-2' },
+        h('span', { class: 'foot' }, 'Qualità del movimento (facoltativa)'),
+        h('div', { class: 'chips' }, [['mantenuta', 'Mantenuta'], ['in-calo', 'In calo']].map(([key, label]) =>
+          h('button', { class: 'chip', 'aria-pressed': String(s.quality === key), onClick: () => upd({ quality: s.quality === key ? null : key }) }, label)))));
+    }
+    const aperto = !!(s.note || flagAny || s.quality || extraAperti.has(u.id));
     extra.hidden = !aperto;
     const altro = h('button', { class: 'btn plain sm altro', 'aria-expanded': String(aperto), onClick: (ev) => {
       extra.hidden = !extra.hidden;
@@ -705,10 +758,13 @@ export async function view(ctx, { id }) {
     const actions = h('div', { class: 'row' });
     // «Copia» solo quando cambierebbe qualcosa: di solito la serie parte già dai valori della precedente (propagateLoad),
     // e un pulsante che non fa nulla toglie spazio a «Fatta»
-    const diversa = prevSet && u.righe.some((r) => ['load', 'reps', 'durationSec'].some((k) => (prevSet[k] ?? null) !== (r[k] ?? null)));
+    const diversa = u.righe.some((r, j) => riferimenti[j] && Object.keys(riferimenti[j]).some((k) => riferimenti[j][k] !== (r[k] ?? null)));
     if (diversa && !unitaFatta(u)) {
       actions.append(h('button', { class: 'btn gray', 'aria-label': 'Copia precedente', title: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', onClick: () => {
-        upd({ load: prevSet.load ?? null, reps: prevSet.reps ?? null, durationSec: prevSet.durationSec ?? null });
+        mutateEntry(e.id, (x) => u.righe.reduce((acc, r, j) => riferimenti[j]
+          ? updateSet(acc, r.id, { ...riferimenti[j], autoBodyweight: false, autoLoad: false, caricoManuale: true, doseManuale: true }, nowIso())
+          : acc, x));
+        redrawEntry(e.id); drawBar();
         toast(i > 0 ? 'Valori della serie precedente' : 'Valori dell\'ultima volta');
       } }, icon('copia'), 'Copia'));
     }
@@ -808,11 +864,11 @@ export async function view(ctx, { id }) {
     const v = await chooseAction(e.exerciseName, [
       ex ? { label: 'Come si esegue (video e istruzioni)', value: 'info', icon: 'video' } : null,
       { label: 'Sostituisci esercizio', value: 'swap', icon: 'scambia' },
-      !e.skipped ? { label: 'Aggiungi una serie', value: 'serie', icon: 'piu' } : null,
+      !e.skipped && !e.stopped ? { label: 'Aggiungi una serie', value: 'serie', icon: 'piu' } : null,
       riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'riscalda' } : null,
       e.caricoProposto ? { label: 'Perché questo carico', value: 'perche', icon: 'info' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
-      e.skipped ? null : { label: 'Salta esercizio', value: 'skip', icon: 'salta' },
+      e.skipped || e.stopped ? null : { label: doneSetsOf(e).length ? 'Termina qui (conserva le serie svolte)' : 'Salta esercizio', value: 'skip', icon: 'salta' },
       !hasDone && !e.plan ? { label: 'Rimuovi dalla seduta', value: 'remove', icon: 'cestino', danger: true } : null,
     ].filter(Boolean));
     if (v === 'info') showExercise(ex);
@@ -821,13 +877,13 @@ export async function view(ctx, { id }) {
     if (v === 'warm') addWarmup(e);
     if (v === 'perche') spiegaProposta(e);
     if (v === 'rest') { unlockAudio(); startRest(e.plan?.restSec || settings.restDefaultSec || 90); }
-    if (v === 'skip') { mutateEntry(e.id, (x) => ({ ...x, skipped: true, skipReason: 'saltato' })); active = firstUndone(); redrawAll(); drawBar(); }
+    if (v === 'skip') { mutateEntry(e.id, (x) => (doneSetsOf(x).length ? { ...x, stopped: true } : { ...x, skipped: true, skipReason: 'saltato' })); active = firstUndone(); redrawAll(); drawBar(); }
     if (v === 'remove') { w = { ...w, entries: w.entries.filter((x) => x.id !== e.id) }; persist(); active = firstUndone(); redrawAll(); drawBar(); }
   }
 
   async function substitute(e) {
-    const done = visibleSets(e).filter((x) => x.done).length;
-    const total = righePreviste(e.plan, e.laterality) || visibleSets(e).length;
+    const done = doneSetsOf(e).length;
+    const total = righePreviste(e.plan, e.laterality) || visibleSets(e).filter((x) => !x.warmup).length;
     if (done && done >= total) {
       toast('Tutte le serie di questo esercizio sono già svolte: se vuoi continuare, aggiungi un altro esercizio.', { duration: 5200 });
       return;
@@ -838,14 +894,21 @@ export async function view(ctx, { id }) {
     const pick = await pickExercise(repo, { title: 'Sostituisci con…', prefer, exclude: [e.exerciseId] });
     if (!pick) return;
     exMap.set(pick.id, pick);
-    const { keep, fresh, remaining, bloccata } = replaceEntry(e, pick, nowIso());
+    const cambiaMisura = e.plan && e.measure !== pick.measure;
+    const dose = cambiaMisura ? newPrescription(pick) : e.plan;
+    const { keep, fresh, remaining, bloccata } = replaceEntry(e, pick, nowIso(), dose);
     if (bloccata) return;
+    if ((cambiaMisura || e.laterality !== pick.laterality) && !(await askConfirm({
+      title: 'Sostituire con ' + pick.name + '?',
+      text: fresh.plan ? describePlan(fresh.plan, pick.measure) + '. Puoi modificare i valori in seduta.' : 'Le serie svolte rimangono nello storico.',
+      ok: 'Sostituisci',
+    }))) return;
     // le serie del nuovo esercizio sono solo quelle rimaste (con i valori iniziali dell'ultima volta)
-    const fresh0 = await entryFor(repo, pick, fresh.plan, nowIso(), remaining);
+    const fresh0 = await entryFor(repo, pick, fresh.plan, nowIso(), remaining, w.date);
     const i = entryIndex(e.id);
     const next = [...w.entries];
     // se l'originale resta in seduta (serie già svolte) il superset resta con lui; il nuovo esercizio va da solo
-    const nuova = { ...fresh, sets: fresh0.sets };
+    const nuova = { ...fresh, sets: fresh0.sets, caricoProposto: fresh0.caricoProposto };
     if (!keep.skipped && nuova.plan?.abbinato) nuova.plan = (({ abbinato, ...r }) => r)(nuova.plan);
     next.splice(i, 1, keep, nuova);
     // il nuovo esercizio (o quello che lo segue) potrebbe non essere più compatibile: in quel caso si fa un esercizio alla volta
@@ -862,7 +925,7 @@ export async function view(ctx, { id }) {
     const pick = await pickExercise(repo, { title: 'Aggiungi esercizio' });
     if (!pick) return;
     exMap.set(pick.id, pick);
-    const entry = await entryFor(repo, pick, null);
+    const entry = await entryFor(repo, pick, null, nowIso(), null, w.date);
     w = { ...w, entries: [...w.entries, entry] };
     persist();
     active = visibleSets(entry)[0]?.id || active;
@@ -918,7 +981,7 @@ export async function view(ctx, { id }) {
         h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE 1–10, facoltativo)'), rpeRow,
         h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn, durNote,
         h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.')].filter(Boolean));
-      return h('div', null, sheetBar(live() ? 'Termina seduta' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
+      return h('div', null, sheetBar(live() ? 'Esito' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
         seg, spiega, dettagli,
         h('div', { class: 'group-h' }, 'Note'), noteIn);
     }, { label: 'Termina seduta', guard: true });
@@ -1072,6 +1135,7 @@ export async function view(ctx, { id }) {
   drawRest();
   return { node: root, destroy: () => {
     clearInterval(tick); clearInterval(restTick); clearTimeout(attesaSalvataggio); osservaPannello(null); pill.remove(); document.body.classList.remove('has-rest', 'has-dock');
+    areaSeduta?.removeEventListener('scroll', alMovimento);
     roDock?.disconnect(); dockBox.remove(); document.documentElement.style.removeProperty('--dock-h');
     document.removeEventListener('visibilitychange', alCambio);
     window.removeEventListener('pageshow', alRitorno);

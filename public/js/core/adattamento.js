@@ -7,9 +7,9 @@
 //  - vicino a una gara si propone di ridurre il volume mantenendo i carichi (MB36);
 //  - correlazione non è causalità: i segnali descrivono ciò che è registrato, non ne spiegano il perché.
 // Dati puri.
-import { occurrences, resolvePlan, adherence } from './pianificazione.js';
+import { planInRange, adherence } from './pianificazione.js';
 import { revisioneScheda } from './progressione.js';
-import { isCounted, countedSets } from './calc.js';
+import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { addDays } from './dates.js';
 import { p, provenienza } from './parametri.js';
 
@@ -28,13 +28,13 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
   const svolte = delProgramma.filter(isCounted);
 
   // 1) aderenza alle sedute previste
-  const { items } = resolvePlan(occurrences([program], from, today), workouts, today);
+  const { items } = planInRange([program], workouts, from, today, today);
   const ad = adherence(items, from, today, today);
   if (ad.planned >= p('adattamento.minSedutePreviste') && ad.pct < p('adattamento.aderenzaBassaPct')) {
     const motivi = items.filter((o) => o.status === 'saltata' && o.reason).map((o) => o.reason);
     const frequente = motivi.length ? Object.entries(motivi.reduce((m, r) => ({ ...m, [r]: (m[r] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1])[0][0] : null;
     segnali.push({ id: 'aderenza', testo: `Svolte ${ad.completed + ad.partial} sedute su ${ad.planned} previste nelle ultime ${p('adattamento.settimane')} settimane (${ad.pct}%).`, perche: frequente ? `Motivo indicato più spesso: «${frequente}».` : 'Nessun motivo indicato per le sedute saltate.', affidabilita: provenienza('adattamento.aderenzaBassaPct') });
-    const nSedute = versione.sessions.filter((s) => s.weekdays?.length).length;
+    const nSedute = versione.sessions.reduce((n, s) => n + (s.weekdays?.length || 0), 0);
     proposte.push({ id: 'sostenibile', testo: nSedute > 1 ? `Valuta una scheda più sostenibile: ${nSedute - 1} sedute a settimana invece di ${nSedute}, oppure sedute più brevi con i soli lavori prioritari.` : 'Valuta sedute più brevi con i soli lavori prioritari, o un altro giorno più comodo.', perche: 'Una scheda che si riesce a fare dà più di una scheda ideale che si salta. Le sedute saltate non si recuperano: si riparte dalla successiva.', affidabilita: provenienza('adattamento.aderenzaBassaPct') });
   }
 
@@ -50,7 +50,7 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
   }
 
   // 3) progressione: stalli e riduzioni sugli esercizi principali
-  const rev = revisioneScheda({ version: versione, exMap, workouts });
+  const rev = revisioneScheda({ version: versione, programId: program.id, exMap, workouts: svolte });
   const principali = rev.filter((r) => r.ruolo === 'principale' && r.azione !== 'dati');
   const inStallo = principali.filter((r) => r.stallo);
   const stalliDiffusi = principali.length > 0 && pct(inStallo.length, principali.length) >= p('adattamento.quotaStalliPct');
@@ -60,14 +60,14 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
   }
 
   // 4) sforzo alto diffuso (RPE medio delle sedute)
-  const rpeSeduta = svolte.map((w) => { const r = (w.entries || []).flatMap((e) => countedSets(e).map((s) => s.rpe).filter((v) => v > 0)); return r.length >= p('fase.minSerieRpe') ? r.reduce((a, b) => a + b, 0) / r.length : null; }).filter((x) => x != null);
+  const rpeSeduta = svolte.map((w) => { const r = (w.entries || []).flatMap((e) => countedSets(e).map(rpeSerie).filter((v) => v != null)); return r.length >= p('fase.minSerieRpe') ? r.reduce((a, b) => a + b, 0) / r.length : null; }).filter((x) => x != null);
   const sforzoAlto = rpeSeduta.length >= p('adattamento.minSeduteDurata') && pct(rpeSeduta.filter((x) => x >= p('fase.rpeAlto')).length, rpeSeduta.length) >= p('adattamento.quotaSforzoAltoPct');
   if (sforzoAlto) segnali.push({ id: 'sforzo', testo: `Sforzo medio molto alto (RPE ${p('fase.rpeAlto')} o più) in ${rpeSeduta.filter((x) => x >= p('fase.rpeAlto')).length} sedute su ${rpeSeduta.length}.`, perche: 'Il documento di partenza invita a non lavorare sempre vicino al cedimento.', affidabilita: provenienza('adattamento.quotaSforzoAltoPct') });
 
   // 5) carico dello sport più alto del solito (dalla fase)
   const c = fase?.carico;
-  const sportAlto = !!(c && c.sportMediaPrecedenti && c.sportUltimaSettimana > c.sportMediaPrecedenti * p('fase.saltoCarico'));
-  if (sportAlto) segnali.push({ id: 'sport', testo: 'Il carico di Ultimate degli ultimi 7 giorni è più alto del tuo solito.', perche: 'Confronto con le tue settimane precedenti (RPE × minuti registrati), non un limite di sicurezza.', affidabilita: provenienza('fase.saltoCarico') });
+  const sportAlto = !!(c && !c.sportMancanti && c.sportMediaPrecedenti && c.sportUltimaSettimana > c.sportMediaPrecedenti * p('fase.saltoCarico'));
+  if (sportAlto) segnali.push({ id: 'sport', testo: 'Il carico fuori palestra degli ultimi 7 giorni è più alto del tuo solito.', perche: 'Confronto con le tue settimane precedenti (RPE × minuti registrati), non un limite di sicurezza.', affidabilita: provenienza('fase.saltoCarico') });
 
   // 6) settimana più leggera: solo con segnali concordi
   // le riduzioni proposte per sforzo alto NON contano qui: sono lo stesso dato dello sforzo (si conterebbe due volte)
@@ -76,8 +76,12 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
   if (concordi >= p('adattamento.segnaliConcordi')) proposte.push({ id: 'leggera', testo: 'Valuta una settimana più leggera: stessi esercizi, circa metà delle serie, carichi un po\' più bassi.', perche: `Più segnali vanno nella stessa direzione (${[sforzoAlto && 'sforzo alto', progressioneFerma && 'progressione ferma', sportAlto && 'campo più carico'].filter(Boolean).join(', ')}). Le ricerche non fissano quando fare uno scarico: è una proposta, non una regola.`, affidabilita: 'documento di partenza (MB37): definizione di consenso, frequenza non stabilita' });
 
   // 7) gara vicina: taper
-  if (fase && ['avvicinamento', 'settimana-gara'].includes(fase.fase)) proposte.push({ id: 'taper', testo: `${fase.etichetta}${fase.evento ? ` («${fase.evento.titolo}»)` : ''}: riduci le serie di circa la metà mantenendo carichi e ripetizioni.`, perche: 'Nel taper si riduce il volume (41–60%) senza ridurre intensità e frequenza (studi su sport prevalentemente individuali).', affidabilita: provenienza('prescrizione.riduzioneVolumeGaraPct') });
+  if (fase && ['avvicinamento', 'settimana-gara'].includes(fase.fase)) {
+    const indice = proposte.findIndex((x) => x.id === 'leggera');
+    if (indice >= 0) proposte.splice(indice, 1);
+    proposte.push({ id: 'taper', testo: `${fase.etichetta}${fase.evento ? ` («${fase.evento.titolo}»)` : ''}: riduci le serie di circa la metà mantenendo carichi e ripetizioni.`, perche: 'Nel taper si riduce il volume (41–60%) senza ridurre intensità e frequenza (studi su sport prevalentemente individuali).', affidabilita: provenienza('prescrizione.riduzioneVolumeGaraPct') });
 
+  }
   const datiInsufficienti = ad.planned < p('adattamento.minSedutePreviste') && svolte.length < p('adattamento.minSeduteDurata');
   return { periodo: { from, to: today }, segnali, proposte, datiInsufficienti, aderenza: ad, principali: principali.length };
 }

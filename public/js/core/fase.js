@@ -7,7 +7,7 @@
 import { addDays, daysBetween, formatDate, nomeMese } from './dates.js';
 import { isActive, eventTitle, eventDays } from './eventi.js';
 import { caricoMobile } from './carico.js';
-import { isCounted, countedSets } from './calc.js';
+import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { p } from './parametri.js';
 
 export const FASI = {
@@ -94,7 +94,7 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
 
   const inCorso = gare.find((e) => e.date <= today && fine(e) >= today && e.status !== 'saltato');
   const prossime = gare.filter((e) => e.date > today && e.status === 'programmato').sort((a, b) => a.date.localeCompare(b.date));
-  const appenaFinito = gare.filter((e) => fine(e) < today && e.status !== 'saltato' && daysBetween(fine(e), today) <= p('fase.giorniDopoTorneo')).sort((a, b) => fine(b).localeCompare(fine(a)))[0];
+  const appenaFinito = gare.filter((e) => fine(e) < today && e.status === 'svolto' && daysBetween(fine(e), today) <= p('fase.giorniDopoTorneo')).sort((a, b) => fine(b).localeCompare(fine(a)))[0];
   if (inCorso) { fase = 'torneo'; evento = inCorso; giorni = 0; }
   else if (prossime[0] && daysBetween(today, prossime[0].date) <= p('fase.giorniSettimanaGara')) { fase = 'settimana-gara'; evento = prossime[0]; giorni = daysBetween(today, prossime[0].date); }
   else if (appenaFinito) { fase = 'dopo-torneo'; evento = appenaFinito; giorni = daysBetween(fine(appenaFinito), today); }
@@ -102,8 +102,8 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
   else if (!attive.some((e) => ['torneo', 'partita', 'ultimate'].includes(e.type))) fase = 'senza-calendario';
 
   // sforzo percepito delle ultime sedute: se molto alto non è il momento di aumentare
-  const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + (b.startedAt || '')).localeCompare(a.date + (a.startedAt || ''))).slice(0, p('fase.caricoAltoSedute'));
-  const rpe = ultime.flatMap((w) => (w.entries || []).flatMap((e) => countedSets(e).map((s) => s.rpe).filter((v) => v > 0)));
+  const ultime = workouts.filter((w) => isCounted(w) && w.date <= today).sort((a, b) => (b.date + (b.startedAt || '')).localeCompare(a.date + (a.startedAt || ''))).slice(0, p('fase.caricoAltoSedute'));
+  const rpe = ultime.flatMap((w) => (w.entries || []).flatMap((e) => countedSets(e).map(rpeSerie).filter((v) => v != null)));
   const rpeMedio = rpe.length >= p('fase.minSerieRpe') && ultime.length >= p('fase.caricoAltoSedute') ? Math.round((rpe.reduce((a, b) => a + b, 0) / rpe.length) * 10) / 10 : null;
   const rpeAlto = rpeMedio != null && rpeMedio >= p('fase.rpeAlto');
 
@@ -112,7 +112,7 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
   const mobile = caricoMobile({ workouts, events, today });
   const ultima = mobile.ultima;
   const media = mobile.mediaSport;
-  const sportAlto = !!(media && ultima.sport > media * p('fase.saltoCarico'));
+  const sportAlto = !!(media && !ultima.sportMancanti && ultima.sport > media * p('fase.saltoCarico'));
 
   const giornate = giornateDelTorneo(evento, fase);
   const consenti = !['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(fase) && !rpeAlto && !sportAlto;
@@ -135,7 +135,7 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
     consentiAumenti: consenti,
     motivi,
     giornate,
-    carico: { rpeMedio, sportUltimaSettimana: ultima.sport, sportMediaPrecedenti: media != null ? Math.round(media) : null, sportStimato: ultima.stimato > 0 },
+    carico: { rpeMedio, sportUltimaSettimana: ultima.sport, sportMediaPrecedenti: media != null ? Math.round(media) : null, sportStimato: ultima.stimato > 0, sportMancanti: ultima.sportMancanti },
     datiInsufficienti: fase === 'senza-calendario',
     recupero: contestoRecupero(recovery, today),
   };
@@ -165,14 +165,14 @@ export function conflittiCalendario({ occs = [], events = [], exMap, versioni = 
   for (const o of occs) {
     const sess = versioni.get(o.versionId)?.sessions?.find((s) => s.id === o.sessionId);
     if (!sess) continue;
-    const pesante = (sess.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex?.gruppo === 'gambe' && ex.categoria === 'forza' && (ex.ruolo === 'principale' || pe.ruolo === 'principale'); });
+    const pesante = (sess.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex && (['pliometria', 'potenza'].includes(ex.categoria) || (ex.gruppo === 'gambe' && ex.categoria === 'forza' && (pe.ruolo || ex.ruolo) === 'principale')); });
     if (!pesante) continue;
-    // partita o torneo a meno di 48 ore dalla seduta di gambe pesanti (indicazione pratica dei tecnici, MB25)
     const giorniGara = Math.ceil(p('qualita.orePrimaGara') / 24);
-    for (const e of events.filter((x) => isActive(x) && ['partita', 'torneo'].includes(x.type) && x.date > o.date && daysBetween(o.date, x.date) < giorniGara)) {
-      out.push({ id: `prima-gara:${o.key}:${e.id}`, livello: 'attenzione', date: o.date, testo: `${formatDate(o.date)}: «${o.sessionName}» (lavoro pesante per le gambe) a meno di ${p('qualita.orePrimaGara')} ore da «${eventTitle(e)}».`, perche: 'Tra forza o potenza e una gara i tecnici lasciano di solito almeno 48 ore (indicazione pratica, non una soglia sperimentale).' });
+    for (const e of events.filter((x) => isActive(x) && x.status !== 'saltato' && ['partita', 'torneo'].includes(x.type)
+      && eventDays(x).some((d) => d >= o.date && daysBetween(o.date, d) < giorniGara))) {
+      out.push({ id: `prima-gara:${o.key}:${e.id}`, livello: 'attenzione', date: o.date, testo: `${formatDate(o.date)}: «${o.sessionName}» (forza gambe, salti o potenza) a ridosso di «${eventTitle(e)}».`, perche: 'Tra forza o potenza e una gara i tecnici lasciano di solito almeno 48 ore (indicazione pratica, non una soglia sperimentale).' });
     }
-    const stessoGiorno = events.filter((e) => isActive(e) && e.type === 'ultimate' && e.date === o.date);
+    const stessoGiorno = events.filter((e) => isActive(e) && e.type === 'ultimate' && e.status !== 'saltato' && e.date === o.date);
     for (const e of stessoGiorno) {
       out.push({ id: `stesso-giorno:${o.key}:${e.id}`, livello: 'info', date: o.date, testo: `${formatDate(o.date)}: «${o.sessionName}» (lavoro pesante per le gambe) e «${eventTitle(e)}» nello stesso giorno.`, perche: 'Forza pesante e campo nello stesso giorno si sommano: valuta di separarli, di alleggerire la palestra o di spostarla. Dipende da quanto è impegnativo il campo.' });
     }

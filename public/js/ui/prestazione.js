@@ -14,8 +14,8 @@ import { p } from '../core/parametri.js';
 
 const PERIODI = [['3M', '3 mesi', 91], ['6M', '6 mesi', 182], ['A', '1 anno', 365]];
 const STATO = {
-  migliorato: ['↑ Migliorato', 't-gym'], peggiorato: ['↓ Peggiorato', 't-danger'], stabile: ['= Stabile', 't-gray'],
-  'protocollo-diverso': ['≠ Protocollo diverso', 't-info'], 'dati-insufficienti': ['… Un solo risultato', 't-gray'], 'nessun-dato-nel-periodo': ['Nessun test nel periodo', 't-gray'],
+  migliorato: ['↑ Migliorato', 't-gym'], peggiorato: ['↓ Peggiorato', 't-danger'], stabile: ['= Entro la variabilità', 't-gray'],
+  'protocollo-diverso': ['≠ Protocollo diverso', 't-info'], 'metodo-mancante': ['Metodo da confermare', 't-info'], 'dati-insufficienti': ['… Un solo risultato', 't-gray'], 'nessun-dato-nel-periodo': ['Nessun test nel periodo', 't-gray'],
 };
 const num = (n, dec = 1) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace('.', ',');
 
@@ -41,6 +41,8 @@ export async function cardAtleta(ctx, data) {
   ].filter(([n]) => n > 0).map(([n, sim, rad, s1, sn, cls]) => h('span', { class: `tag tagwrap ${cls}` }, `${sim} ${n} ${rad}${n === 1 ? s1 : sn}`));
   const nonConf = conta('protocollo-diverso');
   const pochi = conta('dati-insufficienti');
+  const senzaMetodo = conta('metodo-mancante');
+  if (senzaMetodo) etichette.push(h('span', { class: 'tag tagwrap' }, senzaMetodo + ' con metodo da confermare'));
   const fuori = conta('nessun-dato-nel-periodo');
   if (nonConf) etichette.push(h('span', { class: 'tag tagwrap' }, `≠ ${nonConf} con protocollo diverso`));
   if (pochi) etichette.push(h('span', { class: 'tag tagwrap' }, `… ${pochi} con un solo risultato`));
@@ -96,7 +98,7 @@ export async function analisi(ctx, query) {
         const [etichetta] = STATO[c.stato];
         const titolo = `${c.label}${c.side ? ` (${c.side === 'dx' ? 'destra' : 'sinistra'})` : ''}${c.exerciseId ? ` · ${exMap.get(c.exerciseId)?.name || c.exerciseId}${c.reps ? ` × ${c.reps}` : ''}` : ''}`;
         const dettaglio = c.ultimo
-          ? (c.base
+          ? (c.base && c.pct != null
             ? `${formatTestValue(c.base.value, t)} (${formatDate(c.base.date)}) → ${formatTestValue(c.ultimo.value, t)} (${formatDate(c.ultimo.date)}) · ${c.pct > 0 ? '+' : ''}${num(c.pct)}%`
             : `${formatTestValue(c.ultimo.value, t)} · ${formatDate(c.ultimo.date)}`)
           : '';
@@ -105,7 +107,7 @@ export async function analisi(ctx, query) {
       })), groupF(def.label === 'Accelerazione e velocità' ? 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato: puoi aggiungerlo come test tuo.' : 'Si confronta l\'ultimo risultato del periodo con quello precedente, solo se lo stesso test, lo stesso lato e lo stesso metodo di misura.')));
     }
 
-    const lati = differenzaLati(tests, types);
+    const lati = differenzaLati(tests, types, { from, to: oggi });
     if (lati.length) blocchi.push(section('Differenza tra i lati', {}, list(...lati.map((x) => cell({ title: x.label, sub: `Destra ${num(x.dx, x.dec)} ${x.unit} · Sinistra ${num(x.sx, x.dec)} ${x.unit} · ${formatDate(x.date)}`, value: `${num(x.diffPct)}%`, chevron: false }))),
       groupF('È una descrizione: l\'app non dice se la differenza è un problema. Se hai dolore o dubbi, parlane con un professionista sanitario.', { visibile: true })));
 

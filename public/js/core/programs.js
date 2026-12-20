@@ -148,17 +148,21 @@ export function nextSessionIndex(version, workouts, programId) {
 }
 
 // Valori iniziali delle serie: ricalcati sull'ultima volta (stesso numero di serie), se esiste.
-export function prefillSets(plan, measure, last) {
+export function prefillSets(plan, measure, last, { perLato = false } = {}) {
   const time = measure === 'time' || measure === 'kg_time';
   const out = [];
   const lastSets = last?.sets || [];
   for (let i = 0; i < (plan?.sets || 0); i++) {
-    const ref = lastSets[Math.min(i, lastSets.length - 1)];
+    const side = i % 2 === 0 ? 'dx' : 'sx';
+    const compatibili = perLato && lastSets.some((s) => s.side) ? lastSets.filter((s) => s.side === side) : lastSets;
+    const indice = compatibili === lastSets ? i : Math.floor(i / 2);
+    const ref = compatibili[Math.min(indice, compatibili.length - 1)];
+    const misura = (valore, min, max) => valore != null && valore >= (min ?? 0) && valore <= (max ?? Infinity) ? valore : min ?? max ?? null;
     out.push({
       // un peso corporeo automatico non si copia: diventerebbe un vecchio peso scritto come carico (si ricalcola dal profilo)
       load: ref && ref.load != null && !ref.autoBodyweight ? ref.load : null,
-      reps: time ? null : ref?.reps ?? plan?.repsMin ?? null,
-      durationSec: time ? ref?.durationSec ?? plan?.durationMin ?? null : null,
+      reps: time ? null : misura(ref?.reps, plan?.repsMin, plan?.repsMax),
+      durationSec: time ? misura(ref?.durationSec, plan?.durationMin, plan?.durationMax) : null,
       side: null,
     });
   }

@@ -23,10 +23,15 @@ export function e1rm(load, reps) {
 
 // Riserva (ripetizioni ancora possibili) di una serie: dichiarata (RIR) oppure ricavata dall'RPE (10 − RPE).
 // Senza sforzo registrato la serie è trattata come vicina al cedimento (RIR 0): la stima può risultare per difetto, mai per eccesso.
+export function rpeSerie(s) {
+  if (Number.isFinite(s.rir) && s.rir >= 0 && s.rir <= 10) return round1(10 - s.rir);
+  if (Number.isFinite(s.rpe) && s.rpe > 0 && s.rpe <= 10) return s.rpe;
+  return null;
+}
+
 export function riserva(s) {
-  if (Number.isFinite(s.rir) && s.rir >= 0) return { rir: s.rir, noto: true };
-  if (s.rpe > 0) return { rir: Math.max(0, Math.round((10 - s.rpe) * 10) / 10), noto: true };
-  return { rir: 0, noto: false };
+  const rpe = rpeSerie(s);
+  return { rir: rpe == null ? 0 : round1(10 - rpe), noto: rpe != null };
 }
 
 // Tre cose diverse, mai mescolate:
@@ -92,7 +97,7 @@ export function workoutSummary(workout) {
     sets += cs.length;
     volume += cs.reduce((t, s) => t + setVolume(s), 0);
   }
-  const planned = (workout.entries || []).reduce((t, e) => t + righePreviste(e.plan, e.laterality), 0);
+  const planned = (workout.entries || []).reduce((t, e) => t + (e.skipped && e.skipReason === 'sostituito' ? 0 : righePreviste(e.plan, e.laterality)), 0);
   return { sets, volume, exercises, planned };
 }
 
@@ -113,7 +118,7 @@ export function exerciseHistory(workouts, exerciseId) {
         const est = e1rmSerie(s);
         if (est && (!bestE1 || est.value > bestE1)) { bestE1 = est.value; bestAff = est.affidabilita; }
       }
-      const rpes = sets.map((s) => s.rpe).filter((v) => v > 0);
+      const rpes = sets.map(rpeSerie).filter((v) => v != null);
       // ripetizioni nella serie migliore, e (a corpo libero: carico 0 o assente) la serie migliore senza carico
       const maxSetReps = Math.max(0, ...sets.map((s) => s.reps || 0)) || null;
       const bwMaxReps = Math.max(0, ...sets.filter(isBodyweightSet).map((s) => s.reps || 0)) || null;
@@ -148,16 +153,14 @@ export function lastPerformance(workouts, exerciseId, excludeWorkoutId = null) {
   return hist.length ? hist[hist.length - 1] : null;
 }
 
-// L'ultimo peso scritto dall'utente per un esercizio, per riproporlo di default. Conta il peso dell'ultima serie svolta
-// dell'ultima seduta svolta (completata o parziale); se in quella seduta il peso è stato scritto ma la serie non è stata
-// segnata «fatta», conta comunque l'ultimo peso scritto. Mai sedute annullate, saltate o ancora in corso, mai il peso
-// corporeo automatico.
-export function lastWorkingLoad(workouts, exerciseId, excludeWorkoutId = null) {
+// Ultimo peso su una serie di lavoro confermata.
+export function lastWorkingLoad(workouts, exerciseId, excludeWorkoutId = null, side = null) {
   const recenti = [...workouts].filter((w) => w.id !== excludeWorkoutId && isCounted(w)).sort((a, b) => byDate(b, a));
-  const pesi = (w, soloFatte) => (w.entries || []).filter((e) => e.exerciseId === exerciseId && !e.skipped)
-    .flatMap((e) => (e.sets || []).filter((s) => !s.deletedAt && !s.warmup && isWrittenLoad(s) && (!soloFatte || s.done)));
-  for (const w of recenti) { const p = pesi(w, true); if (p.length) return p[p.length - 1].load; }
-  for (const w of recenti) { const p = pesi(w, false); if (p.length) return p[p.length - 1].load; }
+  for (const w of recenti) {
+    const pesi = (w.entries || []).filter((e) => e.exerciseId === exerciseId)
+      .flatMap(countedSets).filter((s) => isWrittenLoad(s) && (!side || s.side === side));
+    if (pesi.length) return pesi[pesi.length - 1].load;
+  }
   return null;
 }
 

@@ -92,8 +92,10 @@ function bloccoGarmin(ctx, data) {
     if (c.stato === 'pochi-dati') sub = c.recenti ? `Solo ${c.recenti} ${c.recenti === 1 ? 'giorno' : 'giorni'} con il dato negli ultimi ${p('garmin.giorniRecenti')}: ne servono almeno ${p('garmin.minimoRecenti')}.` : 'Nessun dato recente.';
     else if (c.stato === 'senza-confronto') { sub = `Per confrontarla con la tua media servono almeno ${p('garmin.minimoBase')} giorni precedenti con il dato (finora ${c.base}).`; destra = `${fmtN(c.mediaRecente, c.dec)}${u}`; }
     else { sub = `${ESITO[c.esito][0]} ${ESITO[c.esito][1]}: ${fmtN(c.mediaBase, c.dec)}${u} (± ${fmtN(c.deviazione, c.dec)}) nei ${p('garmin.giorniBase')} giorni precedenti.`; destra = `${fmtN(c.mediaRecente, c.dec)}${u}`; }
+    const copertura = c.recenti + '/' + p('garmin.giorniRecenti') + ' giorni recenti · ' + c.base + '/' + p('garmin.giorniBase') + ' precedenti';
     return h('div', { class: 'row between', style: 'padding:var(--sp-2) 0' },
-      h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.nome), h('div', { class: 'foot' }, sub)),
+      h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.nome), h('div', { class: 'foot' }, sub),
+        h('div', { class: 'foot' }, copertura, c.deviazione === 0 ? ' · Nessuna variazione rilevata nei giorni di riferimento.' : '')),
       c.serie.length >= 2 ? sparkline(c.serie) : null,
       destra ? h('b', { class: 'num', style: 'min-width:64px;text-align:right' }, destra) : null);
   });
@@ -137,6 +139,8 @@ export function recoveryProgress(ctx, data, from, to) {
 // ---------------------------------------------------------------- schermata «Recupero»: grafici dei dati dell'orologio e giorno per giorno
 const ETICHETTA_BREVE = { riposo: 'Riposo', hrv: 'HRV', sonno: 'Sonno', stress: 'Stress', bb: 'Batteria' };
 const PERIODI_REC = [['14', '14 giorni'], ['30', '30 giorni'], ['90', '3 mesi']];
+
+export const haDatiOrologio = (data) => !!data.garmin?.length;
 
 export async function schermata(ctx, { query }) {
   const { repo } = ctx;

@@ -10,11 +10,10 @@
 // - ogni variazione applicata nasce come NUOVA versione della scheda con il registro del perché; le sedute già svolte e le versioni
 //   precedenti non si toccano.
 // Nessuna funzione di questo file scrive nei dati: restituiscono decisioni da mostrare e, se l'utente conferma, variazioni da applicare.
-import { isCounted, countedSets, isWrittenLoad, righePreviste, exerciseHistory } from './calc.js';
+import { isCounted, countedSets, isWrittenLoad, righePreviste, exerciseHistory, rpeSerie } from './calc.js';
 import { seriesMetric, SOGLIA_PCT } from './tendenze.js';
 import { RUOLI_CONTINUI } from './catalogoNucleo.js';
 import { ruoloDi } from './catalog.js';
-import { arrotonda } from './carichi.js';
 import { uid } from './ids.js';
 import { p } from './parametri.js';
 import { normalizza } from './superset.js';
@@ -52,19 +51,30 @@ export function seduteEsercizio(workouts, exerciseId, pe) {
         ? (s.durationSec || 0) >= (obiettivo.durationMax || obiettivo.durationMin || Infinity)
         : (s.reps || 0) >= (obiettivo.repsMax || obiettivo.repsMin || Infinity);
       const sottoFascia = (s) => !tempo && piano.repsMin > 0 && (s.reps || 0) < piano.repsMin;
-      const sforzi = righe.map((s) => (s.rpe > 0 ? s.rpe : Number.isFinite(s.rir) && s.rir >= 0 ? 10 - s.rir : null)).filter((v) => v != null);
+      const sforzi = righe.map(rpeSerie).filter((v) => v != null);
       const previste = Math.max(righePreviste(piano, e.laterality), righePreviste(pe, e.laterality));
       out.push({
         workoutId: w.id, date: w.date, saltato, righe: righe.length,
-        tutteFatte: righe.length > 0 && (previste ? righe.length >= previste : true),
-        caricoTop, repsOkTop: righe.length > 0 && righe.every((s) => alTop(s, piano) && alTop(s, pe || piano)), sottoFascia: righe.some(sottoFascia),
+        tutteFatte: !e.stopped && righe.length > 0 && (previste ? righe.length >= previste : true),
+        caricoTop,
+        caricoMisto: kg.length > 0 && (kg.length !== righe.length || kg.some((v) => v !== kg[0])),
+        repsOkTop: righe.length > 0 && righe.every((s) => alTop(s, piano) && alTop(s, pe || piano)), sottoFascia: righe.some(sottoFascia),
         sforzoNoto: righe.length > 0 && sforzi.length >= righe.length / 2,
         sforzoMedio: sforzi.length ? round1(sforzi.reduce((a, b) => a + b, 0) / sforzi.length) : null,
-        disagio: righe.some((s) => s.flag), piano,
+        disagio: righe.some((s) => s.flag),
+        qualita: righe.some((s) => s.quality === 'in-calo') ? 'in-calo' : righe.length && righe.every((s) => s.quality === 'mantenuta') ? 'mantenuta' : null,
+        piano,
       });
     }
   }
   return out;
+}
+
+// Con la stessa alzata in più sedute della scheda, ogni seduta progredisce
+// per conto suo. I dati senza contesto restano consultabili nei record generali.
+export function storicoPerSeduta(workouts, { programId, sessionId, separa } = {}) {
+  if (!programId || !sessionId || !separa) return workouts;
+  return workouts.filter((w) => w.source?.programId === programId && w.source?.sessionId === sessionId);
 }
 
 // ---------------------------------------------------------------- decisione per un esercizio
@@ -112,11 +122,17 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     const dettQ = fatte.slice(-N).map((s) => `${s.date}: ${s.righe} serie${s.tutteFatte ? ', tutte fatte' : ''}`);
     if (ex.categoria === 'mobilita') return fin('mantieni', 'La mobilità non si progredisce come la forza: si cerca un movimento comodo e controllato. Mantieni il dosaggio; amplia il movimento solo se resta senza dolore.', { dettagli: dettQ });
     const k = p('progressione.seduteQualita');
-    const complete = fatte.slice(-k).filter((s) => s.tutteFatte && !s.disagio);
+    const recenti = fatte.slice(-k);
+    if (recenti.some((s) => s.qualita === 'in-calo')) return fin('mantieni', 'Hai segnalato un calo di qualità. Mantieni o riduci il lavoro e fermati quando il movimento perde precisione.', { dettagli: dettQ });
+    const complete = recenti.filter((s) => s.tutteFatte && !s.disagio && s.qualita === 'mantenuta');
     if (fatte.length >= k && complete.length >= k) {
       return fin('mantieni', `Salti e lanci si valutano dalla qualità, non dal numero di ripetizioni. In ${k} sedute hai completato tutte le serie: se l'esecuzione è stata sempre pulita (atterraggi stabili e silenziosi, altezza o distanza costanti), puoi passare a una variante più impegnativa.`, { dettagli: dettQ, alternative: (ex?.progress || []).slice(0, 3) });
     }
     return fin('mantieni', 'Salti e lanci si valutano dalla qualità (altezza, atterraggio, velocità), non dal numero di ripetizioni: mantieni il dosaggio e fermati quando la qualità cala.', { dettagli: dettQ });
+  }
+
+  if (ultima.caricoMisto || ultime.some((s) => s.caricoMisto)) {
+    return fin('mantieni', 'Le serie hanno carichi diversi. Mantieni i pesi di ogni serie e valuta eventuali variazioni separatamente.');
   }
 
   // 4) troppo difficile: sforzo oltre l'obiettivo o ripetizioni sotto la fascia, per 2 sedute di fila
@@ -125,7 +141,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     const sotto = ultime.every((s) => s.sottoFascia);
     if (sforzoAlto || sotto) {
       const perche = sotto && !sforzoAlto ? 'ripetizioni sotto la fascia prevista' : 'sforzo oltre l\'obiettivo';
-      const a = conCarico && carico > passo ? round1(carico - passo) : null;
+      const a = conCarico && carico > passo ? Math.round((carico - passo) * 100) / 100 : null;
       return fin('riduci', `Per ${ultime.length} sedute di fila: ${perche}. ${a != null ? `Prova a scendere a ${fmt(a)} kg (da ${fmt(carico)} kg)` : 'Valuta di ridurre una serie o di passare a una variante più semplice'} e recupera la qualità.`, { carico: a != null ? { da: carico, a } : null, dettagli, alternative: (ex?.regress || []).slice(0, 3) });
     }
   }
@@ -142,7 +158,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
       return fin('mantieni', `Le serie sono pronte per salire, ma non è il momento: ${fase.motivi.join(' ') || fase.indicazione}`, { dettagli });
     }
     if (conCarico) {
-      const a = round1(arrotonda(carico + passo, passo));
+      const a = Math.round((carico + passo) * 100) / 100;
       return fin('aumenta', `In ${ultime.length} sedute di fila a ${fmt(carico)} kg hai fatto tutte le serie al massimo della fascia con sforzo non oltre l'obiettivo. Prova ${fmt(a)} kg: ripartirai dalla parte bassa della fascia.`, { carico: { da: carico, a }, dettagli });
     }
     return fin('aumenta', `In ${ultime.length} sedute di fila hai raggiunto il massimo della fascia con sforzo non oltre l'obiettivo: puoi passare a una variante più difficile o aggiungere ripetizioni o zavorra.`, { dettagli, alternative: (ex?.progress || []).slice(0, 3) });
@@ -172,13 +188,15 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
 }
 
 // ---------------------------------------------------------------- revisione di tutta una scheda
-export function revisioneScheda({ version, exMap, workouts, fase = null, passo = (ex) => p('carico.passoKg') }) {
+export function revisioneScheda({ version, exMap, workouts, programId = version?.programId, fase = null, passo = (ex) => p('carico.passoKg') }) {
   const out = [];
   for (const s of version?.sessions || []) {
     for (const pe of s.exercises || []) {
       const ex = exMap.get(pe.exerciseId);
       if (!ex) continue;
-      out.push({ sessionId: s.id, sessionName: s.name, ...valutaEsercizio({ pe, ex, workouts, fase, passo: typeof passo === 'function' ? passo(ex) : passo }) });
+      const separa = version.sessions.some((altra) => altra.id !== s.id && altra.exercises?.some((x) => x.exerciseId === pe.exerciseId));
+      const storico = storicoPerSeduta(workouts, { programId, sessionId: s.id, separa });
+      out.push({ sessionId: s.id, sessionName: s.name, ...valutaEsercizio({ pe, ex, workouts: storico, fase, passo: typeof passo === 'function' ? passo(ex) : passo }) });
     }
   }
   return out;

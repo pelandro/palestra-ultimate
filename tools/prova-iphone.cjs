@@ -1411,6 +1411,13 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
           etichetta: getComputedStyle(t.querySelector('.tab span')).opacity };
       });
       const centri = () => p.evaluate(() => [...document.querySelectorAll('#tabbar .tab')].map((a) => { const r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, href: a.getAttribute('href') }; }));
+      const attendiIndicatore = (href) => p.waitForFunction((destinazione) => {
+        const indicatore = document.querySelector('#tabbar .pastiglia');
+        const attiva = document.querySelector('#tabbar .tab[aria-current="page"]');
+        if (!indicatore || attiva?.getAttribute('href') !== destinazione || indicatore.getAnimations().length) return false;
+        const a = indicatore.getBoundingClientRect(); const b = attiva.getBoundingClientRect();
+        return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) <= 2;
+      }, href);
       // a) capsula flottante: arrotondata, centrata, staccata dai bordi e dal fondo
       await vai(p, 'oggi'); await p.waitForTimeout(300);
       let s = await barra();
@@ -1427,9 +1434,10 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p.touchscreen.tap(C[3].x, C[3].y);
       await p.waitForTimeout(40);
       assert.ok(await p.evaluate(() => (document.querySelector('#tabbar .pastiglia')?.getAnimations() || []).length > 0), 'cambiando sezione la pastiglia scivola (animazione in corso)');
-      await p.waitForFunction(() => location.hash === '#/progressi'); await p.waitForTimeout(800);
+      await p.waitForFunction(() => location.hash === '#/progressi');
+      await attendiIndicatore('#/progressi');
       s = await barra();
-      assert.ok(Math.abs(s.pastiglia - C[3].x) <= 2, 'la pastiglia si ferma sotto la scheda nuova');
+      assert.ok(Math.abs(s.pastiglia - s.attiva) <= 2, `la pastiglia si ferma sotto la scheda nuova (${s.pastiglia} contro ${s.attiva}; centro prima del tocco ${C[3].x})`);
       // d) premi e trascina: il vetro si solleva e segue il dito; al rilascio si va alla scheda sotto il dito
       const punta = (tipo, x, y) => p.evaluate(([tipo, x, y]) => {
         const bar = document.getElementById('tabbar'); const t = tipo === 'pointerdown' ? (document.elementFromPoint(x, y) || bar) : bar;
@@ -1452,12 +1460,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await punta('pointerup', C[1].x, C[1].y);
       await p.evaluate(() => document.querySelectorAll('#tabbar .tab')[3].click());
       await p.waitForFunction(() => location.hash === '#/calendario', null, { timeout: 3000 });
-      await p.waitForTimeout(800);
+      await attendiIndicatore('#/calendario');
       assert.equal(await hash(p), '#/calendario', 'il click che segue il trascinamento è ignorato: si resta sulla scheda scelta con il dito');
       s = await barra();
       assert.ok(!s.trascina && s.sopra === -1 && Math.abs(s.pastiglia - C[1].x) <= 2, 'al rilascio: sezione scelta, pastiglia al suo posto, nessuno stato rimasto');
       // e) gesto interrotto dal sistema: nessun cambio, pastiglia a posto
-      await trascina(C[1], C[4]); await punta('pointercancel', C[4].x, C[4].y); await p.waitForTimeout(700);
+      await trascina(C[1], C[4]); await punta('pointercancel', C[4].x, C[4].y); await attendiIndicatore('#/calendario');
       s = await barra();
       assert.equal(await hash(p), '#/calendario', 'pointercancel: nessun cambio di sezione');
       assert.ok(!s.trascina && s.trasf === '' && Math.abs(s.pastiglia - C[1].x) <= 2, 'pointercancel: pastiglia a posto, nessuno stato rimasto');
@@ -1471,7 +1479,11 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       // h) scorrendo verso il basso la barra si riduce alle sole icone; risalendo torna intera
       await vai(p, 'esercizi'); await p.waitForSelector('.list .cell');
       const intera = (await barra()).h;
-      await scorri(p, 300); await p.waitForTimeout(150); await scorri(p, 400); await p.waitForTimeout(700);
+      await scorri(p, 300); await p.waitForTimeout(150); await scorri(p, 400);
+      await p.waitForFunction(() => {
+        const etichetta = document.querySelector('#tabbar.mini .tab span');
+        return etichetta && Number(getComputedStyle(etichetta).opacity) === 0;
+      });
       s = await barra();
       assert.ok(s.mini && s.h < intera - 8, `scorrendo in giù la barra si riduce (${Math.round(s.h)} contro ${Math.round(intera)})`);
       assert.equal(Number(s.etichetta), 0, 'ridotta: solo icone (i nomi restano per VoiceOver)');

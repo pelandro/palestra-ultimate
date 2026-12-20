@@ -5,7 +5,7 @@ import { addDays, daysBetween, formatDate, isoWeekday, GIORNI_NOMI } from './dat
 import { p } from './parametri.js';
 import { eventTitle, isActive, TIPI_EVENTO } from './eventi.js';
 import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
-import { isCounted, countedSets } from './calc.js';
+import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { trendsFor } from './tendenze.js';
 
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
@@ -41,6 +41,16 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
     const fine = t.endDate || t.date;
     const dopo = daysBetween(fine, today);
     if (dopo < 0 || dopo > 3) continue;
+    if (t.status === 'programmato' && dopo > 0) {
+      out.push({
+        id: 'esito-torneo:' + t.id, level: 'info',
+        title: 'Hai giocato «' + eventTitle(t) + '»?',
+        text: 'Registra l’esito e le giornate giocate per vedere il carico della settimana.',
+        why: 'Senza esito il calendario conosce solo le date previste.',
+        actions: [{ label: 'Apri il torneo', kind: 'nav', href: '#/attivita/' + t.id }],
+      });
+    }
+    if (t.status !== 'svolto') continue;
     const prossima = future.find((o) => o.date > fine && daysBetween(fine, o.date) <= 4);
     if (!prossima) continue;
     out.push({
@@ -145,7 +155,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
 
   // 4. Sforzo percepito alto nelle ultime sedute
   const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt)).slice(0, 3);
-  const rpe = ultime.flatMap((w) => w.entries.flatMap((e) => countedSets(e).map((s) => s.rpe).filter((v) => v > 0)));
+  const rpe = ultime.flatMap((w) => w.entries.flatMap((e) => countedSets(e).map(rpeSerie).filter((v) => v != null)));
   if (ultime.length === 3 && rpe.length >= 6) {
     const media = rpe.reduce((a, b) => a + b, 0) / rpe.length;
     if (media >= 9) {

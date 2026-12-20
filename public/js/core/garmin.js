@@ -226,31 +226,54 @@ export const kmTesto = (m) => (m > 0 ? `${String(Math.round(m / 10) / 100).repla
 //   quella: una prevista diventa svolta con i minuti misurati; ciò che ha scritto l'utente non si sovrascrive mai;
 // - un torneo o una partita di più giorni prende solo il collegamento (le giornate le registra l'utente); una «saltata» non si tocca;
 // - la fatica (RPE) non si deduce mai: resta vuota e la scrive l'utente (finché manca, il carico manca e non si stima).
-export function pianoRegistrazione({ giorni = [], events = [], impostazioni = {}, today }) {
+export function pianoRegistrazione({ giorni = [], events = [], impostazioni = {}, today, scelta = null }) {
   const da = addDays(today, -(p('garmin.giorniRegistrazione') - 1));
   const usati = new Set(events.flatMap((e) => (Array.isArray(e.garminIds) ? e.garminIds : [])));
   const vivi = events.filter((e) => !e.deletedAt && e.status !== 'annullato');
   const copre = (e, d) => e.date <= d && (e.endDate || e.date) >= d;
   const unGiorno = (e) => !e.endDate || e.endDate === e.date;
   const out = [];
+  const perEvento = new Map();
+  const aggiungi = (a) => {
+    if (!a) return;
+    for (const id of a.campi?.garminIds || a.evento?.garminIds || []) usati.add(id);
+    if (a.azione === 'collega') {
+      const prima = perEvento.get(a.id);
+      if (prima) { prima.campi = { ...prima.campi, ...a.campi, garminIds: [...new Set([...prima.campi.garminIds, ...a.campi.garminIds])] }; return; }
+      perEvento.set(a.id, a);
+    }
+    out.push(a);
+  };
   for (const g of giorni) {
+    if (scelta && scelta.date !== g.date) continue;
     if (!g?.date || g.date < da || g.date > today) continue;
     const tutte = Array.isArray(g.attivita) ? g.attivita : [];
     const nuove = { ultimate: [], corsa: [] };
     for (const a of tutte) {
-      if (usati.has(a.id)) continue;
+      if (usati.has(a.id) || (scelta && !scelta.ids.includes(a.id))) continue;
       const c = categoriaTipo(a.tipo, impostazioni).categoria;
       if (c) nuove[c].push(a);
     }
     if (nuove.ultimate.length) {
       const idGiorno = new Set(tutte.map((a) => a.id));
       const gia = vivi.find((e) => ['ultimate', 'partita', 'torneo'].includes(e.type) && copre(e, g.date) && (e.garminIds || []).some((id) => idGiorno.has(id)));
-      const esistente = gia || vivi.find((e) => ['ultimate', 'partita'].includes(e.type) && unGiorno(e) && copre(e, g.date)) || vivi.find((e) => e.type === 'torneo' && copre(e, g.date));
-      out.push(azione(esistente, 'ultimate', g.date, nuove.ultimate, tutte));
+      const candidati = vivi.filter((e) => ['ultimate', 'partita', 'torneo'].includes(e.type) && copre(e, g.date));
+      const disponibili = candidati.filter((e) => e.status !== 'saltato');
+      if (scelta) {
+        const esistente = disponibili.find((e) => e.id === scelta.eventId);
+        if (esistente || scelta.eventId === null) aggiungi(azione(esistente, 'ultimate', g.date, nuove.ultimate, tutte));
+      } else if (disponibili.length > 1) {
+        for (const a of nuove.ultimate) out.push({
+          azione: 'da-abbinare', date: g.date, ids: [a.id], ora: a.ora, minuti: a.durataMin,
+          candidati: disponibili.map((e) => e.id),
+        });
+      } else if (gia || disponibili.length === 1 || candidati.length === 0) {
+        aggiungi(azione(gia || disponibili[0], 'ultimate', g.date, nuove.ultimate, tutte));
+      }
     }
-    for (const a of nuove.corsa) {
+    for (const a of scelta ? [] : nuove.corsa) {
       const esistente = vivi.find((e) => e.type === 'corsa' && e.date === g.date && !(e.garminIds || []).length && !out.some((x) => x.id === e.id));
-      out.push(azione(esistente, 'corsa', g.date, [a], tutte));
+      aggiungi(azione(esistente, 'corsa', g.date, [a], tutte));
     }
   }
   return out.filter(Boolean);
@@ -261,7 +284,7 @@ export function pianoRegistrazione({ giorni = [], events = [], impostazioni = {}
     if (!e) {
       const m = misureOrologio(att);
       if (!m) return null;
-      return { azione: 'crea', evento: { type: tipo, date: data, time: ora, status: 'svolto', origine: 'orologio', garminIds: ids, orologio: m, actual: { durationMin: m.durataMin, rpe: null, games: null, note: '' } } };
+      return { azione: 'crea', evento: { type: tipo, date: data, time: ora, status: 'svolto', origine: 'orologio', garminIds: ids, orologio: m, actual: { durationMin: m.durataMin, fonteDurata: 'orologio', rpe: null, games: null, note: '' } } };
     }
     if (e.status === 'saltato') return null; // l'utente ha detto che non l'ha fatta: non si contraddice da soli
     const garminIds = [...(e.garminIds || []), ...ids];
@@ -273,8 +296,8 @@ export function pianoRegistrazione({ giorni = [], events = [], impostazioni = {}
     if (e.status === 'programmato') campi.status = 'svolto';
     const prima = e.actual || null;
     // i minuti si scrivono solo se mancano o se erano quelli dell'orologio (una seconda attività dello stesso allenamento li aggiorna)
-    if (e.status === 'programmato' || prima?.durationMin == null || prima.durationMin === e.orologio?.durataMin) {
-      campi.actual = { durationMin: m.durataMin, rpe: prima?.rpe ?? null, games: prima?.games ?? (e.type === 'partita' ? 1 : null), note: prima?.note || '' };
+    if (prima?.durationMin == null || prima.fonteDurata === 'orologio' || (!prima.fonteDurata && prima.durationMin === e.orologio?.durataMin)) {
+      campi.actual = { ...prima, durationMin: m.durataMin, fonteDurata: 'orologio', rpe: prima?.rpe ?? null, games: prima?.games ?? (e.type === 'partita' ? 1 : null), note: prima?.note || '' };
     }
     return { azione: 'collega', id: e.id, campi };
   }

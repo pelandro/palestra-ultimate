@@ -33,6 +33,7 @@ export function newTestResult(fields, now) {
     exerciseId: null,
     reps: null,
     protocol: '',
+    instrument: '',
     note: '',
     createdAt: now,
     updatedAt: now,
@@ -47,6 +48,7 @@ export function validateTestResult(r, types) {
   if (!t) err.push('Scegli il test.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) err.push('Serve una data.');
   if (!(typeof r.value === 'number' && Number.isFinite(r.value) && r.value > 0)) err.push('Inserisci un risultato maggiore di zero.');
+  if (r.instrument && !(r.instrument in STRUMENTI_TEST)) err.push('Scegli uno strumento valido.');
   if (t?.sided && !['dx', 'sx'].includes(r.side)) err.push('Indica il lato (Dx o Sx).');
   if (t?.needsExercise && !r.exerciseId) err.push('Scegli l\'esercizio della prova.');
   // Nessun limite basso alle ripetizioni: il tetto di 10 vale solo per la STIMA del massimale (calc.js), non per ciò che si registra.
@@ -76,7 +78,21 @@ export function groupSeries(results) {
 }
 
 const isBetter = (a, b, better) => (better === 'lower' ? a < b : a > b);
-const normProt = (p) => String(p || '').trim().toLowerCase();
+export const STRUMENTI_TEST = {
+  fotocellule: 'Fotocellule', video: 'Video', radar: 'Radar o laser', cronometro: 'Cronometro a mano', altro: 'Altro',
+};
+
+const normProt = (p) => String(p || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+export function metodoTest(r) {
+  const protocollo = normProt(r?.protocol);
+  const strumento = r?.instrument || (/^(fotocellule|photocells|timing gates|cancelletti)(?:$|[ ,:])/i.test(protocollo) ? 'fotocellule' : '');
+  if (!protocollo && (!strumento || strumento === 'altro')) return null;
+  return JSON.stringify([strumento, protocollo]);
+}
+
+export const stessoMetodo = (a, b) => !!metodoTest(a) && metodoTest(a) === metodoTest(b);
+export const nomeMetodo = (r) => [STRUMENTI_TEST[r.instrument], r.protocol].filter(Boolean).join(' · ') || 'Metodo da confermare';
 
 export function bestOf(series, better) {
   let best = null;
@@ -89,13 +105,15 @@ export function lastChange(series, better) {
   if (series.length < 2) return null;
   const last = series[series.length - 1];
   const prev = series[series.length - 2];
-  const delta = Math.round((last.value - prev.value) * 100) / 100;
+  const comparabile = stessoMetodo(last, prev);
+  const delta = Number((last.value - prev.value).toFixed(9));
   return {
     last,
     prev,
     delta,
-    improved: delta === 0 ? null : isBetter(last.value, prev.value, better),
-    protocolDiffers: normProt(last.protocol) !== normProt(prev.protocol),
+    improved: !comparabile || delta === 0 ? null : isBetter(last.value, prev.value, better),
+    protocolDiffers: !comparabile,
+    metodoMancante: !metodoTest(last) || !metodoTest(prev),
   };
 }
 

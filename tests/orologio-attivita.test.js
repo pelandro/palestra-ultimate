@@ -100,6 +100,11 @@ test('piano: una seconda partita dello stesso giorno aggiorna i minuti presi dal
   assert.equal(col.id, 'ev-1');
   assert.deepEqual(col.campi.garminIds, ['31', '32']);
   assert.equal(col.campi.actual.durationMin, 55);
+  const manuale = normalizeEvent({ ...ev, actual: { ...ev.actual, fonteDurata: 'manuale', rpe: 5 } });
+  const [collega] = pianoRegistrazione({ giorni: g2, events: [manuale], impostazioni: {}, today: OGGI });
+  assert.equal(collega.campi.orologio.durataMin, 55);
+  assert.equal(collega.campi.actual, undefined, 'anche a parità di minuti, la durata confermata a mano resta');
+  assert.equal(loadByDay(manuale)[0].load, 150);
 });
 
 test('repo: registra da solo, è ripetibile, rispetta l\'interruttore; backup e carico', async () => {

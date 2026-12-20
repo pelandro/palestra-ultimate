@@ -481,13 +481,13 @@ test('torneo: il carico di ogni giornata va nella sua settimana (anche a cavallo
   assert.deepEqual(wv.map((r) => [r.sport, r.sportStimato]), [[800, true], [800, true]]);
 });
 
-test('torneo: giornate mancanti segnalate una volta, senza stimare', () => {
+test('torneo: ogni giornata mancante è segnalata senza stimare', () => {
   const e = torneo({ dailyActual: { '2026-12-05': { durationMin: 90, rpe: 7 } } });
   const w = weeklyLoad([], [e], '2026-11-30', '2026-12-06');
   assert.equal(w[0].sport, 630);
   assert.equal(w[0].sportMissing, 1, 'una giornata senza dati');
   const nessuno = weeklyLoad([], [torneo()], '2026-11-30', '2026-12-06');
-  assert.deepEqual([nessuno[0].sport, nessuno[0].sportMissing], [0, 1]);
+  assert.deepEqual([nessuno[0].sport, nessuno[0].sportMissing], [0, 2]);
 });
 
 test('torneo: validazione delle giornate e protezione dai dati fuori dalle date', () => {

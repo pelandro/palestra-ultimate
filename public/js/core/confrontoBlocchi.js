@@ -9,8 +9,8 @@ import { volumeSvolto } from './volume.js';
 import { seriesMetric } from './tendenze.js';
 import { sommaCarico } from './carico.js';
 import { isActive, TIPI_EVENTO } from './eventi.js';
-import { groupSeries, bestOf } from './testAtletici.js';
-import { sogliaCambio } from './prestazione.js';
+import { groupSeries, bestOf, nomeMetodo, stessoMetodo } from './testAtletici.js';
+import { sogliaCambio, variazioneTest } from './prestazione.js';
 import { GRUPPI } from './catalog.js';
 
 export const SETTIMANE_PREDEFINITE = [4, 8, 12];
@@ -34,7 +34,6 @@ export function validaPeriodi(a, b) {
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;
-const norm = (s) => String(s || '').trim().toLowerCase();
 
 // Una riga: valori dei due periodi e differenza. `quantita`: per i conteggi la percentuale non si calcola (con numeri piccoli
 // dice poco); per le misure continue sì, ma solo se il valore di partenza non è zero.
@@ -142,7 +141,7 @@ function righeEsercizi({ workouts, exercises, a, b }) {
 }
 
 // Test atletici: il risultato migliore di ogni periodo, solo per lo stesso test, lato ed esercizio e con lo stesso protocollo.
-function righeTest({ tests, types, a, b }) {
+function righeTest({ tests, types, a, b, exMap }) {
   const out = [];
   for (const [, serie] of groupSeries(tests)) {
     const t = types.find((x) => x.id === serie[0].typeId);
@@ -150,23 +149,26 @@ function righeTest({ tests, types, a, b }) {
     const ra = serie.filter((r) => r.date >= a.from && r.date <= a.to);
     const rb = serie.filter((r) => r.date >= b.from && r.date <= b.to);
     if (!ra.length && !rb.length) continue;
-    const label = `${t.breve || t.label}${serie[0].side ? ` (${serie[0].side === 'dx' ? 'destra' : 'sinistra'})` : ''}`;
+    const label = `${t.breve || t.label}${serie[0].exerciseId ? ' · ' + (exMap?.get(serie[0].exerciseId)?.name || serie[0].exerciseId) + (serie[0].reps ? ' × ' + serie[0].reps : '') : ''}${serie[0].side ? ` (${serie[0].side === 'dx' ? 'destra' : 'sinistra'})` : ''}`;
     const base = { id: `test-${serie[0].typeId}-${serie[0].side || ''}-${serie[0].exerciseId || ''}-${serie[0].reps || ''}`, label, unit: t.unit, dec: t.dec, tipo: 'test' };
     if (!ra.length || !rb.length) {
       out.push({ ...base, a: ra.length ? bestOf(ra, t.better).value : null, b: rb.length ? bestOf(rb, t.better).value : null, stato: 'non-confrontabile', nota: `Risultato solo nel periodo ${ra.length ? 'A' : 'B'}: serve un test dello stesso tipo in tutti e due.` });
       continue;
     }
-    const ba = bestOf(ra, t.better); const bb = bestOf(rb, t.better);
-    if (norm(ba.protocol) !== norm(bb.protocol)) {
-      out.push({ ...base, a: ba.value, b: bb.value, stato: 'non-confrontabile', nota: 'Protocolli diversi (per esempio un altro metodo di misura): i due risultati non sono confrontabili.' });
+    const riferimento = [...rb].reverse().find((r) => ra.some((q) => stessoMetodo(q, r)));
+    if (!riferimento) {
+      out.push({ ...base, a: ra.at(-1).value, b: rb.at(-1).value, stato: 'non-confrontabile', nota: 'Protocolli diversi o metodo mancante. Per confrontare serve lo stesso metodo nei due periodi.' });
       continue;
     }
-    const delta = Math.round((bb.value - ba.value) * 100) / 100;
-    const pct = ba.value ? round1((delta / ba.value) * 100) : null;
-    const soglia = sogliaCambio(t.id, bb.protocol);
-    const piccolo = soglia.assoluta != null ? Math.abs(delta) < soglia.assoluta : pct != null && Math.abs(pct) < soglia.pct;
-    const meglio = t.better === 'lower' ? bb.value < ba.value : bb.value > ba.value;
-    out.push({ ...base, a: ba.value, b: bb.value, delta, pct, stato: 'ok', esito: piccolo ? 'stabile' : meglio ? 'migliorato' : 'peggiorato', nota: soglia.fonte ? `Soglia di cambiamento: ${soglia.fonte}.` : null, sub: `Risultato migliore di ogni periodo (${ra.length} e ${rb.length} ${ra.length + rb.length === 2 ? 'prova' : 'prove'})` });
+    const aCompatibili = ra.filter((r) => stessoMetodo(r, riferimento));
+    const bCompatibili = rb.filter((r) => stessoMetodo(r, riferimento));
+    const ba = bestOf(aCompatibili, t.better); const bb = bestOf(bCompatibili, t.better);
+    const soglia = sogliaCambio(t.id, bb.protocol, bb.instrument);
+    const { delta, pct, stato: esito } = variazioneTest(ba.value, bb.value, t.better, soglia);
+    out.push({ ...base, a: ba.value, b: bb.value, delta, pct, stato: 'ok', esito,
+      nota: 'Soglia di cambiamento · ' + soglia.fonte,
+      sub: 'Migliore per periodo · ' + nomeMetodo(riferimento) + ' · ' + aCompatibili.length + ' e ' + bCompatibili.length + ' prove compatibili' });
+
   }
   return out.sort((x, y) => x.label.localeCompare(y.label));
 }
@@ -185,7 +187,7 @@ export function confrontaBlocchi({ workouts, events = [], exercises = [], tests 
   const carico = righeCarico({ workouts, events, a, b, giorniA, giorniB });
   const vol = righeVolume({ workouts, exMap, a, b, giorniA, giorniB });
   const es = righeEsercizi({ workouts, exercises, a, b });
-  const test = righeTest({ tests, types: testTypes, a, b });
+  const test = righeTest({ tests, types: testTypes, a, b, exMap });
   const avvisi = [];
   const nA = workouts.filter(isCounted).filter((w) => w.date >= a.from && w.date <= a.to).length;
   const nB = workouts.filter(isCounted).filter((w) => w.date >= b.from && w.date <= b.to).length;

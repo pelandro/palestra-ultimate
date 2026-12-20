@@ -36,7 +36,7 @@ test('stesso allenamento: il peso corporeo automatico non si propaga come carico
   assert.deepEqual(propagateLoad(e, e.sets[0].id).sets.map((s) => s.load), [76, null]);
 });
 
-test('carico di riferimento: l\'ultimo peso scritto per l\'esercizio, anche se la seduta non è stata chiusa bene', () => {
+test('carico di riferimento: solo l\'ultimo peso confermato in una serie svolta', () => {
   const sed = (id, date, status, sets, extra = {}) => ({ id, date, startedAt: at(0), status, entries: [{ exerciseId: 'back_squat', skipped: false, sets }], ...extra });
   const s = (load, done = true, extra = {}) => ({ id: `s${Math.random()}`, load, reps: 5, done, deletedAt: null, ...extra });
   const ws = [
@@ -46,10 +46,10 @@ test('carico di riferimento: l\'ultimo peso scritto per l\'esercizio, anche se l
   assert.equal(lastWorkingLoad(ws, 'back_squat'), 82.5, 'l\'ultimo peso dell\'ultima seduta svolta');
   assert.equal(lastWorkingLoad(ws, 'back_squat', 'b'), 72.5, 'escludendo una seduta');
   assert.equal(lastWorkingLoad(ws, 'goblet_squat'), null);
-  // peso scritto ma serie non segnata «fatta» in una seduta svolta: se non c'è di meglio, conta l'ultimo peso scritto
+  // Una serie mai confermata resta una bozza.
   const soloScritto = [sed('c', '2026-10-15', 'parziale', [s(85, false), s(null, false)])];
   assert.equal(lastWorkingLoad([ws[0], ...soloScritto], 'back_squat'), 72.5, 'una serie svolta ha la precedenza');
-  assert.equal(lastWorkingLoad(soloScritto, 'back_squat'), 85);
+  assert.equal(lastWorkingLoad(soloScritto, 'back_squat'), null);
   // una seduta ancora aperta non conta
   assert.equal(lastWorkingLoad([...ws, sed('g', '2026-10-16', 'in_corso', [s(99)])], 'back_squat'), 82.5);
   // seduta annullata o saltata: mai
@@ -93,7 +93,7 @@ test('allenamento successivo: pesi scritti ma serie non segnate «fatte», e sed
   const e2 = updateSet(w2.entries[0], w2.entries[0].sets[0].id, { load: 90 }, at(5));
   await r2.saveWorkout(finishWorkout({ ...w2, entries: [e2] }, 'parziale', at(20))); // peso scritto ma serie mai segnata «fatta»
   const ex = (await r2.listExercises()).find((x) => x.id === 'back_squat');
-  assert.deepEqual((await entryFor(r2, ex, null, at(200))).sets.map((s) => s.load), [90, 90, 90]);
+  assert.deepEqual((await entryFor(r2, ex, null, at(200))).sets.map((s) => s.load), [null, null, null]);
 });
 
 test('allenamento successivo: i pesi diversi per serie restano, quelli mancanti prendono l\'ultimo', async () => {

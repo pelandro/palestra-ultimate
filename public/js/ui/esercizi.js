@@ -46,13 +46,13 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   const come = h('div', { class: 'vista-esercizio' });
   come.append(tagsFor(ex));
   if (ex.equipment?.length) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));
-  const videoSlot = h('div'); // il video sta subito dopo l'intestazione: è la prima cosa che serve per eseguire bene l'esercizio
-  come.append(videoSlot);
+  const videoSlot = h('div');
   const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);
   if (ex.muscoli) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
   come.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
   if (ex.proposta) come.append(groupH('Come proporlo'), proposalBlock(ex));
   if (ex.caution) come.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))));
+  come.append(videoSlot);
   // Alternative tipizzate (core/alternative.js): ogni gruppo dice perché quegli esercizi possono prenderne il posto
   const profilo = await repo.getProfile();
   const gruppiAlt = alternativeTipizzate(ex, all, { attrezzi: profilo.attrezzatura || [], evita: profilo.eserciziEvitati || [] });
