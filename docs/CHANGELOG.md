@@ -1,5 +1,26 @@
 # Cronologia delle modifiche
 
+## 0.43.0
+
+Revisione dopo la 0.42.0: creazione guidata, seduta e pagine dei dati.
+
+**Creazione guidata**
+- Per stare nei minuti la prevenzione scende fino alle serie proposte **senza la serie in più della priorità**. Prima il Nordic restava a 4 serie in due sedute mentre squat e salti scendevano a 2; ora, nella scheda di prova, lo squat resta a 4 serie e il Nordic torna a 3 × 4–8, come nel documento di partenza.
+- Nel «Perché così» i nomi delle sedute sono quelli finali: le sedute si rinominano dopo il riordino per giorno, e le spiegazioni scritte prima citavano esercizi nella seduta sbagliata (anche le coppie dei superset).
+- I tagli per il tempo sono sommati per esercizio («con 2 serie in meno») invece di ripetere la stessa riga.
+- Nel riepilogo delle risposte i giorni hanno tre lettere («campo mar, gio»): con una lettera sola «M» voleva dire sia martedì sia mercoledì.
+
+**Seduta**
+- Nei lavori la cui prescrizione non prevede un RPE (salti, equilibrio, mobilità) la scala della fatica sta dietro un tocco («Fatica (RPE)»), come con i comandi in basso; si apre da sola se la serie ne ha già una.
+- «Altro» e «Fatica» aperti sono `--label` 600, non più lime.
+
+**Dati e grafici**
+- Le linee dei grafici (andamento di un esercizio, «Tutto insieme») usano il colore della palestra `--g-palestra`, non il lime.
+- «Carico massimo» di un esercizio: un riquadro solo occupa tutta la riga e dice «Sollevato in seduta» invece di «Misurato», che si confondeva con il massimale testato.
+
+**Chiedi a Claude**
+- L'obiettivo scritto a parole non è più un «dato importante mancante» quando l'obiettivo principale è già scelto.
+
 ## 0.42.0
 
 Revisione di interfaccia, catalogo e mappa dei muscoli.

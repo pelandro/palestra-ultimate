@@ -268,6 +268,8 @@ export function buildSummary(input, optIn = {}) {
   const missingData = [];
   const criticalMissing = [];
   for (const k of o.profilo ? CRITICI : []) {
+    // l'obiettivo scritto a parole manca davvero solo se manca anche quello scelto (`obiettivoPrimario`, dalla 0.20.0)
+    if (k === 'obiettivi' && !vuoto(profile.obiettivoPrimario)) continue;
     if (vuoto(profile[k])) {
       criticalMissing.push(ETICHETTA[k]);
       missingData.push(`Profilo: ${ETICHETTA[k]}`);

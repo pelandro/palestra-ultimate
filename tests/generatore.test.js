@@ -93,3 +93,34 @@ test('generatore: con un catalogo senza esercizi adatti dichiara i posti vuoti i
   assert.ok(r.vuoti.includes('salto verticale'));
   assert.ok(r.spiegazione.some((t) => /non riempiti/.test(t)));
 });
+
+// 0.43.0: con il riordino per giorno le sedute cambiano nome; le spiegazioni scritte prima devono usare i nomi finali,
+// e i tagli per il tempo non lasciano alla prevenzione la serie in più della priorità mentre i principali scendono al minimo.
+test('generatore: nomi delle sedute nel «Perché così» uguali a quelli finali, tagli per il tempo equilibrati', () => {
+  const pr = profilo({
+    esperienzaPalestra: '1–3 anni', sport: 'Ultimate', faseStagione: 'Preparazione', obiettivoPrimario: 'Prestazione nello sport',
+    priorita: ['potenza', 'frenata', 'prevenzione'], giorniSettimana: 3, minutiSeduta: 60, giorniDisponibili: [1, 3, 5],
+    attrezzatura: ['corpo-libero', 'bilanciere', 'rack', 'manubri', 'kettlebell', 'panca', 'box', 'banda', 'cavo', 'palla-medica'],
+    giorniCampo: [2, 4], giorniPartita: [7],
+  });
+  const r = generaBozza({ profilo: pr, esercizi: CATALOGO, opzioni: {} });
+  const perNome = new Map(r.draft.sessions.map((s) => [s.name, new Set(s.exercises.map((pe) => CATALOGO_MAP.get(pe.exerciseId).name))]));
+  const testi = [...r.spiegazione, ...r.correzioni].join('\n');
+  // ogni «Seduta X: … Nome esercizio» parla di un esercizio che sta davvero in quella seduta (o che è stato tolto)
+  for (const m of testi.matchAll(/Seduta ([A-D]): ([^;\n]+)/g)) {
+    const presenti = perNome.get(`Seduta ${m[1]}`);
+    const citati = CATALOGO.filter((e) => m[2].includes(e.name) && !m[2].includes(`tolto ${e.name}`) && !m[2].includes(`aggiunto ${e.name}`));
+    const lunghi = citati.filter((e) => !citati.some((f) => f !== e && f.name.includes(e.name)));
+    for (const e of lunghi) assert.ok(presenti.has(e.name), `«${e.name}» citato in Seduta ${m[1]} ma non c'è`);
+  }
+  const tagli = r.spiegazione.find((t) => t.startsWith('Per stare nei')) || '';
+  for (const parte of tagli.replace(/^Per stare nei \d+ minuti: /, '').split('; ')) {
+    const voci = parte.replace(/^Seduta [A-D]: /, '').split(', ').map((v) => v.replace(/ con .* in meno\.?$/, ''));
+    assert.equal(new Set(voci).size, voci.length, `tagli ripetuti invece che sommati: ${parte}`);
+  }
+  const pes = r.draft.sessions.flatMap((s) => s.exercises.map((pe) => ({ pe, ex: CATALOGO_MAP.get(pe.exerciseId) })));
+  const minPrincipali = Math.min(...pes.filter((x) => x.pe.ruolo === 'principale' || x.ex.ruolo === 'principale').map((x) => x.pe.sets));
+  for (const x of pes.filter((y) => y.ex.categoria === 'prevenzione')) {
+    assert.ok(!(x.pe.sets > 3 && minPrincipali <= 2), `${x.ex.name} a ${x.pe.sets} serie mentre un principale è a ${minPrincipali}`);
+  }
+});

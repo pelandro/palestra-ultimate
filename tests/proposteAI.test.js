@@ -431,3 +431,13 @@ test('richiesta a Claude: priorità e giorni nel profilo, esercizi evitati esclu
   assert.ok(s.currentProgram.qualityChecks.some((c) => /partita/i.test(c.text)), JSON.stringify(s.currentProgram.qualityChecks));
   assert.match(buildRequestText(s), /PRIORITÀ E VINCOLI/);
 });
+
+test('riepilogo: l\'obiettivo scelto basta, quello a parole non è un dato critico mancante (0.43.0)', async () => {
+  const r = mk();
+  await r.saveProfile({ eta: 30, giorniSettimana: 3, minutiSeduta: 60, esperienzaPalestra: '1–3 anni', faseStagione: 'In stagione', obiettivoPrimario: 'Forza', attrezzatura: ['manubri'] });
+  const s = buildSummary(await input(r));
+  assert.ok(!(s.criticalMissing || []).some((x) => /Obiettivi/.test(x)), String(s.criticalMissing));
+  const r2 = mk();
+  await r2.saveProfile({ eta: 30, giorniSettimana: 3, minutiSeduta: 60, esperienzaPalestra: '1–3 anni', faseStagione: 'In stagione', attrezzatura: ['manubri'] });
+  assert.ok((buildSummary(await input(r2)).criticalMissing || []).some((x) => /Obiettivi/.test(x)), 'senza nessun obiettivo resta mancante');
+});

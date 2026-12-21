@@ -335,6 +335,7 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .grid2 > *, .row > .field { min-width: 0; } /* sugli schermi stretti i campi (soprattutto le date) non allargano la riga */
 .grid2 > .card + .card { margin-top: 0; }
+.grid2 > .card:only-child { grid-column: 1 / -1; } /* un riquadro solo occupa tutta la riga, senza un vuoto accanto */
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
 .grid3 .k { font-size: var(--fs-sub); font-weight: 600; }
 
@@ -608,7 +609,7 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .panel .altro { padding-left: 0; margin: -2px 0 8px; min-height: 40px; font-size: var(--fs-sub); color: var(--label-2); max-width: 100%; justify-content: flex-start; }
 .panel .altro > :not(svg) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .panel .altro svg { width: 18px; height: 18px; }
-.panel .altro[aria-expanded='true'] { color: var(--accent-text); }
+.panel .altro[aria-expanded='true'], .panel .rpe-toggle[aria-expanded='true'] { color: var(--label); font-weight: 600; } /* 0.43.0: aperto è --label 600, mai il lime */
 .panel { border-radius: var(--r); padding: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--sel-ring); } /* filo neutro: nel pannello l'unico lime è «Fatta» */
 .panel .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-weight: 700; gap: 8px; }
 .stepper { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
@@ -1085,6 +1086,7 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 .dock-serie .dock-campi .stepper .val input { min-height: 40px; font-size: var(--fs-title2); }
 .dock-serie .dock-campi .stepper .val small { margin-bottom: 0; font-size: var(--fs-cap); letter-spacing: 0.03em; }
 .dock-serie .dock-extra { gap: var(--sp-2); margin: 0; }
+.panel:not(.dock) > .dock-extra { gap: var(--sp-2); } .panel:not(.dock) > .dock-extra .altro { margin: 0; } /* fatica dietro un tocco anche nell'elenco (lavori senza RPE previsto) */
 .dock-serie .dock-extra .btn { margin: 0; min-height: 40px; }
 .dock-serie .dock-extra .altro { margin: 0; }
 .dock-serie .rpe { margin-bottom: var(--sp-2); }

@@ -334,7 +334,12 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     perche[c.pe.id] = c;
     posti[c.pe.id] = posto;
     const nomeScopo = { ipertrofia: 'massa muscolare', moderata: 'seduta moderata', forza: 'forza' }[scopo];
-    return { ex, posto, base: c.pe.sets, pe: { ...c.pe, rationale: `${POSTI[posto].titolo[0].toUpperCase()}${POSTI[posto].titolo.slice(1)}${nomeScopo ? ` · scopo ${nomeScopo}` : ''} (creazione guidata).` } };
+    // minimo della prevenzione quando manca il tempo: le serie della sua prescrizione senza la serie in più della priorità
+    // (la prevenzione non si toglie mai, ma la serie in più non vale più delle serie dei lavori principali)
+    const base = ex.categoria === 'prevenzione' && ctx.priorita.length
+      ? prescrizioneConsigliata(ex, { profilo: { ...profiloPrescrizione, priorita: [] }, ruolo, scopo, metodo: metodo.tipo, usaRpe: ctx.usaRpe }).pe.sets
+      : c.pe.sets;
+    return { ex, posto, base, pe: { ...c.pe, rationale: `${POSTI[posto].titolo[0].toUpperCase()}${POSTI[posto].titolo.slice(1)}${nomeScopo ? ` · scopo ${nomeScopo}` : ''} (creazione guidata).` } };
   };
   const sessions = [];
   const mancanti = () => new Set(confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((v) => v.mancano > 0).map((v) => v.muscolo));
@@ -483,24 +488,42 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   if (ctx.minuti) {
     for (const s of sessions) {
       if (!supersetSempre && opzioni.superset !== false && durata(s) > ctx.minuti) { supersetPerTempo.add(s); sistema(s); }
-      const togli = (x) => { s.esercizi.splice(s.esercizi.indexOf(x), 1); sistema(s); tolti.push(`${s.name}: ${x.ex.name}`); };
+      const togli = (x) => { s.esercizi.splice(s.esercizi.indexOf(x), 1); sistema(s); tolti.push({ s, nome: x.ex.name, via: true }); };
+      const menoSerie = (x) => { x.pe.sets -= 1; const t = tolti.find((y) => y.s === s && y.nome === x.ex.name && !y.via); if (t) t.n += 1; else tolti.push({ s, nome: x.ex.name, n: 1 }); };
       const togliibili = () => s.esercizi.filter((x) => POSTI[x.posto].facoltativo && !protette.some((k) => qualitaDi(x.ex).has(k)));
       while (durata(s) > ctx.minuti && togliibili().length) togli(togliibili().pop());
       const facoltativi = () => s.esercizi.filter((x) => POSTI[x.posto].facoltativo);
       while (durata(s) > ctx.minuti && facoltativi().length > 1) togli(facoltativi().pop());
       const complementari = () => s.esercizi.filter((x) => !principale(x) && x.pe.sets > (x.ex.categoria === 'prevenzione' ? x.base : p('volume.serieMinPrincipale')));
-      while (durata(s) > ctx.minuti && complementari().length) { const x = complementari().sort((a, b) => b.pe.sets - a.pe.sets)[0]; x.pe.sets -= 1; tolti.push(`${s.name}: ${x.ex.name} con una serie in meno`); }
+      while (durata(s) > ctx.minuti && complementari().length) menoSerie(complementari().sort((a, b) => b.pe.sets - a.pe.sets)[0]);
       const principali = () => s.esercizi.filter((x) => principale(x) && x.pe.sets > p('volume.serieMinPrincipale'));
-      while (durata(s) > ctx.minuti && principali().length) { const x = principali().sort((a, b) => b.pe.sets - a.pe.sets)[0]; x.pe.sets -= 1; tolti.push(`${s.name}: ${x.ex.name} con una serie in meno`); }
+      while (durata(s) > ctx.minuti && principali().length) menoSerie(principali().sort((a, b) => b.pe.sets - a.pe.sets)[0]);
       // ultima possibilità: si toglie un esercizio complementare intero (dal fondo della seduta), mai principale, di
       // prevenzione o legato a una priorità, e mai l'ultimo della sua capacità nella seduta
       const interi = () => s.esercizi.filter((x) => !principale(x) && x.ex.categoria !== 'prevenzione' && !ctx.priorita.some((k) => qualitaDi(x.ex).has(k))
         && s.esercizi.some((y) => y !== x && y.ex.categoria === x.ex.categoria));
       while (durata(s) > ctx.minuti && interi().length) togli(interi().pop());
     }
-    if (tolti.length) spiegazione.push(`Per stare nei ${ctx.minuti} minuti: ${tolti.join('; ')}.`);
+    if (tolti.length) {
+      const perSeduta = sessions.map((s) => ({ s, voci: tolti.filter((t) => t.s === s).map((t) => (t.via ? `tolto ${t.nome}` : `${t.nome} con ${t.n === 1 ? 'una serie' : `${t.n} serie`} in meno`)) })).filter((x) => x.voci.length);
+      spiegazione.push(`Per stare nei ${ctx.minuti} minuti: ${perSeduta.map((x) => `${x.s.name}: ${x.voci.join(', ')}`).join('; ')}.`);
+    }
     const lunghe = sessions.filter((s) => durata(s) > ctx.minuti);
     spiegazione.push(lunghe.length ? `${lunghe.map((s) => s.name).join(', ')}: ancora oltre i ${ctx.minuti} minuti senza togliere lavoro principale o di prevenzione; scegli tu che cosa accorciare (vedi i controlli).` : `Ogni seduta è stimata entro i ${ctx.minuti} minuti disponibili.`);
+  }
+
+  // ---- giorni
+  if (ctx.giorni.length) {
+    const g = assegnaGiorni(sessions, ctx);
+    sessions.sort((a, b) => (a.weekdays[0] || SETTE + 1 + a.order) - (b.weekdays[0] || SETTE + 1 + b.order));
+    const prima = new Map(sessions.map((s) => [s.name, s]));
+    sessions.forEach((s, i) => { s.order = i; s.name = `Seduta ${LETTERE[i]}`; });
+    // le spiegazioni scritte finora usano i nomi di prima del riordino: si aggiornano tutte insieme (una sola sostituzione
+    // per testo, così «Seduta A» → «Seduta B» e «Seduta B» → «Seduta A» non si confondono)
+    const rinomina = (t) => t.replace(/\bSeduta ([A-Z])\b/g, (m) => prima.get(m)?.name || m);
+    spiegazione.splice(0, spiegazione.length, ...spiegazione.map(rinomina));
+    correzioni.splice(0, correzioni.length, ...correzioni.map(rinomina));
+    spiegazione.push(g.problemi.length ? `Giorni: ${g.problemi.join('; ')}. Vedi i controlli.` : `Giorni scelti tra quelli disponibili${ctx.partite.length || ctx.campo.length ? ', lontano dalle partite e senza gambe pesanti il giorno prima del campo' : ''}, con le sedute il più distanziate possibile.`);
   }
 
   const coppie = sessions.map((s) => ({ s, c: s.esercizi.slice(1).map((b, i) => (b.pe.abbinato ? `${s.esercizi[i].ex.name} + ${b.ex.name}` : null)).filter(Boolean) })).filter((x) => x.c.length);
@@ -508,14 +531,6 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     spiegazione.push(`Superset (due esercizi alternati serie per serie, un solo recupero a fine giro): ${coppie.map((x) => `${x.s.name}: ${x.c.join(', ')}`).join('; ')}. `
       + `${supersetSempre ? 'Fanno risparmiare tempo' : `Solo dove servono a stare nei ${ctx.minuti} minuti: fanno risparmiare tempo`} con adattamenti simili di forza e massa, ma la seduta si sente più faticosa (MB55). `
       + 'Si abbinano solo lavori complementari compatibili, mai i principali, i salti o la potenza (regole dell\'app). Nell\'editor puoi separarli.');
-  }
-
-  // ---- giorni
-  if (ctx.giorni.length) {
-    const g = assegnaGiorni(sessions, ctx);
-    sessions.sort((a, b) => (a.weekdays[0] || SETTE + 1 + a.order) - (b.weekdays[0] || SETTE + 1 + b.order));
-    sessions.forEach((s, i) => { s.order = i; s.name = `Seduta ${LETTERE[i]}`; });
-    spiegazione.push(g.problemi.length ? `Giorni: ${g.problemi.join('; ')}. Vedi i controlli.` : `Giorni scelti tra quelli disponibili${ctx.partite.length || ctx.campo.length ? ', lontano dalle partite e senza gambe pesanti il giorno prima del campo' : ''}, con le sedute il più distanziate possibile.`);
   }
 
   // ---- volume finale, zone delicate, sedute
