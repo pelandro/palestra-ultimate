@@ -12,6 +12,7 @@
 //    mai a escludere da soli un esercizio.
 // Dati puri.
 import { p } from './parametri.js';
+import { countedSets, isCounted, serieEquivalenti } from './calc.js';
 
 export const MUSCOLI = {
   quadricipiti: 'Quadricipiti', glutei: 'Glutei', ischiocrurali: 'Ischiocrurali', adduttori: 'Adduttori', polpacci: 'Polpacci',
@@ -170,6 +171,32 @@ export function volumeFrazionario(version, exMap, { perSeduta = false } = {}) {
     }
     for (const [m, v] of Object.entries(qui)) tot[m] = (tot[m] || 0) + v * volte;
     sedute.push({ id: s.id, name: s.name, muscoli: Object.fromEntries(Object.entries(qui).map(([m, v]) => [m, arrotonda1(v)])) });
+  }
+  return { muscoli: Object.fromEntries(Object.entries(tot).map(([m, v]) => [m, arrotonda1(v)])), sedute };
+}
+
+// Serie di lavoro SVOLTE per muscolo tra `from` e `to` (date incluse), con lo stesso conteggio frazionario della scheda.
+// Contano solo le sedute svolte (mai saltate, annullate o in corso; delle parziali le serie fatte), mai il riscaldamento;
+// nei lavori unilaterali una serie per lato (calc.serieEquivalenti). Descrive ciò che è registrato: nessun giudizio.
+export function muscoliSvolti(workouts, exMap, from, to) {
+  const peso = p('volume.pesoIndiretto');
+  const tot = {};
+  let sedute = 0;
+  for (const w of workouts || []) {
+    if (!isCounted(w) || w.date < from || w.date > to) continue;
+    let conta = false;
+    for (const e of w.entries || []) {
+      const righe = countedSets(e);
+      const ex = exMap.get(e.exerciseId);
+      if (!righe.length || !ex) continue;
+      const { diretti, indiretti } = muscoliDi(ex);
+      if (!diretti.length) continue;
+      const n = serieEquivalenti(righe.length, e.laterality || ex.laterality);
+      for (const m of diretti) tot[m] = (tot[m] || 0) + n;
+      for (const m of indiretti) tot[m] = (tot[m] || 0) + n * peso;
+      conta = true;
+    }
+    if (conta) sedute += 1;
   }
   return { muscoli: Object.fromEntries(Object.entries(tot).map(([m, v]) => [m, arrotonda1(v)])), sedute };
 }

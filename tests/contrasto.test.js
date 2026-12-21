@@ -64,8 +64,23 @@ for (const [nome, t, sel] of [['scuro', scuro, ':root {'], ['chiaro', chiaro, ":
 // Mappa dei muscoli (0.41.0): il colore dei muscoli allenati si distingue dalla sagoma (elementi grafici: almeno 3:1, WCAG 1.4.11).
 for (const [nome, t] of [['scuro', scuro], ['chiaro', chiaro]]) {
   test(`mappa dei muscoli leggibile nel tema ${nome}`, () => {
-    assert.ok(t['c-muscolo'] && t['mm-corpo'], 'token della mappa mancanti');
-    const r = ratio(t['c-muscolo'], t['mm-corpo']);
-    assert.ok(r >= 3, `c-muscolo su mm-corpo: ${r.toFixed(2)}`);
+    assert.ok(t['c-muscolo'] && t['mm-corpo'] && t['mm-riposo'], 'token della mappa mancanti');
+    for (const fondo of ['mm-corpo', 'mm-riposo']) {
+      const r = ratio(t['c-muscolo'], t[fondo]);
+      assert.ok(r >= 3, `c-muscolo su ${fondo}: ${r.toFixed(2)}`);
+    }
+  });
+}
+
+// Barre dei grafici (0.42.0): palestra e fuori palestra si leggono sul fondo della card (elementi grafici: almeno 3:1). Nel tema
+// scuro sono gli stessi colori dei testi (var(--c-gym), var(--c-torneo)); nel chiaro hanno valori propri, più vivi.
+for (const [nome, t] of [['scuro', scuro], ['chiaro', chiaro]]) {
+  test(`barre dei grafici leggibili nel tema ${nome}`, () => {
+    const palestra = t['g-palestra'] || t['c-gym'];
+    const fuori = t['g-fuori'] || t['c-torneo'];
+    for (const [n, c] of [['palestra', palestra], ['fuori palestra', fuori]]) {
+      const r = ratio(c, t.surface);
+      assert.ok(r >= 3, `${n} su surface: ${r.toFixed(2)}`);
+    }
   });
 }

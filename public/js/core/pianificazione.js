@@ -33,7 +33,7 @@ export function occurrences(programs, from, to) {
       const wd = isoWeekday(date);
       for (const s of v?.sessions || []) {
         if (!s.weekdays?.includes(wd)) continue;
-        out.push({ key: `${p.id}|${s.id}|${date}`, date, programId: p.id, programName: p.name, versionId: v.id, sessionId: s.id, sessionName: s.name, planned: date });
+        out.push({ key: `${p.id}|${s.id}|${date}`, date, programId: p.id, programName: p.name, ...(p.isCurrent ? { schedaAttuale: true } : {}), versionId: v.id, sessionId: s.id, sessionName: s.name, planned: date });
       }
     }
   }

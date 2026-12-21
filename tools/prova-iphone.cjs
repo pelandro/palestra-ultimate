@@ -495,9 +495,9 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» è salvato');
     assert.equal(await fatte(), 1);
     await page.waitForSelector('.restpill');
-    // «Annulla» dall'avviso: la serie torna da fare
-    await page.waitForSelector('.toast:has-text("fatta")');
-    await page.locator('.toast').getByRole('button', { name: 'Annulla' }).tap();
+    // «Annulla» nel timer appena partito (0.42.0: prima era un avviso sopra il timer): la serie torna da fare
+    await page.waitForSelector('.restpill:has-text("fatta")');
+    await page.locator('.restpill').getByRole('button', { name: 'Annulla' }).tap();
     await page.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 0);
     // si rifà e si va avanti: «Copia precedente» e +2,5 kg
     await page.getByLabel('carico (kg)').fill('20'); await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
@@ -1520,10 +1520,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.match(sh.filtro, /blur/, 'il pannello è vetro (sfoca il fondo)');
       assert.ok(alfa(sh.backgroundColor) >= 0.85, `ma resta quasi pieno per leggere bene (opacità ${alfa(sh.backgroundColor)})`);
       await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sh'));
-      // b) avviso in vetro (dopo «Fatta»)
+      // b) avviso in vetro (0.42.0: dopo «Fatta» «Annulla» sta nel timer; l'avviso si prova con lo stesso componente in seduta)
       await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
       await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8');
-      await p.getByRole('button', { name: 'Fatta', exact: true }).tap(); await p.waitForSelector('.toast');
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap(); await p.waitForSelector('.restpill');
+      await p.evaluate(async () => { const { toast } = await import('/js/ui/kit.js'); toast('Prova dell\'avviso', { action: { label: 'Annulla', fn: () => {} }, soloQui: true }); });
+      await p.waitForSelector('.toast');
       assert.match((await stile('.toast')).filtro, /blur/, 'avviso in vetro');
       assert.match((await stile('.restpill')).filtro, /blur/, 'timer di recupero in vetro');
       // c) contenuti pieni: card e pannello della serie restano opachi
@@ -1676,8 +1678,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await bulg.locator('.setrow.done').count(), 1);
       assert.match(await bulg.locator('.setrow.done').textContent(), /Dx e Sx/);
       await shot('serie-dx-sx-fatta', p);
-      // c) «Annulla» dopo «Fatta» riporta da fare entrambi i lati
-      await p.locator('.toast').getByRole('button', { name: 'Annulla' }).tap(); await animazioniFinite(p);
+      // c) «Annulla» dopo «Fatta» (nel timer appena partito) riporta da fare entrambi i lati
+      await p.locator('.restpill').getByRole('button', { name: 'Annulla' }).tap(); await animazioniFinite(p);
       st = await leggi();
       assert.deepEqual(st.bulgaro.slice(0, 2).map((r) => r.done), [false, false], '«Annulla» riapre tutta la serie');
       // d) valori diversi per Dx e Sx: due campi separati, salvati sulle due righe
@@ -1757,7 +1759,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       // il primo «Fatta»: «Fatta» non si sposta di un pixel, il timer compare nella stessa zona, sopra i comandi
       await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8'); await p.getByLabel('ripetizioni (ripetizioni)').blur();
       await p.locator('.dock-serie .fatta').tap();
-      await p.waitForSelector('.dock-serie .restpill'); await p.waitForSelector('.toast');
+      await p.waitForSelector('.dock-serie .restpill'); await p.waitForSelector('.dock-serie .restpill .annulla-rec');
       const z2 = await zona();
       assert.ok(Math.abs(z2.fattaBottom - z1.fattaBottom) <= 1, `«Fatta» resta nello stesso punto (${z1.fattaBottom} → ${z2.fattaBottom})`);
       assert.ok(z2.h > z1.h, 'la zona cresce verso l\'alto per far posto al timer');
@@ -1765,11 +1767,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await p.locator('.setrow.done').count(), 1, 'la prima serie risulta fatta');
       assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 2 di/, 'il comando passa alla serie dopo');
       assert.equal(await p.locator('.sessionbar .titolo').textContent(), (await p.locator('.entry .entry-head h2').first().textContent()).trim(), 'la barra mostra l\'esercizio in corso');
-      await p.waitForTimeout(450); // finita l'animazione d'ingresso dell'avviso
-      const av = await p.evaluate(() => { const t = document.querySelector('.toast').getBoundingClientRect(); const d = document.querySelector('.dock-serie').getBoundingClientRect(); return { tb: t.bottom, dt: d.top }; });
-      assert.ok(av.tb <= av.dt + 1, `l'avviso «Annulla» sta sopra la zona fissa (${Math.round(av.dt - av.tb)} px)`);
+      // (0.42.0) «Annulla» sta nel timer, dentro la zona fissa: intero, visibile e non coperto da altro
+      const av = await p.evaluate(() => { const b = document.querySelector('.dock-serie .restpill .annulla-rec').getBoundingClientRect(); const d = document.querySelector('.dock-serie').getBoundingClientRect(); const sopra = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { dentro: b.top >= d.top - 1 && b.bottom <= d.bottom + 1 && b.left >= d.left - 1 && b.right <= d.right + 1, libero: !!sopra?.closest('.annulla-rec'), h: b.height }; });
+      assert.ok(av.dentro && av.libero, `«Annulla» sta nella zona fissa e non è coperto (${JSON.stringify(av)})`);
+      assert.ok(av.h >= 44, `«Annulla» alto almeno 44 px (${av.h})`);
       // «Annulla» riporta la serie nella zona fissa
-      await p.locator('.toast button').tap(); await p.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 0);
+      await p.locator('.dock-serie .restpill .annulla-rec').tap(); await p.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 0);
       assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 1 di/, 'dopo «Annulla» il comando è di nuovo sulla prima serie');
       // la fatica sta dietro un tocco
       assert.equal(await p.locator('.dock-serie .rpe:not([hidden])').count(), 0, 'la fatica è chiusa finché non serve');

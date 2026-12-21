@@ -20,6 +20,11 @@ const nice = (v) => {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
 };
 const fmtNum = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10).replace('.', ','));
+// Larghezza approssimata di un testo dei grafici (12 px): serve a non tagliare le etichette dell'asse («2000» diventava «200(»)
+// e a non sovrapporre le date sotto le barre.
+const largo = (s) => String(s).length * 7 + 4;
+// Quali etichette mostrare sotto le barre: tante quante ci stanno, contando dall'ultima (che resta sempre: è la più recente).
+const ogniQuante = (etichette, passo, minimo = 1) => Math.max(minimo, Math.ceil(Math.max(...etichette.map(largo)) / passo));
 
 
 // Valore mostrato sopra il grafico; toccando una barra o un punto mostra quel valore.
@@ -35,9 +40,9 @@ function callout(def) {
 
 // points: [{label, sub, segments:[{v, color}], planned?}] — barre impilate, contorno tratteggiato per il previsto.
 export function barChart(points, { unit = '', summary, avg = false, height = 170, fmt = fmtNum, describe } = {}) {
-  const W = 340, H = height, L = 6, R = 30, T = 8, B = 22;
   const tot = (p) => p.segments.reduce((a, s) => a + (s.v || 0), 0);
   const max = nice(Math.max(1, ...points.map((p) => Math.max(tot(p), p.planned || 0))));
+  const W = 340, H = height, L = 6, R = Math.max(24, largo(fmt(max)) + 4), T = 8, B = 22;
   const step = (W - L - R) / Math.max(points.length, 1);
   const bw = Math.max(4, Math.min(26, step * 0.62));
   const y = (v) => T + (1 - v / max) * (H - T - B);
@@ -54,6 +59,7 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
   const sel = el('rect', { x: 0, y: T, width: step, height: H - T - B, rx: 6, style: 'fill:var(--fill)', opacity: 0 });
   svg.append(sel);
   const barre = [];
+  const passoEtichette = ogniQuante(points.map((p) => p.label), step, points.length > 8 ? Math.ceil(points.length / 6) : 1);
   points.forEach((p, i) => {
     const cx = L + step * i + step / 2;
     // il previsto è un contorno attorno alla barra svolta
@@ -67,7 +73,7 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
       barre.push(bar);
       acc += s.v;
     }
-    const lab = points.length <= 8 || i % Math.ceil(points.length / 6) === 0 || i === points.length - 1;
+    const lab = (points.length - 1 - i) % passoEtichette === 0;
     // le etichette ai bordi si allineano verso l'interno: centrate verrebbero tagliate («25» diventava «5»)
     if (lab) svg.append(txt(cx < 14 ? Math.max(1, cx - bw / 2) : cx, H - 6, p.label, cx < 14 ? 'start' : 'middle'));
   });
@@ -93,12 +99,12 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
 // `riferimento`: { media, da, a, etichetta } = una riga (la tua media) e una fascia (± deviazione standard) disegnate dietro la linea.
 export function lineChart(points, { unit = '', color = 'var(--accent-text)', summary, minPoints = 3, fmt = fmtNum, describe, riferimento = null } = {}) {
   if (!enoughForTrend(points, minPoints)) return null;
-  const W = 340, H = 170, L = 6, R = 34, T = 12, B = 22;
   const ys = points.map((p) => p.y);
   let lo = Math.min(...ys, ...(riferimento ? [riferimento.da, riferimento.a] : [])), hi = Math.max(...ys, ...(riferimento ? [riferimento.da, riferimento.a] : []));
   if (lo === hi) { lo -= 1; hi += 1; }
   const pad = (hi - lo) * 0.18;
   lo = Math.max(0, lo - pad); hi += pad;
+  const W = 340, H = 170, L = 6, R = Math.max(28, ...[lo, (lo + hi) / 2, hi].map((v) => largo(fmt(Math.round(v * 10) / 10)) + 4)), T = 12, B = 22;
   const x = (i) => L + (i * (W - L - R)) / (points.length - 1);
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const svg = el('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': describe || `${summary?.k || ''}: da ${fmt(ys[0])} a ${fmt(ys[ys.length - 1])} ${unit} in ${points.length} misure` });
@@ -143,7 +149,8 @@ function dataTable(rows, headers, caption) {
     h('caption', { class: 'sr' }, caption),
     h('thead', null, h('tr', null, headers.map((x) => h('th', { scope: 'col' }, x)))),
     h('tbody', null, rows.map((r) => h('tr', null, r.map((c, i) => (i === 0 ? h('th', { scope: 'row' }, c) : h('td', null, c)))))));
-  return h('details', { class: 'chart-data' }, h('summary', null, 'Mostra i dati in tabella'), h('div', { class: 'tw' }, tbl));
+  // (0.42.0) un comando piccolo e discreto: la tabella serve, ma non deve pesare quanto il grafico
+  return h('details', { class: 'chart-data' }, h('summary', { 'aria-label': 'Mostra i dati in tabella' }, 'Dati in tabella'), h('div', { class: 'tw' }, tbl));
 }
 const dayText = (p) => (p.date ? formatDate(p.date) : p.sub || p.label);
 
@@ -172,10 +179,12 @@ function interact(svg, toIndex, pick, count, labelOf) {
   void labelOf;
 }
 
-export function sparkline(values, color = 'var(--accent-text)') {
+// Linea neutra (0.42.0): il verso lo dice il numero accanto, colorato; il lime resta ai suoi tre usi. Con meno di 3 valori una
+// linea non dice nulla (due punti fanno sempre una retta): non si disegna.
+export function sparkline(values, color = 'var(--label-2)') {
   const W = 64, H = 28;
+  if (!values || values.length < 3) return null;
   const svg = el('svg', { class: 'spark', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' });
-  if (values.length < 2) return svg;
   let lo = Math.min(...values), hi = Math.max(...values);
   if (lo === hi) { lo -= 1; hi += 1; }
   const d = values.map((v, i) => `${i ? 'L' : 'M'}${((i * (W - 4)) / (values.length - 1) + 2).toFixed(1)},${(2 + (1 - (v - lo) / (hi - lo)) * (H - 4)).toFixed(1)}`).join(' ');

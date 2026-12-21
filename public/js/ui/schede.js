@@ -1,5 +1,5 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
-import { cardBlocco } from './blocco.js';
+import { rigaBlocco } from './blocco.js';
 import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, switchEl, cardHead, info } from './kit.js';
 import { replace } from './dom.js';
 import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft, nextSessionIndex } from '../core/programs.js';
@@ -44,13 +44,13 @@ export async function list_(ctx) {
   const root = page({ title: 'Schede', actions: [navButton('piu', { onClick: () => menuNuovaScheda(ctx, daRivedere), label: 'Nuova scheda' })] }, schedeTabs('schede'));
   if (daRivedere) root.append(h('a', { class: 'notice info', href: '#/schede/claude' }, icon('lampadina'), h('div', { class: 'grow' }, `${daRivedere} ${daRivedere === 1 ? 'proposta di Claude da rivedere' : 'proposte di Claude da rivedere'} `, h('b', { style: 'color:var(--accent-text)' }, 'Rivedi'))));
   if (!programs.length) {
-    // stato vuoto: i tre modi restano in vista
-    root.append(section(null, {}, list(
+    // stato vuoto (0.42.0): i quattro modi in un elenco solo, senza un riquadro sotto che ripeteva «Scrivila a mano»
+    root.append(section('Crea la tua prima scheda', {}, list(
       cell({ icon: 'regola', tint: 't-gym', tileLg: true, title: 'Crea con la guida', bold: true, sub: 'Cinque passi, una bozza da modificare: senza AI', href: '#/schede/guidata' }),
       cell({ icon: 'lampadina', tint: 't-ultimate', tileLg: true, title: 'Chiedi una scheda a Claude', bold: true, sub: 'Una proposta basata sui tuoi dati, che approvi tu', href: '#/schede/claude' }),
-      cell({ icon: 'carica', tint: 't-gray', tileLg: true, title: 'Importa una scheda', bold: true, sub: 'Incolla il testo di una scheda', href: '#/schede/importa' }))));
-    root.append(empty('schede', 'Nessuna scheda', 'Creala con uno dei modi qui sopra, oppure a mano. Puoi anche allenarti con una seduta libera da Oggi.',
-      h('a', { class: 'btn primary block', href: '#/schede/nuova' }, icon('piu'), 'Scrivila a mano')));
+      cell({ icon: 'matita', tint: 't-gray', tileLg: true, title: 'Scrivila a mano', bold: true, sub: 'Sedute ed esercizi scelti da te', href: '#/schede/nuova' }),
+      cell({ icon: 'carica', tint: 't-gray', tileLg: true, title: 'Importa una scheda', bold: true, sub: 'Incolla il testo di una scheda', href: '#/schede/importa' })),
+      groupF('Puoi anche allenarti senza scheda, con una seduta libera da Oggi.')));
   } else {
     const cur = programs.find((p) => p.isCurrent);
     const versioneDi = (p) => p.versions.find((x) => x.id === p.activeVersionId) || p.versions[p.versions.length - 1];
@@ -72,17 +72,15 @@ export async function list_(ctx) {
       const sessione = occ ? null : v.sessions[idx];
       const prossima = occ ? `${occ.date === oggi ? 'Oggi' : capitalize(GIORNI_NOMI[isoWeekday(occ.date) - 1])}: ${occ.sessionName}` : sessione ? `Prossima: ${sessione.name}` : null;
       const inizia = () => (occ ? openOccurrence(ctx, occ) : conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, cur.id, v.id, sessione.id); ctx.go(`#/seduta/${w.id}`); }));
-      root.append(section('Scheda attuale', {}, h('div', { class: 'card' },
-        h('h3', null, cur.name),
-        h('p', { class: 'muted mt-1' }, [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · ')),
-        prossima ? h('p', { class: 'mt-2' }, prossima) : null,
-        h('div', { class: 'row mt-4' },
-          prossima ? h('button', { class: 'btn primary grow', onClick: inizia }, icon('play'), occ && occ.date === oggi ? 'Inizia la seduta' : 'Inizia la prossima') : null,
-          h('a', { class: `btn ${prossima ? 'gray' : 'primary'} grow`, href: `#/schede/${cur.id}` }, 'Apri')))));
+      // (0.42.0) la scheda si apre toccandola (prima c'era anche «Apri»); sotto, nella stessa lista, la prossima seduta con «Inizia»
+      root.append(section('Scheda attuale', {}, list(
+        cell({ icon: 'schede', tint: 't-gym', tileLg: true, title: cur.name, bold: true, sub: [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · '), href: `#/schede/${cur.id}` }),
+        prossima ? h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, prossima)),
+          h('button', { class: 'btn primary sm', onClick: inizia }, icon('play'), occ && occ.date === oggi ? 'Inizia' : 'Inizia la prossima')) : null)));
     }
     const others = programs.filter((p) => p.id !== cur?.id);
     if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(riga))));
-    root.append(section(null, {}, list(cell({ icon: 'piu', tint: 't-gray', title: 'Nuova scheda…', onClick: () => menuNuovaScheda(ctx, daRivedere) }))));
+    // (0.42.0) i modi di creare una scheda stanno nel «+» in alto: niente riga che lo ripete
   }
   if (archived.length) {
     const box = h('div', { class: 'mt-2', hidden: true }, list(...archived.map((p) => cell({ title: p.name, sub: 'Archiviata', href: `#/schede/${p.id}` }))));
@@ -92,6 +90,20 @@ export async function list_(ctx) {
   return root;
 }
 export { list_ as list };
+
+// Superset della seduta come lettere: la prima coppia A1/A2, la seconda B1/B2… (`abbinato` sta sulla seconda prescrizione).
+function etichetteSuperset(esercizi) {
+  const out = [];
+  let lettera = 0;
+  esercizi.forEach((pe, i) => {
+    if (pe.abbinato && i > 0) {
+      const L = String.fromCharCode(65 + lettera++);
+      out[i - 1] = { etichetta: `${L}1`, posto: 'primo' };
+      out[i] = { etichetta: `${L}2`, posto: 'secondo' };
+    }
+  });
+  return out;
+}
 
 const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata' };
 
@@ -133,9 +145,10 @@ export async function detail(ctx, { id }) {
     if (!prog.archived) {
       if (isCurrent) {
         const anyDays = v.sessions.some((x) => x.weekdays?.length);
-        out.push(h('div', { class: 'card' }, cardHead('spunta', 'Scheda attuale', { tint: 't-gym' }),
-          h('p', { class: 'small' }, anyDays ? (open ? `In calendario dal ${formatDate(open.start)}.` : 'Le sedute compaiono nel calendario nei giorni scelti.') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza.'),
-          cardBlocco(ctx, prog)));
+        // (0.42.0) lo stato è una riga (non una scheda con titolo e testo) e il blocco una riga normale con il suo valore
+        out.push(list(
+          cell({ icon: 'spunta', tint: 't-gym', title: 'Scheda attuale', sub: anyDays ? (open ? `In calendario dal ${formatDate(open.start)}` : 'Le sedute compaiono nel calendario nei giorni scelti') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza', chevron: false }),
+          rigaBlocco(ctx, prog)));
       } else {
         out.push(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.'),
           h('button', { class: 'btn primary block mt-3', onClick: async () => {
@@ -157,12 +170,15 @@ export async function detail(ctx, { id }) {
         recenti.length ? cell({ title: 'Durate registrate di recente', value: recenti.map((w) => w.durationMin).join(' · ') + ' min' }) : null) : null;
       out.push(h('section', { class: 'sec' },
         h('div', { class: 'sec-head' }, h('h2', null, s.name),
-          !prog.archived ? h('button', { class: 'btn sm gray', 'aria-label': `Inizia ${s.name}`, onClick: () => avviaSedutaScheda(ctx, prog.id, v.id, s.id) }, icon('play'), 'Inizia') : null),
+          // (0.42.0) un comando di testo con ▶: il pulsante pieno pesava come il titolo della seduta
+          !prog.archived ? h('button', { class: 'btn sm plain inizia-seduta', 'aria-label': `Inizia ${s.name}`, onClick: () => avviaSedutaScheda(ctx, prog.id, v.id, s.id) }, icon('play'), 'Inizia') : null),
         h('div', { class: 'row between gg-riga' }, giorniPallini(s.weekdays || []),
           d ? h('span', { class: 'foot num' }, `≈ ${d.minuti} min`, minutiDisponibili && d.secondi > minutiDisponibili * 60 ? ` · oltre i ${minutiDisponibili}` : '', info('Durata stimata', dettagliDurata, NOTA_DURATA)) : null),
-        list(...(s.exercises.length ? s.exercises.map((pe) => {
+        list(...(s.exercises.length ? s.exercises.map((pe, i) => {
           const ex = exMap.get(pe.exerciseId);
-          return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [describePlan(pe, ex?.measure), pe.intent].filter(Boolean).join(' · '), onClick: () => ex && showExercise(ex) });
+          // (0.42.0) superset come A1/A2 (B1/B2…) con una parentesi a sinistra, al posto di «superset con l'esercizio prima»
+          const ss = etichetteSuperset(s.exercises)[i];
+          return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [ss?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure), pe.intent].filter(Boolean).join(' · '), cls: ss ? `ss ss-${ss.posto}` : '', onClick: () => ex && showExercise(ex) });
         }) : [cell({ title: 'Nessun esercizio' })]))));
     }
     // com'è andata e progressione stanno subito sotto le sedute: sono le due domande che si fanno guardando la scheda
@@ -235,7 +251,11 @@ export async function editor(ctx, params) {
   const sessionsBox = h('div');
   const statoControlli = h('div'); // riga «Controlli sulla scheda», aggiornata a ogni modifica
   const name = h('input', { type: 'text', value: draft.name, placeholder: 'Per esempio: Blocco di forza', 'aria-label': 'Nome della scheda', onInput: (e) => { draft.name = e.target.value; touch(); } });
-  const goal = h('input', { type: 'text', value: draft.goal, placeholder: 'Obiettivo (facoltativo)', 'aria-label': 'Obiettivo', onInput: (e) => { draft.goal = e.target.value; touch(); } });
+  // (0.42.0) l'obiettivo va a capo e si vede per intero (un campo di una riga lo tagliava); resta una frase sola, senza a capo
+  const adatta = (el) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; };
+  const goal = h('textarea', { rows: 1, class: 'campo-riga', placeholder: 'Obiettivo (facoltativo)', 'aria-label': 'Obiettivo', onInput: (e) => { const t = e.target.value.replace(/\n+/g, ' '); if (t !== e.target.value) e.target.value = t; draft.goal = t; adatta(e.target); touch(); } });
+  goal.value = draft.goal || '';
+  requestAnimationFrame(() => adatta(goal));
   // spostando un esercizio o una seduta gli elementi scivolano al loro posto (si vede che cosa si è mosso)
   const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; flip(sessionsBox, () => { [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); draw(); }); };
 

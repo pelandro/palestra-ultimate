@@ -1,5 +1,5 @@
 // Blocco di una scheda: durata in settimane e settimana più leggera (facoltativi). Solo indicazioni dell'utente: nulla cambia da solo.
-import { h, icon, openSheet, sheetBar, segmented, switchEl, toast, cardHead } from './kit.js';
+import { h, icon, openSheet, sheetBar, segmented, switchEl, toast, cardHead, cell } from './kit.js';
 import { BLOCCHI_SETTIMANE, statoBlocco, bloccoValido } from '../core/blocco.js';
 import { p } from '../core/parametri.js';
 import { dateStr, formatDate } from '../core/dates.js';
@@ -29,13 +29,12 @@ export function apriBlocco(ctx, prog) {
   });
 }
 
-// Riga di stato per il dettaglio della scheda: «Settimana 3 di 6» oppure l'invito a impostare un blocco.
-export function cardBlocco(ctx, prog) {
+// Riga del blocco nel dettaglio della scheda (0.42.0: una riga normale con valore e freccia, non un pulsante «Modifica»).
+export function rigaBlocco(ctx, prog) {
   const st = statoBlocco({ program: prog, today: dateStr() });
-  return h('div', { class: 'row between mt-3' },
-    h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, st ? st.testo : 'Blocco'),
-      h('div', { class: 'foot' }, st ? (st.finito ? 'È il momento di rivederla.' : st.scarico ? 'Settimana più leggera: riduci le serie se vuoi.' : `Fino al ${formatDate(st.fine)}`) : 'Scegli per quante settimane seguirla (facoltativo).')),
-    h('button', { class: 'btn sm gray', onClick: () => apriBlocco(ctx, prog) }, st || prog.blocco ? 'Modifica' : 'Imposta'));
+  return cell({ icon: 'calendario', tint: 't-gray', title: 'Blocco', value: st ? st.testo : prog.blocco ? 'Impostato' : 'Nessuno',
+    sub: st ? (st.finito ? 'È il momento di rivederla' : st.scarico ? 'Settimana più leggera: riduci le serie se vuoi' : `Fino al ${formatDate(st.fine)}`) : 'Per quante settimane seguirla (facoltativo)',
+    onClick: () => apriBlocco(ctx, prog) });
 }
 
 // Fine del blocco, in Oggi: com'è andata e come preparare la scheda successiva. Si chiude e non ricompare per lo stesso blocco.

@@ -69,8 +69,9 @@ export async function hub(ctx) {
   }
 
   // ---------------------------------------------------------------- 1. richiesta
-  const anteprima = h('div');
-  const bottoni = h('div', { class: 'stack' });
+  // (0.42.0) avviso, «Cosa viene copiato» e pulsanti con lo stesso respiro di 16 px (prima erano attaccati in modi diversi)
+  const anteprima = h('div', { class: 'colonna-4 mt-4' });
+  const bottoni = h('div', { class: 'stack mt-4' });
   const stato = { testo: '', summary: null };
 
   function aggiorna() {
@@ -83,10 +84,10 @@ export async function hub(ctx) {
     replace(anteprima,
       summary.criticalMissing?.length ? notice('warn', h('span', null, 'Nel profilo mancano dati importanti (', summary.criticalMissing.join(', '), '). Claude ti farà delle domande invece di inventarli. ', h('a', { class: 'fw-6', href: '#/profilo/dati' }, 'Compila il profilo'))) : null,
       // una sola riga: si apre solo per vedere che cosa contiene la richiesta
-      list(cell({ icon: 'lista', title: 'Cosa viene copiato', sub: `${ri.caratteri.toLocaleString('it-IT')} caratteri · il nome non viene mai incluso`, value: stato.dettagli ? 'Chiudi' : 'Mostra', onClick: () => { stato.dettagli = !stato.dettagli; aggiorna(); } })),
+      list(cell({ icon: 'lista', title: 'Cosa viene copiato', sub: 'Il tuo nome non viene mai incluso', value: stato.dettagli ? 'Chiudi' : 'Mostra', onClick: () => { stato.dettagli = !stato.dettagli; aggiorna(); } })),
       stato.dettagli ? h('div', { class: 'card' },
         h('div', { class: 'stack small' }, ri.righe.map((x) => h('div', null, x))),
-        h('p', { class: 'foot mt-3' }, `Circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token.`),
+        h('p', { class: 'foot mt-3' }, `${ri.caratteri.toLocaleString('it-IT')} caratteri, circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token.`),
         h('button', { class: 'btn sm gray mt-3', 'aria-expanded': String(!!stato.mostra), onClick: () => { stato.mostra = !stato.mostra; aggiorna(); } }, stato.mostra ? 'Nascondi il testo' : 'Mostra il testo completo'),
         completo) : completo);
   }
@@ -146,7 +147,7 @@ export async function hub(ctx) {
 
   // ---------------------------------------------------------------- 2. risposta
   const esito = h('div', { class: 'mt-3' });
-  const ta = h('textarea', { class: 'fs-sub', style: 'min-height:160px;font-family:ui-monospace,Menlo,monospace', placeholder: 'Incolla qui la risposta di Claude', 'aria-label': 'Risposta di Claude', spellcheck: 'false' });
+  const ta = h('textarea', { class: 'fs-sub incolla-json', placeholder: 'Incolla qui la risposta di Claude', 'aria-label': 'Risposta di Claude', spellcheck: 'false' });
   async function controlla() {
     // si accettano gli esercizi offerti nella richiesta (se non sono stati inclusi quelli generali, non si accettano)
     const offerti = (stato.summary?.allowedExercises || input.exercises).map((e) => e.id);

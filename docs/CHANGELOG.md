@@ -1,5 +1,39 @@
 # Cronologia delle modifiche
 
+## 0.42.0
+
+Revisione di interfaccia, catalogo e mappa dei muscoli.
+
+**Mappa dei muscoli**
+- Sagoma ridisegnata: testa, collo, busto e gambe in un'unica forma morbida, braccia staccate dal busto, muscoli divisi nei loro capi (tre capi del quadricipite, retto dell'addome a riquadri e obliqui, deltoide posteriore e cuffia, gluteo medio e grande, gemelli e soleo). I muscoli non coinvolti hanno un tono proprio (`--mm-riposo`), così la sagoma si legge anche quando non c'è nulla di colorato.
+- **Muscoli allenati** in Progressi → Riepilogo: la stessa mappa con le serie di lavoro svolte nel periodo scelto, per muscolo (riscaldamento e sedute non svolte esclusi, unilaterali per lato). Sostituisce l'elenco «Serie per gruppo muscolare», che diceva le stesse cose in modo meno preciso. Solo descrizione: nessun punteggio di recupero o prontezza.
+
+**Catalogo**
+- «Quando fermarsi» scritto per ogni esercizio (`core/quandoFermarsi.js`): segnali di tecnica concreti al posto della frase generica uguale per tutti. Nei salti: smettere quando calano altezza o qualità dell'atterraggio.
+- Termini inglesi tradotti («upper body», «hip hinge») e nota di «Come proporlo» in una riga.
+
+**Interfaccia**
+- Seduta: con «Avvia» accanto, «Copia» è solo un'icona e «Fatta» non si accorcia più; «Valori diversi per Dx e Sx» ha un'icona e non sembra un titolo; l'avviso dopo «Fatta» si appoggia sopra il timer di recupero anche con il testo grande.
+- Calendario: le righe di «In arrivo» non ripetono il nome della scheda attuale; tolto il link «Elenco» che ripeteva la scheda in alto.
+- Schede: «Inizia» al posto di «Inizia la seduta» (non va più a capo).
+- Progressi → Esercizi: data breve, misura della percentuale nella riga sotto, niente percentuale né linea quando l'andamento è piatto.
+- I tuoi dati dell'esercizio: nell'elenco delle sedute le serie uguali si raggruppano («60 kg × 6 (×2)»).
+- Pagina dell'esercizio: «Modifica i link» / «Fine» al posto di «Gestisci i link».
+
+**Revisione estetica** (analisi di tutte le schermate secondo le linee guida Apple; nessun cambio di logica né informazione tolta)
+- Lime solo per pulsante principale, avanzamento e giorno di oggi: «Termina», avatar del Profilo, bordo del pannello della serie, linee piccole dei grafici e icona degli stati vuoti diventano neutri.
+- Grafici: colori delle barre leggibili anche nel tema chiaro (`--g-palestra`, `--g-fuori`, contrasto ≥ 3:1 verificato), etichette dell'asse che non si accavallano, «Dati in tabella» discreto, linee piccole solo con almeno 3 misure.
+- Periodi in una capsula unica che non va a capo; sezioni che si aprono con titolo, sottotitolo e freccia; «Tutte (n)» come ultima riga degli elenchi.
+- Progressi: «Sto diventando un atleta migliore?» è una riga in cima al Riepilogo; avviso della settimana più carica su una riga con «ⓘ»; Esercizi con «Ordina: Recenti ⌄»; Test con il valore a destra e la variazione come freccia colorata, senza doppioni («Altri test» solo per i test tuoi fuori dall'analisi), senza la sezione «Costanza in palestra» e con «Giornata dei test» come riga.
+- Recupero: scala da 1 a 5 detta una volta; «Come stai oggi?» è una riga con «Non oggi»; introduzione in una riga con «ⓘ».
+- «Com'è andata»: totali in grande, costanza nella stessa riga delle sedute, periodi brevi («Tutto», «8 settimane», «4 settimane»).
+- Seduta: esercizi chiusi in un elenco solo; «Annulla» nel timer appena partito; gettone della gara più leggero; «⋯» discreto.
+- Schede: niente «Apri» né riga «Nuova scheda…» (si tocca la scheda; il «+» in alto crea); stato e blocco come righe; «Inizia» di testo con ▶; superset come A1/A2 con una parentesi; stato vuoto con i quattro modi in un elenco.
+- Editor: giorni non scelti solo come contorno; obiettivo che va a capo. Creazione guidata con titolo grande, una frase iniziale e solo la freccia sulle risposte.
+- Chiedi a Claude: «Cosa viene copiato» senza il numero di caratteri (resta nel dettaglio), spazi uguali tra avviso, righe e pulsante, campo della risposta in caratteri normali finché è vuoto.
+- Esercizi: nel catalogo solo le stelle piene e, sotto l'intestazione del gruppo, solo il movimento; pagina dell'esercizio con una riga delle caratteristiche (resto dietro «ⓘ»), mappa più piccola in alto, «Modifica i link» come riga.
+- Calendario (Elenco) senza i kg nelle righe e senza l'etichetta sopra la ricerca; Oggi vuota con le altre strade in un elenco; Profilo con avatar e riquadri neutri e «Dettagli tecnici» come riga; Impostazioni con le spiegazioni lunghe dietro «ⓘ»; Dati atleta con lo storico in righe corte che si aprono.
+
 ## 0.41.0
 
 **Mappa dei muscoli** (proposta della revisione del prodotto, `docs/REVISIONE_PRODOTTO.md`, 4.5).

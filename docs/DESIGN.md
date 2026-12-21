@@ -72,7 +72,7 @@ Tutti token; contrasto ≥ 4,5:1 nei due temi (`tests/contrasto.test.js`).
 | Testo nel colore d'accento | `--accent-text` | lime | verde scuro leggibile |
 | Scelta selezionata (0.34.0) | `--sel-bg`, `--sel-ring` | #48484a, filo neutro | bianco, filo neutro |
 | Palestra / Ultimate / Gare / Riposo / Test | `--c-gym` (verde-giallo spento, **non** il lime), `--c-ultimate`, `--c-torneo`, `--c-riposo`, `--c-test` | | |
-| Mappa dei muscoli (0.41.0) | `--c-muscolo` (corallo, **non** il lime), sagoma `--mm-corpo`; diretti pieni, indiretti tenui con bordo tratteggiato | #ff8a65 / #48484a | #b5400f / #d1d1d6 |
+| Mappa dei muscoli (0.41.0, ridisegnata nella 0.42.0) | `--c-muscolo` (corallo, **non** il lime), sagoma `--mm-corpo`, muscoli a riposo `--mm-riposo`; diretti pieni, indiretti tenui con bordo tratteggiato | #ff8a65 / #343437 / #545459 | #b5400f / #e1e1e6 / #c5c5cc |
 | Esito: fatto / parziale / saltato | `--ok`, `--partial`, `--skip` (sempre con la forma: ●, ◆, ✕) | | |
 | Distruttivo | `--danger` | | |
 | Informazione | `--info` | | |
@@ -90,7 +90,7 @@ Bersaglio minimo 44 × 44 px (HIG). Tutti hanno lo stato premuto (scala 0,97 e l
 | Testo | `.btn.plain` | 50 (sm 44) | 8 | — | body 600 | nessuno sfondo / `--label` | «Mostra altro», «Aggiungi serie», «Dettagli tecnici» |
 | Distruttivo | `.btn.danger` | 50 (sm 44) | 20 | come sopra | body 600 | `--danger` 14% / `--danger` | annullare, eliminare (mai il ruolo principale) |
 | Icona | `.iconbtn` | 44 tondo (`.sm` 40 con area di tocco estesa a 46) | — | 50% | — | `--fill` / `--label`; `.ghost` senza sfondo in `--label`; `.ghost.neutro` in `--label-2` per i comandi di riga | menu «…», chiudi, sposta |
-| Barra | `.navbtn` (`.strong` = conferma) | 44 | 6 | `--r-sm` | body (600 se strong) | `--label`; vetro nelle barre; «Termina» in seduta resta `--accent-text` | «Salva», «+», «Termina» |
+| Barra | `.navbtn` (`.strong` = conferma) | 44 | 6 | `--r-sm` | body (600 se strong) | `--label`; vetro nelle barre; «Termina» in seduta `--label` 600 (0.42.0: non più lime) | «Salva», «+», «Termina» |
 | Link nel testo | `.linkbtn` | 24 (dentro un paragrafo) | 0 | — | eredita | `--label` 600, sottolineato | collegamenti dentro un testo |
 
 Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prima del testo (dopo solo per «Avanti»).
@@ -99,11 +99,14 @@ Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prim
 
 - **Controllo segmentato** (`segmented()`): capsula con cursore grigio che scivola; per scegliere una vista o un valore (al massimo
   circa 5 voci su iPhone, HIG). Etichette brevi, sostantivi.
-- **Filtri e periodi** (`segmented(..., { piccolo: true })`, `.chip`, giorni della scheda, RPE): capsule separate; **stato selezionato
+- **Periodi** (`segmented(..., { piccolo: true })`, 0.42.0): una capsula sola su `--fill` (pulsanti da 40 px, area di tocco 44), larga
+  quanto le voci, che scorre invece di andare a capo; la voce scelta ha lo stato selezionato neutro qui sotto.
+- **Filtri** (`.chip`, giorni della scheda, RPE): capsule separate; **stato selezionato
   unico in tutta l'app, neutro** (0.34.0): fondo `--sel-bg` (più chiaro della superficie), filo di 1,5 px `--sel-ring`, testo
   `--label` in peso 600: come i controlli segmentati di iOS. Prima (0.26.0) era la tinta d'accento. **Il lime ha tre usi soli**: il
   pulsante principale (`.btn.primary`, «Fatta», «Inizia»), l'avanzamento (barre e linee che si riempiono) e il giorno di oggi;
-  «Termina» in seduta resta lime perché è l'azione della schermata. Link, azioni di testo e voci della barra sono `--label` in
+  dalla 0.42.0 anche «Termina», l'avatar del Profilo, il bordo del pannello della serie, le linee piccole (sparkline) e l'icona
+  degli stati vuoti sono neutri. Link, azioni di testo e voci della barra sono `--label` in
   peso 600 (con link dentro un testo sottolineati): se tutto è lime, niente lo è. Il colore della palestra (`--c-gym`) è un
   verde-giallo spento, solo per icone e punti di categoria. Il contrasto è verificato in `tests/contrasto.test.js`.
 - **Spiegazioni a un tocco** (0.26.0, `info()`, `section(titolo, { info })`, `cardHead(…, { info })`, `groupF`): visibile una riga al
@@ -113,6 +116,7 @@ Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prim
   avviso di sicurezza solo dentro una «ⓘ».
 - **Intestazione di una card** (`cardHead`): icona nel colore della categoria, titolo neutro.
 - **Interruttori** (`switchEl`): acceso in verde (`--ok`); **giorni** (`.daypick`, tondi da 44) e **RPE** (`.rpe`): selezione neutra come sopra.
+  Nell'editor della scheda (0.42.0) il giorno non scelto è solo un contorno sottile con il testo `--label-2`.
 
 ## Liste, card, pannelli
 
@@ -221,3 +225,29 @@ continua; con «Riduci movimento» non si anima. Le molle della barra delle sche
 | Pannelli brevi; per flussi lunghi un'alternativa al pannello (Sheets) | creazione guidata come pagina a passi, non pannello |
 | Meno parole; verbi sui pulsanti; prossimi passi chiari negli stati vuoti (Writing) | revisione dei testi, «Avanti», «Controlla le risposte», «Mostra la bozza» |
 | Errori accanto al campo (Writing) | profilo: errori sotto i campi |
+
+## Revisione estetica 0.42.0
+
+Dalla revisione estetica (analisi di tutte le schermate secondo le HIG), senza cambiare logica né togliere informazioni.
+
+- **Grafici**: barre della palestra `--g-palestra` e di ciò che si fa fuori `--g-fuori` (nel tema chiaro più scuri del colore di
+  categoria: contrasto ≥ 3:1 sulla superficie, verificato in `tests/contrasto.test.js`); etichette dell'asse che non si accavallano
+  (una ogni tante, ancorate all'ultima); «Dati in tabella» piccolo e a destra; linee piccole (`sparkline`) neutre e solo con almeno 3 punti.
+- **Sezioni che si aprono** (`.sec-toggle`): titolo di sezione con una riga di sottotitolo e la freccia che ruota; `aria-expanded`.
+- **Elenchi lunghi** (`elencoConResto` in `kit.js`): le prime righe e, come ultima riga dello stesso elenco, «Tutte (n)» / «Mostra
+  tutti (n)» / «Mostra meno» (`.cell.altre`, `--label` 600). Mai una scritta staccata sotto.
+- **Azioni riconoscibili**: «Giornata dei test», «Controlla aggiornamenti», «Mostra di nuovo i suggerimenti chiusi», «Modifica i link»,
+  «Blocco» della scheda e le strade di Oggi vuota sono righe con icona; «Ordina: Recenti ⌄» apre le scelte in un pannello.
+- **Variazioni nei test** (`.delta`): la freccia segue il numero (↑ sale, ↓ scende, = entro la variabilità), il colore dice se è un passo
+  avanti (verde) o indietro (rosso); l'etichetta completa («Migliorato»…) resta nel `title` e per i lettori di schermo.
+- **Seduta**: gli esercizi chiusi uno dopo l'altro formano un elenco solo con i separatori; «⋯» discreto (`--label-2`, 20 px, area 44);
+  dopo «Fatta», se parte il recupero, «Annulla» sta nel timer per 5 secondi (senza un avviso sopra); il gettone della gara è
+  un'etichetta grigia bassa (26 px) dentro un'area di tocco di 40.
+- **Scheda**: stato e blocco come righe; «Inizia» di ogni seduta è un comando di testo con ▶; i superset sono A1/A2 (B1/B2…) nel
+  sottotitolo con una parentesi a sinistra (`.cell.ss`).
+- **Pagina dell'esercizio**: gruppo, ruolo e attrezzatura in una riga (il resto dietro «ⓘ»), mappa alta circa 200 px subito sotto.
+  Nel catalogo solo le stelle piene (il preferito si mette dalla stella in alto nella pagina dell'esercizio); il selettore degli
+  esercizi le mostra tutte.
+- **Testi lunghi**: una riga e «ⓘ» (avviso della settimana più carica, introduzione di Recupero e di «Com'è andata», interruttori
+  delle Impostazioni).
+

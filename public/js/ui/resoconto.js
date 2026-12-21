@@ -1,6 +1,6 @@
 // «Com'è andata»: resoconto di una scheda in un periodo (core/resoconto.js). Descrive ciò che è stato registrato, senza voti né cause.
 // Si apre dal dettaglio della scheda e compare in forma breve quando si cambia scheda attuale.
-import { h, icon, page, section, list, cell, segmented, groupF, notice, empty, openSheet, sheetBar, cardHead } from './kit.js';
+import { h, icon, page, section, list, cell, segmented, groupF, notice, empty, openSheet, sheetBar, cardHead, info, elencoConResto } from './kit.js';
 import { replace } from './dom.js';
 import { resocontoPeriodo, periodoScheda } from '../core/resoconto.js';
 import { formatDate, formatShort, dateStr, addDays, weekStart } from '../core/dates.js';
@@ -11,7 +11,8 @@ import { loadData } from './azioni.js';
 
 const fmtN = (v, dec = 1) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',');
 const ESITO = { 'in-linea': 'in linea con', 'piu-alta': 'più alta di', 'piu-bassa': 'più bassa di' };
-const PERIODI = [['tutto', 'Tutto il periodo'], ['8', 'Ultime 8 sett.'], ['4', 'Ultime 4 sett.']];
+// (0.42.0) etichette corte: stanno su una riga anche a 320 px (il periodo esatto è scritto nell'intestazione delle Sedute)
+const PERIODI = [['tutto', 'Tutto'], ['8', '8 settimane'], ['4', '4 settimane']];
 
 // Carica tutto ciò che serve a calcolare il resoconto di una scheda.
 export async function datiResoconto(ctx) {
@@ -46,7 +47,8 @@ export async function view(ctx, { id, query }) {
   if (!intero) { root.append(empty('schede', 'Nessun dato', 'Questa scheda non è ancora stata seguita: dopo le prime sedute qui trovi com\'è andata.')); return root; }
   let sel = ['8', '4'].includes(query?.get('s')) ? query.get('s') : 'tutto';
   const corpo = h('div');
-  root.append(h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, `Dal ${formatDate(intero.from)} al ${formatDate(intero.to)}. Descrive ciò che hai registrato: non dà voti e non dice perché le cose sono andate così.`),
+  root.append(h('p', { class: 'muted row gap-1', style: 'margin:0 var(--sp-1) var(--sp-3)' }, h('span', null, 'Descrive ciò che hai registrato, senza voti né cause.'),
+    info('Com\'è andata', `La scheda è stata seguita dal ${formatDate(intero.from)} al ${formatDate(intero.to)}. Il resoconto descrive ciò che hai registrato: non dà voti e non dice perché le cose sono andate così. Il riscaldamento non conta e i dati mancanti non si stimano.`)),
     segmented(PERIODI, sel, (v) => { sel = v; history.replaceState(null, '', `#/schede/${id}/resoconto${v === 'tutto' ? '' : `?s=${v}`}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {
@@ -58,17 +60,19 @@ export async function view(ctx, { id, query }) {
     const s = r.sedute;
     blocchi.push(h('div', { class: 'card' }, cardHead('schede', 'Sedute', { tint: 't-gym', when: `${formatShort(r.periodo.from)} – ${formatShort(r.periodo.to)}` }),
       h('div', { class: 'big' }, String(s.svolte + s.parziali), h('small', null, s.svolte + s.parziali === 1 ? ' seduta svolta' : ' sedute svolte')),
-      h('p', { class: 'foot mt-1' }, [s.parziali ? `${s.parziali} parziali` : null, s.saltate ? `${s.saltate} saltate` : null, s.fuoriScheda ? `${s.fuoriScheda} fuori scheda` : null, s.allaSettimana ? `${fmtN(s.allaSettimana)} a settimana` : null].filter(Boolean).join(' · ') || ' '),
-      s.previste ? h('p', { class: 'mt-2' }, `Costanza: ${s.previsteSvolte} su ${s.previste} previste (${s.costanzaPct}%).`) : null));
+      // (0.42.0) la costanza sta nella stessa riga: prima ripeteva in una frase il numero appena scritto in grande
+      h('p', { class: 'foot mt-1' }, [s.previste ? `${s.previsteSvolte} delle ${s.previste} previste (${s.costanzaPct}%)` : null, s.parziali ? `${s.parziali} parziali` : null, s.saltate ? `${s.saltate} saltate` : null, s.fuoriScheda ? `${s.fuoriScheda} fuori scheda` : null, s.allaSettimana ? `${fmtN(s.allaSettimana)} a settimana` : null].filter(Boolean).join(' · ') || ' ')));
     // volume, con le serie per settimana
     if (!r.vuoto) {
       const svolte = dati.workouts.filter((w) => w.source?.programId === prog.id && isCounted(w));
       const settimane = [];
       for (let d = weekStart(r.periodo.from); d <= r.periodo.to && settimane.length < 60; d = addDays(d, 7)) settimane.push(d);
-      const punti = settimane.map((d) => ({ label: formatShort(d), sub: `Settimana del ${formatDate(d)}`, segments: [{ v: volumeSvolto(svolte, exMap, d, addDays(d, 6)).serie, color: 'var(--c-gym)' }] }));
+      const punti = settimane.map((d) => ({ label: formatShort(d), sub: `Settimana del ${formatDate(d)}`, segments: [{ v: volumeSvolto(svolte, exMap, d, addDays(d, 6)).serie, color: 'var(--g-palestra)' }] }));
       blocchi.push(h('div', { class: 'card' }, cardHead('progressi', 'Volume', { tint: 't-gym', info: 'Serie di lavoro svolte (riscaldamento escluso; nei lavori unilaterali per lato).' }),
-        h('p', null, `${fmtN(r.volume.serie, 0)} serie di lavoro in tutto, ${fmtN(r.volume.serieASettimana)} a settimana.`),
-        punti.length >= 2 ? barChart(punti, { unit: 'serie', avg: true, summary: { k: 'Media', v: fmtN(r.volume.serieASettimana), unit: 'serie', d: 'a settimana' }, describe: 'Serie di lavoro per settimana' }) : null,
+        // (0.42.0) la media a settimana la dice il grafico: qui solo il totale, in grande
+        h('div', { class: 'big' }, fmtN(r.volume.serie, 0), h('small', null, ' serie di lavoro')),
+        punti.length >= 2 ? null : h('p', { class: 'foot mt-1' }, `${fmtN(r.volume.serieASettimana)} a settimana`),
+        punti.length >= 2 ? h('div', { class: 'mt-4' }, barChart(punti, { unit: 'serie', avg: true, summary: { k: 'Media', v: fmtN(r.volume.serieASettimana), unit: 'serie', d: 'a settimana' }, describe: 'Serie di lavoro per settimana' })) : null,
         r.volume.gruppi.length ? h('div', { class: 'mt-3' }, ...r.volume.gruppi.slice(0, 8).map((g) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, g.nome), h('b', { class: 'num' }, `${fmtN(g.serieASettimana)} serie/sett.`)))) : null,
       ));
       const f = r.sforzo;
@@ -78,10 +82,7 @@ export async function view(ctx, { id, query }) {
     }
     // esercizi
     if (r.esercizi.length) {
-      const visibili = r.esercizi.slice(0, 8); const altri = r.esercizi.slice(8);
-      const altriBox = h('div', { class: 'mt-3', hidden: true }, altri.length ? list(...altri.map(righeEsercizio)) : null);
-      blocchi.push(section('Esercizi', {}, list(...visibili.map(righeEsercizio)), altriBox,
-        altri.length ? h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', onClick: (ev) => { altriBox.hidden = !altriBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altriBox.hidden)); ev.currentTarget.textContent = altriBox.hidden ? `Mostra tutti (${r.esercizi.length})` : 'Mostra meno'; } }, `Mostra tutti (${r.esercizi.length})`) : null,
+      blocchi.push(section('Esercizi', {}, elencoConResto(r.esercizi.map(righeEsercizio), 'Mostra tutti', 8),
         groupF('Per ogni esercizio il valore migliore della prima e dell\'ultima seduta del periodo, sempre con la stessa misura (carico, ripetizioni o durata).'),
         r.eserciziSaltati.length ? groupF(`Saltati sempre: ${r.eserciziSaltati.map((x) => x.nome).join(', ')}.`) : null));
     }
@@ -123,7 +124,7 @@ export async function resocontoPrimaDelCambio(ctx, daLasciare, nuova) {
       return h('div', null, sheetBar(`Com'è andata «${daLasciare.name}»`, { onCancel: () => close() }),
         h('p', { class: 'muted mb-3' }, `Dal ${formatDate(r.periodo.from)} al ${formatDate(r.periodo.to)}. Stai passando a «${nuova.name}»: la scheda che lasci resta nello storico.`),
         list(
-          cell({ icon: 'schede', tint: 't-gym', title: `${r.sedute.svolte + r.sedute.parziali} sedute svolte`, sub: r.sedute.previste ? `Costanza ${r.sedute.previsteSvolte} su ${r.sedute.previste} previste (${r.sedute.costanzaPct}%)` : 'Giorni non scelti: sedute previste non note', chevron: false }),
+          cell({ icon: 'schede', tint: 't-gym', title: `${r.sedute.svolte + r.sedute.parziali} sedute svolte`, sub: r.sedute.previste ? `${r.sedute.previsteSvolte} delle ${r.sedute.previste} previste (${r.sedute.costanzaPct}%)` : 'Giorni non scelti: sedute previste non note', chevron: false }),
           cell({ icon: 'progressi', tint: 't-gym', title: `${fmtN(r.volume.serie, 0)} serie di lavoro`, sub: `${fmtN(r.volume.serieASettimana)} a settimana${r.sforzo.rpeMedioSerie ? ` · RPE medio ${fmtN(r.sforzo.rpeMedioSerie)}` : ''}`, chevron: false }),
           ...progressi.map((e) => cell({ icon: 'tendenza', tint: 't-gym', title: e.nome, sub: `${e.metrica}: ${fmtN(e.primo)} → ${fmtN(e.ultimo)} ${e.unita} (${e.pct > 0 ? '+' : e.pct < 0 ? '−' : ''}${fmtN(Math.abs(e.pct))}%)`, chevron: false }))),
         h('div', { class: 'stack mt-4' },

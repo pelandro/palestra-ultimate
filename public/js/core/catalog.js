@@ -4,6 +4,7 @@
 import { VIDEO_CURATI } from './videoCurati.js';
 import { ESERCIZI_GENERALI } from './catalogoGenerale.js';
 import { PROPOSTE_NUCLEO, RUOLI_NUCLEO, ruoloPredefinito } from './catalogoNucleo.js';
+import { QUANDO_FERMARSI } from './quandoFermarsi.js';
 
 export const CATEGORIE = {
   forza: 'Forza',
@@ -132,7 +133,7 @@ function ex(id, name, categoria, pattern, o) {
 export const ruoloDi = (exercise) => exercise?.ruolo || ruoloPredefinito(exercise?.categoria);
 
 const STOP_GEN = 'Se la tecnica si rovina o compare dolore, interrompi la serie.';
-const STOP_LAND = 'Interrompi la serie se calano l\'altezza o la qualità dell\'atterraggio.';
+const STOP_LAND = 'Interrompi la serie quando calano l\'altezza o la qualità dell\'atterraggio (rumoroso, ginocchia che cedono verso l\'interno): nei salti conta la qualità, non la fatica.';
 
 export const CATALOGO = [
   // ---- Forza arti inferiori
@@ -650,6 +651,8 @@ for (const e of CATALOGO) e.videos = (VIDEO_CURATI[e.id] || []).map((v) => ({ ..
 
 CATALOGO.push(...ESERCIZI_GENERALI.map((g) => { const { id, name, categoria, pattern, ...resto } = g; return ex(id, name, categoria, pattern, { ambito: 'generale', ...resto }); }));
 // ogni proposta dice da dove viene: nel nucleo dal documento (o orientativa), negli esercizi generali sempre orientativa
+// «Quando fermarsi» specifico per esercizio (0.42.0) al posto della frase generica
+for (const e of CATALOGO) if (QUANDO_FERMARSI[e.id]) e.stop = QUANDO_FERMARSI[e.id];
 for (const e of CATALOGO) if (e.proposta && !e.proposta.fonte) e.proposta = { ...e.proposta, fonte: 'orientativo' };
 
 // I testi del catalogo citano i punti del documento di partenza con codici interni (MB6, docs/kit/07): all'utente

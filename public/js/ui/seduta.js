@@ -16,7 +16,7 @@ import { avvisoRecuperoNativo, annullaAvvisoRecupero } from './piattaforma.js';
 import { restMini } from './restmini.js';
 import { schermoAcceso } from './schermo.js';
 import { spiegaProposta } from './programmazione.js';
-import { setText, effortText, showExercise, undoToast, avvisoFase } from './comuni.js';
+import { setText, serieRaggruppate, effortText, showExercise, undoToast, avvisoFase } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
 import { usaDischi, dischiPerLato, testoDischi, normalizzaDischi, BARRA_PREDEFINITA, DISCHI_PREDEFINITI } from '../core/dischi.js';
@@ -93,6 +93,9 @@ export async function view(ctx, { id }) {
   let restTick = null;
   let aggiornaTempo = null; // ricalcola il tempo di seduta dagli orari
   let aggiornaRecupero = null; // ricalcola il recupero dagli orari
+  // (0.42.0) «Annulla» dopo «Fatta» sta dentro il timer appena partito per qualche secondo, invece di un avviso sopra il timer
+  let annullaNelTimer = null; // { rest, testo, fn, fino }
+  const DURATA_ANNULLA_MS = 5000; // tempo per correggere un tocco sbagliato (scelta di interfaccia, non decisionale)
   let tenuta = null; // conto alla rovescia di una serie a tempo: { uid, eid, passi, i, endsAt, tempoEl, nomeEl }
   let tenutaTick = null;
   let recBtn = null; // pulsante «Avvia il recupero» nella barra
@@ -118,7 +121,7 @@ export async function view(ctx, { id }) {
     const f = faseSeduta;
     if (!live() || !f || !['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(f.fase)) return null;
     const testo = f.fase === 'dopo-torneo' ? 'Dopo la gara' : f.fase === 'torneo' || f.giorni === 0 ? 'Giorno di gara' : `Gara tra ${f.giorni} g`;
-    return h('button', { class: 'chip gettone-fase', 'aria-label': `${testo}: che cosa significa`, onClick: () => apriInfo(FASI[f.fase], [indicazioneFase(f.fase)]) }, testo);
+    return h('button', { class: 'chip gettone-fase', 'aria-label': `${testo}: che cosa significa`, onClick: () => apriInfo(FASI[f.fase], [indicazioneFase(f.fase)]) }, h('span', null, testo));
   };
   root.append(bar, faseBox, summaryBox, listBox, foot);
   // il timer sta fuori dalla pagina: durante l'entrata animata la pagina si sposta, e un elemento fisso al suo interno si sposterebbe con lei
@@ -352,9 +355,13 @@ export async function view(ctx, { id }) {
     // dopo il recupero: quale esercizio e quale serie (così non serve scorrere per saperlo)
     const dopo = prossima() ? h('div', { class: 'next' }, `Poi: ${prossima()}`) : null;
     const barra = h('i');
+    const an = annullaNelTimer && annullaNelTimer.rest === r && Date.now() < annullaNelTimer.fino ? annullaNelTimer : null;
+    const annullaBtn = an ? h('button', { class: 'btn sm plain annulla-rec', onClick: () => { annullaNelTimer = null; an.fn(); } }, 'Annulla') : null;
     const box = h('div', { class: 'restpill', role: 'timer', 'aria-label': 'Timer di recupero' },
       h('div', { class: 'restbar', 'aria-hidden': 'true' }, barra),
       h('div', { class: 'grow' }, lab, time, dopo),
+      an ? h('span', { class: 'sr', role: 'status' }, an.testo) : null,
+      annullaBtn,
       h('button', { class: 'iconbtn', 'aria-label': 'Togli 15 secondi', onClick: () => shiftRest(-15) }, '−15'),
       h('button', { class: 'iconbtn', 'aria-label': 'Aggiungi 15 secondi', onClick: () => shiftRest(15) }, '+15'),
       h('button', { class: 'iconbtn', 'aria-label': 'Chiudi il timer', onClick: stopRest }, icon('chiudi')));
@@ -363,7 +370,10 @@ export async function view(ctx, { id }) {
       const left = Date.parse(r.endsAt) - Date.now();
       const tot = (r.durationSec || 0) * 1000;
       barra.style.transform = `scaleX(${tot ? Math.max(0, Math.min(1, 1 - left / tot)) : 1})`;
-      if (left > 0) { lab.textContent = 'Recupero'; time.textContent = clock(left); box.classList.remove('done'); return; }
+      // nei primi secondi l'etichetta dice che cosa è appena stato segnato, accanto ad «Annulla»; poi torna «Recupero»
+      const conAnnulla = annullaBtn && annullaNelTimer === an && Date.now() < an.fino;
+      if (annullaBtn && !conAnnulla && annullaBtn.isConnected) { annullaBtn.remove(); if (annullaNelTimer === an) annullaNelTimer = null; }
+      if (left > 0) { lab.textContent = conAnnulla ? an.testo : 'Recupero'; time.textContent = clock(left); box.classList.remove('done'); return; }
       lab.textContent = 'Recupero finito';
       time.textContent = `+${clock(-left)}`;
       box.classList.add('done');
@@ -374,6 +384,8 @@ export async function view(ctx, { id }) {
     aggiornaRecupero = upd;
     restTick = setInterval(upd, 500);
     replace(pill, box);
+    // l'avviso dopo «Fatta» si appoggia sopra il timer: serve l'altezza vera (con il testo grande la pillola cresce)
+    if (box.offsetHeight) document.body.style.setProperty('--rest-h', `${box.offsetHeight}px`);
   }
   // La serie che viene dopo il recupero, a parole. Dello stesso esercizio appena fatto basta «serie 2 di 4 · 80 kg × 5»;
   // se cambia esercizio, il nome (è la cosa da sapere mentre si prepara l'attrezzo).
@@ -581,27 +593,7 @@ export async function view(ctx, { id }) {
         h('div', { class: 'grow' }),
         h('button', { class: 'btn sm plain pr-0', onClick: () => spiegaProposta(e) }, 'Perché?')));
   }
-  // «Ultima volta»: le serie uguali si raggruppano («20 kg × 8 (×3)»), al massimo tre gruppi
-  const lastText = (pr, measure) => {
-    // un lavoro unilaterale si legge «2 × 5 per lato» o «Dx 5 · Sx 4», non come righe separate
-    const voci = [];
-    const righe = pr.sets;
-    for (let i = 0; i < righe.length; i++) {
-      const x = righe[i];
-      const y = righe[i + 1];
-      if (x.side && y?.side && y.side !== x.side) {
-        const dx = setText({ ...(x.side === 'dx' ? x : y), side: null }, measure);
-        const sx = setText({ ...(x.side === 'sx' ? x : y), side: null }, measure);
-        voci.push(dx === sx ? `${dx} per lato` : `Dx ${dx} · Sx ${sx}`);
-        i += 1;
-      } else voci.push(setText(x, measure));
-    }
-    const gruppi = [];
-    for (const t of voci) {
-      if (gruppi.length && gruppi[gruppi.length - 1].t === t) gruppi[gruppi.length - 1].n += 1; else gruppi.push({ t, n: 1 });
-    }
-    return gruppi.slice(0, 3).map((g) => (g.n > 1 ? `${g.t} (×${g.n})` : g.t)).join(' · ') + (gruppi.length > 3 ? ' …' : '');
-  };
+  const lastText = (pr, measure) => serieRaggruppate(pr.sets, measure);
   function redrawEntry(eid) {
     const e = w.entries.find((x) => x.id === eid);
     if (!e) return;
@@ -758,7 +750,7 @@ export async function view(ctx, { id }) {
     if (u.coppia) {
       el.append(h('button', { class: 'btn plain sm pl-0 mb-2', onClick: () => {
         if (split) { upd({ load: s.load ?? null, reps: s.reps ?? null, durationSec: s.durationSec ?? null, ...(s.autoLoad ? { autoLoad: true } : {}) }); latiAperti.delete(u.id); redrawEntry(e.id); } else { latiAperti.add(u.id); redrawEntry(e.id); }
-      } }, split ? 'Stessi valori per Dx e Sx' : 'Valori diversi per Dx e Sx'));
+      } }, icon(split ? 'unisci' : 'dividi'), split ? 'Stessi valori per Dx e Sx' : 'Valori diversi per Dx e Sx'));
     }
     const key = rpeMode;
     const opts = rpeMode === 'rpe' ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4];
@@ -815,6 +807,8 @@ export async function view(ctx, { id }) {
     const actions = h('div', { class: 'row' });
     // «Copia» solo quando cambierebbe qualcosa: di solito la serie parte già dai valori della precedente (propagateLoad),
     // e un pulsante che non fa nulla toglie spazio a «Fatta»
+    // con «Avvia» accanto, «Copia» resta solo icona (ha l'etichetta per i lettori di schermo): «Fatta» non si accorcia
+    const conAvvia = !!(time && live());
     const diversa = u.righe.some((r, j) => riferimenti[j] && Object.keys(riferimenti[j]).some((k) => riferimenti[j][k] !== (r[k] ?? null)));
     if (diversa && !unitaFatta(u)) {
       actions.append(h('button', { class: 'btn gray', 'aria-label': 'Copia precedente', title: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', onClick: () => {
@@ -823,11 +817,11 @@ export async function view(ctx, { id }) {
           : acc, x));
         redrawEntry(e.id); drawBar();
         toast(i > 0 ? 'Valori della serie precedente' : 'Valori dell\'ultima volta');
-      } }, icon('copia'), 'Copia'));
+      } }, icon('copia'), conAvvia ? null : 'Copia'));
     }
     if (unitaFatta(u)) actions.append(h('button', { class: 'btn gray grow', onClick: () => upd({ done: false }) }, 'Segna non fatta'), h('button', { class: 'btn primary grow', onClick: () => setActive(firstUndone(), true) }, 'Ok'));
     else {
-      if (time && live()) actions.append(h('button', { class: 'btn gray', 'aria-label': 'Avvia il conto alla rovescia', onClick: () => avviaTenuta(e, u) }, icon('cronometro'), 'Avvia'));
+      if (conAvvia) actions.append(h('button', { class: 'btn gray', 'aria-label': 'Avvia il conto alla rovescia', onClick: () => avviaTenuta(e, u) }, icon('cronometro'), 'Avvia'));
       actions.append(h('button', { class: 'btn primary grow fs-title3 fatta', style: 'min-height:56px', onClick: (ev) => finishSet(e, u, ev) }, icon('spunta'), 'Fatta'));
     }
     el.append(actions);
@@ -888,7 +882,15 @@ export async function view(ctx, { id }) {
       requestAnimationFrame(mostraAttiva);
     };
     const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : u.warmup ? 'Riscaldamento fatto' : chiusa ? `Serie ${numero} fatta: esercizio completato` : `Serie ${numero} fatta`;
-    toast(testo, { action: { label: 'Annulla', fn: annulla }, soloQui: true });
+    // (0.42.0) con il recupero appena partito «Annulla» sta nel timer (un avviso in più lo copriva); altrimenti l'avviso di sempre
+    if (restNuovo && w.rest === restNuovo) {
+      document.querySelectorAll('#layer .toast[data-solo-qui]').forEach((t) => t.remove()); // un «Annulla» solo: quello dell'ultima serie
+      annullaNelTimer = { rest: restNuovo, testo: !active ? 'Tutte fatte' : u.warmup ? 'Riscaldamento fatto' : `Serie ${numero} fatta`, fn: annulla, fino: Date.now() + DURATA_ANNULLA_MS };
+      drawRest();
+    } else {
+      if (annullaNelTimer) { annullaNelTimer = null; drawRest(); } // l'«Annulla» del timer era della serie prima: ne resta uno solo
+      toast(testo, { action: { label: 'Annulla', fn: annulla }, soloQui: true });
+    }
   }
 
   // «Aggiungi serie»: nei lavori unilaterali è una serie intera (Dx e Sx), negli altri una riga. I valori partono da quelli dell'ultima serie di lavoro.

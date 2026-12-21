@@ -1,5 +1,5 @@
 // Componenti condivisi tra le schermate.
-import { h, icon, openSheet, tile, list, cell, sheetBar, toast, notice } from './kit.js';
+import { h, icon, openSheet, tile, list, cell, sheetBar, toast, notice, info } from './kit.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, ruoloDi, senzaCodiciFonte } from '../core/catalog.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { describePlan } from '../core/programs.js';
@@ -16,6 +16,27 @@ export function setText(s, measure) {
   if (measure === 'reps') return `${side}${s.reps ?? '—'} rip`;
   if (measure === 'time') return side + dur;
   return `${side}${kg} · ${dur}`;
+}
+
+// Serie di una seduta in poche parole: le uguali di seguito si raggruppano («20 kg × 8 (×3)»), al massimo `massimo` gruppi.
+// Un lavoro unilaterale si legge «5 per lato» o «Dx 5 · Sx 4», non come righe separate.
+export function serieRaggruppate(righe, measure, { massimo = 3 } = {}) {
+  const voci = [];
+  for (let i = 0; i < righe.length; i++) {
+    const x = righe[i];
+    const y = righe[i + 1];
+    if (x.side && y?.side && y.side !== x.side) {
+      const dx = setText({ ...(x.side === 'dx' ? x : y), side: null }, measure);
+      const sx = setText({ ...(x.side === 'sx' ? x : y), side: null }, measure);
+      voci.push(dx === sx ? `${dx} per lato` : `Dx ${dx} · Sx ${sx}`);
+      i += 1;
+    } else voci.push(setText(x, measure));
+  }
+  const gruppi = [];
+  for (const t of voci) {
+    if (gruppi.length && gruppi[gruppi.length - 1].t === t) gruppi[gruppi.length - 1].n += 1; else gruppi.push({ t, n: 1 });
+  }
+  return gruppi.slice(0, massimo).map((g) => (g.n > 1 ? `${g.t} (×${g.n})` : g.t)).join(' · ') + (gruppi.length > massimo ? ' …' : '');
 }
 
 export function effortText(s) {
@@ -44,6 +65,21 @@ export function tagsFor(ex, { compatto = false } = {}) {
   return h('div', null, h('div', { class: 'tags' }, gruppo, ruolo, apri), resto);
 }
 
+// (0.42.0) Pagina dell'esercizio: gruppo, ruolo e attrezzatura in una riga di testo (prima erano gettoni che sembravano
+// pulsanti); il resto delle caratteristiche dietro «ⓘ».
+export function rigaEsercizio(ex) {
+  const testo = [GRUPPI[ex.gruppo] || CATEGORIE[ex.categoria], RUOLI[ruoloDi(ex)], equipmentText(ex) || null].filter(Boolean).join(' · ');
+  const dettagli = [
+    `Tipo: ${CATEGORIE[ex.categoria] || ex.categoria}`,
+    `Movimento: ${PATTERN[ex.pattern] || ex.pattern}`,
+    ex.laterality === 'unilaterale' ? 'Unilaterale (un lato per volta)' : 'Bilaterale',
+    `Livello: ${LIVELLI[ex.level] || ex.level}`,
+    ex.ambito === 'generale' ? `Ambito: ${AMBITI.generale}` : null,
+    `Ruolo: ${RUOLI[ruoloDi(ex)]}. ${RUOLI_CONTINUI.includes(ruoloDi(ex)) ? 'Resta stabile nella scheda: si cambia solo con un motivo.' : 'Può variare più liberamente.'}`,
+  ].filter(Boolean);
+  return h('p', { class: 'riga-esercizio foot' }, h('span', null, testo), info('Caratteristiche', ...dettagli));
+}
+
 // «Come proporlo»: serie, ripetizioni o durata, sforzo e recupero di partenza, con la nota su dove metterlo (orientativo).
 export function proposalBlock(ex) {
   if (!ex.proposta) return null;
@@ -51,9 +87,10 @@ export function proposalBlock(ex) {
   return h('div', { class: 'card' },
     h('div', { class: 'fw-6' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec, perLato: ex.laterality === 'unilaterale' }, ex.measure)),
     p.nota ? h('p', { class: 'mt-2', style: 'line-height:1.45' }, senzaCodiciFonte(p.nota)) : null,
+    // una riga sola: la provenienza (fascia del documento o scelta dell'app) e che i valori vanno adattati
     h('p', { class: 'foot mt-2' }, p.fonte === 'documento'
-      ? 'Valori di partenza dentro una fascia riportata dal documento di partenza (il punto è citato nella nota). Sono orientativi: li adatti tu (o chi ti segue) a livello, obiettivo e fase.'
-      : 'Valori di partenza scelti dall\'app: il documento di partenza non dà una fascia per questo esercizio. Li adatti tu (o chi ti segue) a livello, obiettivo e fase.'));
+      ? 'Valori di partenza dalla fascia del documento di partenza: adattali a livello, obiettivo e fase.'
+      : 'Valori di partenza scelti dall\'app: adattali a livello, obiettivo e fase.'));
 }
 
 export function equipmentText(ex) {
