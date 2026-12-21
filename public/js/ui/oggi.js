@@ -199,10 +199,11 @@ export async function view(ctx) {
     root.append(empty('oggi', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scrivertela da solo o registrare subito una seduta libera.',
       h('a', { class: 'btn primary block', href: '#/schede/guidata' }, icon('piu'), 'Crea la tua scheda'),
       h('a', { class: 'btn gray block', href: '#/schede/nuova' }, 'Scrivila da solo'),
-      h('button', { class: 'btn plain block', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }, 'Registra una seduta libera'),
-      h('div', { class: 'row wrap gap-2' },
-        h('a', { class: 'btn plain sm', href: '#/schede/importa' }, 'Importa una scheda'),
-        h('a', { class: 'btn plain sm', href: '#/profilo/backup' }, 'Ripristina da backup'))));
+      // (0.42.0) le altre strade in un elenco di righe riconoscibili, invece di tre scritte sparse
+      list(
+        cell({ icon: 'play', tint: 't-gray', title: 'Registra una seduta libera', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }),
+        cell({ icon: 'carica', tint: 't-gray', title: 'Importa una scheda', href: '#/schede/importa' }),
+        cell({ icon: 'ripristina', tint: 't-gray', title: 'Ripristina da backup', href: '#/profilo/backup' }))));
     return root;
   }
 

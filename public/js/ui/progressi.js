@@ -1,6 +1,6 @@
 // Progressi: solo dati registrati. Nessun andamento con meno di 3 misure; la stima e1RM è sempre
 // etichettata e separata dai massimali misurati; il carico è descrittivo, senza soglie.
-import { h, icon, page, section, list, cell, segLinks, segmented, empty, badge, groupF, cardHead, notice } from './kit.js';
+import { h, icon, page, section, list, cell, segLinks, segmented, empty, badge, groupF, cardHead, notice, info, chooseAction, elencoConResto } from './kit.js';
 import { replace } from './dom.js';
 import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt, migliaia } from '../core/calc.js';
 import { trendsFor, recentRecords, exerciseTrend, sparkValues } from '../core/tendenze.js';
@@ -27,16 +27,16 @@ export const progressiTabs = (cur) => segLinks([['#/progressi', 'Riepilogo', cur
 
 // Sezioni «da approfondire»: chiuse di default (la pagina resta corta), aperte a richiesta; si ricorda la scelta finché l'app resta aperta.
 const aperti = new Set(['carico']); // «Carico e recupero» è la parte più utile a un atleta: aperta, il volume resta chiuso
+// (0.42.0) L'intestazione è un titolo di sezione con la freccia (non una riga d'elenco staccata dal contenuto): il contenuto sta
+// subito sotto, come in ogni altra sezione. Il pulsante sta dentro il titolo (h2 > button), così resta un titolo per i lettori di schermo.
 function approfondimento(chiave, titolo, sub, figli) {
-  const box = h('div', { class: 'grid-wide mt-3', hidden: !aperti.has(chiave) }, figli);
-  const freccia = h('span', { class: 'acc' }, icon(aperti.has(chiave) ? 'giu' : 'avanti', 'chev'));
-  const bottone = h('button', { class: 'cell', 'aria-expanded': String(aperti.has(chiave)), onClick: () => {
+  const box = h('div', { class: 'grid-wide', hidden: !aperti.has(chiave) }, figli);
+  const bottone = h('button', { class: 'sec-toggle', 'aria-expanded': String(aperti.has(chiave)), onClick: () => {
     if (aperti.has(chiave)) aperti.delete(chiave); else aperti.add(chiave);
     box.hidden = !aperti.has(chiave);
     bottone.setAttribute('aria-expanded', String(aperti.has(chiave)));
-    freccia.replaceChildren(icon(aperti.has(chiave) ? 'giu' : 'avanti', 'chev'));
-  } }, h('div', { class: 'grow' }, h('div', { class: 't' }, titolo), h('div', { class: 's' }, sub)), freccia);
-  return h('div', { class: 'sec' }, h('div', { class: 'list' }, bottone), box);
+  } }, h('span', { class: 'grow' }, h('span', { class: 'sec-toggle-t' }, titolo), h('span', { class: 'sec-toggle-s' }, sub)), icon('giu', 'chev'));
+  return h('section', { class: 'sec' }, h('h2', { class: 'sec-toggle-h' }, bottone), box);
 }
 
 const PERIODI = [['S', 'Settimana'], ['M', '30 giorni'], ['6M', '6 mesi'], ['A', '1 anno']];
@@ -87,8 +87,10 @@ function caricoScomposto(data, from, to) {
   const gare = alta ? gareDellaSettimana(data.events, alta.week) : [];
   return h('div', null,
     h('p', { class: 'foot mt-2' }, [`Palestra ${kgFmt(c.gym)}`, `Fuori palestra ${kgFmt(c.sport)}${c.stimato ? ` (di cui stimato ${kgFmt(c.stimato)})` : ''}`].join(' · ')),
-    alta ? notice('info', h('span', null, h('b', null, 'Settimana più carica del tuo solito'),
-      ` · dal ${formatDate(alta.week)} al ${formatDate(addDays(alta.week, 6))}${gare.length ? `, con ${gare.map((g) => `«${g}»`).join(' e ')}` : ''}: ${kgFmt(alta.totale)} contro una media di ${kgFmt(alta.media)} nelle ${alta.settimanePrecedenti} settimane precedenti. È un confronto con le tue settimane, non un limite: contano anche recupero e sensazioni.`)) : null);
+    // (0.42.0) una riga: il fatto e i numeri; il resto («un confronto con le tue settimane, non un limite») dietro la ⓘ
+    alta ? notice('info', h('span', null, h('b', null, 'Settimana più carica del solito'),
+      ` · ${formatShort(alta.week)}–${formatShort(addDays(alta.week, 6))}${gare.length ? `, con ${gare.map((g) => `«${g}»`).join(' e ')}` : ''}: ${kgFmt(alta.totale)} contro ${kgFmt(alta.media)} di media `),
+      info('Settimana più carica del solito', `Dal ${formatDate(alta.week)} al ${formatDate(addDays(alta.week, 6))} il carico registrato (RPE × minuti) è stato ${kgFmt(alta.totale)}, contro una media di ${kgFmt(alta.media)} nelle ${alta.settimanePrecedenti} settimane precedenti.`, 'È un confronto con le tue settimane, non un limite né un rischio: contano anche recupero e sensazioni.')) : null);
 }
 
 export async function riepilogo(ctx, params) {
@@ -110,8 +112,8 @@ export async function riepilogo(ctx, params) {
   const attuale = (data.programs || []).find((q) => q.isCurrent && !q.archived && !q.eliminata);
   const attualeSvolta = attuale && data.workouts.some((w) => w.source?.programId === attuale.id && w.status !== 'annullata');
   // il periodo sta subito sopra i numeri che cambia
-  root.append(h('div', { class: 'mt-3' }, segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo', { piccolo: true })), box);
-  if (quadroTest) root.append(h('div', { class: 'sec' }, quadroTest));
+  if (quadroTest) root.append(h('div', { class: 'mt-3' }, quadroTest));
+  root.append(h('div', { class: 'mt-4' }, segmented(PERIODI, period, (p) => { period = p; history.replaceState(null, '', `#/progressi?p=${p}`); draw(); }, 'Periodo', { piccolo: true })), box);
   root.append(section(null, {}, list(
     attualeSvolta ? cell({ icon: 'tendenza', tint: 't-gym', title: 'Scheda attuale: com\'è andata', sub: attuale.name, href: `#/schede/${attuale.id}/resoconto` }) : null,
     cell({ icon: 'regola', tint: 't-gray', title: 'Confronta due periodi', sub: 'Per esempio le ultime 8 settimane e le 8 precedenti', href: '#/progressi/confronto' }))));
@@ -132,7 +134,7 @@ export async function riepilogo(ctx, params) {
       const g = counted.filter((w) => inB(b, w.date)).length;
       const e = giornate.filter((d) => inB(b, d)).length;
       const p = plan.items.filter((o) => inB(b, o.date) && o.status !== 'spostata').length;
-      return { label: b.label, sub: b.sub, segments: [{ v: g, color: 'var(--c-gym)' }, { v: e, color: 'var(--c-torneo)' }],
+      return { label: b.label, sub: b.sub, segments: [{ v: g, color: 'var(--g-palestra)' }, { v: e, color: 'var(--g-fuori)' }],
         planned: p, detail: 'Palestra ' + g + (p ? ' (previste ' + p + ')' : '') + ' · Registrazioni fuori palestra ' + e };
     });
     const adh = adherence(plan.items, from, to, today);
@@ -157,7 +159,7 @@ export async function riepilogo(ctx, params) {
 
     // 3. Volume
     if (sumVol > 0) {
-      const vp = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: Math.round(counted.filter((w) => inB(b, w.date)).reduce((a, w) => a + workoutSummary(w).volume, 0)), color: 'var(--c-gym)' }] }));
+      const vp = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: Math.round(counted.filter((w) => inB(b, w.date)).reduce((a, w) => a + workoutSummary(w).volume, 0)), color: 'var(--g-palestra)' }] }));
       volCards.push(h('div', { class: 'card' }, cardHead('progressi', 'Volume delle serie con peso', { tint: 't-gym' }),
         barChart(vp, { unit: 'kg', avg: true, summary: { k: 'Totale', v: migliaia(Math.round(sumVol)), unit: 'kg', d: 'Carico × ripetizioni, incluso il peso corporeo automatico' } })));
     }
@@ -174,7 +176,7 @@ export async function riepilogo(ctx, params) {
     // 4. Carico registrato (RPE × minuti), descrittivo
     const loadPts = bs.map((b) => {
       const c = sommaCarico(counted, evs, b.from, b.to < today ? b.to : today);
-      return { label: b.label, sub: b.sub, segments: [{ v: c.gym, color: 'var(--c-gym)' }, { v: c.sport, color: 'var(--c-torneo)' }] };
+      return { label: b.label, sub: b.sub, segments: [{ v: c.gym, color: 'var(--g-palestra)' }, { v: c.sport, color: 'var(--g-fuori)' }] };
     });
     const limite = to < today ? to : today;
     const riposi = new Set(data.events.filter((e) => isActive(e) && e.status === 'svolto' && e.type === 'riposo').flatMap(eventDays).filter((d) => d >= from && d <= limite));
@@ -202,16 +204,13 @@ export async function riepilogo(ctx, params) {
     const trends = trendsFor(data.workouts, exercises, from, to);
     const recs = recentRecords(data.workouts, from, to);
     // elenchi lunghi: le prime righe subito, il resto a richiesta («Tutte (n)»)
-    const conResto = (righe, voce, titolo, nota) => {
-      const resto = h('div', { class: 'mt-3', hidden: true }, righe.length > 3 ? list(...righe.slice(3)) : null);
-      const etichetta = `${voce} (${righe.length})`;
-      return section(titolo, {}, list(...righe.slice(0, 3)), resto, righe.length > 3 ? h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', onClick: (ev) => { resto.hidden = !resto.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!resto.hidden)); ev.currentTarget.textContent = resto.hidden ? etichetta : 'Mostra meno'; } }, etichetta) : null, nota);
-    };
+    // (0.42.0) «Tutte (n)» è l'ultima riga dell'elenco stesso, come nelle app di sistema: prima era una scritta staccata sotto
+    const conResto = (righe, voce, titolo, nota) => section(titolo, {}, elencoConResto(righe, voce), nota);
     const righeTendenze = trends.map((t) => {
       const vals = t.values; // stessa metrica in tutte le sedute
       return cell({ icon: t.kind === 'miglioramento' ? 'tendenza' : t.kind === 'calo' ? 'giu' : 'regola', tint: t.kind === 'miglioramento' ? 't-gym' : t.kind === 'calo' ? 't-danger' : 't-gray', title: t.exercise.name,
         sub: `${capitalize(t.label)} · ${t.sessions} sedute`, href: `#/progressi/esercizio/${t.exercise.id}`,
-        right: h('span', { class: 'row gap-2' }, sparkline(vals, t.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)'), h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`)) });
+        right: h('span', { class: 'row gap-2' }, sparkline(vals), h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`)) });
     });
     const righeRecord = recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/seduta/${r.workoutId}` }));
     replace(box, h('div', { class: 'grid-wide' }, cards),
@@ -237,10 +236,16 @@ export async function elencoEsercizi(ctx) {
   const chips = h('div', { class: 'chips' });
   const box = h('div');
   // con molti esercizi serve ritrovarli: per ultima seduta (come prima), per numero di sedute o in ordine alfabetico
-  const ordinamento = rows.length > 4 ? segmented([['recenti', 'Recenti'], ['piu', 'Più svolti'], ['migl', 'Più migliorati'], ['az', 'A–Z']], ordine, (v) => { ordine = v; draw(); }, 'Ordina gli esercizi', { piccolo: true }) : null;
+  // (0.42.0) un comando solo «Ordina: Recenti ⌄» che apre le scelte: quattro segmenti sopra l'elenco pesavano più dei filtri
+  const ORDINI = [['recenti', 'Recenti'], ['piu', 'Più svolti'], ['migl', 'Più migliorati'], ['az', 'A–Z']];
+  const ordinamento = rows.length > 4 ? h('button', { type: 'button', class: 'btn sm plain ordina', 'aria-haspopup': 'dialog', onClick: async () => {
+    const v = await chooseAction('Ordina gli esercizi', ORDINI.map(([k, l]) => ({ value: k, label: l, icon: k === ordine ? 'spunta' : null })));
+    if (v && v !== ordine) { ordine = v; draw(); }
+  } }) : null;
   const trendDi = (r) => exerciseTrend(r.hist.slice(-8), r.e.measure);
   const etichettaMisura = (l) => ({ 'massimale stimato': 'massimale stimato', 'carico massimo': 'carico massimo', 'durata massima': 'durata' }[l] || 'ripetizioni'); // quale misura dice la percentuale a destra
   const draw = () => {
+    if (ordinamento) replace(ordinamento, h('span', null, `Ordina: ${ORDINI.find(([k]) => k === ordine)[1]}`), icon('giu'));
     replace(chips, h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Tutti'),
       ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k)).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
     const ordina = { recenti: (a, b) => b.hist[b.hist.length - 1].date.localeCompare(a.hist[a.hist.length - 1].date), piu: (a, b) => b.hist.length - a.hist.length || a.e.name.localeCompare(b.e.name, 'it'), migl: (a, b) => (trendDi(b)?.deltaPct ?? -Infinity) - (trendDi(a)?.deltaPct ?? -Infinity) || a.e.name.localeCompare(b.e.name, 'it'), az: (a, b) => a.e.name.localeCompare(b.e.name, 'it') }[ordine];
@@ -251,11 +256,11 @@ export async function elencoEsercizi(ctx) {
       // la riga è stretta: data breve e, se l'andamento è piatto (0%), niente percentuale né linea (sarebbero solo rumore)
       const piatto = !tr || tr.deltaPct === 0;
       return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: [`${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'}`, formatShort(last.date), piatto ? null : etichettaMisura(tr.label)].filter(Boolean).join(' · '), href: `#/progressi/esercizio/${e.id}`,
-        right: piatto ? null : h('span', { class: 'row gap-2' }, vals.length >= 2 ? sparkline(vals, tr?.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)') : null, h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}%`)) });
+        right: piatto ? null : h('span', { class: 'row gap-2' }, vals.length >= 2 ? sparkline(vals) : null, h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}%`)) });
     })));
   };
   draw();
-  root.append(...[chips, ordinamento ? h('div', { class: 'mt-2 mb-2' }, ordinamento) : null, box].filter(Boolean));
+  root.append(...[chips, ordinamento ? h('div', { class: 'row mt-2 mb-2', style: 'justify-content:flex-end' }, ordinamento) : null, box].filter(Boolean));
   return root;
 }
 
@@ -344,11 +349,7 @@ export async function datiEsercizio(ctx, ex, query) {
 
   if (allHist.length) {
     const righe = [...allHist].reverse().map((p) => cell({ title: formatDate(p.date), sub: serieRaggruppate(p.sets, ex.measure, { massimo: 6 }), href: `#/seduta/${p.workoutId}` }));
-    const box = h('div');
-    const disegna = (tutte) => replace(box, list(...(tutte ? righe : righe.slice(0, 5))),
-      righe.length > 5 ? h('button', { type: 'button', class: 'btn plain mt-2', onclick: () => disegna(!tutte) }, tutte ? 'Meno sedute' : `Tutte (${righe.length})`) : null);
-    disegna(false);
-    root.append(section('Sedute', {}, box));
+    root.append(section('Sedute', {}, elencoConResto(righe, 'Tutte', 5)));
   }
   return root;
 }

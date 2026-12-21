@@ -1,6 +1,6 @@
 // Diario del recupero: scheda in «Oggi», foglio di registrazione e riepilogo nei progressi.
 // Sono sensazioni dell'utente (1–5): nessun punteggio complessivo, nessun consiglio automatico, nessuna diagnosi.
-import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead, page, section, list, segmented, groupF } from './kit.js';
+import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead, page, section, list, segmented, groupF, info } from './kit.js';
 import { replace } from './dom.js';
 import { CAMPI_RECUPERO, MAX_NOTA_RECUPERO, recoverySummary } from '../core/recupero.js';
 import { formatDate, formatShort, dateStr, addDays, capitalize } from '../core/dates.js';
@@ -55,7 +55,7 @@ export async function recoverySheet(ctx, date, esistente = null) {
 }
 
 const BREVE = { sonno: 'Sonno', stanchezza: 'Stanchezza', indolenzimento: 'Indolenzimento', recupero: 'Recupero' };
-const riga = (r) => CAMPI_RECUPERO.filter((c) => r[c.key] != null).map((c) => `${BREVE[c.key]} ${r[c.key]}/5`).join(' · ');
+const riga = (r, scala = '/5') => CAMPI_RECUPERO.filter((c) => r[c.key] != null).map((c) => `${BREVE[c.key]} ${r[c.key]}${scala}`).join(' · ');
 
 // Scheda per «Oggi»: se oggi non c'è nulla, un invito discreto (si può rimandare); se c'è, una riga di riepilogo.
 export function recoveryToday(ctx, data) {
@@ -68,10 +68,10 @@ export function recoveryToday(ctx, data) {
   }
   if (nascosto(today)) return null;
   // una riga sola: l'invito a registrare le sensazioni (facoltativo) e «Non oggi»; i numeri dell'orologio si vedono nel foglio
-  return h('div', { class: 'card' },
-    h('div', { class: 'row gap-2' },
-      h('button', { class: 'btn gray grow', onClick: () => recoverySheet(ctx, today) }, icon('cuore'), 'Come stai oggi?'),
-      h('button', { class: 'iconbtn ghost', 'aria-label': 'Non oggi', title: 'Non oggi', onClick: () => { nascondi(today); ctx.render(); } }, icon('chiudi'))));
+  // (0.42.0) una riga d'elenco come le altre di Oggi, non un pulsante dentro una card: la ✕ resta accanto, piccola
+  return h('div', { class: 'list invito' },
+    cell({ icon: 'cuore', tint: 't-gym', title: 'Come stai oggi?', chevron: false, onClick: () => recoverySheet(ctx, today) }),
+    h('button', { class: 'iconbtn ghost neutro sm mr-2', 'aria-label': 'Non oggi', title: 'Non oggi', onClick: () => { nascondi(today); ctx.render(); } }, icon('chiudi')));
 }
 
 // Riepilogo per i progressi: medie dei giorni registrati e andamento giornaliero, senza interpretazioni.
@@ -122,12 +122,13 @@ export function recoveryProgress(ctx, data, from, to) {
     const rows = CAMPI_RECUPERO.filter((c) => sum[c.key].giorni).map((c) => {
       const vals = ordered.map((r) => r[c.key]).filter((v) => v != null);
       return h('div', { class: 'row between', style: 'padding:var(--sp-2) 0' },
-        h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.label), h('div', { class: 'foot' }, `${sum[c.key].giorni} ${sum[c.key].giorni === 1 ? 'giorno' : 'giorni'} · 1 = ${c.min.toLowerCase()}, 5 = ${c.max.toLowerCase()}`)),
+        // (0.42.0) la scala si dice una volta sola, nella nota sotto: ripetuta su ogni riga appesantiva la card
+        h('div', { class: 'grow fw-6' }, c.label),
         vals.length >= 2 ? sparkline(vals) : null,
         h('b', { class: 'num', style: 'min-width:44px;text-align:right' }, kgFmt(sum[c.key].media), h('span', { class: 'muted fw-5' }, '/5')));
     });
     diario = [garmin ? h('div', { class: 'flabel ml-0' }, 'Le tue sensazioni') : null, ...rows,
-      h('p', { class: 'foot mt-2' }, `Media dei ${sum.giorni} ${sum.giorni === 1 ? 'giorno registrato' : 'giorni registrati'} nel periodo. Sono percezioni tue: servono a leggere l'andamento accanto al carico, non sono una diagnosi e non indicano cosa fare.`)];
+      h('p', { class: 'foot mt-2' }, `Media dei ${sum.giorni} ${sum.giorni === 1 ? 'giorno registrato' : 'giorni registrati'}, da 1 a 5 (${CAMPI_RECUPERO.map((c) => `${c.label.toLowerCase()}: 5 = ${c.max.toLowerCase()}`).join('; ')}). Sono percezioni tue, non una diagnosi.`)];
   }
   return h('div', { class: 'card' }, cardHead('cuore', garmin ? 'Recupero' : 'Recupero (le tue sensazioni)', { tint: 't-ultimate' }), ...diario, garmin,
     h('a', { class: 'btn sm gray mt-3', href: '#/progressi/recupero' }, icon('tendenza'), 'Grafici e giorno per giorno'));
@@ -148,7 +149,7 @@ export async function schermata(ctx, { query }) {
   const corpo = h('div');
   let metricaScelta = null; // un solo grafico dell'orologio alla volta
   root.append(h('button', { class: 'btn primary block mb-3', onClick: () => recoverySheet(ctx, dateStr()) }, icon('cuore'), 'Come stai oggi?'),
-    h('p', { class: 'muted', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Le tue sensazioni e i numeri dell\'orologio, uno accanto all\'altro. Descrivono come stanno cambiando: non dicono se stai bene o male né come allenarti.'),
+    h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Sensazioni e orologio, uno accanto all\'altro: descrivono, non giudicano. ', info('Recupero', 'Le tue sensazioni e i numeri dell\'orologio, uno accanto all\'altro. Descrivono come stanno cambiando: non dicono se stai bene o male né come allenarti.')),
     segmented(PERIODI_REC, String(giorni), (v) => { giorni = Number(v); history.replaceState(null, '', `#/progressi/recupero?g=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {
@@ -193,10 +194,11 @@ export async function schermata(ctx, { query }) {
     const righe = [...date].sort((a, b) => b.localeCompare(a)).slice(0, 14).map((d) => {
       const r = recovery.find((x) => x.date === d && !x.deletedAt);
       const g = garmin.find((x) => x.date === d);
-      return cell({ title: capitalize(formatDate(d, { weekday: true })), sub: [r ? `Sensazioni: ${riga(r) || 'solo una nota'}` : 'Sensazioni: non registrate', g ? `Orologio: ${testoGiorno(g)}` : 'Orologio: nessun dato'].join(' · '), onClick: () => recoverySheet(ctx, d, r || null) });
+      // (0.42.0) righe brevi: i valori e basta; «Orologio» compare solo quando l'orologio ha dati (prima «nessun dato» su ogni riga)
+      return cell({ title: capitalize(formatDate(d, { weekday: true })), sub: [r ? riga(r, '') || 'Solo una nota' : 'Sensazioni non registrate', g ? `Orologio: ${testoGiorno(g)}` : null].filter(Boolean).join(' · '), onClick: () => recoverySheet(ctx, d, r || null) });
     });
     blocchi.push(section('Giorno per giorno', {}, righe.length ? list(...righe) : h('div', { class: 'card muted' }, 'Nessun giorno nel periodo.'),
-      groupF('Tocca un giorno per scrivere o correggere le tue sensazioni. I numeri dell\'orologio arrivano da Garmin e non si modificano qui.')));
+      groupF('Valori da 1 a 5. Tocca un giorno per scrivere o correggere le tue sensazioni. I numeri dell\'orologio arrivano da Garmin e non si modificano qui.')));
     replace(corpo, ...blocchi);
   }
   disegna();

@@ -8,7 +8,8 @@ import { CAT_ICON } from './comuni.js';
 
 const ETICHETTE = { ambito: AMBITI, gruppo: GRUPPI, categoria: CATEGORIE };
 
-export const sottoTitolo = (e) => `${GRUPPI[e.gruppo] || CATEGORIE[e.categoria]} · ${PATTERN[e.pattern]}${e.source === 'personale' ? ' · tuo' : ''}`;
+// `senzaGruppo`: sotto un'intestazione che dice già il gruppo (elenco completo a sezioni) resta solo il movimento
+export const sottoTitolo = (e, { senzaGruppo = false } = {}) => `${senzaGruppo ? '' : `${GRUPPI[e.gruppo] || CATEGORIE[e.categoria]} · `}${PATTERN[e.pattern]}${e.source === 'personale' ? ' · tuo' : ''}`;
 
 // Stella dei preferiti: un bottone vero (≥ 44 px di tocco), con stato letto anche da chi usa il lettore di schermo.
 function stella(e, attivo, onClick) {
@@ -17,10 +18,11 @@ function stella(e, attivo, onClick) {
 
 // Riga di un esercizio: icona, testo (apre l'esercizio o lo sceglie) e stella.
 // `apri`: { href } oppure { onClick }. La stella sta fuori dal link: un bottone dentro un link non è valido e non si tocca bene.
-function rigaEsercizio(e, { apri, preferito, onStella, nota = '' }) {
+// `stelleVuote: false` (catalogo, 0.42.0): la stella compare solo sui preferiti; si aggiunge dalla pagina dell'esercizio.
+function rigaEsercizio(e, { apri, preferito, onStella, nota = '', senzaGruppo = false, stelleVuote = true }) {
   const testo = h(apri.href ? 'a' : 'button', { class: 'grow rowmain', href: apri.href || null, onClick: apri.onClick || null },
-    h('div', { class: 't' }, e.name), h('div', { class: 's' }, `${sottoTitolo(e)}${nota}`));
-  return h('div', { class: 'cell has-ico favrow' }, tile(CAT_ICON[e.categoria] || 'schede', 't-gym'), testo, stella(e, preferito, onStella));
+    h('div', { class: 't' }, e.name), h('div', { class: 's' }, `${sottoTitolo(e, { senzaGruppo })}${nota}`));
+  return h('div', { class: 'cell has-ico favrow' }, tile(CAT_ICON[e.categoria] || 'schede', 't-gym'), testo, preferito || stelleVuote ? stella(e, preferito, onStella) : null);
 }
 
 /**
@@ -36,7 +38,7 @@ function rigaEsercizio(e, { apri, preferito, onStella, nota = '' }) {
  * @param {string} [o.etichettaRicerca] nome accessibile del campo di ricerca
  * @param {boolean} [o.inCima]        nella vista «Tutti», senza ricerca né filtri: preferiti e recenti (pochi) sopra l'elenco completo
  */
-export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti', etichettaRicerca = 'Cerca un esercizio', inCima = false }) {
+export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti', etichettaRicerca = 'Cerca un esercizio', inCima = false, stelleVuote = true }) {
   const f = { ...FILTRI_VUOTI, vista };
   let fav = [...preferiti];
   let pannelloAperto = false;
@@ -60,8 +62,8 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     disegna(); // subito: il salvataggio non blocca il tocco
     Promise.resolve(salvaPreferito(e.id, attivo)).catch(() => { fav = attivo ? fav.filter((x) => x !== e.id) : [...fav, e.id]; disegna(); });
   }
-  const riga = (e) => rigaEsercizio(e, {
-    apri: apri(e), preferito: fav.includes(e.id), onStella: () => toggleStella(e),
+  const riga = (e, { senzaGruppo = false } = {}) => rigaEsercizio(e, {
+    apri: apri(e), preferito: fav.includes(e.id), onStella: () => toggleStella(e), senzaGruppo, stelleVuote,
     nota: f.attrezzatura && statoAttrezzatura(e, profilo) === 'parziale' ? ' · forse serve altra attrezzatura' : '',
   });
 
@@ -110,7 +112,7 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     // elenco
     const filtrato = attivi.length > 0 || !!f.query;
     if (!n) {
-      const msg = f.vista === 'preferiti' && !fav.length ? ['Nessun preferito', 'Tocca la stella accanto a un esercizio per ritrovarlo qui.']
+      const msg = f.vista === 'preferiti' && !fav.length ? ['Nessun preferito', stelleVuote ? 'Tocca la stella accanto a un esercizio per ritrovarlo qui.' : 'Apri un esercizio e tocca la stella in alto per ritrovarlo qui.']
         : f.vista === 'recenti' && !recenti.length ? ['Nessun esercizio recente', 'Qui compaiono gli ultimi esercizi usati nelle sedute.']
           : ['Nessun esercizio trovato', filtrato ? 'Prova a togliere un filtro o a cambiare la ricerca.' : 'Non ci sono esercizi in questa vista.'];
       replace(corpo, h('div', { class: 'card muted', style: 'text-align:center' }, h('div', { class: 'fw-6' }, msg[0]), h('p', { class: 'foot mt-1' }, msg[1]),
@@ -144,7 +146,7 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
     const mappa = new Map();
     for (const e of voci) { const k = GRUPPI[e.gruppo] ? e.gruppo : 'altro'; if (!mappa.has(k)) mappa.set(k, []); mappa.get(k).push(e); }
     const chiavi = [...mappa.keys()].sort((a, b) => (ordine.indexOf(a) < 0 ? 99 : ordine.indexOf(a)) - (ordine.indexOf(b) < 0 ? 99 : ordine.indexOf(b)));
-    return chiavi.map((k) => [h('div', { class: 'group-h' }, GRUPPI[k] || 'Altro'), h('div', { class: 'list' }, ...mappa.get(k).map(riga))]);
+    return chiavi.map((k) => [h('div', { class: 'group-h' }, GRUPPI[k] || 'Altro'), h('div', { class: 'list' }, ...mappa.get(k).map((e) => riga(e, { senzaGruppo: true })))]);
   }
   disegna();
 

@@ -4,9 +4,9 @@
 import { h, section, list, cell, empty, segmented, groupF, notice, cardHead } from './kit.js';
 import { replace } from './dom.js';
 import { formatTestValue } from '../core/testAtletici.js';
-import { confrontoTest, differenzaLati, forzaStimata, lettura, pesiDaStorico, CAPACITA } from '../core/prestazione.js';
+import { confrontoTest, differenzaLati, forzaStimata, lettura, pesiDaStorico, CAPACITA, capacitaDi } from '../core/prestazione.js';
 import { adherence } from '../core/pianificazione.js';
-import { addDays, dateStr, formatDate, daysBetween } from '../core/dates.js';
+import { addDays, dateStr, formatDate, formatShort, daysBetween } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { loadData, planFor } from './azioni.js';
 import { sparkline } from './chart.js';
@@ -18,6 +18,20 @@ const STATO = {
   'protocollo-diverso': ['≠ Protocollo diverso', 't-info'], 'metodo-mancante': ['Metodo da confermare', 't-info'], 'dati-insufficienti': ['… Un solo risultato', 't-gray'], 'nessun-dato-nel-periodo': ['Nessun test nel periodo', 't-gray'],
 };
 const num = (n, dec = 1) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace('.', ',');
+// (0.42.0) Lo stato in poco spazio: la freccia dice da che parte va il numero, il colore se è un passo avanti (verde), indietro
+// (rosso) o entro la variabilità (grigio, «=»). Negli sprint un tempo più basso è verde con la freccia in giù.
+// Gli stati senza confronto restano scritti per esteso; l'etichetta completa resta per i lettori di schermo.
+const COLORE = { migliorato: 'up', peggiorato: 'down', stabile: 'flat' };
+function statoBreve(stato, pct) {
+  const [etichetta] = STATO[stato];
+  if (!COLORE[stato] || pct == null) return h('span', { class: 'tag' }, etichetta);
+  const parola = etichetta.replace(/^[↑↓=]\s*/, ''); // «Migliorato»: la freccia la mette già la variazione
+  const segno = pct > 0 ? '+' : '';
+  const freccia = stato === 'stabile' ? '=' : pct > 0 ? '↑' : '↓';
+  return h('span', { class: `delta ${COLORE[stato]}`, title: parola, 'aria-label': `${parola}, ${segno}${num(pct)}%` }, `${freccia} ${segno}${num(pct)}%`);
+}
+// Serie di test che compaiono nell'analisi per capacità: le altre (test tuoi senza capacità) restano in «Altri test».
+export const inAnalisi = (typeId) => capacitaDi(typeId) in CAPACITA;
 
 
 // Riassunto per la pagina «Progressi»: la stessa lettura della pagina di dettaglio, sugli ultimi 3 mesi, con i conteggi per stato.
@@ -36,10 +50,8 @@ export async function cardAtleta(ctx, data) {
   // nel Riepilogo basta il titolo della lettura: i conteggi, i limiti e i dettagli stanno nella scheda Test
   const ultimi = tests.length ? tests.reduce((a, t) => (t.date > a ? t.date : a), '') : null;
   const vecchio = ultimi && daysBetween(ultimi, oggi) > p('prestazione.testVecchioGiorni');
-  return h('a', { class: 'card tap', href: '#/progressi/test' },
-    cardHead('tendenza', 'Sto diventando un atleta migliore?', { tint: 't-gym', when: 'ultimi 3 mesi' }),
-    h('h3', null, l.titolo),
-    vecchio ? h('p', { class: 'foot mt-1' }, `L'ultimo test è del ${formatDate(ultimi)}: ripetili per rispondere.`) : h('p', { class: 'foot mt-1' }, 'Solo test dello stesso tipo e metodo. Tocca per i dettagli.'));
+  // (0.42.0) una riga in cima al Riepilogo: la risposta come titolo, la domanda sotto; i dettagli sono nella scheda Test
+  return list(cell({ icon: 'tendenza', tint: 't-gym', title: l.titolo, sub: vecchio ? `Sto diventando un atleta migliore? · ultimo test del ${formatDate(ultimi)}: ripetili per rispondere` : 'Sto diventando un atleta migliore? · ultimi 3 mesi', href: '#/progressi/test' }));
 }
 
 // Analisi dei test nel periodo (la parte «Sto diventando un atleta migliore?» della scheda Test di Progressi):
@@ -79,15 +91,13 @@ export async function analisi(ctx, query) {
       if (!voci.length) continue;
       blocchi.push(section(def.label, {}, list(...voci.map((c) => {
         const t = types.find((x) => x.id === c.typeId);
-        const [etichetta] = STATO[c.stato];
         const titolo = `${c.label}${c.side ? ` (${c.side === 'dx' ? 'destra' : 'sinistra'})` : ''}${c.exerciseId ? ` · ${exMap.get(c.exerciseId)?.name || c.exerciseId}${c.reps ? ` × ${c.reps}` : ''}` : ''}`;
+        // (0.42.0) l'ultimo valore a destra, in evidenza; sotto da dove si parte e quando. Prima la riga andava su quattro righe.
         const dettaglio = c.ultimo
-          ? (c.base && c.pct != null
-            ? `${formatTestValue(c.base.value, t)} (${formatDate(c.base.date)}) → ${formatTestValue(c.ultimo.value, t)} (${formatDate(c.ultimo.date)}) · ${c.pct > 0 ? '+' : ''}${num(c.pct)}%`
-            : `${formatTestValue(c.ultimo.value, t)} · ${formatDate(c.ultimo.date)}`)
+          ? (c.base && c.pct != null ? `da ${formatTestValue(c.base.value, t)} (${formatShort(c.base.date)}) · ${formatShort(c.ultimo.date)}` : formatShort(c.ultimo.date))
           : '';
         const rel = c.relativa ? ` · rispetto al peso: ${num(c.relativa.da, 2)} → ${num(c.relativa.a, 2)} volte il peso corporeo (${c.relativa.pct > 0 ? '+' : ''}${num(c.relativa.pct)}%)` : '';
-        return cell({ title: titolo, sub: `${dettaglio}${rel}${c.note?.length ? ` · ${c.note.join(' ')}` : ''}`, right: h('span', { class: 'row gap-2' }, c.valori.length >= 2 ? sparkline(c.valori.map((x) => x.value), 'var(--c-test)') : null, h('span', { class: 'tag' }, etichetta)), href: `#/progressi/test/${encodeURIComponent(c.key)}` });
+        return cell({ title: titolo, sub: `${dettaglio}${rel}${c.note?.length ? ` · ${c.note.join(' ')}` : ''}`, value: c.ultimo ? formatTestValue(c.ultimo.value, t) : null, right: statoBreve(c.stato, c.base ? c.pct : null), href: `#/progressi/test/${encodeURIComponent(c.key)}` });
       })), groupF(def.label === 'Accelerazione e velocità' ? 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato: puoi aggiungerlo come test tuo.' : 'Si confronta l\'ultimo risultato del periodo con quello precedente, solo se lo stesso test, lo stesso lato e lo stesso metodo di misura.')));
     }
 
@@ -97,11 +107,11 @@ export async function analisi(ctx, query) {
 
     const fs = forzaStimata({ workouts: data.workouts, exMap, from, to: oggi, today: oggi }).slice(0, 8);
     if (fs.length) {
-      blocchi.push(section('Forza stimata dalle sedute', {}, list(...fs.map((x) => cell({ title: x.nome, sub: `${kgFmt(x.da)} → ${kgFmt(x.a)} kg (${x.pct > 0 ? '+' : ''}${num(x.pct)}%) · ${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}`, right: h('span', { class: 'tag' }, STATO[x.stato][0]), href: `#/progressi/esercizio/${x.exerciseId}` }))),
+      blocchi.push(section('Forza stimata dalle sedute', {}, list(...fs.map((x) => cell({ title: x.nome, sub: `da ${kgFmt(x.da)} kg · ${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}`, value: `${kgFmt(x.a)} kg`, right: statoBreve(x.stato, x.pct), href: `#/progressi/esercizio/${x.exerciseId}` }))),
         groupF('È una STIMA dalle serie normali (con RPE o RIR se registrati), non un massimale misurato: non si confronta con le prove di forza.', { visibile: true })));
     }
 
-    blocchi.push(section('Costanza in palestra', {}, list(cell({ title: 'Sedute svolte', value: costanza.planned ? `${costanza.completed + costanza.partial} su ${costanza.planned}` : '—', sub: costanza.planned ? 'Previste dalla scheda nel periodo; una seduta saltata non si recupera.' : 'Scegli i giorni nella scheda per vedere la costanza.', chevron: false }))));
+    // (0.42.0) la costanza è già nella lettura qui sopra e nella Presenza del Riepilogo: niente sezione ripetuta
     const ultimi = tests.length ? tests.reduce((a, t) => (t.date > a ? t.date : a), '') : null;
     if (ultimi && daysBetween(ultimi, oggi) > p('prestazione.testVecchioGiorni')) blocchi.push(notice('info', `L'ultimo test è del ${formatDate(ultimi)}: per rispondere serve ripeterli di tanto in tanto.`));
     replace(corpo, ...blocchi);

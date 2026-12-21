@@ -196,7 +196,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await sheet().locator('label.field', { hasText: 'Protocollo' }).locator('input').fill('mani sui fianchi, 3 prove');
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForTimeout(500);
-  await page.waitForSelector('text=I tuoi test');
+  await page.waitForSelector('.cell:has-text("CMJ")');
   // la lista si ridisegna dopo il salvataggio: si aspetta il risultato appena scritto (con la macchina lenta 500 ms non bastano)
   await page.locator('.cell', { hasText: '40,5 cm' }).first().waitFor({ timeout: 20000 });
   assert.match(await page.locator('.cell', { hasText: 'CMJ' }).first().textContent(), /40,5 cm/);
@@ -343,7 +343,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.toast');
   await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
   await vai('progressi/test');
-  await page.waitForSelector('text=I tuoi test');
+  await page.locator('.cell', { hasText: '40,5 cm' }).first().waitFor({ timeout: 20000 });
   // seduta annullata e ripristinata, cambio data, riapertura rifiutata con un'altra in corso
   await vai('progressi/storico');
   await page.locator('a.cell[href^="#/seduta/"]:has(.status.parziale)').first().click();
@@ -395,10 +395,10 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   });
   const contaSedute = () => page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return JSON.stringify(await createRepo(await openBackend()).listWorkouts()); });
   const sedutePrima = await contaSedute();
-  // con una scheda già presente i modi di crearne un'altra stanno in un solo menu «Nuova scheda…»
-  await vai('schede'); await page.waitForSelector('text=Nuova scheda…'); await shot('29-schede-con-claude');
+  // con una scheda già presente i modi di crearne un'altra stanno in un solo menu, il «+» in alto
+  await vai('schede'); await page.waitForSelector('.nav button[aria-label="Nuova scheda"]'); await shot('29-schede-con-claude');
   assert.equal(await page.locator('a.cell:has-text("Chiedi una scheda a Claude")').count(), 0, 'le tre righe grandi non si ripetono a ogni visita');
-  await page.locator('button.cell', { hasText: 'Nuova scheda…' }).click();
+  await page.locator('.nav button[aria-label="Nuova scheda"]').click(); // 0.42.0: solo il «+» in alto (la riga lo ripeteva)
   await sheet().getByRole('button', { name: /Chiedi a Claude/ }).click();
   await page.waitForSelector('text=Cosa viene copiato');
   await shot('30-chiedi-a-claude');
@@ -737,8 +737,16 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // preferiti: la stella resta dopo aver ricaricato l'app, entra nel backup e si vede nella vista «Preferiti»
   await vai('esercizi');
   assert.equal(await page.locator('button.starbtn[aria-pressed="true"]').count(), 0, 'all\'inizio nessun preferito');
-  await page.locator('button.starbtn[aria-label="Aggiungi Goblet squat ai preferiti"]').first().click();
+  // (0.42.0) nel catalogo le stelle vuote non ci sono più: il preferito si mette dalla pagina dell'esercizio e la stella piena compare nell'elenco
+  assert.equal(await page.locator('button.starbtn[aria-pressed="false"]').count(), 0, 'nel catalogo nessuna stella vuota');
+  await page.getByLabel('Cerca un esercizio').fill('goblet squat');
+  await page.locator('.rowmain:has-text("Goblet squat")').first().click();
+  await page.locator('.nav button.starnav[aria-label="Aggiungi ai preferiti"]').click();
+  await page.waitForSelector('.nav button.starnav[aria-pressed="true"]');
+  await vai('esercizi');
+  await page.getByLabel('Cerca un esercizio').fill('goblet squat');
   await page.waitForSelector('button.starbtn[aria-label="Togli Goblet squat dai preferiti"]');
+  await page.getByLabel('Cerca un esercizio').fill('');
   await page.reload(); await page.waitForSelector('.page');
   await page.getByRole('button', { name: /Preferiti/ }).click();
   assert.equal(await page.locator('.rowmain:has-text("Goblet squat")').count(), 1, 'dopo il ricaricamento il preferito c\'è');
@@ -794,7 +802,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForFunction(() => !document.querySelector('#layer .sh'));
   // Progressi: la valutazione «atleta migliore» è nella pagina principale; il confronto tra due periodi si apre e si cambia
   await vai('progressi');
-  await page.waitForSelector('a.card:has-text("Sto diventando un atleta migliore?")');
+  await page.waitForSelector('a.cell[href="#/progressi/test"]:has-text("Sto diventando un atleta migliore?")');
   await shot('53-progressi-in-cima');
   await page.getByRole('link', { name: /Confronta due periodi/ }).click();
   await page.waitForSelector('span.fw-6:text-is("Periodo A")');
@@ -810,7 +818,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   for (const [w, hgt] of [[390, 844], [320, 568]]) {
     await page.setViewportSize({ width: w, height: hgt });
     await vai('schede');
-    await page.locator('button.cell', { hasText: 'Nuova scheda…' }).click();
+    await page.locator('.nav button[aria-label="Nuova scheda"]').click(); // 0.42.0: solo il «+» in alto (la riga lo ripeteva)
     await sheet().getByRole('button', { name: /Crea con la guida/ }).click();
     // percorso a passi: se il profilo ha già i dati principali si parte dalle risposte, altrimenti dal passo 1
     await page.waitForSelector('h2:text("Obiettivo"), h2:text("Le tue risposte")');
@@ -1031,8 +1039,9 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('progressi/test');
   await page.waitForSelector('text=Sto diventando un atleta migliore');
   assert.ok(await page.locator('text=/Su \\d+ test confrontabili/').count(), 'i test confrontabili');
-  assert.ok(await page.locator('.cell:has-text("Squat jump") .tag:text("Migliorato")').count(), 'squat jump migliorato');
-  assert.ok(await page.locator('.cell:has-text("Pro-agility") .tag:text("Migliorato")').count(), 'pro-agility: un tempo più basso è meglio');
+  assert.ok(await page.locator('.cell:has-text("Squat jump") .delta.up[title="Migliorato"]').count(), 'squat jump migliorato');
+  assert.ok(await page.locator('.cell:has-text("Pro-agility") .delta.up[title="Migliorato"]').count(), 'pro-agility: un tempo più basso è meglio');
+  assert.match(await page.locator('.cell:has-text("Pro-agility") .delta.up').first().textContent(), /↓/, 'la freccia segue il numero (tempo sceso), il colore dice che è un passo avanti');
   assert.ok(await page.locator('text=non il gioco').count(), 'dice che cosa non misura');
   await shot('58-atleta');
   // esercizio: provato, stimato e ultimo usato come tre cose distinte
@@ -1047,7 +1056,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.locator('a.cell', { hasText: 'Com\'è andata' }).click();
   await page.waitForSelector('h1:text-is("Com\'è andata")');
   assert.ok(await page.locator('.card:has-text("Sedute")').count(), 'il resoconto mostra le sedute');
-  assert.ok(await page.locator('text=non dà voti e non dice perché le cose sono andate così').count(), 'descrive, non giudica');
+  // (0.42.0) in vista una riga; la frase completa dietro «ⓘ»
+  assert.ok(await page.locator('text=Descrive ciò che hai registrato, senza voti né cause.').count(), 'descrive, non giudica');
+  await page.getByRole('button', { name: 'Spiegazione: Com\'è andata' }).click();
+  await sheet().locator('text=non dà voti e non dice perché le cose sono andate così').waitFor();
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#layer .sh'));
   await shot('59-resoconto-scheda');
   // cambiando scheda attuale si vede com'è andata quella che si lascia, e si può annullare
   const altra = await page.evaluate(async () => {
@@ -1147,12 +1160,12 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('64-superset-recupero-fine-giro');
 
   console.log('10f. Movimento e gesti: annulla dopo «Fatta», pannello trascinato, ritorno al punto, tocco sulla sezione, movimento ridotto');
-  // un tocco sbagliato su «Fatta» si annulla dall'avviso: la serie torna da fare
+  // un tocco sbagliato su «Fatta» si annulla: dal timer appena partito (0.42.0) o, senza recupero, dall'avviso; la serie torna da fare
   const fatteprima = await page.locator('.setrow.done').count();
   await page.locator('.panel button:has-text("Fatta")').first().click();
-  await page.waitForSelector('.toast:has-text("fatta")');
+  await page.waitForSelector(':is(.toast, .restpill):has-text("fatta")');
   assert.equal(await page.locator('.setrow.done').count(), fatteprima + 1);
-  await page.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+  await page.locator(':is(.toast, .restpill):has-text("fatta")').getByRole('button', { name: 'Annulla' }).click();
   await page.waitForFunction((n) => document.querySelectorAll('.setrow.done').length === n, fatteprima);
   assert.ok(await page.locator('.panel button:has-text("Fatta")').count(), 'la serie annullata torna attiva');
   console.log('   ok: annulla dopo «Fatta»');

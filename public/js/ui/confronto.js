@@ -1,6 +1,6 @@
 // Confronto tra due periodi di allenamento (per esempio le ultime 8 settimane e le 8 precedenti).
 // Descrive che cosa è cambiato, non perché. La logica è in core/confrontoBlocchi.js.
-import { h, page, section, list, cell, segmented, info, notice, empty } from './kit.js';
+import { h, page, section, list, cell, segmented, info, notice, empty, elencoConResto } from './kit.js';
 import { replace } from './dom.js';
 import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, SETTIMANE_PREDEFINITE } from '../core/confrontoBlocchi.js';
 import { adherence } from '../core/pianificazione.js';
@@ -101,10 +101,7 @@ export async function view(ctx, { query }) {
     for (const g of res.gruppi) {
       if (!g.righe.length) continue;
       const celle = g.righe.map((r) => cellaRiga(r, tipiTest));
-      const visibili = celle.slice(0, MAX_RIGHE); const altre = celle.slice(MAX_RIGHE);
-      const altreBox = h('div', { class: 'mt-3', hidden: true }, altre.length ? list(...altre) : null);
-      blocchi.push(section(g.titolo, g.nota ? { info: g.nota } : {}, list(...visibili), altreBox,
-        altre.length ? h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': 'false', onClick: (ev) => { altreBox.hidden = !altreBox.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!altreBox.hidden)); ev.currentTarget.textContent = altreBox.hidden ? `Mostra tutti (${celle.length})` : 'Mostra meno'; } }, `Mostra tutti (${celle.length})`) : null,));
+      blocchi.push(section(g.titolo, g.nota ? { info: g.nota } : {}, elencoConResto(celle, 'Mostra tutti', MAX_RIGHE)));
     }
     if (!blocchi.some((x) => x?.classList?.contains('sec'))) blocchi.push(notice('info', 'Nessun dato da confrontare in questi periodi.'));
     blocchi.push(h('div', { class: 'group-f' }, 'Descrive ciò che hai registrato, non le cause delle differenze. ', info('Come leggere il confronto', 'Le differenze descrivono quello che hai registrato: non dicono quale causa le abbia prodotte (la stagione, gli impegni, la scheda, il caso). Più volume o più carico non sono di per sé «meglio». Solo i test hanno un verso, e si confrontano solo con lo stesso protocollo.')));

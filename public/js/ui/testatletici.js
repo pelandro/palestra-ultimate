@@ -5,7 +5,7 @@ import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue, 
 import { formatDate, formatShort, dateStr } from '../core/dates.js';
 import { lineChart, sparkline } from './chart.js';
 import { progressiTabs } from './progressi.js';
-import { analisi } from './prestazione.js';
+import { analisi, inAnalisi } from './prestazione.js';
 import { undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { p } from '../core/parametri.js';
@@ -164,18 +164,21 @@ export async function elenco(ctx, params) {
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const groups = groupSeries(tests);
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'),
-    h('button', { class: 'btn plain block mt-3', onClick: () => giornataTest(ctx) }, 'Giornata dei test: più prove di seguito'));
+    // (0.42.0) un comando che si riconosce: riga con icona e freccia, non una scritta colorata sotto il pulsante
+    h('div', { class: 'list mt-3' }, cell({ icon: 'cronometro', tint: 't-test', title: 'Giornata dei test', sub: 'Più prove di seguito, con il recupero tra una e l\'altra', onClick: () => giornataTest(ctx) })));
   // in testa ai test: «Sto diventando un atleta migliore?», costruito proprio sui test, con il periodo da scegliere (0.36.0: una sola pagina, prima c'era anche «Atleta»)
   if (tests.length) root.append(h('div', { class: 'sec' }, h('div', { class: 'group-h' }, 'Sto diventando un atleta migliore?'), h('div', { class: 'mt-2' }, ...(await analisi(ctx, params?.query)))));
-  if (groups.size) {
-    root.append(section('I tuoi test', { info: 'La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.' }, list(...[...groups].sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
+  // (0.42.0) qui sotto solo i test che l'analisi per capacità non mostra già (i test tuoi senza capacità): prima ogni test compariva due volte
+  const altri = [...groups].filter(([, s]) => !inAnalisi(s[0].typeId));
+  if (altri.length) {
+    root.append(section('Altri test', { info: 'La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.' }, list(...altri.sort((a, b) => b[1][b[1].length - 1].date.localeCompare(a[1][a[1].length - 1].date)).map(([key, s]) => {
       const t = tmap.get(s[0].typeId);
       const last = s[s.length - 1];
       const ch = lastChange(s, t?.better);
       return cell({ icon: 'cronometro', tint: 't-test', title: seriesTitle(last, t, exMap), sub: `${formatTestValue(last.value, t)} · ${formatDate(last.date)} · ${s.length} ${s.length === 1 ? 'misura' : 'misure'}`,
-        href: `#/progressi/test/${encodeURIComponent(key)}`, right: h('span', { class: 'row gap-2' }, s.filter((r) => stessoMetodo(r, last)).length >= 2 ? sparkline(s.filter((r) => stessoMetodo(r, last)).map((r) => r.value), 'var(--c-test)') : null, deltaEl(ch, t)) });
+        href: `#/progressi/test/${encodeURIComponent(key)}`, right: h('span', { class: 'row gap-2' }, s.filter((r) => stessoMetodo(r, last)).length >= 2 ? sparkline(s.filter((r) => stessoMetodo(r, last)).map((r) => r.value)) : null, deltaEl(ch, t)) });
     })), ));
-  } else {
+  } else if (!groups.size) {
     root.append(h('div', { class: 'card mt-3' }, h('p', null, 'Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.'),
       h('p', { class: 'foot mt-2' }, 'Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')));
   }

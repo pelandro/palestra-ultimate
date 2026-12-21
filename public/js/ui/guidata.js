@@ -232,9 +232,8 @@ export async function view(ctx) {
   // Le risposte di tutti i passi, ognuna con «Modifica»: si vede subito che cosa userà la bozza.
   function disegnaRiepilogo() {
     replace(domande,
-      profiloCompleto && !toccate.size ? h('p', { class: 'foot mt-3' }, 'Le risposte vengono dal tuo profilo: cambia solo ciò che serve per questa scheda.') : null,
       section('Le tue risposte', {},
-        list(...PASSI.map((ps, i) => cell({ title: `${i + 1}. ${ps.titolo}`, sub: ps.risposte().filter(Boolean).join(' · '), value: 'Modifica', onClick: () => vaiA(i, { daRiep: true }), label: `Modifica: ${ps.titolo}` })))),
+        list(...PASSI.map((ps, i) => cell({ title: `${i + 1}. ${ps.titolo}`, sub: ps.risposte().filter(Boolean).join(' · '), onClick: () => vaiA(i, { daRiep: true }), label: `Modifica: ${ps.titolo}` })))), // la freccia basta: niente «Modifica» scritto su ogni riga
       h('button', { class: 'btn primary block mt-4', onClick: () => vaiA(BOZZA) }, 'Mostra la bozza'),
       profiloCompleto ? null : h('button', { class: 'btn plain block mt-2', onClick: () => vaiA(PASSI.length - 1) }, icon('indietro'), 'Indietro'));
     replace(anteprima);
@@ -336,8 +335,9 @@ export async function view(ctx) {
 
   disegna();
   const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
-  return page({ title: 'Crea con la guida', large: false, back: { href: '#/schede', label: 'Schede' } },
-    h('p', { class: 'foot mt-2' }, 'Cinque passi brevi per una bozza da modificare, senza AI. Le risposte partono dal tuo profilo e lo cambiano solo se scegli di salvarle.'),
+  // (0.42.0) titolo grande come le altre schermate principali e una frase sola in testa (prima erano due, una per schermata)
+  return page({ title: 'Crea con la guida', back: { href: '#/schede', label: 'Schede' } },
+    h('p', { class: 'foot mt-2' }, 'Cinque passi per una bozza da modificare, senza AI. Si parte dal tuo profilo, che cambia solo se salvi le risposte.'),
     mancanti.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, `Nel profilo mancano: ${mancanti.join(' e ')}. La bozza sarà più generica. `, h('a', { href: '#/profilo/dati' }, 'Completa il profilo'))) : null,
     domande,
     anteprima);

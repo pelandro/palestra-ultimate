@@ -28,6 +28,8 @@
   --sel-ring: color-mix(in srgb, var(--label) 45%, transparent);
   /* tipi di attività */
   --c-gym: #a9c45a; /* verde-giallo spento: icone e punti della palestra, distinto dal lime dell'accento */
+  --g-palestra: var(--c-gym); /* barre dei grafici: palestra e fuori palestra (nel tema chiaro più vive dei testi, contrasto ≥ 3:1) */
+  --g-fuori: var(--c-torneo);
   --c-ultimate: #40cbe0;
   --c-corsa: #ff85aa;
   --c-torneo: #ff9f0a;
@@ -145,6 +147,8 @@
   --accent-soft: rgba(117, 168, 0, 0.14);
   --sel-bg: #ffffff;
   --c-gym: #5d6f12;
+  --g-palestra: #7a9a14;
+  --g-fuori: #d9661c;
   --c-ultimate: #006a86;
   --c-corsa: #a8285a;
   --c-torneo: #a84500;
@@ -299,6 +303,14 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .group-f + .field { margin-top: 16px; }
 /* ⓘ: spiegazioni a un tocco (kit.js: info, groupF lungo, section con `info`) */
 .sec-title { display: flex; align-items: center; min-width: 0; }
+/* Sezione che si apre (Progressi): il titolo è il comando, la freccia ruota; il sottotitolo dice che cosa c'è dentro */
+.sec-toggle-h { margin: 0 0 var(--sp-2); }
+.sec-toggle { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--label); text-align: left; font: inherit; cursor: pointer; }
+.sec-toggle .grow { display: flex; flex-direction: column; min-width: 0; }
+.sec-toggle-t { font-size: var(--fs-title2); font-weight: 700; letter-spacing: -0.02em; }
+.sec-toggle-s { font-size: var(--fs-foot); font-weight: 400; color: var(--label-2); }
+.sec-toggle .chev { flex: none; width: 18px; height: 18px; color: var(--label-2); transform: rotate(-90deg); transition: transform var(--dur); }
+.sec-toggle[aria-expanded="true"] .chev { transform: none; }
 .info-btn { flex: none; min-width: 44px; min-height: 44px; margin: -10px -2px -10px 0; display: inline-grid; place-items: center; background: none; border: 0; padding: 0; color: var(--label-3); }
 .info-btn svg { width: 20px; height: 20px; }
 .card-h .info-btn { margin-left: auto; margin-top: -12px; margin-bottom: -12px; }
@@ -397,7 +409,9 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .iconbtn.sm, .chip { position: relative; }
 .iconbtn.sm::after, .chip::after { content: ''; position: absolute; inset: -3px; }
 .iconbtn.ghost { background: none; color: var(--label); }
-.iconbtn.ghost.neutro { color: var(--label-2); } /* comandi di riga (sposta, togli): non competono con l'azione principale */
+.iconbtn.ghost.neutro { color: var(--label-2); }
+.list.invito { display: flex; align-items: center; } /* riga con la sua ✕ (Oggi: «Come stai oggi?») */
+.list.invito > .cell { flex: 1; min-width: 0; } /* comandi di riga (sposta, togli): non competono con l'azione principale */
 
 .segmented { display: flex; background: var(--fill); border-radius: var(--r-sm); padding: 3px; gap: 2px; margin-bottom: 14px; }
 .segmented button, .segmented a {
@@ -409,13 +423,13 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .segmented.molte button, .segmented.molte a { font-size: var(--fs-sub); padding: 0 6px; flex: 1 1 auto; } /* se non c'è spazio (testo grande) le voci vanno su due righe, mai fuori dal bordo */
 .segmented [aria-pressed='true'], .segmented [aria-current='page'] { background: var(--seg-on); box-shadow: var(--shadow-sm); }
 
-/* variante piccola (periodo, filtri): pillole su fondo trasparente, distinta dalla barra delle sezioni */
-.segmented.sm { background: none; padding: 0; gap: 6px; justify-content: flex-start; flex-wrap: wrap; }
-.segmented.sm button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); font-weight: 500; position: relative; }
-.segmented.sm button::after { content: ''; position: absolute; inset: -4px -2px; } /* area di tocco ≥ 44 px */
-/* stato selezionato dei filtri: lo stesso dei chip (accento pieno), in tutta l'app */
-/* Stato selezionato di filtri, periodi, chip e giorni: tinta d'accento + filo + testo d'accento (il pieno è riservato al pulsante principale) */
-.segmented.sm [aria-pressed='true'] { background: var(--sel-bg); color: var(--label); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--sel-ring); }
+/* Variante piccola (0.42.0): periodi e viste in una capsula compatta, larga quanto serve, con la scelta in rilievo come nella barra
+   delle sezioni. I gettoni (.chip) restano solo per i filtri: un periodo non deve sembrare un filtro. Se non ci sta, scorre di lato. */
+.segmented.sm { display: inline-flex; max-width: 100%; background: var(--fill); padding: 2px; gap: 2px; border-radius: var(--r-pill); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; vertical-align: top; }
+.segmented.sm::-webkit-scrollbar { display: none; }
+.segmented.sm button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); background: none; font-size: var(--fs-sub); font-weight: 500; position: relative; white-space: nowrap; }
+.segmented.sm button::after { content: ''; position: absolute; inset: -2px -1px; } /* con la capsula: area di tocco di 44 px */
+.segmented.sm [aria-pressed='true'] { background: var(--sel-bg); color: var(--label); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--sel-ring); } /* stato selezionato neutro, come filtri e giorni */
 
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--gut)) 12px; padding: 2px var(--gut) 4px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
@@ -430,6 +444,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 /* Stato con colore + forma (mai solo colore) */
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-foot); font-weight: 600; white-space: nowrap; color: var(--label-2); }
 .status i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
+.legend .status.t-gym i { background: var(--g-palestra); } .legend .status.t-torneo i { background: var(--g-fuori); } /* la legenda ha i colori delle barre */
 .status.completata, .status.svolto { color: var(--ok); }
 .status.parziale { color: var(--partial); }
 .status.parziale i { border-radius: 2px; transform: rotate(45deg) scale(0.85); }
@@ -488,7 +503,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .checks input[type='checkbox'] { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--accent); margin: 0; padding: 0; }
 .checks label:has(input:checked) { background: var(--sel-bg); color: var(--label); }
 .daypick { display: flex; gap: 6px; }
-.daypick button { flex: 1; min-width: 0; height: 44px; border-radius: 50%; border: 0; background: var(--fill); font-weight: 600; font-size: var(--fs-sub); color: var(--label); aspect-ratio: 1; max-width: 44px; }
+/* (0.42.0) giorno non scelto: solo il contorno sottile e il testo secondario; scelto: lo stato selezionato neutro di sempre */
+.daypick button { flex: 1; min-width: 0; height: 44px; border-radius: 50%; border: 0; background: none; box-shadow: inset 0 0 0 1px var(--fill-2); font-weight: 500; font-size: var(--fs-sub); color: var(--label-2); aspect-ratio: 1; max-width: 44px; }
 .daypick button[aria-pressed='true'] { background: var(--sel-bg); color: var(--label); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--sel-ring); }
 /* schermi stretti (320): sette cerchi da 31 px erano troppo piccoli da toccare; diventano pulsanti alti 44 px e larghi quanto lo spazio */
 @media (max-width: 359px) { .daypick { gap: 3px; margin: 0 calc(-1 * var(--sp-2)); } .daypick button { aspect-ratio: auto; max-width: none; border-radius: var(--r-sm); } }
@@ -593,7 +609,7 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .panel .altro > :not(svg) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .panel .altro svg { width: 18px; height: 18px; }
 .panel .altro[aria-expanded='true'] { color: var(--accent-text); }
-.panel { border-radius: var(--r); padding: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--accent); }
+.panel { border-radius: var(--r); padding: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--sel-ring); } /* filo neutro: nel pannello l'unico lime è «Fatta» */
 .panel .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-weight: 700; gap: 8px; }
 .stepper { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
 .stepper button { width: 64px; min-height: 64px; border-radius: var(--r); border: 0; background: var(--fill-2); font-size: var(--fs-title1); font-weight: 500; color: var(--label); flex: none; }
@@ -620,7 +636,7 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .nowline > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nowline .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 /* «Termina»: pulsante di testo nella barra (il pieno è «Fatta»; a serie finite ce n'è uno pieno in fondo) */
-.sessionbar .navbtn.termina { padding: 0 12px; font-weight: 700; color: var(--accent-text); }
+.sessionbar .navbtn.termina { padding: 0 12px; font-weight: 600; color: var(--label); } /* lime solo per «Fatta», avanzamento e oggi */
 /* schermi stretti: nella barra della seduta il «‹ Oggi» diventa la sola freccia (c'è l'etichetta per i lettori di schermo) */
 @media (max-width: 359px) { .sessionbar .back span { display: none; } .sessionbar .back { padding: 0 8px; } .sessionbar .navbtn.termina { padding: 0 8px; } }
 /* Card compatte della seduta: esercizio fatto (spunta) o da fare (prescrizione), un tocco per aprirle */
@@ -877,7 +893,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 
 /* Alternativa testuale dei grafici */
 .chart-data { margin-top: 8px; }
-.chart-data summary { font-size: var(--fs-sub); font-weight: 600; color: var(--label); min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; }
+.chart-data summary { font-size: var(--fs-foot); font-weight: 600; color: var(--label-2); min-height: 44px; display: flex; align-items: center; justify-content: flex-end; cursor: pointer; list-style: none; }
 .chart-data summary::-webkit-details-marker { display: none; }
 .chart-data summary::before { content: '▸'; margin-right: 6px; font-size: var(--fs-cap); }
 .chart-data[open] summary::before { content: '▾'; }
@@ -1092,8 +1108,46 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 /* ---- revisione 0.40: serie a tempo, gettone della fase, superset e dischi in seduta (solo token) */
 .tenuta { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-1); }
 .tenuta .tempo { font-size: var(--fs-large); font-weight: 700; letter-spacing: -0.02em; color: var(--label); }
-.gettone-fase { padding: 0 var(--sp-3); font-size: var(--fs-cap); font-weight: 600; box-shadow: inset 0 0 0 1px var(--sel-ring); background: var(--sel-bg); }
+/* (0.42.0) un'etichetta, non un filtro: bassa, grigia, senza il filo dello stato selezionato; l'area di tocco resta 44 px */
+.gettone-fase { min-height: 40px; padding: 0 2px; background: none; box-shadow: none; }
+.gettone-fase > span { display: inline-flex; align-items: center; min-height: 26px; padding: 0 var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-cap); font-weight: 600; background: var(--fill); color: var(--label-2); }
 .entry.superset { box-shadow: inset 3px 0 0 var(--sel-ring); }
 .dischi { margin: calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-2); }
 .nota-esercizio { display: flex; align-items: center; gap: var(--sp-1); }
 .nota-esercizio svg { width: 14px; height: 14px; flex: none; }
+/* Risposta di Claude: il testo incollato (JSON) in carattere a spaziatura fissa, il suggerimento a vuoto nel carattere normale */
+.incolla-json { min-height: 160px; font-family: ui-monospace, Menlo, monospace; }
+.incolla-json:placeholder-shown { font-family: var(--font); }
+/* (0.42.0) «Tutte (n)» / «Mostra meno» come ultima riga di un elenco: un comando di testo, mai il lime */
+.cell.altre .t { font-weight: 600; color: var(--label); }
+.btn.ordina { gap: var(--sp-1); }
+.btn.ordina .ico { width: 16px; height: 16px; }
+/* (0.42.0) in seduta gli esercizi chiusi uno dopo l'altro formano un solo elenco con i separatori (come le celle),
+   invece di tante schede staccate; quello aperto resta una scheda a sé */
+.entry.compatta:has(+ .entry.compatta) { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.entry.compatta + .entry.compatta { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.entry.compatta + .entry.compatta::before { content: ''; position: absolute; top: 0; right: 0; left: 52px; border-top: 0.5px solid var(--sep); }
+/* «⋯» delle righe: discreto, area di tocco invariata */
+.entry .entry-head > .iconbtn.sm, .entry.compatta > .iconbtn.sm { color: var(--label-2); background: none; }
+.entry .entry-head > .iconbtn.sm svg, .entry.compatta > .iconbtn.sm svg { width: 20px; height: 20px; }
+/* (0.42.0) «Annulla» dentro il timer nei primi secondi dopo «Fatta»: comando di testo, mai il lime */
+.restpill .annulla-rec { flex: none; min-height: 44px; padding: 0 var(--sp-2); color: var(--label); font-weight: 600; }
+/* (0.42.0) superset nel dettaglio della scheda: A1/A2 nel sottotitolo e una parentesi a sinistra che unisce le due righe */
+.cell.ss::after { content: ''; position: absolute; left: 6px; width: 3px; background: var(--sel-ring); }
+.cell.ss-primo::after { top: 14px; bottom: 0; border-radius: 2px 2px 0 0; }
+.cell.ss-secondo::after { top: 0; bottom: 14px; border-radius: 0 0 2px 2px; }
+.btn.plain.inizia-seduta { color: var(--label); font-weight: 600; }
+/* campo di testo che cresce con il contenuto (obiettivo della scheda) */
+textarea.campo-riga { min-height: 44px; resize: none; overflow: hidden; line-height: 1.35; }
+/* blocchi impilati con 16 px tra uno e l'altro, qualunque sia il tipo (avviso, elenco, scheda) */
+.colonna-4.colonna-4 > * { margin-top: 0; }
+.colonna-4.colonna-4 > * + * { margin-top: var(--sp-4); }
+.colonna-4:empty { display: none; }
+/* (0.42.0) pagina dell'esercizio: riga delle caratteristiche e mappa alta circa 200 px subito sotto */
+.riga-esercizio { display: flex; align-items: center; gap: var(--sp-1); margin: 0 var(--sp-1); }
+.mappa-alta .mm-svg { max-width: 86px; }
+.mappa-alta .mappa-muscoli { max-width: 220px; }
+/* (0.42.0) stati vuoti: l'icona è neutra (il lime resta per principale, avanzamento e oggi); un elenco dentro uno stato vuoto
+   è allineato a sinistra e si stacca dalla card */
+.empty .ebadge { background: var(--fill); color: var(--label-2); }
+.empty .list { text-align: left; background: var(--fill); }

@@ -7,7 +7,7 @@ import { esercizioRecenti, preferitiValidi } from '../core/elenco.js';
 import { alternativeTipizzate } from '../core/alternative.js';
 import { datiEsercizio } from './progressi.js';
 import { schedeTabs } from './schede.js';
-import { tagsFor, equipmentText, videoBlock, proposalBlock } from './comuni.js';
+import { rigaEsercizio, videoBlock, proposalBlock } from './comuni.js';
 import { mappaEsercizio } from './mappaMuscoli.js';
 
 export async function list_(ctx) {
@@ -17,6 +17,7 @@ export async function list_(ctx) {
   const el = elencoEsercizi({
     all, preferiti: preferitiValidi(settings.preferiti), recenti: esercizioRecenti(workouts).filter((id) => ammessi.has(id)), profilo: profile.attrezzatura || [],
     apri: (e) => ({ href: `#/esercizi/${e.id}` }),
+    stelleVuote: false, // (0.42.0) nel catalogo solo le stelle piene: una stella vuota su ogni riga era rumore
     salvaPreferito: (id, attivo) => repo.setPreferito(id, attivo),
   });
   return page({ title: 'Schede', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] }, schedeTabs('esercizi'), el.controlli, el.corpo);
@@ -45,15 +46,14 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   } }, icon('stella'));
   const root = page({ title: ex.name, sub: ex.capacita || undefined, back: indietro, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
   const come = h('div', { class: 'vista-esercizio' });
-  come.append(tagsFor(ex, { compatto: true }));
-  if (ex.equipment?.length) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Attrezzatura: ${equipmentText(ex)}`));
+  come.append(rigaEsercizio(ex));
+  // (0.42.0) la mappa subito sotto l'intestazione, più piccola: dice a colpo d'occhio che cosa lavora; il testo resta accanto
+  const mappa = mappaEsercizio(ex);
+  if (mappa) come.append(h('div', { class: 'card mappa-alta mt-3' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
   const videoSlot = h('div');
   const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);
   come.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
-  // mappa dei muscoli (0.41.0) dopo come si fa (la cosa principale resta in cima); il testo del catalogo sotto, più preciso
-  const mappa = mappaEsercizio(ex);
-  if (mappa) come.append(groupH('Muscoli'), h('div', { class: 'card' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
-  else if (ex.muscoli) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
+  if (!mappa && ex.muscoli) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
   if (ex.proposta) come.append(groupH('Come proporlo'), proposalBlock(ex));
   if (ex.caution) come.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))));
   come.append(videoSlot);
@@ -96,8 +96,15 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
     const ripristina = (ex.videosHidden || []).length ? cell({ icon: 'ripristina', tint: 't-gray', title: 'Ripristina i link curati', sub: `${ex.videosHidden.length} tolti`, cls: 'accent', chevron: false, onClick: async () => { await save(ownList(), []); toast('Link curati ripristinati'); ctx.render(); } }) : null;
     // togliere, ripristinare e aggiungere link sta dietro «Gestisci i link»
     const gestione = h('div', { class: 'mt-3', hidden: !gestisci }, list(...manage, ripristina, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' })));
-    const etichetta = () => [icon(gestisci ? 'spunta' : 'matita'), gestisci ? 'Fine' : 'Modifica i link'];
-    vbox.append(h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': String(gestisci), onClick: (ev) => { gestisci = !gestisci; gestione.hidden = !gestisci; ev.currentTarget.setAttribute('aria-expanded', String(gestisci)); replace(ev.currentTarget, ...etichetta()); } }, ...etichetta()), gestione);
+    // (0.42.0) «Modifica i link» è l'ultima riga dell'elenco dei video, non una scritta sotto
+    const riga = cell({ icon: 'matita', tint: 't-gray', title: gestisci ? 'Fine' : 'Modifica i link', cls: 'altre', chevron: false, onClick: () => {
+      gestisci = !gestisci; gestione.hidden = !gestisci;
+      riga.setAttribute('aria-expanded', String(gestisci));
+      riga.querySelector('.t').textContent = gestisci ? 'Fine' : 'Modifica i link';
+    } });
+    riga.setAttribute('aria-expanded', String(gestisci));
+    vbox.firstChild.append(riga);
+    vbox.append(gestione);
   };
   function addVideo() {
     openSheet((close, cancel) => {

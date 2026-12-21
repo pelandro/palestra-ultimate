@@ -387,6 +387,22 @@ export function cardHead(iconName, title, { tint = '', when = null, info: spiega
   return h('div', { class: `card-h${tint ? ` ${tint}` : ''}` }, icon(iconName), h('span', null, title), when != null && when !== '' ? h('span', { class: 'when' }, when) : null, spiegazione ? info(title, ...[].concat(spiegazione)) : null);
 }
 
+// Elenco lungo: le prime righe subito e, come ultima riga dello stesso elenco, «Tutte (n)» / «Mostra meno».
+export function elencoConResto(righe, voce, primi = 3) {
+  if (righe.length <= primi) return list(...righe);
+  const resto = righe.slice(primi).map((r) => { r.hidden = true; return r; });
+  const etichetta = h('span', { class: 't' }, `${voce} (${righe.length})`);
+  const freccia = h('span', { class: 'acc' }, icon('giu', 'chev'));
+  const comando = h('button', { type: 'button', class: 'cell altre', 'aria-expanded': 'false', onClick: () => {
+    const apri = resto[0].hidden;
+    for (const r of resto) r.hidden = !apri;
+    comando.setAttribute('aria-expanded', String(apri));
+    etichetta.textContent = apri ? 'Mostra meno' : `${voce} (${righe.length})`;
+    freccia.replaceChildren(icon(apri ? 'su' : 'giu', 'chev'));
+  } }, h('div', { class: 'grow' }, etichetta), freccia);
+  return list(...righe.slice(0, primi), ...resto, comando);
+}
+
 export const groupH = (t) => h('div', { class: 'group-h' }, t);
 // Nota sotto un gruppo: una riga breve resta scritta; una più lunga diventa «ⓘ Come si legge» che apre la spiegazione.
 // `visibile: true` la lascia sempre scritta (avvertenze che non si possono nascondere); `titolo` dà il nome al pannello.

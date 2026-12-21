@@ -165,7 +165,8 @@ export async function elenco(ctx, params) {
       return section(`${capitalize(nomeMese(d.getMonth()))} ${d.getFullYear()}`, {}, list(...its.map((it) => {
         if (it.w) {
           const s = { ...workoutSummary(it.w), sets: conteggioSeduta(it.w).fatte }; // serie come in seduta (Dx + Sx = una)
-          return cell({ icon: 'schede', tint: 't-gym', title: it.w.name, sub: `${formatDate(it.date)}${isCounted(it.w) ? ` · ${s.sets} serie${s.volume ? ` · ${kgFmt(Math.round(s.volume))} kg` : ''}` : ''}`, href: `#/seduta/${it.w.id}`, right: badge(it.w.status) });
+          // (0.42.0) senza i kg totali: nell'elenco servono data e quantità
+          return cell({ icon: 'schede', tint: 't-gym', title: it.w.name, sub: `${formatDate(it.date)}${isCounted(it.w) ? ` · ${s.sets} serie` : ''}`, href: `#/seduta/${it.w.id}`, right: badge(it.w.status) });
         }
         const t = TIPI_EVENTO[it.e.type];
         const l = eventLoad(it.e);
@@ -174,7 +175,8 @@ export async function elenco(ctx, params) {
     }) : [h('div', { class: 'card muted mt-3' }, 'Niente per questo filtro.')]));
   }
   draw();
-  root.append(h('label', { class: 'field' }, h('span', null, 'Cerca per nome'), h('input', { type: 'search', placeholder: 'Per esempio: squat, torneo', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Cerca per nome', onInput: (e) => { cerca = e.target.value.trim().toLowerCase(); draw(); } })), chips, box);
+  // (0.42.0) il campo si spiega da solo (segnaposto e lente): niente etichetta in maiuscolo sopra
+  root.append(h('div', { class: 'field' }, h('input', { type: 'search', placeholder: 'Per esempio: squat, torneo', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Cerca per nome', onInput: (e) => { cerca = e.target.value.trim().toLowerCase(); draw(); } })), chips, box);
   return root;
 }
 
