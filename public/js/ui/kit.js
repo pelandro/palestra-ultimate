@@ -478,7 +478,9 @@ export function skeleton(n = 3) {
 
 export function notice(kind, text, ...rest) {
   const ic = { warn: 'attenzione', danger: 'attenzione', info: 'info' }[kind] || 'info';
-  return h('div', { class: `notice ${kind}`, role: kind === 'danger' ? 'alert' : null }, icon(ic), h('div', { class: 'grow' }, text, rest));
+  // (0.44.0) un avviso informativo che ha già la sua ⓘ non ripete l'icona «info» a sinistra: due «i» nella stessa riga confondono
+  const conInfo = kind === 'info' && rest.flat(Infinity).some((x) => x?.classList?.contains('info-btn'));
+  return h('div', { class: `notice ${kind}${conInfo ? ' senza-icona' : ''}`, role: kind === 'danger' ? 'alert' : null }, conInfo ? null : icon(ic), h('div', { class: 'grow' }, text, rest));
 }
 
 export { h, append, clear };

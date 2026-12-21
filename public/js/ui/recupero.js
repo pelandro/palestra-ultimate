@@ -1,6 +1,6 @@
 // Diario del recupero: scheda in «Oggi», foglio di registrazione e riepilogo nei progressi.
 // Sono sensazioni dell'utente (1–5): nessun punteggio complessivo, nessun consiglio automatico, nessuna diagnosi.
-import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead, page, section, list, segmented, groupF, info } from './kit.js';
+import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead, page, section, segmented, groupF, info, elencoConResto } from './kit.js';
 import { replace } from './dom.js';
 import { CAMPI_RECUPERO, MAX_NOTA_RECUPERO, recoverySummary } from '../core/recupero.js';
 import { formatDate, formatShort, dateStr, addDays, capitalize } from '../core/dates.js';
@@ -89,11 +89,10 @@ function bloccoGarmin(ctx, data) {
     let sub; let destra = null;
     if (c.stato === 'pochi-dati') sub = c.recenti ? `Solo ${c.recenti} ${c.recenti === 1 ? 'giorno' : 'giorni'} con il dato negli ultimi ${p('garmin.giorniRecenti')}: ne servono almeno ${p('garmin.minimoRecenti')}.` : 'Nessun dato recente.';
     else if (c.stato === 'senza-confronto') { sub = `Per confrontarla con la tua media servono almeno ${p('garmin.minimoBase')} giorni precedenti con il dato (finora ${c.base}).`; destra = `${fmtN(c.mediaRecente, c.dec)}${u}`; }
-    else { sub = `${ESITO[c.esito][0]} ${ESITO[c.esito][1]}: ${fmtN(c.mediaBase, c.dec)}${u} (± ${fmtN(c.deviazione, c.dec)}) nei ${p('garmin.giorniBase')} giorni precedenti.`; destra = `${fmtN(c.mediaRecente, c.dec)}${u}`; }
-    const copertura = c.recenti + '/' + p('garmin.giorniRecenti') + ' giorni recenti · ' + c.base + '/' + p('garmin.giorniBase') + ' precedenti';
+    // (0.44.0) una riga sola: l'esito e la tua media; variazione abituale e giorni con il dato stanno dietro «ⓘ» in fondo
+    else { sub = `${ESITO[c.esito][0]} ${ESITO[c.esito][1]} (${fmtN(c.mediaBase, c.dec)}${u})`; destra = `${fmtN(c.mediaRecente, c.dec)}${u}`; }
     return h('div', { class: 'row between', style: 'padding:var(--sp-2) 0' },
-      h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.nome), h('div', { class: 'foot' }, sub),
-        h('div', { class: 'foot' }, copertura, c.deviazione === 0 ? ' · Nessuna variazione rilevata nei giorni di riferimento.' : '')),
+      h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, c.nome), h('div', { class: 'foot' }, sub)),
       c.serie.length >= 2 ? sparkline(c.serie) : null,
       destra ? h('b', { class: 'num', style: 'min-width:64px;text-align:right' }, destra) : null);
   });
@@ -107,7 +106,10 @@ function bloccoGarmin(ctx, data) {
   return h('div', { class: 'mt-3' },
     h('div', { class: 'flabel ml-0' }, 'Dall\'orologio (Garmin)'),
     ...righe,
-    giorni.length ? h('p', { class: 'foot mt-2' }, `Numeri misurati dal tuo orologio: la media degli ultimi ${p('garmin.giorniRecenti')} giorni, confrontata con la tua media. Non dicono se stai bene o male né come allenarti.${aggiornato ? ` Aggiornato il ${formatDate(aggiornato.slice(0, 10))}.` : ''}` ) : h('p', { class: 'foot' }, 'Nessun giorno salvato: scaricalo da Garmin.'),
+    giorni.length ? h('div', { class: 'row gap-1 mt-2' }, h('p', { class: 'foot grow' }, `Media degli ultimi ${p('garmin.giorniRecenti')} giorni rispetto alla tua media. Non dicono se stai bene o male né come allenarti.${aggiornato ? ` Aggiornato il ${formatDate(aggiornato.slice(0, 10))}.` : ''}`),
+      info('Dall\'orologio', `Numeri misurati dal tuo orologio: la media degli ultimi ${p('garmin.giorniRecenti')} giorni è confrontata con la tua media dei ${p('garmin.giorniBase')} giorni precedenti. «In linea» vuol dire dentro la tua variazione abituale (± 1 deviazione standard).`,
+        ...conf.filter((c) => c.stato !== 'pochi-dati').map((c) => `${c.nome}: ${c.recenti}/${p('garmin.giorniRecenti')} giorni recenti e ${c.base}/${p('garmin.giorniBase')} precedenti con il dato${c.deviazione != null ? `, variazione abituale ± ${fmtN(c.deviazione, c.dec)}${c.unita ? ` ${c.unita}` : ''}` : ''}${c.deviazione === 0 ? ' (nessuna variazione nei giorni di riferimento)' : ''}.`)))
+      : h('p', { class: 'foot' }, 'Nessun giorno salvato: scaricalo da Garmin.'),
     bottone);
 }
 
@@ -128,7 +130,9 @@ export function recoveryProgress(ctx, data, from, to) {
         h('b', { class: 'num', style: 'min-width:44px;text-align:right' }, kgFmt(sum[c.key].media), h('span', { class: 'muted fw-5' }, '/5')));
     });
     diario = [garmin ? h('div', { class: 'flabel ml-0' }, 'Le tue sensazioni') : null, ...rows,
-      h('p', { class: 'foot mt-2' }, `Media dei ${sum.giorni} ${sum.giorni === 1 ? 'giorno registrato' : 'giorni registrati'}, da 1 a 5 (${CAMPI_RECUPERO.map((c) => `${c.label.toLowerCase()}: 5 = ${c.max.toLowerCase()}`).join('; ')}). Sono percezioni tue, non una diagnosi.`)];
+      // (0.44.0) la scala di ogni voce sta dietro «ⓘ»: in chiaro solo quanti giorni e che cosa sono questi numeri
+      h('div', { class: 'row gap-1 mt-2' }, h('p', { class: 'foot grow' }, `Media di ${sum.giorni} ${sum.giorni === 1 ? 'giorno registrato' : 'giorni registrati'}, da 1 a 5. Sono percezioni tue, non una diagnosi.`),
+        info('Le tue sensazioni', `Da 1 a 5: ${CAMPI_RECUPERO.map((c) => `${c.label.toLowerCase()}, 5 = ${c.max.toLowerCase()}`).join('; ')}.`, 'La linea accanto a ogni voce mostra i giorni registrati, dal più vecchio al più recente.'))];
   }
   return h('div', { class: 'card' }, cardHead('cuore', garmin ? 'Recupero' : 'Recupero (le tue sensazioni)', { tint: 't-ultimate' }), ...diario, garmin,
     h('a', { class: 'btn sm gray mt-3', href: '#/progressi/recupero' }, icon('tendenza'), 'Grafici e giorno per giorno'));
@@ -176,10 +180,11 @@ export async function schermata(ctx, { query }) {
         const rif = riferimentoPersonale(garmin, m.id, oggi);
         const c = confronto.get(m.id);
         const grafico = lineChart(punti, { unit: m.unita, color: 'var(--c-ultimate)', riferimento: rif ? { media: rif.media, da: rif.da, a: rif.a } : null, fmt: (v) => fmtN(v, m.dec === 0 ? 0 : 1),
-          summary: { k: m.nome, v: fmtN(punti[punti.length - 1]?.y ?? 0, m.dec), unit: m.unita, d: punti.length ? formatDate(punti[punti.length - 1].date) : '' }, describe: `${m.nome}: ${punti.length} giorni` });
+          summary: { k: 'Ultimo valore', v: fmtN(punti[punti.length - 1]?.y ?? 0, m.dec), unit: m.unita, d: punti.length ? formatDate(punti[punti.length - 1].date) : '' }, describe: `${m.nome}: ${punti.length} giorni` });
         return h('div', { class: 'card' }, cardHead('polso', m.nome, { tint: 't-ultimate', when: m.unita || '' }),
           grafico || h('p', { class: 'muted small' }, `Servono almeno 3 giorni con il dato nel periodo per mostrare un grafico (finora ${punti.length}).`),
-          grafico && rif ? h('p', { class: 'foot mt-2' }, `Riga tratteggiata: la tua media (${fmtN(rif.media, m.dec === 0 ? 0 : 1)}${m.unita ? ` ${m.unita}` : ''}) sui ${rif.giorni} giorni che precedono gli ultimi ${p('garmin.giorniRecenti')}; fascia: la tua variazione abituale (± 1 deviazione standard).`) : null,
+          // la riga della media ha già il suo nome sul grafico: qui solo da dove viene e che cosa è la fascia
+          grafico && rif ? h('p', { class: 'foot mt-2' }, `La tua media viene dai ${rif.giorni} giorni prima degli ultimi ${p('garmin.giorniRecenti')}; la fascia è la tua variazione abituale (± 1 deviazione standard).`) : null,
           grafico && !rif ? h('p', { class: 'foot mt-2' }, `Per la tua media servono almeno ${p('garmin.minimoBase')} giorni precedenti con il dato.`) : null,
           c && c.stato === 'confronto' ? h('p', { class: 'foot mt-1' }, `Ultimi ${p('garmin.giorniRecenti')} giorni: ${fmtN(c.mediaRecente, m.dec)}${m.unita ? ` ${m.unita}` : ''}, ${ESITO[c.esito][0].replace(/^[=↑↓] /, '').toLowerCase()} ${ESITO[c.esito][1]}.`) : null);
       });
@@ -195,9 +200,13 @@ export async function schermata(ctx, { query }) {
       const r = recovery.find((x) => x.date === d && !x.deletedAt);
       const g = garmin.find((x) => x.date === d);
       // (0.42.0) righe brevi: i valori e basta; «Orologio» compare solo quando l'orologio ha dati (prima «nessun dato» su ogni riga)
-      return cell({ title: capitalize(formatDate(d, { weekday: true })), sub: [r ? riga(r, '') || 'Solo una nota' : 'Sensazioni non registrate', g ? `Orologio: ${testoGiorno(g)}` : null].filter(Boolean).join(' · '), onClick: () => recoverySheet(ctx, d, r || null) });
+      // (0.44.0) due righe con il loro nome (le tue sensazioni, poi l'orologio) al posto di una frase unica: si leggono in colonna, giorno dopo giorno
+      const orologio = g ? testoGiorno(g) : '';
+      return cell({ title: capitalize(formatDate(d, { weekday: true })), sub: h('span', null,
+        h('span', { class: 'd-block' }, h('b', { class: 'fw-6' }, 'Sensazioni '), r ? riga(r, '') || 'solo una nota' : 'non registrate'),
+        orologio ? h('span', { class: 'd-block' }, h('b', { class: 'fw-6' }, 'Orologio '), orologio) : null), onClick: () => recoverySheet(ctx, d, r || null) });
     });
-    blocchi.push(section('Giorno per giorno', {}, righe.length ? list(...righe) : h('div', { class: 'card muted' }, 'Nessun giorno nel periodo.'),
+    blocchi.push(section('Giorno per giorno', {}, righe.length ? elencoConResto(righe, 'Tutti i giorni', 7) : h('div', { class: 'card muted' }, 'Nessun giorno nel periodo.'),
       groupF('Valori da 1 a 5. Tocca un giorno per scrivere o correggere le tue sensazioni. I numeri dell\'orologio arrivano da Garmin e non si modificano qui.')));
     replace(corpo, ...blocchi);
   }

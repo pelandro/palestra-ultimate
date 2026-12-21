@@ -519,15 +519,15 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .chart text { fill: var(--label-2); font-size: var(--fs-chart); font-family: var(--font); }
 .chart:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; border-radius: var(--r-xs); }
 .chart .grid { stroke: var(--sep); stroke-width: 1; }
-.chart .avg { stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 3 4; }
-.chart .line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.chart .area { opacity: 0.18; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { opacity: 0.1; }
 .chart .dot { stroke: var(--surface); stroke-width: 2; }
 .chart .sel { stroke: var(--label-2); stroke-width: 1; }
+.chart .previsto { fill: none; stroke: var(--label-3); stroke-width: 1.5; } /* seduta prevista non svolta: cerchio vuoto, forma oltre al colore */
 .chart .bar-planned { fill: none; stroke: var(--label-3); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .chart-callout { min-height: 46px; margin-bottom: 6px; }
 .chart-callout .k { font-size: var(--fs-foot); color: var(--label-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
-.chart-callout .v { font-family: var(--font-round); font-size: var(--fs-title1); font-weight: 700; font-variant-numeric: tabular-nums; }
+.chart-callout .v { font-family: var(--font-round); font-size: var(--fs-title1); font-weight: 700; } /* cifre proporzionali: un numero grande da solo non si allinea a nulla */
 .chart-callout .v small { font-size: var(--fs-sub); color: var(--label-2); font-weight: 600; margin-left: 3px; }
 .chart-callout .d { font-size: var(--fs-foot); color: var(--label-2); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
@@ -942,6 +942,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .fs-large { font-size: var(--fs-large) !important; } .fs-title1 { font-size: var(--fs-title1) !important; } .fs-title2 { font-size: var(--fs-title2) !important; } .fs-title3 { font-size: var(--fs-title3) !important; }
 .fs-body { font-size: var(--fs-body) !important; } .fs-sub { font-size: var(--fs-sub) !important; } .fs-foot { font-size: var(--fs-foot) !important; } .fs-cap { font-size: var(--fs-cap) !important; }
 .fw-5 { font-weight: 500 !important; } .fw-6 { font-weight: 600 !important; } .fw-7 { font-weight: 700 !important; }
+.d-block { display: block !important; }
 
 
 /* ======================================================================================================================
@@ -1046,7 +1047,19 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .insieme-valori { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-2); }
 .insieme-valori:empty { display: none; }
 .chart .ref-band { fill: var(--label-3); opacity: 0.16; }
-.chart .ref-line { stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.8; }
+/* linea di riferimento (media): tratteggio 6/4 da 1,5 px nel colore del testo secondario, sempre con nome e numero (.ref-nome) */
+.chart .ref-line { stroke: var(--label-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart text.ref-nome { fill: var(--label-2); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; } /* l'alone del colore della card lo stacca dalle barre */
+/* barre orizzontali: nome e numero sopra, barra sottile sotto, tutte dalla stessa base */
+.barre-o { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-3); }
+.bo-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: baseline; }
+.bo-nome { font-size: var(--fs-sub); overflow-wrap: anywhere; }
+.bo-val { font-size: var(--fs-sub); font-weight: 600; }
+.bo-sub { display: block; font-size: var(--fs-foot); color: var(--label-2); }
+.bo-traccia { grid-column: 1 / -1; position: relative; height: 8px; border-radius: 4px; background: var(--fill); }
+.bo-traccia.con-previsto { background: none; } /* con il previsto la traccia è lunga quanto il previsto */
+.bo-traccia > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.bo-traccia > .bo-prev { background: var(--fill-2); }
 
 /* ---------- Giorni di una seduta come sette pallini (dettaglio scheda) */
 .gg { display: inline-flex; gap: 4px; }

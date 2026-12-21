@@ -3,10 +3,10 @@
 import { h, icon, page, section, list, cell, segmented, groupF, notice, empty, openSheet, sheetBar, cardHead, info, elencoConResto } from './kit.js';
 import { replace } from './dom.js';
 import { resocontoPeriodo, periodoScheda } from '../core/resoconto.js';
-import { formatDate, formatShort, dateStr, addDays, weekStart } from '../core/dates.js';
+import { formatDate, formatShort, dateStr, addDays, weekStart, capitalize } from '../core/dates.js';
 import { isCounted } from '../core/calc.js';
 import { volumeSvolto } from '../core/volume.js';
-import { barChart, sparkline } from './chart.js';
+import { barChart, sparkline, barreOrizzontali } from './chart.js';
 import { loadData } from './azioni.js';
 
 const fmtN = (v, dec = 1) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',');
@@ -32,7 +32,7 @@ export function calcolaResoconto(dati, program, { settimane = null } = {}) {
 // Righe di testo del resoconto, in parole semplici (usate nella schermata breve e nella lunga).
 function righeEsercizio(e) {
   const sub = e.primo !== undefined
-    ? `${e.metrica}: ${fmtN(e.primo)} → ${fmtN(e.ultimo)} ${e.unita}${e.pct !== null && e.pct !== undefined ? ` (${e.pct > 0 ? '+' : e.pct < 0 ? '−' : ''}${fmtN(Math.abs(e.pct))}%)` : ''} · ${e.sedute} sedute`
+    ? `${e.metrica}: ${fmtN(e.primo)} → ${fmtN(e.ultimo)} ${e.unita}${e.pct ? ` (${e.pct > 0 ? '+' : e.pct < 0 ? '−' : ''}${fmtN(Math.abs(e.pct))}%)` : ''} · ${e.sedute} sedute`
     : `${e.sedute} ${e.sedute === 1 ? 'seduta' : 'sedute'}: servono almeno 2 per vedere come è cambiato`;
   return cell({ title: e.nome, sub: e.saltato ? `${sub} · saltato ${e.saltato} ${e.saltato === 1 ? 'volta' : 'volte'}` : sub, right: e.serie && e.serie.length >= 2 ? sparkline(e.serie) : null, chevron: false, href: `#/progressi/esercizio/${e.exerciseId}` });
 }
@@ -69,11 +69,13 @@ export async function view(ctx, { id, query }) {
       for (let d = weekStart(r.periodo.from); d <= r.periodo.to && settimane.length < 60; d = addDays(d, 7)) settimane.push(d);
       const punti = settimane.map((d) => ({ label: formatShort(d), sub: `Settimana del ${formatDate(d)}`, segments: [{ v: volumeSvolto(svolte, exMap, d, addDays(d, 6)).serie, color: 'var(--g-palestra)' }] }));
       blocchi.push(h('div', { class: 'card' }, cardHead('progressi', 'Volume', { tint: 't-gym', info: 'Serie di lavoro svolte (riscaldamento escluso; nei lavori unilaterali per lato).' }),
-        // (0.42.0) la media a settimana la dice il grafico: qui solo il totale, in grande
-        h('div', { class: 'big' }, fmtN(r.volume.serie, 0), h('small', null, ' serie di lavoro')),
+        // (0.44.0) un solo numero grande: con il grafico è la media a settimana (la stessa della linea «media»), il totale va sotto
+        punti.length >= 2 ? null : h('div', { class: 'big' }, fmtN(r.volume.serie, 0), h('small', null, ' serie di lavoro')),
         punti.length >= 2 ? null : h('p', { class: 'foot mt-1' }, `${fmtN(r.volume.serieASettimana)} a settimana`),
-        punti.length >= 2 ? h('div', { class: 'mt-4' }, barChart(punti, { unit: 'serie', avg: true, summary: { k: 'Media', v: fmtN(r.volume.serieASettimana), unit: 'serie', d: 'a settimana' }, describe: 'Serie di lavoro per settimana' })) : null,
-        r.volume.gruppi.length ? h('div', { class: 'mt-3' }, ...r.volume.gruppi.slice(0, 8).map((g) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, g.nome), h('b', { class: 'num' }, `${fmtN(g.serieASettimana)} serie/sett.`)))) : null,
+        punti.length >= 2 ? h('div', { class: 'mt-2' }, barChart(punti, { unit: 'serie', avg: r.volume.serieASettimana, summary: { k: 'Media a settimana', v: fmtN(r.volume.serieASettimana), unit: 'serie', d: `${fmtN(r.volume.serie, 0)} serie di lavoro in tutto` }, describe: 'Serie di lavoro per settimana' })) : null,
+        // per gruppo: barre orizzontali dalla stessa base (prima solo numeri in colonna, difficili da confrontare)
+        r.volume.gruppi.length ? h('div', { class: 'mt-4' }, h('div', { class: 'fs-foot fw-6 muted' }, 'Serie a settimana per gruppo'),
+          barreOrizzontali(r.volume.gruppi.slice(0, 8).map((g) => ({ nome: g.nome, valore: g.serieASettimana, testo: fmtN(g.serieASettimana) })), { describe: 'Serie a settimana per gruppo muscolare' })) : null,
       ));
       const f = r.sforzo;
       blocchi.push(h('div', { class: 'card' }, cardHead('fiamma', 'Sforzo', { tint: 't-torneo' }),
@@ -93,11 +95,17 @@ export async function view(ctx, { id, query }) {
     if (rec.sensazioni || rec.orologio.length) {
       const righe = [];
       if (rec.sensazioni) righe.push(cell({ title: 'Le tue sensazioni', sub: `${rec.sensazioni.giorni} giorni · ${['sonno', 'stanchezza', 'indolenzimento', 'recupero'].filter((k) => rec.sensazioni[k] !== undefined).map((k) => `${{ sonno: 'sonno', stanchezza: 'stanchezza', indolenzimento: 'indolenzimento', recupero: 'recupero' }[k]} ${fmtN(rec.sensazioni[k])}/5`).join(' · ')}`, chevron: false }));
+      // (0.44.0) la media a destra come numero; ciò che vale per tutte le righe (giorni con il dato, confronto non possibile) una volta sola sotto
+      const stessiGiorni = rec.orologio.length > 1 && rec.orologio.every((o) => o.giorni === rec.orologio[0].giorni);
+      const senzaConfronto = rec.orologio.filter((o) => o.confronto.stato !== 'confronto').length;
+      const u = (o, v) => `${fmtN(v, o.dec)}${o.unita ? ` ${o.unita}` : ''}`;
       for (const o of rec.orologio) {
         const c2 = o.confronto;
-        righe.push(cell({ title: o.nome, sub: c2.stato === 'confronto' ? `Media ${fmtN(o.media, o.dec)}${o.unita ? ` ${o.unita}` : ''}: ${ESITO[c2.esito]} quella dei giorni prima (${fmtN(c2.mediaBase, o.dec)}${o.unita ? ` ${o.unita}` : ''}), su ${o.giorni} giorni` : `Media ${fmtN(o.media, o.dec)}${o.unita ? ` ${o.unita}` : ''} su ${o.giorni} giorni · senza abbastanza giorni prima per un confronto`, chevron: false }));
+        const sub = [c2.stato === 'confronto' ? `${capitalize(ESITO[c2.esito])} quella dei giorni prima (${u(o, c2.mediaBase)})` : null, stessiGiorni ? null : `media di ${o.giorni} giorni`].filter(Boolean).join(' · ');
+        righe.push(cell({ title: o.nome, sub: sub || null, value: u(o, o.media), chevron: false }));
       }
-      blocchi.push(section('Recupero', { info: 'Sensazioni scritte da te e numeri dell\'orologio, nello stesso periodo. Descrizione: non dicono se stai bene o male né come allenarti.' }, list(...righe), ));
+      const notaOrologio = rec.orologio.length ? [stessiGiorni ? `Orologio: media di ${rec.orologio[0].giorni} giorni con il dato.` : 'Orologio: media dei giorni con il dato.', senzaConfronto ? (senzaConfronto === rec.orologio.length ? 'Prima del periodo non ci sono abbastanza giorni per un confronto.' : 'Dove non c\'è il confronto, prima del periodo mancano abbastanza giorni.') : null].filter(Boolean).join(' ') : null;
+      blocchi.push(section('Recupero', { info: 'Sensazioni scritte da te e numeri dell\'orologio, nello stesso periodo. Descrizione: non dicono se stai bene o male né come allenarti.' }, list(...righe), notaOrologio ? groupF(notaOrologio, { visibile: true }) : null));
     }
     // variazioni
     if (r.variazioni.length) blocchi.push(section('Variazioni alla scheda', {}, list(...r.variazioni.map((v) => cell({ title: v.tipo === 'serie' ? `Serie: ${v.da} → ${v.a}` : `${v.da} → ${v.a}`, sub: `${formatDate(v.data)} · ${v.motivo}`, chevron: false })))));

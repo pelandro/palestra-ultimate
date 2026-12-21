@@ -11,6 +11,7 @@ import { conflittiCalendario, faseDelGiorno } from '../core/fase.js';
 import { adattamentoScheda } from '../core/adattamento.js';
 import { volumeFrazionario } from '../core/muscoli.js';
 import { mappaVolume } from './mappaMuscoli.js';
+import { barreOrizzontali } from './chart.js';
 import { planInRange } from '../core/pianificazione.js';
 
 const livello = { bassa: 'bassa', media: 'media', alta: 'alta' };
@@ -82,14 +83,17 @@ async function settimanaScorsa(repo, exMap, fmt) {
   const prevista = volumePrevistoSettimana(await repo.listProgramsFull(), exMap, scorsa, workouts);
   const conPrevisto = prevista.serie > 0;
   const righe = previsteVsSvolte(conPrevisto ? prevista : { gruppi: {} }, fatto).filter((r) => r.previste > 0 || r.svolte > 0 || r.indirette > 0);
-  const celle = righe.map((r) => cell({
-    title: GRUPPI[r.gruppo] || (r.gruppo === 'altro' ? 'Altro' : r.gruppo),
-    value: conPrevisto ? `${fmt(r.svolte)} su ${fmt(r.previste)}` : fmt(r.svolte),
-    sub: conPrevisto ? (r.diff < 0 ? `${fmt(-r.diff)} in meno del previsto` : r.diff > 0 ? `${fmt(r.diff)} in più del previsto` : 'come previsto') + (r.indirette ? ` · + ${fmt(r.indirette)} indirette` : '') : `serie dirette svolte${r.indirette ? ` · + ${fmt(r.indirette)} indirette` : ''}`,
-    chevron: false,
-  }));
-  const tot = cell({ title: 'Totale', value: conPrevisto ? `${fmt(fatto.serie)} su ${fmt(prevista.serie)}` : fmt(fatto.serie), sub: `${fatto.sedute} ${fatto.sedute === 1 ? 'seduta' : 'sedute'} · riscaldamento escluso${fatto.riscaldamento ? ` (${fatto.riscaldamento} serie)` : ''}`, chevron: false });
-  return section('Settimana scorsa: svolte e previste', { info: 'Serie dirette svolte su quelle previste dalla scheda per quella settimana. Una seduta saltata non si recupera: si riparte dalla successiva.' }, list(tot, ...celle),
+  // (0.44.0) barre orizzontali: la traccia grigia è il previsto, la barra piena lo svolto (prima solo «33 su 45» in colonna)
+  const barre = barreOrizzontali(righe.map((r) => ({
+    nome: GRUPPI[r.gruppo] || (r.gruppo === 'altro' ? 'Altro' : r.gruppo),
+    valore: r.svolte,
+    previsto: conPrevisto ? r.previste : undefined,
+    testo: conPrevisto ? `${fmt(r.svolte)} su ${fmt(r.previste)}` : fmt(r.svolte),
+    sub: conPrevisto ? (r.diff < 0 ? `${fmt(-r.diff)} in meno` : r.diff > 0 ? `${fmt(r.diff)} in più` : 'come previsto') + (r.indirette ? ` · + ${fmt(r.indirette)} indirette` : '') : (r.indirette ? `+ ${fmt(r.indirette)} indirette` : undefined),
+  })), { describe: 'Serie svolte e previste la settimana scorsa, per gruppo' });
+  const testa = h('div', { class: 'row between' }, h('div', null, h('div', { class: 'big' }, fmt(fatto.serie), conPrevisto ? h('small', null, ` su ${fmt(prevista.serie)} serie`) : h('small', null, ' serie')),
+    h('p', { class: 'foot mt-1' }, `${fatto.sedute} ${fatto.sedute === 1 ? 'seduta' : 'sedute'} · riscaldamento escluso${fatto.riscaldamento ? ` (${fatto.riscaldamento} serie)` : ''}`)));
+  return section('Settimana scorsa: svolte e previste', { info: 'Serie dirette svolte su quelle previste dalla scheda per quella settimana: la traccia grigia è il previsto, la barra piena lo svolto. Una seduta saltata non si recupera: si riparte dalla successiva.' }, h('div', { class: 'card' }, testa, barre),
     conPrevisto ? null : groupF('Quella settimana la scheda non prevedeva sedute (nessun giorno scelto, oppure non era la scheda attuale): si mostrano solo le serie svolte.', { visibile: true }));
 }
 
@@ -101,12 +105,12 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
   const gruppi = Object.entries(vol.gruppi).filter(([, g]) => g.dirette > 0 || g.indirette > 0).sort((a, b) => b[1].dirette - a[1].dirette);
   if (gruppi.length) {
     const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
-    const righe = gruppi.map(([k, g]) => cell({ title: GRUPPI[k] || (k === 'altro' ? 'Altro' : k), value: `${fmt(g.dirette)} ${g.dirette === 1 ? 'serie' : 'serie'}`, sub: g.indirette ? `+ ${fmt(g.indirette)} indirette, da altri esercizi` : undefined, chevron: false }));
+    const barre = barreOrizzontali(gruppi.map(([k, g]) => ({ nome: GRUPPI[k] || (k === 'altro' ? 'Altro' : k), valore: g.dirette, testo: fmt(g.dirette), sub: g.indirette ? `+ ${fmt(g.indirette)} indirette, da altri esercizi` : undefined })), { describe: 'Serie dirette previste in una settimana, per gruppo' });
     const cap = Object.entries(vol.capacita).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${CATEGORIE[k] || k} ${fmt(n)}`).join(' · ');
     const extra = [];
     if (vol.contattiPlio) extra.push(cell({ title: 'Contatti pliometrici', value: String(vol.contattiPlio), sub: 'ripetizioni di salto in una settimana, tutti i lati', chevron: false }));
     const scorsaBlocco = prog.isCurrent ? await settimanaScorsa(repo, exMap, fmt) : null;
-    out.push(section('Volume della settimana tipo', { info: 'Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.' }, list(...righe, ...extra), h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`),
+    out.push(section('Volume della settimana tipo', { info: 'Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.' }, h('div', { class: 'card' }, h('div', { class: 'fs-foot fw-6 muted' }, 'Serie dirette a settimana'), barre), extra.length ? list(...extra) : null, h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`),
       ));
     if (scorsaBlocco) out.push(scorsaBlocco);
     // mappa dei muscoli della settimana tipo (serie frazionarie): un altro modo di leggere lo stesso volume
