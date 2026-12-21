@@ -43,6 +43,7 @@ export async function backupNotices(ctx, hasData) {
 }
 
 // Riga di agenda (seduta prevista, seduta libera o attività) riutilizzata anche dal calendario.
+// Il nome della scheda si scrive solo se non è quella attuale: altrimenti ripeterebbe la stessa parola su ogni riga.
 export function agendaCell(ctx, item, { showDate = false } = {}) {
   if (item.kind === 'event') {
     const e = item.e;
@@ -57,7 +58,7 @@ export function agendaCell(ctx, item, { showDate = false } = {}) {
     return cell({ icon: 'schede', tint: 't-gym', title: w.name, sub: [showDate ? formatDate(w.date) : null, isCounted(w) ? `${s.sets} serie` : w.status === 'spostata' ? `spostata al ${formatDate(w.movedTo)}` : null, w.source ? 'fuori programma' : null].filter(Boolean).join(' · ') || 'Palestra', href: `#/seduta/${w.id}`, right: badge(w.status) });
   }
   const o = item.occ;
-  const sub = [showDate ? formatDate(o.date, { weekday: true }) : null, o.programName, o.movedFrom ? `spostata dal ${formatDate(o.movedFrom)}` : null, o.doneOn ? `svolta il ${formatDate(o.doneOn)}` : null, o.status === 'spostata' ? `al ${formatDate(o.movedTo)}` : null, o.reason || null].filter(Boolean).join(' · ');
+  const sub = [showDate ? formatDate(o.date, { weekday: true }) : null, o.schedaAttuale ? null : o.programName, o.movedFrom ? `spostata dal ${formatDate(o.movedFrom)}` : null, o.doneOn ? `svolta il ${formatDate(o.doneOn)}` : null, o.status === 'spostata' ? `al ${formatDate(o.movedTo)}` : null, o.reason || null].filter(Boolean).join(' · ');
   return cell({ icon: 'schede', tint: 't-gym', title: o.sessionName, sub, onClick: () => menuOccorrenza(ctx, o), right: showDate && o.status === 'programmata' ? null : badge(o.status) });
 }
 
@@ -170,7 +171,7 @@ export function sezioneInArrivo(ctx, data, today, { massimo = 4 } = {}) {
   }
   if (!righe.length) return null;
   righe.sort((x, y) => x.d.localeCompare(y.d));
-  return section('In arrivo', { action: h('a', { href: '#/calendario/elenco' }, 'Elenco') }, list(...righe.slice(0, massimo).map((r) => r.cella)));
+  return section('In arrivo', {}, list(...righe.slice(0, massimo).map((r) => r.cella)));
 }
 
 export async function view(ctx) {

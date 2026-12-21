@@ -152,7 +152,10 @@ SVG, senza immagini esterne. Nella pagina dell'esercizio colora i muscoli dirett
 (scelta applicata, dichiarata sotto la mappa) che non entra mai in volume, controlli o creazione; mobilità e condizionamento non hanno
 mappa. Nell'Analisi della scheda colora le serie frazionarie della settimana tipo (`volumeFrazionario`) in `mappa.livelli` gradini
 rispetto al muscolo con più serie: è un modo di disegnare i numeri (sempre scritti accanto), non un giudizio né un confronto con il
-riferimento.
+riferimento. In Progressi → Riepilogo (0.42.0, «Muscoli allenati», `muscoliSvolti`) la stessa mappa disegna le serie di lavoro
+**svolte** nel periodo, con lo stesso conteggio frazionario: solo sedute svolte (delle parziali le serie fatte), mai il riscaldamento,
+nei lavori unilaterali una serie per lato. Descrive ciò che è registrato: nessun «muscolo da allenare», nessun recupero o prontezza
+stimati per muscolo.
 
 **Volume per muscolo.** Si conta in serie **frazionarie**: 1 per i muscoli diretti, `volume.pesoIndiretto` per gli indiretti (MB41);
 una serie unilaterale vecchia (senza `perLato`) vale metà. Il riferimento minimo a settimana (`volumeRiferimento`) dipende

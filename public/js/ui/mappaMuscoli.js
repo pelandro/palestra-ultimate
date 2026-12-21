@@ -5,8 +5,8 @@
 //
 // Due usi:
 //  - mappaEsercizio(ex): muscoli diretti e indiretti di un esercizio (core/muscoli.js, `muscoliPerMappa`);
-//  - mappaVolume(muscoli): serie frazionarie per muscolo di una settimana tipo (`volumeFrazionario`), in gradini di colore
-//    (`livelliMuscoli`), con i numeri in tabella.
+//  - mappaVolume(muscoli): serie frazionarie per muscolo di una settimana tipo (`volumeFrazionario`) o delle sedute svolte in un
+//    periodo (`muscoliSvolti`, in Progressi), in gradini di colore (`livelliMuscoli`), con i numeri in tabella.
 import { h } from './dom.js';
 import { groupF } from './kit.js';
 import { MUSCOLI, muscoliPerMappa, livelliMuscoli } from '../core/muscoli.js';
@@ -133,18 +133,20 @@ export function mappaEsercizio(ex) {
 
 const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
-// Analisi della scheda: `muscoli` = {muscolo: serie frazionarie a settimana}. Null se non c'è nessuna serie da disegnare.
-export function mappaVolume(muscoli = {}) {
+// `muscoli` = {muscolo: serie frazionarie}. Due usi: l'Analisi della scheda (serie a settimana della settimana tipo) e Progressi
+// (serie svolte nel periodo: `unita` e `nota` lo dicono). Null se non c'è nessuna serie da disegnare.
+const NOTA_SCHEDA = 'Ogni serie conta 1 per i muscoli che allena direttamente e metà per quelli che coinvolge. Il colore è in proporzione al muscolo con più serie: non dice se sono tante o poche. Salti, sprint, lanci e mobilità non sono contati; il riscaldamento nemmeno.';
+export function mappaVolume(muscoli = {}, { unita = 'Serie a settimana', nota = NOTA_SCHEDA } = {}) {
   const livelli = livelliMuscoli(muscoli);
   const n = p('mappa.livelli');
   if (!Object.values(livelli).some((l) => l > 0)) return null;
-  // i gradini della scheda si portano sui tre colori di app.css, qualunque sia il numero di livelli
+  // i gradini si portano sui tre colori di app.css, qualunque sia il numero di livelli
   const classe = (l) => (l > 0 ? `mm-l${Math.max(1, Math.round((l / n) * 3))}` : '');
   const ordinati = Object.keys(MUSCOLI).filter((m) => livelli[m] > 0).sort((a, b) => muscoli[b] - muscoli[a]);
   const senza = Object.keys(MUSCOLI).filter((m) => !livelli[m]);
   const tabella = h('table', { class: 'chart-table' },
-    h('caption', { class: 'sr' }, 'Serie a settimana per muscolo'),
-    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Muscolo'), h('th', { scope: 'col' }, 'Serie a settimana'))),
+    h('caption', { class: 'sr' }, `${unita} per muscolo`),
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Muscolo'), h('th', { scope: 'col' }, unita))),
     h('tbody', null, ...ordinati.map((m) => h('tr', null, h('th', { scope: 'row' }, MUSCOLI[m]), h('td', null, fmt(muscoli[m]))))));
   return h('div', { class: 'mappa-blocco' },
     figura((m) => classe(livelli[m])),
@@ -152,5 +154,5 @@ export function mappaVolume(muscoli = {}) {
       h('span', { class: 'foot' }, 'Meno serie'), h('span', { class: 'mm-chiave mm-l1' }), h('span', { class: 'mm-chiave mm-l2' }), h('span', { class: 'mm-chiave mm-l3' }), h('span', { class: 'foot' }, 'Più serie')),
     h('p', { class: 'foot mt-2' }, `Più serie: ${nomi(ordinati.slice(0, 3))}.`, senza.length ? ` Senza serie: ${nomi(senza)}.` : ''),
     h('details', { class: 'chart-data' }, h('summary', null, 'Serie per muscolo'), h('div', { class: 'tw' }, tabella)),
-    groupF('Ogni serie conta 1 per i muscoli che allena direttamente e metà per quelli che coinvolge. Il colore è in proporzione al muscolo con più serie: non dice se sono tante o poche. Salti, sprint, lanci e mobilità non sono contati; il riscaldamento nemmeno.'));
+    nota ? groupF(nota) : null);
 }

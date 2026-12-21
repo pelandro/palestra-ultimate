@@ -18,6 +18,27 @@ export function setText(s, measure) {
   return `${side}${kg} · ${dur}`;
 }
 
+// Serie di una seduta in poche parole: le uguali di seguito si raggruppano («20 kg × 8 (×3)»), al massimo `massimo` gruppi.
+// Un lavoro unilaterale si legge «5 per lato» o «Dx 5 · Sx 4», non come righe separate.
+export function serieRaggruppate(righe, measure, { massimo = 3 } = {}) {
+  const voci = [];
+  for (let i = 0; i < righe.length; i++) {
+    const x = righe[i];
+    const y = righe[i + 1];
+    if (x.side && y?.side && y.side !== x.side) {
+      const dx = setText({ ...(x.side === 'dx' ? x : y), side: null }, measure);
+      const sx = setText({ ...(x.side === 'sx' ? x : y), side: null }, measure);
+      voci.push(dx === sx ? `${dx} per lato` : `Dx ${dx} · Sx ${sx}`);
+      i += 1;
+    } else voci.push(setText(x, measure));
+  }
+  const gruppi = [];
+  for (const t of voci) {
+    if (gruppi.length && gruppi[gruppi.length - 1].t === t) gruppi[gruppi.length - 1].n += 1; else gruppi.push({ t, n: 1 });
+  }
+  return gruppi.slice(0, massimo).map((g) => (g.n > 1 ? `${g.t} (×${g.n})` : g.t)).join(' · ') + (gruppi.length > massimo ? ' …' : '');
+}
+
 export function effortText(s) {
   if (s.rpe) return `RPE ${s.rpe}`;
   if (s.rir != null) return `RIR ${s.rir}`;

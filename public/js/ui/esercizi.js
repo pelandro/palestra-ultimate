@@ -96,7 +96,8 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
     const ripristina = (ex.videosHidden || []).length ? cell({ icon: 'ripristina', tint: 't-gray', title: 'Ripristina i link curati', sub: `${ex.videosHidden.length} tolti`, cls: 'accent', chevron: false, onClick: async () => { await save(ownList(), []); toast('Link curati ripristinati'); ctx.render(); } }) : null;
     // togliere, ripristinare e aggiungere link sta dietro «Gestisci i link»
     const gestione = h('div', { class: 'mt-3', hidden: !gestisci }, list(...manage, ripristina, cell({ icon: 'piu', tint: 't-gray', title: 'Aggiungi un tuo link', onClick: addVideo, cls: 'accent' })));
-    vbox.append(h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': String(gestisci), onClick: (ev) => { gestisci = !gestisci; gestione.hidden = !gestisci; ev.currentTarget.setAttribute('aria-expanded', String(gestisci)); } }, 'Gestisci i link'), gestione);
+    const etichetta = () => [icon(gestisci ? 'spunta' : 'matita'), gestisci ? 'Fine' : 'Modifica i link'];
+    vbox.append(h('button', { class: 'btn sm plain pl-1 mt-2', 'aria-expanded': String(gestisci), onClick: (ev) => { gestisci = !gestisci; gestione.hidden = !gestisci; ev.currentTarget.setAttribute('aria-expanded', String(gestisci)); replace(ev.currentTarget, ...etichetta()); } }, ...etichetta()), gestione);
   };
   function addVideo() {
     openSheet((close, cancel) => {

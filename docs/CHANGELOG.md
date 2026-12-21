@@ -1,5 +1,25 @@
 # Cronologia delle modifiche
 
+## 0.42.0
+
+Revisione di interfaccia, catalogo e mappa dei muscoli.
+
+**Mappa dei muscoli**
+- Sagoma ridisegnata: testa, collo, busto e gambe in un'unica forma morbida, braccia staccate dal busto, muscoli divisi nei loro capi (tre capi del quadricipite, retto dell'addome a riquadri e obliqui, deltoide posteriore e cuffia, gluteo medio e grande, gemelli e soleo). I muscoli non coinvolti hanno un tono proprio (`--mm-riposo`), così la sagoma si legge anche quando non c'è nulla di colorato.
+- **Muscoli allenati** in Progressi → Riepilogo: la stessa mappa con le serie di lavoro svolte nel periodo scelto, per muscolo (riscaldamento e sedute non svolte esclusi, unilaterali per lato). Sostituisce l'elenco «Serie per gruppo muscolare», che diceva le stesse cose in modo meno preciso. Solo descrizione: nessun punteggio di recupero o prontezza.
+
+**Catalogo**
+- «Quando fermarsi» scritto per ogni esercizio (`core/quandoFermarsi.js`): segnali di tecnica concreti al posto della frase generica uguale per tutti. Nei salti: smettere quando calano altezza o qualità dell'atterraggio.
+- Termini inglesi tradotti («upper body», «hip hinge») e nota di «Come proporlo» in una riga.
+
+**Interfaccia**
+- Seduta: con «Avvia» accanto, «Copia» è solo un'icona e «Fatta» non si accorcia più; «Valori diversi per Dx e Sx» ha un'icona e non sembra un titolo; l'avviso dopo «Fatta» si appoggia sopra il timer di recupero anche con il testo grande.
+- Calendario: le righe di «In arrivo» non ripetono il nome della scheda attuale; tolto il link «Elenco» che ripeteva la scheda in alto.
+- Schede: «Inizia» al posto di «Inizia la seduta» (non va più a capo).
+- Progressi → Esercizi: data breve, misura della percentuale nella riga sotto, niente percentuale né linea quando l'andamento è piatto.
+- I tuoi dati dell'esercizio: nell'elenco delle sedute le serie uguali si raggruppano («60 kg × 6 (×2)»).
+- Pagina dell'esercizio: «Modifica i link» / «Fine» al posto di «Gestisci i link».
+
 ## 0.41.0
 
 **Mappa dei muscoli** (proposta della revisione del prodotto, `docs/REVISIONE_PRODOTTO.md`, 4.5).

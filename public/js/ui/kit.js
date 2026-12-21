@@ -26,6 +26,9 @@ const ICONE = {
   scarica: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
   carica: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>',
   copia: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+  // Dx e Sx: valori separati (frecce che si allontanano dal centro) o uguali (frecce che si incontrano)
+  dividi: '<path d="M12 4v16M8.5 12H3M5.5 9 2.5 12l3 3M15.5 12H21M18.5 9l3 3-3 3"/>',
+  unisci: '<path d="M12 4v16M2.5 12H9M6 9l3 3-3 3M21.5 12H15M18 9l-3 3 3 3"/>',
   scambia: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   salta: '<path d="M5 5.5l9 6.5-9 6.5zM17.5 5.5v13"/>',
   disco: '<ellipse cx="12" cy="12.5" rx="9" ry="4.8"/><ellipse cx="12" cy="11.3" rx="4.8" ry="2"/>',

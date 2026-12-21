@@ -77,7 +77,7 @@ export async function list_(ctx) {
         h('p', { class: 'muted mt-1' }, [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · ')),
         prossima ? h('p', { class: 'mt-2' }, prossima) : null,
         h('div', { class: 'row mt-4' },
-          prossima ? h('button', { class: 'btn primary grow', onClick: inizia }, icon('play'), occ && occ.date === oggi ? 'Inizia la seduta' : 'Inizia la prossima') : null,
+          prossima ? h('button', { class: 'btn primary grow', onClick: inizia }, icon('play'), occ && occ.date === oggi ? 'Inizia' : 'Inizia la prossima') : null,
           h('a', { class: `btn ${prossima ? 'gray' : 'primary'} grow`, href: `#/schede/${cur.id}` }, 'Apri')))));
     }
     const others = programs.filter((p) => p.id !== cur?.id);

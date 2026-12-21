@@ -9,11 +9,13 @@ import { adherence } from '../core/pianificazione.js';
 
 import { sommaCarico, settimaneConfrontate, gareDellaSettimana } from '../core/carico.js';
 import { eventTitle, dateRegistrazioni, giorniCaricoMancante, isActive, eventDays } from '../core/eventi.js';
-import { CATEGORIE, GRUPPI } from '../core/catalog.js';
+import { CATEGORIE } from '../core/catalog.js';
 import { volumeSvolto } from '../core/volume.js';
+import { muscoliSvolti } from '../core/muscoli.js';
+import { mappaVolume } from './mappaMuscoli.js';
 import { formatDate, formatShort, addDays, dateStr, daysBetween, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
 import { barChart, lineChart, sparkline } from './chart.js';
-import { setText, CAT_ICON } from './comuni.js';
+import { setText, serieRaggruppate, CAT_ICON } from './comuni.js';
 import { cardAtleta } from './prestazione.js';
 import { loadData, planFor } from './azioni.js';
 import { riferimentoCarico, istantanea, storiaStime } from '../core/carichi.js';
@@ -160,18 +162,14 @@ export async function riepilogo(ctx, params) {
         barChart(vp, { unit: 'kg', avg: true, summary: { k: 'Totale', v: migliaia(Math.round(sumVol)), unit: 'kg', d: 'Carico × ripetizioni, incluso il peso corporeo automatico' } })));
     }
 
-    // 3b. Serie di lavoro per gruppo muscolare (dirette; le indirette a parte; riscaldamento escluso; unilaterali per lato)
+    // 3b. Muscoli allenati: serie di lavoro svolte per muscolo (riscaldamento escluso; unilaterali per lato)
     const exMapRiep = new Map(exercises.map((e) => [e.id, e]));
     const vg = volumeSvolto(data.workouts, exMapRiep, from, to);
-    const gruppiVol = Object.entries(vg.gruppi).filter(([, g]) => g.dirette > 0 || g.indirette > 0).sort((a, b) => b[1].dirette - a[1].dirette);
-    if (gruppiVol.length) {
-      const settimane = Math.max(1, (daysBetween(from, to < today ? to : today) + 1) / 7);
-      const f1 = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
-      volCards.push(h('div', { class: 'card' }, cardHead('schede', 'Serie per gruppo muscolare', { tint: 't-gym' }),
-        ...gruppiVol.map(([k, g]) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, GRUPPI[k] || (k === 'altro' ? 'Altro' : k)),
-          h('b', { class: 'num' }, `${f1(g.dirette)} serie`, h('span', { class: 'muted fw-5' }, ` · ${f1(g.dirette / settimane)}/sett.${g.indirette ? ` · +${f1(g.indirette)} indirette` : ''}`)))),
-        h('p', { class: 'foot mt-2' }, `Serie di lavoro svolte${vg.riscaldamento ? ` (${vg.riscaldamento} di riscaldamento escluse)` : ''}; nei lavori unilaterali per lato. Le indirette sono di altri esercizi che coinvolgono anche il gruppo e non si sommano.`)));
-    }
+    // Muscoli allenati nel periodo (spunto dalle app di palestra con la mappa del corpo): serie di lavoro svolte per muscolo, con lo
+    // stesso conteggio frazionario della scheda. Solo descrizione: nessun «muscolo da allenare», nessun recupero stimato.
+    const ms = muscoliSvolti(data.workouts, exMapRiep, from, to);
+    const mappa = mappaVolume(ms.muscoli, { unita: 'Serie nel periodo', nota: `Serie di lavoro svolte ${NOME_PERIODO[period]}${vg.riscaldamento ? ` (riscaldamento escluso: ${vg.riscaldamento} serie)` : ''}. Ogni serie conta 1 per i muscoli che allena direttamente e metà per quelli che coinvolge; nei lavori unilaterali una per lato. Il colore è in proporzione al muscolo con più serie. Salti, sprint, lanci e mobilità non sono contati.` });
+    const muscoliCard = mappa ? h('div', { class: 'card' }, mappa) : null;
 
     // 4. Carico registrato (RPE × minuti), descrittivo
     const loadPts = bs.map((b) => {
@@ -218,7 +216,8 @@ export async function riepilogo(ctx, params) {
     const righeRecord = recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/seduta/${r.workoutId}` }));
     replace(box, h('div', { class: 'grid-wide' }, cards),
       caricoCards.length ? approfondimento('carico', 'Carico e recupero', 'RPE × minuti, gare e diario del recupero', caricoCards) : null,
-      volCards.length ? approfondimento('volume', 'Volume e serie per gruppo muscolare', 'Volume registrato e serie di lavoro', volCards) : null,
+      muscoliCard ? approfondimento('muscoli', 'Muscoli allenati', 'Serie di lavoro svolte per muscolo', [muscoliCard]) : null,
+      volCards.length ? approfondimento('volume', 'Volume', 'Carico × ripetizioni per seduta', volCards) : null,
       trends.length ? conResto(righeTendenze, 'Tutte', 'Tendenze', groupF('Confronto tra le prime e le ultime 2 sedute del periodo. Sotto il 2,5% di variazione l\'andamento è considerato stabile.'))
         : section('Tendenze', {}, h('div', { class: 'card muted small' }, 'Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.')),
       recs.length ? conResto(righeRecord, 'Tutti', 'Record del periodo', groupF('Carico più alto mai sollevato, misurato (non stimato).')) : null);
@@ -240,7 +239,7 @@ export async function elencoEsercizi(ctx) {
   // con molti esercizi serve ritrovarli: per ultima seduta (come prima), per numero di sedute o in ordine alfabetico
   const ordinamento = rows.length > 4 ? segmented([['recenti', 'Recenti'], ['piu', 'Più svolti'], ['migl', 'Più migliorati'], ['az', 'A–Z']], ordine, (v) => { ordine = v; draw(); }, 'Ordina gli esercizi', { piccolo: true }) : null;
   const trendDi = (r) => exerciseTrend(r.hist.slice(-8), r.e.measure);
-  const etichettaMisura = (l) => ({ 'massimale stimato': 'stima', 'carico massimo': 'carico', 'durata massima': 'durata' }[l] || 'rip');
+  const etichettaMisura = (l) => ({ 'massimale stimato': 'massimale stimato', 'carico massimo': 'carico massimo', 'durata massima': 'durata' }[l] || 'ripetizioni'); // quale misura dice la percentuale a destra
   const draw = () => {
     replace(chips, h('button', { class: 'chip', 'aria-pressed': String(!cat), onClick: () => { cat = ''; draw(); } }, 'Tutti'),
       ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k)).map(([k, v]) => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onClick: () => { cat = cat === k ? '' : k; draw(); } }, v)));
@@ -249,8 +248,10 @@ export async function elencoEsercizi(ctx) {
       const last = hist[hist.length - 1];
       const tr = exerciseTrend(hist.slice(-8), e.measure);
       const vals = sparkValues(hist.slice(-8), e.measure); // una sola metrica per esercizio
-      return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'} · ultima ${formatDate(last.date)}`, href: `#/progressi/esercizio/${e.id}`,
-        right: h('span', { class: 'row gap-2' }, vals.length >= 2 ? sparkline(vals, tr?.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)') : null, tr ? h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}% ${etichettaMisura(tr.label)}`) : null) });
+      // la riga è stretta: data breve e, se l'andamento è piatto (0%), niente percentuale né linea (sarebbero solo rumore)
+      const piatto = !tr || tr.deltaPct === 0;
+      return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: [`${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'}`, formatShort(last.date), piatto ? null : etichettaMisura(tr.label)].filter(Boolean).join(' · '), href: `#/progressi/esercizio/${e.id}`,
+        right: piatto ? null : h('span', { class: 'row gap-2' }, vals.length >= 2 ? sparkline(vals, tr?.kind === 'calo' ? 'var(--skip)' : 'var(--accent-text)') : null, h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}%`)) });
     })));
   };
   draw();
@@ -342,7 +343,7 @@ export async function datiEsercizio(ctx, ex, query) {
   drawCharts();
 
   if (allHist.length) {
-    const righe = [...allHist].reverse().map((p) => cell({ title: formatDate(p.date), sub: p.sets.map((s) => setText(s, ex.measure)).join(' · '), href: `#/seduta/${p.workoutId}` }));
+    const righe = [...allHist].reverse().map((p) => cell({ title: formatDate(p.date), sub: serieRaggruppate(p.sets, ex.measure, { massimo: 6 }), href: `#/seduta/${p.workoutId}` }));
     const box = h('div');
     const disegna = (tutte) => replace(box, list(...(tutte ? righe : righe.slice(0, 5))),
       righe.length > 5 ? h('button', { type: 'button', class: 'btn plain mt-2', onclick: () => disegna(!tutte) }, tutte ? 'Meno sedute' : `Tutte (${righe.length})`) : null);
