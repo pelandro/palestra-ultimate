@@ -946,7 +946,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('.sec:has-text("min")').count(), 'la durata stimata sta accanto a ogni seduta');
   await btn(/^Analisi/).click();
   await page.waitForSelector('text=Volume della settimana tipo');
-  assert.ok(await page.locator('.cell:has-text("Gambe e glutei")').count(), 'volume per gruppo muscolare');
+  assert.ok(await page.locator('.bo-riga:has-text("Gambe e glutei")').count(), 'volume per gruppo muscolare (barre orizzontali, 0.44.0)');
   assert.ok(await page.locator('text=Contatti pliometrici').count(), 'contatti pliometrici');
   assert.ok(await page.locator('text=Controlli sulla scheda').count(), 'controlli sulla scheda');
   assert.ok(await page.locator('text=nello stesso giorno').count(), 'forza pesante e allenamento di squadra lo stesso giorno: segnalato');
@@ -1342,10 +1342,10 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await page.getByRole('link', { name: /Grafici e giorno per giorno/ }).click();
     await page.waitForSelector('h1:text-is("Progressi")');
     await page.waitForSelector('a[aria-current="page"]:text-is("Recupero")'); // Recupero è una delle quattro viste di Progressi
-    await page.waitForSelector('.cell:has-text("Orologio: HRV")');
+    await page.waitForSelector('.cell:has-text("Orologio HRV")');
     assert.ok(await page.locator('.card:has-text("Servono almeno 3 giorni con il dato")').count(), 'con pochi giorni il grafico non si disegna e lo dice');
     await shot('58-recupero-schermata');
-    await page.locator('.cell:has-text("Orologio: HRV")').first().click();
+    await page.locator('.cell:has-text("Orologio HRV")').first().click();
     await page.waitForSelector('.sheet .card:has-text("Dall\'orologio quel giorno")');
     assert.ok(await page.locator('.sheet .card:has-text("Dall\'orologio quel giorno")').first().textContent().then((t) => /HRV \d+/.test(t)), 'nel foglio del diario ci sono i numeri dell\'orologio');
     await page.getByRole('button', { name: 'Annulla' }).first().click();

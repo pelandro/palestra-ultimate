@@ -14,7 +14,7 @@ import { volumeSvolto } from '../core/volume.js';
 import { muscoliSvolti } from '../core/muscoli.js';
 import { mappaVolume } from './mappaMuscoli.js';
 import { formatDate, formatShort, addDays, dateStr, daysBetween, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
-import { barChart, lineChart, sparkline } from './chart.js';
+import { barChart, lineChart, sparkline, strisciaGiorni, sommarioVariazione } from './chart.js';
 import { setText, serieRaggruppate, CAT_ICON } from './comuni.js';
 import { cardAtleta } from './prestazione.js';
 import { loadData, planFor } from './azioni.js';
@@ -144,7 +144,10 @@ export async function riepilogo(ctx, params) {
     const volCards = []; // da approfondire: volume e serie
     const caricoCards = []; // da approfondire: carico e recupero
     if (counted.length || giornate.length || plan.items.length) cards.push(h('div', { class: 'card' }, cardHead('schede', 'Allenamenti', { tint: 't-gym' }),
-      barChart(pts, { summary: { k: capitalize(NOME_PERIODO[period]), v: String(counted.length + giornate.length), d: `${counted.length} in palestra · ${giornate.length} registrazioni fuori palestra` }, describe: `Allenamenti ${NOME_PERIODO[period]}: ${counted.length} sedute di palestra e ${giornate.length} registrazioni fuori palestra` }),
+      // giorno per giorno (7 e 30 giorni) un pallino per attività; per settimane e mesi le barre con il previsto come contorno
+      (period === 'S' || period === 'M' ? strisciaGiorni : barChart)(period === 'S' || period === 'M'
+        ? pts.map((p) => ({ label: p.label, sub: p.sub, gym: p.segments[0].v, fuori: p.segments[1].v, previste: p.planned, detail: p.detail }))
+        : pts, { summary: { k: capitalize(NOME_PERIODO[period]), v: String(counted.length + giornate.length), d: `${counted.length} in palestra · ${giornate.length} registrazioni fuori palestra` }, describe: `Allenamenti ${NOME_PERIODO[period]}: ${counted.length} sedute di palestra e ${giornate.length} registrazioni fuori palestra` }),
       h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Fuori palestra'), plan.items.length ? h('span', { class: 'status programmata' }, h('i'), 'Previste') : null)));
 
     // 2. Costanza: previste e svolte
@@ -305,7 +308,7 @@ export async function datiEsercizio(ctx, ex, query) {
     const hist = allHist.filter((p) => p.date >= from);
     // ogni voce: etichetta corta per il selettore e la card del grafico (lo stesso contenuto di prima, una alla volta)
     const card = (title, ic, pts, unit, note, color, etichetta) => {
-      const c = lineChart(pts, { unit, color, summary: pts.length ? { k: 'Ultimo valore', v: kgFmt(pts[pts.length - 1].y), unit, d: formatDate(pts[pts.length - 1].date) } : null });
+      const c = lineChart(pts, { unit, color, summary: sommarioVariazione(pts, { unit, fmt: kgFmt }) }); // l'ultimo valore è già sopra (Massimali e carichi): qui la variazione
       const nodo = h('div', { class: 'card' }, h('div', { class: 'card-h t-gym' }, icon(ic), h('span', null, title)),
         c || h('p', { class: 'muted small' }, `Servono almeno 3 sedute in giorni diversi per mostrare un andamento (nel periodo: ${new Set(pts.map((p) => p.date)).size}).`),
         note ? h('p', { class: 'foot mt-2' }, note) : null);

@@ -256,3 +256,17 @@ Dalla revisione estetica (analisi di tutte le schermate secondo le HIG), senza c
 - **Grafici a linee**: colore della palestra `--g-palestra` (come le barre), mai il lime.
 - **Seduta**: nei lavori senza RPE previsto la fatica sta dietro «Fatica (RPE)», nella stessa riga di «Altro» (come nel dock); i due comandi aperti sono `--label` 600.
 - **Riquadri a due colonne** (`.grid2`): un riquadro solo occupa tutta la riga.
+
+## Revisione 0.44.0 (grafici)
+
+Ogni grafico parte dal compito dei dati, poi viene il colore.
+
+- **Forma**: eventi da contare per giorno → pallini (`strisciaGiorni`); quantità per periodo → barre verticali (`barChart`); parti con nome da confrontare → barre orizzontali in ordine, un solo colore (`barreOrizzontali`); andamento di una misura → linea (`lineChart`); più misure sugli stessi giorni → piccoli grafici uno sotto l'altro con un solo asse ciascuno (`graficiInsieme`), mai due scale nello stesso grafico.
+- **Barre**: al massimo 24 px, estremità dei dati arrotondata (4 px) e base squadrata sulla linea dello zero, 2 px tra i pezzi impilati.
+- **Linee**: 2 px, area al 10%, punti di 8 px con l'anello del colore di fondo, al massimo 16 punti (oltre, solo l'ultimo e i giorni isolati).
+- **Riferimenti** (media, tua media): riga tratteggiata 6/4 da 1,5 px nel testo secondario, sempre con nome e numero (`ref-nome`).
+- **Scale**: tacche su numeri tondi vicine ai dati (`tacche`); con numeri interi, tacche intere.
+- **Richiamo**: il numero grande sopra il grafico non ripete un numero già scritto nella schermata (`sommarioVariazione`: variazione dalla prima misura).
+- **Colori**: palestra `--g-palestra`, fuori palestra `--g-fuori`, orologio `--c-ultimate`, test `--c-test`; mai il lime. Testi dei grafici nei colori del testo, mai in quello della serie.
+- Tabella dei dati sempre disponibile («Dati in tabella»); legenda da due serie in su.
+

@@ -3,7 +3,7 @@ import { h, icon, page, section, list, cell, empty, openSheet, sheetBar, askConf
 import { replace } from './dom.js';
 import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue, STRUMENTI_TEST, metodoTest, nomeMetodo, stessoMetodo } from '../core/testAtletici.js';
 import { formatDate, formatShort, dateStr } from '../core/dates.js';
-import { lineChart, sparkline } from './chart.js';
+import { lineChart, sparkline, sommarioVariazione } from './chart.js';
 import { progressiTabs } from './progressi.js';
 import { analisi, inAnalisi } from './prestazione.js';
 import { undoToast } from './comuni.js';
@@ -218,7 +218,7 @@ export async function serie(ctx, { chiave }) {
     h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Ultimo'), h('div', { class: 'mid' }, formatTestValue(last.value, t)), h('div', { class: 'foot' }, formatDate(last.date), ' ', deltaEl(ch, t)))));
   if (compatibili.length !== s.length) root.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, 'Il grafico e il record usano il metodo dell’ultimo test. Tutti i risultati sono nello storico qui sotto.')));
   const pts = compatibili.map((r) => ({ date: r.date, label: formatShort(r.date), y: r.value, detail: r.protocol || '' }));
-  const chart = lineChart(pts, { unit: t?.unit || '', color: 'var(--c-test)', summary: { k: 'Ultimo', v: formatTestValue(last.value, t).replace(` ${t?.unit}`, ''), unit: t?.unit, d: formatDate(last.date) } });
+  const chart = lineChart(pts, { unit: t?.unit || '', color: 'var(--c-test)', summary: sommarioVariazione(pts, { unit: t?.unit || '', fmt: (v) => formatTestValue(v, t).replace(` ${t?.unit}`, '') }) }); // l'ultimo è già nella card sopra
   root.append(section('Andamento', {}, h('div', { class: 'card' }, chart || h('p', { class: 'muted small' }, `Servono almeno 3 misure in giorni diversi per mostrare un andamento (finora ${new Set(compatibili.map((r) => r.date)).size}).`))));
   root.append(section('Risultati', {}, list(...[...s].reverse().map((r) => cell({ title: formatTestValue(r.value, t), sub: [formatDate(r.date), nomeMetodo(r), r.note].filter(Boolean).join(' · '), onClick: async () => {
     const { chooseAction } = await import('./kit.js');

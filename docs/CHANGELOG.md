@@ -1,5 +1,24 @@
 # Cronologia delle modifiche
 
+## 0.44.0
+
+Revisione dei grafici: forma scelta in base a ciò che i dati devono dire, scale su numeri tondi, nessun numero ripetuto.
+
+**Grafici**
+- **Barre** con l'estremità dei dati arrotondata e la base squadrata, larghe al massimo 24 px, con 2 px tra i pezzi impilati; scala su numeri tondi vicini al massimo (55 → 0, 25, 50, 75: prima saliva a 100 e metà del grafico restava vuota).
+- **Media** come riga tratteggiata **con il suo nome e il suo numero** («media 47,8»), anche nella tabella. Nel resoconto della scheda è la stessa media scritta sopra il grafico (prima i due numeri erano diversi).
+- **Linee** da 2 px con un'area più tenue; tacche su numeri tondi (mai «48/53» per un arrotondamento); un punto per misura finché sono al massimo 16, oltre solo l'ultimo. La riga della tua media nei grafici dell'orologio ha il suo nome («tua media 52»).
+- **Allenamenti per giorno** (Progressi, settimana e 30 giorni): una striscia di pallini, uno per attività (palestra, fuori palestra) e un cerchio vuoto per ogni seduta prevista non svolta, al posto di barre alte uno o due. Per 6 mesi e un anno restano le barre per settimana.
+- **Barre orizzontali** per confrontare parti con nome (serie per gruppo muscolare nel resoconto e nell'Analisi della scheda): nome, numero e una barra sottile di un solo colore, in ordine. In «Settimana scorsa» la traccia grigia è il previsto e la barra piena lo svolto, con «41 su 63 serie» in grande.
+- **«Tutto insieme»** (Recupero): le linee dell'orologio hanno il colore dei grafici dell'orologio, non quello della palestra; con più di 16 giorni si vedono solo i punti isolati e l'ultimo.
+- **Richiamo dei grafici a linee** dell'esercizio e dei test: la variazione dalla prima misura («+20 kg, da 40 a 60 kg»), perché l'ultimo valore è già scritto sopra nella stessa schermata.
+
+**Schermate**
+- **Recupero**: «Giorno per giorno» con due righe con il loro nome (Sensazioni, Orologio), i primi 7 giorni e «Tutti i giorni (n)»; note più brevi (le spiegazioni lunghe dietro «ⓘ»); i valori dell'orologio in Progressi su una riga.
+- **Resoconto della scheda**: nel Recupero le medie dell'orologio a destra e una sola nota per ciò che vale per tutte (prima «senza abbastanza giorni prima per un confronto» su ogni riga); negli esercizi niente «(0%)» quando il valore non è cambiato.
+- **Test → Forza stimata**: l'affidabilità uguale per tutti si scrive una volta sotto l'elenco; i primi 4 esercizi e «Tutti (n)».
+- Un avviso informativo con la sua «ⓘ» non ripete l'icona «info» a sinistra (due «i» nella stessa riga, per esempio in «Settimana più carica del solito»).
+
 ## 0.43.0
 
 Revisione dopo la 0.42.0: creazione guidata, seduta e pagine dei dati.

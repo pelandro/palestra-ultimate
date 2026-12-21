@@ -1,7 +1,7 @@
 // «Sto diventando un atleta migliore per giocare a Ultimate?» Solo ciò che l'app misura davvero: test confrontabili,
 // forza stimata dalle sedute, differenza tra i lati e costanza in palestra, uno accanto all'altro e senza dire che uno
 // causa l'altro. Non misura il gioco, la velocità massima né le decisioni in campo.
-import { h, section, list, cell, empty, segmented, groupF, notice, cardHead } from './kit.js';
+import { h, section, list, cell, empty, segmented, groupF, notice, cardHead, elencoConResto } from './kit.js';
 import { replace } from './dom.js';
 import { formatTestValue } from '../core/testAtletici.js';
 import { confrontoTest, differenzaLati, forzaStimata, lettura, pesiDaStorico, CAPACITA, capacitaDi } from '../core/prestazione.js';
@@ -107,8 +107,10 @@ export async function analisi(ctx, query) {
 
     const fs = forzaStimata({ workouts: data.workouts, exMap, from, to: oggi, today: oggi }).slice(0, 8);
     if (fs.length) {
-      blocchi.push(section('Forza stimata dalle sedute', {}, list(...fs.map((x) => cell({ title: x.nome, sub: `da ${kgFmt(x.da)} kg · ${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}`, value: `${kgFmt(x.a)} kg`, right: statoBreve(x.stato, x.pct), href: `#/progressi/esercizio/${x.exerciseId}` }))),
-        groupF('È una STIMA dalle serie normali (con RPE o RIR se registrati), non un massimale misurato: non si confronta con le prove di forza.', { visibile: true })));
+      // (0.44.0) l'affidabilità uguale per tutti si scrive una volta sotto l'elenco, non su ogni riga
+      const stessa = fs.every((x) => x.affidabilita === fs[0].affidabilita);
+      blocchi.push(section('Forza stimata dalle sedute', {}, elencoConResto(fs.map((x) => cell({ title: x.nome, sub: `da ${kgFmt(x.da)} kg · ${x.n} ${x.n === 1 ? 'seduta' : 'sedute'}${stessa ? '' : ` · affidabilità ${x.affidabilita}`}`, value: `${kgFmt(x.a)} kg`, right: statoBreve(x.stato, x.pct), href: `#/progressi/esercizio/${x.exerciseId}` })), 'Tutti', 4),
+        groupF(`È una STIMA dalle serie normali (con RPE o RIR se registrati), non un massimale misurato: non si confronta con le prove di forza.${stessa ? ` Affidabilità della stima: ${fs[0].affidabilita}.` : ''}`, { visibile: true })));
     }
 
     // (0.42.0) la costanza è già nella lettura qui sopra e nella Presenza del Riepilogo: niente sezione ripetuta
