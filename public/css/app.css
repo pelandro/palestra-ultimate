@@ -35,7 +35,8 @@
   --c-test: #cf7bf7;
   --c-altro: #a1a1a8;
   --c-muscolo: #ff8a65; /* mappa dei muscoli: muscoli allenati (mai il lime dell'accento) */
-  --mm-corpo: #48484a;  /* mappa dei muscoli: sagoma */
+  --mm-corpo: #343437;  /* mappa dei muscoli: sagoma */
+  --mm-riposo: #545459; /* mappa dei muscoli: muscoli non coinvolti */
   /* esiti */
   --ok: #30d158;
   --partial: #ffd60a;
@@ -151,7 +152,8 @@
   --c-test: #8e3fbf;
   --c-altro: #6c6c70;
   --c-muscolo: #b5400f;
-  --mm-corpo: #d1d1d6;
+  --mm-corpo: #e1e1e6;
+  --mm-riposo: #c5c5cc;
   --ok: #16773a;
   --partial: #9a5c00;
   --skip: #d70015;
@@ -889,18 +891,18 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .mm-svg { display: block; width: 100%; max-width: 130px; height: auto; }
 .mm-didascalia { font-size: var(--fs-foot); color: var(--label-2); margin-top: var(--sp-1); }
 .mm-corpo { fill: var(--mm-corpo); }
-.mm-m { fill: var(--mm-corpo); stroke: var(--surface); stroke-width: 0.8; stroke-linejoin: round; }
-.mm-l1 { fill: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-corpo)); }
-.mm-l2 { fill: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-corpo)); }
+.mm-m { fill: var(--mm-riposo); stroke: var(--surface); stroke-width: 0.6; stroke-linejoin: round; }
+.mm-l1 { fill: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-riposo)); }
+.mm-l2 { fill: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-riposo)); }
 .mm-l3 { fill: var(--c-muscolo); }
 /* gradini tenui: bordo pieno del colore dei muscoli, così ogni muscolo coinvolto si distingue dalla sagoma (≥ 3:1) */
 .mm-m.mm-l1, .mm-m.mm-l2 { stroke: var(--c-muscolo); stroke-width: 1; }
 .mm-m.mm-ind { stroke-dasharray: 2 1.6; }
 .mm-legenda { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-sub); color: var(--label); }
 .mm-voce { display: flex; align-items: flex-start; gap: var(--sp-2); }
-.mm-chiave { flex: none; width: 16px; height: 16px; border-radius: var(--r-pill); margin-top: 2px; background: var(--mm-corpo); }
-.mm-chiave.mm-l1 { background: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-corpo)); }
-.mm-chiave.mm-l2 { background: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-corpo)); }
+.mm-chiave { flex: none; width: 16px; height: 16px; border-radius: var(--r-pill); margin-top: 2px; background: var(--mm-riposo); }
+.mm-chiave.mm-l1 { background: color-mix(in srgb, var(--c-muscolo) 38%, var(--mm-riposo)); }
+.mm-chiave.mm-l2 { background: color-mix(in srgb, var(--c-muscolo) 68%, var(--mm-riposo)); }
 .mm-chiave.mm-l3 { background: var(--c-muscolo); }
 .mm-chiave.mm-l1, .mm-chiave.mm-l2 { border: 1.5px solid var(--c-muscolo); }
 .mm-chiave.mm-ind { border-style: dashed; }

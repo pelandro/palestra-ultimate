@@ -40,11 +40,11 @@ export const PROPOSTE_NUCLEO = {
   standing_calf_raise: P(3, 8, 15, 8, 60, DOC, 'Polpacci a fine seduta, dopo i lavori principali (MB6: circa 3 × 8–15).'),
   single_leg_calf_raise: P(3, 8, 15, 8, 60, DOC, 'Polpaccio su una gamba, serie per lato (MB6: circa 3 × 8–15). Utile per la robustezza del piede e della caviglia.'),
   // ---- spinta e tirata
-  db_bench_press: P(3, 6, 10, 8, 120, ORI, 'Spinta orizzontale per l\'upper body, dopo la potenza. Il documento non dà una fascia: valore orientativo.'),
+  db_bench_press: P(3, 6, 10, 8, 120, ORI, 'Spinta orizzontale per la parte alta del corpo, dopo la potenza. Il documento non dà una fascia: valore orientativo.'),
   push_up: P(3, 8, 15, 8, 90, ORI, 'Spinta a corpo libero: si fa fermandosi con 2 ripetizioni in riserva. Valore orientativo.'),
   landmine_press: P(3, 6, 10, 7, 90, ORI, 'Spinta inclinata, serie per lato, buona per la spalla se tollerata (MB15). Valore orientativo.'),
   db_shoulder_press: P(3, 6, 10, 8, 120, ORI, 'Spinta verticale con manubri, solo se la spalla la tollera. Valore orientativo.'),
-  pull_up: P(3, 4, 8, 8, 150, ORI, 'Tirata verticale principale per l\'upper body. Se non arrivi a 4 ripetizioni usa una versione assistita. Valore orientativo.'),
+  pull_up: P(3, 4, 8, 8, 150, ORI, 'Tirata verticale principale per la parte alta del corpo. Se non arrivi a 4 ripetizioni usa una versione assistita. Valore orientativo.'),
   lat_pulldown: P(3, 8, 12, 7, 90, ORI, 'Tirata verticale guidata, alternativa alle trazioni. Valore orientativo.'),
   chest_supported_row: P(3, 6, 10, 8, 120, ORI, 'Tirata orizzontale con il petto appoggiato: protegge la schiena. Valore orientativo.'),
   one_arm_db_row: P(3, 8, 10, 7, 90, ORI, 'Tirata orizzontale a un braccio, serie per lato. Valore orientativo.'),

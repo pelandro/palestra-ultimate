@@ -51,9 +51,10 @@ export function proposalBlock(ex) {
   return h('div', { class: 'card' },
     h('div', { class: 'fw-6' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec, perLato: ex.laterality === 'unilaterale' }, ex.measure)),
     p.nota ? h('p', { class: 'mt-2', style: 'line-height:1.45' }, senzaCodiciFonte(p.nota)) : null,
+    // una riga sola: la provenienza (fascia del documento o scelta dell'app) e che i valori vanno adattati
     h('p', { class: 'foot mt-2' }, p.fonte === 'documento'
-      ? 'Valori di partenza dentro una fascia riportata dal documento di partenza (il punto è citato nella nota). Sono orientativi: li adatti tu (o chi ti segue) a livello, obiettivo e fase.'
-      : 'Valori di partenza scelti dall\'app: il documento di partenza non dà una fascia per questo esercizio. Li adatti tu (o chi ti segue) a livello, obiettivo e fase.'));
+      ? 'Valori di partenza dalla fascia del documento di partenza: adattali a livello, obiettivo e fase.'
+      : 'Valori di partenza scelti dall\'app: adattali a livello, obiettivo e fase.'));
 }
 
 export function equipmentText(ex) {

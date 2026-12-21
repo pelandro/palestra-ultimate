@@ -64,8 +64,10 @@ for (const [nome, t, sel] of [['scuro', scuro, ':root {'], ['chiaro', chiaro, ":
 // Mappa dei muscoli (0.41.0): il colore dei muscoli allenati si distingue dalla sagoma (elementi grafici: almeno 3:1, WCAG 1.4.11).
 for (const [nome, t] of [['scuro', scuro], ['chiaro', chiaro]]) {
   test(`mappa dei muscoli leggibile nel tema ${nome}`, () => {
-    assert.ok(t['c-muscolo'] && t['mm-corpo'], 'token della mappa mancanti');
-    const r = ratio(t['c-muscolo'], t['mm-corpo']);
-    assert.ok(r >= 3, `c-muscolo su mm-corpo: ${r.toFixed(2)}`);
+    assert.ok(t['c-muscolo'] && t['mm-corpo'] && t['mm-riposo'], 'token della mappa mancanti');
+    for (const fondo of ['mm-corpo', 'mm-riposo']) {
+      const r = ratio(t['c-muscolo'], t[fondo]);
+      assert.ok(r >= 3, `c-muscolo su ${fondo}: ${r.toFixed(2)}`);
+    }
   });
 }

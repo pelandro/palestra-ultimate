@@ -44,6 +44,7 @@
   "js/core/proposteAI.js",
   "js/core/qualitaAtletiche.js",
   "js/core/qualitaProgramma.js",
+  "js/core/quandoFermarsi.js",
   "js/core/rampa.js",
   "js/core/recupero.js",
   "js/core/resoconto.js",

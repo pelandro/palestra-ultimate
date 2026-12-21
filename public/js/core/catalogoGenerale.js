@@ -74,7 +74,7 @@ export const ESERCIZI_GENERALI = [
     progress: ['good_morning'], equivalents: ['rdl', 'single_leg_rdl'],
     proposta: P(3, 10, 15, 7, 75, 'Accessorio per schiena e glutei, a fine seduta di gambe o di schiena. Aggiungi un disco solo quando le 15 ripetizioni sono facili.') },
   { id: 'good_morning', name: 'Good morning con bilanciere', aliases: ['Good morning'], categoria: 'forza', pattern: 'hinge', gruppo: 'schiena',
-    muscoli: 'Estensori della schiena, glutei, ischiocrurali', capacita: 'Hip hinge con carico sulla schiena', equipment: ['bilanciere', 'rack'], level: 3,
+    muscoli: 'Estensori della schiena, glutei, ischiocrurali', capacita: 'Piegamento d\'anca con il carico sulla schiena', equipment: ['bilanciere', 'rack'], level: 3,
     instructions: 'Bilanciere appoggiato sulla schiena come nello squat, ginocchia morbide. Porta il bacino indietro inclinando il busto in avanti con la schiena neutra fino a sentire gli ischiocrurali tesi, poi risali spingendo l\'anca in avanti.',
     errors: 'Schiena che si arrotonda, ginocchia che si piegano come in uno squat, carico troppo alto.', stop: STOP,
     caution: 'Esercizio tecnico: usa pesi leggeri, impara prima lo stacco rumeno e le estensioni della schiena.',
