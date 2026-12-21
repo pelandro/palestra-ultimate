@@ -228,7 +228,11 @@ nella seconda seduta (posto facoltativo: tendine d'Achille e corsa, MB51).
 
 **Tempo.** Per stare nei minuti si tolgono prima i posti facoltativi che non servono a priorità od obiettivi, poi gli altri
 facoltativi (tenendone uno), poi serie dei complementari e dei principali sopra il minimo, infine un complementare intero (mai
-principale, di prevenzione o legato a una priorità). La prevenzione non scende mai sotto le serie proposte. Se non basta lo dice.
+principale, di prevenzione o legato a una priorità). La prevenzione non scende mai sotto le serie proposte
+**senza la serie in più della priorità** (0.43.0: prima la teneva, e il Nordic restava a 4 serie mentre squat e salti scendevano
+a 2; la serie in più della priorità è una scelta dell'app e non vale più delle serie dei lavori principali). Se non basta lo dice.
+Nel «Perché così» i tagli sono sommati per esercizio («con 2 serie in meno») e i nomi delle sedute sono quelli finali, dopo il
+riordino per giorno.
 
 **Giorni.** Si provano tutte le combinazioni dei giorni disponibili e si sceglie con un confronto in ordine: meno sedute pesanti o
 esplosive il giorno della partita o nelle 48 ore prima; meno gambe pesanti il giorno del campo o prima; meno gambe in giorni

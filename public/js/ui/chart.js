@@ -97,7 +97,7 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
 
 // points: [{date, label, y, detail}] in ordine. Restituisce null con meno di `minPoints` misure.
 // `riferimento`: { media, da, a, etichetta } = una riga (la tua media) e una fascia (± deviazione standard) disegnate dietro la linea.
-export function lineChart(points, { unit = '', color = 'var(--accent-text)', summary, minPoints = 3, fmt = fmtNum, describe, riferimento = null } = {}) {
+export function lineChart(points, { unit = '', color = 'var(--g-palestra)', summary, minPoints = 3, fmt = fmtNum, describe, riferimento = null } = {}) {
   if (!enoughForTrend(points, minPoints)) return null;
   const ys = points.map((p) => p.y);
   let lo = Math.min(...ys, ...(riferimento ? [riferimento.da, riferimento.a] : [])), hi = Math.max(...ys, ...(riferimento ? [riferimento.da, riferimento.a] : []));
@@ -258,8 +258,8 @@ export function graficiInsieme(giorni, righe, { fmt = (v, dec = 0) => fmtNum(dec
       // tratti tra giorni consecutivi con il dato: un giorno vuoto interrompe la linea
       let d = '';
       r.valori.forEach((v, i) => { if (v === null) return; d += `${i && r.valori[i - 1] !== null ? 'L' : 'M'}${cx(i).toFixed(1)},${y(v).toFixed(1)} `; });
-      svg.append(el('path', { class: 'line', d: d.trim(), style: 'stroke:var(--accent-text)' }));
-      r.valori.forEach((v, i) => { if (v !== null) svg.append(el('circle', { class: 'dot', cx: cx(i), cy: y(v), r: n > 45 ? 2 : 3, style: 'fill:var(--accent-text)' })); });
+      svg.append(el('path', { class: 'line', d: d.trim(), style: 'stroke:var(--g-palestra)' }));
+      r.valori.forEach((v, i) => { if (v !== null) svg.append(el('circle', { class: 'dot', cx: cx(i), cy: y(v), r: n > 45 ? 2 : 3, style: 'fill:var(--g-palestra)' })); });
     }
     if (ultimo) {
       svg.append(txt(L, H - 5, formatDate(giorni[0])), txt(W - R, H - 5, formatDate(giorni[n - 1]), 'end'));

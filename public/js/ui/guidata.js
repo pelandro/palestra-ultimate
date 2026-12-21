@@ -265,8 +265,9 @@ export async function view(ctx) {
     return { ...ris, nonRimesse };
   };
 
-  const elencoGiorni = (lista) => lista.map((g) => GIORNI_BREVI[g - 1]).join(' ');
-  const testoValore = (d) => (Array.isArray(d.valore) ? d.valore.map((g) => GIORNI_BREVI[g - 1]).join(' ') : String(d.valore));
+  // nel testo i giorni hanno tre lettere: con una sola «M» vorrebbe dire sia martedì sia mercoledì
+  const elencoGiorni = (lista) => lista.map((g) => GIORNI_NOMI[g - 1].slice(0, 3)).join(', ');
+  const testoValore = (d) => (Array.isArray(d.valore) ? elencoGiorni(d.valore) : String(d.valore));
 
   async function sostituisci(pe, si) {
     const alternative = alternativePosto(risultato, pe.id, { profilo: profiloBozza(), esercizi });

@@ -757,15 +757,17 @@ export async function view(ctx, { id }) {
     const rpeEl = h('div', { class: 'rpe', role: 'group', 'aria-label': rpeMode === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)' },
       h('span', { class: 'lbl' }, rpeMode.toUpperCase()),
       opts.map((v) => h('button', { 'aria-pressed': String(s[key] === v && s[key] != null), onClick: () => upd({ [key]: s[key] === v ? null : v }) }, String(v))));
-    // nel dock la fatica è facoltativa e sta dietro un tocco (si apre da sola se la serie ne ha già una)
-    const rpeAperto = !dock || s[key] != null || rpeAperti.has(u.id);
+    // nel dock la fatica è facoltativa e sta dietro un tocco (si apre da sola se la serie ne ha già una); lo stesso vale per i
+    // lavori la cui prescrizione non prevede un RPE (salti, equilibrio, mobilità: conta la qualità, non la fatica)
+    const rpeChiusa = dock || (e.plan && e.plan.rpe == null);
+    const rpeAperto = !rpeChiusa || s[key] != null || rpeAperti.has(u.id);
     rpeEl.hidden = !rpeAperto;
-    const rpeToggle = dock ? h('button', { class: 'btn plain sm pl-0 rpe-toggle', 'aria-expanded': String(rpeAperto), onClick: (ev) => {
+    const rpeToggle = rpeChiusa ? h('button', { class: 'btn plain sm pl-0 rpe-toggle', 'aria-expanded': String(rpeAperto), onClick: (ev) => {
       rpeEl.hidden = !rpeEl.hidden;
       if (rpeEl.hidden) rpeAperti.delete(u.id); else { rpeAperti.add(u.id); compare(rpeEl); }
       ev.currentTarget.setAttribute('aria-expanded', String(!rpeEl.hidden));
     } }, icon('fiamma'), h('span', null, `Fatica (${rpeMode.toUpperCase()})`)) : null;
-    if (!dock) el.append(rpeEl);
+    if (!rpeChiusa) el.append(rpeEl);
     // Nota e disagio servono di rado: stanno dietro un tocco, così il pannello resta leggibile durante la serie.
     // Si aprono da soli se la serie ne ha già uno. Nota e disagio stanno sulla prima riga della serie (non si contano due volte).
     const extra = h('div', { class: 'extra' });
@@ -795,7 +797,7 @@ export async function view(ctx, { id }) {
       if (extra.hidden) extraAperti.delete(u.id); else { extraAperti.add(u.id); compare(extra); }
       ev.currentTarget.setAttribute('aria-expanded', String(!extra.hidden));
     } }, icon('regola'), h('span', null, 'Altro'));
-    if (dock) el.append(h('div', { class: 'row between dock-extra' }, rpeToggle, altro), rpeEl, extra); else el.append(altro, extra);
+    if (rpeChiusa) el.append(h('div', { class: 'row between dock-extra' }, rpeToggle, altro), rpeEl, extra); else el.append(altro, extra);
     // superset: dopo questa serie si passa subito all'altro esercizio, senza recupero
     if (!unitaFatta(u) && !u.warmup && compagno(w.entries, e.id)) {
       const seq = sequenzaSerie(w.entries);

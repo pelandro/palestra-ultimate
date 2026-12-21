@@ -251,3 +251,8 @@ Dalla revisione estetica (analisi di tutte le schermate secondo le HIG), senza c
 - **Testi lunghi**: una riga e «ⓘ» (avviso della settimana più carica, introduzione di Recupero e di «Com'è andata», interruttori
   delle Impostazioni).
 
+## Revisione 0.43.0
+
+- **Grafici a linee**: colore della palestra `--g-palestra` (come le barre), mai il lime.
+- **Seduta**: nei lavori senza RPE previsto la fatica sta dietro «Fatica (RPE)», nella stessa riga di «Altro» (come nel dock); i due comandi aperti sono `--label` 600.
+- **Riquadri a due colonne** (`.grid2`): un riquadro solo occupa tutta la riga.
