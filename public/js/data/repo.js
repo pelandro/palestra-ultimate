@@ -208,7 +208,25 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     },
     async listProgramsFull() {
       const [ps, vs] = await Promise.all([backend.getAll('programs'), backend.getAll('programVersions')]);
-      return ps.map((p) => ({ ...p, versions: vs.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number) }));
+      const ss = await this.listSettimane();
+      return ps.map((p) => { const settimane = ss.filter((x) => x.programId === p.id); return { ...p, versions: vs.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number), ...(settimane.length ? { settimane } : {}) }; });
+    },
+    // ---- settimane modificate (core/settimana.js): un record per scheda e settimana, sopra la scheda e mai dentro
+    async listSettimane() { return (await backend.getAll('kv')).filter((x) => x.tipo === 'settimana'); },
+    async getSettimana(id) { const x = await backend.get('kv', id); return x?.tipo === 'settimana' ? x : null; },
+    async salvaSettimana({ programId, versionId, weekStart, dal, sostituite = [], sessions, cambi = [], scelte = {}, now: at = now() }) {
+      if (!sessions?.length) throw new Error('Nessuna seduta nella settimana');
+      const rec = { id: `settimana-${programId}-${weekStart}`, tipo: 'settimana', programId, versionId, weekStart, dal, sostituite, sessions, cambi, scelte, createdAt: at, updatedAt: at };
+      await backend.put('kv', rec);
+      return rec;
+    },
+    // Torna la scheda normale. Le sedute già svolte restano: hanno la propria prescrizione. `annullata` false = ripristina.
+    async annullaSettimana(id, annullata = true) {
+      const x = await this.getSettimana(id);
+      if (!x) return null;
+      const rec = { ...x, annullata, updatedAt: now() };
+      await backend.put('kv', rec);
+      return rec;
     },
     async archiveProgram(id, archived = true) {
       const p = await backend.get('programs', id);

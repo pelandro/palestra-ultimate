@@ -995,6 +995,48 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await c3.close();
   }
 
+  console.log('10c6. Questa settimana è diversa (0.55.0): giorni, anteprima, applica, Oggi, annulla; la scheda non cambia');
+  {
+    const c4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT', serviceWorkers: 'block' });
+    const pg = await c4.newPage();
+    pg.on('pageerror', (e) => errori.push(`pagina [10c6]: ${e.message}`));
+    await pg.goto(base); await pg.waitForSelector('text=Benvenuto');
+    await pg.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+      const repo = createRepo(await openBackend());
+      const pe = (id, exerciseId, sets = 3) => ({ id, exerciseId, sets, repsMin: 6, repsMax: 10, rpe: 8, restSec: 120 });
+      const { program } = await repo.createProgram({ name: 'Quattro sedute', sessions: [
+        { id: 'A', name: 'Seduta A', order: 0, weekdays: [1], exercises: [pe('a1', 'back_squat', 4), pe('a2', 'barbell_bench_press')] },
+        { id: 'B', name: 'Seduta B', order: 1, weekdays: [3], exercises: [pe('b1', 'rdl'), pe('b2', 'pull_up')] },
+        { id: 'C', name: 'Seduta C', order: 2, weekdays: [5], exercises: [pe('c1', 'overhead_press'), pe('c2', 'barbell_row')] }] });
+      await repo.setCurrentProgram(program.id);
+    });
+    const leggi = () => pg.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const b = await openBackend(); return JSON.stringify([await b.getAll('programs'), await b.getAll('programVersions')]); });
+    const prima = await leggi();
+    await pg.goto(`${base}#/schede`); await pg.goto(`${base}#/oggi`);
+    await pg.getByRole('button', { name: 'Aggiungi: seduta o attività' }).click();
+    await pg.locator('.sheet, .dialog').getByText('Questa settimana è diversa').click();
+    await pg.waitForSelector('.sheet .daypick');
+    if (await pg.locator('.sheet').getByRole('button', { name: 'La prossima' }).count()) await pg.locator('.sheet').getByRole('button', { name: 'La prossima' }).click();
+    // si toglie il terzo giorno: due sedute al posto di tre
+    await pg.locator('.sheet .daypick button').nth(4).click();
+    await pg.waitForSelector('.sheet .elenco-cambi:has-text("2 sedute invece di 3")');
+    await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49g-settimana-diversa.png') });
+    assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'niente scorrimento orizzontale');
+    await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click();
+    await pg.waitForSelector('text=La scheda resta com');
+    assert.equal(await leggi(), prima, 'scheda e versioni identiche');
+    const lunedi = await pg.evaluate(async () => { const { dateStr, addDays, weekStart } = await import('/js/core/dates.js'); return addDays(weekStart(dateStr()), 7); });
+    await pg.goto(`${base}#/calendario/settimana/${lunedi}`);
+    await pg.waitForSelector('text=Settimana modificata');
+    assert.equal(await pg.locator('.week .cell:has-text("Seduta")').count(), 2, 'due sedute nel calendario');
+    await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49h-settimana-calendario.png') });
+    await pg.locator('.cell:has-text("Settimana modificata")').click();
+    await pg.locator('.sheet .cell:has-text("Torna alla scheda")').click();
+    await pg.waitForFunction(() => document.querySelectorAll('.week .cell').length === 3);
+    await c4.close();
+  }
+
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
   await vai('oggi');
   const seme = await page.evaluate(async () => {

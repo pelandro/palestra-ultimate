@@ -3,7 +3,7 @@
 // Esiti possibili di una seduta prevista: completata, parziale, in_corso, saltata, spostata,
 // non_registrata (passata senza esito) o programmata (oggi o futura).
 // Le sedute non svolte NON si accumulano: si propone sempre e solo la prossima.
-import { isoWeekday, eachDay } from './dates.js';
+import { isoWeekday, eachDay, addDays } from './dates.js';
 import { periodiEffettivi } from './blocco.js';
 
 // Periodi in cui una scheda è stata quella attuale: [{start, end|null}].
@@ -23,7 +23,16 @@ export function hasSchedule(version) {
   return !!version?.sessions?.some((s) => s.weekdays?.length);
 }
 
-// programs: [{id, name, planPeriods, versions:[...]}]
+// Settimana modificata (core/settimana.js) in vigore in un giorno: vale dal giorno scelto alla domenica, poi torna la scheda.
+const GIORNI_DOPO_LUNEDI = 6;
+export const settimanaDel = (program, date) => (program.settimane || []).find((x) => !x.annullata && date >= x.dal && date <= addDays(x.weekStart, GIORNI_DOPO_LUNEDI)) || null;
+
+// La seduta che una previsione porta con sé: quella adattata per la settimana o quella della versione in vigore.
+export function sedutaPrevista(programs, occ) {
+  return occ.seduta || programs.find((x) => x.id === occ.programId)?.versions?.find((v) => v.id === occ.versionId)?.sessions?.find((s) => s.id === occ.sessionId) || null;
+}
+
+// programs: [{id, name, planPeriods, versions:[...], settimane:[...]}]
 export function occurrences(programs, from, to) {
   const out = [];
   for (const p of programs) {
@@ -31,11 +40,15 @@ export function occurrences(programs, from, to) {
     const periodi = periodiEffettivi(p); // dopo la data di chiusura la scheda non prevede più sedute
     for (const date of eachDay(from, to)) {
       if (!inPeriod(periodi, date)) continue;
-      const v = versionAt(p.versions, date);
+      const sett = settimanaDel(p, date);
+      const v = sett ? { id: sett.versionId, sessions: sett.sessions } : versionAt(p.versions, date);
       const wd = isoWeekday(date);
       for (const s of v?.sessions || []) {
         if (!s.weekdays?.includes(wd)) continue;
-        out.push({ key: `${p.id}|${s.id}|${date}`, date, programId: p.id, programName: p.name, ...(p.isCurrent ? { schedaAttuale: true } : {}), versionId: v.id, sessionId: s.id, sessionName: s.name, planned: date });
+        const key = `${p.id}|${s.id}|${date}`;
+        // una seduta di prima spostata in avanti e poi assorbita dalla settimana modificata non compare due volte
+        if (!sett && (p.settimane || []).some((x) => !x.annullata && x.sostituite?.includes(key))) continue;
+        out.push({ key, ...(sett ? { settimana: sett.id, settimanaAt: sett.createdAt, seduta: s } : {}), date, programId: p.id, programName: p.name, ...(p.isCurrent ? { schedaAttuale: true } : {}), versionId: v.id, sessionId: s.id, sessionName: s.name, planned: date });
       }
     }
   }
@@ -62,9 +75,11 @@ export function resolvePlan(occs, workouts, today) {
     }
     if (w.status === 'saltata') skipped.set(k, w);
   }
+  // spostamenti e salti decisi prima di modificare la settimana erano per le sedute di prima
+  const valePer = (o, w) => (w && o.settimanaAt && recency(w) < o.settimanaAt ? null : w);
   const all = [];
   for (const o of occs) {
-    const m = moved.get(o.key);
+    const m = valePer(o, moved.get(o.key));
     if (m && m.movedTo !== o.date) {
       all.push({ ...o, status: 'spostata', movedTo: m.movedTo, recordId: m.id });
       all.push({ ...o, key: `${o.key}|da:${o.date}`, date: m.movedTo, movedFrom: o.date, moveRecordId: m.id });
@@ -73,7 +88,7 @@ export function resolvePlan(occs, workouts, today) {
   // i salti valgono prima delle sedute svolte: una seduta saltata non «prende» un allenamento fatto
   for (const o of all) {
     if (o.status) continue;
-    const sk = skipped.get(origKey(o.programId, o.sessionId, o.planned || o.date));
+    const sk = valePer(o, skipped.get(origKey(o.programId, o.sessionId, o.planned || o.date)));
     if (sk && sk.date === o.date) { o.status = 'saltata'; o.recordId = sk.id; o.reason = sk.skipReason || sk.note || ''; }
   }
   const used = new Set();

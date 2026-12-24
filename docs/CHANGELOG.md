@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.55.0
+
+**Questa settimana è diversa.**
+
+- Dal «+», dal menu di una seduta o da un suggerimento: tocchi i giorni in cui riesci ad allenarti e il tempo che hai, leggi che cosa cambia e applichi.
+- Con meno sedute restano prima i lavori pesanti principali, poi la prevenzione se giochi, poi il resto. Le serie perse non si accumulano e non si recuperano.
+- Tiene conto di partite, tornei, allenamenti di campo e rientro dopo una pausa. «Più leggera» fa circa metà delle serie con gli stessi carichi.
+- La scheda non cambia: la modifica vale solo per quella settimana, resta nella storia e nel backup, e si annulla con un tocco.
+
 ## 0.54.0
 
 I carichi si correggono prima e uno stallo si spiega.

@@ -11,6 +11,7 @@ import { conflittiCalendario, faseDelGiorno, gareVicine } from '../core/fase.js'
 import { adattamentoScheda } from '../core/adattamento.js';
 import { volumeFrazionario } from '../core/muscoli.js';
 import { volumeSostenuto } from '../core/sostenuto.js';
+import { apriSettimana } from './settimana.js';
 import { mappaVolume } from './mappaMuscoli.js';
 import { barreOrizzontali } from './chart.js';
 import { planInRange } from '../core/pianificazione.js';
@@ -146,7 +147,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     const ad = adattamentoScheda({ program: pf, workouts, exMap, profile: profilo, today: dateStr(), fase });
     const righe = [
       ...ad.segnali.map((x) => cell({ icon: 'info', tint: 't-info', title: x.testo, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
-      ...ad.proposte.map((x) => cell({ icon: 'lampadina', tint: 't-ultimate', title: `Proposta: ${x.testo}`, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
+      ...ad.proposte.map((x) => cell({ icon: 'lampadina', tint: 't-ultimate', title: `Proposta: ${x.testo}`, sub: `${x.perche} · ${x.affidabilita}`, ...(x.id === 'leggera' ? { onClick: () => apriSettimana(ctx, { leggera: true }) } : { chevron: false }) })),
     ];
     out.push(section('Andamento della scheda', { info: `Ultime settimane (dal ${formatDate(ad.periodo.from)}). Le proposte non si applicano da sole e non nascono da una seduta sola: se ti convincono, modifica la scheda.` }, righe.length ? list(...righe) : h('p', { class: 'foot' }, ad.datiInsufficienti ? 'Ancora pochi dati per valutare la scheda intera: servono alcune settimane di sedute.' : 'Nessun segnale che chieda di rivedere la scheda.'),
       ));

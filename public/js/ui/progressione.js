@@ -10,6 +10,7 @@ import { passoPer } from '../core/carichi.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { dateStr } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
+import { apriSettimana } from './settimana.js';
 import { avvisoFase } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 
@@ -103,6 +104,7 @@ export async function view(ctx, { id }) {
       const pr = d.proposta;
       const daStallo = { suggerito: `Fermo da ${d.dettagli.length} sedute: ${d.causa ? CAUSE[d.causa].toLowerCase() : ''}`, preselezionato: 'stallo' };
       if (pr?.tipo === 'serie') azioni.push(cell({ title: pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', sub: `Proposta · da ${pe.sets} a ${pe.sets + pr.delta}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: pr.delta }, pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', daStallo); } }));
+      if (pr?.tipo === 'leggera' && prog.isCurrent) azioni.push(cell({ title: 'Prepara una settimana più leggera', sub: 'Proposta · la scheda resta com\'è', onClick: () => { close(); apriSettimana(ctx, { leggera: true }); } }));
       if (pr?.tipo === 'ripetizioni') azioni.push(cell({ title: `Passa a ${pr.repsMin}–${pr.repsMax} ripetizioni`, sub: 'Proposta · stesso esercizio, altra fascia', onClick: async () => { close(); await applica({ tipo: 'ripetizioni', peId: pe.id, repsMin: pr.repsMin, repsMax: pr.repsMax }, 'Cambia fascia di ripetizioni', daStallo); } }));
       azioni.push(cell({ title: 'Sostituisci con un\'alternativa', sub: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : undefined, onClick: async () => {
         close();

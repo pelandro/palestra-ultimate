@@ -25,6 +25,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
     if (!vicine.length) continue;
     const elenco = vicine.map((o) => `«${o.sessionName}» il ${formatDate(o.date)}`).join(' e ');
     const o = vicine[0];
+    // torneo o gara principale: di solito si riduce tutta la settimana, non una seduta sola (core/settimana.js)
+    const settimana = (g.type === 'torneo' || g.priority === 'A') && !vicine.some((x) => x.settimana) ? [{ label: 'Alleggerisci la settimana', kind: 'settimana', leggera: true }] : [];
     out.push({
       id: `gara:${g.id}:${vicine.map((x) => x.key).join(',')}`,
       level: 'attenzione',
@@ -33,8 +35,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       why: 'Le fonti raccolte suggeriscono di gestire il carico prima delle gare, ma non indicano una regola valida per tutti.',
       uncertainty: 'alta',
       actions: vicine.length > 1
-        ? [{ label: 'Vedi nel calendario', kind: 'nav', href: `#/calendario/settimana/${o.date}` }, { label: `Sposta ${formatDate(o.date)}`, kind: 'occ-move', occ: o }]
-        : [{ label: 'Apri la seduta', kind: 'occ-open', occ: o }, { label: 'Sposta', kind: 'occ-move', occ: o }, { label: 'Segna saltata', kind: 'occ-skip', occ: o }],
+        ? [...settimana, { label: 'Vedi nel calendario', kind: 'nav', href: `#/calendario/settimana/${o.date}` }, { label: `Sposta ${formatDate(o.date)}`, kind: 'occ-move', occ: o }]
+        : [...(settimana.length ? settimana : [{ label: 'Apri la seduta', kind: 'occ-open', occ: o }]), { label: 'Sposta', kind: 'occ-move', occ: o }, { label: 'Segna saltata', kind: 'occ-skip', occ: o }],
     });
   }
 
@@ -63,6 +65,21 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       why: 'Dopo tornei con più partite le fonti indicano di considerare il recupero prima di riprendere i carichi. Quanto recupero serve dipende da te e dal torneo.',
       uncertainty: 'alta',
       actions: [{ label: 'Apri la seduta', kind: 'occ-open', occ: prossima }, { label: 'Sposta', kind: 'occ-move', occ: prossima }],
+    });
+  }
+
+  // 2b. Rientro dopo una pausa lunga: una prima settimana più leggera, proposta una volta
+  const ultimaSvolta = workouts.filter((w) => isCounted(w) && w.date <= today).map((w) => w.date).sort().pop();
+  const pausa = ultimaSvolta ? daysBetween(ultimaSvolta, today) : 0;
+  if (pausa >= p('rientro.giorni') && future.length && !future[0].settimana) {
+    out.push({
+      id: `pausa:${ultimaSvolta}`,
+      level: 'info',
+      title: 'Riprendi con calma',
+      text: `L'ultima seduta è di ${pausa} giorni fa. Puoi fare una prima settimana con una serie in meno per esercizio; in seduta i carichi proposti ripartono più bassi.`,
+      why: 'Dopo una pausa forza e abitudine allo sforzo tornano in fretta, ma non subito. Le ricerche non fissano di quanto ridurre: è una partenza prudente. Se ti sei fermato per un infortunio, chiedi a chi ti segue.',
+      uncertainty: 'media',
+      actions: [{ label: 'Prepara la settimana', kind: 'settimana' }],
     });
   }
 

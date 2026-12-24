@@ -10,7 +10,9 @@ import { faseDelGiorno } from '../core/fase.js';
 import { normalizzaRighe } from '../core/superset.js';
 import { uid } from '../core/ids.js';
 import { stimaSensata } from '../core/stimabile.js';
-import { tipoSerie, caricoLeggero, ripetizioniLeggere, conSerie } from '../core/serieDiverse.js';
+import { tipoSerie, caricoLeggero, ripetizioniLeggere } from '../core/serieDiverse.js';
+import { sedutaAlleggerita } from '../core/serieLeggere.js';
+export { sedutaAlleggerita };
 
 const SERIE_LIBERE = 3;
 
@@ -88,22 +90,16 @@ function segnaSerieDiverse(entry, plan, righe, passo) {
   });
 }
 
-// Riduzione volontaria per una singola data. Restano le serie di prevenzione e mobilità.
-export function sedutaAlleggerita(sessione, exMap) {
-  return { ...sessione, exercises: sessione.exercises.map((pe) => {
-    const ex = exMap.get(pe.exerciseId);
-    if (!ex || ['mobilita', 'prevenzione'].includes(pe.ruolo || ex.ruolo)) return pe;
-    if (ex.laterality === 'unilaterale' && !pe.perLato) return pe; // prescrizioni storiche a righe
-    // restano le serie pesanti e si tolgono prima le leggere; in una giornata leggera niente serie «libera»
-    const { ultimaLibera, ...ridotta } = conSerie(pe, Math.max(1, Math.ceil(pe.sets / 2)));
-    return ridotta;
-  }) };
+// La seduta da fare: quella della scheda o, nella settimana modificata (`settimana`: ID del record, core/settimana.js), la sua versione adattata.
+async function sedutaDaFare(repo, version, sessionId, settimana) {
+  const rec = settimana ? await repo.getSettimana(settimana) : null;
+  return rec?.sessions.find((s) => s.id === sessionId) || version?.sessions.find((s) => s.id === sessionId);
 }
 
 // Anteprima per «Oggi»: i due esercizi principali della seduta con il loro obiettivo, calcolato come lo calcolerà la seduta.
-export async function anteprimaObiettivi(repo, { programId, versionId, sessionId, date = dateStr(), quanti = 2 }) {
+export async function anteprimaObiettivi(repo, { programId, versionId, sessionId, settimana = null, date = dateStr(), quanti = 2 }) {
   const version = await repo.getVersion(versionId);
-  const session = version?.sessions.find((s) => s.id === sessionId);
+  const session = await sedutaDaFare(repo, version, sessionId, settimana);
   if (!session) return [];
   const exercises = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const workouts = await repo.listWorkouts();
@@ -112,18 +108,19 @@ export async function anteprimaObiettivi(repo, { programId, versionId, sessionId
   const scelti = session.exercises.map((pe, i) => ({ pe, i, ex: exercises.get(pe.exerciseId) })).filter((x) => x.ex && peso(x.pe) < 3)
     .sort((a, b) => peso(a.pe) - peso(b.pe) || a.i - b.i).slice(0, quanti);
   return scelti.map(({ pe, ex }) => {
-    const separa = version.sessions.some((altra) => altra.id !== sessionId && altra.exercises?.some((v) => v.exerciseId === pe.exerciseId));
+    const origine = pe.daSeduta || sessionId; // un esercizio portato da un'altra seduta continua la propria storia
+    const separa = version.sessions.some((altra) => altra.id !== origine && altra.exercises?.some((v) => v.exerciseId === pe.exerciseId));
     const precedenti = workouts.filter((w) => w.date <= date);
-    const storico = storicoPerSeduta(precedenti, { programId, sessionId, separa });
+    const storico = storicoPerSeduta(precedenti, { programId, sessionId: origine, separa });
     const c = proponiCarico({ exercise: ex, plan: pe, workouts: precedenti, ctx, storico });
     return { nome: ex.name, proposta: c, plan: pe, misura: ex.measure };
   });
 }
 
 // `plannedDate`: giorno della seduta prevista che si sta svolgendo (resta collegato anche se poi si cambia la data).
-export async function startFromProgram(repo, programId, versionId, sessionId, { date = dateStr(), plannedDate = null, plannedSessionId = null, fuoriProgramma = false, alleggerita = false, now = new Date().toISOString() } = {}) {
+export async function startFromProgram(repo, programId, versionId, sessionId, { date = dateStr(), plannedDate = null, plannedSessionId = null, fuoriProgramma = false, alleggerita = false, settimana = null, now = new Date().toISOString() } = {}) {
   const version = await repo.getVersion(versionId);
-  const session = version?.sessions.find((s) => s.id === sessionId);
+  const session = await sedutaDaFare(repo, version, sessionId, settimana);
   if (!session) throw new Error('Seduta non trovata nella scheda');
   const program = await repo.getProgram(programId);
   const exercises = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
@@ -131,12 +128,13 @@ export async function startFromProgram(repo, programId, versionId, sessionId, { 
   const ctx = await contestoCarichi(repo, workouts, date);
   const w = { ...emptyWorkout({ date, name: session.name, source: { programId, versionId, sessionId, programName: program?.name || '' } }, now), plannedDate, ...(plannedSessionId ? { plannedSessionId } : {}), ...(fuoriProgramma ? { fuoriProgramma: true } : {}) };
   const locale = alleggerita ? sedutaAlleggerita(session, exercises) : session;
-  if (alleggerita) w.adattamento = 'meno-serie';
+  if (alleggerita || settimana) w.adattamento = settimana ? 'settimana' : 'meno-serie';
   for (const pe of locale.exercises) {
     const ex = exercises.get(pe.exerciseId);
     if (!ex) continue;
-    const separa = version.sessions.some((altra) => altra.id !== sessionId && altra.exercises?.some((voce) => voce.exerciseId === pe.exerciseId));
-    w.entries.push(await buildEntry(repo, ex, pe, workouts, now, null, ctx, { programId, sessionId, separa }));
+    const origine = pe.daSeduta || sessionId;
+    const separa = version.sessions.some((altra) => altra.id !== origine && altra.exercises?.some((voce) => voce.exerciseId === pe.exerciseId));
+    w.entries.push(await buildEntry(repo, ex, pe, workouts, now, null, ctx, { programId, sessionId: origine, separa }));
   }
   // un superset che non regge (scheda scritta a mano, esercizio non più in catalogo) si fa un esercizio alla volta
   w.entries = normalizzaRighe(w.entries, exercises).entries;

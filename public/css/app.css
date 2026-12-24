@@ -512,6 +512,10 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 /* schermi stretti (320): sette cerchi da 31 px erano troppo piccoli da toccare; diventano pulsanti alti 44 px e larghi quanto lo spazio */
 @media (max-width: 359px) { .daypick { gap: 3px; margin: 0 calc(-1 * var(--sp-2)); } .daypick button { aspect-ratio: auto; max-width: none; border-radius: var(--r-sm); } }
 
+/* «Che cosa cambia» nella settimana modificata */
+.elenco-cambi { margin: 0; }
+.elenco-cambi li + li { margin-top: var(--sp-2); }
+
 /* ---------- Anelli, grafici */
 /* riepilogo della settimana in Oggi: «2 di 4 sedute» in una riga, sopra i sette giorni */
 .sett-riepilogo { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); align-items: baseline; margin-bottom: var(--sp-2); color: var(--label-2); font-size: var(--fs-body); font-weight: 600; text-decoration: none; }

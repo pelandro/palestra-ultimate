@@ -8,7 +8,7 @@
 // - la pliometria si conta anche in contatti (ripetizioni su tutte le righe, entrambi i lati);
 // - i riferimenti numerici stanno in parametri.js con la provenienza; quando i dati non bastano, lo si dice.
 import { countedSets, warmupSets, isCounted, serieEquivalenti, isWrittenLoad, setVolume } from './calc.js';
-import { occurrences, planInRange } from './pianificazione.js';
+import { occurrences, planInRange, sedutaPrevista } from './pianificazione.js';
 import { addDays, weekStart } from './dates.js';
 import { ruoloDi } from './catalog.js';
 import { p } from './parametri.js';
@@ -118,8 +118,7 @@ export function volumePrevistoSettimana(programs, exMap, from, workouts = null) 
   const acc = vuoto();
   const piano = workouts ? planInRange(programs, workouts, from, to, to).items.filter((o) => o.status !== 'spostata') : occurrences(programs, from, to);
   for (const o of piano) {
-    const prog = programs.find((x) => x.id === o.programId);
-    const s = prog?.versions?.find((v) => v.id === o.versionId)?.sessions?.find((x) => x.id === o.sessionId);
+    const s = sedutaPrevista(programs, o);
     if (!s) continue;
     for (const pe of s.exercises || []) {
       const ex = exMap.get(pe.exerciseId);

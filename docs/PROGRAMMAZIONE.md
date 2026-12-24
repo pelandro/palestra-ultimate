@@ -319,6 +319,25 @@ e propone, senza applicare nulla:
 
 Una seduta sola non fa scattare nulla; i segnali descrivono ciò che è registrato, non ne spiegano la causa.
 
+## Settimana diversa (0.55)
+
+`core/settimana.js`, `ui/settimana.js`. Quando una settimana ha meno giorni, meno tempo, una gara o un rientro, l'utente tocca i giorni
+disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**, e la applica solo con «Applica».
+
+- **La scheda non si tocca**: la settimana modificata è un record a parte (`kv`, `settimana-<scheda>-<lunedì>`, nessun cambio di
+  formato) che vale dal giorno scelto alla domenica. Le sedute tengono i loro ID; quelle svolte copiano la prescrizione adattata
+  (`adattamento: 'settimana'`). Annullarla riporta la scheda; le sedute già fatte restano.
+- **Priorità** (scelta applicata): lavoro pesante dei principali, anche con 2 serie (MB20) → prevenzione se si gioca → potenza e
+  salti se il campo non li dà già → complementari. Con meno sedute si tengono quelle i cui principali coprono più famiglie (gambe,
+  spinta, tirata) e si porta dalle altre ciò che manca; un esercizio portato (`daSeduta`) continua la propria storia di carichi.
+- **Il tempo**: superset tra complementari compatibili, meno serie complementari, meno complementari, poi meno serie principali (non
+  sotto `volume.serieMinPrincipale` finché si può). Una seduta non dura mai più del solito per recuperare quella persa.
+- **Quanto lavoro**: «Più leggera» fa circa metà delle serie con gli stessi carichi; è già scelta prima di un torneo (MB36) e si può
+  togliere. Dopo una pausa di `rientro.giorni` giorni si propone una serie in meno.
+- **I giorni**: gambe pesanti e salti fuori dalle `qualita.orePrimaGara` ore prima di una gara e, se si può, dalle
+  `settimana.oreDopoTorneo` dopo un torneo; poi lontano dal campo e non in giorni consecutivi; poi il giorno della scheda.
+- Le serie perse **non si accumulano** e non si recuperano la settimana dopo.
+
 ## Durata e chiusura della scheda (0.52)
 
 Una scheda può avere una durata (`blocco`) e una **chiusura** (`chiusura`): alla fine delle settimane (`tipo: 'blocco'`, data calcolata)
@@ -656,6 +675,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `stallo.sforzoAlto` | 0,5 | scelta applicata | Stallo con uno sforzo medio sopra l'obiettivo di almeno mezzo punto RPE: si propone una serie in meno per una o due settimane. |
 | `stallo.diffusaMin` | 3 | scelta applicata | Con almeno 3 esercizi di forza fermi insieme e con sforzo pieno (e almeno metà di quelli valutati) si parla di stanchezza generale, non di esercizi da cambiare. |
 | `stallo.interventiGiorni` | 84 | scelta applicata | Gli interventi contro lo stallo degli ultimi 84 giorni (12 settimane) contano per decidere il passo successivo: prima una serie, poi la fascia, la variante per ultima. |
+| `settimana.oreDopoTorneo` | 72 | scelta applicata | Nella settimana modificata, dopo un torneo le gambe pesanti e i salti aspettano circa 72 ore se i giorni lo permettono. Le ricerche mostrano un recupero lento dopo più partite, senza un numero valido per tutti. |
 | `taratura.rpeMeno` | 2 | scelta applicata | Una seduta è «molto facile» se tutte le serie sono in cima alla fascia e lo sforzo medio è almeno 2 punti RPE sotto l'obiettivo: solo così basta una seduta per proporre di salire. |
 | `taratura.suMaxPct` | 10 | scelta applicata | Dopo una seduta molto facile il carico proposto sale al massimo del 10% (almeno un passo). |
 | `taratura.sottoReps` | 2 | scelta applicata | Una seduta è «molto pesante» se la prima serie finisce più di 2 ripetizioni sotto il minimo della fascia. |

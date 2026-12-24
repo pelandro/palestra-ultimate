@@ -3,7 +3,7 @@
 import { chooseAction, h, icon, badge, empty, page, section, list, cell, navButton, notice, cardHead, tile } from './kit.js';
 import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday, parseDate } from '../core/dates.js';
 import { nextSessionIndex, describePlan } from '../core/programs.js';
-import { nextPlanned, adherence } from '../core/pianificazione.js';
+import { nextPlanned, adherence, sedutaPrevista } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
 import { faseDelGiorno } from '../core/fase.js';
 import { buildSuggestions } from '../core/suggerimenti.js';
@@ -12,6 +12,7 @@ import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
 import { anteprimaObiettivi, sedutaAlleggerita, startFromProgram, startFree } from '../data/sessione.js';
 import { durataSeduta } from '../core/durata.js';
+import { rigaSettimana } from './settimana.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, menuCampo, campoDelGiorno, dotsFor, runSuggestionAction } from './azioni.js';
 import { testoSerie } from './sedutaObiettivo.js';
 import { obiettivoAttuale, prefissoObiettivo } from '../core/obiettivoSerie.js';
@@ -90,8 +91,8 @@ function scopoSeduta(exs, exMap) {
 }
 
 // Gli esercizi principali della seduta con il loro obiettivo (la stessa regola che poi si vede in seduta).
-async function righeObiettivo(ctx, { programId, versionId, sessionId }) {
-  const righe = await anteprimaObiettivi(ctx.repo, { programId, versionId, sessionId }).catch(() => []);
+async function righeObiettivo(ctx, { programId, versionId, sessionId, settimana = null }) {
+  const righe = await anteprimaObiettivi(ctx.repo, { programId, versionId, sessionId, settimana }).catch(() => []);
   if (!righe.length) return null;
   return h('div', { class: 'stack mt-3 obiettivi-oggi' }, righe.map((x) => {
     const o = x.proposta ? obiettivoAttuale(x.proposta) : null;
@@ -105,20 +106,20 @@ async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
   const todays = plan.items.filter((o) => o.date === today && o.status !== 'spostata');
   const pending = todays.find((o) => ['programmata', 'non_registrata'].includes(o.status));
   const done = todays.filter((o) => ['completata', 'parziale'].includes(o.status));
-  const exercisesOf = (o) => data.programs.find((p) => p.id === o.programId)?.versions.find((v) => v.id === o.versionId)?.sessions.find((x) => x.id === o.sessionId)?.exercises || [];
   const shown = [];
   if (pending) {
     shown.push(pending.key);
-    const exs = exercisesOf(pending);
-    const seduta = data.programs.find((q) => q.id === pending.programId)?.versions.find((v) => v.id === pending.versionId)?.sessions.find((x) => x.id === pending.sessionId);
+    const seduta = sedutaPrevista(data.programs, pending);
+    const exs = seduta?.exercises || [];
     const minuti = seduta && exs.length ? durataSeduta(seduta, exMap).minuti : null;
     const fase = faseDelGiorno({ today, events: data.events, workouts: data.workouts });
     const progDi = data.programs.find((q) => q.id === pending.programId);
     const blocco = progDi ? statoBlocco({ program: progDi, today }) : null;
     // prima di una partita di campionato l'invito a ridurre compare solo se l'hai segnata come importante: ogni settimana non si legge più
-    const adattaFase = !!(seduta && fase.evento && (['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase) || (fase.fase === 'vigilia-partita' && ['A', 'B'].includes(fase.evento.priorita))));
+    // una settimana già modificata ha già deciso quante serie fare
+    const adattaFase = !!(seduta && !pending.settimana && fase.evento && (['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase) || (fase.fase === 'vigilia-partita' && ['A', 'B'].includes(fase.evento.priorita))));
     // ultima settimana del blocco più leggera (se l'utente l'ha chiesta): si propone di ridurre le serie, la scelta resta sua
-    const adatta = adattaFase || !!(seduta && blocco?.scarico);
+    const adatta = adattaFase || !!(seduta && !pending.settimana && blocco?.scarico);
     const ridotta = adatta ? sedutaAlleggerita(seduta, exMap) : null;
     const differenze = ridotta ? ridotta.exercises.flatMap((pe, i) => pe.sets < exs[i].sets
       ? [(exMap.get(pe.exerciseId)?.name || pe.exerciseId) + ' · ' + exs[i].sets + ' → ' + pe.sets + ' serie'] : []) : [];
@@ -326,6 +327,9 @@ export async function view(ctx) {
       garaVicina ? h('a', { class: 'cell has-ico mt-2', href: `#/attivita/${garaVicina.id}`, style: 'padding-left:0;padding-right:0' }, tile(TIPI_EVENTO[garaVicina.type].icona, `t-${garaVicina.type}`),
         h('div', { class: 'grow' }, h('div', { class: 't' }, eventTitle(garaVicina)), h('div', { class: 's' }, `${formatDate(garaVicina.date, { weekday: true })} · ${giorniGara === 1 ? 'domani' : `tra ${giorniGara} giorni`}`)),
         icon('avanti', 'chev')) : null)));
+
+  const modificata = rigaSettimana(ctx, data, today);
+  if (modificata) root.append(h('div', { class: 'mt-3' }, list(modificata)));
 
   // ---- diario del recupero (facoltativo)
   const rec = hasData ? recoveryToday(ctx, data) : null;

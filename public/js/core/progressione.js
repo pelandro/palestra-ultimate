@@ -90,7 +90,12 @@ export function seduteEsercizio(workouts, exerciseId, pe) {
 // per conto suo. I dati senza contesto restano consultabili nei record generali.
 export function storicoPerSeduta(workouts, { programId, sessionId, separa } = {}) {
   if (!programId || !sessionId || !separa) return workouts;
-  return workouts.filter((w) => w.source?.programId === programId && w.source?.sessionId === sessionId);
+  // in una settimana modificata un esercizio può essere fatto in un'altra seduta (`plan.daSeduta`): resta nella storia della sua
+  return workouts.filter((w) => w.source?.programId === programId).map((w) => {
+    const sua = w.source.sessionId === sessionId;
+    const entries = (w.entries || []).filter((e) => (e.plan?.daSeduta ? e.plan.daSeduta === sessionId : sua));
+    return entries.length === (w.entries || []).length ? (sua || entries.length ? w : null) : entries.length ? { ...w, entries } : null;
+  }).filter(Boolean);
 }
 
 // Le sedute della finestra sono ferme: stesso carico e nessuna dopo la prima con più ripetizioni per serie o con uno sforzo più

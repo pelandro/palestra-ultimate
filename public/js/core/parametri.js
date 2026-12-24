@@ -36,6 +36,7 @@ export const PARAMETRI = {
   'stallo.sforzoAlto': { v: 0.5, fonte: 'scelta', nota: "Stallo con uno sforzo medio sopra l'obiettivo di almeno mezzo punto RPE: si propone una serie in meno per una o due settimane." },
   'stallo.diffusaMin': { v: 3, fonte: 'scelta', nota: "Con almeno 3 esercizi di forza fermi insieme e con sforzo pieno (e almeno metà di quelli valutati) si parla di stanchezza generale, non di esercizi da cambiare." },
   'stallo.interventiGiorni': { v: 84, fonte: 'scelta', nota: "Gli interventi contro lo stallo degli ultimi 84 giorni (12 settimane) contano per decidere il passo successivo: prima una serie, poi la fascia, la variante per ultima." },
+  'settimana.oreDopoTorneo': { v: 72, fonte: 'scelta', nota: "Nella settimana modificata, dopo un torneo le gambe pesanti e i salti aspettano circa 72 ore se i giorni lo permettono. Le ricerche mostrano un recupero lento dopo più partite, senza un numero valido per tutti." },
   'taratura.rpeMeno': { v: 2, fonte: 'scelta', nota: "Una seduta è «molto facile» se tutte le serie sono in cima alla fascia e lo sforzo medio è almeno 2 punti RPE sotto l'obiettivo: solo così basta una seduta per proporre di salire." },
   'taratura.suMaxPct': { v: 10, fonte: 'scelta', nota: "Dopo una seduta molto facile il carico proposto sale al massimo del 10% (almeno un passo)." },
   'taratura.sottoReps': { v: 2, fonte: 'scelta', nota: "Una seduta è «molto pesante» se la prima serie finisce più di 2 ripetizioni sotto il minimo della fascia." },
