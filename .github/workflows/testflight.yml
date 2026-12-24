@@ -16,6 +16,11 @@ on:
         description: 'Carica la build su TestFlight (serve tutti i segreti)'
         type: boolean
         default: false
+      macchina:
+        description: 'Computer macOS (Intel se quello predefinito resta in coda)'
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -23,7 +28,7 @@ concurrency:
 
 jobs:
   compila:
-    runs-on: macos-15
+    runs-on: ${{ inputs.macchina || 'macos-15' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +62,7 @@ jobs:
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.carica
     needs: compila
-    runs-on: macos-15
+    runs-on: ${{ inputs.macchina || 'macos-15' }}
     timeout-minutes: 60
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -104,7 +109,7 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            APP_BUNDLE_ID="$BUNDLE_ID" \
             MARKETING_VERSION="$VERSIONE" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}"
       - name: Esportazione e caricamento su TestFlight

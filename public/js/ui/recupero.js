@@ -152,7 +152,7 @@ export async function schermata(ctx, { query }) {
   const root = page({ title: 'Progressi' }, progressiTabs('c'));
   const corpo = h('div');
   let metricaScelta = null; // un solo grafico dell'orologio alla volta
-  root.append(h('button', { class: 'btn primary block mb-3', onClick: () => recoverySheet(ctx, dateStr()) }, icon('cuore'), 'Come stai oggi?'),
+  root.append(h('button', { class: 'btn gray block mb-3', onClick: () => recoverySheet(ctx, dateStr()) }, icon('cuore'), 'Come stai oggi?'),
     h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Sensazioni e orologio, uno accanto all\'altro: descrivono, non giudicano. ', info('Recupero', 'Le tue sensazioni e i numeri dell\'orologio, uno accanto all\'altro. Descrivono come stanno cambiando: non dicono se stai bene o male né come allenarti.')),
     segmented(PERIODI_REC, String(giorni), (v) => { giorni = Number(v); history.replaceState(null, '', `#/progressi/recupero?g=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
@@ -165,7 +165,7 @@ export async function schermata(ctx, { query }) {
     if (ins.conDati >= 2) {
       blocchi.push(section('Tutto insieme', { info: 'Gli stessi giorni uno sotto l\'altro, per vedere che cosa succede negli stessi periodi. L\'app non calcola correlazioni: con pochi giorni e tanti fattori insieme (sonno, lavoro, stress, malattie) un numero sembrerebbe una prova senza esserlo.' }, h('div', { class: 'card' },
         graficiInsieme(ins.giorni, ins.righe, { describe: `Carico e dati dell'orologio, ${giorni} giorni` }),
-        ins.righe.some((r) => r.tipo === 'barre') ? h('div', { class: 'legend mt-2' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Fuori palestra'), h('span', { class: 'muted fs-foot' }, 'più chiaro: stimato')) : null),
+        ins.righe.some((r) => r.tipo === 'barre') ? h('div', { class: 'legend mt-2' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-ultimate' }, h('i'), 'Fuori palestra'), h('span', { class: 'muted fs-foot' }, 'più chiaro: stimato')) : null),
         ));
     }
     // 1. grafici dell'orologio, con la propria media (riga) e la fascia di variazione abituale

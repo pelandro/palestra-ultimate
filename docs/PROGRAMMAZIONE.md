@@ -36,6 +36,23 @@ calendario), lo mostra con il perché, e lascia le decisioni all'utente. Quando 
   salto brusco del volume rispetto alle ultime settimane (solo con dati reali). Il volume «giusto» per gruppo non esiste nelle
   fonti: l'app non lo dichiara.
 
+## Serie differenziate (0.49)
+
+Una prescrizione può avere le **ultime serie più leggere** (per esempio 1 × 3 a RPE 8 e poi 3 × 5 al 90%) e/o l'**ultima serie
+libera** (quante ripetizioni riescono con buona tecnica). È una **scelta applicata**: l'app non le propone da sola.
+
+- Nei dati `sets` resta il **totale** delle serie; i campi facoltativi sono `leggere: { sets, repsMin, repsMax, pct }` (serie
+  leggere comprese nel totale, al `pct` % del carico della pesante, tra `serie.leggeraPctMin` e `serie.leggeraPctMax`) e
+  `ultimaLibera`. Volume, durata, superset e schede già salvate non cambiano; nessun cambio di `FORMATO`.
+- In seduta le righe portano `leggera` o `libera`. Il carico della pesante passa alle leggere in percentuale, arrotondato al
+  salto dell'attrezzo; un carico scritto a mano non si sovrascrive.
+- **Progressione, ultimo carico usato e domanda sulla fatica guardano solo le serie pesanti**: saltare le leggere (per
+  tempo) non ferma la progressione. L'ultima serie libera non entra nella media dello sforzo.
+- Cambiando il numero di serie restano le pesanti e si tolgono (o aggiungono) le leggere; in una giornata alleggerita si tolgono
+  prima le leggere e niente serie libera; sostituendo un esercizio restano le serie non ancora svolte.
+- Valgono per gli esercizi con carico e ripetizioni (`ultimaLibera` anche per quelli a sole ripetizioni). **Le piramidi
+  crescenti non sono coperte.**
+
 ## Controllo della scheda
 
 Un solo controllo di qualità (`controlliProgramma` in `qualitaProgramma.js`) vale per le schede scritte a mano (editor, «Controlla la scheda»),
@@ -57,7 +74,8 @@ segnalazioni, mai divieti: si può salvare una scheda con avvisi aperti.
 Che cosa si controlla: giorni (seduta senza giorno, due sedute lo stesso giorno, giorni oltre quelli disponibili), attrezzatura,
 esercizi da evitare, livello tecnico rispetto all'esperienza, ordine della seduta (core pesante prima dei lavori principali, MB16),
 durata stimata, equilibrio tra spinta e tirata e tra ginocchio e anca (rapporto oltre `qualita.squilibrioRapporto`, con almeno
-`qualita.squilibrioMinSerie` serie), priorità allenate e frequenza della forza (`qualita.frequenzaForza`, MB32), prevenzione almeno
+`qualita.squilibrioMinSerie` serie), priorità allenate e frequenza della forza (`qualita.frequenzaForza`, MB32), forza per le gambe
+con almeno `qualita.seduteGambe` sedute (due esposizioni, una di ginocchio e una d'anca; solo per chi gioca o punta sulla forza), prevenzione almeno
 `qualita.prevenzioneSettimana` volta a settimana (MB38), forza pesante o salti lo stesso giorno del campo (meno di `qualita.oreDistanzaCampo`
 ore, MB35) o entro `qualita.orePrimaGara` ore da una partita (MB25), gambe pesanti in giorni consecutivi e le segnalazioni sul volume.
 
@@ -168,8 +186,9 @@ non conta il lavoro in campo.
 esperienza) si ordinano con criteri in ordine, dove il primo che distingue decide: non già nella scheda; non carica una zona delicata;
 allena direttamente un muscolo ancora sotto il riferimento; del nucleo per l'Ultimate se lo sport è di campo; movimento dinamico
 prima della tenuta isometrica (le tenute pesanti affiancano la forza dinamica e restano tra le alternative, MB50); già nella
-**scheda attuale** (continuità: carichi e progressi restano confrontabili; il «Perché così» lo dice); livello più vicino a
-quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha almeno un anno di
+**scheda attuale** (continuità: carichi e progressi restano confrontabili; il «Perché così» lo dice); nel posto di forza
+dominante d'anca prima stacco e stacco rumeno dell'hip thrust (complemento, non sostituto: MB8); per chi gioca, nel posto
+ischiocrurali prima il Nordic (MB13, MB38); livello più vicino a quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha almeno un anno di
 esperienza, dove serve un esercizio caricabile); preferito; del catalogo prima dei personali; nome. «Altri esercizi»
 ruota le scelte a parità di criteri. **L'ordine dei criteri è una scelta applicata.**
 
@@ -263,6 +282,18 @@ e propone, senza applicare nulla:
 
 Una seduta sola non fa scattare nulla; i segnali descrivono ciò che è registrato, non ne spiegano la causa.
 
+## Durata e chiusura della scheda (0.52)
+
+Una scheda può avere una durata (`blocco`) e una **chiusura** (`chiusura`): alla fine delle settimane (`tipo: 'blocco'`, data calcolata)
+o in una data scelta (`tipo: 'data'`). È l'unico caso in cui la scheda attuale cambia da sola, e succede **solo se l'utente l'ha chiesto**.
+
+- L'ultimo giorno è compreso. Dal giorno dopo le sedute non si prevedono più (`periodiEffettivi`), anche se l'app non è stata riaperta.
+- Alla prima apertura `chiudiSchedeScadute` toglie «attuale», ferma il periodo a quel giorno e scrive `conclusa`. Versioni, sedute svolte
+  e una seduta in corso non si toccano; la scheda non si archivia e la costanza non conta sedute mancate dopo la chiusura.
+- Riprendendola nasce un periodo nuovo: le settimane ripartono da quel giorno, una data ormai passata si toglie.
+- `chiusuraAutomatica` nelle impostazioni (settimane, o spento) dà durata e chiusura alle schede che diventano attuali e non hanno già una scelta.
+- Una data nel passato è rifiutata: cambierebbe il calendario dei giorni trascorsi. I blocchi di prima, senza `chiusura`, non chiudono nulla.
+
 ## Massimali e carichi
 
 Tre cose distinte, sempre con data, origine e affidabilità, mai mescolate:
@@ -298,7 +329,21 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
 - **Resta**: in tutti gli altri casi (ripetizioni sotto il massimo della fascia: si sale di ripetizioni prima del carico; sforzo non
   registrato; carico appena cambiato; fase di gara).
 - **Scendi**: 2 sedute di fila con sforzo oltre l'obiettivo o ripetizioni sotto la fascia.
-- **Varia**: stallo documentato, cioè 4 sedute senza miglioramento della stessa misura; nelle fasi che fermano gli aumenti (gara vicina, torneo, rientro, sforzo molto alto) l'esito è «resta»: niente novità.
+- **Varia**: stallo documentato, cioè `stallo.sedute` (4) sedute **allo stesso carico** senza più ripetizioni per serie né uno sforzo
+  più basso di almeno `stallo.rpeMeno` punti. Un aumento di carico nel mezzo non è mai uno stallo (le ripetizioni ripartono dal basso:
+  è il metodo). Si guarda solo per i lavori di forza principali e complementari: in prevenzione, core, equilibrio, salti e tenute
+  restare uguali è normale. Nelle fasi che fermano gli aumenti (gara vicina, partita tra poco, torneo, rientro, sforzo molto alto)
+  l'esito è «resta»: niente novità.
+- **Obiettivo di oggi** (`core/obiettivoSerie.js`): sopra i campi della serie una riga sola, da toccare. Aumento o riduzione
+  decisi (vedi sopra) → il nuovo carico; altrimenti, stesso carico dell'ultima volta e **una ripetizione in più** della serie più
+  corta, finché si è nella fascia (doppia progressione; la ripetizione in più è una scelta applicata). Si ripete soltanto dopo un
+  disagio, serie non finite, sforzo oltre l'obiettivo o quando la fase ferma gli aumenti; in cima alla fascia si conferma per la
+  seconda seduta. Con carichi diversi serie per serie non si propone nulla. Il tocco aggiorna solo le serie ancora da fare e mai i
+  valori scritti dall'utente.
+- **Senza RPE** non si decide al posto dell'utente: quando il massimo della fascia è raggiunto per le sedute richieste ma manca lo
+  sforzo, in seduta si chiede «quante ripetizioni avevi ancora?». Con un RPE obiettivo servono le ripetizioni di riserva
+  corrispondenti (RPE 8 → 2), senza obiettivo almeno `progressione.margineMinimo`; solo allora compare la proposta, da toccare. La
+  risposta si conserva nella seduta di oggi (`caricoProposto.margineRisposta`): lo storico delle sedute precedenti non si tocca.
 - **Chiedi**: esercizio saltato in 2 delle ultime 3 sedute: l'app chiede il perché e offre alternative, non lo presume.
 - Le sedute saltate non si recuperano; quelle parziali contano solo per le serie fatte.
 
@@ -318,7 +363,13 @@ Anche le proposte di Claude sono controllate: un principale tolto o sostituito s
 ## Calendario
 
 `fase.js` deduce la fase dagli eventi reali: *lontano dalle gare*, *avvicinamento*, *settimana di gara*, *durante il torneo*,
-*dopo il torneo*, *nessuna gara in calendario* (la fase non si può dedurre). Nessuna durata o percentuale fissa per fase: le
+*prima di una partita*, *dopo il torneo*, *nessuna gara in calendario* (la fase non si può dedurre).
+
+**Tornei e campionato.** Avvicinamento (`fase.giorniAvvicinamento`), settimana di gara e rientro valgono per i **tornei** e per le
+partite segnate come «Principale». Le altre partite (campionato) contano solo nei `fase.giorniPrimaPartita` giorni prima (niente
+aumenti, poche serie pesanti): altrimenti con una partita a settimana non si salirebbe mai per tutta la stagione. Prima di una
+partita l'invito a ridurre le serie compare in Oggi solo se l'hai segnata come «Principale» o «Importante». È una **scelta
+applicata**; una gara «Secondaria» non cambia nulla. Nessuna durata o percentuale fissa per fase: le
 indicazioni sono qualitative («valuta di…») e l'unico effetto automatico è che **non è il momento di aumentare i carichi**.
 Lo stesso vale con sforzo percepito molto alto nelle ultime sedute o carico sportivo registrato molto più alto del solito.
 Nei tornei si usa il carico reale di ogni giornata (mai un valore ripartito presentato come reale). Il **diario del recupero** è
@@ -407,10 +458,15 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `riferimento.divergenzaPct` | 10 | scelta applicata | Se la stima dalle sedute e la prova di forza differiscono di almeno il 10% lo si dice: conta la più recente. |
 | `carico.passoKg` | 2,5 | scelta applicata | Salto minimo tra due carichi con bilanciere, trap bar, cavi e macchine. |
 | `carico.passoManubriKg` | 2 | scelta applicata | Salto minimo con manubri e kettlebell. |
+| `serie.leggeraPctMin` | 50 | scelta applicata | Percentuale minima del carico della serie pesante che si può indicare per le serie leggere. |
+| `serie.leggeraPctMax` | 100 | scelta applicata | Percentuale massima: al 100% le serie cambiano solo per le ripetizioni. |
+| `serie.leggeraPctProposta` | 90 | scelta applicata | Valore che compare accendendo le serie leggere. |
 | `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola. |
 | `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
+| `progressione.margineMinimo` | 2 | scelta applicata | Senza un RPE obiettivo, dopo la domanda «quante ripetizioni avevi ancora?» servono almeno 2 ripetizioni di riserva per proporre un aumento. |
 | `progressione.seduteQualita` | 4 | scelta applicata | Salti, lanci senza carico e mobilità: dopo 4 sedute con tutte le serie completate si propone una variante più impegnativa (da semplice a complesso). Si valutano dalla qualità, non dalle ripetizioni: le ricerche non danno un numero di sedute. |
 | `stallo.sedute` | 4 | scelta applicata | Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l'ottava e la dodicesima (MB24). |
+| `stallo.rpeMeno` | 1 | scelta applicata | Stesso carico e stesse ripetizioni con uno sforzo (RPE) più basso di almeno 1 punto contano come progresso, non come stallo. |
 | `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
 | `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
 | `volume.contattiPlioSeduta` | 80 | scelta applicata | Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21). |
@@ -421,8 +477,10 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
 | `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell'app. |
+| `durata.pausaFinaleMin` | 20 | scelta applicata | Se dall'ultima serie fatta sono passati più di 20 minuti, alla chiusura si propone la durata fino all'ultima serie (correggibile). |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
+| `fase.giorniPrimaPartita` | 2 | scelta applicata | Una partita non «Principale» non apre i 14 giorni di avvicinamento: conta solo nei 2 giorni prima (niente aumenti), coerente con le 48 ore di MB25. Altrimenti con una partita a settimana non si salirebbe mai. |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
 | `carico.giorniFinestra` | 7 | scelta applicata | Il carico recente si guarda sugli ultimi 7 giorni (non sulla settimana di calendario): di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota. |
 | `carico.finestrePrecedenti` | 3 | scelta applicata | Il «solito» dell'atleta è la media dei 3 periodi di 7 giorni precedenti (o delle 3 settimane precedenti nei Progressi), contando solo quelli con carico registrato. |
@@ -461,6 +519,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `prescrizione.ripetizioniMaxPotenza` | 24 | documento di partenza (MB32) | Negli esercizi di potenza con carico al massimo circa 24 ripetizioni in tutto per esercizio (volume basso-moderato e fase concentrica veloce, ACSM 2026). |
 | `qualita.oreDistanzaCampo` | 3 | documento di partenza (MB35) | Palestra esplosiva e allenamento di campo nello stesso giorno: si suggerisce di separarli di almeno 3 ore. Nello studio l'interferenza con la forza esplosiva non era significativa con almeno 3 ore di distanza; l'aerobico studiato non equivale a un allenamento di Ultimate. |
 | `qualita.orePrimaGara` | 48 | documento di partenza (MB25) | Tra una seduta di forza o potenza per le gambe e una partita si lasciano almeno 48 ore: è il recupero più usato dai tecnici, non una soglia sperimentale. |
+| `qualita.seduteGambe` | 3 | scelta applicata | Con almeno 3 sedute, per chi gioca o punta sulla forza, si segnala se la forza per le gambe non ha almeno 2 esposizioni, una di ginocchio e una d'anca (le 2 esposizioni da MB32; la soglia delle 3 sedute è una scelta dell'app). |
 | `qualita.frequenzaForza` | 2 | documento di partenza (MB32) | Se la forza è una priorità, la scheda la allena in almeno 2 sedute a settimana (ACSM 2026: almeno 2 sedute a settimana per la forza). |
 | `qualita.prevenzioneSettimana` | 1 | documento di partenza (MB38) | Almeno una seduta a settimana con un lavoro per ischiocrurali o adduttori: i protocolli studiati in stagione scendono a 1 volta a settimana e funzionano con la continuità. |
 | `qualita.squilibrioRapporto` | 2 | scelta applicata | Serie di spinta oltre il doppio di quelle di tirata (o viceversa), o di ginocchio oltre il doppio di quelle d'anca: si chiede se è voluto. Non è un limite: le ricerche fornite non danno un rapporto ideale. |
@@ -505,6 +564,10 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `motore.iterazioniCorrezione` | 4 | scelta applicata | Il motore corregge la bozza al massimo 4 volte (controllo, correzione, nuovo controllo): ciò che resta si mostra all'utente con la soluzione. |
 | `motore.alternativePosto` | 6 | scelta applicata | Per sostituire un esercizio della bozza si mostrano fino a 6 alternative con lo stesso scopo. |
 | `campo.giorniPromemoria` | 2 | scelta applicata | Allenamento di Ultimate abituale (giorni di campo) non registrato: promemoria in Oggi nei 2 giorni successivi, per scrivere minuti e fatica. |
+| `salute.pesoGiorniMax` | 30 | scelta applicata | Una pesata di Apple Salute più vecchia di 30 giorni non si propone per il profilo. |
+| `salute.pesoDifferenzaKg` | 0,5 | scelta applicata | Il peso di Salute si propone se differisce di almeno 0,5 kg da quello del profilo. |
+| `salute.giorniAttivita` | 7 | scelta applicata | Corse e allenamenti di frisbee di Apple Salute non ancora nell'app si propongono in Oggi per 7 giorni (oggi compreso). |
+| `salute.stessoInizioMin` | 20 | scelta applicata | Una corsa di Salute che inizia entro 20 minuti da una già registrata quel giorno è la stessa: non si propone. |
 | `motore.stagioneFuturaGiorni` | 42 | scelta applicata | Fase della stagione non indicata: si stima dal calendario se ci sono tornei o partite nei prossimi 42 giorni. Stima dichiarata, la risposta dell'utente la sostituisce. |
 | `motore.stagionePassataGiorni` | 28 | scelta applicata | Con gare anche negli ultimi 28 giorni la stagione stimata è «in corso», con gare solo in arrivo «preparazione». |
 | `motore.cavigliaSedute` | 1 | scelta applicata (MB53) | Sport di campo: equilibrio su una gamba in almeno 1 seduta a settimana (prove dal calcio, docs/kit/07). |
@@ -521,6 +584,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `pianificazione.anticipoMaxGiorni` | 3 | scelta applicata | Nel giorno di riposo si propone «Anticipa» la prossima seduta solo se è entro 3 giorni. |
 | `blocco.settimaneMin` | 2 | scelta applicata | Durata minima di un blocco di scheda che l'utente può impostare, in settimane. |
 | `blocco.settimaneMax` | 16 | scelta applicata | Durata massima di un blocco di scheda che l'utente può impostare, in settimane. |
+| `chiusura.avvisoGiorni` | 7 | scelta applicata | Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo). |
 | `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |
 | `mappa.livelli` | 3 | scelta applicata | Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto. |
 | `test.recuperoTraProveSec` | 120 | scelta applicata | Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare). |
@@ -603,6 +667,15 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
   e altre attività; il confronto tra periodi conta le corse e, se tutte hanno la distanza, i chilometri; nella richiesta a
   Claude la corsa porta solo la distanza (`distanceKm`).
 - **Aggiornamento automatico**: all'apertura dell'app e al ritorno in primo piano, se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento ha più di 6 ore, i dati si scaricano da soli (ultimi 14 giorni, senza duplicati). Senza rete o con un errore non succede nulla di visibile e si riprova non prima di 30 minuti. Una PWA **non può aggiornarsi con l'app chiusa** (iPhone non lo permette senza un server): i dati si aggiornano quando l'app si apre.
+
+## Apple Salute (app nativa, 0.51)
+
+`core/salute.js`, `ui/salute.js`, `ios-app/ios/App/App/Salute.swift`. Tutto **spento di default** (Profilo → Impostazioni → Apple Salute) e solo nell'app iOS; le regole sono le stesse del resto dell'app: si scrive ciò che è successo, si propone ciò che arriva.
+
+- **Scrittura**: una seduta completata o parziale, chiusa lo stesso giorno a cui è registrata, diventa un allenamento di forza con inizio e fine (fine = chiusura, inizio = fine meno la durata con la seduta aperta). **Mai calorie**, che l'app non misura. Riaprendo e richiudendo si sostituisce; annullando si toglie. Se un'altra app ha già un allenamento di forza negli stessi orari (almeno metà della durata) non si scrive. Le sedute di prima dell'accensione non si aggiungono. Una seduta inserita a memoria in un altro giorno non si scrive: gli orari sarebbero inventati.
+- **Peso corporeo**: si propone in Oggi se la pesata ha al massimo `salute.pesoGiorniMax` giorni, è più recente dell'ultimo peso scritto dall'utente e differisce di almeno `salute.pesoDifferenzaKg`. Cambia il profilo solo con un tocco.
+- **Corse e frisbee** registrati da altre app negli ultimi `salute.giorniAttivita` giorni si propongono in Oggi; accettando nasce un'attività «svolta» con i minuti misurati e **senza fatica**, che la scrive l'utente. Niente doppioni: mai due volte la stessa attività, né un Ultimate in un giorno che ha già un allenamento o una gara, né una corsa entro `salute.stessoInizioMin` minuti da una già registrata; con Garmin collegato ciò che Garmin scrive in Salute non si ripropone.
+- HealthKit non dice a un'app se la lettura è stata rifiutata: con il permesso negato semplicemente non arriva niente.
 
 ## Com'è andata la scheda (resoconto)
 

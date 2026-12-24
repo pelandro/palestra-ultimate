@@ -4,6 +4,7 @@
 // non_registrata (passata senza esito) o programmata (oggi o futura).
 // Le sedute non svolte NON si accumulano: si propone sempre e solo la prossima.
 import { isoWeekday, eachDay } from './dates.js';
+import { periodiEffettivi } from './blocco.js';
 
 // Periodi in cui una scheda è stata quella attuale: [{start, end|null}].
 export function inPeriod(periods, date) {
@@ -27,8 +28,9 @@ export function occurrences(programs, from, to) {
   const out = [];
   for (const p of programs) {
     if (!p.planPeriods?.length || !p.versions?.length) continue;
+    const periodi = periodiEffettivi(p); // dopo la data di chiusura la scheda non prevede più sedute
     for (const date of eachDay(from, to)) {
-      if (!inPeriod(p.planPeriods, date)) continue;
+      if (!inPeriod(periodi, date)) continue;
       const v = versionAt(p.versions, date);
       const wd = isoWeekday(date);
       for (const s of v?.sessions || []) {

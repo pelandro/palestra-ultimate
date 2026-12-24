@@ -3,6 +3,7 @@
 // correggere una serie già fatta lascia traccia in `revisions`.
 import { uid } from './ids.js';
 import { righePreviste } from './calc.js';
+import { conSerie, restanti, caricoLeggero } from './serieDiverse.js';
 
 export const STATI = ['programmata', 'in_corso', 'completata', 'parziale', 'saltata', 'spostata', 'annullata'];
 
@@ -41,6 +42,7 @@ export function updateSet(entry, setId, patch, now) {
       : s.revisions;
     const next = { ...s, ...patch, revisions, updatedAt: now };
     if (patch.done === true && !s.done) next.doneAt = now;
+    if (patch.done === true) delete next.lasciata; // lasciata per tempo, poi fatta lo stesso
     if (patch.done === false) next.doneAt = null;
     return next;
   });
@@ -87,6 +89,8 @@ export const doneSetsOf = (entry) => entry.sets.filter((s) => s.done && !s.delet
 //   esercizio prevede solo le serie rimaste. Le serie dell'originale non ancora svolte vengono tolte.
 // - Tutte le serie previste già svolte: non c'è niente da sostituire (`bloccata`), per continuare si aggiunge un esercizio.
 // `remaining` è il numero di serie del nuovo esercizio.
+const senzaLibera = ({ ultimaLibera, ...plan }) => plan;
+
 export function replaceEntry(entry, newExercise, now, nuovaDose = entry.plan) {
   const done = doneSetsOf(entry);
   const visible = entry.sets.filter((s) => !s.deletedAt && !s.warmup);
@@ -99,13 +103,14 @@ export function replaceEntry(entry, newExercise, now, nuovaDose = entry.plan) {
   const rimanenti = total - fatte;
   if (done.length && rimanenti <= 0) return { keep: entry, fresh: null, remaining: 0, bloccata: true };
   const nuovoUnilaterale = newExercise.laterality === 'unilaterale';
-  const freshPlan = nuovaDose ? { ...nuovaDose, exerciseId: newExercise.id, sets: rimanenti, perLato: nuovoUnilaterale } : null;
+  // delle serie differenziate restano quelle non ancora svolte (prima le pesanti)
+  const freshPlan = nuovaDose ? { ...restanti(nuovaDose, nuovaDose.sets - rimanenti, newExercise.measure), exerciseId: newExercise.id, sets: rimanenti, perLato: nuovoUnilaterale } : null;
   const fresh = { ...newEntry(newExercise, freshPlan, now), replacedFrom: entry.exerciseId };
   const remaining = rimanenti > 0 ? rimanenti * (nuovoUnilaterale ? 2 : 1) : null;
   if (!done.length) return { keep: { ...entry, skipped: true, skipReason: 'sostituito' }, fresh, remaining, bloccata: false };
   const keep = {
     ...entry,
-    plan: entry.plan ? { ...entry.plan, sets: parziali ? done.length : fatte, perLato: perLato && !parziali } : null,
+    plan: entry.plan ? { ...senzaLibera(conSerie(entry.plan, parziali ? done.length : fatte)), perLato: perLato && !parziali } : null,
     sets: entry.sets.map((s) => (s.done || s.deletedAt ? s : { ...s, deletedAt: now, updatedAt: now })),
   };
   return { keep, fresh, remaining, bloccata: false };
@@ -194,14 +199,18 @@ export function autoBodyweightPatch(entry, set, bodyKg) {
 // Quando una serie viene segnata «fatta» con un carico scritto, le serie dopo di lei che non hanno ancora un carico lo
 // ereditano (si può cambiare in ogni momento). Non tocca le serie già svolte né quelle con un carico già scelto, e il peso
 // corporeo automatico non è un carico da riproporre.
-export function propagateLoad(entry, setId) {
+// Nelle serie differenziate il carico di una serie pesante vale per le pesanti e, in percentuale, per le leggere (`passo`:
+// salto dell'attrezzo); quello di una serie leggera solo per le altre leggere.
+export function propagateLoad(entry, setId, { passo = 0 } = {}) {
   const vis = visibleSets(entry);
   const i = vis.findIndex((x) => x.id === setId);
   const src = vis[i];
   if (!src || src.warmup || !(src.load > 0) || src.autoBodyweight) return entry; // il carico del riscaldamento non si propaga alle serie di lavoro
   // ereditano le serie senza carico e quelle con un carico solo proposto (`autoLoad`: preso dall'ultima volta o da una serie
   // precedente); un carico scritto dall'utente non si tocca mai
-  const ids = new Set(vis.slice(i + 1).filter((x) => !x.warmup && !x.done && !x.caricoManuale && (!src.side || !x.side || x.side === src.side) && (!(x.load > 0) || x.autoLoad)).map((x) => x.id));
+  const ids = new Set(vis.slice(i + 1).filter((x) => !x.warmup && !x.done && !x.caricoManuale && (!src.side || !x.side || x.side === src.side) && (!(x.load > 0) || x.autoLoad) && (!src.leggera || x.leggera)).map((x) => x.id));
   if (!ids.size) return entry;
-  return { ...entry, sets: entry.sets.map((x) => (ids.has(x.id) ? { ...x, load: src.load, autoLoad: true, autoBodyweight: false } : x)) };
+  const pct = entry.plan?.leggere?.pct;
+  const carico = (x) => (x.leggera && !src.leggera && pct ? caricoLeggero(src.load, pct, passo) : src.load);
+  return { ...entry, sets: entry.sets.map((x) => (ids.has(x.id) ? { ...x, load: carico(x), autoLoad: true, autoBodyweight: false } : x)) };
 }

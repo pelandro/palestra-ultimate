@@ -25,7 +25,7 @@ export function blocchiRiferimento(snap) {
     celle.push(cell({
       title: snap.prova.reps === 1 ? 'Massimale testato' : 'Prova di forza · ' + snap.prova.reps + ' ripetizioni', chevron: false,
       sub: `${formatDate(snap.prova.data)} · misurato in una prova di forza${snap.prova.datata ? ' · datato' : ''}${guida === 'prova' ? ' · guida i calcoli' : ''}`,
-      value: `${kg(snap.prova.kg)} × ${snap.prova.reps}`,
+      value: `${snap.prova.reps} rip · ${kg(snap.prova.kg)}`,
     }));
   }
   if (snap.stima) {
@@ -39,7 +39,7 @@ export function blocchiRiferimento(snap) {
     celle.push(cell({
       title: 'Ultimo carico usato', chevron: false,
       sub: `${snap.ultimo.data ? formatDate(snap.ultimo.data) : 'seduta precedente'}${snap.ultimo.rpe ? ` · RPE medio ${String(snap.ultimo.rpe).replace('.', ',')}` : ''}`,
-      value: `${kg(snap.ultimo.kg)}${snap.ultimo.reps ? ` × ${snap.ultimo.reps}` : ''}`,
+      value: `${snap.ultimo.reps ? `${snap.ultimo.reps} rip · ` : ''}${kg(snap.ultimo.kg)}`,
     }));
   }
   if (!celle.length) return h('p', { class: 'muted' }, 'Ancora nessun dato: né una prova di forza né sedute con carico.');

@@ -52,7 +52,7 @@ export async function view(ctx, params) {
       const items = dayAgenda(data, plan, d);
       const multi = items.filter((it) => it.kind === 'event' && (it.e.endDate || it.e.date) !== it.e.date);
       const inMonth = monthKey(d) === month;
-      const desc = items.map((it) => (it.kind === 'event' ? `${eventTitle(it.e)} (${statoLabel(it.e.status)})` : it.kind === 'workout' ? `${it.w.name} (${statoLabel(it.w.status)})` : `${it.occ.sessionName} (${statoLabel(it.occ.status)})`)).join(', ');
+      const desc = items.map((it) => (it.kind === 'event' ? `${eventTitle(it.e)} (${statoLabel(it.e.status)})` : it.kind === 'workout' ? `${it.w.name} (${statoLabel(it.w.status)})` : it.kind === 'campo' ? 'Allenamento di Ultimate (previsto)' : `${it.occ.sessionName} (${statoLabel(it.occ.status)})`)).join(', ');
       cells.push(h('button', { class: `day${inMonth ? '' : ' out'}${d === today ? ' today' : ''}`, 'aria-pressed': String(d === selected), 'aria-label': `${formatDate(d, { weekday: true })}${desc ? `: ${desc}` : ''}`, onClick: () => { selected = d; draw(); } },
         h('span', { class: 'n' }, String(parseDate(d).getDate())),
         h('span', { class: 'dots' }, dotsFor(items)),

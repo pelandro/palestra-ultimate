@@ -119,11 +119,11 @@ export async function chiudiPannelliConConferma() {
   return sheetStack.length === 0;
 }
 
-export function openSheet(build, { onClose, label, guard = false, domanda = false } = {}) {
+export function openSheet(build, { onClose, label, guard = false, domanda = false, classe = '' } = {}) {
   const L = layer();
   const scrim = h('div', { class: 'scrim' });
   // `sh` porta l'aspetto; `sheet` dice che il pannello è aperto (alla chiusura si toglie subito, mentre scende)
-  const sheet = h('div', { class: 'sheet sh', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab', 'aria-hidden': 'true' }));
+  const sheet = h('div', { class: `sheet sh${classe ? ` ${classe}` : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab', 'aria-hidden': 'true' }));
   const previous = document.activeElement;
   // chiudi(): chiude solo se non ci sono modifiche da perdere. annulla(): come il «Annulla» dell'utente (chiede se serve);
   // entrambe dicono se il pannello è stato chiuso.

@@ -22,6 +22,7 @@ import { livelloAtleta } from './prescrizione.js';
 import { durataSeduta, proposteRiduzione } from './durata.js';
 import { alternativeTipizzate } from './alternative.js';
 import { GIORNI_NOMI } from './dates.js';
+import { sportDiCampo, SPORT_DA_TESTO } from './obiettivi.js';
 
 export const LIVELLI_CONTROLLO = { importante: 'Importante', avviso: 'Avviso', suggerimento: 'Suggerimento' };
 export const AREE = {
@@ -186,6 +187,20 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
     } else if (k === 'forza' && n < p('qualita.frequenzaForza') && sessions.length >= p('qualita.frequenzaForza')) {
       add({ id: 'priorita:forza-frequenza', livello: 'avviso', area: 'priorita', testo: `La forza è una tua priorità, ma la allena solo ${n} seduta su ${sessions.length}.`, perche: 'Per la forza la position stand ACSM 2026 indica almeno 2 sedute a settimana (adulti sani).', affidabilita: provenienza('qualita.frequenzaForza'), soluzione: 'Metti un esercizio di forza principale in almeno due sedute.' });
     }
+  }
+
+  // ---- forza delle gambe con più sedute: almeno due esposizioni a settimana, una dominante di ginocchio e una d'anca (per chi gioca
+  // o ha la forza come obiettivo o priorità). Le due esposizioni vengono da MB32; dividerle tra ginocchio e anca è una scelta dell'app.
+  if (sessions.length >= p('qualita.seduteGambe') && (sportDiCampo(SPORT_DA_TESTO[profile.sport]) || priorita.includes('forza') || profile.obiettivoPrimario === 'forza')) {
+    const gambe = (s, tipi) => (s.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex?.categoria === 'forza' && ex.gruppo === 'gambe' && tipi.includes(ex.pattern); });
+    const conGinocchio = sessions.some((s) => gambe(s, ['squat', 'lunge']));
+    const conAnca = sessions.some((s) => gambe(s, ['hinge']));
+    const volte = sessions.filter((s) => gambe(s, ['squat', 'lunge', 'hinge'])).length;
+    const manca = [!conGinocchio ? 'una dominante di ginocchio (squat o affondi)' : null, !conAnca ? 'una dominante d\'anca (stacco o stacco rumeno)' : null].filter(Boolean);
+    if (manca.length || volte < p('qualita.frequenzaForza')) add({ id: 'gambe-frequenza', livello: 'suggerimento', area: 'equilibrio',
+      testo: manca.length ? `Nella settimana manca la forza per le gambe ${manca.join(' e ')}.` : `La forza per le gambe compare in ${volte} seduta sola.`,
+      perche: 'Per la forza servono almeno 2 esposizioni a settimana (ACSM 2026); alternare ginocchio e anca copre catene muscolari diverse.',
+      affidabilita: provenienza('qualita.seduteGambe'), soluzione: 'Metti la forza per le gambe in almeno due sedute: una con squat o affondi, una con stacco o stacco rumeno.' });
   }
 
   // ---- prevenzione: continuità settimanale per ischiocrurali e adduttori

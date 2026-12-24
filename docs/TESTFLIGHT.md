@@ -42,11 +42,19 @@ L'app nativa ha un **archivio separato** da quello della schermata Home. Prima d
 - **Backup, CSV e promemoria**: si salvano con il foglio di condivisione nativo (file nella cache dell'app, poi «Salva su File» o altra app).
 - **Schermo e gesti**: l'app nativa si comporta da «installata» (gesto «indietro» dal bordo, nessun invito ad aggiungerla alla Home).
 - **Garmin**: il Worker deve accettare anche l'origine `capacitor://localhost` (oltre a quella della PWA, `APP_ORIGIN`), altrimenti il collegamento dall'app nativa viene rifiutato. Il Worker non sta in questo repository.
-- Restano come prima: nessuna notifica dell'app, nessun HealthKit (`CLAUDE.md`).
+- **Recupero a schermo bloccato** (0.51.0, iOS 16.2+): una seconda parte del pacchetto, l'estensione `RecuperoWidget` (identificativo `<appId>.widgets`), mostra il tempo del recupero nella schermata di blocco e nella Dynamic Island.
+- **Apple Salute** (0.51.0, spento di default): vedi `docs/PROGRAMMAZIONE.md`, «Apple Salute».
+- **Notifiche**: solo quella locale di fine recupero, se accesa in Profilo; nessun server.
+
+### Se la firma fallisce dopo la 0.51.0
+
+La firma automatica (`-allowProvisioningUpdates`) crea da sola l'identificativo dell'estensione e aggiunge la capacità HealthKit all'identificativo dell'app. Se il flusso si ferma con un errore su *provisioning profile* o *entitlement*: developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → l'identificativo dell'app → accendi **HealthKit** → Save, poi rilancia il flusso. Non serve nessun segreto nuovo.
+
+Per pubblicare sull'App Store (non per il test interno) Apple chiede un'informativa sulla privacy che dica che cosa l'app legge e scrive in Salute.
 
 ## Che cosa NON è verificato
 
-Il progetto compila su macOS solo nel lavoro «compila» di GitHub (build senza firma per il simulatore); la **firma, il caricamento e l'esecuzione su un iPhone vero non sono mai stati provati**. Al primo giro controlla `docs/CHECKLIST_IPHONE.md` (sezione «App nativa»). Possibili intoppi: computer macOS (`macos-15`; il tentativo con `macos-26` è rimasto in coda oltre 9 minuti, si può riprovare quando sarà disponibile) o versione di Xcode non disponibili, ruolo della chiave insufficiente, app non ancora creata in App Store Connect.
+Il progetto compila su macOS solo nel lavoro «compila» di GitHub (build senza firma per il simulatore); la **firma, il caricamento e l'esecuzione su un iPhone vero non sono mai stati provati**. Al primo giro controlla `docs/CHECKLIST_IPHONE.md` (sezione «App nativa»). Possibili intoppi: computer macOS (se il lavoro resta in coda o GitHub dice che non ha macchine libere, in «Run workflow» scegli **macos-15-intel**; `macos-15`; il tentativo con `macos-26` è rimasto in coda oltre 9 minuti, si può riprovare quando sarà disponibile) o versione di Xcode non disponibili, ruolo della chiave insufficiente, app non ancora creata in App Store Connect.
 
 ## Se vuoi anche altre persone
 

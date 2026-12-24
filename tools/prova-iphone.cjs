@@ -103,6 +103,13 @@ const SCRIPT_SCHERMO = `(() => {
   Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { st.richieste++; st.attive++; const s = crea(); st.ultimo = s; return s; } }, configurable: true });
 })();`;
 
+// comandi della serie in basso (predefiniti dalla 0.47.0) o in linea nell'elenco: la prova che riguarda il pannello in linea li spegne
+const comandiFissi = (p, v) => p.evaluate(async (valore) => {
+  const { openBackend } = await import('/js/data/backends.js');
+  const { createRepo } = await import('/js/data/repo.js');
+  await createRepo(await openBackend()).saveSettings({ comandiFissi: valore });
+}, v);
+
 async function apri(browser, base, profilo, { standalone = false, tastiera = false, clock = false, tema = 'scuro', area = null, strumenti = false, vivo = true, movimentoRidotto = false, viewport = null, testoPx = null, schermo = false, schermoFisico = null } = {}) {
   const ctx = await browser.newContext({ ...opzioniDispositivo(profilo), ...(movimentoRidotto ? { reducedMotion: 'reduce' } : {}), ...(viewport ? { viewport } : {}) });
   if (strumenti) await ctx.addInitScript(SCRIPT_STRUMENTI);
@@ -304,19 +311,19 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await page.locator('#view > .page').count(), 1, 'una sola schermata alla volta (niente copie durante la transizione)');
     }
     // dentro una schermata e indietro con il pulsante a sinistra (tocco)
-    await vai(page, 'esercizi');
+    await vai(page, 'esercizi/per/tutti');
     await page.locator('a.rowmain[href^="#/esercizi/"]').first().tap();
-    await page.waitForSelector('.nav .back');
+    await page.waitForSelector('#view .vista-esercizio');
     await page.locator('.nav .back').tap();
-    await page.waitForFunction(() => location.hash === '#/esercizi');
+    await page.waitForFunction(() => location.hash === '#/esercizi/per/tutti');
     // cronologia del browser (il pulsante «indietro» di Safari) e avanti
     await page.goBack(); await page.waitForTimeout(300);
-    assert.notEqual(await hash(page), '#/esercizi', 'la cronologia torna alla schermata precedente');
+    assert.notEqual(await hash(page), '#/esercizi/per/tutti', 'la cronologia torna alla schermata precedente');
     await page.goForward(); await page.waitForTimeout(300);
-    assert.equal(await hash(page), '#/esercizi');
+    assert.equal(await hash(page), '#/esercizi/per/tutti');
     // ricarica: resta sulla stessa schermata
     await page.reload(); await page.waitForSelector('#view > .page');
-    assert.equal(await hash(page), '#/esercizi');
+    assert.equal(await hash(page), '#/esercizi/per/tutti');
     // la barra delle schede tocca il fondo dello schermo e non copre il contenuto
     // barra delle schede flottante: staccata dal fondo (sopra la barra Home) ma vicina, dentro lo schermo
     const bb = await page.locator('#tabbar').boundingBox(); const stacco = page.viewportSize().height - (bb.y + bb.height);
@@ -429,7 +436,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   // ===================================================================================================================
   await prova('5. Scorrimento: solo l\'area interna scorre, barre fisse, titolo compatto, nessun rimbalzo del documento', async () => {
     await riparti(page);
-    await vai(page, 'esercizi');
+    await vai(page, 'esercizi/per/tutti');
     await page.waitForSelector('.list .cell');
     const stato = () => page.evaluate(() => ({
       doc: document.scrollingElement.scrollTop, vista: document.getElementById('view').scrollTop, max: document.getElementById('view').scrollHeight - document.getElementById('view').clientHeight,
@@ -464,12 +471,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
     // tornando indietro da una scheda esercizio si ritrova il punto della lista
-    await vai(page, 'esercizi');
+    await vai(page, 'esercizi/per/tutti');
     await page.evaluate(() => { document.getElementById('view').scrollTop = 900; });
     const scrollPrima = await page.evaluate(() => document.getElementById('view').scrollTop);
     const i = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.rowmain[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
     await page.locator('a.rowmain[href^="#/esercizi/"]').nth(i).tap();
-    await page.waitForSelector('.nav .back'); await page.locator('.nav .back').tap();
+    await page.waitForSelector('#view .vista-esercizio'); await page.locator('.nav .back').tap();
     await page.waitForSelector('.list .cell'); await page.waitForTimeout(200);
     assert.ok(Math.abs((await page.evaluate(() => document.getElementById('view').scrollTop)) - scrollPrima) < 40, 'ritorno al punto della lista');
   });
@@ -492,7 +499,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const fatte = () => page.locator('.setrow.done').count();
     await page.getByRole('button', { name: 'Fatta', exact: true }).tap();
     await page.waitForSelector('.setrow.done');
-    assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» è salvato');
+    assert.match(await page.locator('.setrow.done').first().textContent(), /8 rip · 20 kg/, 'il valore scritto subito prima di «Fatta» è salvato');
     assert.equal(await fatte(), 1);
     await page.waitForSelector('.restpill');
     // «Annulla» nel timer appena partito (0.42.0: prima era un avviso sopra il timer): la serie torna da fare
@@ -509,7 +516,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     assert.equal(await page.getByLabel('carico (kg)').inputValue(), '20');
     await page.getByRole('button', { name: 'Aumenta carico' }).tap();
     const dopoPiu = await page.getByLabel('carico (kg)').inputValue();
-    assert.equal(dopoPiu.replace(',', '.'), '22.5', `il pulsante + aggiunge 2,5 kg (il campo mostra «${dopoPiu}»)`);
+    assert.equal(dopoPiu.replace(',', '.'), '22', `il pulsante + aggiunge 2 kg con manubri e kettlebell (il campo mostra «${dopoPiu}»)`);
     await page.getByRole('button', { name: 'Fatta', exact: true }).tap();
     await page.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 2);
     // il timer non copre il pulsante «Fatta» e sta dentro lo schermo
@@ -659,12 +666,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const { ctx: c4, page: p4, errori: e4 } = await apri(browser, base, PRINCIPALE, { standalone: true });
     try {
       const L = p4.viewportSize().width;
-      const alla = async (rotta) => { await vai(p4, 'esercizi'); await p4.waitForSelector('.list .cell'); await p4.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p4.waitForSelector('.nav .back'); await animazioniFinite(p4); return hash(p4); };
+      const alla = async (rotta) => { await vai(p4, 'esercizi/per/tutti'); await p4.waitForSelector('.list .cell'); await p4.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p4.waitForSelector('#view .vista-esercizio'); await animazioniFinite(p4); return hash(p4); };
       const dettaglio = await alla();
       const trasforma = () => p4.evaluate(() => { const e = document.querySelector('#view > .page'); return { t: e?.style.transform || '', o: e?.style.opacity || '' }; });
       // a) dal bordo, oltre un terzo dello schermo: torna indietro
       await trascina(p4, [6, 400], [Math.round(L * 0.6), 405], { passi: 10 });
-      await p4.waitForFunction(() => location.hash === '#/esercizi');
+      await p4.waitForFunction(() => location.hash === '#/esercizi/per/tutti');
       // b) non dal bordo (a metà schermo): niente
       await p4.goForward().catch(() => {}); await p4.waitForFunction((d) => location.hash === d, dettaglio).catch(async () => { await vai(p4, dettaglio.slice(2)); });
       await animazioniFinite(p4);
@@ -691,7 +698,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     } finally { raccogli({ errori: e4 }); await c4.close(); }
     const { ctx: c5, page: p5, errori: e5 } = await apri(browser, base, PRINCIPALE, { standalone: false });
     try {
-      await vai(p5, 'esercizi'); await p5.waitForSelector('.list .cell'); await p5.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p5.waitForSelector('.nav .back'); await animazioniFinite(p5);
+      await vai(p5, 'esercizi/per/tutti'); await p5.waitForSelector('.list .cell'); await p5.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p5.waitForSelector('#view .vista-esercizio'); await animazioniFinite(p5);
       const h0 = await hash(p5);
       await trascina(p5, [6, 400], [Math.round(p5.viewportSize().width * 0.7), 405], { passi: 10 });
       await p5.waitForTimeout(400);
@@ -861,8 +868,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.deepEqual(diff, {}, `listener su document/window cambiati dopo aperture, gesti annullati e cambi di schermata: ${JSON.stringify(diff)}`);
 
       // e) gesto «indietro» con un secondo dito: la schermata torna al suo posto e non si cambia pagina
-      await vai(p, 'esercizi'); await p.waitForSelector('.list .cell');
-      await p.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p.waitForSelector('.nav .back'); await animazioniFinite(p);
+      await vai(p, 'esercizi/per/tutti'); await p.waitForSelector('.list .cell');
+      await p.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p.waitForSelector('#view .vista-esercizio'); await animazioniFinite(p);
       const dett = await hash(p);
       const L = p.viewportSize().width;
       await dito(p, 'touchstart', 6, 400);
@@ -876,7 +883,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await hash(p), dett, 'secondo dito: nessun ritorno alla schermata precedente');
       // f) gesto riuscito: la schermata esce di lato (non torna al centro per poi rientrare) e si arriva davvero indietro
       await trascina(p, [6, 400], [Math.round(L * 0.7), 405], { passi: 8 });
-      await p.waitForFunction(() => location.hash === '#/esercizi');
+      await p.waitForFunction(() => location.hash === '#/esercizi/per/tutti');
       await p.waitForSelector('#view > .page .list');
       assert.equal(await p.locator('#view > .page').count(), 1, 'una sola schermata dopo il ritorno');
       assert.equal(await p.evaluate(() => document.querySelector('#view > .page').style.transform), '', 'nessuna trasformazione rimasta sulla schermata nuova');
@@ -999,7 +1006,13 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const c = await apri(browser, base, PRINCIPALE);
     try {
       const p = c.page;
-      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
+      // con i comandi fissi (predefiniti) la serie in corso è sempre in vista in basso: la riga «Ora» non serve
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .panel'); await animazioniFinite(p);
+      assert.equal(await p.locator('.sessionbar .nowline').count(), 0, 'con i comandi fissi non c\'è la riga «Ora»');
+      assert.match(await p.locator('.dock-serie .panel .head').textContent(), /Goblet squat.*Serie 1 di 3/, 'la zona fissa dice esercizio e serie');
+      // senza comandi fissi la riga «Ora» resta
+      await comandiFissi(p, false);
+      await vai(p, 'oggi'); await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.entry .panel'); await animazioniFinite(p);
       // a) la riga «Ora» dice sempre che cosa fare
       // compare solo quando la serie attiva è fuori schermo: all'apertura non c'è, scorrendo sì
       const ora = p.locator('.sessionbar .nowline');
@@ -1034,6 +1047,14 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p.waitForTimeout(400);
       const salvato = await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const w = await createRepo(await openBackend()).getWorkout(id); return w.entries[0].sets.map((s) => s.load); }, c.dati.vivoId);
       assert.ok(salvato.includes(22.5), `il carico scritto (22,5) è salvato anche senza confermare (carichi salvati: ${salvato.join(', ')})`);
+      // e lo stesso nella zona fissa (che sta fuori dalla pagina)
+      await comandiFissi(p, true);
+      await vai(p, 'oggi'); await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .panel');
+      await p.getByLabel('carico (kg)').fill('24,5');
+      await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      await p.waitForTimeout(400);
+      const dopo = await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const w = await createRepo(await openBackend()).getWorkout(id); return w.entries[0].sets.map((s) => s.load); }, c.dati.vivoId);
+      assert.ok(dopo.includes(24.5), `anche dalla zona fissa il carico scritto è salvato (carichi salvati: ${dopo.join(', ')})`);
     } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
   });
 
@@ -1129,8 +1150,10 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
         const barra = await colore('var(--bar-solid)'); const pagina = await colore('var(--bg)');
         const a = await fascia('con barra');
         for (const px of a.campioni) assert.ok(distanza(px, pagina) <= 8, `${tema}, con la barra delle schede: sotto l'app c'è ${px.join(',')} invece dello sfondo della pagina ${pagina.join(',')} (fascia visibile)`);
-        // b) senza barra (seduta): sotto la pagina continua lo sfondo della pagina
+        // b) senza barra (seduta): sotto la pagina continua lo sfondo della pagina. La zona dei comandi fissi arriva apposta fino al bordo
+        //    (controllato nella 29b): qui si toglie per guardare che cosa c'è sotto l'app
         await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.sessionbar');
+        await p.addStyleTag({ content: '.dock-serie { display: none !important; }' });
         const b = await fascia('senza barra');
         for (const px of b.campioni) assert.ok(distanza(px, pagina) <= 8, `${tema}, senza barra delle schede: sotto la pagina c'è ${px.join(',')} invece dello sfondo ${pagina.join(',')} (fascia visibile)`);
         // c) lo sfondo oltre l'app segue la schermata: colore della barra con la barra, della pagina senza
@@ -1281,7 +1304,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(dopo.fatte, 3, `tre serie fatte nell'archivio (${dopo.fatte})`);
       // l'esercizio finito si rilegge come riga compatta con la spunta; aprendola si vedono le tre serie
       assert.match(await p.locator('.entry.compatta.fatta').first().textContent(), /3\/3 serie/, 'la schermata riletta mostra le tre serie fatte (card compatta)');
-      assert.ok(dopo.carichi.includes(35), `il carico portato a 35 kg con sei tocchi è salvato (${dopo.carichi.join(', ')})`);
+      assert.ok(dopo.carichi.includes(32), `il carico portato a 32 kg con sei tocchi (2 kg l'uno, kettlebell) è salvato (${dopo.carichi.join(', ')})`);
       // c) archivio che non scrive: niente «Salvato» né «Seduta salvata»; tornato l'archivio, «riprova» salva
       await p.evaluate(() => { window.__putOriginale = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'workouts') throw new DOMException('Disco pieno (prova)', 'QuotaExceededError'); return window.__putOriginale.apply(this, a); }; });
       await p.getByRole('button', { name: 'Aumenta carico' }).first().tap().catch(() => {});
@@ -1290,15 +1313,20 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.match(await p.locator('.saved').textContent(), /Non salvato/, 'scrittura fallita: la barra dice «Non salvato»');
       await p.locator('.sessionbar').getByRole('button', { name: 'Termina' }).tap();
       await p.locator('#layer .sheet').getByRole('button', { name: 'Salva' }).tap();
-      await p.waitForSelector('.toast');
+      await p.waitForFunction(() => /Non sono riuscito a salvare|Seduta salvata/.test(document.querySelector('.toast')?.textContent || '')); // non l'avviso di un record precedente
       const avviso = await p.locator('.toast').textContent();
       assert.ok(!/Seduta salvata/.test(avviso), `con l'archivio che non scrive non si dice «Seduta salvata» (avviso: «${avviso}»)`);
       assert.match(avviso, /Non sono riuscito a salvare/);
       await p.waitForSelector('.sessionbar');
-      assert.equal(await p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getWorkout(id)).status; }, c.dati.vivoId), 'in_corso', 'la seduta resta in corso: nulla è stato scritto a metà');
+      const righe = () => p.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const w = await createRepo(await openBackend()).getWorkout(id); return { status: w.status, n: w.entries.reduce((t, e) => t + e.sets.filter((x) => !x.deletedAt).length, 0) }; }, c.dati.vivoId);
+      const prima = await righe();
+      assert.equal(prima.status, 'in_corso', 'la seduta resta in corso: nulla è stato scritto a metà');
+      await p.locator('.allarme-salvataggio').waitFor(); // lo schermo riletto dice ancora che non è salvato
       await p.evaluate(() => { IDBObjectStore.prototype.put = window.__putOriginale; });
       await p.getByRole('button', { name: 'Aggiungi serie' }).first().tap();
       await p.waitForFunction(() => document.querySelector('.saved')?.classList.contains('ok')); // «Salvato» non si mostra più: lo stato resta nella classe
+      const dopoRiprova = await righe();
+      assert.equal(dopoRiprova.n, prima.n + 2, `con l'archivio tornato si salvano anche le modifiche fatte mentre non scriveva (${prima.n} → ${dopoRiprova.n} serie)`);
       // d) avviso della fase in seduta: titolo una volta sola, una frase, il resto dietro «Dettagli»
       const fase = await p.evaluate(async (tra3) => {
         const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { startFromProgram } = await import('/js/data/sessione.js');
@@ -1527,7 +1555,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await p.evaluate(async () => { const { toast } = await import('/js/ui/kit.js'); toast('Prova dell\'avviso', { action: { label: 'Annulla', fn: () => {} }, soloQui: true }); });
       await p.waitForSelector('.toast');
       assert.match((await stile('.toast')).filtro, /blur/, 'avviso in vetro');
-      assert.match((await stile('.restpill')).filtro, /blur/, 'timer di recupero in vetro');
+      assert.match((await stile('.dock-serie')).filtro, /blur/, 'la zona fissa con il timer di recupero è in vetro');
       // c) contenuti pieni: card e pannello della serie restano opachi
       assert.equal(alfa((await stile('#view .card', 'backgroundColor')).backgroundColor), 1, 'le card restano superfici piene');
       // d) luce al punto del tocco su un pulsante
@@ -1600,6 +1628,11 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const sh = await p.locator('#layer .sheet').boundingBox();
       assert.ok(sh.y + sh.height <= 852 - 34 + 1 && sh.y + sh.height >= 852 - 60, `il pannello sta sopra la barra Home vera (fondo a ${Math.round(sh.y + sh.height)})`);
       await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
+      // anche la zona fissa dei comandi in seduta arriva al fondo vero, con «Fatta» sopra la barra Home
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .fatta'); await animazioniFinite(p);
+      const dk = await p.evaluate(() => ({ fondo: document.querySelector('.dock-serie').getBoundingClientRect().bottom, fatta: document.querySelector('.dock-serie .fatta').getBoundingClientRect().bottom }));
+      assert.ok(Math.abs(dk.fondo - 852) <= 1, `la zona fissa arriva al fondo dello schermo (${Math.round(dk.fondo)} su 852)`);
+      assert.ok(dk.fatta <= 852 - 34 + 1, `«Fatta» sta sopra la barra Home vera (${Math.round(dk.fatta)})`);
       // Informazioni dice come stanno le cose, così da un'immagine si capisce
       await vai(p, 'profilo');
       const testo = await p.locator('.cell', { hasText: 'Schermo' }).first().textContent();
@@ -1657,6 +1690,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
         return { bulgaro: rig(e), squat: rig(q), warm: q.sets.filter((x) => !x.deletedAt && x.warmup).map((x) => ({ load: x.load, reps: x.reps, done: x.done })), rest: !!w.rest };
       }, id);
       const bulg = p.locator('.entry:has-text("Split squat bulgaro")'); const squat = p.locator('.entry:has-text("Back squat")');
+      const att = p.locator('.panel'); // c'è un solo pannello alla volta: in basso (zona fissa) oppure nell'elenco, se i due lati sono diversi
       await vai(p, `seduta/${id}`); await p.waitForSelector('.panel'); await animazioniFinite(p);
       let st = await leggi();
       assert.equal(st.bulgaro.length, 6, 'tre serie per lato = sei righe nei dati');
@@ -1664,12 +1698,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(new Set(st.bulgaro.map((r) => r.coppia)).size, 3, 'tre serie, ognuna con i suoi due lati');
       // a) l'esercizio unilaterale mostra TRE serie, non sei, e una è aperta: «Serie 1 di 3 · Dx e Sx», senza scelta del lato
       assert.equal(await bulg.locator('.setrow, .panel').count(), 3);
-      assert.match(await bulg.locator('.panel .head').textContent(), /Serie 1 di 3.*Dx e Sx/);
-      assert.equal(await bulg.locator('.panel .head .chip').count(), 0, 'nessuna scelta del lato');
+      assert.match(await att.locator('.head').textContent(), /Split squat bulgaro.*Serie 1 di 3.*Dx e Sx/);
+      assert.equal(await att.locator('.head .chip').count(), 0, 'nessuna scelta del lato');
       assert.match(await p.locator('.sessionbar .meta').innerText(), /\b0\/6 serie/, '3 serie unilaterali + 3 bilaterali previste');
       // b) un solo «Fatta» chiude Dx e Sx
-      await bulg.getByLabel('ripetizioni (ripetizioni)').fill('8'); await bulg.getByLabel('ripetizioni (ripetizioni)').press('Tab');
-      await bulg.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      await att.getByLabel('ripetizioni (ripetizioni)').fill('8'); await att.getByLabel('ripetizioni (ripetizioni)').press('Tab');
+      await att.getByRole('button', { name: 'Fatta', exact: true }).tap();
       await p.waitForSelector('.restpill'); await animazioniFinite(p);
       st = await leggi();
       assert.deepEqual(st.bulgaro.slice(0, 2).map((r) => r.done), [true, true], 'entrambi i lati chiusi con un tocco');
@@ -1684,7 +1718,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.deepEqual(st.bulgaro.slice(0, 2).map((r) => r.done), [false, false], '«Annulla» riapre tutta la serie');
       // d) valori diversi per Dx e Sx: due campi separati, salvati sulle due righe
       await p.waitForTimeout(450);
-      await bulg.getByRole('button', { name: 'Valori diversi per Dx e Sx' }).tap(); await animazioniFinite(p);
+      await att.getByRole('button', { name: 'Valori diversi per Dx e Sx' }).tap(); await animazioniFinite(p);
       assert.equal(await bulg.locator('.panel .stepper').count() >= 2, true, 'campi separati per i due lati');
       await bulg.getByLabel('ripetizioni Sx (ripetizioni)').fill('7'); await bulg.getByLabel('ripetizioni Sx (ripetizioni)').press('Tab');
       await p.waitForTimeout(150);
@@ -1700,8 +1734,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.deepEqual(st.bulgaro.slice(6).map((r) => r.side), ['dx', 'sx']);
       assert.equal(st.bulgaro[6].coppia, st.bulgaro[7].coppia);
       // f) «Togli questa serie» toglie Dx e Sx, e «Annulla» li rimette
-      await bulg.getByRole('button', { name: 'Altro' }).first().tap();
-      await bulg.getByRole('button', { name: 'Togli questa serie' }).tap(); await animazioniFinite(p);
+      await att.getByRole('button', { name: 'Altro' }).first().tap();
+      await p.getByRole('button', { name: 'Togli questa serie' }).tap(); await animazioniFinite(p);
       st = await leggi();
       assert.equal(st.bulgaro.length, 6, 'tolta la serie intera');
       await p.locator('.toast').getByRole('button', { name: 'Annulla' }).tap(); await animazioniFinite(p);
@@ -1710,15 +1744,15 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       // g) riscaldamento: più serie, carichi diversi, le serie di lavoro restano le stesse
       const lavoroPrima = (await leggi()).squat.length;
       if (await p.locator('.entry.compatta:has-text("Back squat")').count()) { await p.getByRole('button', { name: 'Apri Back squat' }).tap(); await animazioniFinite(p); } // da fare: riga compatta, si apre con un tocco
-      assert.equal(await squat.locator('.panel .chip:has-text("Riscaldamento")').count(), 0);
+      assert.equal(await p.locator('.panel .chip:has-text("Riscaldamento")').count(), 0);
       await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
-      await squat.getByLabel('carico (kg)').fill('40'); await squat.getByLabel('carico (kg)').press('Tab');
-      await squat.getByLabel('ripetizioni (ripetizioni)').fill('8'); await squat.getByLabel('ripetizioni (ripetizioni)').press('Tab');
-      await squat.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p); await p.waitForTimeout(450);
+      await att.getByLabel('carico (kg)').fill('40'); await att.getByLabel('carico (kg)').press('Tab');
+      await att.getByLabel('ripetizioni (ripetizioni)').fill('8'); await att.getByLabel('ripetizioni (ripetizioni)').press('Tab');
+      await att.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p); await p.waitForTimeout(450);
       await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
-      assert.match(await squat.locator('.panel .head').textContent(), /Riscaldamento 2/);
-      await squat.getByLabel('carico (kg)').fill('60'); await squat.getByLabel('carico (kg)').press('Tab');
-      await squat.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p);
+      assert.match(await att.locator('.head').textContent(), /Riscaldamento 2/);
+      await att.getByLabel('carico (kg)').fill('60'); await att.getByLabel('carico (kg)').press('Tab');
+      await att.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p);
       st = await leggi();
       assert.deepEqual(st.warm.map((x) => x.load), [40, 60], 'due riscaldamenti con carichi diversi, in ordine');
       assert.equal(st.squat.length, lavoroPrima, 'le serie di lavoro sono le stesse: il riscaldamento non ne toglie');
@@ -1733,21 +1767,17 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   });
 
   // ===================================================================================================================
-  await prova('29b. Comandi della serie in basso (impostazione): «Fatta» sempre nello stesso punto, timer nella stessa zona, elenco sopra', async () => {
+  await prova('29b. Comandi della serie in basso (predefiniti): «Fatta» sempre nello stesso punto, timer nella stessa zona, elenco sopra', async () => {
     const c = await apri(browser, base, PRINCIPALE, { standalone: true, area: { t: 47, b: 34, l: 0, r: 0 } });
     try {
       const p = c.page; const H = p.viewportSize().height;
       const imposta = (v) => p.evaluate(async (valore) => {
         const { openBackend } = await import('/js/data/backends.js');
         const { createRepo } = await import('/js/data/repo.js');
-        await createRepo(await openBackend()).saveSettings({ comandiInBasso: valore });
+        await createRepo(await openBackend()).saveSettings({ comandiFissi: valore });
       }, v);
-      // di default l'impostazione è spenta: il pannello sta nell'elenco, nessuna zona fissa
-      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.entry .panel');
-      assert.equal(await p.locator('.dock-serie:not([hidden])').count(), 0, 'di default nessuna zona fissa');
-      // accesa: il pannello passa nella zona fissa, l'elenco resta sopra
-      await imposta(true);
-      await vai(p, 'oggi'); await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .panel.dock');
+      // di default (0.47.0) il pannello sta nella zona fissa e l'elenco resta sopra
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .panel.dock');
       assert.equal(await p.locator('.entry .panel').count(), 0, 'nell\'elenco non resta un secondo pannello');
       assert.ok(await p.locator('.setrow.attiva').count() === 1, 'la serie in corso è una riga evidenziata');
       const zona = () => p.evaluate(() => { const r = document.querySelector('.dock-serie').getBoundingClientRect(); const f = document.querySelector('.dock-serie .fatta').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, fattaBottom: f.bottom, fattaTop: f.top, pad: parseFloat(getComputedStyle(document.getElementById('view')).paddingBottom) }; });
@@ -1763,7 +1793,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const z2 = await zona();
       assert.ok(Math.abs(z2.fattaBottom - z1.fattaBottom) <= 1, `«Fatta» resta nello stesso punto (${z1.fattaBottom} → ${z2.fattaBottom})`);
       assert.ok(z2.h > z1.h, 'la zona cresce verso l\'alto per far posto al timer');
-      assert.match(await p.locator('.dock-serie .restpill .next').textContent(), /Poi: serie 2 di/, 'il timer dice la serie che viene');
+      assert.equal(await p.getByLabel('ripetizioni (ripetizioni)').inputValue(), '8', 'la serie che viene è già scritta sotto il timer');
       assert.equal(await p.locator('.setrow.done').count(), 1, 'la prima serie risulta fatta');
       assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 2 di/, 'il comando passa alla serie dopo');
       assert.equal(await p.locator('.sessionbar .titolo').textContent(), (await p.locator('.entry .entry-head h2').first().textContent()).trim(), 'la barra mostra l\'esercizio in corso');

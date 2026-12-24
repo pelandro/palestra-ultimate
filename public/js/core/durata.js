@@ -7,6 +7,7 @@
 import { righePreviste } from './calc.js';
 import { normalizza } from './superset.js';
 import { p } from './parametri.js';
+import { serieLeggere, ripetizioniLeggere } from './serieDiverse.js';
 import { ruoloDi } from './catalog.js';
 import { qualitaDi } from './qualitaAtletiche.js';
 
@@ -17,9 +18,13 @@ function blocco(pe, ex, recuperoPredefinito) {
   const righe = righePreviste(pe, ex.laterality);
   const serie = pe.perLato && ex.laterality === 'unilaterale' ? pe.sets || 0 : righe;
   const perRiga = aTempo ? media(pe.durationMin, pe.durationMax) ?? 0 : (media(pe.repsMin, pe.repsMax) ?? 0) * p('durata.secondiRipetizione');
+  // serie differenziate: le leggere hanno le loro ripetizioni
+  const quota = serieLeggere(pe) && pe.sets ? serieLeggere(pe) / pe.sets : 0;
+  const rl = quota ? ripetizioniLeggere(pe) : null;
+  const perRigaLeggera = rl ? (media(rl.repsMin, rl.repsMax) ?? 0) * p('durata.secondiRipetizione') : 0;
   return {
     serie,
-    lavoro: righe * perRiga + serie * p('durata.secondiPreparazioneSerie'),
+    lavoro: righe * ((1 - quota) * perRiga + quota * perRigaLeggera) + serie * p('durata.secondiPreparazioneSerie'),
     recupero: pe.restSec ?? recuperoPredefinito,
   };
 }

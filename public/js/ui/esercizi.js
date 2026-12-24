@@ -3,23 +3,36 @@ import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openShe
 import { replace } from './dom.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, cleanVideoUrl, senzaCodiciFonte } from '../core/catalog.js';
 import { elencoEsercizi } from './elencoEsercizi.js';
-import { esercizioRecenti, preferitiValidi } from '../core/elenco.js';
+import { esercizioRecenti, preferitiValidi, indiceMovimenti, nelMovimento, MOVIMENTI } from '../core/elenco.js';
 import { alternativeTipizzate } from '../core/alternative.js';
 import { datiEsercizio } from './progressi.js';
 import { schedeTabs } from './schede.js';
 import { rigaEsercizio, videoBlock, proposalBlock } from './comuni.js';
 import { mappaEsercizio } from './mappaMuscoli.js';
 
-export async function list_(ctx) {
+// Il catalogo si apre per movimento (0.50): una riga per gruppo con il numero di esercizi; ricerca e filtri valgono su tutti.
+// `#/esercizi/per/<movimento>` mostra quel gruppo, `…/per/tutti` l'elenco completo.
+// «Indietro» da un esercizio torna alla lista da cui si è partiti (con il punto di scorrimento).
+let ultimaLista = { href: '#/esercizi', label: 'Schede' };
+export async function list_(ctx, params = {}) {
   const { repo } = ctx;
   const [all, settings, workouts, profile] = await Promise.all([repo.listExercises(), repo.getSettings(), repo.listWorkouts(), repo.getProfile()]);
-  const ammessi = new Set(all.map((e) => e.id));
+  const movimento = MOVIMENTI.find((m) => m.id === params.m);
+  const voci = movimento ? all.filter((e) => nelMovimento(e, movimento.id)) : all;
+  const ammessi = new Set(voci.map((e) => e.id));
+  ultimaLista = params.m ? { href: `#/esercizi/per/${params.m}`, label: 'Esercizi' } : { href: '#/esercizi', label: 'Schede' };
+  const indice = () => h('div', null,
+    list(...indiceMovimenti(all).map((m) => cell({ title: m.nome, sub: m.esempi.join(', '), value: String(m.n), href: `#/esercizi/per/${m.id}`, label: `${m.nome}: ${m.n} esercizi` }))),
+    h('div', { class: 'mt-3' }, list(cell({ title: 'Tutti gli esercizi', value: String(all.length), href: '#/esercizi/per/tutti' }))));
   const el = elencoEsercizi({
-    all, preferiti: preferitiValidi(settings.preferiti), recenti: esercizioRecenti(workouts).filter((id) => ammessi.has(id)), profilo: profile.attrezzatura || [],
+    all: voci, preferiti: preferitiValidi(settings.preferiti), recenti: esercizioRecenti(workouts).filter((id) => ammessi.has(id)), profilo: profile.attrezzatura || [],
     apri: (e) => ({ href: `#/esercizi/${e.id}` }),
     stelleVuote: false, // (0.42.0) nel catalogo solo le stelle piene: una stella vuota su ogni riga era rumore
     salvaPreferito: (id, attivo) => repo.setPreferito(id, attivo),
+    indice: params.m ? null : indice,
+    segnaposto: movimento ? `Cerca in ${movimento.nome.toLowerCase()}` : undefined,
   });
+  if (params.m) return page({ title: movimento?.nome || 'Tutti gli esercizi', back: { href: '#/esercizi', label: 'Esercizi' } }, el.controlli, el.corpo);
   return page({ title: 'Schede', actions: [navButton('piu', { href: '#/esercizi/nuovo', label: 'Nuovo esercizio' })] }, schedeTabs('esercizi'), el.controlli, el.corpo);
 }
 export { list_ as list };
@@ -33,7 +46,7 @@ export const dettaglioDati = (ctx, params) => pagina(ctx, params, 'dati');
 async function pagina(ctx, { id, query }, vistaIniziale) {
   const { repo } = ctx;
   const daProgressi = vistaIniziale === 'dati';
-  const indietro = daProgressi ? { href: '#/progressi/esercizi', label: 'Progressi' } : { href: '#/esercizi', label: 'Schede' };
+  const indietro = daProgressi ? { href: '#/progressi/esercizi', label: 'Progressi' } : ultimaLista;
   const all = await repo.listExercises({ withArchived: true });
   const ex = all.find((e) => e.id === id);
   if (!ex) return page({ title: 'Esercizio', back: indietro }, empty('info', 'Non trovato', 'Questo esercizio non è nel catalogo.'));

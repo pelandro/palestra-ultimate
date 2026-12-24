@@ -13,12 +13,16 @@ import { conPreferito } from '../core/elenco.js';
 import { unisciGiorno, giornoGarminValido, pianoRegistrazione } from '../core/garmin.js';
 import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
 import { compattaScheda } from '../core/programs.js';
+import { bloccoValido, chiusuraValida, dataChiusura, schedaConclusa, schedaRipresa } from '../core/blocco.js';
 import { p as par } from '../core/parametri.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
   weightStep: 2.5,
   barraKg: 20,
+  campoInCalendario: false, // gli allenamenti di campo del profilo compaiono nel calendario come previsti (core/campo.js)
+  campoDal: '', // da quando: i giorni precedenti non si riempiono
+  campoPause: [], // periodi senza allenamenti di campo: [{ dal, al }]
   dischiKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   noteEsercizi: {},
   avvisoRecupero: false, // app nativa: notifica locale a fine recupero (si chiede il permesso la prima volta)
@@ -32,7 +36,8 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   schermoAcceso: true, // durante la seduta il telefono non si blocca (dove il browser lo consente)
   // garminRegistraAuto (0.35.0): senza valore vale «acceso» (le attività dell'orologio riconosciute si aggiungono da sole); non sta tra i
   // predefiniti perché nel backup non compaia nulla che riguarda Garmin finché l'utente non lo usa
-  comandiInBasso: false, // in seduta i comandi della serie in corso stanno fissi in basso (prova, 0.34.0); di default restano nell'elenco
+  comandiFissi: true, // in seduta i comandi della serie in corso stanno fissi in basso (predefinito dalla 0.47.0; prima `comandiInBasso`, spento)
+  chiusuraAutomatica: null, // settimane di durata da dare da sole a ogni scheda che diventa attuale (null = spento), con chiusura alla fine
   dismissedHints: [], // suggerimenti chiusi dall'utente
   preferiti: [], // ID degli esercizi con la stella (catalogo e selettore); i «recenti» si ricavano dalle sedute
   recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)
@@ -188,7 +193,17 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     setCurrentProgram(id, today = dateStr()) {
       return exclusive(async () => {
         const all = await backend.getAll('programs');
-        await batch(impostaAttuale(all, id, today, now()).map((p) => put('programs', p)));
+        const { chiusuraAutomatica } = await repo.getSettings();
+        await batch(impostaAttuale(all, id, today, now(), chiusuraAutomatica).map((p) => put('programs', p)));
+      });
+    },
+    // Chiude la scheda attuale se la sua data di chiusura è passata (scelta dall'utente): non è più quella attuale e il periodo in
+    // calendario finisce quel giorno. Non si archivia nulla e non si toccano versioni né sedute. Restituisce le schede chiuse.
+    chiudiSchedeScadute(today = dateStr()) {
+      return exclusive(async () => {
+        const chiuse = (await backend.getAll('programs')).map((p) => schedaConclusa(p, today)).filter(Boolean).map((p) => ({ ...p, updatedAt: now() }));
+        await batch(chiuse.map((p) => put('programs', p)));
+        return chiuse;
       });
     },
     async listProgramsFull() {
@@ -240,16 +255,22 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
 
     // Blocco della scheda (settimane, ultima settimana più leggera, inizio): solo un'indicazione dell'utente, sul record della scheda.
     // `blocco` null lo toglie. Non tocca versioni né sedute.
-    impostaBlocco(programId, blocco) {
+    // `chiusura` (0.52.0): `{ tipo: 'blocco' }` alla fine delle settimane, `{ tipo: 'data', data }`, null = nessuna; se manca resta com'era.
+    impostaBlocco(programId, blocco, { chiusura, today = dateStr() } = {}) {
       return exclusive(async () => {
         const prog = await backend.get('programs', programId);
         if (!prog) throw new Error('Scheda non trovata');
-        const { blocco: _vecchio, ...resto } = prog;
-        if (blocco == null) { await backend.put('programs', { ...resto, updatedAt: now() }); return null; }
-        const settimane = Number(blocco.settimane);
-        if (!Number.isInteger(settimane) || settimane < par('blocco.settimaneMin') || settimane > par('blocco.settimaneMax')) throw new Error('Durata del blocco non valida');
-        const nuovo = { settimane, scarico: !!blocco.scarico, ...(blocco.inizio ? { inizio: String(blocco.inizio).slice(0, 10) } : {}) };
-        await backend.put('programs', { ...resto, blocco: nuovo, updatedAt: now() });
+        const { blocco: _vecchio, chiusura: primaChiusura, ...resto } = prog;
+        if (blocco != null && !bloccoValido(blocco)) throw new Error('Durata del blocco non valida');
+        const nuovo = blocco == null ? null : { settimane: Number(blocco.settimane), scarico: !!blocco.scarico, ...(blocco.inizio ? { inizio: String(blocco.inizio).slice(0, 10) } : {}) };
+        let fine = chiusura === undefined ? primaChiusura : chiusura;
+        if (chiusura && !chiusuraValida(chiusura)) throw new Error('Data di chiusura non valida');
+        if (!nuovo && fine?.tipo === 'blocco') fine = null; // senza settimane non c'è una fine da calcolare
+        const rec = { ...resto, ...(nuovo ? { blocco: nuovo } : {}), ...(fine ? { chiusura: fine.tipo === 'data' ? { tipo: 'data', data: fine.data } : { tipo: 'blocco' } } : {}), updatedAt: now() };
+        // una scheda non si chiude nel passato: cambierebbe il calendario dei giorni già trascorsi
+        const giorno = chiusura ? dataChiusura(rec) : null;
+        if (giorno && giorno < today) throw new Error('La data di chiusura è già passata');
+        await backend.put('programs', rec);
         return nuovo;
       });
     },
@@ -439,7 +460,7 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         } else {
           ({ program, version } = costruisciScheda({ name: prop.name, goal: prop.goal, sessions: prop.sessions, origin: 'ai', note }, now, newId));
           const altre = (await backend.getAll('programs')).filter((x) => x.id !== program.id);
-          const aggiornate = attuale ? impostaAttuale([...altre, program], program.id, dateStr(), at) : [];
+          const aggiornate = attuale ? impostaAttuale([...altre, program], program.id, dateStr(), at, (await repo.getSettings()).chiusuraAutomatica) : [];
           const nuova = aggiornate.find((x) => x.id === program.id);
           if (nuova) program = nuova;
           ops.push(put('programVersions', version), put('programs', program), ...aggiornate.filter((x) => x.id !== program.id).map((x) => put('programs', x)));
@@ -576,7 +597,7 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
 
 // Schede dopo aver reso attuale `id`: restituisce solo quelle da riscrivere. La scheda attuale ha un periodo
 // aperto; le altre lo chiudono ieri. I periodi servono a calcolare le sedute previste nel passato.
-export function impostaAttuale(programs, id, today, at = new Date().toISOString()) {
+export function impostaAttuale(programs, id, today, at = new Date().toISOString(), settimane = null) {
   const out = [];
   for (const p of programs) {
     const want = p.id === id;
@@ -584,7 +605,10 @@ export function impostaAttuale(programs, id, today, at = new Date().toISOString(
     const open = periods.find((x) => !x.end);
     if (!want && open) periods = closePeriod(periods, today);
     if (want && !open) periods.push({ start: today, end: null });
-    if (!!p.isCurrent !== want || JSON.stringify(periods) !== JSON.stringify(p.planPeriods || [])) out.push({ ...stripProgram(p), isCurrent: want, planPeriods: periods, updatedAt: at });
+    if (!!p.isCurrent !== want || JSON.stringify(periods) !== JSON.stringify(p.planPeriods || [])) {
+      const rec = { ...stripProgram(p), isCurrent: want, planPeriods: periods, updatedAt: at };
+      out.push(want && !p.isCurrent ? schedaRipresa(rec, today, settimane) : rec);
+    }
   }
   return out;
 }

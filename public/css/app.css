@@ -29,7 +29,7 @@
   /* tipi di attività */
   --c-gym: #a9c45a; /* verde-giallo spento: icone e punti della palestra, distinto dal lime dell'accento */
   --g-palestra: var(--c-gym); /* barre dei grafici: palestra e fuori palestra (nel tema chiaro più vive dei testi, contrasto ≥ 3:1) */
-  --g-fuori: var(--c-torneo);
+  --g-fuori: var(--c-ultimate); /* lo stesso azzurro dell'Ultimate nel Calendario: un colore, un significato */
   --c-ultimate: #40cbe0;
   --c-corsa: #ff85aa;
   --c-torneo: #ff9f0a;
@@ -148,7 +148,7 @@
   --sel-bg: #ffffff;
   --c-gym: #5d6f12;
   --g-palestra: #7a9a14;
-  --g-fuori: #d9661c;
+  --g-fuori: #0085a8;
   --c-ultimate: #006a86;
   --c-corsa: #a8285a;
   --c-torneo: #a84500;
@@ -445,7 +445,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 /* Stato con colore + forma (mai solo colore) */
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-foot); font-weight: 600; white-space: nowrap; color: var(--label-2); }
 .status i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
-.legend .status.t-gym i { background: var(--g-palestra); } .legend .status.t-torneo i { background: var(--g-fuori); } /* la legenda ha i colori delle barre */
+.legend .status.t-gym i { background: var(--g-palestra); } .legend .status.t-ultimate i { background: var(--g-fuori); } /* la legenda ha i colori delle barre */
 .status.completata, .status.svolto { color: var(--ok); }
 .status.parziale { color: var(--partial); }
 .status.parziale i { border-radius: 2px; transform: rotate(45deg) scale(0.85); }
@@ -474,6 +474,8 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 /* nelle righe a due colonne le etichette stanno su una riga, così i campi restano allineati */
 .grid2 > .field > span, .row > .field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field small { display: block; color: var(--label-2); margin: 6px 16px 0; font-size: var(--fs-foot); line-height: 1.4; }
+/* tre campi stretti in riga: meno margine all'etichetta, per non troncarla a 320 px */
+.row.tre > .field > span { margin-inline: var(--sp-1); letter-spacing: 0; }
 input[type='text'], input[type='number'], input[type='search'], input[type='url'], input[type='password'], input[type='date'], input[type='time'], select, textarea {
   width: 100%; min-height: 48px; padding: 11px 16px; border-radius: var(--r-sm); border: 0;
   background: var(--surface); color: var(--label); font-size: max(16px, var(--fs-body)); /* ≥16px: niente zoom su iPhone */
@@ -532,6 +534,7 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .chart-callout .d { font-size: var(--fs-foot); color: var(--label-2); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
 .spark { width: 64px; height: 28px; flex: none; }
+.cell .s .spark { display: block; width: 100%; height: 22px; margin-top: var(--sp-1); }
 .spark path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .delta { font-size: var(--fs-foot); font-weight: 700; white-space: nowrap; }
 .delta.up { color: var(--ok); } .delta.down { color: var(--skip); } .delta.flat { color: var(--label-2); }
@@ -588,6 +591,14 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .last > .proposta:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .cal-extra { font-size: 0.65rem; line-height: 1; color: var(--label-2); }
 .proposta-obiettivo { white-space: normal; text-align: left; min-height: 44px; }
+/* obiettivo di oggi: una riga sopra i campi della serie */
+.obiettivo { margin-bottom: var(--sp-3); align-items: center; }
+.obiettivo .k { font-size: var(--fs-foot); font-weight: 600; color: var(--label-2); }
+.obiettivo .v { font-weight: 700; font-family: var(--font-round); }
+.obiettivo .gia svg { width: 16px; height: 16px; margin-left: var(--sp-1); vertical-align: -2px; color: var(--ok); }
+.obiettivo .chips { margin-bottom: 0; }
+.obiettivo p { margin: 0; }
+.dock-serie .obiettivo { margin-bottom: var(--sp-1); }
 .proposta p { color: var(--label); margin-bottom: 4px; }
 /* Le serie sono un elenco, non una pila di riquadri: righe piene di testo separate da un filo, la serie in corso è l'unico blocco
    in rilievo. Fatta = spunta verde piena; da fare = numero in un anello e valori più tenui (sono quelli previsti). */
@@ -690,6 +701,9 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .restmini .lab { font-size: var(--fs-foot); color: var(--label-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .restmini .time { font-size: var(--fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
 .restmini.done .time { color: var(--ok); }
+/* Il tempo si riscrive ogni mezzo secondo. Se il dito è appoggiato proprio sulla cifra che cambia, WebKit perde il nodo premuto e il
+   tocco non arriva: il tocco va sempre al pulsante intero, mai al testo che si riscrive. */
+.restmini > *, .restpill .rest-apri > * { pointer-events: none; }
 .has-restmini .toast { bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 70px); }
 .has-restmini #view { padding-bottom: 84px; } /* la pillola non copre il fondo delle liste */
 /* Senza barra delle schede (seduta, moduli) l'ultimo contenuto non deve finire sotto la barra Home di iPhone */
@@ -1074,12 +1088,13 @@ button.cell[disabled] { opacity: 0.4; pointer-events: none; }
 .barra-decisione { position: sticky; z-index: 15; bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 8px); display: flex; gap: var(--sp-2); padding: var(--sp-2); margin: var(--sp-3) 0; border-radius: var(--r-xl); background: var(--lg-pieno); box-shadow: 0 0 0 1px var(--lg-pieno-bordo), var(--lg-ombra); }
 body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 
-/* ---------- Comandi della serie in basso (impostazione «comandiInBasso», seduta.js): zona fissa con timer e pannello compatto ---------- */
-.setrow.attiva { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--label); }
+/* ---------- Comandi della serie in basso (impostazione «comandiFissi», seduta.js): zona fissa con timer e pannello compatto ---------- */
+.setrow.attiva { box-shadow: inset 0 0 0 1.5px var(--sel-ring); background: var(--fill); color: var(--label); }
 .setrow.attiva::before, .setrow.attiva + .setrow::before { display: none; }
 .setrow .in-corso { flex: none; font-size: var(--fs-cap); font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: 0.04em; }
-.dock-serie { position: fixed; z-index: 28; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 640px; display: grid; gap: var(--sp-1);
-  padding: var(--sp-2) calc(var(--sar) + var(--gut)) calc(var(--sab-fix) + var(--sp-2)) calc(var(--sal) + var(--gut)); border-radius: var(--r-xl) var(--r-xl) 0 0;
+.dock-serie { position: fixed; z-index: 28; left: 0; right: 0; bottom: calc(-1 * var(--fondo-extra)); margin: 0 auto; max-width: 640px; display: grid; gap: var(--sp-1);
+  padding: var(--sp-2) calc(var(--sar) + var(--gut)) calc(var(--sab) + var(--sp-2)) calc(var(--sal) + var(--gut)); border-radius: var(--r-xl) var(--r-xl) 0 0;
+  grid-template-columns: minmax(0, 1fr); /* il riquadro non si allarga oltre lo schermo se un campo ha un testo grande */
   background-color: var(--lg-vetro2); background-image: var(--lg-bagliore), var(--lg-luccichio);
   -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.04); backdrop-filter: blur(22px) saturate(1.9) brightness(1.04);
   box-shadow: var(--lg-bordi-luce), 0 0 0 0.5px var(--lg-bordo), var(--lg-ombra); }
@@ -1090,14 +1105,14 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 .dock-serie .panel { background: none; box-shadow: none; padding: 0; border-radius: 0; }
 .dock-serie .panel .head { margin-bottom: var(--sp-1); }
 .dock-serie .panel .head .iconbtn { width: 40px; height: 40px; }
-.dock-serie .restpill .lab { display: none; }
-.dock-serie .dock-titolo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--label-2); }
+.dock-serie .restpill .lab, .dock-serie .restpill .next { display: none; } /* la serie che viene è già scritta qui sotto */
+.dock-serie .dock-titolo { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-weight: 500; color: var(--label-2); } /* al massimo due righe: con il testo grande «Serie 1 di 3» non si perde */
 .dock-serie .dock-titolo b { color: var(--label); font-weight: 700; }
-.dock-serie .dock-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-1); }
+.dock-serie .dock-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-1); } /* affiancati se ci stanno, altrimenti uno sotto l'altro */
 .dock-serie .dock-campi .stepper { margin-bottom: 0; gap: 4px; }
 .dock-serie .dock-campi .stepper button { width: 44px; min-height: 58px; font-size: var(--fs-title2); }
 .dock-serie .dock-campi .stepper .val input { min-height: 40px; font-size: var(--fs-title2); }
-.dock-serie .dock-campi .stepper .val small { margin-bottom: 0; font-size: var(--fs-cap); letter-spacing: 0.03em; }
+.dock-serie .dock-campi .stepper .val small { margin-bottom: 0; font-size: var(--fs-cap); letter-spacing: 0; text-align: center; line-height: 1.15; }
 .dock-serie .dock-extra { gap: var(--sp-2); margin: 0; }
 .panel:not(.dock) > .dock-extra { gap: var(--sp-2); } .panel:not(.dock) > .dock-extra .altro { margin: 0; } /* fatica dietro un tocco anche nell'elenco (lavori senza RPE previsto) */
 .dock-serie .dock-extra .btn { margin: 0; min-height: 40px; }
@@ -1112,7 +1127,7 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
   animation-name: fade; /* «Annulla» compare sopra il timer senza attraversare i comandi */
 }
 .kb-aperta .dock-serie { bottom: calc(var(--kb) + 64px); padding-bottom: var(--sp-2); border-radius: var(--r-xl); }
-.kb-aperta .dock-serie .rpe, .kb-aperta .dock-serie .dock-extra, .kb-aperta .dock-serie .restpill { display: none; }
+.kb-aperta .dock-serie .rpe, .kb-aperta .dock-serie .dock-extra, .kb-aperta .dock-serie .restpill, .kb-aperta .dock-serie .obiettivo { display: none; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .dock-serie { background: var(--lg-pieno); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px var(--lg-pieno-bordo), var(--lg-ombra); }
 }
@@ -1166,3 +1181,34 @@ textarea.campo-riga { min-height: 44px; resize: none; overflow: hidden; line-hei
    è allineato a sinistra e si stacca dalla card */
 .empty .ebadge { background: var(--fill); color: var(--label-2); }
 .empty .list { text-align: left; background: var(--fill); }
+
+/* fatica dell'ultima serie: nel recupero su una riga sua, altrimenti sotto l'esercizio appena finito */
+.restpill.con-sforzo { flex-wrap: wrap; }
+.restpill .sforzo-ultima, .entry.compatta .sforzo-ultima { flex-basis: 100%; margin: 0; }
+.entry.compatta:has(.sforzo-ultima) { flex-wrap: wrap; }
+.sforzo-ultima .lbl { width: auto; flex: none; margin-right: var(--sp-1); }
+@media (max-width: 374px) { .sforzo-ultima { flex-wrap: wrap; } .sforzo-ultima .lbl { flex-basis: 100%; } }
+
+/* vista grande del recupero (sedutaRecupero.js): fondo pieno, cifre leggibili da un paio di metri */
+.rest-apri { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; min-width: 0; min-height: 44px; }
+.rest-apri > span { display: block; }
+.sh.pieno { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sh.pieno .rec { display: grid; gap: var(--sp-3); text-align: center; }
+.rec-lab { margin: 0; font-weight: 700; color: var(--label-2); text-transform: uppercase; letter-spacing: 0.06em; }
+.rec-tempo { font-family: var(--font-round); font-weight: 700; font-size: min(34vw, 24vh, 10rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.rec-tempo.finito { color: var(--ok); }
+.rec-barra { position: relative; height: 8px; border-radius: 4px; overflow: hidden; }
+.rec-prossima p { margin: 0; }
+.rec-valori { font-family: var(--font-round); font-size: var(--fs-title1); font-weight: 700; }
+.rec .rpe { margin: 0; }
+.rec-azioni .btn { min-height: 64px; font-size: var(--fs-title3); }
+@media (max-height: 640px) { .sh.pieno .rec { gap: var(--sp-2); } .rec-tempo { font-size: 17vh; } .rec-azioni .btn { min-height: 52px; } }
+
+/* editor della scheda: sedute chiudibili */
+.apri-seduta svg { transition: transform var(--dur-s); }
+.apri-seduta[aria-expanded='true'] svg { transform: rotate(90deg); }
+.cell.seduta-scheda { gap: var(--sp-2); }
+.cell.seduta-scheda.prossima .t { font-weight: 700; }
+
+/* Serie lasciata per mancanza di tempo: forma diversa (trattino) oltre al testo «non svolta» */
+.setrow.lasciata .n { box-shadow: none; border: 1.5px dashed var(--fill-2); }

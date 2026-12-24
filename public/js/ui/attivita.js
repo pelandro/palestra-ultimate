@@ -256,9 +256,10 @@ function sezioneOrologio(e) {
     e.status !== 'svolto' || e.actual?.durationMin !== o.durataMin ? box('Durata misurata', String(o.durataMin), 'min') : null,
   ].filter(Boolean);
   const n = e.garminIds?.length || o.n || 1;
-  return h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, 'Dall\'orologio')),
+  const daSalute = e.origine === 'salute' && !e.garminIds?.length;
+  return h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, daSalute ? 'Da Apple Salute' : 'Dall\'orologio')),
     caselle.length ? h('div', { class: 'grid2' }, caselle) : null,
-    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `${n === 1 ? 'Un\'attività' : `${n} attività`} di Garmin: misure dell'orologio${passo ? '; il passo è calcolato da durata e distanza' : ''}${n > 1 && o.fcMedia ? '; il battito medio è pesato sui minuti' : ''}.`));
+    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, daSalute ? `Misure di Apple Salute${passo ? '; il passo è calcolato da durata e distanza' : ''}.` : `${n === 1 ? 'Un\'attività' : `${n} attività`} di Garmin: misure dell'orologio${passo ? '; il passo è calcolato da durata e distanza' : ''}${n > 1 && o.fcMedia ? '; il battito medio è pesato sui minuti' : ''}.`));
 }
 
 export async function detail(ctx, params) {

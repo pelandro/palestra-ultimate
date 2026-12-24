@@ -83,7 +83,7 @@ export function normalizzaRighe(entries, exMap) {
 export function sequenzaSerie(tutte) {
   const entries = tutte.filter(conta);
   const out = [];
-  const vis = (e) => (e.sets || []).filter((s) => !s.deletedAt);
+  const vis = (e) => (e.sets || []).filter((s) => !s.deletedAt && !(s.lasciata && !s.done)); // le serie lasciate non si propongono
   const unita = (e) => (e.laterality === 'unilaterale' && e.plan?.perLato ? 2 : 1);
   const giri = (e) => { const lav = vis(e).filter((s) => !s.warmup); const u = unita(e); const r = []; for (let i = 0; i < lav.length; i += u) r.push(lav.slice(i, i + u)); return r; };
   let i = 0;

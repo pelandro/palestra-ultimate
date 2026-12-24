@@ -1,5 +1,128 @@
 # Cronologia delle modifiche
 
+## 0.52.0
+
+La scheda può finire da sola.
+
+- **Data di chiusura**: nel dettaglio della scheda attuale, «Durata» fa scegliere tra settimane (4, 6 o 8), una data o nessuna. Con le settimane l'app calcola da sola l'ultimo giorno e te lo mostra prima di salvare.
+- **Alla chiusura** la scheda non è più quella attuale e le sue sedute spariscono da Oggi e dal calendario dal giorno dopo. Sedute svolte, versioni e dati restano com'erano; la scheda non viene archiviata.
+- **In Oggi** la data si ricorda negli ultimi 7 giorni e, a scheda chiusa, puoi preparare la prossima, vedere com'è andata o riprenderla. L'ultimo giorno compare anche in «In arrivo» nel Calendario.
+- **«Così anche per le prossime schede»** (spento di default): ogni scheda che diventa attuale riceve da sola durata e data di chiusura.
+- Un tocco sulla pillola del recupero, dato proprio mentre il tempo si aggiornava, poteva andare perso: ora arriva sempre.
+- Le schede con un blocco già impostato non cambiano: non si chiudono finché non lo chiedi. Corretta la data di fine del blocco, che indicava il giorno dopo.
+
+## 0.51.0
+
+Due funzioni per l'app da TestFlight. Nella PWA non cambia nulla.
+
+- **Recupero a schermo bloccato** (iOS 16.2 o più recente): il tempo che manca e la prossima serie compaiono nella schermata di blocco e nella Dynamic Island. Si spegne in Profilo → Impostazioni. Solo il tempo e la serie, senza pulsanti.
+- **Apple Salute** (spento di default, tre interruttori): a seduta chiusa scrive l'allenamento di forza con inizio e fine, senza calorie e senza raddoppiare quello dell'orologio; in Oggi propone il peso corporeo e le corse o gli allenamenti di frisbee registrati da altre app, che aggiungi con un tocco.
+- Cambia una regola del progetto: Apple Salute era escluso.
+
+Correzioni al riquadro fisso di «Fatta» (dalla 0.47):
+- con il testo grande o su schermi stretti si allargava oltre lo schermo: ora carico e ripetizioni vanno uno sotto l'altro quando non ci stanno;
+- la scritta «kg per manubrio» non viene più tagliata;
+- «Prima volta: scegli un carico…» sparisce anche quando il peso si scrive a mano.
+
+Codice nuovo, mai provato su un iPhone vero: finora è verificato solo con prove automatiche e, per la parte Swift, con la build.
+
+## 0.50.0
+
+Più facile trovare e leggere.
+
+- **Catalogo per movimento**: la scheda «Esercizi» si apre su un indice (squat, affondi, anca, spinta, tirata, spalle, braccia, core, salti…) con il numero di esercizi e qualche esempio; l'elenco completo è a un tocco. Ricerca e filtri valgono come prima.
+- **Un colore per lo stesso significato**: ciò che si fa fuori dalla palestra è azzurro anche in Progressi, come l'Ultimate nel Calendario.
+- **Grafico del volume**: il nome della media sta sopra il grafico, non più sulla prima barra, e dice di che media si tratta (al giorno, a settimana, al mese).
+- **Progressi → Esercizi**: la linea dell'andamento è sotto il nome, a tutta larghezza.
+- **Recupero**: «Come stai oggi?» è un pulsante secondario.
+- **Primo avvio**: l'app chiede subito tutti i file che le servono invece di scoprirli un po' alla volta. In una prova con rete lenta simulata circa un decimo in meno; dopo il primo avvio non cambia nulla.
+
+Non ancora provato su un iPhone vero.
+
+## 0.49.0
+
+La scheda si adatta a come ti alleni.
+
+- **Serie diverse nello stesso esercizio**: le ultime serie possono essere più leggere (per esempio 1 × 3 pesante e poi 3 × 5 al 90%) e l'ultima può essere «libera». In seduta il carico delle leggere segue da solo quello della pesante, e la progressione guarda solo la pesante. Le schede di prima restano identiche. Le piramidi crescenti non sono coperte.
+- **«Ho poco tempo»** (menu «⋯» della seduta): dici i minuti che hai e l'app propone che cosa lasciare, prima con superset tra esercizi compatibili, poi con meno serie complementari. Principali, potenza e prevenzione restano; le serie lasciate risultano «non svolte», non vengono cancellate, e c'è «Annulla».
+- **Creazione guidata**: con tre sedute le gambe si allenano due volte (ginocchio e anca) e l'hip thrust non è la prima scelta per la forza dell'anca; in campo si preferisce il Nordic curl. Un nuovo suggerimento nel controllo della scheda segnala le gambe allenate meno di due volte.
+
+Non ancora provato su un iPhone vero.
+
+## 0.48.0
+
+Meno cose da inserire e da cercare.
+
+- **Allenamenti di campo nel calendario** (facoltativo, Impostazioni): nei giorni di campo del profilo compaiono come «previsti»; un tocco e li confermi (minuti dell'ultima volta già scritti, fatica facoltativa), li segni saltati o metti una pausa. Sono solo previsti: contano nel carico quando li confermi.
+- **Schede**: le sedute della scheda attuale si vedono subito, la prossima in evidenza con «Inizia».
+- **Oggi**: per i due esercizi principali c'è l'obiettivo di oggi (carico e ripetizioni), e un solo suggerimento subito sotto la seduta.
+- **Ripristino di un backup**: prima di sostituire, i dati attuali vengono messi da parte per 7 giorni, con «Annulla il ripristino».
+- **Editor della scheda**: le sedute si chiudono in una riga; «Duplica la seduta» e «Duplica scheda».
+
+Correzioni:
+- con i comandi fissi, un secondo «Fatta» dopo + / − / «Copia» ora vale (la protezione dal doppio tocco non si azzerava);
+- il riquadro fisso arriva al fondo anche dove la pagina è più corta dello schermo (iPhone installato);
+- se la chiusura della seduta non si salva, la schermata resta «in corso» con le modifiche e l'allarme, invece di rileggere la versione vecchia e perderle.
+
+Non ancora provato su un iPhone vero.
+
+## 0.47.0
+
+Recupero e «Fatta» sempre nello stesso punto.
+
+- **Comandi fissi in basso**: carico, ripetizioni e «Fatta» stanno sempre nello stesso posto. Erano un'impostazione di prova, ora sono accesi; si spengono in Profilo → Impostazioni.
+- **Vista grande del recupero**: un tocco sul tempo apre cifre grandi, la serie che viene con i dischi, la fatica dell'ultima serie e −15 / +15 / «Salta».
+- **Tre vibrazioni diverse**: serie fatta, recupero finito, record di carico (con un avviso a parole).
+- La notifica di fine recupero (app nativa) dice la serie che viene: «Poi: Back squat · 5 rip · 72,5 kg».
+- La riga della serie in corso non usa più il lime.
+- «Prima volta: scegli un carico…» sparisce appena il carico c'è.
+
+Non ancora provato su un iPhone vero.
+
+## 0.46.0
+
+Guida in seduta e numeri coerenti.
+
+**Obiettivo di oggi**
+- Sopra i campi della serie una riga sola: «5 rip · 72,5 kg» da toccare. Copre l'aumento o la riduzione di carico, la **ripetizione in più** allo stesso carico (doppia progressione, scelta dell'app), la conferma in cima alla fascia, la ripetizione dopo un disagio o vicino a una gara, la prima volta. Non tocca mai i valori scritti da te.
+- Nella testa dell'esercizio resta solo ciò che chiede una scelta (per esempio «Lo hai saltato spesso»).
+
+**Fatica e durata**
+- Finito un esercizio che sale di carico, nel recupero si chiede la fatica dell'ultima serie (un tocco, facoltativo).
+- Se la seduta è rimasta aperta, alla chiusura si propone la durata fino all'ultima serie fatta, correggibile.
+
+**Numeri**
+- Un solo ordine in tutta l'app, serie × ripetizioni · carico («3 × 8 · 20 kg», «8 rip · 20 kg»), con la virgola nei campi.
+- Il «+» del carico usa il passo dell'attrezzo (2 kg con manubri e kettlebell), lo stesso delle proposte.
+- Negli esercizi con un manubrio per mano il campo dice «kg per manubrio».
+- Nelle serie a tempo il pulsante principale è «Avvia».
+
+**Sotto il cofano**
+- Foglio dell'esito e riepilogo di fine seduta in un file a parte (`ui/sedutaFine.js`), obiettivo in `ui/sedutaObiettivo.js`.
+
+## 0.45.0
+
+Affidabilità dei dati e della progressione, campionato, fine seduta.
+
+**Dati al sicuro**
+- Se iOS chiude l'archivio mentre l'app è aperta, l'app **lo riapre e ripete la scrittura**: prima ogni «riprova» falliva fino al riavvio.
+- Una scrittura è riuscita solo quando la transazione è confermata; una lettura o scrittura che non risponde scade invece di restare appesa.
+- Se non si riesce a salvare la seduta, compare un avviso fisso con «Riprova» e «Ricarica l'app», e una copia di emergenza resta sul telefono: alla riapertura la seduta si recupera (solo se più recente di quella salvata).
+
+**Progressione**
+- Niente più **falsi stalli**: «Varia» compare solo dopo 4 sedute di un lavoro di forza allo stesso carico, senza più ripetizioni per serie né meno fatica. Chi aumenta di carico riparte dal basso senza essere segnalato; prevenzione, core, equilibrio, salti e tenute non vanno mai in stallo.
+- **Senza RPE** l'app chiede «quante ripetizioni avevi ancora?» e, se bastano, propone l'aumento da toccare.
+
+**Campionato**
+- I 14 giorni di avvicinamento e il rientro valgono per i tornei e le partite «Principale». Una partita normale ferma gli aumenti solo nei 2 giorni prima (scelta dell'app): prima, con una partita a settimana, non si saliva mai.
+
+**Fine seduta**
+- Dopo l'ultima serie «Annulla» sta sotto «Termina la seduta», che resta visibile e non coperto da un avviso.
+- Dopo «Salva» si torna in cima al riepilogo; «Rispetto all'ultima volta» mostra solo ciò che è cambiato.
+
+**Garmin**
+- Il codice del Worker (`garmin-worker/`) sta nello stesso ramo dell'app.
+
 ## 0.44.0
 
 Revisione dei grafici: forma scelta in base a ciò che i dati devono dire, scale su numeri tondi, nessun numero ripetuto.

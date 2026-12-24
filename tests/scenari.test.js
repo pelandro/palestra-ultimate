@@ -58,10 +58,11 @@ test('sprint di accelerazione: solo con la priorità velocità, al massimo in 2 
 
 test('continuità: a parità di scopo si tengono gli esercizi della scheda attuale e si dice perché', () => {
   const base = bozza(P({ ...ULTIMATE, obiettivoPrimario: 'Forza', esperienzaPalestra: 'Più di 3 anni' }));
-  const principali = tutti(base).filter((pe) => pe.ruolo === 'principale').map((pe) => pe.exerciseId);
+  const principale = (pe) => (pe.ruolo || CATALOGO_MAP.get(pe.exerciseId).ruolo) === 'principale';
+  const principali = tutti(base).filter(principale).map((pe) => pe.exerciseId);
   // un'alternativa per ognuno dei principali scelti, presa dalle alternative dello stesso posto
   const attuale = [];
-  for (const pe of tutti(base).filter((x) => x.ruolo === 'principale')) {
+  for (const pe of tutti(base).filter(principale)) {
     const alt = alternativePosto(base, pe.id, { profilo: P({ ...ULTIMATE, obiettivoPrimario: 'Forza', esperienzaPalestra: 'Più di 3 anni' }), esercizi: CATALOGO }).find((e) => !principali.includes(e.id));
     if (alt) attuale.push(alt.id);
   }

@@ -4,11 +4,13 @@ import { lastPerformance, lastWorkingLoad, righePreviste } from '../core/calc.js
 import { prefillSets } from '../core/programs.js';
 import { dateStr } from '../core/dates.js';
 import { riferimentoCarico, caricoSuggerito, passoPer, istantanea } from '../core/carichi.js';
-import { storicoPerSeduta, valutaEsercizio } from '../core/progressione.js';
+import { storicoPerSeduta, valutaEsercizio, seduteEsercizio } from '../core/progressione.js';
+import { obiettivoSerie } from '../core/obiettivoSerie.js';
 import { faseDelGiorno } from '../core/fase.js';
 import { normalizzaRighe } from '../core/superset.js';
 import { uid } from '../core/ids.js';
 import { stimaSensata } from '../core/stimabile.js';
+import { tipoSerie, caricoLeggero, ripetizioniLeggere, conSerie } from '../core/serieDiverse.js';
 
 const SERIE_LIBERE = 3;
 
@@ -27,15 +29,21 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
   const rif = riferimentoCarico({ workouts, tests: ctx.tests, exerciseId: exercise.id, today: ctx.date, stima: stimaSensata(exercise) });
   const dec = plan ? valutaEsercizio({ pe: { ...plan, exerciseId: exercise.id }, ex: exercise, workouts: storico, fase: ctx.fase, passo }) : null;
   const formula = plan ? caricoSuggerito(rif, plan, { passo }) : null;
+  const obiettivo = plan ? obiettivoSerie({
+    plan, decisione: dec && dec.azione !== 'dati' ? { ...dec, kg: dec.carico?.a ?? null } : null,
+    sedute: seduteEsercizio(storico, exercise.id, plan), formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
+    consentiAumenti: ctx.fase?.consentiAumenti !== false,
+  }) : null;
   const out = {
     ...istantanea(rif),
-    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli } : null,
+    obiettivo,
+    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
     formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
     formulaNota: formula && !formula.kg ? formula.ragione : null,
     fase: ctx.fase.fase,
     passo,
   };
-  return out.ultimo || out.decisione || out.formula || out.riferimento ? out : null;
+  return out.ultimo || out.decisione || out.formula || out.riferimento || out.obiettivo ? out : null;
 }
 
 // `nSets`: numero di serie da creare (per esempio le serie rimaste dopo una sostituzione); altrimenti quelle della prescrizione.
@@ -50,7 +58,9 @@ async function buildEntry(repo, exercise, plan, workouts, now, nSets = null, ctx
   // coppie Dx+Sx: nelle prescrizioni «per lato» e negli esercizi aggiunti a mano; le prescrizioni vecchie contavano le righe e restano così
   const accoppia = unilaterale && (!plan || plan.perLato);
   const n = nSets > 0 ? nSets : righePreviste(plan, exercise.laterality) || SERIE_LIBERE * (accoppia ? 2 : 1);
-  const fill = prefillSets({ ...(plan || {}), sets: n }, exercise.measure, last, { perLato: accoppia });
+  // serie differenziate: le serie pesanti ripartono dalle pesanti dell'ultima volta, mai da quelle leggere
+  const lastPesante = last ? { ...last, sets: last.sets.filter((s) => !s.leggera) } : last;
+  const fill = prefillSets({ ...(plan || {}), sets: n }, exercise.measure, lastPesante?.sets?.length ? lastPesante : last, { perLato: accoppia });
   // Lavori unilaterali: le righe alternano Dx e Sx e ogni coppia è UNA serie (stesso `coppia`): in seduta basta toccare «Fatta» una volta
   // (core/lati.js). Se `nSets` è dispari (sostituzione a metà) l'ultima riga resta da sola.
   if (accoppia) { const sigle = []; fill.forEach((v, i) => { sigle[i >> 1] ||= uid('cp'); v.side = i % 2 === 0 ? 'dx' : 'sx'; v.coppia = sigle[i >> 1]; }); }
@@ -59,7 +69,23 @@ async function buildEntry(repo, exercise, plan, workouts, now, nSets = null, ctx
   const ultimo = exercise.measure === 'kg_reps' || exercise.measure === 'kg_time' ? lastWorkingLoad(storico, exercise.id) : null;
   // `autoLoad`: il peso è solo proposto (non scritto dall'utente), quindi si adegua se cambia nelle serie precedenti
   entry.sets = fill.map((v) => { const load = v.load ?? (v.side && accoppia ? lastWorkingLoad(storico, exercise.id, null, v.side) : ultimo); return newSet({ ...v, load: load ?? null, autoLoad: load != null }, now); });
+  if (plan?.leggere || plan?.ultimaLibera) segnaSerieDiverse(entry, plan, accoppia ? 2 : 1, passoPer(exercise, ctx?.settings));
   return entry;
+}
+
+// Le righe delle serie leggere (le ultime) hanno il carico in percentuale di quello della serie pesante dello stesso lato e le
+// loro ripetizioni; l'ultima serie può essere «libera». `righe`: righe per serie (2 nei lavori «per lato»).
+function segnaSerieDiverse(entry, plan, righe, passo) {
+  const pesanti = [];
+  entry.sets = entry.sets.map((s, i) => {
+    const tipo = tipoSerie(plan, Math.floor(i / righe));
+    const libera = tipo.libera ? { libera: true } : {};
+    if (!tipo.leggera) { pesanti.push(s); return { ...s, ...libera }; }
+    const pesante = [...pesanti].reverse().find((x) => x.side === s.side) || pesanti[pesanti.length - 1];
+    const load = caricoLeggero(pesante?.load, plan.leggere.pct, passo);
+    const r = ripetizioniLeggere(plan);
+    return { ...s, leggera: true, ...libera, load, autoLoad: load != null, reps: r.repsMin ?? r.repsMax ?? s.reps };
+  });
 }
 
 // Riduzione volontaria per una singola data. Restano le serie di prevenzione e mobilità.
@@ -68,8 +94,30 @@ export function sedutaAlleggerita(sessione, exMap) {
     const ex = exMap.get(pe.exerciseId);
     if (!ex || ['mobilita', 'prevenzione'].includes(pe.ruolo || ex.ruolo)) return pe;
     if (ex.laterality === 'unilaterale' && !pe.perLato) return pe; // prescrizioni storiche a righe
-    return { ...pe, sets: Math.max(1, Math.ceil(pe.sets / 2)) };
+    // restano le serie pesanti e si tolgono prima le leggere; in una giornata leggera niente serie «libera»
+    const { ultimaLibera, ...ridotta } = conSerie(pe, Math.max(1, Math.ceil(pe.sets / 2)));
+    return ridotta;
   }) };
+}
+
+// Anteprima per «Oggi»: i due esercizi principali della seduta con il loro obiettivo, calcolato come lo calcolerà la seduta.
+export async function anteprimaObiettivi(repo, { programId, versionId, sessionId, date = dateStr(), quanti = 2 }) {
+  const version = await repo.getVersion(versionId);
+  const session = version?.sessions.find((s) => s.id === sessionId);
+  if (!session) return [];
+  const exercises = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
+  const workouts = await repo.listWorkouts();
+  const ctx = await contestoCarichi(repo, workouts, date);
+  const peso = (pe) => { const ruolo = pe.ruolo || exercises.get(pe.exerciseId)?.ruolo; return ruolo === 'principale' ? 0 : ruolo === 'potenza' ? 1 : ['mobilita', 'prevenzione'].includes(ruolo) ? 3 : 2; };
+  const scelti = session.exercises.map((pe, i) => ({ pe, i, ex: exercises.get(pe.exerciseId) })).filter((x) => x.ex && peso(x.pe) < 3)
+    .sort((a, b) => peso(a.pe) - peso(b.pe) || a.i - b.i).slice(0, quanti);
+  return scelti.map(({ pe, ex }) => {
+    const separa = version.sessions.some((altra) => altra.id !== sessionId && altra.exercises?.some((v) => v.exerciseId === pe.exerciseId));
+    const precedenti = workouts.filter((w) => w.date <= date);
+    const storico = storicoPerSeduta(precedenti, { programId, sessionId, separa });
+    const c = proponiCarico({ exercise: ex, plan: pe, workouts: precedenti, ctx, storico });
+    return { nome: ex.name, proposta: c, plan: pe, misura: ex.measure };
+  });
 }
 
 // `plannedDate`: giorno della seduta prevista che si sta svolgendo (resta collegato anche se poi si cambia la data).

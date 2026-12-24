@@ -1,5 +1,8 @@
 // Profilo: dati atleta (vuoti finché non li inserisci), test, impostazioni, backup e ripristino.
-import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info } from './kit.js';
+import { creaEmergenza } from './emergenza.js';
+import { creaCopie, copiaValida, GIORNI_COPIA } from '../data/copiaRipristino.js';
+import { undoToast } from './comuni.js';
+import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info, askConfirm } from './kit.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
 import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, isProfileEmpty, validaProfilo } from '../core/profile.js';
@@ -12,7 +15,7 @@ import { applyTheme } from './tema.js';
 import { schermoAccesoDisponibile } from './schermo.js';
 import { BARRE, DISCHI_PREDEFINITI, normalizzaDischi } from '../core/dischi.js';
 import { isInstalled } from './oggi.js';
-import { nativa, condividiFileNativo } from './piattaforma.js';
+import { autorizzaSalute, nativa, condividiFileNativo } from './piattaforma.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { FORMATO } from '../core/backup.js';
 import { misureSchermo } from './vista.js';
@@ -239,9 +242,42 @@ export async function dati(ctx, params) {
   return root;
 }
 
+// Gli allenamenti di campo previsti (core/campo.js): interruttore e pause. Si accendono da oggi, mai all'indietro.
+function campoImpostazioni(s, giorni, set, ridisegna) {
+  const sotto = giorni.length ? `Nei giorni ${giorni.map((d) => GIORNI_NOMI[d - 1].slice(0, 3).toLowerCase()).join(', ')} del profilo, da confermare con un tocco`
+    : 'Prima scegli i giorni di allenamento in Profilo → Dati atleta';
+  const pause = s.campoPause || [];
+  return [
+    list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Mostrali nel calendario'), h('div', { class: 's' }, sotto)),
+      switchEl(!!s.campoInCalendario, (v) => set(v ? { campoInCalendario: true, campoDal: dateStr() } : { campoInCalendario: false }), 'Mostra gli allenamenti di campo nel calendario'))),
+    pause.length ? h('div', { class: 'mt-3' }, list(...pause.map((x, i) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, x.al ? `In pausa dal ${formatDate(x.dal)} al ${formatDate(x.al)}` : `In pausa dal ${formatDate(x.dal)}`)),
+      h('button', { class: 'btn sm plain pr-0', onClick: async () => { await set({ campoPause: pause.filter((_, j) => j !== i) }); ridisegna(); } }, 'Togli'))))) : null,
+  ].filter(Boolean);
+}
+
+// Apple Salute (solo app nativa): tre interruttori spenti di default; accendendone uno si chiede il permesso di iOS.
+function saluteImpostazioni(s, set, sw) {
+  const voce = (label, key, sub, permesso, spiega) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label, spiega ? info(label, spiega) : null), h('div', { class: 's' }, sub)),
+    switchEl(!!s[key], async (v) => {
+      await set({ [key]: v });
+      if (!v) return;
+      const r = await autorizzaSalute(permesso);
+      if (!r.disponibile) toast('Apple Salute non è disponibile su questo dispositivo', { duration: 5200 });
+    }, label));
+  return [
+    groupH('Apple Salute'),
+    list(
+      voce('Scrivi gli allenamenti', 'saluteScrivi', 'Forza, con inizio e fine', { scrivi: true }, 'A seduta chiusa scrive in Salute l\'allenamento di forza con inizio e fine, senza calorie (l\'app non le misura). Se un\'altra app, per esempio l\'orologio, ha già lo stesso allenamento, non lo scrive due volte. Le sedute di prima non si aggiungono.'),
+      voce('Proponi il peso di Salute', 'salutePeso', 'Lo confermi tu in Oggi', { peso: true }),
+      voce('Proponi corse e Ultimate', 'saluteAttivita', 'Registrati da altre app', { attivita: true }, 'In Oggi compaiono le corse e gli allenamenti di frisbee degli ultimi giorni registrati in Salute da altre app: li aggiungi con un tocco, poi scrivi la fatica. Con Garmin collegato le attività di Garmin non si ripropongono.')),
+    groupF('Se non vedi niente, controlla i permessi nell\'app Salute → Condivisione → App → Palestra. I dati restano sul telefono.'),
+  ];
+}
+
 export async function impostazioni(ctx) {
   const { repo, app } = ctx;
   let s = await repo.getSettings();
+  const giorniCampo = (await repo.getProfile()).giorniCampo || [];
   const set = async (patch) => { s = await repo.saveSettings(patch); app.settings = s; if ('theme' in patch) applyTheme(s.theme); document.dispatchEvent(new Event('pu-impostazioni')); };
   // (0.42.0) `spiega`: la spiegazione lunga sta dietro «ⓘ» accanto al titolo; sotto resta una riga sola
   const sw = (label, key, sub, spiega) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label, spiega ? info(label, spiega) : null), sub ? h('div', { class: 's' }, sub) : null), switchEl(!!s[key], (v) => set({ [key]: v }), label));
@@ -261,9 +297,11 @@ export async function impostazioni(ctx) {
     h('div', { class: 'group-f' }, 'In seduta, sotto il carico dei lavori con il bilanciere, vedi quali dischi mettere per lato. Separa i valori con un punto e virgola.'),
     nativa() ? h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Barra delle schede di iOS'), h('div', { class: 's' }, 'Usa la barra in vetro liquido del sistema (iOS 26). Se la preferisci com\'era, spegnila: torna quella dell\'app.')), switchEl(s.barraNativa !== false, (v) => set({ barraNativa: v }), 'Barra delle schede di iOS')))) : null,
     nativa() ? h('div', { class: 'mt-3' }, list(
+      h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Recupero a schermo bloccato', info('Recupero a schermo bloccato', 'Con il telefono bloccato o in un\'altra app vedi il tempo che manca e la prossima serie, anche nella Dynamic Island. Serve iOS 16.2; si può spegnere anche dalle Impostazioni di iPhone.')), h('div', { class: 's' }, 'Tempo e prossima serie (iOS 16.2)')), switchEl(s.recuperoBloccoSchermo !== false, (v) => set({ recuperoBloccoSchermo: v }), 'Recupero a schermo bloccato')),
       sw('Avviso a fine recupero', 'avvisoRecupero', 'Notifica anche con lo schermo bloccato', 'Una notifica del telefono quando il recupero finisce, anche con lo schermo bloccato o in un\'altra app. La prima volta iOS chiede il permesso.'),
       sw('Copia automatica dei dati', 'backupAutomatico', 'Una al giorno, sullo stesso telefono', 'Una volta al giorno salva una copia dei dati nella cartella «File» dell\'app (ultime 7 copie). È sullo stesso telefono: non sostituisce il backup salvato altrove.'))) : null,
-    h('div', { class: 'mt-3' }, list(sw('Comandi della serie in basso (prova)', 'comandiInBasso', 'Carico, ripetizioni e «Fatta» fissi in fondo', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Occupano più spazio: se non ti trovi bene, torni a com\'era con un tocco.'))),
+    ...(nativa() ? saluteImpostazioni(s, set, sw) : []),
+    h('div', { class: 'mt-3' }, list(sw('Comandi della serie fissi in basso', 'comandiFissi', '«Fatta» sempre nello stesso punto', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Se li spegni tornano dentro l\'esercizio.'))),
     groupH('Recupero e schermo'),
     list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),
       sw('Schermo sempre acceso in seduta', 'schermoAcceso', schermoAccesoDisponibile() ? 'Usa un po\' più di batteria' : 'Questo browser non lo consente', schermoAccesoDisponibile()
@@ -272,6 +310,8 @@ export async function impostazioni(ctx) {
     h('div', { class: 'ctl-t mt-3' }, 'Recupero predefinito'),
     segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito'),
     h('div', { class: 'group-f' }, 'Si usa quando la scheda non indica il recupero dell\'esercizio.'),
+    groupH('Allenamenti di campo'),
+    ...campoImpostazioni(s, giorniCampo, set, async () => ctx.render()),
     groupH('Promemoria e diario'),
     list(sw('Proponi «Come stai oggi?» in Oggi', 'recoveryPrompt', 'Facoltativo: sonno, stanchezza, indolenzimento')),
     h('div', { class: 'ctl-t mt-3' }, 'Promemoria del backup'),
@@ -330,6 +370,8 @@ export async function backup(ctx) {
   const fileCsv = new File([setsToCsv(workouts)], `palestra-ultimate-serie-${dateStr()}.csv`, { type: 'text/csv' });
   const root = page({ title: 'Backup e dati', back: { href: '#/profilo', label: 'Profilo' } });
   if (app.warn) root.append(notice('danger', app.warn));
+  const carta = await cartaCopia(ctx);
+  if (carta) root.append(carta);
   root.append(h('div', { class: 'card' },
     h('div', { class: 'grid2', style: 'grid-template-columns:repeat(4,1fr);text-align:center' },
       ...[[workouts.length, 'sedute'], [programs.filter((p) => !p.eliminata).length, 'schede'], [events.length, 'attività'], [tests.length, 'test']].map(([n, l]) => h('div', null, h('div', { class: 'mid' }, String(n)), h('div', { class: 'foot' }, l)))),
@@ -342,7 +384,7 @@ export async function backup(ctx) {
   root.append(groupH('Ripristino'), h('div', { class: 'stack' },
     h('label', { class: 'btn gray block', style: 'cursor:pointer' }, icon('carica'), 'Ripristina da backup',
       h('input', { type: 'file', accept: '.json,application/json', class: 'sr', 'aria-label': 'Scegli il file di backup', onChange: (e) => restore(e.target.files[0], ctx, fileBackup) }))),
-    groupF('Sostituisce i dati di questo dispositivo con quelli del file: prima di confermare puoi esportare i dati attuali.'));
+    groupF(`Sostituisce i dati di questo dispositivo con quelli del file. Quelli attuali vengono tenuti da parte per ${GIORNI_COPIA} giorni, così puoi annullare.`));
   root.append(groupH('Conservazione dei dati'), list(
     cell({ title: 'Archivio', value: repo.backend.kind === 'indexeddb' ? 'Sul dispositivo' : 'Temporaneo' }),
     cell({ title: 'Protezione del browser', value: app.persisted === true ? 'Attiva' : isInstalled() ? 'App installata' : 'Non garantita' })));
@@ -371,10 +413,49 @@ async function restore(file, ctx, fileAttuali) {
     h('div', { class: 'stack mt-3' },
       h('button', { class: 'btn gray block', onClick: () => esportaFile(new File([fileAttuali], `palestra-ultimate-prima-del-ripristino-${dateStr()}.json`, { type: 'application/json' }), ctx, { segna: false }) }, icon('scarica'), 'Esporta prima i dati attuali'),
       h('button', { class: 'btn danger block', onClick: async () => {
+        // prima si mette da parte ciò che c'è: senza copia non si sostituisce nulla
+        try { await creaCopie().salva({ at: new Date().toISOString(), backup: JSON.parse(await fileAttuali.text()) }); }
+        catch { toast('Non riesco a mettere da parte i dati attuali: esportali prima con il pulsante sopra'); return; }
         const res = await repo.importBackup(obj);
         close();
-        if (res.ok) { toast('Backup ripristinato'); ctx.app.settings = await repo.getSettings(); applyTheme(ctx.app.settings.theme); ctx.render(); } else toast('Ripristino non riuscito');
+        if (res.ok) {
+          creaEmergenza().togli(); await dopoRipristino(ctx);
+          undoToast('Backup ripristinato', () => annullaRipristino(ctx));
+        } else toast('Ripristino non riuscito');
       } }, 'Sostituisci'))), { label: 'Ripristinare questo backup?' });
+}
+
+async function dopoRipristino(ctx) {
+  ctx.app.settings = await ctx.repo.getSettings();
+  applyTheme(ctx.app.settings.theme);
+  ctx.render();
+}
+
+async function annullaRipristino(ctx) {
+  const copie = creaCopie();
+  const c = await copie.leggi().catch(() => null);
+  if (!c) { toast('La copia non c\'è più'); return; }
+  const res = await ctx.repo.importBackup(c.backup);
+  if (!res.ok) { toast('Non riesco a tornare indietro'); return; }
+  await copie.togli().catch(() => {});
+  toast('Ripristino annullato: ci sono di nuovo i dati di prima');
+  await dopoRipristino(ctx);
+}
+
+// «Annulla il ripristino»: la copia dei dati precedenti resta per qualche giorno.
+async function cartaCopia(ctx) {
+  const copie = creaCopie();
+  const c = await copie.leggi().catch(() => null);
+  if (!c) return null;
+  if (!copiaValida(c, dateStr())) { await copie.togli().catch(() => {}); return null; }
+  const n = validateBackup(c.backup).counts || {};
+  return h('div', { class: 'card mt-4' },
+    h('p', null, `Hai ripristinato un backup il ${formatDate(c.at.slice(0, 10))}.`),
+    h('p', { class: 'foot mt-1' }, `I dati di prima (${n.workouts || 0} sedute, ${n.programs || 0} schede) sono ancora su questo telefono per ${GIORNI_COPIA} giorni.`),
+    h('button', { class: 'btn gray block mt-3', onClick: async () => {
+      if (!(await askConfirm({ title: 'Annullare il ripristino?', text: 'Tornano i dati di prima del ripristino. Quello che hai registrato dopo si perde.', ok: 'Annulla il ripristino', danger: true }))) return;
+      await annullaRipristino(ctx);
+    } }, 'Annulla il ripristino'));
 }
 
 // Chiede al service worker attivo l'impronta dei file in uso.

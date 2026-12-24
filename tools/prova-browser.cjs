@@ -87,11 +87,12 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('ripetizioni (ripetizioni)').click();
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'ripetizioni (ripetizioni)', 'il fuoco deve restare sul campo toccato');
   await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
+  await page.locator('.rpe-toggle').click(); // nei comandi fissi in basso la fatica sta dietro un tocco
   await btn('7', { exact: true }).click();
   await page.getByLabel('carico (kg)').fill('20');
   await btn('Fatta', { exact: true }).click();
   await page.waitForSelector('.setrow.done');
-  assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» va salvato');
+  assert.match(await page.locator('.setrow.done').first().textContent(), /8 rip · 20 kg/, 'il valore scritto subito prima di «Fatta» va salvato');
   // timer di recupero partito da solo
   await page.waitForSelector('.restpill');
   const t1 = await page.locator('.restpill .time').textContent();
@@ -109,7 +110,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Fatta', { exact: true }).click();
   await page.getByLabel('carico (kg)').fill('22,5'); await page.getByLabel('carico (kg)').press('Tab');
   await btn('Aumenta carico').click();
-  assert.equal(await page.getByLabel('carico (kg)').inputValue(), '25', 'Stepper +2,5 da 22,5');
+  assert.equal(await page.getByLabel('carico (kg)').inputValue(), '24,5', 'goblet squat: il passo di manubri e kettlebell è 2 kg, con la virgola');
   await btn('Fatta', { exact: true }).click();
   await page.getByLabel('durata (secondi)').fill('30'); await page.getByLabel('durata (secondi)').press('Tab');
   // lavoro unilaterale: una serie comprende Dx e Sx insieme, con un solo «Fatta» (niente scelta del lato)
@@ -232,13 +233,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('ripetizioni (ripetizioni)').fill('12');
   await btn('Fatta', { exact: true }).click();
   await page.waitForSelector('.setrow.done');
-  assert.match(await page.locator('.setrow.done').first().textContent(), /76 kg \(corpo\) × 12/, 'peso corporeo inserito in automatico');
+  assert.match(await page.locator('.setrow.done').first().textContent(), /12 rip · 76 kg \(corpo\)/, 'peso corporeo inserito in automatico');
   // con una zavorra, il carico scritto vale così com'è
   await page.locator('.setrow:not(.done)').first().click();
   await page.getByLabel('carico (kg)').fill('86');
   await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
   await btn('Fatta', { exact: true }).click();
-  assert.match(await page.locator('.setrow.done').nth(1).textContent(), /86 kg × 8/);
+  assert.match(await page.locator('.setrow.done').nth(1).textContent(), /8 rip · 86 kg/);
   await page.locator('.sessionbar').getByRole('button', { name: 'Termina' }).click();
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForSelector('text=Serie svolte');
@@ -776,6 +777,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('button[aria-label^="Togli il filtro"]').count(), 0, 'azzerando non resta nessun filtro');
   // attrezzatura: con il profilo vuoto non esclude nulla; con un'attrezzatura indicata nasconde solo ciò che manca e lo dice
   await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ attrezzatura: [] }); });
+  await vai('esercizi/per/tutti'); // (0.50) il catalogo si apre sull'indice per movimento: l'elenco completo ha la sua pagina
   await page.reload(); await page.waitForSelector('.page');
   const totale = await page.locator('.rowmain').count();
   await page.getByRole('button', { name: 'Filtri' }).click();
@@ -894,6 +896,61 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Esci senza salvare').click();
   await page.waitForFunction(() => location.hash === '#/schede');
 
+  console.log('10c. Durata e chiusura della scheda (0.52.0)');
+  {
+    // contesto a parte: dati propri, orologio della pagina spostabile (la chiusura dipende dal giorno)
+    const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT', serviceWorkers: 'block' });
+    const pg = await c2.newPage();
+    pg.on('pageerror', (e) => errori.push(`pageerror [10c]: ${e.message}`));
+    await pg.clock.setFixedTime(new Date(2026, 9, 5, 9)); // lunedì 5 ottobre 2026
+    const scatto = async (nome) => { await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, `${nome}.png`) }); };
+    await pg.goto(base); await pg.waitForSelector('text=Benvenuto');
+    const idS = await pg.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+      const repo = createRepo(await openBackend());
+      const { program } = await repo.createProgram({ name: 'Forza autunno', sessions: [{ id: 's1', name: 'Seduta A', order: 0, weekdays: [1, 4], exercises: [{ id: 'pe1', exerciseId: 'back_squat', sets: 3, repsMin: 5, repsMax: 8, rpe: 8, restSec: 150 }] }] });
+      await repo.setCurrentProgram(program.id);
+      return program.id;
+    });
+    const apri = async () => { await pg.goto(`${base}#/schede/${idS}`); await pg.locator('.cell:has-text("Durata")').first().click(); await pg.waitForSelector('.sheet:has-text("Durata e chiusura")'); };
+    const chiudiOk = () => pg.waitForSelector('.sheet', { state: 'detached' });
+    await apri();
+    assert.match(await pg.locator('.sheet [data-fine]').textContent(), /Si chiude domenica 15 novembre/, 'sei settimane da lunedì 5 ottobre');
+    await pg.locator('.sheet').getByRole('button', { name: '4 sett.' }).click();
+    assert.match(await pg.locator('.sheet [data-fine]').textContent(), /Si chiude domenica 1 novembre/, 'la data segue la durata');
+    await pg.locator('.sheet').getByRole('switch', { name: 'Così anche per le prossime schede' }).click();
+    await scatto('49a-chiusura-foglio');
+    for (const w of [320, 390]) { await pg.setViewportSize({ width: w, height: 844 }); assert.ok(await pg.evaluate(() => { const b = document.querySelector('.sheet'); return b.scrollWidth <= b.clientWidth + 1; }), `il foglio sta in ${w} px`); }
+    await pg.locator('.sheet').getByRole('button', { name: 'Salva' }).click(); await chiudiOk();
+    await pg.waitForSelector('.cell:has-text("Si chiude da sola il 1 novembre")');
+    await scatto('49b-chiusura-scheda');
+    // ultima settimana: la data si ricorda in Oggi e nel Calendario
+    await pg.clock.setFixedTime(new Date(2026, 9, 29, 9));
+    await pg.goto(base + '#/oggi'); await pg.reload();
+    await pg.waitForSelector('.cell:has-text("La scheda si chiude domenica 1 novembre")');
+    await scatto('49c-chiusura-avviso');
+    await pg.goto(base + '#/calendario'); await pg.waitForSelector('.cell:has-text("Ultimo giorno della scheda")');
+    // dopo la data: la scheda si chiude da sola e si può riprendere
+    await pg.clock.setFixedTime(new Date(2026, 10, 3, 9));
+    await pg.goto(base + '#/oggi'); await pg.reload();
+    await pg.waitForSelector('.card:has-text("Scheda conclusa")');
+    assert.equal(await pg.locator('text=Inizia la seduta').count(), 0, 'nessuna seduta proposta dopo la chiusura');
+    await scatto('49d-scheda-conclusa');
+    await pg.getByRole('button', { name: 'Riprendi questa' }).click();
+    await pg.waitForSelector('text=Ripresa: si chiude il 30 novembre');
+    await pg.waitForSelector('.card:has-text("Scheda conclusa")', { state: 'detached' });
+    // una data scelta a mano; senza data non si salva
+    await apri();
+    await pg.locator('.sheet').getByRole('button', { name: 'Data', exact: true }).click();
+    await pg.locator('.sheet').getByRole('button', { name: 'Salva' }).click();
+    await pg.waitForSelector('.sheet:has-text("Scegli l\'ultimo giorno.")');
+    await pg.getByLabel('Ultimo giorno').fill('2026-12-20');
+    await scatto('49e-chiusura-data');
+    await pg.locator('.sheet').getByRole('button', { name: 'Salva' }).click(); await chiudiOk();
+    await pg.waitForSelector('.cell:has-text("Fino al 20 dicembre")');
+    await c2.close();
+  }
+
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
   await vai('oggi');
   const seme = await page.evaluate(async () => {
@@ -1001,18 +1058,18 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // gli esercizi non ancora iniziati sono una riga compatta: si apre toccandola (e diventa quello in corso)
   assert.equal(await page.locator('.entry.compatta:has-text("Back squat")').count() + await page.locator('.entry:not(.compatta):has-text("Back squat")').count(), 1, 'una sola card per il back squat');
   if (await page.locator('.entry.compatta:has-text("Back squat")').count()) await page.getByRole('button', { name: 'Apri Back squat' }).click();
-  assert.ok(await page.locator('button.chip:has-text("Prova 102,5 kg")').count(), 'la proposta di salire compare come tocco, non applicata da sola');
+  assert.ok(await page.locator('button.chip:has-text("Prova 3 rip · 102,5 kg")').count(), 'la proposta di salire compare come tocco, non applicata da sola');
   assert.equal(await page.locator('.entry:has-text("Back squat") .setrow:has-text("102,5")').count(), 0, 'il carico non è stato cambiato in silenzio');
   await shot('55-seduta-proposta');
-  await page.locator('.entry:has-text("Back squat") button:has-text("Perché?")').click();
+  await page.locator('.dock-serie button:has-text("Perché?")').click();
   await page.waitForSelector('.sheet:has-text("Massimale testato")');
   assert.ok(await page.locator('.sheet:has-text("Massimale stimato")').count(), 'provato e stimato sono distinti');
   assert.ok(await page.locator('.sheet:has-text("Ultimo carico usato")').count());
   await shot('56-seduta-perche');
   await btn('Chiudi').click();
-  await page.locator('button.chip:has-text("Prova 102,5 kg")').click();
-  await page.waitForSelector('.entry:has-text("Back squat") .tag:has-text("102,5 kg applicato")');
-  assert.equal(await page.locator('.entry:has-text("Back squat") input[aria-label^="ripetizioni"]').inputValue(), '3', 'applicare l’aumento riporta le ripetizioni al minimo');
+  await page.locator('button.chip:has-text("Prova 3 rip · 102,5 kg")').click();
+  await page.waitForSelector('.dock-serie .tag:has-text("102,5 kg applicato")');
+  assert.equal(await page.locator('.dock-serie input[aria-label^="ripetizioni"]').inputValue(), '3', 'applicare l’aumento riporta le ripetizioni al minimo');
   // riscaldamento: si aggiunge in più (anche più volte, con carichi diversi), non conta nelle serie e non toglie serie di lavoro
   const card = page.locator('.entry:has-text("Back squat")');
   const lavoro = () => card.evaluate((el) => [...el.querySelectorAll('.setrow:not(.warm), .panel')].filter((x) => !/Riscaldamento/.test(x.classList.contains('panel') ? x.querySelector('.head').textContent : '')).length);
@@ -1030,7 +1087,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('carico (kg)').fill('60'); await page.getByLabel('carico (kg)').press('Tab');
   await page.locator('.panel button:has-text("Fatta")').click();
   assert.equal(await card.locator('.setrow.warm').count(), 2, 'due serie di riscaldamento');
-  assert.match(await card.locator('.setrow.warm').nth(0).textContent(), /40 kg × 8/);
+  assert.match(await card.locator('.setrow.warm').nth(0).textContent(), /8 rip · 40 kg/);
   assert.match(await card.locator('.setrow.warm').nth(1).textContent(), /60 kg/, 'carichi diversi nei due riscaldamenti');
   assert.equal(await lavoro(), serieLavoroPrima, 'le serie di lavoro sono le stesse di prima: il riscaldamento si aggiunge, non ne toglie');
   const txt = await page.locator('.sessionbar .meta').innerText();
@@ -1147,16 +1204,15 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.entry:has(.namebtn:text-is("Panca con manubri")) .tag:text("Superset")');
   assert.ok(await page.locator('.panel:has-text("Poi: Rematore con appoggio al petto, senza recupero")').count(), 'dopo la prima serie si passa all\'altro esercizio');
   await shot('63-superset-seduta');
-  await page.locator('.entry:has(.namebtn:text-is("Panca con manubri")) .panel button:has-text("Fatta")').click();
-  await page.waitForSelector('.entry:has(.namebtn:text-is("Rematore con appoggio al petto")) .panel');
+  await page.locator('.dock-serie .panel button:has-text("Fatta")').click();
+  await page.waitForSelector('.dock-serie .dock-titolo b:text-is("Rematore con appoggio al petto")');
   assert.equal(await page.locator('.restpill').count(), 0, 'nessun recupero a metà giro');
-  assert.equal(await page.locator('.entry:has(.namebtn:text-is("Panca con manubri")) .panel').count(), 0, 'il pannello è passato al secondo esercizio');
   // tra le due serie del giro passa il tempo dell'esercizio: un secondo «Fatta» entro 400 ms nello stesso punto è un doppio tocco
   // accidentale e viene ignorato apposta (0.11.0). Il pannello del secondo esercizio si centra proprio dove stava il primo «Fatta».
   await page.waitForTimeout(500);
-  await page.locator('.entry:has(.namebtn:text-is("Rematore con appoggio al petto")) .panel button:has-text("Fatta")').click();
+  await page.locator('.dock-serie .panel button:has-text("Fatta")').click();
   await page.waitForSelector('.restpill');
-  await page.waitForSelector('.entry:has(.namebtn:text-is("Panca con manubri")) .panel', { timeout: 3000 });
+  await page.waitForSelector('.dock-serie .dock-titolo b:text-is("Panca con manubri")', { timeout: 3000 });
   await shot('64-superset-recupero-fine-giro');
 
   console.log('10f. Movimento e gesti: annulla dopo «Fatta», pannello trascinato, ritorno al punto, tocco sulla sezione, movimento ridotto');
@@ -1171,11 +1227,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   console.log('   ok: annulla dopo «Fatta»');
   // il recupero resta visibile fuori dalla seduta e riporta alla seduta
   await page.locator('.panel button:has-text("Fatta")').first().click();
-  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
+  await page.locator('.entry:has(.setrow.attiva) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto i comandi fissi
   await page.getByText('Avvia recupero').click();
   await vai('calendario');
   await page.waitForSelector('#restmini');
   await shot('65-recupero-fuori-dalla-seduta');
+  // il tocco va alla pillola intera, mai alla cifra che si riscrive ogni mezzo secondo (in WebKit si perdeva)
+  assert.equal(await page.evaluate(() => { const b = document.querySelector('#restmini .time').getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id; }), 'restmini', 'il tocco sul tempo arriva alla pillola');
   await page.locator('#restmini').click();
   await page.waitForSelector('.sessionbar');
   // anche mentre la seduta entra animata il timer resta in basso, dentro lo schermo
@@ -1185,7 +1243,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('#restmini').count(), 0, 'sulla seduta c\'è il timer grande, non la pillola');
   console.log('   ok: recupero fuori dalla seduta');
   // un pannello si chiude trascinandolo verso il basso dalla maniglia
-  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
+  await page.locator('.entry:has(.setrow.attiva) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto i comandi fissi
   await page.waitForSelector('.sheet .grab');
   await fermo();
   const gb = await page.locator('.sheet .grab').boundingBox();
@@ -1198,7 +1256,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('#app[inert]').count(), 0, 'chiuso il pannello, l\'app torna utilizzabile');
   console.log('   ok: pannello trascinato');
   // un trascinamento corto non chiude: il pannello torna su
-  await page.locator('.entry:has(.panel) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto la barra fissa
+  await page.locator('.entry:has(.setrow.attiva) button[aria-label^="Azioni per"]').first().click(); // l'esercizio in corso: sempre in vista, mai sotto i comandi fissi
   await page.waitForSelector('.sheet .grab');
   await fermo();
   const gb2 = await page.locator('.sheet .grab').boundingBox();
@@ -1211,14 +1269,14 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForFunction(() => !document.querySelector('#layer .sh'));
   console.log('   ok: trascinamento corto');
   // tornando indietro si ritrova il punto della lista in cui si era
-  await vai('esercizi');
+  await vai('esercizi/per/tutti');
   await page.waitForSelector('.list .cell');
   await page.evaluate(() => { document.getElementById('view').scrollTop = 900; });
   const scrollPrima = await page.evaluate(() => document.getElementById('view').scrollTop);
   const voce = page.locator('a.rowmain[href^="#/esercizi/"]').filter({ has: page.locator('.t') });
   const visibile = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.rowmain[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
   await voce.nth(visibile).click();
-  await page.waitForSelector('.nav .back');
+  await page.waitForSelector('#view .vista-esercizio');
   await page.locator('.nav .back').click();
   await page.waitForSelector('.list .cell');
   await page.waitForTimeout(150);

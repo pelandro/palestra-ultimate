@@ -1,0 +1,7 @@
+name = "palestra-ultimate-garmin"
+main = "src/index.js"
+compatibility_date = "2026-11-25"
+
+[vars]
+# più origini separate da virgola: la PWA e l'app per iPhone (TestFlight)
+APP_ORIGIN = "https://palestra-ultimate.ale-spiritigliozzi.workers.dev,capacitor://localhost"

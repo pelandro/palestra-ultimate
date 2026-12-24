@@ -1,4 +1,5 @@
 // Test atletici: registrazione, storico e confronto (solo tra risultati omogenei).
+import { numeroIt } from '../core/calc.js';
 import { h, icon, page, section, list, cell, empty, openSheet, sheetBar, askConfirm, toast, groupF, navButton } from './kit.js';
 import { replace } from './dom.js';
 import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue, STRUMENTI_TEST, metodoTest, nomeMetodo, stessoMetodo } from '../core/testAtletici.js';
@@ -58,7 +59,7 @@ export async function openTestForm(ctx, opts = {}) {
         } }, types.map((x) => h('option', { value: x.id, selected: x.id === d.typeId }, x.label)), h('option', { value: '__nuovo' }, 'Nuovo tipo di test…'))),
         h('div', { class: 'grid2' },
           h('label', { class: 'field' }, h('span', null, 'Data'), h('input', { type: 'date', value: d.date, max: dateStr(), onInput: (e) => { d.date = e.target.value; } })),
-          h('label', { class: 'field' }, h('span', null, `Risultato (${t.unit})`), h('input', { type: 'text', inputmode: 'decimal', value: d.value ?? '', placeholder: t.unit, autofocus: true, onInput: (e) => { const v = Number(e.target.value.trim().replace(',', '.')); d.value = Number.isFinite(v) ? v : null; } }))),
+          h('label', { class: 'field' }, h('span', null, `Risultato (${t.unit})`), h('input', { type: 'text', inputmode: 'decimal', value: numeroIt(d.value), placeholder: t.unit, autofocus: true, onInput: (e) => { const v = Number(e.target.value.trim().replace(',', '.')); d.value = Number.isFinite(v) ? v : null; } }))),
         t.sided ? h('div', null, h('div', { class: 'flabel' }, 'Lato'), h('div', { class: 'chips' }, [['dx', 'Destra'], ['sx', 'Sinistra']].map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(d.side === k), onClick: () => { d.side = k; draw(); } }, l)))) : null,
         t.needsExercise ? h('div', { class: t.needsReps ? 'grid2' : '' },
           h('div', { class: 'field' }, h('span', null, 'Esercizio'), h('button', { class: 'btn gray block', style: 'justify-content:flex-start', onClick: async () => { const ex = await pickExercise(repo, { title: 'Esercizio della prova' }); if (ex) { exMap.set(ex.id, ex); d.exerciseId = ex.id; d.protocol = ''; d.instrument = ''; draw(); } } }, d.exerciseId ? exMap.get(d.exerciseId)?.name : 'Scegli…')),

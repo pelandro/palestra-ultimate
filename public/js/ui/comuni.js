@@ -1,42 +1,54 @@
 // Componenti condivisi tra le schermate.
+import { allineaSalute } from './salute.js';
 import { h, icon, openSheet, tile, list, cell, sheetBar, toast, notice, info } from './kit.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, ruoloDi, senzaCodiciFonte } from '../core/catalog.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { describePlan } from '../core/programs.js';
-import { kgFmt } from '../core/calc.js';
+import { numeroIt } from '../core/calc.js';
 import { formatDate } from '../core/dates.js';
 import { finishWorkout, suggestStatus } from '../core/workout.js';
 import { mappaEsercizio } from './mappaMuscoli.js';
 
+// Un solo ordine in tutta l'app: serie × ripetizioni (o secondi) · carico. Una serie sola: «5 rip · 72,5 kg».
+function parti(s, measure) {
+  const kg = s.load > 0 ? `${numeroIt(Math.round(s.load * 100) / 100)} kg${s.autoBodyweight ? ' (corpo)' : ''}` : '— kg';
+  const dur = `${s.durationSec ?? '—'} s`;
+  if (measure === 'kg_reps') return { q: `${s.reps ?? '—'}`, unita: ' rip', carico: kg };
+  if (measure === 'reps') return { q: `${s.reps ?? '—'}`, unita: ' rip', carico: '' };
+  if (measure === 'time') return { q: dur, unita: '', carico: '' };
+  return { q: dur, unita: '', carico: kg };
+}
+const componi = (p, n) => `${n > 1 ? `${n} × ` : ''}${p.q}${n > 1 && p.carico ? '' : p.unita}${p.carico ? ` · ${p.carico}` : ''}`;
+
 export function setText(s, measure) {
   const side = s.side ? `${s.side === 'dx' ? 'Dx' : 'Sx'} · ` : '';
-  const kg = s.load > 0 ? `${kgFmt(s.load)} kg${s.autoBodyweight ? ' (corpo)' : ''}` : '— kg';
-  const dur = `${s.durationSec ?? '—'} s`;
-  if (measure === 'kg_reps') return `${side}${kg} × ${s.reps ?? '—'}`;
-  if (measure === 'reps') return `${side}${s.reps ?? '—'} rip`;
-  if (measure === 'time') return side + dur;
-  return `${side}${kg} · ${dur}`;
+  return side + componi(parti(s, measure), 1);
 }
 
-// Serie di una seduta in poche parole: le uguali di seguito si raggruppano («20 kg × 8 (×3)»), al massimo `massimo` gruppi.
-// Un lavoro unilaterale si legge «5 per lato» o «Dx 5 · Sx 4», non come righe separate.
+// Serie di una seduta in poche parole: le uguali di seguito si raggruppano («3 × 8 · 20 kg»), al massimo `massimo` gruppi.
+// Un lavoro unilaterale si legge «5 rip per lato» o «Dx 5 rip / Sx 4 rip», non come righe separate.
 export function serieRaggruppate(righe, measure, { massimo = 3 } = {}) {
   const voci = [];
   for (let i = 0; i < righe.length; i++) {
     const x = righe[i];
     const y = righe[i + 1];
     if (x.side && y?.side && y.side !== x.side) {
-      const dx = setText({ ...(x.side === 'dx' ? x : y), side: null }, measure);
-      const sx = setText({ ...(x.side === 'sx' ? x : y), side: null }, measure);
-      voci.push(dx === sx ? `${dx} per lato` : `Dx ${dx} · Sx ${sx}`);
+      const dx = parti(x.side === 'dx' ? x : y, measure);
+      const sx = parti(x.side === 'sx' ? x : y, measure);
+      if (componi(dx, 1) === componi(sx, 1)) voci.push({ chiave: `l:${componi(dx, 1)}`, testo: (n) => `${componi(dx, n)} per lato` });
+      else voci.push({ chiave: `d:${componi(dx, 1)}/${componi(sx, 1)}`, testo: (n) => `${n > 1 ? `${n} × (` : ''}Dx ${componi(dx, 1)} / Sx ${componi(sx, 1)}${n > 1 ? ')' : ''}` });
       i += 1;
-    } else voci.push(setText(x, measure));
+    } else {
+      const p = parti(x, measure);
+      const lato = x.side ? `${x.side === 'dx' ? 'Dx' : 'Sx'} · ` : '';
+      voci.push({ chiave: lato + componi(p, 1), testo: (n) => lato + componi(p, n) });
+    }
   }
   const gruppi = [];
-  for (const t of voci) {
-    if (gruppi.length && gruppi[gruppi.length - 1].t === t) gruppi[gruppi.length - 1].n += 1; else gruppi.push({ t, n: 1 });
+  for (const v of voci) {
+    if (gruppi.length && gruppi[gruppi.length - 1].chiave === v.chiave) gruppi[gruppi.length - 1].n += 1; else gruppi.push({ ...v, n: 1 });
   }
-  return gruppi.slice(0, massimo).map((g) => (g.n > 1 ? `${g.t} (×${g.n})` : g.t)).join(' · ') + (gruppi.length > massimo ? ' …' : '');
+  return gruppi.slice(0, massimo).map((g) => g.testo(g.n)).join('; ') + (gruppi.length > massimo ? ' …' : '');
 }
 
 export function effortText(s) {
@@ -160,6 +172,7 @@ export async function conControlloSeduta(ctx, avvia) {
       h('button', { class: 'btn gray block', onClick: async () => {
         // chiude la vecchia con l'esito che le sue serie suggeriscono (come «Chiudi» in seduta), poi ne inizia una nuova
         try { await ctx.repo.saveWorkout(finishWorkout(running, esito, new Date().toISOString())); } catch { toast('Non riesco a chiudere quella seduta: riprova'); return; }
+        allineaSalute(ctx.repo, running.id).catch(() => {});
         close(); toast(`«${running.name}» chiusa come ${NOME_ESITO[esito]}`); avvia();
       } }, `Chiudi quella (${NOME_ESITO[esito]}) e inizia`),
       h('button', { class: 'btn plain block', onClick: () => { close(); avvia(); } }, 'Tienile aperte tutte e due'),

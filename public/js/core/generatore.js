@@ -73,7 +73,7 @@ const MODELLI_CAMPO = {
   3: [
     ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'tirata', 'core', 'adduttori'],
     ['frenata', 'forzaAnca', 'unilaterale', 'spinta', 'ischio', 'polpaccio'],
-    ['saltoOrizzontale', 'potenzaAnca', 'laterale', 'tirata', 'core', 'spalla'],
+    ['saltoOrizzontale', 'potenzaAnca', 'laterale', 'spinta', 'tirata', 'core', 'spalla'],
   ],
   4: [
     ['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'core', 'ischio'],
@@ -146,6 +146,10 @@ function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), p
     (e) => (campo && e.ambito !== 'ultimate' ? 1 : 0),
     (e) => (tenuta(e) ? 1 : 0),
     (e) => (continuita.size && !continuita.has(e.id) ? 1 : 0),
+    // come «forza principale» d'anca prima stacchi e stacco rumeno: l'hip thrust è un complemento, non un sostituto (MB8)
+    (e) => (posto === 'forzaAnca' && e.id === 'hip_thrust' ? 1 : 0),
+    // ischiocrurali per chi gioca: il Nordic (con la sua progressione) è il lavoro con le prove di efficacia (MB13, MB38)
+    (e) => (posto === 'ischio' && campo && e.id !== 'nordic_curl' ? 1 : 0),
     (e) => Math.abs((e.level || 1) - ideale),
     // a pari distanza: il più semplice, salvo la forza principale di chi ha già esperienza (serve un esercizio caricabile)
     (e) => (POSTI_PRINCIPALI.has(posto) && ctx.livello && ctx.livello !== 'principiante' ? -(e.level || 1) : (e.level || 1)),

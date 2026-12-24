@@ -33,6 +33,20 @@ export async function avvisoRecuperoNativo(secondi, { titolo = 'Recupero finito'
 }
 export const annullaAvvisoRecupero = () => { nativo('annullaAvviso'); };
 
+// Live Activity del recupero (app nativa, iOS 16.2+): orari in millisecondi e la serie che viene, a parole. Vero se il sistema la mostra.
+export async function mostraAttivitaRecupero(dati) {
+  const r = await nativo('attivitaRecupero', dati);
+  return !!r?.mostrata;
+}
+export const chiudiAttivitaRecupero = () => { nativo('chiudiAttivita'); };
+
+// Apple Salute (app nativa, spenta di default). La pagina decide che cosa scrivere e che cosa proporre (core/salute.js).
+export const autorizzaSalute = async (cosa) => (await nativo('saluteAutorizza', cosa)) ?? { ok: false, disponibile: false };
+export const scriviAllenamentoSalute = (dati) => nativo('saluteScrivi', dati);
+export const eliminaAllenamentoSalute = (id) => nativo('saluteElimina', { id });
+export const pesoDaSalute = () => nativo('salutePeso');
+export const attivitaDaSalute = async (dal) => (await nativo('saluteAttivita', { dal }))?.attivita ?? [];
+
 // Copia automatica dei dati: una volta al giorno, nella cartella dell'app (visibile in «File»). Vero se è stata scritta.
 export async function salvaBackupNativo(nome, testo) {
   const r = await nativo('salvaBackup', { nome, testo });

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BLOCCO_PRECARICO } from '../tools/precache.js';
 
 const radice = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const leggi = (f) => fs.readFileSync(path.join(radice, f), 'utf8');
@@ -124,7 +125,7 @@ test('fondo dello schermo e navigazione con modifiche non salvate: le regole res
   // seduta: doppio tocco e salvataggio fallito
   const seduta = leggi('public/js/ui/seduta.js');
   assert.match(seduta, /if \(doppioTocco\(ev\)\) return;/);
-  assert.match(seduta, /toast\(!ok \? 'Non sono riuscito a salvare: riprova'/, 'nessun «Seduta salvata» se la scrittura fallisce');
+  assert.match(leggi('public/js/ui/sedutaFine.js'), /const ok = await persist\([^\n]*\n[^\n]*\n\s*toast\(!ok \? 'Non sono riuscito a salvare: riprova'/, 'nessun «Seduta salvata» se la scrittura fallisce');
   assert.match(seduta, /await codaSalvataggi;\n  let w = await repo\.getWorkout\(id\);/, 'la seduta si rilegge dopo le scritture in coda');
 });
 
@@ -184,9 +185,9 @@ test('0.13.0: riscaldamento aggiunto (mai trasformato), serie Dx + Sx, schermo i
   const files = [];
   const giro = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) giro(p); else if (/\.(js|html|css)$/.test(f.name)) files.push(p); } };
   giro(dir);
-  const consentiti = ['core/garmin.js', 'ui/garmin.js', 'main.js', 'ui/profilo.js', 'ui/recupero.js', 'ui/azioni.js', 'data/repo.js', 'core/parametri.js', 'core/resoconto.js', 'core/proposteAI.js', 'ui/resoconto.js', 'ui/assistente.js', 'core/insieme.js', 'core/suggerimenti.js', 'ui/oggi.js', 'ui/attivita.js', 'core/eventi.js'].map((x) => path.join(dir, 'js', x));
+  const consentiti = ['core/garmin.js', 'ui/garmin.js', 'main.js', 'ui/profilo.js', 'ui/recupero.js', 'ui/azioni.js', 'data/repo.js', 'core/parametri.js', 'core/resoconto.js', 'core/proposteAI.js', 'ui/resoconto.js', 'ui/assistente.js', 'core/insieme.js', 'core/suggerimenti.js', 'ui/oggi.js', 'ui/attivita.js', 'core/eventi.js', 'core/salute.js', 'ui/salute.js'].map((x) => path.join(dir, 'js', x));
   for (const f of files) {
-    const src = fs.readFileSync(f, 'utf8');
+    const src = fs.readFileSync(f, 'utf8').replace(BLOCCO_PRECARICO, ''); // l'elenco dei file da precaricare non è un riferimento
     if (!consentiti.includes(f)) assert.doesNotMatch(src, /garmin/i, `${path.relative(radice, f)}: riferimento a Garmin fuori dai file del collegamento`);
     assert.doesNotMatch(src, /GARMIN_PERSONAL_API_KEY|personalapitoken|connectapi\.garmin|ApiKey /i, `${path.relative(radice, f)}: nessuna chiave né indirizzo di Garmin nel browser (si passa dal Worker)`);
   }

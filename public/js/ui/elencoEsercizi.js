@@ -38,13 +38,13 @@ function rigaEsercizio(e, { apri, preferito, onStella, nota = '', senzaGruppo = 
  * @param {string} [o.etichettaRicerca] nome accessibile del campo di ricerca
  * @param {boolean} [o.inCima]        nella vista «Tutti», senza ricerca né filtri: preferiti e recenti (pochi) sopra l'elenco completo
  */
-export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti', etichettaRicerca = 'Cerca un esercizio', inCima = false, stelleVuote = true }) {
+export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPreferito, prefer = [], vista = 'tutti', etichettaRicerca = 'Cerca un esercizio', inCima = false, stelleVuote = true, indice = null, segnaposto }) {
   const f = { ...FILTRI_VUOTI, vista };
   let fav = [...preferiti];
   let pannelloAperto = false;
   const haAttrezzatura = attrezzaturaPresente(profilo);
 
-  const cerca = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': etichettaRicerca, onInput: (ev) => { f.query = ev.target.value; disegna(); } });
+  const cerca = h('input', { type: 'search', enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: segnaposto || 'Cerca: nome, muscolo (schiena, bicipiti…), movimento', 'aria-label': etichettaRicerca, onInput: (ev) => { f.query = ev.target.value; disegna(); } });
   const vistaBox = h('div');
   const filtriBtn = h('button', { class: 'btn sm gray filtribtn', onClick: () => { pannelloAperto = !pannelloAperto; disegna(); } });
   const barra = h('div', { class: 'filtribar nowrap' }, vistaBox, filtriBtn); // vista e «Filtri» sulla stessa riga
@@ -134,6 +134,8 @@ export function elencoEsercizi({ all, preferiti, recenti, profilo, apri, salvaPr
       if (stelle.length) blocchi.push(['Preferiti', stelle]);
       if (rec.length) blocchi.push(['Recenti', rec]);
     }
+    // catalogo (0.50): senza ricerca né filtri si parte dall'indice per movimento, non dall'elenco di tutti
+    if (completo && indice) { replace(corpo, indice()); return; }
     const resto = suggeriti.length ? risultato.items.filter((e) => !suggeriti.includes(e)) : risultato.items;
     replace(corpo,
       blocchi.map(([titolo, voci]) => [h('div', { class: 'group-h' }, titolo), h('div', { class: 'list' }, ...voci.map(riga))]),

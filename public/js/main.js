@@ -2,6 +2,7 @@
 import { copiaAutomatica } from './ui/copiaAutomatica.js';
 import { openBackend } from './data/backends.js';
 import { createRepo } from './data/repo.js';
+import { creaEmergenza, recuperaEmergenza } from './ui/emergenza.js';
 import { h, clear, icon, skeleton, toast, chiudiPannelli, pannelliAperti, chiudiPannelliConConferma } from './ui/kit.js';
 import * as oggi from './ui/oggi.js';
 import * as calendario from './ui/calendario.js';
@@ -26,6 +27,7 @@ import { disegnaBarra, trascinaBarra, riduciAlloScorrimento, luceAlTocco } from 
 import { indietroConGesto } from './ui/gesti.js';
 import { restMini } from './ui/restmini.js';
 import { avviaBarraNativa } from './ui/barraNativa.js';
+import { nativa, chiudiAttivitaRecupero } from './ui/piattaforma.js';
 
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
@@ -58,6 +60,7 @@ const ROUTES = [
   ['schede/:id/resoconto', resoconto.view, 'schede', true],
   ['esercizi', esercizi.list, 'schede', true],
   ['esercizi/nuovo', esercizi.form, 'schede', false],
+  ['esercizi/per/:m', esercizi.list, 'schede', true], // un movimento del catalogo (o «tutti»)
   ['esercizi/:id', esercizi.detail, 'schede', true],
   ['esercizi/:id/modifica', esercizi.form, 'schede', false],
   ['progressi', progressi.riepilogo, 'progressi', true],
@@ -268,10 +271,16 @@ async function boot() {
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';
+  // una seduta che l'archivio non era riuscito a salvare torna al suo posto prima di disegnare le schermate
+  let recuperata = null;
+  if (backend.kind === 'indexeddb') recuperata = await recuperaEmergenza(app.repo, creaEmergenza()).catch(() => null);
   app.repo.verificaIntegrita().catch(() => { /* il controllo è un aiuto: se fallisce l'app funziona lo stesso */ });
+  await app.repo.chiudiSchedeScadute().catch(() => []); // una scheda oltre la data di chiusura scelta si chiude prima di disegnare Oggi
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
   copiaAutomatica(app.repo, app.settings);
+  // app nativa: un conto rimasto sulla schermata di blocco senza recupero in corso si toglie
+  if (nativa()) app.repo.inProgress().then((w) => { if (!(w?.rest && Date.parse(w.rest.endsAt) > Date.now())) chiudiAttivitaRecupero(); }).catch(() => {});
   avviaBarraNativa({ schede: TABS, vai: vaiAScheda, abilitata: () => app.settings?.barraNativa !== false });
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }
@@ -280,13 +289,18 @@ async function boot() {
   restMini.avvia(app);
   registraSW();
   await render();
+  if (recuperata) toast('Ho recuperato la seduta che non si era salvata');
   // Dati Garmin: aggiornamento automatico (solo se collegato e se serve); la pagina Progressi si ridisegna se è aperta e senza pannelli
   const ridisegnaSeServe = () => { if ((location.hash.startsWith('#/progressi') || location.hash === '' || location.hash.startsWith('#/oggi') || location.hash.startsWith('#/calendario')) && !document.querySelector('#layer .sheet')) render(); };
   const garminAuto = () => garmin.aggiornaSeServe({ repo: app.repo }, { dopo: ridisegnaSeServe });
   // le attività dell'orologio già salvate (anche prima di questa versione) entrano nel calendario all'apertura, senza aspettare un aggiornamento
   garmin.registraAttivita({ repo: app.repo }).then((n) => { if (n) ridisegnaSeServe(); });
   garminAuto();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') garminAuto(); });
+  document.addEventListener('visibilitychange', () => { 
+    if (document.visibilityState !== 'visible') return;
+    garminAuto();
+    app.repo.chiudiSchedeScadute().then((chiuse) => { if (chiuse.length) ridisegnaSeServe(); }).catch(() => {});
+  });
 }
 
 boot();

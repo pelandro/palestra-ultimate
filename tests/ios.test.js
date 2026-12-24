@@ -152,3 +152,24 @@ test('App Store Connect: il token è un JWT ES256 valido e la chiave non finisce
   assert.ok(crypto.verify('sha256', Buffer.from(`${i}.${c}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(f, 'base64url')), 'firma valida');
   assert.ok(!/BEGIN (EC )?PRIVATE KEY/.test(leggi('ios-app/scripts/asc.mjs')));
 });
+
+test('0.51: estensione del recupero e Apple Salute nel progetto, permessi spiegati, metodi usati dalla pagina', () => {
+  const pbx = leggi('ios-app/ios/App/App.xcodeproj/project.pbxproj');
+  for (const f of ['RecuperoAttributes.swift', 'AttivitaRecupero.swift', 'Salute.swift', 'RecuperoWidget.swift']) assert.match(pbx, new RegExp(`${f.replace('.', '\\.')} in Sources`), f);
+  assert.equal(pbx.match(/RecuperoAttributes\.swift in Sources \*\/,/g).length, 2, 'i dati del recupero si compilano nell\'app e nell\'estensione');
+  assert.match(pbx, /productType = "com\.apple\.product-type\.app-extension"/);
+  assert.match(pbx, /Embed Foundation Extensions/);
+  assert.match(pbx, /PRODUCT_BUNDLE_IDENTIFIER = "\$\(APP_BUNDLE_ID\)\.widgets"/);
+  assert.match(pbx, /APP_BUNDLE_ID = it\.palestraultimate\.app;/);
+  assert.match(pbx, /CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements/);
+  // il flusso passa l'identificativo base: passare PRODUCT_BUNDLE_IDENTIFIER darebbe lo stesso identificativo all'estensione
+  const w = leggi('.github/workflows/testflight.yml');
+  assert.match(w, /APP_BUNDLE_ID="\$BUNDLE_ID"/);
+  assert.doesNotMatch(w, /PRODUCT_BUNDLE_IDENTIFIER=/);
+  assert.match(leggi('ios-app/ios/App/App/App.entitlements'), /com\.apple\.developer\.healthkit/);
+  const plist = leggi('ios-app/ios/App/App/Info.plist');
+  for (const k of ['NSSupportsLiveActivities', 'NSHealthShareUsageDescription', 'NSHealthUpdateUsageDescription']) assert.ok(plist.includes(k), k);
+  assert.match(leggi('ios-app/ios/App/RecuperoWidget/Info.plist'), /com\.apple\.widgetkit-extension/);
+  // mai calorie: l'app non le misura
+  assert.doesNotMatch(leggi('ios-app/ios/App/App/Salute.swift'), /activeEnergyBurned|totalEnergyBurned|HKQuantity\(unit: \.kilocalorie/);
+});

@@ -19,11 +19,18 @@ export const PARAMETRI = {
   'carico.passoKg': { v: 2.5, fonte: 'scelta', nota: 'Salto minimo tra due carichi con bilanciere, trap bar, cavi e macchine.' },
   'carico.passoManubriKg': { v: 2, fonte: 'scelta', nota: 'Salto minimo con manubri e kettlebell.' },
 
+  // ---- Serie differenziate
+  'serie.leggeraPctMin': { v: 50, fonte: 'scelta', nota: 'Percentuale minima del carico della serie pesante che si può indicare per le serie leggere.' },
+  'serie.leggeraPctMax': { v: 100, fonte: 'scelta', nota: 'Percentuale massima: al 100% le serie cambiano solo per le ripetizioni.' },
+  'serie.leggeraPctProposta': { v: 90, fonte: 'scelta', nota: 'Valore che compare accendendo le serie leggere: si cambia liberamente.' },
+
   // ---- Progressione
   'progressione.sedute': { v: 2, fonte: 'scelta', nota: 'Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola.' },
   'progressione.eccessoRpe': { v: 1, fonte: 'scelta', nota: 'Sforzo oltre l\'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre.' },
+  'progressione.margineMinimo': { v: 2, fonte: 'scelta', nota: 'Senza un RPE obiettivo, dopo la domanda «quante ripetizioni avevi ancora?» servono almeno 2 ripetizioni di riserva per proporre un aumento.' },
   'progressione.seduteQualita': { v: 4, fonte: 'scelta', nota: "Salti, lanci senza carico e mobilità: dopo 4 sedute con tutte le serie completate si propone una variante più impegnativa (da semplice a complesso). Si valutano dalla qualità, non dalle ripetizioni: le ricerche non danno un numero di sedute." },
   'stallo.sedute': { v: 4, fonte: 'scelta', nota: 'Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l\'ottava e la dodicesima (MB24).' },
+  'stallo.rpeMeno': { v: 1, fonte: 'scelta', nota: 'Stesso carico e stesse ripetizioni con uno sforzo (RPE) più basso di almeno 1 punto contano come progresso, non come stallo.' },
   'saltato.finestra': { v: 3, fonte: 'scelta', nota: 'Finestra delle ultime 3 sedute in cui era previsto l\'esercizio, per contare quante volte è stato saltato.' },
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
 
@@ -40,9 +47,15 @@ export const PARAMETRI = {
   'volume.similiSeduta': { v: 4, fonte: 'scelta', nota: 'Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile.' },
 
   // ---- Calendario
+  'durata.pausaFinaleMin': { v: 20, fonte: 'scelta', nota: 'Se dall\'ultima serie fatta sono passati più di 20 minuti, alla chiusura si propone la durata fino all\'ultima serie (correggibile).' },
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },
+  'fase.giorniPrimaPartita': { v: 2, fonte: 'scelta', nota: 'Una partita non «Principale» non apre i 14 giorni di avvicinamento: conta solo nei 2 giorni prima (niente aumenti), coerente con le 48 ore di MB25. Altrimenti con una partita a settimana non si salirebbe mai.' },
   'fase.giorniDopoTorneo': { v: 4, fonte: 'scelta', nota: 'Nei 4 giorni dopo un torneo si valuta il rientro.' },
+  'salute.pesoGiorniMax': { v: 30, fonte: 'scelta', nota: 'Una pesata di Apple Salute più vecchia di 30 giorni non si propone per il profilo.' },
+  'salute.pesoDifferenzaKg': { v: 0.5, fonte: 'scelta', nota: 'Il peso di Salute si propone se differisce di almeno 0,5 kg da quello del profilo: sotto è la variazione di un giorno.' },
+  'salute.giorniAttivita': { v: 7, fonte: 'scelta', nota: 'Corse e allenamenti di frisbee di Apple Salute non ancora nell\'app si propongono in Oggi per 7 giorni (oggi compreso).' },
+  'salute.stessoInizioMin': { v: 20, fonte: 'scelta', nota: 'Una corsa di Salute che inizia entro 20 minuti da una già registrata quel giorno è la stessa: non si propone.' },
   'campo.giorniPromemoria': { v: 2, fonte: 'scelta', nota: "Un allenamento di Ultimate abituale (giorni di campo del profilo) non registrato si ricorda in Oggi nei 2 giorni successivi, poi il promemoria sparisce: dopo, minuti e fatica sono difficili da ricordare." },
   'carico.giorniFinestra': { v: 7, fonte: 'scelta', nota: 'Il carico recente si guarda sugli ultimi 7 giorni (non sulla settimana di calendario): di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota.' },
   'carico.finestrePrecedenti': { v: 3, fonte: 'scelta', nota: 'Il «solito» dell\'atleta è la media dei 3 periodi di 7 giorni precedenti (o delle 3 settimane precedenti nei Progressi), contando solo quelli con carico registrato.' },
@@ -87,6 +100,7 @@ export const PARAMETRI = {
   // ---- Controllo della scheda (core/qualitaProgramma.js) e durata stimata (core/durata.js)
   'qualita.oreDistanzaCampo': { v: 3, fonte: 'documento', rif: 'MB35', nota: "Palestra esplosiva e allenamento di campo nello stesso giorno: si suggerisce di separarli di almeno 3 ore. Nello studio l'interferenza con la forza esplosiva non era significativa con almeno 3 ore di distanza; l'aerobico studiato non equivale a un allenamento di Ultimate." },
   'qualita.orePrimaGara': { v: 48, fonte: 'documento', rif: 'MB25', nota: "Tra una seduta di forza o potenza per le gambe e una partita si lasciano almeno 48 ore: è il recupero più usato dai tecnici, non una soglia sperimentale." },
+  'qualita.seduteGambe': { v: 3, fonte: 'scelta', nota: "Con almeno 3 sedute, per chi gioca o punta sulla forza, l'app segnala se la forza per le gambe non ha almeno 2 esposizioni, una di ginocchio e una d'anca (le 2 esposizioni da MB32; la soglia delle 3 sedute è una scelta dell'app)." },
   'qualita.frequenzaForza': { v: 2, fonte: 'documento', rif: 'MB32', nota: "Se la forza è una priorità, la scheda la allena in almeno 2 sedute a settimana (ACSM 2026: almeno 2 sedute a settimana per la forza)." },
   'qualita.prevenzioneSettimana': { v: 1, fonte: 'documento', rif: 'MB38', nota: "Almeno una seduta a settimana con un lavoro per ischiocrurali o adduttori: i protocolli studiati in stagione scendono a 1 volta a settimana e funzionano con la continuità." },
   'qualita.squilibrioRapporto': { v: 2, fonte: 'scelta', nota: "Serie di spinta oltre il doppio di quelle di tirata (o viceversa), o di ginocchio oltre il doppio di quelle d'anca: si chiede se è voluto. Non è un limite: le ricerche fornite non danno un rapporto ideale." },
@@ -152,6 +166,7 @@ export const PARAMETRI = {
   'blocco.settimaneMin': { v: 2, fonte: 'scelta', nota: "Durata minima di un blocco di scheda che l'utente può impostare, in settimane." },
   'blocco.settimaneMax': { v: 16, fonte: 'scelta', nota: "Durata massima di un blocco di scheda che l'utente può impostare, in settimane." },
   'blocco.settimanePredefinite': { v: 6, fonte: 'scelta', nota: "Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile)." },
+  'chiusura.avvisoGiorni': { v: 7, fonte: 'scelta', nota: "Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo)." },
   'mappa.livelli': { v: 3, fonte: 'scelta', nota: "Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto." },
   'test.recuperoTraProveSec': { v: 120, fonte: 'scelta', nota: "Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare)." },
 };

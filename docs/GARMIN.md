@@ -52,4 +52,4 @@ Un record per giorno (`garmin-AAAA-MM-GG` nell'archivio `kv`; riscaricare lo ste
 - Nessuno scraping, nessuna API non ufficiale, nessun campo manuale al posto dei dati Garmin.
 
 ## Pubblicare il Worker
-Vedi `garmin-worker/README.md` sul ramo `feat/garmin-personal-api` (anche dal sito Cloudflare, senza installare nulla; la cartella e il ramo di produzione vanno impostati nelle impostazioni dei build). Le attività richiedono la versione del Worker di dicembre 2026 (commit «attività dell'orologio»): con un Worker precedente la categoria «Attività» risulta «non arrivata» e il resto funziona come prima.
+Vedi `garmin-worker/README.md` (anche dal sito Cloudflare, senza installare nulla; la cartella e il ramo di produzione vanno impostati nelle impostazioni dei build). Le attività richiedono la versione del Worker di dicembre 2026 (commit «attività dell'orologio»): con un Worker precedente la categoria «Attività» risulta «non arrivata» e il resto funziona come prima.
