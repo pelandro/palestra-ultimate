@@ -173,3 +173,55 @@ test('0.51: estensione del recupero e Apple Salute nel progetto, permessi spiega
   // mai calorie: l'app non le misura
   assert.doesNotMatch(leggi('ios-app/ios/App/App/Salute.swift'), /activeEnergyBurned|totalEnergyBurned|HKQuantity\(unit: \.kilocalorie/);
 });
+
+// certificati finti, solo la parte pubblica, fatti per questa prova
+const CERT_QUI = `-----BEGIN CERTIFICATE-----
+MIIBnjCCAUOgAwIBAgIUb6pVo4JpyCPH4mASznv0CFr2FoMwCgYIKoZIzj0EAwIw
+IzEhMB8GA1UEAwwYQ2VydGlmaWNhdG8gZGkgcHJvdmEgdW5vMCAXDTI2MTIyNDE4
+NDU1OVoYDzIxMjYxMTMwMTg0NTU5WjAjMSEwHwYDVQQDDBhDZXJ0aWZpY2F0byBk
+aSBwcm92YSB1bm8wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATDoaE+yCQdDi6b
+MpFQR4NT5WFbmhr9BcldUvh6nVlP1UebOhfgJCWUjqZrKYq6qiYCUFdnCfCYSpmK
+FjQl25++o1MwUTAdBgNVHQ4EFgQUR2GygfjyLLktlqGvl9c4MEOLFp4wHwYDVR0j
+BBgwFoAUR2GygfjyLLktlqGvl9c4MEOLFp4wDwYDVR0TAQH/BAUwAwEB/zAKBggq
+hkjOPQQDAgNJADBGAiEAps9+DIRuAcQLL3RI78fDAtLbpV9RaPFsHwJe8CC4PSIC
+IQCqtz32ypu9fMcSGe83/v6+3VIwrJmLVdpMi0hAw2xdUw==
+-----END CERTIFICATE-----`;
+const CERT_ALTRO = `-----BEGIN CERTIFICATE-----
+MIIBnTCCAUOgAwIBAgIURFSBuPR02tLLz89cFvbc3AOp2QAwCgYIKoZIzj0EAwIw
+IzEhMB8GA1UEAwwYQ2VydGlmaWNhdG8gZGkgcHJvdmEgZHVlMCAXDTI2MTIyNDE4
+NDU1OVoYDzIxMjYxMTMwMTg0NTU5WjAjMSEwHwYDVQQDDBhDZXJ0aWZpY2F0byBk
+aSBwcm92YSBkdWUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQK2DIlxAq8B5VU
+tkZs8WU+dBztCTza/Nl3j4bImB14nz3eQmQYg4T/BM2BPC0zycPLeMyth9IXnzOJ
+hMIl7Hoeo1MwUTAdBgNVHQ4EFgQUx81Ae/hGXeeKCZ+T/+zkHWcz4nMwHwYDVR0j
+BBgwFoAUx81Ae/hGXeeKCZ+T/+zkHWcz4nMwDwYDVR0TAQH/BAUwAwEB/zAKBggq
+hkjOPQQDAgNIADBFAiEAnXKwmrdMFcGYeqQ/xLKk0gw9XOo9bE9F1DY89fueaYoC
+ICN6Vo+NOiy/AG3SeGIrlO/MxQl61Yb59MrHrh/vMAad
+-----END CERTIFICATE-----`;
+
+test('TestFlight: si revoca solo il certificato di sviluppo creato su quel Mac, mai quelli di distribuzione o di altri', async () => {
+  const { serialiCreatiQui, daRevocare } = await import('../ios-app/scripts/asc.mjs');
+  const identita = `Policy: Code Signing
+  1) 625B7F797A550CA8E4436E66244755252D27DEE1 "Apple Development: Created via API (PROVA12345)"
+     1 identities found
+  1) 625B7F797A550CA8E4436E66244755252D27DEE1 "Apple Development: Created via API (PROVA12345)"
+     1 valid identities found`;
+  const qui = serialiCreatiQui(identita, `${CERT_QUI}\n${CERT_ALTRO}`);
+  assert.deepEqual(qui, ['6FAA55A38269C823C7E26012CE7BF4085AF61683'], 'solo quello di cui il Mac ha la chiave, una volta');
+  const c = (id, certificateType, serialNumber) => ({ id, attributes: { certificateType, serialNumber } });
+  const account = [
+    c('nostro', 'DEVELOPMENT', '6FAA55A38269C823C7E26012CE7BF4085AF61683'),
+    c('distribuzione', 'DISTRIBUTION', '6FAA55A38269C823C7E26012CE7BF4085AF61683'),
+    c('altro-progetto', 'DEVELOPMENT', '445481B8F474DAD2CBCFCF5C16F6DCDC03A9D900'),
+  ];
+  assert.deepEqual(daRevocare(qui, account).map((x) => x.id), ['nostro']);
+  assert.deepEqual(daRevocare(['00AB'], [c('zeri', 'IOS_DEVELOPMENT', 'ab')]).map((x) => x.id), ['zeri'], 'gli zeri iniziali non contano');
+  assert.deepEqual(serialiCreatiQui('     0 identities found', CERT_QUI), []);
+});
+
+test('TestFlight: la revoca parte anche se la build fallisce e non fa nulla fuori dalle macchine di GitHub', async () => {
+  const w = leggi('.github/workflows/testflight.yml');
+  assert.match(w, /if: always\(\) && steps\.archivio\.outcome != 'skipped'[\s\S]{0,120}asc\.mjs certificati/);
+  const { execFileSync } = await import('node:child_process');
+  const uscita = execFileSync(process.execPath, [path.join(radice, 'ios-app/scripts/asc.mjs'), 'certificati'], { encoding: 'utf8', env: { PATH: process.env.PATH, RUNNER_ENVIRONMENT: 'self-hosted' } });
+  assert.match(uscita, /nessun certificato revocato/);
+});

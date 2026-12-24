@@ -98,6 +98,7 @@ jobs:
           printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
       - name: Archivio firmato
+        id: archivio
         working-directory: ios-app/ios/App
         run: |
           xcodebuild archive \
@@ -138,6 +139,12 @@ jobs:
       - name: Gruppo interno di TestFlight (facoltativo)
         continue-on-error: true
         run: node ios-app/scripts/asc.mjs gruppo
+      # La firma automatica crea un certificato di sviluppo nuovo su ogni Mac di GitHub: si revoca quello, e solo quello,
+      # anche se la build è fallita. Apple ne permette pochi e senza questo passo i caricamenti si bloccano.
+      - name: Revoca del certificato di sviluppo creato da questa build
+        if: always() && steps.archivio.outcome != 'skipped'
+        continue-on-error: true
+        run: node ios-app/scripts/asc.mjs certificati
       - name: Pulizia della chiave
         if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"

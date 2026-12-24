@@ -193,8 +193,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   console.log('8. Test atletici');
   await vai('progressi/test');
   await btn('Registra un risultato').click();
+  // il campo «Risultato» ha il fuoco automatico: WebKit può applicarlo in ritardo, al primo disegno, e riportare lì il cursore
+  // mentre la prova scrive già il protocollo (i due testi finivano nello stesso campo). Si aspetta che il pannello sia disegnato.
+  await fermo();
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
   await sheet().locator('label.field', { hasText: 'Risultato' }).locator('input').fill('40,5');
   await sheet().locator('label.field', { hasText: 'Protocollo' }).locator('input').fill('mani sui fianchi, 3 prove');
+  assert.equal(await sheet().locator('label.field', { hasText: 'Risultato' }).locator('input').inputValue(), '40,5', 'il risultato resta nel suo campo');
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForTimeout(500);
   await page.waitForSelector('.cell:has-text("CMJ")');
