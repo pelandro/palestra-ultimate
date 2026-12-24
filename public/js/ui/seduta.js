@@ -10,7 +10,7 @@ import { entryFor } from '../data/sessione.js';
 import { creaEmergenza } from './emergenza.js';
 import { indicazioneFase, FASI } from '../core/fase.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
-import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
+import { tocco, conferma, compare, vibra, riduci, segnale } from './movimento.js';
 import { avvisoRecuperoNativo, annullaAvvisoRecupero } from './piattaforma.js';
 import { restMini } from './restmini.js';
 import { schermoAcceso } from './schermo.js';
@@ -23,6 +23,8 @@ import { rampaRiscaldamento } from '../core/rampa.js';
 import { p as par } from '../core/parametri.js';
 import { faseDelGiorno, FASI_SENZA_AUMENTI } from '../core/fase.js';
 import { rigaObiettivo, testoSerie } from './sedutaObiettivo.js';
+import { apriRecupero } from './sedutaRecupero.js';
+import { workoutRecords } from '../core/tendenze.js';
 import { apriEsito, riepilogoSeduta, esitoEsercizio } from './sedutaFine.js';
 import { passoPer, unitaCarico } from '../core/carichi.js';
 import { ruoloDi } from '../core/catalog.js';
@@ -102,16 +104,19 @@ export async function view(ctx, { id }) {
   let annullaFinale = null; // () => void
   // dopo l'ultima serie di un esercizio che sale di carico si chiede la fatica, nel recupero (decide la progressione)
   let chiediSforzo = null; // { eid, ids }
+  const recordSegnati = new Set(); // esercizi per cui il segnale di record è già partito in questa seduta
+  let ultimaUnita = null; // { eid, ids }: la serie appena fatta (nella vista grande del recupero si può segnarne la fatica)
+  let vistaRecupero = null;
   let tenuta = null; // conto alla rovescia di una serie a tempo: { uid, eid, passi, i, endsAt, tempoEl, nomeEl }
   let tenutaTick = null;
   let recBtn = null; // pulsante «Avvia il recupero» nella barra
   const extraAperti = new Set(); // serie per cui l'utente ha aperto «Nota e disagio»
   const latiAperti = new Set(); // serie accoppiate (Dx e Sx) di cui l'utente vuole vedere i lati separati
 
-  // Comandi in basso (prova, impostazione «comandiInBasso»): carico, ripetizioni e «Fatta» della serie in corso stanno fissi in fondo,
+  // Comandi in basso (impostazione «comandiFissi», accesa di default dalla 0.47.0): carico, ripetizioni e «Fatta» della serie in corso stanno fissi in fondo,
   // sempre nello stesso punto; sopra scorre l'elenco. È lo stesso pannello di sempre (stessa logica), cambia solo dove sta.
   // Dx e Sx con valori diversi restano nell'elenco, dove c'è più spazio per i due lati.
-  const dockOn = () => live() && settings.comandiInBasso === true;
+  const dockOn = () => live() && settings.comandiFissi !== false;
   const inDock = (u) => dockOn() && !!u && !(u.coppia && (latiAperti.has(u.id) || latiDiversi(u)));
   const rpeAperti = new Set(); // serie per cui l'utente ha aperto la riga della fatica (nel dock è chiusa finché non serve)
   const dockBox = h('div', { class: 'dock-serie', hidden: true, role: 'region', 'aria-label': 'Serie in corso' });
@@ -383,17 +388,17 @@ export async function view(ctx, { id }) {
     // la pillola piccola tiene il tempo anche se si esce dalla seduta
     restMini.imposta(r && live() ? { workoutId: w.id, endsAt: r.endsAt, nome: w.name } : null);
     if (!r || !live()) { replace(pill); return; }
-    const time = h('div', { class: 'time num' });
-    const lab = h('div', { class: 'lab' });
+    const time = h('span', { class: 'time num' });
+    const lab = h('span', { class: 'lab' });
     // dopo il recupero: quale esercizio e quale serie (così non serve scorrere per saperlo)
-    const dopo = prossima() ? h('div', { class: 'next' }, `Poi: ${prossima()}`) : null;
+    const dopo = prossima() ? h('span', { class: 'next' }, `Poi: ${prossima()}`) : null;
     const barra = h('i');
     const an = annullaNelTimer && annullaNelTimer.rest === r && Date.now() < annullaNelTimer.fino ? annullaNelTimer : null;
     const annullaBtn = an ? h('button', { class: 'btn sm plain annulla-rec', onClick: () => { annullaNelTimer = null; an.fn(); } }, 'Annulla') : null;
     const sforzo = chiediSforzo ? rigaSforzo() : null;
     const box = h('div', { class: `restpill${sforzo ? ' con-sforzo' : ''}`, role: 'timer', 'aria-label': 'Timer di recupero' },
       h('div', { class: 'restbar', 'aria-hidden': 'true' }, barra),
-      h('div', { class: 'grow' }, lab, time, dopo),
+      h('button', { class: 'grow rest-apri', 'aria-label': 'Apri il recupero a tutto schermo', onClick: apriVista }, lab, time, dopo),
       an ? h('span', { class: 'sr', role: 'status' }, an.testo) : null,
       annullaBtn,
       h('button', { class: 'iconbtn', 'aria-label': 'Togli 15 secondi', onClick: () => shiftRest(-15) }, '−15'),
@@ -411,7 +416,7 @@ export async function view(ctx, { id }) {
       lab.textContent = 'Recupero finito';
       time.textContent = `+${clock(-left)}`;
       box.classList.add('done');
-      if (!beeped && left > -2000) { beeped = true; if (settings.restSound) beep(); vibra([120, 80, 120]); }
+      if (!beeped && left > -2000) { beeped = true; if (settings.restSound) beep(); segnale('recupero'); }
       if (left < -120000) stopRest();
     };
     upd();
@@ -434,6 +439,42 @@ export async function view(ctx, { id }) {
     const val = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(u.righe[0], e.measure);
     // con i valori pronti bastano quelli (il numero della serie è già nel pannello sotto)
     return val.includes('—') ? `serie ${lav.findIndex((x) => x.id === u.id) + 1} di ${lav.length}` : val;
+  }
+  // Tutto ciò che serve a preparare la serie che viene: per la vista grande e per la notifica sullo schermo bloccato.
+  function prossimaCompleta() {
+    const e = w.entries.find((x) => x.sets.some((z) => z.id === active));
+    const u = e && unitaDi(e, active);
+    if (!e || !u) return null;
+    const lav = unitaSerie(e).filter((x) => !x.warmup);
+    const val = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(u.righe[0], e.measure);
+    const r = usaDischi(exMap.get(e.exerciseId)) ? dischiPerLato(Number(u.righe[0].load), { barraKg, dischi: dischiKg }) : null;
+    return { nome: e.exerciseName, serie: u.warmup ? 'riscaldamento' : `serie ${lav.findIndex((x) => x.id === u.id) + 1} di ${lav.length}`,
+      valori: val.includes('—') ? null : val, dischi: r ? testoDischi(r) : null };
+  }
+  function sforzoUltima() {
+    const s = ultimaUnita;
+    const e = s && w.entries.find((x) => x.id === s.eid);
+    const riga = e?.sets.find((x) => x.id === s.ids[0] && x.done && !x.deletedAt);
+    if (!riga) return null;
+    return {
+      etichetta: `Fatica della serie appena fatta (${rpeMode.toUpperCase()})`,
+      opzioni: rpeMode === 'rpe' ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4],
+      scelto: riga[rpeMode] ?? null,
+      scegli: (v) => {
+        chiediSforzo = null;
+        mutateEntry(s.eid, (x) => s.ids.reduce((acc, id) => updateSet(acc, id, { [rpeMode]: v }, nowIso()), x));
+        redrawEntry(s.eid); drawRest(); drawBar();
+      },
+    };
+  }
+  function apriVista() {
+    if (!w.rest) return;
+    vistaRecupero = apriRecupero({
+      clock,
+      dati: () => (w.rest && live() ? { endsAt: w.rest.endsAt, durationSec: w.rest.durationSec, prossima: prossimaCompleta(), sforzo: sforzoUltima() } : null),
+      sposta: shiftRest,
+      salta: stopRest,
+    });
   }
   function startRest(sec) {
     w = { ...w, rest: { endsAt: new Date(Date.now() + sec * 1000).toISOString(), durationSec: sec } };
@@ -459,7 +500,8 @@ export async function view(ctx, { id }) {
   function avvisaFineRecupero() {
     if (!settings.avvisoRecupero || !w.rest) return;
     const secondi = (Date.parse(w.rest.endsAt) - Date.now()) / 1000;
-    if (secondi >= 1) avvisoRecuperoNativo(secondi, { testo: prossima() ? `Poi: ${prossima()}` : 'Tocca a te.' });
+    const n = prossimaCompleta();
+    if (secondi >= 1) avvisoRecuperoNativo(secondi, { testo: n ? `Poi: ${[n.nome, n.valori || n.serie].join(' · ')}` : 'Tocca a te.' });
   }
 
   // ---- una card per esercizio
@@ -630,7 +672,7 @@ export async function view(ctx, { id }) {
     drawDock();
   }
 
-  // ---- comandi della serie in basso (impostazione «comandiInBasso»): lo stesso pannello, in una zona fissa sopra l'area sicura.
+  // ---- comandi della serie in basso (impostazione «comandiFissi»): lo stesso pannello, in una zona fissa sopra l'area sicura.
   // Il timer di recupero sta nella stessa zona, sopra i comandi: durante il recupero si può già sistemare la serie dopo.
   function drawDock() {
     if (!dockOn()) return;
@@ -872,7 +914,6 @@ export async function view(ctx, { id }) {
     ultimaFatta = { t: adesso(), x: ev?.clientX ?? 0, y: ev?.clientY ?? 0 };
     ultimoFatto = e.id;
     unlockAudio();
-    tocco();
     const s = u.righe[0];
     const ultimaRiga = u.righe[u.righe.length - 1];
     const restPrima = w.rest;
@@ -891,6 +932,7 @@ export async function view(ctx, { id }) {
     const lavoroFinito = unitaSerie(finito).filter((x) => !x.warmup);
     chiediSforzo = !u.warmup && e.measure === 'kg_reps' && e.plan?.rpe != null && lavoroFinito.every(unitaFatta) && u.righe.every((r) => r.rpe == null && r.rir == null)
       ? { eid: e.id, ids: u.righe.map((r) => r.id) } : null;
+    ultimaUnita = u.warmup ? null : { eid: e.id, ids: u.righe.map((r) => r.id) };
     redrawEntry(e.id);
     // a esercizio finito la card si chiude in una riga con la spunta: la conferma la dà quella spunta
     const chiusa = cards.get(e.id)?.classList.contains('fatta');
@@ -898,6 +940,9 @@ export async function view(ctx, { id }) {
     const nxtEntry = w.entries.find((x) => x.sets.some((z) => z.id === active));
     if (nxtEntry && nxtEntry.id !== e.id) redrawEntry(nxtEntry.id);
     drawBar();
+    // un record di carico ha il suo segnale; ogni esercizio una volta sola nella seduta
+    const record = u.warmup ? null : workoutRecords(others.concat([w]), w).find((r) => r.exerciseId === e.exerciseId);
+    if (record && !recordSegnati.has(e.exerciseId)) { recordSegnati.add(e.exerciseId); segnale('record'); toast(`Nuovo record: ${record.name}, ${kgFmt(record.load)} kg`); } else segnale('serie');
     // il recupero parte solo a fine giro: in un superset, dopo la serie del secondo esercizio (e dura quanto il più lungo dei due)
     const fineGiro = sequenzaSerie(w.entries).find((x) => x.setId === ultimaRiga.id)?.fineGiro !== false;
     if (settings.restAuto && active && !u.warmup && fineGiro) startRest(recuperoDelGiro(w.entries, e.id, ultimaRiga.id, settings.restDefaultSec || 90));
@@ -908,6 +953,7 @@ export async function view(ctx, { id }) {
     const annulla = () => {
       if (!live()) return;
       chiediSforzo = null;
+      ultimaUnita = null;
       ultimaFatta = { t: -1e9, x: 0, y: 0 }; // dopo «Annulla» il prossimo «Fatta» è voluto, anche se subito e nello stesso punto
       mutateEntry(e.id, (x) => u.righe.reduce((acc, r) => updateSet(acc, r.id, { done: false }, nowIso()), x));
       if (restNuovo && w.rest === restNuovo) stopRest();
@@ -1247,7 +1293,7 @@ export async function view(ctx, { id }) {
     const a = document.activeElement;
     if (live() && a?.matches?.('.panel input, .panel textarea')) a.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  const alRitorno = () => { if (document.visibilityState === 'hidden') return; aggiornaTempo?.(); aggiornaRecupero?.(); tickTenuta(); };
+  const alRitorno = () => { if (document.visibilityState === 'hidden') return; aggiornaTempo?.(); aggiornaRecupero?.(); vistaRecupero?.aggiorna(); tickTenuta(); };
   const alCambio = () => { if (document.visibilityState === 'hidden') inSospeso(); else alRitorno(); };
   document.addEventListener('visibilitychange', alCambio);
   window.addEventListener('pageshow', alRitorno);

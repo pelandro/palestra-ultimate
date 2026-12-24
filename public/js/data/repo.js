@@ -32,7 +32,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   schermoAcceso: true, // durante la seduta il telefono non si blocca (dove il browser lo consente)
   // garminRegistraAuto (0.35.0): senza valore vale «acceso» (le attività dell'orologio riconosciute si aggiungono da sole); non sta tra i
   // predefiniti perché nel backup non compaia nulla che riguarda Garmin finché l'utente non lo usa
-  comandiInBasso: false, // in seduta i comandi della serie in corso stanno fissi in basso (prova, 0.34.0); di default restano nell'elenco
+  comandiFissi: true, // in seduta i comandi della serie in corso stanno fissi in basso (predefinito dalla 0.47.0; prima `comandiInBasso`, spento)
   dismissedHints: [], // suggerimenti chiusi dall'utente
   preferiti: [], // ID degli esercizi con la stella (catalogo e selettore); i «recenti» si ricavano dalle sedute
   recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)

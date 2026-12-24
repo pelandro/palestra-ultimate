@@ -99,6 +99,7 @@
   "js/ui/seduta.js",
   "js/ui/sedutaFine.js",
   "js/ui/sedutaObiettivo.js",
+  "js/ui/sedutaRecupero.js",
   "js/ui/tema.js",
   "js/ui/testatletici.js",
   "js/ui/vetro.js",

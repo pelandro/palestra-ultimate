@@ -1281,7 +1281,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(dopo.fatte, 3, `tre serie fatte nell'archivio (${dopo.fatte})`);
       // l'esercizio finito si rilegge come riga compatta con la spunta; aprendola si vedono le tre serie
       assert.match(await p.locator('.entry.compatta.fatta').first().textContent(), /3\/3 serie/, 'la schermata riletta mostra le tre serie fatte (card compatta)');
-      assert.ok(dopo.carichi.includes(35), `il carico portato a 35 kg con sei tocchi è salvato (${dopo.carichi.join(', ')})`);
+      assert.ok(dopo.carichi.includes(32), `il carico portato a 32 kg con sei tocchi (2 kg l'uno, kettlebell) è salvato (${dopo.carichi.join(', ')})`);
       // c) archivio che non scrive: niente «Salvato» né «Seduta salvata»; tornato l'archivio, «riprova» salva
       await p.evaluate(() => { window.__putOriginale = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'workouts') throw new DOMException('Disco pieno (prova)', 'QuotaExceededError'); return window.__putOriginale.apply(this, a); }; });
       await p.getByRole('button', { name: 'Aumenta carico' }).first().tap().catch(() => {});
@@ -1733,21 +1733,17 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   });
 
   // ===================================================================================================================
-  await prova('29b. Comandi della serie in basso (impostazione): «Fatta» sempre nello stesso punto, timer nella stessa zona, elenco sopra', async () => {
+  await prova('29b. Comandi della serie in basso (predefiniti): «Fatta» sempre nello stesso punto, timer nella stessa zona, elenco sopra', async () => {
     const c = await apri(browser, base, PRINCIPALE, { standalone: true, area: { t: 47, b: 34, l: 0, r: 0 } });
     try {
       const p = c.page; const H = p.viewportSize().height;
       const imposta = (v) => p.evaluate(async (valore) => {
         const { openBackend } = await import('/js/data/backends.js');
         const { createRepo } = await import('/js/data/repo.js');
-        await createRepo(await openBackend()).saveSettings({ comandiInBasso: valore });
+        await createRepo(await openBackend()).saveSettings({ comandiFissi: valore });
       }, v);
-      // di default l'impostazione è spenta: il pannello sta nell'elenco, nessuna zona fissa
-      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.entry .panel');
-      assert.equal(await p.locator('.dock-serie:not([hidden])').count(), 0, 'di default nessuna zona fissa');
-      // accesa: il pannello passa nella zona fissa, l'elenco resta sopra
-      await imposta(true);
-      await vai(p, 'oggi'); await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .panel.dock');
+      // di default (0.47.0) il pannello sta nella zona fissa e l'elenco resta sopra
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.dock-serie .panel.dock');
       assert.equal(await p.locator('.entry .panel').count(), 0, 'nell\'elenco non resta un secondo pannello');
       assert.ok(await p.locator('.setrow.attiva').count() === 1, 'la serie in corso è una riga evidenziata');
       const zona = () => p.evaluate(() => { const r = document.querySelector('.dock-serie').getBoundingClientRect(); const f = document.querySelector('.dock-serie .fatta').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, fattaBottom: f.bottom, fattaTop: f.top, pad: parseFloat(getComputedStyle(document.getElementById('view')).paddingBottom) }; });
@@ -1763,7 +1759,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const z2 = await zona();
       assert.ok(Math.abs(z2.fattaBottom - z1.fattaBottom) <= 1, `«Fatta» resta nello stesso punto (${z1.fattaBottom} → ${z2.fattaBottom})`);
       assert.ok(z2.h > z1.h, 'la zona cresce verso l\'alto per far posto al timer');
-      assert.match(await p.locator('.dock-serie .restpill .next').textContent(), /Poi: .*rip/, 'il timer dice la serie che viene');
+      assert.equal(await p.getByLabel('ripetizioni (ripetizioni)').inputValue(), '8', 'la serie che viene è già scritta sotto il timer');
       assert.equal(await p.locator('.setrow.done').count(), 1, 'la prima serie risulta fatta');
       assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 2 di/, 'il comando passa alla serie dopo');
       assert.equal(await p.locator('.sessionbar .titolo').textContent(), (await p.locator('.entry .entry-head h2').first().textContent()).trim(), 'la barra mostra l\'esercizio in corso');

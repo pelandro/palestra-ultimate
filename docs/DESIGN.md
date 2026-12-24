@@ -149,10 +149,10 @@ La schermata che si usa con una mano, tra una serie e l'altra: deve dire **che c
 - **A seduta chiusa** la pagina è un resoconto: quattro numeri, record, e per ogni esercizio lo stato nella testa della card e
   solo le serie svolte.
 
-## Comandi in basso in seduta (0.34.0, prova)
+## Comandi in basso in seduta (predefiniti dalla 0.47.0)
 
-Impostazione «Comandi della serie in basso» (`comandiInBasso`, di default spenta). Il problema che risolve: «Fatta» cambia posizione a
-ogni serie e la pagina deve scorrere per ritrovarlo. Con l'impostazione accesa:
+Impostazione «Comandi della serie fissi in basso» (`comandiFissi`, accesa di default; chi vuole la spegne). Il problema che risolve:
+«Fatta» cambia posizione a ogni serie e la pagina deve scorrere per ritrovarlo. Con l'impostazione accesa:
 
 - **Zona fissa** in basso (`.dock-serie`, vetro, sopra l'area sicura, circa 210–260 px): nome dell'esercizio e «Serie n di N»,
   carico e ripetizioni affiancati (− e + da 44 × 52), una riga con «Fatica (RPE)» e «Nota e disagio» che si aprono con un tocco,
@@ -163,7 +163,13 @@ ogni serie e la pagina deve scorrere per ritrovarlo. Con l'impostazione accesa:
 - **Dx e Sx con valori diversi** restano nell'elenco (come senza l'impostazione): il dock mostra solo il timer. Superset: il dock
   segue la serie in corso (alternando i due esercizi). Con la tastiera aperta il dock sale sopra la barra «Chiudi · Fatta» e
   nasconde fatica, nota e timer.
-- Da provare su iPhone vero prima di renderla predefinita (`docs/CHECKLIST_IPHONE.md`).
+- La riga in corso ha fondo e filo neutri (`--sel-ring`), mai il lime (il lime è di «Fatta»).
+- **Recupero**: nel dock il timer mostra tempo, «Annulla», −15, +15 e chiudi (la serie che viene è già scritta sotto). Un tocco sul tempo
+  apre la **vista grande** (`ui/sedutaRecupero.js`, pannello a fondo pieno, non vetro): cifre grandi, serie che viene per intero con i
+  dischi, fatica della serie appena fatta, −15 / +15 / «Salta». Si apre solo se la si tocca, mai da sola.
+- **Tre segnali diversi** (`segnale` in `ui/movimento.js`): un colpo per la serie fatta, due per il recupero finito, una sequenza per un
+  record di carico (una volta a esercizio per seduta, con un avviso a parole). Su iPhone sono vibrazioni di sistema nell'app nativa.
+- **Non provati su un iPhone vero** (`docs/CHECKLIST_IPHONE.md`).
 
 ## Revisione 0.40.0
 

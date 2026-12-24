@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.47.0
+
+Recupero e «Fatta» sempre nello stesso punto.
+
+- **Comandi fissi in basso**: carico, ripetizioni e «Fatta» stanno sempre nello stesso posto. Erano un'impostazione di prova, ora sono accesi; si spengono in Profilo → Impostazioni.
+- **Vista grande del recupero**: un tocco sul tempo apre cifre grandi, la serie che viene con i dischi, la fatica dell'ultima serie e −15 / +15 / «Salta».
+- **Tre vibrazioni diverse**: serie fatta, recupero finito, record di carico (con un avviso a parole).
+- La notifica di fine recupero (app nativa) dice la serie che viene: «Poi: Back squat · 5 rip · 72,5 kg».
+- La riga della serie in corso non usa più il lime.
+- «Prima volta: scegli un carico…» sparisce appena il carico c'è.
+
+Non ancora provato su un iPhone vero.
+
 ## 0.46.0
 
 Guida in seduta e numeri coerenti.

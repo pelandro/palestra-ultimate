@@ -105,6 +105,19 @@ export function vibra(schema) {
     navigator.vibrate(schema);
   } catch { /* nessuna vibrazione: non importa */ }
 }
+// Tre segnali diversi, da riconoscere senza guardare: serie fatta (un colpo), recupero finito (due), record (una sequenza).
+export function segnale(tipo) {
+  if (tipo === 'record') {
+    if (toccoNativo('successo')) setTimeout(() => toccoNativo('forte'), 250); else vibraSchema([30, 60, 30, 60, 160]);
+  } else if (tipo === 'recupero') {
+    if (!toccoNativo('avviso')) vibraSchema([120, 80, 120]);
+  } else tocco('forte');
+}
+function vibraSchema(schema) {
+  try {
+    if (typeof navigator.vibrate === 'function' && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(schema);
+  } catch { /* nessuna vibrazione: non importa */ }
+}
 export function tocco(forza = 'leggero') {
   try {
     if (toccoNativo(forza === 'forte' ? 'medio' : 'leggero')) return; // app nativa: feedback tattile di sistema

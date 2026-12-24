@@ -264,7 +264,7 @@ export async function impostazioni(ctx) {
     nativa() ? h('div', { class: 'mt-3' }, list(
       sw('Avviso a fine recupero', 'avvisoRecupero', 'Notifica anche con lo schermo bloccato', 'Una notifica del telefono quando il recupero finisce, anche con lo schermo bloccato o in un\'altra app. La prima volta iOS chiede il permesso.'),
       sw('Copia automatica dei dati', 'backupAutomatico', 'Una al giorno, sullo stesso telefono', 'Una volta al giorno salva una copia dei dati nella cartella «File» dell\'app (ultime 7 copie). È sullo stesso telefono: non sostituisce il backup salvato altrove.'))) : null,
-    h('div', { class: 'mt-3' }, list(sw('Comandi della serie in basso (prova)', 'comandiInBasso', 'Carico, ripetizioni e «Fatta» fissi in fondo', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Occupano più spazio: se non ti trovi bene, torni a com\'era con un tocco.'))),
+    h('div', { class: 'mt-3' }, list(sw('Comandi della serie fissi in basso', 'comandiFissi', '«Fatta» sempre nello stesso punto', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Se li spegni tornano dentro l\'esercizio.'))),
     groupH('Recupero e schermo'),
     list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),
       sw('Schermo sempre acceso in seduta', 'schermoAcceso', schermoAccesoDisponibile() ? 'Usa un po\' più di batteria' : 'Questo browser non lo consente', schermoAccesoDisponibile()
