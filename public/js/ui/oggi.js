@@ -6,7 +6,9 @@ import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, adherence, sedutaPrevista } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
 import { faseDelGiorno } from '../core/fase.js';
-import { buildSuggestions } from '../core/suggerimenti.js';
+import { buildSuggestions, propostaScheda } from '../core/suggerimenti.js';
+import { revisioneScheda } from '../core/progressione.js';
+import { passoPer } from '../core/carichi.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
@@ -362,6 +364,14 @@ export async function view(ctx) {
   })))));
   const daSalute = await suggerimentiSalute(ctx, { settings: data.settings, events: await repo.listEvents({ withDeleted: true }), profile, today, garminAttivo: garminGiorni.length > 0 }).catch(() => []);
   const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  // al massimo una proposta sulla scheda, dopo ciò che riguarda oggi; chiusa, non torna per due settimane
+  if (current && !running) {
+    const prog = data.programs.find((x) => x.id === current.id);
+    const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
+    const decisioni = versione ? revisioneScheda({ version: versione, programId: prog.id, exMap, workouts: data.workouts, oggi: today, interventi: prog.versions.flatMap((v) => v.changeLog || []), fase: faseDelGiorno({ today, events: data.events, workouts: data.workouts }), passo: (ex) => passoPer(ex, data.settings) }) : [];
+    const proposta = propostaScheda({ decisioni, programId: prog.id, dismissed: data.settings.dismissedHints || [], today });
+    if (proposta) hints.push(proposta);
+  }
   hints.push(...daSalute); // dopo i suggerimenti dell'app: non spingono giù quelli sulla seduta
   if (hints.length) {
     const altri = hints.slice(1);

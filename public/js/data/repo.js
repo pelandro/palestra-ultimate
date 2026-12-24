@@ -14,6 +14,7 @@ import { unisciGiorno, giornoGarminValido, pianoRegistrazione } from '../core/ga
 import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '../core/recupero.js';
 import { compattaScheda } from '../core/programs.js';
 import { bloccoValido, chiusuraValida, dataChiusura, schedaConclusa, schedaRipresa } from '../core/blocco.js';
+import { segnaChiuso } from '../core/suggerimenti.js';
 import { p as par } from '../core/parametri.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
@@ -410,7 +411,7 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     // ---- Suggerimenti chiusi
     async dismissHint(id) {
       const s = await this.getSettings();
-      const list = [...new Set([...(s.dismissedHints || []), id])].slice(-200);
+      const list = [...new Set([...(s.dismissedHints || []), segnaChiuso(id, dateStr())])].slice(-200);
       return this.saveSettings({ dismissedHints: list });
     },
 

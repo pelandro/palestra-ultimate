@@ -1,5 +1,8 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
+import { testoVariazione } from '../core/progressione.js';
+import { scopiPer, dosePerScopo } from '../core/isometrie.js';
 import { rigaBlocco } from './blocco.js';
+import { apriNuovoBlocco } from './nuovoBlocco.js';
 import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, switchEl, cardHead, info } from './kit.js';
 import { replace } from './dom.js';
 import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft, nextSessionIndex, duplicaSeduta, nomeCopia } from '../core/programs.js';
@@ -125,9 +128,9 @@ function etichetteSuperset(esercizi) {
 const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata' };
 
 // Il registro del perché di ogni variazione applicata a una versione (che cosa, da cosa a cosa, quando e per quale motivo).
-function mostraVariazioni(ver) {
+function mostraVariazioni(ver, exMap) {
   openSheet((close) => h('div', null, sheetBar(`Versione ${ver.number}`, { onDone: close, doneLabel: 'Chiudi' }),
-    list(...ver.changeLog.map((c) => cell({ title: c.tipo === 'serie' ? `Serie: ${c.da} → ${c.a}` : `${c.da} → ${c.a}`, sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))),
+    list(...ver.changeLog.map((c) => cell({ title: testoVariazione(c, exMap), sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))),
     h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'La versione precedente e le sedute già svolte non sono state toccate.')), { label: 'Variazioni della versione' });
 }
 
@@ -165,7 +168,8 @@ export async function detail(ctx, { id }) {
         // (0.42.0) lo stato è una riga (non una scheda con titolo e testo) e il blocco una riga normale con il suo valore
         out.push(list(
           cell({ icon: 'spunta', tint: 't-gym', title: 'Scheda attuale', sub: anyDays ? (open ? `In calendario dal ${formatDate(open.start)}` : 'Le sedute compaiono nel calendario nei giorni scelti') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza', chevron: false }),
-          rigaBlocco(ctx, prog)));
+          rigaBlocco(ctx, prog),
+          cell({ icon: 'riavvia', tint: 't-gray', title: 'Nuovo blocco', sub: 'Riparti con questa scheda cambiando poco', onClick: () => apriNuovoBlocco(ctx, prog.id) })));
       } else {
         out.push(h('div', { class: 'card' }, h('p', { class: 'small' }, prog.conclusa ? `Conclusa il ${formatDate(prog.conclusa)}. ` : '', 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.'),
           h('button', { class: 'btn primary block mt-3', onClick: async () => {
@@ -214,7 +218,7 @@ export async function detail(ctx, { id }) {
   const vistaStoria = () => {
     const out = [];
     if (prog.versions.length > 1) {
-      out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver) : undefined, chevron: !!ver.changeLog?.length }))),
+      out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver, exMap) : undefined, chevron: !!ver.changeLog?.length }))),
         groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
     } else out.push(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1)' }, `Versione ${v.number}, creata il ${formatDate(v.createdAt.slice(0, 10))} (${ORIGINI[v.origin] || v.origin}). Quando modifichi una scheda già usata, nasce una versione nuova.`));
     out.push(h('div', { class: 'sec' }, list(cell({ title: 'Duplica scheda', chevron: false, onClick: async () => {
@@ -418,12 +422,29 @@ export async function editor(ctx, params) {
       const campiSerie = h('div', { class: 'row tre' });
       function ridisegnaCampi() { replace(campiSerie, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')); }
       ridisegnaCampi(); disegnaLeggere(); aggiorna();
+      // tenute: lo scopo propone la dose, la posizione si scrive perché i progressi si confrontano solo a parità di posizione
+      const scopi = scopiPer(ex);
+      const tenutaBox = h('div');
+      const disegnaTenuta = () => replace(tenutaBox, scopi.length ? [
+        h('div', { class: 'flabel mt-3' }, 'Scopo della tenuta'),
+        h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Scopo della tenuta' }, scopi.map((k) => h('button', { class: 'chip', 'aria-pressed': String(pe.tenuta?.scopo === k.id), onClick: () => {
+          if (pe.tenuta?.scopo === k.id) delete pe.tenuta; // un secondo tocco toglie lo scopo, la dose resta
+          else { pe.tenuta = { ...(pe.tenuta || {}), scopo: k.id }; Object.assign(pe, dosePerScopo(k.id)); }
+          touch(); ridisegnaCampi(); ridisegnaSforzo(); disegnaTenuta(); aggiorna();
+        } }, k.label))),
+        pe.tenuta ? [h('p', { class: 'foot' }, `${scopi.find((k) => k.id === pe.tenuta.scopo)?.nota || ''} Dose ${scopi.find((k) => k.id === pe.tenuta.scopo)?.fonte === 'documento' ? 'orientativa, dalle revisioni' : 'orientativa, scelta dell\'app'}.`),
+          h('label', { class: 'field mt-2' }, h('span', null, 'Posizione'), h('select', { 'aria-label': 'Posizione della tenuta', onChange: (e) => { pe.tenuta = { scopo: pe.tenuta.scopo, ...(e.target.value ? { posizione: e.target.value } : {}) }; touch(); aggiorna(); } },
+            h('option', { value: '' }, 'Non indicata'), scopi[0].posizioni.map((x) => h('option', { value: x, selected: pe.tenuta.posizione === x }, x)))),
+          h('p', { class: 'foot' }, 'I progressi si confrontano solo a parità di posizione.')] : null].flat().filter(Boolean) : []);
       const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: pe[key] || '', placeholder: ph, onInput: (e) => { pe[key] = e.target.value; touch(); } }, area ? pe[key] || '' : null));
       pe.alternatives ||= [];
       const alts = h('div', { class: 'tags' });
       const drawAlts = () => replace(alts, ...pe.alternatives.map((a, i) => h('button', { class: 'chip', onClick: () => { pe.alternatives.splice(i, 1); touch(); drawAlts(); }, 'aria-label': `Togli alternativa ${exMap.get(a)?.name}` }, exMap.get(a)?.name || a, icon('chiudi'))));
       drawAlts();
       const rpeSel = h('select', { 'aria-label': 'RPE obiettivo', onChange: (e) => { pe.rpe = e.target.value ? Number(e.target.value) : null; touch(); } }, h('option', { value: '' }, 'Nessuno'), [6, 7, 8, 9, 10].map((v) => h('option', { value: String(v), selected: pe.rpe === v }, String(v))));
+      const campiSforzo = h('div', { class: 'row' });
+      function ridisegnaSforzo() { rpeSel.value = pe.rpe ?? ''; replace(campiSforzo, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')); }
+      ridisegnaSforzo(); disegnaTenuta();
       const done = () => {
         const errore = errorePrescrizione(pe, ex);
         if (errore) { toast(errore); return; }
@@ -446,7 +467,8 @@ export async function editor(ctx, params) {
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
         // due righe: serie e ripetizioni (o durata); sforzo e recupero
         campiSerie,
-        h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
+        campiSforzo,
+        tenutaBox,
         serieDiverseCampi,
         ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
           h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,

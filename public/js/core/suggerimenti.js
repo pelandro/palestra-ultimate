@@ -240,6 +240,28 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       actions: [{ label: 'Aggiungili', kind: 'attiva-campo' }],
     });
   }
-  const skip = new Set(dismissed);
-  return out.filter((s) => !skip.has(s.id));
+  return out.filter((s) => !suggerimentoChiuso(s.id, dismissed, today));
+}
+
+// I suggerimenti chiusi restano chiusi; le proposte sulla scheda (`scheda:…`) si segnano con la data (`@AAAA-MM-GG`) e possono
+// tornare dopo due settimane, se il motivo c'è ancora.
+export const segnaChiuso = (id, today) => (id.startsWith('scheda:') ? `${id}@${today}` : id);
+export function suggerimentoChiuso(id, dismissed = [], today) {
+  if (!id.startsWith('scheda:')) return dismissed.includes(id);
+  return dismissed.some((x) => { const [base, data] = x.split('@'); return base === id && !!data && daysBetween(data, today) < p('suggerimenti.giorniRifiuto'); });
+}
+
+// Al massimo UNA proposta sulla scheda in Oggi: prima gli esercizi principali. Chiusa una, per due settimane non ne arriva un'altra
+// al suo posto (le indicazioni restano tutte in «Progressione»). Porta alla revisione, non applica nulla.
+const ORDINE_RUOLI = ['principale', 'potenza', 'complementare'];
+export function propostaScheda({ decisioni, programId, dismissed = [], today }) {
+  if (dismissed.some((x) => x.startsWith('scheda:') && suggerimentoChiuso(x.split('@')[0], dismissed, today))) return null;
+  const posto = (d) => { const i = ORDINE_RUOLI.indexOf(d.ruolo); return i === -1 ? ORDINE_RUOLI.length : i; };
+  const d = decisioni.filter((x) => x.azione === 'varia' && x.stallo).sort((a, b) => posto(a) - posto(b))[0];
+  if (!d) return null;
+  return {
+    id: `scheda:${d.peId}`, level: 'info', title: `${d.nome}: fermo da qualche seduta`, text: d.proposta?.testo || d.motivo,
+    why: d.motivo, uncertainty: d.sicurezza === 'media' ? 'media' : 'alta',
+    actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }],
+  };
 }

@@ -23,6 +23,8 @@ import { normalizza } from './superset.js';
 import { andamentoSignificativo } from './stimabile.js';
 import { serieLeggere, conSerie, sistemaSerieDiverse } from './serieDiverse.js';
 import { diagnosiStallo } from './stallo.js';
+import { posizioneDi } from './isometrie.js';
+import { newPrescription } from './programs.js';
 import { addDays, daysBetween } from './dates.js';
 
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -44,7 +46,9 @@ export const MOTIVI_IDS = MOTIVI_VARIAZIONE.map((m) => m.id);
 export function seduteEsercizio(workouts, exerciseId, pe) {
   const out = [];
   for (const w of [...workouts].filter(isCounted).sort(byDate)) {
-    const pertinenti = (w.entries || []).filter((e) => e.exerciseId === exerciseId && !(e.skipped && (e.skipReason === 'sostituito' || e.replacedFrom)));
+    const pertinenti = (w.entries || []).filter((e) => e.exerciseId === exerciseId && !(e.skipped && (e.skipReason === 'sostituito' || e.replacedFrom))
+      // una tenuta si confronta solo con la stessa posizione (core/isometrie.js)
+      && (!posizioneDi(pe) || posizioneDi(e.plan) === posizioneDi(pe)));
     // Se lo stesso esercizio ha prescrizioni diverse nella stessa seduta, non attribuirle a questa voce.
     for (const e of pertinenti.length === 1 ? pertinenti : []) {
       const saltato = !!e.skipped && e.skipReason !== 'sostituito' && !e.replacedFrom;
@@ -363,11 +367,13 @@ export function continuita(vecchia, nuova, exMap) {
 
 // ---------------------------------------------------------------- applicare le variazioni (nuova versione, con registro)
 // variazioni: [{tipo:'sostituisci', peId, aExerciseId, motivoId, motivo} | {tipo:'serie', peId, delta, motivoId, motivo}
-//               | {tipo:'ripetizioni', peId, repsMin, repsMax, motivoId, motivo}]
+//               | {tipo:'ripetizioni', peId, repsMin, repsMax, motivoId, motivo} | {tipo:'recupero', peId, restSec, motivoId, motivo}
+//               | {tipo:'ordine', peId, delta, motivoId, motivo} | {tipo:'sposta', peId, aSessionId, motivoId, motivo}]
 // Restituisce {sessions, changeLog}: le sedute nuove (copie) e il registro; non scrive nulla. Le prescrizioni non toccate restano uguali.
 export function applicaVariazioni(version, variazioni, exMap, now) {
   const errors = [];
   const registro = [];
+  const voce = (s, pe, v) => ({ id: uid('chg'), at: now, tipo: v.tipo, sessionId: s.id, peId: pe.id, daId: pe.exerciseId, aId: pe.exerciseId, ruolo: pe.ruolo || ruoloDi(exMap.get(pe.exerciseId)), motivoId: v.motivoId, motivo: String(v.motivo || '').trim() });
   const sessions = (version?.sessions || []).map((s) => ({ ...s, exercises: (s.exercises || []).map((pe) => ({ ...pe })) }));
   for (const v of variazioni) {
     if (!MOTIVI_IDS.includes(v.motivoId)) errors.push('Ogni variazione ha bisogno di un motivo tra quelli indicati.');
@@ -390,6 +396,13 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
         pe.sets = Math.max(1, perLatoPrima);
         pe.perLato = eUni; // il nuovo unilaterale nasce «per lato»; un bilaterale non ha lati
       }
+      delete pe.tenuta; // scopo e posizione valgono per la tenuta di prima
+      // tra un lavoro a tempo e uno a ripetizioni la dose non si traduce: si riparte da quella del nuovo esercizio (le serie restano)
+      const aTempo = (m) => m === 'time' || m === 'kg_time';
+      if (vecchioEx && aTempo(vecchioEx.measure) !== aTempo(nuovo.measure)) {
+        const { repsMin, repsMax, durationMin, durationMax, rpe } = newPrescription(nuovo);
+        Object.assign(pe, { repsMin, repsMax, durationMin, durationMax, rpe });
+      }
       const pulita = sistemaSerieDiverse(pe, nuovo.measure);
       if (!pulita.leggere) delete pe.leggere;
       if (!pulita.ultimaLibera) delete pe.ultimaLibera;
@@ -410,6 +423,26 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
       pe.repsMin = v.repsMin; pe.repsMax = v.repsMax;
       // le serie leggere erano pensate per la fascia di prima: senza una regola certa si tolgono, le serie totali restano
       if (pe.leggere) { delete pe.leggere; }
+    } else if (v.tipo === 'recupero') {
+      if (!(Number.isInteger(v.restSec) && v.restSec >= 0 && v.restSec <= p('variazione.recuperoMaxSec'))) { errors.push('Recupero non valido.'); continue; }
+      if (v.restSec === pe.restSec) continue;
+      registro.push({ ...voce(s, pe, v), da: pe.restSec == null ? '—' : String(pe.restSec), a: String(v.restSec) });
+      pe.restSec = v.restSec;
+    } else if (v.tipo === 'ordine') {
+      const i = s.exercises.indexOf(pe);
+      const j = i + v.delta;
+      if (!Number.isInteger(v.delta) || !v.delta || j < 0 || j >= s.exercises.length) { errors.push('Posizione non valida nella seduta.'); continue; }
+      registro.push({ ...voce(s, pe, v), da: String(i + 1), a: String(j + 1) });
+      s.exercises.splice(j, 0, ...s.exercises.splice(i, 1));
+    } else if (v.tipo === 'sposta') {
+      const verso = sessions.find((x) => x.id === v.aSessionId);
+      if (!verso || verso === s) { errors.push('Seduta di arrivo non valida.'); continue; }
+      if (s.exercises.length === 1) { errors.push('È l\'unico esercizio della seduta: spostandolo resterebbe vuota.'); continue; }
+      if (verso.exercises.some((x) => x.exerciseId === pe.exerciseId)) { errors.push('L\'esercizio c\'è già nella seduta di arrivo.'); continue; }
+      registro.push({ ...voce(s, pe, v), da: s.name, a: verso.name });
+      s.exercises = s.exercises.filter((x) => x !== pe);
+      const { abbinato, ...solo } = pe;
+      verso.exercises.push(solo);
     } else errors.push('Tipo di variazione sconosciuto.');
   }
   // un esercizio sostituito (o il suo vicino) può non essere più abbinabile: il superset si scioglie, ma lo si dice
@@ -419,4 +452,16 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
     if (n.rimossi.length) { s.exercises = n.exercises; for (const r of n.rimossi) supersetSciolti.push({ sessionId: s.id, exerciseId: r.exerciseId, motivo: r.motivo }); }
   }
   return { ok: errors.length === 0, errors: [...new Set(errors)], sessions, changeLog: registro, supersetSciolti };
+}
+
+// Una variazione del registro in parole («Back squat, recupero: 2′ → 3′»), uguale in tutte le schermate.
+const minutiTesto = (x) => { const n = Number(x); return Number.isFinite(n) && x !== '—' ? `${Math.floor(n / 60)}′${n % 60 ? String(n % 60).padStart(2, '0') : ''}` : x; };
+export function testoVariazione(c, exMap) {
+  const nome = exMap?.get(c.daId)?.name || 'Esercizio';
+  if (c.tipo === 'serie') return `${nome}, serie: ${c.da} → ${c.a}`;
+  if (c.tipo === 'ripetizioni') return `${nome}, ripetizioni: ${c.da} → ${c.a}`;
+  if (c.tipo === 'recupero') return `${nome}, recupero: ${minutiTesto(c.da)} → ${minutiTesto(c.a)}`;
+  if (c.tipo === 'ordine') return `${nome}, posto nella seduta: ${c.da} → ${c.a}`;
+  if (c.tipo === 'sposta') return `${nome}: da ${c.da} a ${c.a}`;
+  return `${c.da} → ${c.a}`;
 }

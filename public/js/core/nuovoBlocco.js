@@ -1,0 +1,52 @@
+// Nuovo blocco della stessa scheda (0.56): si tiene ciò che funziona e si cambia poco, con un motivo per ogni cambio. Esercizi, carichi
+// e preferenze si ereditano da soli (la storia segue l'esercizio); qui si guardano gli esercizi fermi e le serie previste ma mai
+// finite. Al massimo `blocco.sostituzioniMax` complementari sostituiti per blocco; un principale cambia solo se anche serie e fascia
+// sono già state provate (stallo.js). Sono proposte da accendere o spegnere: nulla si applica da solo. Dati puri.
+import { revisioneScheda, seduteEsercizio, storicoPerSeduta } from './progressione.js';
+import { alternativePerMotivo } from './sostituzione.js';
+import { ruoloDi } from './catalog.js';
+import { p } from './parametri.js';
+import { mediana } from './sostenuto.js';
+
+export function preparaNuovoBlocco({ version, programId, exMap, workouts, interventi = [], today, attrezzi = [], evita = [], preferiti = [] }) {
+  const decisioni = new Map(revisioneScheda({ version, programId, exMap, workouts, interventi, oggi: today }).map((d) => [d.peId, d]));
+  const esercizi = [...exMap.values()];
+  const proposte = [];
+  const restano = [];
+  let sostituiti = 0;
+  // un esercizio già lasciato non si ripropone: si andrebbe avanti e indietro
+  const lasciati = interventi.filter((c) => c.tipo === 'sostituisci').map((c) => c.daId);
+  for (const s of version.sessions) for (const pe of s.exercises) {
+    const ex = exMap.get(pe.exerciseId);
+    if (!ex) continue;
+    const d = decisioni.get(pe.id);
+    const ruolo = pe.ruolo || ruoloDi(ex);
+    const dato = (titolo, perche, variazione, motivoId = 'stallo') => proposte.push({ id: `${pe.id}-${variazione.tipo}`, peId: pe.id, seduta: s.name, titolo, perche, variazione: { ...variazione, peId: pe.id, motivoId, motivo: perche } });
+    const sostituisci = (motivo, perche) => {
+      const nuovo = alternativePerMotivo({ ex, esercizi, motivo, attrezzi, evita: [...evita, ...lasciati], preferiti, presenti: version.sessions.flatMap((x) => x.exercises.map((y) => y.exerciseId)) })[0];
+      if (!nuovo || sostituiti >= p('blocco.sostituzioniMax')) return false;
+      sostituiti++;
+      dato(`${ex.name} → ${nuovo.ex.name}`, `${perche} ${nuovo.confronto}.`, { tipo: 'sostituisci', aExerciseId: nuovo.ex.id }, motivo === 'fermo' ? 'stallo' : 'esigenze');
+      return true;
+    };
+    // serie previste e di solito non finite: si parte da quelle che si fanno davvero
+    const altre = version.sessions.some((x) => x.id !== s.id && x.exercises.some((y) => y.exerciseId === pe.exerciseId));
+    const fatte = seduteEsercizio(storicoPerSeduta(workouts, { programId, sessionId: s.id, separa: altre }), pe.exerciseId, pe).filter((x) => !x.saltato && x.righe > 0).slice(-p('stallo.sedute'));
+    const perSerie = ex.laterality === 'unilaterale' && pe.perLato ? 2 : 1;
+    const solite = fatte.length >= p('blocco.sedutePerSerie') ? Math.floor(mediana(fatte.map((x) => x.righe / perSerie))) : pe.sets;
+    let cambiato = false;
+    if (d?.causa === 'stimolo-esaurito') {
+      if (ruolo === 'complementare') cambiato = sostituisci('fermo', 'È fermo da diverse sedute: tra un blocco e l\'altro una variante complementare si può cambiare.');
+      if (!cambiato && d.proposta.tipo === 'serie') { cambiato = true; dato(`${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`, 'È fermo da diverse sedute, con continuità e sforzo a posto.', { tipo: 'serie', delta: d.proposta.delta }); }
+      if (!cambiato && d.proposta.tipo === 'ripetizioni') { cambiato = true; dato(`${ex.name}: ${d.proposta.repsMin}–${d.proposta.repsMax} ripetizioni`, 'È fermo anche con più serie: stesso esercizio, altra fascia.', { tipo: 'ripetizioni', repsMin: d.proposta.repsMin, repsMax: d.proposta.repsMax }); }
+      if (!cambiato && d.proposta.tipo === 'sostituisci') cambiato = sostituisci('fermo', 'Serie e ripetizioni sono già state cambiate ed è ancora fermo.');
+    } else if (solite >= 1 && solite < pe.sets && ruolo !== 'prevenzione') {
+      cambiato = true;
+      dato(`${ex.name}: da ${pe.sets} a ${solite} serie`, `Di solito ne fai ${solite} su ${pe.sets}: si riparte da ciò che riesci a fare.`, { tipo: 'serie', delta: solite - pe.sets }, 'esigenze');
+    } else if (d?.azione === 'chiedi' && ruolo === 'complementare') {
+      cambiato = sostituisci('non-piace', 'Lo hai saltato spesso.');
+    }
+    if (!cambiato && !restano.includes(ex.name)) restano.push(ex.name);
+  }
+  return { proposte, restano };
+}

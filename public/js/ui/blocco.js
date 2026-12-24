@@ -1,5 +1,6 @@
 // Durata e chiusura di una scheda (facoltative): settimane, ultima settimana più leggera, data in cui la scheda si chiude da sola.
 // La chiusura avviene solo se l'utente l'ha chiesta, e si può sempre spostare, togliere o annullare riprendendo la scheda.
+import { apriNuovoBlocco } from './nuovoBlocco.js';
 import { h, icon, openSheet, sheetBar, segmented, switchEl, toast, cardHead, cell } from './kit.js';
 import { BLOCCHI_SETTIMANE, statoBlocco, bloccoValido, dataChiusura, ultimoGiorno } from '../core/blocco.js';
 import { p } from '../core/parametri.js';
@@ -117,9 +118,10 @@ export function cardFineBlocco(ctx, prog, st) {
   return { id, node: h('div', { class: 'card hero' },
     cardHead('tendenza', 'Fine del blocco', { tint: 't-gym', when: prog.name }),
     h('h3', null, `Sono passate ${st.settimane} settimane`),
-    h('p', { class: 'muted mt-1' }, 'Guarda com\'è andata e decidi se continuare con la stessa scheda o prepararne un\'altra. Nulla cambia da solo.'),
+    h('p', { class: 'muted mt-1' }, 'Guarda com\'è andata e decidi se ripartire con questa scheda, cambiando poco, o prepararne un\'altra. Nulla cambia da solo.'),
     h('div', { class: 'row wrap gap-2 mt-3' },
-      h('a', { class: 'btn primary', href: `#/schede/${prog.id}/resoconto` }, 'Com\'è andata'),
+      h('button', { class: 'btn primary', onClick: () => apriNuovoBlocco(ctx, prog.id) }, 'Nuovo blocco'),
+      h('a', { class: 'btn gray', href: `#/schede/${prog.id}/resoconto` }, 'Com\'è andata'),
       h('a', { class: 'btn gray', href: '#/schede/guidata' }, 'Nuova scheda guidata'),
       h('a', { class: 'btn gray', href: '#/schede/claude' }, 'Chiedi a Claude')),
     h('button', { class: 'btn plain sm mt-2 pl-0', onClick: async () => { await ctx.repo.dismissHint(id); ctx.render(); } }, 'Continuo con questa scheda')) };

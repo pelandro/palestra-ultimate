@@ -338,6 +338,31 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
   `settimana.oreDopoTorneo` dopo un torneo; poi lontano dal campo e non in giorni consecutivi; poi il giorno della scheda.
 - Le serie perse **non si accumulano** e non si recuperano la settimana dopo.
 
+## Sostituzione, variazioni e nuovo blocco (0.56)
+
+`core/sostituzione.js`, `core/nuovoBlocco.js`, `applicaVariazioni` in `core/progressione.js`. Tutte **scelte applicate**: criteri in ordine, mai punteggi; nulla si applica da solo.
+
+- **Sostituire per motivo** (`alternativePerMotivo`): «Attrezzo occupato» tiene direzione e funzione e cambia attrezzo (vale per oggi); «Non mi piace» tiene la funzione; «Fastidio o disagio» tiene l'obiettivo della seduta e propone lavori che caricano meno le stesse zone, con meno fatica generale o più facili, mai salti e mai come cura; «Non progredisco» tiene direzione e modo di misurare. Ogni alternativa ha una riga che dice che cosa resta e che cosa cambia. Il motivo resta sull'esercizio nuovo della seduta (`motivoSostituzione`, facoltativo); tranne che per l'attrezzo occupato, l'avviso offre «Anche nella scheda» (nuova versione, con motivo). Se era un esercizio obiettivo si ricorda che la forza cresce soprattutto nel gesto allenato.
+- **Variazioni**: oltre a sostituzione, serie e ripetizioni ci sono recupero (`recupero`), posto nella seduta (`ordine`) e spostamento in un'altra seduta (`sposta`; mai se lascia vuota la seduta o crea un doppione). Sostituendo un lavoro a tempo con uno a ripetizioni (o viceversa) le serie restano e la dose è quella del nuovo esercizio. Tutte chiedono un motivo, creano una versione nuova e si leggono allo stesso modo (`testoVariazione`). Prima di applicare si ricontrolla la settimana (`controlliProgramma`) e si dice solo ciò che prima del cambio non c'era.
+- **Nuovo blocco** (`preparaNuovoBlocco`): resta ciò che progredisce. Un complementare fermo per stimolo esaurito si può cambiare, al massimo `blocco.sostituzioniMax` per volta e mai tornando a un esercizio già lasciato; per i principali si seguono i passi della diagnosi (serie, fascia, variante); se le serie previste di solito non si finiscono si riparte da quelle svolte, viste almeno `blocco.sedutePerSerie` sedute. Ogni proposta si accende o si spegne; con nessuna accesa la versione non cambia e ripartono solo le settimane.
+- **Una proposta in Oggi** (`propostaScheda`): al massimo una, prima gli esercizi principali, solo per uno stallo con una diagnosi. Chiusa una, per `suggerimenti.giorniRifiuto` giorni non ne arrivano altre; le indicazioni restano in «Progressione».
+
+## Tenute isometriche per scopo (0.56)
+
+`core/isometrie.js`. Campo facoltativo `tenuta: { scopo, posizione }` sulla prescrizione (nessun cambio di `FORMATO`). Lo scopo propone la dose, la posizione si scrive perché la forza isometrica dipende dall'angolo.
+
+| Scopo | Dose proposta | Provenienza |
+|---|---|---|
+| Massa | 4 × 15–30 s, RPE 8 | orientativa: durata e tempo totale nelle fasce di Lum e Barbosa 2019 (`docs/kit/07`) |
+| Forza con meno fatica | 6 × 3–5 s, RPE 9 | orientativa: stessa revisione (1–5 s, 30–90 s in tutto) |
+| Polpaccio e tendine | 4 × 30–45 s, RPE 8 | scelta applicata: le fonti chiedono carico alto (MB50–MB51), non un numero di secondi |
+| Core e controllo | 3 × 15–40 s | scelta applicata |
+
+- Progressi e confronti solo **a parità di posizione** (`seduteEsercizio`); senza posizione nella scheda si guardano tutte le sedute.
+- Prima si allunga la tenuta dentro la fascia, poi si aumenta il carico (la stessa doppia progressione). Mai nella stima del massimale.
+- Trasporti, slittino, mobilità, equilibrio e condizionamento non hanno questi scopi. Con dolore a un tendine le tenute **non** sono una terapia proposta dall'app.
+- Claude vede la posizione della scheda attuale (`holdPosition`); se l'esercizio resta, resta anche lo scopo scelto dall'utente.
+
 ## Durata e chiusura della scheda (0.52)
 
 Una scheda può avere una durata (`blocco`) e una **chiusura** (`chiusura`): alla fine delle settimane (`tipo: 'blocco'`, data calcolata)
@@ -687,6 +712,10 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `rientro.sedute` | 4 | scelta applicata | Le prime 4 sedute dopo una pausa sono di ripresa: si risale più in fretta e non contano per lo stallo. |
 | `progressione.passoGrandePct` | 10 | scelta applicata | Se il passo di carico è più del 10% del carico attuale, prima si aggiungono ripetizioni oltre la fascia. |
 | `progressione.repsExtraPassoGrande` | 2 | scelta applicata | Quante ripetizioni oltre la cima della fascia servono prima di un salto di peso grande. |
+| `blocco.sostituzioniMax` | 2 | scelta applicata | Tra un blocco e l'altro si propongono al massimo 2 esercizi sostituiti: continuità prima della varietà. |
+| `blocco.sedutePerSerie` | 3 | scelta applicata | Servono almeno 3 sedute dell'esercizio per dire quante serie si fanno di solito. |
+| `suggerimenti.giorniRifiuto` | 14 | scelta applicata | Una proposta sulla scheda chiusa dall'utente non ricompare in Oggi per 14 giorni. |
+| `variazione.recuperoMaxSec` | 600 | regola del progetto | Un recupero tra le serie si può scrivere fino a 600 secondi (10 minuti). |
 | `chiusura.avvisoGiorni` | 7 | scelta applicata | Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo). |
 | `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |
 | `mappa.livelli` | 3 | scelta applicata | Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto. |

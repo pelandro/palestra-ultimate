@@ -4,6 +4,7 @@
 // in Claude → incolla la risposta → validazione rigorosa (validaRisposta) → controlli dell'app e confronto
 // con la scheda attuale → approvazione dell'utente. Nulla entra nelle schede senza passare da qui e
 // senza approvazione. Nessuna chiave API e nessuna chiamata di rete in questo modulo.
+import { campiTenuta } from './isometrie.js';
 import { PROFILE_FIELDS, giaFattoAltrove } from './profile.js';
 import { planInRange, adherence } from './pianificazione.js';
 import { isCounted, countedSets } from './calc.js';
@@ -81,7 +82,7 @@ export function sedutaPerAI(s, exMap = new Map()) {
       durationMin: pe.durationMin, durationMax: pe.durationMax, rpe: pe.rpe, restSec: pe.restSec,
       intent: pe.intent, loadCriterion: pe.loadCriterion, progression: pe.progression,
       perSide: pe.perLato || undefined, role: pe.ruolo, pairedWithPrevious: pe.abbinato || undefined,
-      lighterSets: pe.leggere ? { sets: pe.leggere.sets, repsMin: pe.leggere.repsMin, repsMax: pe.leggere.repsMax, percent: pe.leggere.pct } : undefined, lastSetOpen: pe.ultimaLibera || undefined,
+      lighterSets: pe.leggere ? { sets: pe.leggere.sets, repsMin: pe.leggere.repsMin, repsMax: pe.leggere.repsMax, percent: pe.leggere.pct } : undefined, lastSetOpen: pe.ultimaLibera || undefined, holdPosition: pe.tenuta?.posizione || undefined,
       // una prescrizione unilaterale scritta prima delle «serie per lato» conta le righe (Dx e Sx insieme): lo si dice, per non farla copiare come serie per lato
       setsMeaning: exMap.get(pe.exerciseId)?.laterality === 'unilaterale' && !pe.perLato ? 'total_rows_both_sides' : undefined,
     })),
@@ -470,6 +471,9 @@ function elencoTesti(v, campo, errors, max = LIMITI.testoBreve, maxN = 12) {
   return v.slice(0, maxN).map((x, i) => testo(x, max, `${campo}[${i + 1}]`, errors, { obbligatorio: true }));
 }
 
+// La posizione di una tenuta (core/isometrie.js) non si chiede a Claude: se l'esercizio resta, resta anche la sua.
+const tenutaAttuale = (ctx, id) => campiTenuta((ctx.attuale?.sessions || []).flatMap((s) => s.exercises || []).find((e) => e.exerciseId === id));
+
 // ctx: { knownIds:Set, profile?, esercizi?: Map(id → esercizio) }
 export function validaRisposta(testoIncollato, ctx = {}) {
   const lett = estraiJson(testoIncollato);
@@ -570,7 +574,7 @@ export function validaRisposta(testoIncollato, ctx = {}) {
           const erroreDiverse = erroreSerieDiverse({ sets: e.sets, ...diverse }, exInfo?.measure);
           if (erroreDiverse) errors.push(`${w}: ${erroreDiverse}`);
           esercizi.push({
-            id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets, basis, ...diverse,
+            id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets, basis, ...diverse, ...tenutaAttuale(ctx, e.exerciseId),
             ...(e.pairedWithPrevious === true ? { abbinato: true } : {}), perLato: exInfo?.laterality === 'unilaterale', ...(ruolo ? { ruolo } : {}),
             repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
             rpe: e.rpe ?? null, restSec: e.restSec ?? null,

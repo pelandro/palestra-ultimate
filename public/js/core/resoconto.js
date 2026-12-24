@@ -112,7 +112,7 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
   if (!out.recupero.sensazioni && !out.recupero.orologio.length) out.note.push('Nessun dato di recupero (sensazioni o orologio) nel periodo.');
 
   // ---- variazioni applicate alla scheda nel periodo
-  out.variazioni = (program?.versions || []).flatMap((v) => (v.changeLog || []).filter((c2) => c2.at && c2.at.slice(0, 10) >= from && c2.at.slice(0, 10) <= to).map((c2) => ({ versione: v.number, data: c2.at.slice(0, 10), tipo: c2.tipo, da: c2.da, a: c2.a, motivo: c2.motivo })));
+  out.variazioni = (program?.versions || []).flatMap((v) => (v.changeLog || []).filter((c2) => c2.at && c2.at.slice(0, 10) >= from && c2.at.slice(0, 10) <= to).map((c2) => ({ versione: v.number, data: c2.at.slice(0, 10), tipo: c2.tipo, daId: c2.daId, da: c2.da, a: c2.a, motivo: c2.motivo })));
   out.versioni = (program?.versions || []).filter((v) => (v.createdAt || '').slice(0, 10) >= from && (v.createdAt || '').slice(0, 10) <= to).length;
   return out;
 }

@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.56.0
+
+Cambiare poco, e sapendo perché.
+
+- **Cambia esercizio**: prima tocchi il motivo (attrezzo occupato, non mi piace, fastidio, non progredisco), poi scegli tra poche alternative con una riga che dice che cosa resta uguale e che cosa cambia. Tutto il catalogo resta a un tocco.
+- **Nuovo blocco**: la stessa scheda riparte. Resta ciò che progredisce; i pochi cambi proposti hanno un perché e si accendono o si spengono uno per uno.
+- **Altre modifiche** in Progressione: fascia di ripetizioni, recupero, posto nella seduta, spostamento in un'altra seduta, sempre con un motivo nel registro.
+- **Tenute isometriche per scopo**: massa, forza con meno fatica, polpaccio e tendine, core. I progressi si confrontano solo nella stessa posizione.
+- **Una proposta per volta in Oggi** se un esercizio è fermo; se la chiudi, per due settimane non ne arrivano altre.
+
 ## 0.55.0
 
 **Questa settimana è diversa.**
