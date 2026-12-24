@@ -960,6 +960,41 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await c2.close();
   }
 
+  console.log('10c5. Perché un esercizio è fermo (0.54.0): causa, una proposta, applicazione con il motivo già scritto');
+  {
+    const c3 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT', serviceWorkers: 'block' });
+    const pg = await c3.newPage();
+    pg.on('pageerror', (e) => errori.push(`pagina [10c5]: ${e.message}`));
+    await pg.goto(base); await pg.waitForSelector('text=Benvenuto');
+    const idF = await pg.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+      const { emptyWorkout, newEntry, addSet, finishWorkout } = await import('/js/core/workout.js'); const { dateStr, addDays } = await import('/js/core/dates.js');
+      const { CATALOGO_MAP } = await import('/js/core/catalog.js');
+      const repo = createRepo(await openBackend());
+      const pe = { id: 'pe1', exerciseId: 'back_squat', sets: 3, repsMin: 6, repsMax: 10, rpe: 8, restSec: 150 };
+      const { program, version } = await repo.createProgram({ name: 'Scheda ferma', sessions: [{ id: 's1', name: 'Seduta A', order: 0, weekdays: [1], exercises: [pe] }] });
+      await repo.setCurrentProgram(program.id);
+      for (const g of [28, 21, 14, 7]) {
+        const d = addDays(dateStr(), -g); const at = `${d}T10:00:00.000Z`;
+        let e = newEntry(CATALOGO_MAP.get('back_squat'), pe, at);
+        for (let i = 0; i < 3; i++) e = addSet(e, { load: 100, reps: 7, rpe: 8, done: true, doneAt: at }, at);
+        await repo.saveWorkout(finishWorkout({ ...emptyWorkout({ date: d, name: 'Seduta A', source: { programId: program.id, versionId: version.id, sessionId: 's1' } }, at), entries: [e] }, 'completata', at));
+      }
+      return program.id;
+    });
+    await pg.goto(`${base}#/schede/${idF}/progressione`);
+    await pg.locator('.cell:has-text("Fermo")').first().click();
+    await pg.waitForSelector('.sheet:has-text("Causa più probabile: stimolo esaurito")');
+    await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49f-stallo.png') });
+    await pg.locator('.sheet .cell:has-text("Aggiungi una serie")').click();
+    await pg.waitForSelector('.sheet textarea');
+    assert.match(await pg.locator('.sheet textarea').inputValue(), /Fermo da 4 sedute/, 'il motivo è già scritto e si può cambiare');
+    await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click();
+    await pg.waitForSelector('text=Versione 2 creata');
+    await pg.waitForSelector('.cell:has-text("Fermo")', { state: 'detached' });
+    await c3.close();
+  }
+
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
   await vai('oggi');
   const seme = await page.evaluate(async () => {

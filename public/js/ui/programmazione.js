@@ -56,7 +56,7 @@ export function spiegaProposta(entry, { nome } = {}) {
   openSheet((close) => {
     const corpo = [];
     if (c.decisione) {
-      const titolo = { aumenta: 'Pronto per salire', riduci: 'Meglio scendere', mantieni: 'Resta a questo carico', varia: 'Valuta una variante', chiedi: 'Perché lo salti?' }[c.decisione.azione] || 'Decisione';
+      const titolo = { aumenta: 'Pronto per salire', riduci: 'Meglio scendere', mantieni: 'Resta a questo carico', varia: 'Fermo da qualche seduta', rientro: 'Riparti con calma', chiedi: 'Perché lo salti?' }[c.decisione.azione] || 'Decisione';
       corpo.push(section('Dalle tue sedute', {}, h('div', { class: 'card' }, h('div', { class: 'fw-6' }, titolo), h('p', { class: 'mt-2', style: 'line-height:1.45' }, c.decisione.motivo),
         c.decisione.dettagli?.length ? h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, c.decisione.dettagli.map((d) => h('li', null, d))) : null)));
     }

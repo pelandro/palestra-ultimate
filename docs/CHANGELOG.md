@@ -1,5 +1,16 @@
 # Cronologia delle modifiche
 
+## 0.54.0
+
+I carichi si correggono prima e uno stallo si spiega.
+
+- **Carico di partenza sbagliato**: dopo una seduta molto facile l'app propone di salire subito, al massimo del 10%; se era molto pesante propone di scendere, al massimo del 15%. Come sempre decidi tu, con un tocco.
+- **Giornata storta**: se la volta prima lo stesso carico andava bene, una seduta sola andata male non cambia niente.
+- **Rientro**: dopo tre settimane senza un esercizio l'app propone di ripartire più leggeri e di tornare in fretta al carico di prima. Una pausa non viene più scambiata per uno stallo.
+- **Perché sei fermo**: poca continuità, sforzo basso, troppa fatica o stimolo esaurito. Una proposta per volta, con quanto l'app ne è sicura. La variante arriva per ultima, dopo una serie in più e un'altra fascia di ripetizioni.
+- **Carichi leggeri**: se il peso successivo è un salto grande, prima si fanno due ripetizioni in più.
+- In «Progressione» puoi applicare la proposta contro lo stallo con il motivo già scritto.
+
 ## 0.53.0
 
 La creazione guidata sceglie gli esercizi per funzione, non per nome.

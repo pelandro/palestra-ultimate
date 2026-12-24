@@ -14,7 +14,7 @@ import { anteprimaObiettivi, sedutaAlleggerita, startFromProgram, startFree } fr
 import { durataSeduta } from '../core/durata.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, menuCampo, campoDelGiorno, dotsFor, runSuggestionAction } from './azioni.js';
 import { testoSerie } from './sedutaObiettivo.js';
-import { obiettivoAttuale } from '../core/obiettivoSerie.js';
+import { obiettivoAttuale, prefissoObiettivo } from '../core/obiettivoSerie.js';
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
 import { pianoRegistrazione } from '../core/garmin.js';
@@ -95,7 +95,7 @@ async function righeObiettivo(ctx, { programId, versionId, sessionId }) {
   if (!righe.length) return null;
   return h('div', { class: 'stack mt-3 obiettivi-oggi' }, righe.map((x) => {
     const o = x.proposta ? obiettivoAttuale(x.proposta) : null;
-    const prefisso = o?.tipo === 'aumenta' ? 'Prova ' : o?.tipo === 'riduci' ? 'Scendi a ' : '';
+    const prefisso = prefissoObiettivo(o);
     const testo = o && o.tipo !== 'prima' && (o.kg || o.reps) ? prefisso + testoSerie(o.kg, o.reps) : describePlan(x.plan, x.misura);
     return h('div', { class: 'row between gap-2' }, h('span', { class: 'grow' }, x.nome), h('span', { class: 'muted small num' }, testo));
   }));

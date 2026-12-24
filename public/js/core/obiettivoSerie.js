@@ -12,6 +12,8 @@ export function obiettivoSerie({ plan, sedute = [], decisione = null, formula = 
   const max = plan.repsMax || plan.repsMin;
   if (decisione?.azione === 'chiedi') return null;
   if (decisione?.azione === 'aumenta' && decisione.kg) return { tipo: 'aumenta', kg: decisione.kg, reps: min, motivo: decisione.motivo };
+  // rientro dopo una pausa: carico più leggero (o, senza carico, le ripetizioni minime)
+  if (decisione?.azione === 'rientro') return { tipo: 'riduci', rientro: true, kg: decisione.kg || null, reps: min, motivo: decisione.motivo };
   if (decisione?.azione === 'riduci' && decisione.kg) return { tipo: 'riduci', kg: decisione.kg, reps: null, motivo: decisione.motivo };
   const fatte = sedute.filter((s) => !s.saltato && s.righe > 0 && s.minimo > 0);
   const ultima = fatte[fatte.length - 1];
@@ -28,6 +30,7 @@ export function obiettivoSerie({ plan, sedute = [], decisione = null, formula = 
   if (!consentiAumenti) return ripeti('Non è il momento di aggiungere (gara vicina, rientro o sforzo molto alto): ripeti bene.');
   if (plan.rpe > 0 && ultima.sforzoNoto && ultima.sforzoMedio > plan.rpe) return ripeti(`La volta scorsa lo sforzo era oltre RPE ${plan.rpe}: ripeti e cerca di farlo pesare meno.`);
   const senzaSforzo = plan.rpe > 0 && !ultima.sforzoNoto;
+  if (decisione?.ripetizioniExtra && reps >= max && reps < decisione.ripetizioniExtra) return { tipo: 'una-in-piu', kg, reps: reps + 1, motivo: decisione.motivo };
   if (reps >= max) {
     return { tipo: 'conferma', kg, reps: max, motivo: senzaSforzo ? 'Sei in cima alla fascia: ripeti e segna la fatica dell\'ultima serie, serve per salire.' : 'Sei in cima alla fascia: un\'altra seduta così e si può salire di carico.' };
   }
@@ -61,3 +64,6 @@ export function applicaObiettivo(o, inAttesa) {
     && !((o.kg == null || s.load === o.kg) && (o.reps == null || s.reps === o.reps)));
   return { modificabili: modificabili.map((s) => s.id), gia };
 }
+
+// «Prova», «Scendi a», «Riparti da»: come si legge l'obiettivo in Oggi e in seduta.
+export const prefissoObiettivo = (o) => (o?.tipo === 'aumenta' ? 'Prova ' : o?.rientro ? 'Riparti da ' : o?.tipo === 'riduci' ? 'Scendi a ' : '');

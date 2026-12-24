@@ -50,7 +50,7 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
   }
 
   // 3) progressione: stalli e riduzioni sugli esercizi principali
-  const rev = revisioneScheda({ version: versione, programId: program.id, exMap, workouts: svolte });
+  const rev = revisioneScheda({ version: versione, programId: program.id, exMap, workouts: svolte, oggi: today, interventi: program.versions.flatMap((v) => v.changeLog || []) });
   const principali = rev.filter((r) => r.ruolo === 'principale' && r.azione !== 'dati');
   const inStallo = principali.filter((r) => r.stallo);
   const stalliDiffusi = principali.length > 0 && pct(inStallo.length, principali.length) >= p('adattamento.quotaStalliPct');

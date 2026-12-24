@@ -362,15 +362,35 @@ si salva nella riga della seduta (`caricoProposto`) insieme ai dati su cui si ba
 Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
 
 - **Sali**: almeno 2 sedute di fila allo stesso carico, tutte le serie fatte al massimo della fascia di ripetizioni, sforzo
-  registrato e non oltre l'obiettivo, nessun disagio, fase del calendario che lo consente. Il passo è uno solo.
+  registrato e non oltre l'obiettivo, nessun disagio, fase del calendario che lo consente. Il passo è uno solo. Se il passo è più di
+  `progressione.passoGrandePct`% del carico (carichi leggeri) prima si arriva `progressione.repsExtraPassoGrande` ripetizioni oltre la fascia.
 - **Resta**: in tutti gli altri casi (ripetizioni sotto il massimo della fascia: si sale di ripetizioni prima del carico; sforzo non
   registrato; carico appena cambiato; fase di gara).
 - **Scendi**: 2 sedute di fila con sforzo oltre l'obiettivo o ripetizioni sotto la fascia.
-- **Varia**: stallo documentato, cioè `stallo.sedute` (4) sedute **allo stesso carico** senza più ripetizioni per serie né uno sforzo
+- **Taratura (0.54)**: il carico di partenza può essere sbagliato, e correggerlo di un passo ogni due sedute richiedeva mesi. Una seduta
+  **molto facile** (tutte le serie in cima alla fascia e sforzo di almeno `taratura.rpeMeno` punti sotto l'obiettivo) basta per
+  proporre un carico ricalcolato dalla prima serie, al massimo +`taratura.suMaxPct`%; non se la volta prima lo stesso carico era
+  giusto. Una seduta **molto pesante** (prima serie più di `taratura.sottoReps` ripetizioni sotto la fascia) propone di scendere, al
+  massimo −`taratura.giuMaxPct`%; se la volta prima lo stesso carico andava bene è una **giornata storta** e si ripete. Vale solo per i
+  lavori di forza con un carico scritto e lo sforzo registrato. Lo stesso calcolo adegua il carico quando cambia la fascia della scheda.
+- **Rientro (0.54)**: dopo `rientro.giorni` giorni senza l'esercizio (contando tutte le sedute in cui compare) si riparte da circa
+  −`rientro.menoPct`% e con una serie in meno per una settimana; oltre `rientro.giorniLunga` giorni fino a −`taratura.giuMaxPct`% e
+  per due settimane. Nelle prime `rientro.sedute` sedute si risale di circa `rientro.risalitaPct`% per volta, mai oltre il carico di
+  prima. Le sedute prima della pausa e quelle della ripresa non contano per lo stallo. Dopo un infortunio l'app non decide: chiedere
+  a chi segue l'atleta.
+- **Fermo**: stallo documentato, cioè `stallo.sedute` (4) sedute **allo stesso carico** senza più ripetizioni per serie né uno sforzo
   più basso di almeno `stallo.rpeMeno` punti. Un aumento di carico nel mezzo non è mai uno stallo (le ripetizioni ripartono dal basso:
   è il metodo). Si guarda solo per i lavori di forza principali e complementari: in prevenzione, core, equilibrio, salti e tenute
   restare uguali è normale. Nelle fasi che fermano gli aumenti (gara vicina, partita tra poco, torneo, rientro, sforzo molto alto)
   l'esito è «resta»: niente novità.
+- **Perché è fermo (0.54, `stallo.js`)**: cause controllate in ordine, una proposta sola per volta e quanto l'app è sicura.
+  (1) *poca continuità*: in media più di `stallo.giorniTraSedute` giorni tra le sedute → non si cambia la scheda; (2) *sforzo basso*
+  (almeno `stallo.sforzoBasso` punti sotto l'obiettivo) o non registrato → lavorare più vicino all'obiettivo, o registrarlo; (3)
+  *troppa fatica*: sforzo oltre l'obiettivo di `stallo.sforzoAlto` → una serie in meno per una o due settimane; almeno
+  `stallo.diffusaMin` esercizi fermi insieme con sforzo pieno → settimana più leggera, non esercizi da cambiare; (4) *stimolo
+  esaurito*, solo se il resto è a posto → prima una serie, poi un'altra fascia, la variante per ultima (gli interventi degli ultimi
+  `stallo.interventiGiorni` giorni si leggono dal `changeLog`). Dopo un intervento il conteggio riparte. È un ragionamento sui dati
+  registrati, non una prova della causa: ordine e soglie sono **scelte applicate**.
 - **Obiettivo di oggi** (`core/obiettivoSerie.js`): sopra i campi della serie una riga sola, da toccare. Aumento o riduzione
   decisi (vedi sopra) → il nuovo carico; altrimenti, stesso carico dell'ultima volta e **una ripetizione in più** della serie più
   corta, finché si è nella fascia (doppia progressione; la ripetizione in più è una scelta applicata). Si ripete soltanto dopo un
@@ -498,7 +518,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `serie.leggeraPctMin` | 50 | scelta applicata | Percentuale minima del carico della serie pesante che si può indicare per le serie leggere. |
 | `serie.leggeraPctMax` | 100 | scelta applicata | Percentuale massima: al 100% le serie cambiano solo per le ripetizioni. |
 | `serie.leggeraPctProposta` | 90 | scelta applicata | Valore che compare accendendo le serie leggere. |
-| `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola. |
+| `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento; una sola basta solo se era molto facile (taratura). |
 | `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
 | `progressione.margineMinimo` | 2 | scelta applicata | Senza un RPE obiettivo, dopo la domanda «quante ripetizioni avevi ancora?» servono almeno 2 ripetizioni di riserva per proporre un aumento. |
 | `progressione.seduteQualita` | 4 | scelta applicata | Salti, lanci senza carico e mobilità: dopo 4 sedute con tutte le serie completate si propone una variante più impegnativa (da semplice a complesso). Si valutano dalla qualità, non dalle ripetizioni: le ricerche non danno un numero di sedute. |
@@ -631,6 +651,22 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `qualita.secondiSerie` | 150 | scelta applicata | Tempo medio di una serie in più, recupero compreso (150 secondi): serve solo a dire se il volume che manca potrebbe entrare nel tempo indicato. |
 | `qualita.serieDistretto` | 5 | scelta applicata | Stesso muscolo con almeno 5 serie in due giorni consecutivi: si segnala. Le ricerche non danno una soglia; è un invito a distribuire. |
 | `dose.eserciziObiettivo` | 2 | scelta applicata | Al massimo 2 esercizi obiettivo (per esempio «voglio alzare la panca»): con di più nessuno avrebbe davvero la precedenza. |
+| `stallo.giorniTraSedute` | 10 | scelta applicata | Se tra una seduta e l'altra dello stesso esercizio passano in media più di 10 giorni, la causa più semplice dello stallo è la poca continuità. |
+| `stallo.sforzoBasso` | 1 | scelta applicata | Stallo con uno sforzo medio sotto l'obiettivo di almeno 1 punto RPE: si propone di lavorare più vicino all'obiettivo, non di cambiare esercizio. |
+| `stallo.sforzoAlto` | 0,5 | scelta applicata | Stallo con uno sforzo medio sopra l'obiettivo di almeno mezzo punto RPE: si propone una serie in meno per una o due settimane. |
+| `stallo.diffusaMin` | 3 | scelta applicata | Con almeno 3 esercizi di forza fermi insieme e con sforzo pieno (e almeno metà di quelli valutati) si parla di stanchezza generale, non di esercizi da cambiare. |
+| `stallo.interventiGiorni` | 84 | scelta applicata | Gli interventi contro lo stallo degli ultimi 84 giorni (12 settimane) contano per decidere il passo successivo: prima una serie, poi la fascia, la variante per ultima. |
+| `taratura.rpeMeno` | 2 | scelta applicata | Una seduta è «molto facile» se tutte le serie sono in cima alla fascia e lo sforzo medio è almeno 2 punti RPE sotto l'obiettivo: solo così basta una seduta per proporre di salire. |
+| `taratura.suMaxPct` | 10 | scelta applicata | Dopo una seduta molto facile il carico proposto sale al massimo del 10% (almeno un passo). |
+| `taratura.sottoReps` | 2 | scelta applicata | Una seduta è «molto pesante» se la prima serie finisce più di 2 ripetizioni sotto il minimo della fascia. |
+| `taratura.giuMaxPct` | 15 | scelta applicata | Dopo una seduta molto pesante, o una pausa molto lunga, il carico proposto scende al massimo del 15%. |
+| `rientro.giorni` | 21 | scelta applicata | Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era. |
+| `rientro.giorniLunga` | 56 | scelta applicata | Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione più ampia e una serie in meno per due settimane. |
+| `rientro.menoPct` | 10 | scelta applicata | Al rientro il carico proposto è circa il 10% in meno. Le ricerche non fissano un valore: è una partenza prudente che si corregge dopo la prima seduta. |
+| `rientro.risalitaPct` | 5 | scelta applicata | Nelle sedute di ripresa si risale di circa il 5% per volta (almeno un passo), mai oltre il carico di prima della pausa. |
+| `rientro.sedute` | 4 | scelta applicata | Le prime 4 sedute dopo una pausa sono di ripresa: si risale più in fretta e non contano per lo stallo. |
+| `progressione.passoGrandePct` | 10 | scelta applicata | Se il passo di carico è più del 10% del carico attuale, prima si aggiungono ripetizioni oltre la fascia. |
+| `progressione.repsExtraPassoGrande` | 2 | scelta applicata | Quante ripetizioni oltre la cima della fascia servono prima di un salto di peso grande. |
 | `chiusura.avvisoGiorni` | 7 | scelta applicata | Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo). |
 | `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |
 | `mappa.livelli` | 3 | scelta applicata | Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto. |

@@ -27,7 +27,7 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
   if (!ctx || exercise.measure !== 'kg_reps') return null;
   const passo = passoPer(exercise, ctx.settings);
   const rif = riferimentoCarico({ workouts, tests: ctx.tests, exerciseId: exercise.id, today: ctx.date, stima: stimaSensata(exercise) });
-  const dec = plan ? valutaEsercizio({ pe: { ...plan, exerciseId: exercise.id }, ex: exercise, workouts: storico, fase: ctx.fase, passo }) : null;
+  const dec = plan ? valutaEsercizio({ pe: { ...plan, exerciseId: exercise.id }, ex: exercise, workouts: storico, tutti: workouts, oggi: ctx.date, fase: ctx.fase, passo }) : null;
   const formula = plan ? caricoSuggerito(rif, plan, { passo }) : null;
   const obiettivo = plan ? obiettivoSerie({
     plan, decisione: dec && dec.azione !== 'dati' ? { ...dec, kg: dec.carico?.a ?? null } : null,
@@ -37,7 +37,7 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
   const out = {
     ...istantanea(rif),
     obiettivo,
-    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
+    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.stallo ? { stallo: true, causa: dec.causa || null } : {}), ...(dec.ripetizioniExtra ? { ripetizioniExtra: dec.ripetizioniExtra } : {}), ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
     formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
     formulaNota: formula && !formula.kg ? formula.ragione : null,
     fase: ctx.fase.fase,
