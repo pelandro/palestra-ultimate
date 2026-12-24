@@ -1,4 +1,5 @@
 // Schede: prescrizioni, descrizione testuale, validazione dell'importazione, seduta successiva.
+import { campiTenuta, posizioneDi } from './isometrie.js';
 import { uid } from './ids.js';
 import { RUOLI } from './catalogoNucleo.js';
 import { normalizza } from './superset.js';
@@ -64,6 +65,7 @@ export function describePlan(p, measure = 'kg_reps') {
     parts.push(`poi ${leggere}${q ? ` × ${q}` : ' serie'} al ${p.leggere.pct}%`);
   }
   if (p.ultimaLibera) parts.push('ultima libera');
+  if (posizioneDi(p)) parts.push(posizioneDi(p));
   if (p.restSec) parts.push(`rec. ${p.restSec >= 60 ? `${Math.floor(p.restSec / 60)}′${p.restSec % 60 ? String(p.restSec % 60).padStart(2, '0') : ''}` : `${p.restSec}″`}`);
   if (p.abbinato) parts.push('superset con l\'esercizio prima');
   return parts.join(' · ');
@@ -140,7 +142,7 @@ export function validateProgramDraft(obj, knownExerciseIds, exMap = null) {
       exercises.push({
         id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets,
         repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
-        rpe: e.rpe ?? null, restSec: e.restSec ?? null, ...campiSerieDiverse(e),
+        rpe: e.rpe ?? null, restSec: e.restSec ?? null, ...campiSerieDiverse(e), ...campiTenuta(e),
         ...(e.abbinato === true ? { abbinato: true } : {}), ...(typeof e.perLato === 'boolean' ? { perLato: e.perLato } : {}), ...(RUOLI_AMMESSI.includes(e.ruolo) ? { ruolo: e.ruolo } : {}),
         intent: e.intent || '', loadCriterion: e.loadCriterion || '', note: e.note || '', progression: e.progression || '', rationale: e.rationale || '',
         alternatives: Array.isArray(e.alternatives) ? e.alternatives.filter((a) => knownExerciseIds.has(a)) : [],

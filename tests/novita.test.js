@@ -149,7 +149,7 @@ test('suggerimenti: solo proposte motivate, mai regole rigide, chiudibili', () =
   assert.match(g.text, /Valuta/);
   assert.ok(g.why && g.uncertainty);
   assert.ok(!/non fare|vietat|niente palestra/i.test(g.text + g.why));
-  assert.ok(g.actions.every((a) => ['occ-open', 'occ-move', 'occ-skip', 'nav'].includes(a.kind)));
+  assert.ok(g.actions.every((a) => ['occ-open', 'occ-move', 'occ-skip', 'nav', 'settimana'].includes(a.kind)));
   const s2 = buildSuggestions({ today: '2026-10-08', plan, events: [gara], workouts: [], dismissed: [g.id] });
   assert.ok(!s2.some((x) => x.id === g.id));
 });

@@ -1,5 +1,49 @@
 # Cronologia delle modifiche
 
+## 0.56.0
+
+Cambiare poco, e sapendo perché.
+
+- **Cambia esercizio**: prima tocchi il motivo (attrezzo occupato, non mi piace, fastidio, non progredisco), poi scegli tra poche alternative con una riga che dice che cosa resta uguale e che cosa cambia. Tutto il catalogo resta a un tocco.
+- **Nuovo blocco**: la stessa scheda riparte. Resta ciò che progredisce; i pochi cambi proposti hanno un perché e si accendono o si spengono uno per uno.
+- **Altre modifiche** in Progressione: fascia di ripetizioni, recupero, posto nella seduta, spostamento in un'altra seduta, sempre con un motivo nel registro.
+- **Tenute isometriche per scopo**: massa, forza con meno fatica, polpaccio e tendine, core. I progressi si confrontano solo nella stessa posizione.
+- **Una proposta per volta in Oggi** se un esercizio è fermo; se la chiudi, per due settimane non ne arrivano altre.
+
+## 0.55.0
+
+**Questa settimana è diversa.**
+
+- Dal «+», dal menu di una seduta o da un suggerimento: tocchi i giorni in cui riesci ad allenarti e il tempo che hai, leggi che cosa cambia e applichi.
+- Con meno sedute restano prima i lavori pesanti principali, poi la prevenzione se giochi, poi il resto. Le serie perse non si accumulano e non si recuperano.
+- Tiene conto di partite, tornei, allenamenti di campo e rientro dopo una pausa. «Più leggera» fa circa metà delle serie con gli stessi carichi.
+- La scheda non cambia: la modifica vale solo per quella settimana, resta nella storia e nel backup, e si annulla con un tocco.
+
+## 0.54.0
+
+I carichi si correggono prima e uno stallo si spiega.
+
+- **Carico di partenza sbagliato**: dopo una seduta molto facile l'app propone di salire subito, al massimo del 10%; se era molto pesante propone di scendere, al massimo del 15%. Come sempre decidi tu, con un tocco.
+- **Giornata storta**: se la volta prima lo stesso carico andava bene, una seduta sola andata male non cambia niente.
+- **Rientro**: dopo tre settimane senza un esercizio l'app propone di ripartire più leggeri e di tornare in fretta al carico di prima. Una pausa non viene più scambiata per uno stallo.
+- **Perché sei fermo**: poca continuità, sforzo basso, troppa fatica o stimolo esaurito. Una proposta per volta, con quanto l'app ne è sicura. La variante arriva per ultima, dopo una serie in più e un'altra fascia di ripetizioni.
+- **Carichi leggeri**: se il peso successivo è un salto grande, prima si fanno due ripetizioni in più.
+- In «Progressione» puoi applicare la proposta contro lo stallo con il motivo già scritto.
+
+## 0.53.0
+
+La creazione guidata sceglie gli esercizi per funzione, non per nome.
+
+- **Spinte e tirate hanno una direzione**: orizzontale, inclinata, sopra la testa. Prima una scheda per la massa poteva avere due spinte sopra la testa e nessuna panca.
+- **Il nome non conta più**: a parità di tutto l'app segue un ordine scritto a mano e dice quando due esercizi si equivalgono.
+- **Più modi di dividere la settimana**: l'app ne confronta alcuni, ne propone uno con tre righe di spiegazione e mostra fino a due alternative, da usare con un tocco.
+- **Esercizi in cui vuoi migliorare** (fino a 2, facoltativo): vanno per primi e in due sedute.
+- **Cinque o sei sedute** a settimana, solo senza uno sport di campo, con almeno un anno di esperienza e se di solito ne fai già quattro.
+- **Si parte da quello che fai già**: con almeno tre settimane registrate il volume della scheda nuova non salta di colpo.
+- **Nuovi controlli**: muscoli dell'obiettivo con poche serie, tempo che non basta, esercizi quasi uguali o stesso muscolo in giorni di fila, troppi aumenti insieme.
+
+Le schede che hai già non cambiano: le regole nuove valgono solo per quelle che crei da ora.
+
 ## 0.52.0
 
 La scheda può finire da sola.

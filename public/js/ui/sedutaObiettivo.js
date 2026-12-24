@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { icon } from './kit.js';
 import { kgFmt } from '../core/calc.js';
-import { obiettivoAttuale, applicaObiettivo } from '../core/obiettivoSerie.js';
+import { obiettivoAttuale, applicaObiettivo, prefissoObiettivo } from '../core/obiettivoSerie.js';
 
 export const testoSerie = (kg, reps) => [reps ? `${reps} rip` : null, kg ? `${kgFmt(kg)} kg` : null].filter(Boolean).join(' · ');
 
@@ -25,7 +25,7 @@ export function rigaObiettivo({ entry, righe, applica, rispondi, spiega }) {
   const testo = testoSerie(o.kg, o.reps);
   if (!testo) return null;
   const { modificabili, gia } = applicaObiettivo(o, righe);
-  const prefisso = o.tipo === 'aumenta' ? 'Prova ' : o.tipo === 'riduci' ? 'Scendi a ' : '';
+  const prefisso = prefissoObiettivo(o);
   const applicato = c.applicatoAt && c.applicato === o.kg && gia;
   return h('div', { class: 'obiettivo row gap-2' },
     h('span', { class: 'k' }, 'Obiettivo'),

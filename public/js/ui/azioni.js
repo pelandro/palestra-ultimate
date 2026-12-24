@@ -1,4 +1,5 @@
 // Dati e azioni condivise da Oggi, Calendario e suggerimenti: sedute previste e svolte, attività.
+import { apriSettimana } from './settimana.js';
 import { h, openSheet, sheetBar, chooseAction, toast } from './kit.js';
 import { planInRange, hasSchedule } from '../core/pianificazione.js';
 import { eventsOn } from '../core/eventi.js';
@@ -182,7 +183,7 @@ export async function faiOggi(ctx, occ) {
   if (oggi) return startAt(ctx, oggi, today);
   return conControlloSeduta(ctx, async () => {
     await repo.moveOccurrence(occ, today);
-    const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today, plannedDate: occ.planned || occ.date });
+    const w = await startFromProgram(repo, occ.programId, occ.versionId, occ.sessionId, { date: today, plannedDate: occ.planned || occ.date, settimana: occ.settimana });
     go(`#/seduta/${w.id}`);
   });
 }
@@ -197,7 +198,9 @@ export async function menuOccorrenza(ctx, o) {
     { label: futura ? 'Falla oggi (la sposto a oggi)' : o.date < today ? 'Registra la seduta svolta' : 'Inizia la seduta', value: 'open', icon: 'play' },
     { label: 'Sposta a un altro giorno', value: 'move', icon: 'sposta' },
     { label: 'Segna come saltata', value: 'skip', icon: 'salta' },
+    { label: 'Questa settimana è diversa…', value: 'settimana', icon: 'calendario' },
   ]);
+  if (v === 'settimana') return apriSettimana(ctx);
   if (v === 'open') return futura ? faiOggi(ctx, o) : openOccurrence(ctx, o);
   if (v === 'move') return moveOccurrence(ctx, o);
   if (v === 'skip') return skipOccurrence(ctx, o);
@@ -215,10 +218,12 @@ export async function menuAggiungi(ctx, date = dateStr()) {
     { label: 'Torneo o partita', value: 'torneo', icon: 'trofeo' },
     { label: 'Risultato di un test', value: 'test', icon: 'cronometro' },
     { label: 'Altra attività o riposo', value: 'altro', icon: 'calendario' },
+    { label: 'Questa settimana è diversa…', value: 'settimana', icon: 'regola' },
   ].filter(Boolean));
   if (v === 'seduta') return conControlloSeduta(ctx, async () => { const w = await startFree(ctx.repo, date === today ? {} : { date }); ctx.go(`#/seduta/${w.id}`); });
   if (v === 'ultimate' || v === 'corsa' || v === 'torneo') return ctx.go(`#/attivita/nuova?data=${date}&tipo=${v}`);
   if (v === 'test') return ctx.go(`#/progressi/test?nuovo=1${date === today ? '' : `&data=${date}`}`);
+  if (v === 'settimana') return apriSettimana(ctx);
   if (v === 'altro') return ctx.go(`#/attivita/nuova?data=${date}`);
   return null;
 }
@@ -242,7 +247,7 @@ export async function avviaSedutaScheda(ctx, programId, versionId, sessionId) {
   }
   return conControlloSeduta(ctx, async () => {
     const w = await startFromProgram(repo, programId, versionId, sessionId, {
-      date: oggi, plannedDate: scelta?.planned || scelta?.date, plannedSessionId: scelta?.sessionId || null, fuoriProgramma: !scelta,
+      date: oggi, plannedDate: scelta?.planned || scelta?.date, plannedSessionId: scelta?.sessionId || null, fuoriProgramma: !scelta, settimana: scelta?.sessionId === sessionId ? scelta.settimana : null,
     });
     go('#/seduta/' + w.id);
   });
@@ -250,7 +255,7 @@ export async function avviaSedutaScheda(ctx, programId, versionId, sessionId) {
 
 export function startAt(ctx, occ, date, { alleggerita = false } = {}) {
   return conControlloSeduta(ctx, async () => {
-    const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date, alleggerita });
+    const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date, alleggerita, settimana: occ.settimana });
     ctx.go(`#/seduta/${w.id}`);
   });
 }
@@ -309,6 +314,7 @@ export async function runSuggestionAction(ctx, a) {
   if (a.kind === 'occ-move') return moveOccurrence(ctx, a.occ);
   if (a.kind === 'occ-skip') return skipOccurrence(ctx, a.occ);
   if (a.kind === 'campo') return menuCampo(ctx, a.date);
+  if (a.kind === 'settimana') return apriSettimana(ctx, { leggera: !!a.leggera });
   if (a.kind === 'attiva-campo') return attivaCampo(ctx);
   if (a.kind === 'esegui') return a.esegui();
   return null;

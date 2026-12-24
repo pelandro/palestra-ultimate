@@ -7,9 +7,11 @@ import { formatDate, dateStr, addDays, weekStart } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { GRUPPI, CATEGORIE } from '../core/catalog.js';
 import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte } from '../core/volume.js';
-import { conflittiCalendario, faseDelGiorno } from '../core/fase.js';
+import { conflittiCalendario, faseDelGiorno, gareVicine } from '../core/fase.js';
 import { adattamentoScheda } from '../core/adattamento.js';
 import { volumeFrazionario } from '../core/muscoli.js';
+import { volumeSostenuto } from '../core/sostenuto.js';
+import { apriSettimana } from './settimana.js';
 import { mappaVolume } from './mappaMuscoli.js';
 import { barreOrizzontali } from './chart.js';
 import { planInRange } from '../core/pianificazione.js';
@@ -55,7 +57,7 @@ export function spiegaProposta(entry, { nome } = {}) {
   openSheet((close) => {
     const corpo = [];
     if (c.decisione) {
-      const titolo = { aumenta: 'Pronto per salire', riduci: 'Meglio scendere', mantieni: 'Resta a questo carico', varia: 'Valuta una variante', chiedi: 'Perché lo salti?' }[c.decisione.azione] || 'Decisione';
+      const titolo = { aumenta: 'Pronto per salire', riduci: 'Meglio scendere', mantieni: 'Resta a questo carico', varia: 'Fermo da qualche seduta', rientro: 'Riparti con calma', chiedi: 'Perché lo salti?' }[c.decisione.azione] || 'Decisione';
       corpo.push(section('Dalle tue sedute', {}, h('div', { class: 'card' }, h('div', { class: 'fw-6' }, titolo), h('p', { class: 'mt-2', style: 'line-height:1.45' }, c.decisione.motivo),
         c.decisione.dettagli?.length ? h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, c.decisione.dettagli.map((d) => h('li', null, d))) : null)));
     }
@@ -120,7 +122,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
   const workouts = await repo.listWorkouts();
   const settings = await repo.getSettings();
   const profilo = await repo.getProfile();
-  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec });
+  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, dateStr()), misure: { oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) } });
   // coincidenze con il calendario nelle prossime due settimane (solo per la scheda attuale): forza pesante e campo nello stesso giorno
   if (prog.isCurrent) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);
@@ -145,7 +147,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     const ad = adattamentoScheda({ program: pf, workouts, exMap, profile: profilo, today: dateStr(), fase });
     const righe = [
       ...ad.segnali.map((x) => cell({ icon: 'info', tint: 't-info', title: x.testo, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
-      ...ad.proposte.map((x) => cell({ icon: 'lampadina', tint: 't-ultimate', title: `Proposta: ${x.testo}`, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
+      ...ad.proposte.map((x) => cell({ icon: 'lampadina', tint: 't-ultimate', title: `Proposta: ${x.testo}`, sub: `${x.perche} · ${x.affidabilita}`, ...(x.id === 'leggera' ? { onClick: () => apriSettimana(ctx, { leggera: true }) } : { chevron: false }) })),
     ];
     out.push(section('Andamento della scheda', { info: `Ultime settimane (dal ${formatDate(ad.periodo.from)}). Le proposte non si applicano da sole e non nascono da una seduta sola: se ti convincono, modifica la scheda.` }, righe.length ? list(...righe) : h('p', { class: 'foot' }, ad.datiInsufficienti ? 'Ancora pochi dati per valutare la scheda intera: servono alcune settimane di sedute.' : 'Nessun segnale che chieda di rivedere la scheda.'),
       ));

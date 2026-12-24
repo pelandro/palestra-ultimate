@@ -3,6 +3,7 @@
 // prescrizioni, il controllo della scheda e la creazione guidata possono leggere; i testi liberi restano.
 // I profili salvati prima non li hanno: valgono come vuoti (nessun cambio di formato).
 import { ATTREZZI } from './catalog.js';
+import { p } from './parametri.js';
 
 // Priorità di allenamento che l'app sa usare (al massimo PRIORITA_MAX). Sono capacità complementari, non alternative:
 // sceglierne alcune dice dove mettere più serie e più frequenza, non che le altre spariscano.
@@ -47,6 +48,7 @@ export const OBIETTIVI_SECONDARI = {
   forza: 'Forza', massa: 'Massa muscolare', atletismo: 'Potenza e velocità', sport: 'Prestazione nello sport', forma: 'Forma fisica generale',
 };
 export const SECONDARI_MAX = 2;
+export const ESERCIZI_OBIETTIVO_MAX = p('dose.eserciziObiettivo');
 export const ZONE_DELICATE = {
   spalla: 'Spalla', gomito: 'Gomito o polso', schiena: 'Schiena bassa', anca: 'Anca o inguine', ginocchio: 'Ginocchio', caviglia: 'Caviglia o piede',
 };
@@ -75,6 +77,7 @@ export const PROFILE_FIELDS = [
     { key: 'obiettivoPrimario', label: 'Obiettivo principale', type: 'select', options: ['', 'Forza', 'Massa muscolare', 'Potenza e velocità', 'Prestazione nello sport', 'Forma fisica generale'], hint: 'Decide volume, ripetizioni, sforzo e recuperi della scheda.' },
     { key: 'obiettiviSecondari', label: 'Obiettivi secondari (fino a 2)', type: 'multi', options: OBIETTIVI_SECONDARI, max: SECONDARI_MAX },
     { key: 'priorita', label: 'Priorità (fino a 3)', type: 'priorities', hint: 'Dove mettere più lavoro. Le altre capacità restano, con meno serie.' },
+    { key: 'eserciziObiettivo', label: 'Esercizi obiettivo (fino a 2)', type: 'exercises', max: ESERCIZI_OBIETTIVO_MAX, togliDa: 'dagli esercizi obiettivo', titoloScelta: 'Esercizio obiettivo', hint: 'Facoltativo: gli esercizi in cui vuoi migliorare di più (per esempio la panca). La creazione guidata li mette per primi e in due sedute.' },
     { key: 'obiettivi', label: 'Obiettivi in parole', type: 'textarea' },
     { key: 'giorniSettimana', label: 'Giorni di palestra a settimana', type: 'number', min: 0, max: 7, int: true },
     { key: 'minutiSeduta', label: 'Durata massima di una seduta', type: 'number', unit: 'min', min: 10, max: 240, int: true },
@@ -189,7 +192,7 @@ export function validaProfilo(fields) {
           else out[f.key] = unici.sort((a, b) => a - b);
         } else {
           if (unici.some((id) => typeof id !== 'string' || !id.trim() || id.length > 80)) errors[f.key] = `${f.label}: elenco non valido.`;
-          else if (unici.length > EVITATI_MAX) errors[f.key] = `${f.label}: al massimo ${EVITATI_MAX}.`;
+          else if (unici.length > (f.max || EVITATI_MAX)) errors[f.key] = `${f.label}: al massimo ${f.max || EVITATI_MAX}.`;
           else out[f.key] = unici;
         }
       } else {

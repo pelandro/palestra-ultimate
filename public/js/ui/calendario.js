@@ -9,6 +9,7 @@ import { isCounted, kgFmt, workoutSummary } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
 import { sommaCarico } from '../core/carico.js';
 import { loadData, planFor, dayAgenda, dotsFor, menuAggiungi } from './azioni.js';
+import { rigaSettimana } from './settimana.js';
 import { agendaCell, sezioneInArrivo } from './oggi.js';
 
 function legend() {
@@ -123,6 +124,7 @@ export async function settimana(ctx, { data: d0 }) {
       h('div', { class: 'row between mt-2' },
         h('p', { class: 'foot' }, load && caricoSett.gym && caricoSett.sport ? `Palestra ${kgFmt(caricoSett.gym)} · fuori palestra ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}` : 'Carico = sforzo × minuti registrati'),
         info('Carico registrato', 'Somma di sforzo (RPE) × minuti delle sedute e delle attività di cui hai inserito sforzo e durata. È un dato descrittivo, senza soglie. Il «stimato» è un torneo di più giorni ripartito in parti uguali.'))),
+    (() => { const m = rigaSettimana(ctx, data, ws < weekStart(today) || ws > weekStart(today) ? we : today); return m ? h('div', { class: 'mb-3' }, list(m)) : null; })(),
     h('div', { class: 'week' }, days));
   return root;
 }

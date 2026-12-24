@@ -73,10 +73,13 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
   const usaRpe = rpeTesto === 'Sì, abitualmente' || rpeTesto === 'Un po\'';
   dato('familiaritaRpe', 'RPE e ripetizioni in riserva', rpeTesto || 'non indicato', rpeTesto ? 'dichiarato' : 'mancante', 'sforzo indicato come obiettivo o solo come guida');
 
-  const sedute = Math.min(4, Math.max(1, Number(opzioni.sedute ?? profilo.giorniSettimana) || 2));
+  // Fino a `motore.seduteSenzaStoria` sedute a chiunque; di più solo a chi non gioca, ha esperienza e ne sostiene già abbastanza
+  // (misure.sostenuto: core/sostenuto.js). Se se ne chiedono di più lo si dice, non si tace.
+  const chieste = Math.min(p('motore.seduteMassime'), Math.max(1, Number(opzioni.sedute ?? profilo.giorniSettimana) || 2));
+  const sedute = Math.min(chieste, seduteConsentite({ sport: sportFinale, livello, sostenuto: misure.sostenuto }));
   // `opzioni.predefiniti`: campi che l'interfaccia ha riempito con un valore predefinito (non scelti dall'utente)
   const predef = new Set(opzioni.predefiniti || []);
-  dato('sedute', 'Sedute a settimana', sedute, (!vuoto(opzioni.sedute) || !vuoto(profilo.giorniSettimana)) && !predef.has('giorniSettimana') ? 'dichiarato' : 'predefinito', 'numero di sedute e distribuzione');
+  dato('sedute', 'Sedute a settimana', chieste > sedute ? `${sedute} (ne hai indicate ${chieste})` : sedute, (!vuoto(opzioni.sedute) || !vuoto(profilo.giorniSettimana)) && !predef.has('giorniSettimana') ? 'dichiarato' : 'predefinito', chieste > sedute ? `oltre ${sedute} solo senza sport di campo, con esperienza e dopo alcune settimane con almeno ${p('motore.seduteSenzaStoria')} sedute svolte` : 'numero di sedute e distribuzione');
   const minuti = Number(opzioni.minuti ?? profilo.minutiSeduta) || null;
   dato('minuti', 'Minuti per seduta', minuti || 'non indicati', !minuti ? 'mancante' : predef.has('minutiSeduta') ? 'predefinito' : 'dichiarato', 'quanto lavoro entra in una seduta');
   const giorni = ((opzioni.giorni?.length ? opzioni.giorni : profilo.giorniDisponibili) || []).filter((d) => Number.isInteger(d) && d >= 1 && d <= GIORNI_NOMI.length);
@@ -95,6 +98,9 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
   dato('zoneDelicate', 'Zone delicate', zone.map((k) => ZONE_DELICATE[k]).join(', ') || 'nessuna', zone.length ? 'dichiarato' : 'mancante', 'segnalare gli esercizi che le caricano molto (senza diagnosi)');
   const altrove = (opzioni.fattoAltrove ?? profilo.fattoAltrove ?? []).filter((k) => k in FATTO_ALTROVE);
   if (altrove.length) dato('fattoAltrove', 'Lavori che fai già altrove', altrove.map((k) => FATTO_ALTROVE[k].replace(/ \(.*\)$/, '').toLowerCase()).join(', '), 'dichiarato', 'non inseriti nella bozza né contati nel tempo');
+  const bersagli = [...new Set(opzioni.eserciziObiettivo ?? profilo.eserciziObiettivo ?? [])].slice(0, p('dose.eserciziObiettivo'));
+  if (bersagli.length) dato('eserciziObiettivo', 'Esercizi obiettivo', `${bersagli.length}`, 'dichiarato', 'primi nella seduta e in due sedute a settimana');
+  if (misure.sostenuto) dato('sostenuto', 'Volume abituale', `${misure.sostenuto.sedute} ${misure.sostenuto.sedute === 1 ? 'seduta' : 'sedute'} a settimana, circa ${Math.round(misure.sostenuto.serie || 0)} serie`, 'misurato', 'il volume della scheda nuova non salta di colpo');
   const evitati = profilo.eserciziEvitati || [];
   if (evitati.length) dato('eserciziEvitati', 'Esercizi da evitare', `${evitati.length}`, 'dichiarato', 'esclusi dalla bozza');
   if (misure.test) dato('test', 'Test atletici registrati', misure.test, 'misurato', 'nessuna decisione della bozza: servono a vedere i progressi');
@@ -102,8 +108,14 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
 
   return {
     dati, sport: sportFinale, sportDichiarato: !!sport, primario, secondari, stagione, stagioneStimata, stagioneDiversa, stagioneStimataDa: stagioneStimata ? (daGare ? 'gare' : 'mesi') : null, livello, usaRpe,
-    sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati, altrove,
+    sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati, altrove, bersagli, chieste, sostenuto: misure.sostenuto || null,
   };
+}
+
+// Quante sedute a settimana si possono proporre: vedi `motore.seduteSenzaStoria`.
+export function seduteConsentite({ sport, livello, sostenuto }) {
+  const base = p('motore.seduteSenzaStoria');
+  return !sportDiCampo(sport) && livello && livello !== 'principiante' && sostenuto?.sedute >= base ? p('motore.seduteMassime') : base;
 }
 
 // ---------------------------------------------------------------- volume di riferimento per muscolo
@@ -131,6 +143,13 @@ export function volumeRiferimento(ctx) {
   for (const k of ctx.secondari) perObiettivo(k, quota, 'obiettivo secondario:');
   if (ctx.stagione === 'in' || ctx.stagione === 'pausa') {
     for (const m of Object.keys(out)) if (out[m].min > p('dose.mantenimentoSerie')) out[m] = { min: p('dose.mantenimentoSerie'), perche: `${STAGIONI[ctx.stagione]}: volume di mantenimento`, fonte: 'dose.mantenimentoSerie' };
+  }
+  // si riparte dal volume sostenuto: un muscolo non passa di colpo oltre `volume.saltoSettimana` volte quello delle ultime
+  // settimane (mai sotto il mantenimento). Solo con dati; il riferimento pieno resta scritto accanto.
+  if (ctx.sostenuto) for (const m of Object.keys(out)) {
+    const abituale = ctx.sostenuto.muscoli[m] || 0;
+    const tetto = Math.round(Math.max(p('dose.mantenimentoSerie'), abituale * p('volume.saltoSettimana')));
+    if (out[m].min > tetto) out[m] = { ...out[m], min: tetto, pieno: out[m].min, perche: `${out[m].perche}; si parte dal tuo volume abituale (${String(abituale).replace('.', ',')} serie), poi si sale verso ${String(out[m].min).replace('.', ',')}` };
   }
   return out;
 }

@@ -206,9 +206,9 @@ export async function dati(ctx, params) {
         const box = h('div', { class: 'chips', style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
         const nomi = new Map((await ctx.repo.listExercises({ withArchived: true })).map((e) => [e.id, e.name]));
         const disegna = () => box.replaceChildren(
-          ...(draft[f.key] || []).map((id) => h('button', { type: 'button', class: 'chip', 'aria-label': `Togli ${nomi.get(id) || id} dagli esercizi da evitare`, onClick: () => { draft[f.key] = draft[f.key].filter((x) => x !== id); disegna(); } }, `${nomi.get(id) || id} ✕`)),
-          h('button', { type: 'button', class: 'chip', onClick: async () => {
-            const e = await pickExercise(ctx.repo, { title: 'Esercizio da evitare', exclude: draft[f.key] || [] });
+          ...(draft[f.key] || []).map((id) => h('button', { type: 'button', class: 'chip', 'aria-label': `Togli ${nomi.get(id) || id} ${f.togliDa || 'dagli esercizi da evitare'}`, onClick: () => { draft[f.key] = draft[f.key].filter((x) => x !== id); disegna(); } }, `${nomi.get(id) || id} ✕`)),
+          f.max && (draft[f.key] || []).length >= f.max ? '' : h('button', { type: 'button', class: 'chip', 'aria-label': `Aggiungi: ${f.titoloScelta || 'Esercizio da evitare'}`, onClick: async () => {
+            const e = await pickExercise(ctx.repo, { title: f.titoloScelta || 'Esercizio da evitare', exclude: draft[f.key] || [] });
             if (e) { nomi.set(e.id, e.name); draft[f.key] = [...(draft[f.key] || []), e.id]; checkOne(f.key); disegna(); }
           } }, '+ Aggiungi'));
         disegna();

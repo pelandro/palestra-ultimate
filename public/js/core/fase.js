@@ -177,7 +177,7 @@ function contestoRecupero(recovery, today) {
 export function conflittiCalendario({ occs = [], events = [], exMap, versioni = new Map() }) {
   const out = [];
   for (const o of occs) {
-    const sess = versioni.get(o.versionId)?.sessions?.find((s) => s.id === o.sessionId);
+    const sess = o.seduta || versioni.get(o.versionId)?.sessions?.find((s) => s.id === o.sessionId);
     if (!sess) continue;
     const pesante = (sess.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex && (['pliometria', 'potenza'].includes(ex.categoria) || (ex.gruppo === 'gambe' && ex.categoria === 'forza' && (pe.ruolo || ex.ruolo) === 'principale')); });
     if (!pesante) continue;

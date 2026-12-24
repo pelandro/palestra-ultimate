@@ -25,6 +25,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
     if (!vicine.length) continue;
     const elenco = vicine.map((o) => `«${o.sessionName}» il ${formatDate(o.date)}`).join(' e ');
     const o = vicine[0];
+    // torneo o gara principale: di solito si riduce tutta la settimana, non una seduta sola (core/settimana.js)
+    const settimana = (g.type === 'torneo' || g.priority === 'A') && !vicine.some((x) => x.settimana) ? [{ label: 'Alleggerisci la settimana', kind: 'settimana', leggera: true }] : [];
     out.push({
       id: `gara:${g.id}:${vicine.map((x) => x.key).join(',')}`,
       level: 'attenzione',
@@ -33,8 +35,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       why: 'Le fonti raccolte suggeriscono di gestire il carico prima delle gare, ma non indicano una regola valida per tutti.',
       uncertainty: 'alta',
       actions: vicine.length > 1
-        ? [{ label: 'Vedi nel calendario', kind: 'nav', href: `#/calendario/settimana/${o.date}` }, { label: `Sposta ${formatDate(o.date)}`, kind: 'occ-move', occ: o }]
-        : [{ label: 'Apri la seduta', kind: 'occ-open', occ: o }, { label: 'Sposta', kind: 'occ-move', occ: o }, { label: 'Segna saltata', kind: 'occ-skip', occ: o }],
+        ? [...settimana, { label: 'Vedi nel calendario', kind: 'nav', href: `#/calendario/settimana/${o.date}` }, { label: `Sposta ${formatDate(o.date)}`, kind: 'occ-move', occ: o }]
+        : [...(settimana.length ? settimana : [{ label: 'Apri la seduta', kind: 'occ-open', occ: o }]), { label: 'Sposta', kind: 'occ-move', occ: o }, { label: 'Segna saltata', kind: 'occ-skip', occ: o }],
     });
   }
 
@@ -63,6 +65,21 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       why: 'Dopo tornei con più partite le fonti indicano di considerare il recupero prima di riprendere i carichi. Quanto recupero serve dipende da te e dal torneo.',
       uncertainty: 'alta',
       actions: [{ label: 'Apri la seduta', kind: 'occ-open', occ: prossima }, { label: 'Sposta', kind: 'occ-move', occ: prossima }],
+    });
+  }
+
+  // 2b. Rientro dopo una pausa lunga: una prima settimana più leggera, proposta una volta
+  const ultimaSvolta = workouts.filter((w) => isCounted(w) && w.date <= today).map((w) => w.date).sort().pop();
+  const pausa = ultimaSvolta ? daysBetween(ultimaSvolta, today) : 0;
+  if (pausa >= p('rientro.giorni') && future.length && !future[0].settimana) {
+    out.push({
+      id: `pausa:${ultimaSvolta}`,
+      level: 'info',
+      title: 'Riprendi con calma',
+      text: `L'ultima seduta è di ${pausa} giorni fa. Puoi fare una prima settimana con una serie in meno per esercizio; in seduta i carichi proposti ripartono più bassi.`,
+      why: 'Dopo una pausa forza e abitudine allo sforzo tornano in fretta, ma non subito. Le ricerche non fissano di quanto ridurre: è una partenza prudente. Se ti sei fermato per un infortunio, chiedi a chi ti segue.',
+      uncertainty: 'media',
+      actions: [{ label: 'Prepara la settimana', kind: 'settimana' }],
     });
   }
 
@@ -223,6 +240,28 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       actions: [{ label: 'Aggiungili', kind: 'attiva-campo' }],
     });
   }
-  const skip = new Set(dismissed);
-  return out.filter((s) => !skip.has(s.id));
+  return out.filter((s) => !suggerimentoChiuso(s.id, dismissed, today));
+}
+
+// I suggerimenti chiusi restano chiusi; le proposte sulla scheda (`scheda:…`) si segnano con la data (`@AAAA-MM-GG`) e possono
+// tornare dopo due settimane, se il motivo c'è ancora.
+export const segnaChiuso = (id, today) => (id.startsWith('scheda:') ? `${id}@${today}` : id);
+export function suggerimentoChiuso(id, dismissed = [], today) {
+  if (!id.startsWith('scheda:')) return dismissed.includes(id);
+  return dismissed.some((x) => { const [base, data] = x.split('@'); return base === id && !!data && daysBetween(data, today) < p('suggerimenti.giorniRifiuto'); });
+}
+
+// Al massimo UNA proposta sulla scheda in Oggi: prima gli esercizi principali. Chiusa una, per due settimane non ne arriva un'altra
+// al suo posto (le indicazioni restano tutte in «Progressione»). Porta alla revisione, non applica nulla.
+const ORDINE_RUOLI = ['principale', 'potenza', 'complementare'];
+export function propostaScheda({ decisioni, programId, dismissed = [], today }) {
+  if (dismissed.some((x) => x.startsWith('scheda:') && suggerimentoChiuso(x.split('@')[0], dismissed, today))) return null;
+  const posto = (d) => { const i = ORDINE_RUOLI.indexOf(d.ruolo); return i === -1 ? ORDINE_RUOLI.length : i; };
+  const d = decisioni.filter((x) => x.azione === 'varia' && x.stallo).sort((a, b) => posto(a) - posto(b))[0];
+  if (!d) return null;
+  return {
+    id: `scheda:${d.peId}`, level: 'info', title: `${d.nome}: fermo da qualche seduta`, text: d.proposta?.testo || d.motivo,
+    why: d.motivo, uncertainty: d.sicurezza === 'media' ? 'media' : 'alta',
+    actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }],
+  };
 }

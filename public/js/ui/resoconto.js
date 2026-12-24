@@ -1,5 +1,6 @@
 // «Com'è andata»: resoconto di una scheda in un periodo (core/resoconto.js). Descrive ciò che è stato registrato, senza voti né cause.
 // Si apre dal dettaglio della scheda e compare in forma breve quando si cambia scheda attuale.
+import { testoVariazione } from '../core/progressione.js';
 import { h, icon, page, section, list, cell, segmented, groupF, notice, empty, openSheet, sheetBar, cardHead, info, elencoConResto } from './kit.js';
 import { replace } from './dom.js';
 import { resocontoPeriodo, periodoScheda } from '../core/resoconto.js';
@@ -108,7 +109,7 @@ export async function view(ctx, { id, query }) {
       blocchi.push(section('Recupero', { info: 'Sensazioni scritte da te e numeri dell\'orologio, nello stesso periodo. Descrizione: non dicono se stai bene o male né come allenarti.' }, list(...righe), notaOrologio ? groupF(notaOrologio, { visibile: true }) : null));
     }
     // variazioni
-    if (r.variazioni.length) blocchi.push(section('Variazioni alla scheda', {}, list(...r.variazioni.map((v) => cell({ title: v.tipo === 'serie' ? `Serie: ${v.da} → ${v.a}` : `${v.da} → ${v.a}`, sub: `${formatDate(v.data)} · ${v.motivo}`, chevron: false })))));
+    if (r.variazioni.length) blocchi.push(section('Variazioni alla scheda', {}, list(...r.variazioni.map((v) => cell({ title: testoVariazione(v, exMap), sub: `${formatDate(v.data)} · ${v.motivo}`, chevron: false })))));
     if (r.note.length) blocchi.push(...r.note.map((n) => notice('info', n)));
     blocchi.push(h('a', { class: 'btn gray block mt-3', href: '#/schede/claude' }, icon('lampadina'), 'Chiedi una nuova scheda a Claude'),
       groupF('Nella richiesta a Claude puoi includere questo resoconto e scegliere il periodo da analizzare.'));

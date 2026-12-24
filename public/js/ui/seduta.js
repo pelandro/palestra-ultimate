@@ -1,4 +1,7 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
+import { scegliSostituto } from './sostituisci.js';
+import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
+import { applicaVariazioni } from '../core/progressione.js';
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, apriInfo, list, cell } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, doneSetsOf, visibleSets, autoBodyweightPatch, elapsedMs, propagateLoad } from '../core/workout.js';
@@ -1180,6 +1183,19 @@ export async function view(ctx, { id }) {
         } }, 'Salva'))), { label: 'Nota personale' });
   }
 
+  // L'azione «Anche nella scheda» dell'avviso: nasce una versione nuova, la seduta di oggi e quelle passate non cambiano.
+  async function ancheNellaScheda(e, pick, motivo) {
+    const prog = w.source?.programId ? await repo.getProgram(w.source.programId) : null;
+    if (!prog?.isCurrent || !prog.active.sessions.some((s) => s.exercises.some((x) => x.id === e.plan.id && x.exerciseId === e.exerciseId))) return null;
+    const m = MOTIVI_SOSTITUZIONE.find((x) => x.id === motivo);
+    return { label: 'Anche nella scheda', fn: async () => {
+      const res = applicaVariazioni(prog.active, [{ tipo: 'sostituisci', peId: e.plan.id, aExerciseId: pick.id, motivoId: m.motivoId, motivo: `${m.label} (in seduta)` }], exMap, nowIso());
+      if (!res.ok) { toast(res.errors[0]); return; }
+      const v = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Sostituzione decisa in seduta', origin: 'progressione', changeLog: res.changeLog });
+      toast(`Versione ${v.number} della scheda creata: la precedente resta.`);
+    } };
+  }
+
   async function substitute(e) {
     const done = doneSetsOf(e).length;
     const total = righePreviste(e.plan, e.laterality) || visibleSets(e).filter((x) => !x.warmup).length;
@@ -1190,8 +1206,9 @@ export async function view(ctx, { id }) {
     const ex = exMap.get(e.exerciseId);
     // prima le alternative scritte nella scheda, poi quelle tipizzate del catalogo (simili, stesso movimento, più facili…)
     const prefer = preferitiPerSostituzione(ex, [...exMap.values()], { alternativeScheda: e.plan?.alternatives || [], attrezzi: profiloSeduta.attrezzatura || [], evita: profiloSeduta.eserciziEvitati || [] });
-    const pick = await pickExercise(repo, { title: 'Sostituisci con…', prefer, exclude: [e.exerciseId] });
-    if (!pick) return;
+    const scelta = await scegliSostituto(repo, { ex, esercizi: [...exMap.values()], profilo: profiloSeduta, preferiti: settings.preferiti || [], prefer, presenti: w.entries.filter((x) => !(x.skipped && x.skipReason === 'sostituito')).map((x) => x.exerciseId) });
+    if (!scelta) return;
+    const pick = scelta.ex;
     exMap.set(pick.id, pick);
     const cambiaMisura = e.plan && e.measure !== pick.measure;
     const dose = cambiaMisura ? newPrescription(pick) : e.plan;
@@ -1207,7 +1224,7 @@ export async function view(ctx, { id }) {
     const i = entryIndex(e.id);
     const next = [...w.entries];
     // se l'originale resta in seduta (serie già svolte) il superset resta con lui; il nuovo esercizio va da solo
-    const nuova = { ...fresh, sets: fresh0.sets, caricoProposto: fresh0.caricoProposto };
+    const nuova = { ...fresh, motivoSostituzione: scelta.motivo, sets: fresh0.sets, caricoProposto: fresh0.caricoProposto };
     if (!keep.skipped && nuova.plan?.abbinato) nuova.plan = (({ abbinato, ...r }) => r)(nuova.plan);
     next.splice(i, 1, keep, nuova);
     // il nuovo esercizio (o quello che lo segue) potrebbe non essere più compatibile: in quel caso si fa un esercizio alla volta
@@ -1217,7 +1234,9 @@ export async function view(ctx, { id }) {
     persist();
     active = firstUndone();
     redrawAll(); drawBar();
-    toast((done ? `Sostituito con ${pick.name}: ${remaining === 1 ? 'resta 1 serie' : `restano ${remaining} serie`}.` : `Sostituito con ${pick.name}.`) + notaSuperset, { duration: notaSuperset ? 5200 : undefined });
+    // un attrezzo occupato vale per oggi; con gli altri motivi si può cambiare anche la scheda, con il motivo già scritto
+    const anche = scelta.motivo !== 'occupato' && e.plan?.id && !e.plan.daSeduta ? await ancheNellaScheda(e, pick, scelta.motivo) : null;
+    toast((done ? `Sostituito con ${pick.name}: ${remaining === 1 ? 'resta 1 serie' : `restano ${remaining} serie`}.` : `Sostituito con ${pick.name}.`) + notaSuperset, { duration: notaSuperset || anche ? 5200 : undefined, action: anche });
   }
 
   async function addExercise() {
