@@ -311,19 +311,19 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await page.locator('#view > .page').count(), 1, 'una sola schermata alla volta (niente copie durante la transizione)');
     }
     // dentro una schermata e indietro con il pulsante a sinistra (tocco)
-    await vai(page, 'esercizi');
+    await vai(page, 'esercizi/per/tutti');
     await page.locator('a.rowmain[href^="#/esercizi/"]').first().tap();
     await page.waitForSelector('.nav .back');
     await page.locator('.nav .back').tap();
-    await page.waitForFunction(() => location.hash === '#/esercizi');
+    await page.waitForFunction(() => location.hash === '#/esercizi/per/tutti');
     // cronologia del browser (il pulsante «indietro» di Safari) e avanti
     await page.goBack(); await page.waitForTimeout(300);
-    assert.notEqual(await hash(page), '#/esercizi', 'la cronologia torna alla schermata precedente');
+    assert.notEqual(await hash(page), '#/esercizi/per/tutti', 'la cronologia torna alla schermata precedente');
     await page.goForward(); await page.waitForTimeout(300);
-    assert.equal(await hash(page), '#/esercizi');
+    assert.equal(await hash(page), '#/esercizi/per/tutti');
     // ricarica: resta sulla stessa schermata
     await page.reload(); await page.waitForSelector('#view > .page');
-    assert.equal(await hash(page), '#/esercizi');
+    assert.equal(await hash(page), '#/esercizi/per/tutti');
     // la barra delle schede tocca il fondo dello schermo e non copre il contenuto
     // barra delle schede flottante: staccata dal fondo (sopra la barra Home) ma vicina, dentro lo schermo
     const bb = await page.locator('#tabbar').boundingBox(); const stacco = page.viewportSize().height - (bb.y + bb.height);
@@ -436,7 +436,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
   // ===================================================================================================================
   await prova('5. Scorrimento: solo l\'area interna scorre, barre fisse, titolo compatto, nessun rimbalzo del documento', async () => {
     await riparti(page);
-    await vai(page, 'esercizi');
+    await vai(page, 'esercizi/per/tutti');
     await page.waitForSelector('.list .cell');
     const stato = () => page.evaluate(() => ({
       doc: document.scrollingElement.scrollTop, vista: document.getElementById('view').scrollTop, max: document.getElementById('view').scrollHeight - document.getElementById('view').clientHeight,
@@ -471,7 +471,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#layer .sheet') && !document.querySelector('#layer .sh'));
     // tornando indietro da una scheda esercizio si ritrova il punto della lista
-    await vai(page, 'esercizi');
+    await vai(page, 'esercizi/per/tutti');
     await page.evaluate(() => { document.getElementById('view').scrollTop = 900; });
     const scrollPrima = await page.evaluate(() => document.getElementById('view').scrollTop);
     const i = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.rowmain[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
@@ -666,12 +666,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const { ctx: c4, page: p4, errori: e4 } = await apri(browser, base, PRINCIPALE, { standalone: true });
     try {
       const L = p4.viewportSize().width;
-      const alla = async (rotta) => { await vai(p4, 'esercizi'); await p4.waitForSelector('.list .cell'); await p4.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p4.waitForSelector('.nav .back'); await animazioniFinite(p4); return hash(p4); };
+      const alla = async (rotta) => { await vai(p4, 'esercizi/per/tutti'); await p4.waitForSelector('.list .cell'); await p4.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p4.waitForSelector('.nav .back'); await animazioniFinite(p4); return hash(p4); };
       const dettaglio = await alla();
       const trasforma = () => p4.evaluate(() => { const e = document.querySelector('#view > .page'); return { t: e?.style.transform || '', o: e?.style.opacity || '' }; });
       // a) dal bordo, oltre un terzo dello schermo: torna indietro
       await trascina(p4, [6, 400], [Math.round(L * 0.6), 405], { passi: 10 });
-      await p4.waitForFunction(() => location.hash === '#/esercizi');
+      await p4.waitForFunction(() => location.hash === '#/esercizi/per/tutti');
       // b) non dal bordo (a metà schermo): niente
       await p4.goForward().catch(() => {}); await p4.waitForFunction((d) => location.hash === d, dettaglio).catch(async () => { await vai(p4, dettaglio.slice(2)); });
       await animazioniFinite(p4);
@@ -698,7 +698,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     } finally { raccogli({ errori: e4 }); await c4.close(); }
     const { ctx: c5, page: p5, errori: e5 } = await apri(browser, base, PRINCIPALE, { standalone: false });
     try {
-      await vai(p5, 'esercizi'); await p5.waitForSelector('.list .cell'); await p5.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p5.waitForSelector('.nav .back'); await animazioniFinite(p5);
+      await vai(p5, 'esercizi/per/tutti'); await p5.waitForSelector('.list .cell'); await p5.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p5.waitForSelector('.nav .back'); await animazioniFinite(p5);
       const h0 = await hash(p5);
       await trascina(p5, [6, 400], [Math.round(p5.viewportSize().width * 0.7), 405], { passi: 10 });
       await p5.waitForTimeout(400);
@@ -868,7 +868,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.deepEqual(diff, {}, `listener su document/window cambiati dopo aperture, gesti annullati e cambi di schermata: ${JSON.stringify(diff)}`);
 
       // e) gesto «indietro» con un secondo dito: la schermata torna al suo posto e non si cambia pagina
-      await vai(p, 'esercizi'); await p.waitForSelector('.list .cell');
+      await vai(p, 'esercizi/per/tutti'); await p.waitForSelector('.list .cell');
       await p.locator('a.rowmain[href^="#/esercizi/"]').first().tap(); await p.waitForSelector('.nav .back'); await animazioniFinite(p);
       const dett = await hash(p);
       const L = p.viewportSize().width;
@@ -883,7 +883,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await hash(p), dett, 'secondo dito: nessun ritorno alla schermata precedente');
       // f) gesto riuscito: la schermata esce di lato (non torna al centro per poi rientrare) e si arriva davvero indietro
       await trascina(p, [6, 400], [Math.round(L * 0.7), 405], { passi: 8 });
-      await p.waitForFunction(() => location.hash === '#/esercizi');
+      await p.waitForFunction(() => location.hash === '#/esercizi/per/tutti');
       await p.waitForSelector('#view > .page .list');
       assert.equal(await p.locator('#view > .page').count(), 1, 'una sola schermata dopo il ritorno');
       assert.equal(await p.evaluate(() => document.querySelector('#view > .page').style.transform), '', 'nessuna trasformazione rimasta sulla schermata nuova');

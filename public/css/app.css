@@ -1091,6 +1091,7 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 .setrow .in-corso { flex: none; font-size: var(--fs-cap); font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: 0.04em; }
 .dock-serie { position: fixed; z-index: 28; left: 0; right: 0; bottom: calc(-1 * var(--fondo-extra)); margin: 0 auto; max-width: 640px; display: grid; gap: var(--sp-1);
   padding: var(--sp-2) calc(var(--sar) + var(--gut)) calc(var(--sab) + var(--sp-2)) calc(var(--sal) + var(--gut)); border-radius: var(--r-xl) var(--r-xl) 0 0;
+  grid-template-columns: minmax(0, 1fr); /* il riquadro non si allarga oltre lo schermo se un campo ha un testo grande */
   background-color: var(--lg-vetro2); background-image: var(--lg-bagliore), var(--lg-luccichio);
   -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.04); backdrop-filter: blur(22px) saturate(1.9) brightness(1.04);
   box-shadow: var(--lg-bordi-luce), 0 0 0 0.5px var(--lg-bordo), var(--lg-ombra); }
@@ -1102,13 +1103,13 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 .dock-serie .panel .head { margin-bottom: var(--sp-1); }
 .dock-serie .panel .head .iconbtn { width: 40px; height: 40px; }
 .dock-serie .restpill .lab, .dock-serie .restpill .next { display: none; } /* la serie che viene è già scritta qui sotto */
-.dock-serie .dock-titolo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--label-2); }
+.dock-serie .dock-titolo { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-weight: 500; color: var(--label-2); } /* al massimo due righe: con il testo grande «Serie 1 di 3» non si perde */
 .dock-serie .dock-titolo b { color: var(--label); font-weight: 700; }
-.dock-serie .dock-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-1); }
+.dock-serie .dock-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-1); } /* affiancati se ci stanno, altrimenti uno sotto l'altro */
 .dock-serie .dock-campi .stepper { margin-bottom: 0; gap: 4px; }
 .dock-serie .dock-campi .stepper button { width: 44px; min-height: 58px; font-size: var(--fs-title2); }
 .dock-serie .dock-campi .stepper .val input { min-height: 40px; font-size: var(--fs-title2); }
-.dock-serie .dock-campi .stepper .val small { margin-bottom: 0; font-size: var(--fs-cap); letter-spacing: 0.03em; }
+.dock-serie .dock-campi .stepper .val small { margin-bottom: 0; font-size: var(--fs-cap); letter-spacing: 0; text-align: center; line-height: 1.15; }
 .dock-serie .dock-extra { gap: var(--sp-2); margin: 0; }
 .panel:not(.dock) > .dock-extra { gap: var(--sp-2); } .panel:not(.dock) > .dock-extra .altro { margin: 0; } /* fatica dietro un tocco anche nell'elenco (lavori senza RPE previsto) */
 .dock-serie .dock-extra .btn { margin: 0; min-height: 40px; }

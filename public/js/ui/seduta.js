@@ -766,6 +766,9 @@ export async function view(ctx, { id }) {
         onChange: (ev) => {
           const v = parseFloat(String(ev.target.value).replace(',', '.'));
           upd({ [key]: Number.isFinite(v) && v >= min ? v : null, ...(key === 'load' ? { autoBodyweight: false, autoLoad: false, caricoManuale: true } : { doseManuale: true }) }, { quiet: true, su });
+          // il salvataggio silenzioso non ridisegna: «Prima volta» si toglie qui, appena il carico c'è
+          const prima = key === 'load' ? ev.target.closest('.panel')?.querySelector('.obiettivo.prima') : null;
+          if (prima) prima.hidden = v > 0;
         } });
       const bump = (d) => {
         const base = Number(cur(rif)[key]) || 0;

@@ -21,7 +21,7 @@ export function rigaObiettivo({ entry, righe, applica, rispondi, spiega }) {
   const o = obiettivoAttuale(c);
   if (!o) return null;
   // «Prima volta» serve finché non c'è un carico: poi la frase non dice più nulla
-  if (o.tipo === 'prima') return righe.some((r) => r.load > 0) ? null : h('div', { class: 'obiettivo' }, h('p', { class: 'foot' }, o.motivo));
+  if (o.tipo === 'prima') return h('div', { class: 'obiettivo prima', hidden: righe.some((r) => r.load > 0) }, h('p', { class: 'foot' }, o.motivo));
   const testo = testoSerie(o.kg, o.reps);
   if (!testo) return null;
   const { modificabili, gia } = applicaObiettivo(o, righe);

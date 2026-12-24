@@ -8,6 +8,11 @@ Due funzioni per l'app da TestFlight. Nella PWA non cambia nulla.
 - **Apple Salute** (spento di default, tre interruttori): a seduta chiusa scrive l'allenamento di forza con inizio e fine, senza calorie e senza raddoppiare quello dell'orologio; in Oggi propone il peso corporeo e le corse o gli allenamenti di frisbee registrati da altre app, che aggiungi con un tocco.
 - Cambia una regola del progetto: Apple Salute era escluso.
 
+Correzioni al riquadro fisso di «Fatta» (dalla 0.47):
+- con il testo grande o su schermi stretti si allargava oltre lo schermo: ora carico e ripetizioni vanno uno sotto l'altro quando non ci stanno;
+- la scritta «kg per manubrio» non viene più tagliata;
+- «Prima volta: scegli un carico…» sparisce anche quando il peso si scrive a mano.
+
 Codice nuovo, mai provato su un iPhone vero: finora è verificato solo con prove automatiche e, per la parte Swift, con la build.
 
 ## 0.50.0
