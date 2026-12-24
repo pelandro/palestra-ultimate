@@ -12,7 +12,9 @@ import { passoPer } from '../core/carichi.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
-import { anteprimaObiettivi, sedutaAlleggerita, startFromProgram, startFree } from '../data/sessione.js';
+import { anteprimaObiettivi, sedutaAlleggerita, sedutaPochiSalti, startFromProgram, startFree } from '../data/sessione.js';
+import { contestoSettimana } from '../core/settimana.js';
+import { tenutaGara, tenutaScheda } from '../core/tenuteProposte.js';
 import { durataSeduta } from '../core/durata.js';
 import { rigaSettimana } from './settimana.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, menuCampo, campoDelGiorno, dotsFor, runSuggestionAction } from './azioni.js';
@@ -122,15 +124,21 @@ async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const adattaFase = !!(seduta && !pending.settimana && fase.evento && (['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase) || (fase.fase === 'vigilia-partita' && ['A', 'B'].includes(fase.evento.priorita))));
     // ultima settimana del blocco più leggera (se l'utente l'ha chiesta): si propone di ridurre le serie, la scelta resta sua
     const adatta = adattaFase || !!(seduta && !pending.settimana && blocco?.scarico);
-    const ridotta = adatta ? sedutaAlleggerita(seduta, exMap) : null;
+    // con una gara in settimana, anche di campionato, si possono dimezzare solo i salti
+    const gara = seduta && !pending.settimana && !adatta ? contestoSettimana({ date: [today], eventi: data.events }).gara : null;
+    const ridotta = adatta ? sedutaAlleggerita(seduta, exMap) : gara ? sedutaPochiSalti(seduta, exMap) : null;
     const differenze = ridotta ? ridotta.exercises.flatMap((pe, i) => pe.sets < exs[i].sets
       ? [(exMap.get(pe.exerciseId)?.name || pe.exerciseId) + ' · ' + exs[i].sets + ' → ' + pe.sets + ' serie'] : []) : [];
+    // gara entro pochi giorni: in alternativa, metà dello squat come spinta breve contro i fermi (solo oggi)
+    const spinte = seduta && !pending.settimana ? tenutaGara({ session: seduta, exMap, events: data.events, today, profile: data.profile }) : null;
     const apriAdattamento = async () => {
-      const scelta = await chooseAction('Quante serie vuoi fare oggi?', [
+      const scelta = await chooseAction(!differenze.length ? 'Come vuoi fare la seduta oggi?' : gara ? 'Quanti salti vuoi fare oggi?' : 'Quante serie vuoi fare oggi?', [
         { label: 'Inizia come da scheda', value: 'normale', icon: 'play' },
-        { label: 'Riduci le serie solo oggi', value: 'riduci', icon: 'regola' },
-      ], differenze.join(' · ') + '. Circa ' + durataSeduta(ridotta, exMap).minuti + ' minuti. I carichi restano da confermare in seduta.');
-      if (scelta) await startAt(ctx, pending, today, { alleggerita: scelta === 'riduci' });
+        ...(differenze.length ? [{ label: gara ? 'Dimezza i salti solo oggi' : 'Riduci le serie solo oggi', value: gara ? 'salti' : 'riduci', icon: 'regola' }] : []),
+        ...(spinte ? [{ label: 'Spinte brevi al posto di metà squat', value: 'tenuta', icon: 'cronometro' }] : []),
+      ], [differenze.length ? differenze.join(' · ') + '. Circa ' + durataSeduta(ridotta, exMap).minuti + ' minuti.' : null, spinte?.testo, 'I carichi restano da confermare in seduta.'].filter(Boolean).join(' '));
+      const trasforma = (s, exMapSeduta) => tenutaGara({ session: s, exMap: exMapSeduta, events: data.events, today, profile: data.profile })?.session || s;
+      if (scelta) await startAt(ctx, pending, today, { alleggerita: scelta === 'tenuta' ? trasforma : scelta === 'salti' ? 'salti' : scelta === 'riduci' });
     };
     return { shown, node: h('div', { class: 'card hero' },
       cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: [pending.programName, blocco && !blocco.finito ? blocco.testo : null].filter(Boolean).join(' · ') }),
@@ -138,8 +146,9 @@ async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
       exs.length ? h('p', { class: 'muted mt-1' }, [scopoSeduta(exs, exMap), `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}`, minuti ? `circa ${minuti} min` : null].filter(Boolean).join(' · ')) : null,
       await righeObiettivo(ctx, pending),
       adatta ? h('p', { class: 'foot mt-2' }, adattaFase ? fase.etichetta + ' · ' + fase.evento.titolo : 'Ultima settimana del blocco, più leggera: puoi ridurre le serie.') : null,
+      gara && differenze.length ? h('p', { class: 'foot mt-2' }, `«${eventTitle(gara)}» è vicina: puoi dimezzare i salti, stessa intensità.`) : null,
       h('div', { class: 'row mt-4' },
-        h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: differenze.length ? apriAdattamento : () => openOccurrence(ctx, pending) }, icon('play'), differenze.length ? 'Rivedi seduta' : 'Inizia la seduta'),
+        h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: differenze.length || spinte ? apriAdattamento : () => openOccurrence(ctx, pending) }, icon('play'), differenze.length || spinte ? 'Rivedi seduta' : 'Inizia la seduta'),
         h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: sposta o segna come saltata', onClick: () => menuOccorrenza(ctx, pending) }, icon('menu')))) };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
@@ -369,7 +378,8 @@ export async function view(ctx) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
     const decisioni = versione ? revisioneScheda({ version: versione, programId: prog.id, exMap, workouts: data.workouts, oggi: today, interventi: prog.versions.flatMap((v) => v.changeLog || []), fase: faseDelGiorno({ today, events: data.events, workouts: data.workouts }), passo: (ex) => passoPer(ex, data.settings) }) : [];
-    const proposta = propostaScheda({ decisioni, programId: prog.id, dismissed: data.settings.dismissedHints || [], today });
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: prog.versions.flatMap((v) => v.changeLog || []), novita: faseDelGiorno({ today, events: data.events, workouts: data.workouts }).consentiAumenti !== false }) : null;
+    const proposta = propostaScheda({ decisioni, programId: prog.id, dismissed: data.settings.dismissedHints || [], today, tenuta });
     if (proposta) hints.push(proposta);
   }
   hints.push(...daSalute); // dopo i suggerimenti dell'app: non spingono giù quelli sulla seduta

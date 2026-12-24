@@ -120,7 +120,8 @@ test('catalogo: ogni esercizio, del nucleo o generale, ha una proposta iniziale 
     assert.ok(p.restSec >= 0 && p.restSec <= 300, `${e.id}: recupero`);
     assert.ok(p.rpe === null || (p.rpe >= 6 && p.rpe <= 10), `${e.id}: RPE`);
     const tempo = e.measure === 'time' || e.measure === 'kg_time';
-    if (tempo) assert.ok(p.durationMin >= 5 && p.durationMax >= p.durationMin && p.durationMax <= 120, `${e.id}: durata`);
+    // le spinte contro i fermi durano 3–5 s: sono le tenute d'integrazione (soloSuProposta), mai scelte dalla creazione
+    if (tempo) assert.ok(p.durationMin >= (e.soloSuProposta ? 3 : 5) && p.durationMax >= p.durationMin && p.durationMax <= 120, `${e.id}: durata`);
     else assert.ok(p.repsMin >= 1 && p.repsMax >= p.repsMin && p.repsMax <= 30, `${e.id}: ripetizioni`);
     // senza sforzo da graduare: mobilità, salti e lanci (massima intenzione, mai a cedimento)
     if (e.categoria === 'mobilita' || e.categoria === 'pliometria') assert.equal(p.rpe, null, `${e.id}: niente RPE`);
@@ -159,7 +160,8 @@ test('catalogo: contesto coerente (misura, carico, lato, sforzo e recuperi della
     const tempo = e.measure === 'time' || e.measure === 'kg_time';
     assert.ok(tempo ? pr.repsMin == null : pr.durationMin == null, `${e.id}: la proposta usa la stessa misura dell'esercizio`);
     if (e.measure.startsWith('kg')) assert.ok(e.pesoCorporeo || e.equipment.some((x) => x !== 'corpo-libero'), `${e.id}: carico senza attrezzi né peso corporeo`);
-    else if (e.categoria !== 'mobilita') assert.ok(!e.equipment.some((x) => PESI.includes(x)), `${e.id}: attrezzi con carico ma misura senza kg`);
+    // nelle spinte contro i fermi il bilanciere non si muove: non c'è un carico da registrare
+    else if (e.categoria !== 'mobilita' && !e.soloSuProposta) assert.ok(!e.equipment.some((x) => PESI.includes(x)), `${e.id}: attrezzi con carico ma misura senza kg`);
     if (e.laterality === 'unilaterale') assert.match(e.instructions + (pr.nota || ''), /lato|gamba|braccio|piede|mano|cambia/i, `${e.id}: unilaterale senza indicare il lato`);
     if (['mobilita', 'pliometria'].includes(e.categoria)) assert.equal(pr.rpe ?? null, null, `${e.id}: niente RPE per mobilità e salti`);
     if (['pliometria', 'potenza'].includes(e.categoria) && pr.restSec != null) assert.ok(pr.restSec >= 60, `${e.id}: recupero lungo per il lavoro esplosivo`);
@@ -179,4 +181,45 @@ test('catalogo: esercizi 0.23.0 (equilibrio, sprint di accelerazione, tenute pes
   }
   assert.match(CATALOGO_MAP.get('single_leg_balance').caution, /calcio/, 'si dice che le prove vengono dal calcio');
   assert.match(CATALOGO_MAP.get('iso_split_squat').caution, /non lo sostituisce/);
+});
+
+test('catalogo: tenute d\'integrazione (0.57): si aggiungono solo a mano o su proposta e non contano nel volume', async () => {
+  const { generaBozza } = await import('../public/js/core/generatore.js');
+  const { volumePrevisto } = await import('../public/js/core/volume.js');
+  const { volumeFrazionario } = await import('../public/js/core/muscoli.js');
+  const { alternativePerMotivo } = await import('../public/js/core/sostituzione.js');
+  const { PROFILI } = await import('./aiuti/profili.js');
+  const speciali = CATALOGO.filter((e) => e.soloSuProposta);
+  assert.deepEqual(speciali.map((e) => e.id).sort(), ['iso_bracing', 'iso_cocontraction_arm', 'iso_pin_press', 'iso_pin_pull', 'iso_pin_squat']);
+  for (const e of speciali) {
+    assert.match(e.proposta.nota, /docs\/kit\/08/, e.id);
+    assert.ok(e.caution.length > 20 && e.stop.length > 20, e.id);
+    const version = { sessions: [{ id: 's', exercises: [newPrescription(e)] }] };
+    assert.equal(volumePrevisto(version, CATALOGO_MAP).serie, 0, `${e.id}: non è una serie allenante`);
+    assert.deepEqual(volumeFrazionario(version, CATALOGO_MAP).muscoli, {}, e.id);
+  }
+  for (const profilo of Object.values(PROFILI)) {
+    const scelti = generaBozza({ profilo, esercizi: CATALOGO }).draft.sessions.flatMap((s) => s.exercises.map((pe) => pe.exerciseId));
+    assert.deepEqual(scelti.filter((id) => CATALOGO_MAP.get(id).soloSuProposta), []);
+  }
+  for (const motivo of ['occupato', 'non-piace', 'disagio', 'fermo']) {
+    const alternative = alternativePerMotivo({ ex: CATALOGO_MAP.get('back_squat'), esercizi: CATALOGO, motivo });
+    assert.ok(alternative.every((a) => !a.ex.soloSuProposta), motivo);
+  }
+});
+
+test('catalogo: polpacci con contrazioni ripetute da 3 s, conservate quando la prescrizione si ricostruisce', async () => {
+  const { campiTenuta, ritmoDi } = await import('../public/js/core/isometrie.js');
+  const { describePlan } = await import('../public/js/core/programs.js');
+  const pe = newPrescription(CATALOGO_MAP.get('iso_calf_hold'));
+  assert.deepEqual(ritmoDi(pe), { n: 4, su: 3, giu: 3 });
+  assert.equal(pe.sets, 5);
+  assert.equal(pe.durationMax, 21); // 4 contrazioni da 3 s con 3 pause da 3 s
+  assert.deepEqual(campiTenuta(pe).tenuta, { scopo: 'tendine', posizione: 'Caviglia neutra', ritmo: { n: 4, su: 3, giu: 3 } });
+  assert.match(describePlan(pe, 'kg_time'), /4 contrazioni da 3 s/);
+  // le prescrizioni salvate prima, senza ritmo, restano com'erano
+  assert.deepEqual(campiTenuta({ tenuta: { scopo: 'tendine' } }).tenuta, { scopo: 'tendine' });
+  assert.equal(ritmoDi({ tenuta: { ritmo: { n: 4, su: 0, giu: 3 } } }), null);
+  // contrazioni senza carico: solo il ritmo, senza scopo
+  assert.deepEqual(campiTenuta(newPrescription(CATALOGO_MAP.get('iso_bracing'))).tenuta, { ritmo: { n: 10, su: 2, giu: 2 } });
 });

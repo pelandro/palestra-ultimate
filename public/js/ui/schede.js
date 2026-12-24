@@ -1,6 +1,6 @@
 // Schede: elenco, dettaglio, modifica (con giorni della settimana) e importazione.
 import { testoVariazione } from '../core/progressione.js';
-import { scopiPer, dosePerScopo } from '../core/isometrie.js';
+import { scopiPer, applicaScopo, ritmoDi, durataRitmo } from '../core/isometrie.js';
 import { rigaBlocco } from './blocco.js';
 import { apriNuovoBlocco } from './nuovoBlocco.js';
 import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, switchEl, cardHead, info } from './kit.js';
@@ -386,6 +386,7 @@ export async function editor(ctx, params) {
     const campi = ['sets', 'repsMin', 'repsMax', 'durationMin', 'durationMax', 'restSec'];
     const diverse = erroreSerieDiverse(pe, ex?.measure);
     if (diverse) return diverse;
+    if (pe.tenuta?.ritmo && !ritmoDi(pe)) return 'Controlla le contrazioni: da 2 a 30, ognuna da 1 a 30 secondi, con la pausa da 1 a 30 secondi.';
     if (precedente && campi.every((k) => pe[k] === precedente[k])) return null;
     return erroreCampiPrescrizione(pe, ex?.measure === 'time' || ex?.measure === 'kg_time');
   }
@@ -420,7 +421,22 @@ export async function editor(ctx, params) {
         riepilogo) : null;
       // con le serie leggere «Serie» cambia anche quando si accende l'interruttore: i tre campi si ridisegnano da pe
       const campiSerie = h('div', { class: 'row tre' });
-      function ridisegnaCampi() { replace(campiSerie, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')); }
+      // con un ritmo (contrazioni ripetute) la durata della serie si calcola: si scrivono contrazioni, secondi e pausa
+      const numRitmo = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe.tenuta.ritmo[key] ?? '', onInput: (e) => {
+        pe.tenuta = { ...pe.tenuta, ritmo: { ...pe.tenuta.ritmo, [key]: numero(e) } };
+        const r = ritmoDi(pe);
+        if (r) pe.durationMin = pe.durationMax = durataRitmo(r);
+        touch(); aggiorna();
+      } }));
+      function ridisegnaCampi() {
+        if (pe.tenuta?.ritmo) {
+          campiSerie.className = '';
+          replace(campiSerie, h('div', { class: 'row' }, num('Serie', 'sets'), numRitmo('Contrazioni', 'n')), h('div', { class: 'row' }, numRitmo('Forti (s)', 'su'), numRitmo('Pausa (s)', 'giu')));
+          return;
+        }
+        campiSerie.className = 'row tre';
+        replace(campiSerie, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax'));
+      }
       ridisegnaCampi(); disegnaLeggere(); aggiorna();
       // tenute: lo scopo propone la dose, la posizione si scrive perché i progressi si confrontano solo a parità di posizione
       const scopi = scopiPer(ex);
@@ -429,11 +445,11 @@ export async function editor(ctx, params) {
         h('div', { class: 'flabel mt-3' }, 'Scopo della tenuta'),
         h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Scopo della tenuta' }, scopi.map((k) => h('button', { class: 'chip', 'aria-pressed': String(pe.tenuta?.scopo === k.id), onClick: () => {
           if (pe.tenuta?.scopo === k.id) delete pe.tenuta; // un secondo tocco toglie lo scopo, la dose resta
-          else { pe.tenuta = { ...(pe.tenuta || {}), scopo: k.id }; Object.assign(pe, dosePerScopo(k.id)); }
+          else applicaScopo(pe, k.id);
           touch(); ridisegnaCampi(); ridisegnaSforzo(); disegnaTenuta(); aggiorna();
         } }, k.label))),
         pe.tenuta ? [h('p', { class: 'foot' }, `${scopi.find((k) => k.id === pe.tenuta.scopo)?.nota || ''} Dose ${scopi.find((k) => k.id === pe.tenuta.scopo)?.fonte === 'documento' ? 'orientativa, dalle revisioni' : 'orientativa, scelta dell\'app'}.`),
-          h('label', { class: 'field mt-2' }, h('span', null, 'Posizione'), h('select', { 'aria-label': 'Posizione della tenuta', onChange: (e) => { pe.tenuta = { scopo: pe.tenuta.scopo, ...(e.target.value ? { posizione: e.target.value } : {}) }; touch(); aggiorna(); } },
+          h('label', { class: 'field mt-2' }, h('span', null, 'Posizione'), h('select', { 'aria-label': 'Posizione della tenuta', onChange: (e) => { const { posizione, ...resto } = pe.tenuta; pe.tenuta = { ...resto, ...(e.target.value ? { posizione: e.target.value } : {}) }; touch(); aggiorna(); } },
             h('option', { value: '' }, 'Non indicata'), scopi[0].posizioni.map((x) => h('option', { value: x, selected: pe.tenuta.posizione === x }, x)))),
           h('p', { class: 'foot' }, 'I progressi si confrontano solo a parità di posizione.')] : null].flat().filter(Boolean) : []);
       const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: pe[key] || '', placeholder: ph, onInput: (e) => { pe[key] = e.target.value; touch(); } }, area ? pe[key] || '' : null));

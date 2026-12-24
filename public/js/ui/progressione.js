@@ -15,6 +15,7 @@ import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { dateStr } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { apriSettimana } from './settimana.js';
+import { tenutaScheda, spintaPerStallo, DOVE } from '../core/tenuteProposte.js';
 import { avvisoFase } from './comuni.js';
 
 const AZIONI = {
@@ -72,6 +73,12 @@ export async function view(ctx, { id }) {
   const daCambiare = ['varia', 'rientro', 'riduci', 'aumenta', 'chiedi'].flatMap((a) => decisioni.filter((d) => d.azione === a));
   const vaBene = decisioni.filter((d) => d.azione === 'mantieni');
   const senzaDati = decisioni.filter((d) => d.azione === 'dati');
+  // la tenuta adatta alla situazione, al massimo una (core/tenuteProposte.js): si applica solo con un tocco e un motivo
+  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi: prog.versions.flatMap((x) => x.changeLog || []), novita: fase.consentiAumenti !== false });
+  if (tenuta) {
+    root.append(section('Una tenuta da aggiungere', {}, list(cell({ title: tenuta.titolo, sub: tenuta.testo, onClick: () => applica(tenuta.variazione, tenuta.titolo, { suggerito: tenuta.sostegno, preselezionato: 'nuova-capacita' }) })),
+      h('p', { class: 'foot mt-2' }, tenuta.sostegno)));
+  }
   root.append(section('Da cambiare', { info: 'Si guarda solo il lavoro svolto: servono almeno 2 sedute allo stesso carico per proporre di salire, una sola se era molto facile. Gli esercizi principali, di potenza e di prevenzione restano gli stessi: si cambiano solo con un motivo concreto. I complementari possono variare di più.' },
     daCambiare.length ? list(...daCambiare.map(riga)) : h('div', { class: 'card muted' }, 'Per ora nulla da cambiare.')));
   if (vaBene.length) {
@@ -141,7 +148,14 @@ export async function view(ctx, { id }) {
       const daStallo = { suggerito: `Fermo da ${d.dettagli.length} sedute: ${d.causa ? CAUSE[d.causa].toLowerCase() : ''}`, preselezionato: 'stallo' };
       if (pr?.tipo === 'serie') azioni.push(cell({ title: pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', sub: `Proposta · da ${pe.sets} a ${pe.sets + pr.delta}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: pr.delta }, pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', daStallo); } }));
       if (pr?.tipo === 'leggera' && prog.isCurrent) azioni.push(cell({ title: 'Prepara una settimana più leggera', sub: 'Proposta · la scheda resta com\'è', onClick: () => { close(); apriSettimana(ctx, { leggera: true }); } }));
-      if (pr?.tipo === 'ripetizioni') azioni.push(cell({ title: `Passa a ${pr.repsMin}–${pr.repsMax} ripetizioni`, sub: 'Proposta · stesso esercizio, altra fascia', onClick: async () => { close(); await applica({ tipo: 'ripetizioni', peId: pe.id, repsMin: pr.repsMin, repsMax: pr.repsMax }, 'Cambia fascia di ripetizioni', daStallo); } }));
+      if (pr?.tipo === 'ripetizioni') azioni.push(cell({ title: `Passa a ${pr.repsMin === pr.repsMax ? pr.repsMax : `${pr.repsMin}–${pr.repsMax}`} ripetizioni`, sub: d.contatti ? 'Proposta · qualche salto in più' : 'Proposta · stesso esercizio, altra fascia', onClick: async () => { close(); await applica({ tipo: 'ripetizioni', peId: pe.id, repsMin: pr.repsMin, repsMax: pr.repsMax }, d.contatti ? 'Più salti' : 'Cambia fascia di ripetizioni', d.contatti ? { suggerito: 'Qualità mantenuta: qualche salto in più', preselezionato: 'nuova-capacita' } : daStallo); } }));
+      // fermo sempre nello stesso punto: la spinta contro i fermi a quell'altezza, che sceglie l'utente
+      const spinta = d.stallo ? spintaPerStallo({ ex: exMap.get(d.exerciseId), version: v, exMap, profile: profilo }) : null;
+      if (spinta) azioni.push(cell({ title: 'Ti blocchi sempre nello stesso punto?', sub: `Aggiungi ${spinta.name.toLowerCase()} a quell'altezza · l'esercizio resta`, onClick: async () => {
+        close();
+        const posizione = await chooseAction('Dove ti blocchi?', DOVE.map(([value, label]) => ({ label, value })), 'La forza cresce soprattutto vicino all\'altezza che alleni: quanto passi al sollevamento intero è incerto.');
+        if (posizione) await applica({ tipo: 'aggiungi', aSessionId: sessione.id, aExerciseId: spinta.id, dopoPeId: pe.id, posizione }, spinta.name, { suggerito: `Mi blocco ${posizione.toLowerCase()}`, preselezionato: 'stallo' });
+      } }));
       azioni.push(cell({ title: 'Sostituisci con un\'alternativa', sub: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : undefined, onClick: async () => {
         close();
         const scelta = await scegliSostituto(repo, { ex: exMap.get(d.exerciseId), esercizi: exList, profilo, preferiti: settings.preferiti || [], prefer: d.alternative, presenti: sessione.exercises.map((x) => x.exerciseId), motivo: d.stallo ? 'fermo' : 'non-piace', conOccupato: false });

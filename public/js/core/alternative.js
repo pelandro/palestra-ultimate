@@ -46,7 +46,7 @@ export const famigliaDi = (ex) => (ex?.categoria === 'potenza' && ex?.pattern !=
 // Ogni esercizio compare una volta sola, nel primo gruppo in cui rientra (l'ordine è quello di TIPI_ALTERNATIVA).
 export function alternativeTipizzate(ex, esercizi, { attrezzi = [], evita = [], max = 6 } = {}) {
   if (!ex) return [];
-  const usabili = (esercizi || []).filter((e) => e && e.id !== ex.id && !e.archived && !evita.includes(e.id));
+  const usabili = (esercizi || []).filter((e) => e && e.id !== ex.id && !e.archived && !e.soloSuProposta && !evita.includes(e.id));
   const byId = new Map(usabili.map((e) => [e.id, e]));
   const visti = new Set();
   const gruppi = [];

@@ -9,7 +9,8 @@ import { durataSeduta } from './durata.js';
 import { direzioneDi } from './identita.js';
 import { compatibili, normalizza } from './superset.js';
 import { conSerie } from './serieDiverse.js';
-import { sedutaAlleggerita } from './serieLeggere.js';
+import { sedutaAlleggerita, sedutaPochiSalti } from './serieLeggere.js';
+import { orePrimaGara } from './fase.js';
 import { addDays, daysBetween, isoWeekday, weekStart, eachDay, GIORNI_NOMI } from './dates.js';
 import { isActive, eventTitle } from './eventi.js';
 import { isCounted } from './calc.js';
@@ -40,8 +41,10 @@ export function contestoSettimana({ date, eventi = [], workouts = [] }) {
   const torneo = g.find((e) => (e.type === 'torneo' || e.priority === 'A') && date.some((d) => { const n = daysBetween(d, e.date); return n >= 0 && n <= SETTE; }));
   const ultima = workouts.filter((w) => isCounted(w) && w.date < date[0]).map((w) => w.date).sort().pop();
   const pausa = ultima ? daysBetween(ultima, date[0]) : null;
+  // una gara qualunque in questi giorni o poco dopo: i salti si dimezzano anche se il resto della settimana non cambia
+  const gara = g.find((e) => date.some((d) => { const n = daysBetween(d, e.date); return n >= 0 && n <= p('fase.giorniSettimanaGara'); })) || null;
   return {
-    leggera: !!torneo, pausa, rientro: pausa != null && pausa >= p('rientro.giorni'),
+    gara, leggera: !!torneo, pausa, rientro: pausa != null && pausa >= p('rientro.giorni'),
     perche: torneo ? `«${eventTitle(torneo)}» è vicino: di solito si riducono le serie e si tengono i carichi.` : '',
   };
 }
@@ -64,9 +67,9 @@ function sceltaSedute(sedute, k) {
 
 // Date: gambe pesanti e salti lontani dalle gare (48 ore prima, 72 dopo un torneo) e dal campo, non in giorni consecutivi; poi il
 // giorno previsto dalla scheda, l'ordine della scheda e sedute distanziate. `conflitto`: con quei giorni non si poteva fare meglio.
-function assegnaDate(sedute, date, { eventi, campo, exMap }) {
+function assegnaDate(sedute, date, { eventi, campo, exMap, principiante }) {
   const g = gare(eventi);
-  const prima = Math.ceil(p('qualita.orePrimaGara') / 24);
+  const prima = Math.ceil(orePrimaGara(principiante) / 24);
   const dopo = Math.ceil(p('settimana.oreDopoTorneo') / 24);
   const vicinoGara = (d) => g.some((e) => { const fine = e.endDate || e.date; return (d >= e.date && d <= fine) || (d < e.date && daysBetween(d, e.date) < prima) || (e.type === 'torneo' && d > fine && daysBetween(fine, d) < dopo); });
   const campoIl = (d) => campo.includes(isoWeekday(d));
@@ -136,7 +139,7 @@ const elenco = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join('
 
 // `date`: i giorni in cui ci si può allenare (ordinati); `escluse`: sedute già svolte o saltate questa settimana; `minuti`: null = come
 // sempre; `leggera`: circa metà delle serie. Restituisce {sessions, cambi: [frasi], uguale, giorni}.
-export function pianificaSettimana({ version, exMap, date, escluse = [], minuti = null, leggera = false, eventi = [], workouts = [], gioca = false, campo = [] }) {
+export function pianificaSettimana({ version, exMap, date, escluse = [], minuti = null, leggera = false, eventi = [], workouts = [], gioca = false, campo = [], principiante = false }) {
   const sedute = version.sessions.filter((s) => !escluse.includes(s.id) && (s.exercises || []).length)
     .map((s) => ({ ...s, voci: s.exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex) }));
   const giorniUtili = [...new Set(date)].sort();
@@ -175,7 +178,13 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
   const ctx = contestoSettimana({ date: giorniUtili, eventi, workouts });
   let ridotte = lista.map((s) => ({ ...s, exercises: normalizza(s.exercises, exMap).exercises }));
   if (leggera) ridotte = ridotte.map((s) => sedutaAlleggerita(s, exMap));
-  else if (ctx.rientro) ridotte = ridotte.map((s) => ({ ...s, exercises: s.exercises.map((pe) => (pe.sets > 1 ? conSerie(pe, pe.sets - 1) : pe)) }));
+  let pochiSalti = false;
+  if (!leggera && ctx.gara) {
+    const prima = ridotte;
+    ridotte = ridotte.map((s) => sedutaPochiSalti(s, exMap));
+    pochiSalti = ridotte.some((s, i) => s.exercises.some((pe, j) => pe.sets < prima[i].exercises[j].sets));
+  }
+  if (!leggera && ctx.rientro) ridotte = ridotte.map((s) => ({ ...s, exercises: s.exercises.map((pe) => (pe.sets > 1 ? conSerie(pe, pe.sets - 1) : pe)) }));
 
   // 3) il tempo
   const somma = { superset: 0, serie: 0, tolti: [] };
@@ -188,7 +197,7 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
   });
 
   // 4) i giorni
-  const { giorni, conflitto } = assegnaDate(strette, giorniUtili, { eventi, campo, exMap });
+  const { giorni, conflitto } = assegnaDate(strette, giorniUtili, { eventi, campo, exMap, principiante });
   const sessions = strette.map((s, i) => { const { voci, ...resto } = s; return { ...resto, weekdays: [isoWeekday(giorni.get(i))], data: giorni.get(i) }; }).sort((a, b) => a.data.localeCompare(b.data));
 
   // 5) che cosa cambia, in frasi brevi
@@ -199,6 +208,7 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
     const fuori = [...new Set(perse.flatMap((s) => s.voci).filter((x) => !rimasti.has(x.ex.id)).map((x) => x.ex.name))];
     if (fuori.length) cambi.push(`Fuori per questa settimana: ${fuori.length > NOMI ? `${fuori.slice(0, NOMI).join(', ')} e altri ${fuori.length - NOMI} esercizi` : elenco(fuori)}. Non si recuperano: tornano con la scheda.`);
   }
+  if (pochiSalti) cambi.push(`Salti circa dimezzati: «${eventTitle(ctx.gara)}» è in settimana. Stessa intensità: salta bene, solo meno volte.`);
   if (leggera) cambi.push(`Circa metà delle serie, stessi carichi.${ctx.perche ? ` ${ctx.perche}` : ''}`);
   else if (ctx.rientro) cambi.push(`Una serie in meno per esercizio: non ti alleni da ${ctx.pausa} giorni.`);
   const tagli = [somma.superset ? (somma.superset === 1 ? 'una coppia in superset' : `${somma.superset} coppie in superset`) : null, somma.serie ? (somma.serie === 1 ? 'una serie in meno' : `${somma.serie} serie in meno`) : null,

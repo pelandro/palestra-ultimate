@@ -174,14 +174,17 @@ function contestoRecupero(recovery, today) {
 
 // Sedute di palestra con lavoro pesante per le gambe nello stesso giorno di un allenamento di Ultimate (o di una gara):
 // segnalazione informativa, mai una regola.
-export function conflittiCalendario({ occs = [], events = [], exMap, versioni = new Map() }) {
+// Quanto prima di una gara tenere lontani salti e gambe pesanti (0.57): di più per chi non è abituato.
+export const orePrimaGara = (principiante) => p(principiante ? 'gara.orePrimaNonAbituato' : 'qualita.orePrimaGara');
+
+export function conflittiCalendario({ occs = [], events = [], exMap, versioni = new Map(), principiante = false }) {
   const out = [];
   for (const o of occs) {
     const sess = o.seduta || versioni.get(o.versionId)?.sessions?.find((s) => s.id === o.sessionId);
     if (!sess) continue;
     const pesante = (sess.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex && (['pliometria', 'potenza'].includes(ex.categoria) || (ex.gruppo === 'gambe' && ex.categoria === 'forza' && (pe.ruolo || ex.ruolo) === 'principale')); });
     if (!pesante) continue;
-    const giorniGara = Math.ceil(p('qualita.orePrimaGara') / 24);
+    const giorniGara = Math.ceil(orePrimaGara(principiante) / 24);
     for (const e of events.filter((x) => isActive(x) && x.status !== 'saltato' && ['partita', 'torneo'].includes(x.type)
       && eventDays(x).some((d) => d >= o.date && daysBetween(o.date, d) < giorniGara))) {
       out.push({ id: `prima-gara:${o.key}:${e.id}`, livello: 'attenzione', date: o.date, testo: `${formatDate(o.date)}: «${o.sessionName}» (forza gambe, salti o potenza) a ridosso di «${eventTitle(e)}».`, perche: 'Tra forza o potenza e una gara i tecnici lasciano di solito almeno 48 ore (indicazione pratica, non una soglia sperimentale).' });

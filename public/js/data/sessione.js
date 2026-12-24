@@ -11,8 +11,8 @@ import { normalizzaRighe } from '../core/superset.js';
 import { uid } from '../core/ids.js';
 import { stimaSensata } from '../core/stimabile.js';
 import { tipoSerie, caricoLeggero, ripetizioniLeggere } from '../core/serieDiverse.js';
-import { sedutaAlleggerita } from '../core/serieLeggere.js';
-export { sedutaAlleggerita };
+import { sedutaAlleggerita, sedutaPochiSalti } from '../core/serieLeggere.js';
+export { sedutaAlleggerita, sedutaPochiSalti };
 
 const SERIE_LIBERE = 3;
 
@@ -127,7 +127,7 @@ export async function startFromProgram(repo, programId, versionId, sessionId, { 
   const workouts = await repo.listWorkouts();
   const ctx = await contestoCarichi(repo, workouts, date);
   const w = { ...emptyWorkout({ date, name: session.name, source: { programId, versionId, sessionId, programName: program?.name || '' } }, now), plannedDate, ...(plannedSessionId ? { plannedSessionId } : {}), ...(fuoriProgramma ? { fuoriProgramma: true } : {}) };
-  const locale = alleggerita ? sedutaAlleggerita(session, exercises) : session;
+  const locale = typeof alleggerita === 'function' ? alleggerita(session, exercises) : alleggerita === 'salti' ? sedutaPochiSalti(session, exercises) : alleggerita ? sedutaAlleggerita(session, exercises) : session;
   if (alleggerita || settimana) w.adattamento = settimana ? 'settimana' : 'meno-serie';
   for (const pe of locale.exercises) {
     const ex = exercises.get(pe.exerciseId);

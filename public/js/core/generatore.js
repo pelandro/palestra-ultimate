@@ -29,6 +29,8 @@ import { PRIORITA, ZONE_DELICATE, FATTO_ALTROVE, giaFattoAltrove, prioritaAltrov
 import { ruoloDi } from './catalog.js';
 import { compatibili, normalizza } from './superset.js';
 import { p } from './parametri.js';
+import { contattiPrevisti } from './volume.js';
+import { orePrimaGara } from './fase.js';
 import { GIORNI_NOMI } from './dates.js';
 import { contesto, volumeRiferimento, scopoEsercizio, metodoProgressione, testoAutoregolazione, sportDiCampo, nomeMuscolo, OBIETTIVI, STAGIONI } from './obiettivi.js';
 import { muscoliDi, volumeFrazionario, zoneCaricate, monoarticolare } from './muscoli.js';
@@ -169,7 +171,7 @@ function assegnaGiorni(sessions, ctx) {
   const k = Math.min(sessions.length, disponibili.length);
   const partite = new Set(ctx.partite);
   const campo = new Set(ctx.campo);
-  const giorniDistanza = Math.ceil(p('qualita.orePrimaGara') / 24);
+  const giorniDistanza = Math.ceil(orePrimaGara(ctx.livello === 'principiante') / 24);
   const pesanti = sessions.map(gambePesanti);
   const espl = sessions.map(esplosiva);
   let migliore = null;
@@ -260,7 +262,7 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const livelloMax = LIVELLO_MAX[ctx.livello] || 2;
   // lavori che l'atleta fa già altrove (sprint in campo, mobilità e riscaldamento): mai nella bozza, nemmeno come variante di un altro posto
   const altrove = ctx.altrove || [];
-  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
+  const candidati = esercizi.filter((e) => !e.archived && !e.soloSuProposta && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const capacitaObiettivi = [...new Set([ctx.primario, ...ctx.secondari].flatMap((k) => CAPACITA_OBIETTIVO[k] || []))];
   const protette = [...new Set([...ctx.priorita, ...capacitaObiettivi])];
@@ -535,6 +537,23 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
     spiegazione.push(lunghe.length ? `${lunghe.map((s) => s.name).join(', ')}: ancora oltre i ${ctx.minuti} minuti senza togliere lavoro principale o di prevenzione; scegli tu che cosa accorciare (vedi i controlli).` : `Ogni seduta è stimata entro i ${ctx.minuti} minuti disponibili.`);
   }
 
+  // ---- salti: contatti della settimana nella fascia di partenza (plio.*). Si muovono solo le serie dei salti, mai oltre il tempo
+  const salti = sessions.flatMap((s) => s.esercizi.filter((x) => x.ex.categoria === 'pliometria').map((x) => ({ s, x })));
+  if (salti.length) {
+    const contatti = (xs = salti.map((v) => v.x)) => xs.reduce((t, x) => t + contattiPrevisti(x.pe, x.ex), 0);
+    const [minimo, massimo] = [p('plio.contattiSettimanaMin'), p('plio.contattiSettimanaMax')];
+    const entra = ({ s, x }) => {
+      if (x.pe.sets >= p('dose.serieMaxComplementare')) return false;
+      x.pe.sets += 1;
+      const ok = (!ctx.minuti || durata(s) <= ctx.minuti) && contatti(s.esercizi) <= p('volume.contattiPlioSeduta') && contatti() <= massimo;
+      x.pe.sets -= 1;
+      return ok;
+    };
+    for (let c; contatti() < minimo && (c = salti.filter(entra).sort((a, b) => a.x.pe.sets - b.x.pe.sets)[0]);) c.x.pe.sets += 1;
+    for (let c; contatti() > massimo && (c = salti.filter((v) => v.x.pe.sets > p('volume.serieMinPrincipale')).sort((a, b) => b.x.pe.sets - a.x.pe.sets)[0]);) c.x.pe.sets -= 1;
+    spiegazione.push(`Salti: circa ${contatti()} contatti a settimana${contatti() < minimo ? ` (il tempo o i salti adatti non bastano per arrivare a ${minimo})` : ''}. Si parte tra ${minimo} e ${massimo}; se la qualità regge l'app propone di salire poco per volta. I salti fatti giocando si aggiungono.`);
+  }
+
   // ---- giorni
   if (ctx.giorni.length) {
     const g = assegnaGiorni(sessions, ctx);
@@ -668,7 +687,7 @@ export function alternativePosto(risultato, peId, { profilo = {}, esercizi = [] 
   const s = risultato.draft.sessions.find((x) => x.exercises.some((pe) => pe.id === peId));
   const presenti = new Set(s.exercises.map((pe) => pe.exerciseId));
   const usati = new Set(risultato.draft.sessions.flatMap((x) => x.exercises.map((pe) => pe.exerciseId)));
-  const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !presenti.has(e.id) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
+  const candidati = esercizi.filter((e) => !e.archived && !e.soloSuProposta && !evitati.has(e.id) && !presenti.has(e.id) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
   return ordinaCandidati(candidatiPosto(posto, candidati, risultato.meta.livelloMax, ctx.bersagli), { usati, ctx, preferiti: new Set(risultato.meta.opzioni.preferiti || []), posto })
     .slice(0, p('motore.alternativePosto'));
 }

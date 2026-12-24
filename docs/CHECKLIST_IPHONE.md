@@ -9,6 +9,8 @@ Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno
 ## 0000000000. Novità 0.45–0.56 (da provare per prime)
 Mai provate su un iPhone vero. Le prime voci sono solo dell'app da TestFlight.
 
+- [ ] **Contrazioni ripetute (0.57.0)**: sui polpacci il conto dice «Spingi 1 di 4 / Rilassa», la vibrazione segna i cambi e si capisce senza guardare di continuo.
+- [ ] **Salti in settimana di gara (0.57.0)**: con una partita in calendario «Rivedi seduta» propone di dimezzare i salti (e, con il rack, le spinte brevi); la scheda resta com'era.
 - [ ] **Recupero a schermo bloccato**: in seduta tocca «Fatta» e blocca il telefono: compaiono tempo, esercizio e serie che viene; il tempo scende da solo; alla fine c'è «Recupero finito». Con −15/+15 il tempo si aggiorna; con «Salta», a seduta chiusa o annullata la scheda sparisce. Sulla Dynamic Island si legge il tempo. Con «Recupero a schermo bloccato» spento non compare nulla.
 - [ ] **Salute, permessi**: Profilo → Impostazioni → Apple Salute: accendendo un interruttore iOS chiede il permesso giusto (scrittura allenamenti; lettura peso; lettura allenamenti e distanza).
 - [ ] **Salute, scrittura**: chiudi una seduta: nell'app Salute c'è un allenamento «Allenamento di forza tradizionale» con gli orari giusti, **senza calorie**. Riaprila, correggi la durata e richiudi: ce n'è ancora uno solo. Annullandola sparisce.

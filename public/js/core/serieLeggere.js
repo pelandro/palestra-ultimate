@@ -2,6 +2,15 @@
 // restano intere; le serie pesanti si tengono e si tolgono prima le leggere. Dati puri.
 import { conSerie } from './serieDiverse.js';
 
+// Settimana di gara o torneo (0.57): solo i salti, circa dimezzati; il resto resta com'è e l'intensità non cambia.
+export function sedutaPochiSalti(sessione, exMap) {
+  return { ...sessione, exercises: sessione.exercises.map((pe) => {
+    const ex = exMap.get(pe.exerciseId);
+    if (ex?.categoria !== 'pliometria' || (ex.laterality === 'unilaterale' && !pe.perLato)) return pe;
+    return conSerie(pe, Math.max(1, Math.ceil(pe.sets / 2)));
+  }) };
+}
+
 export function sedutaAlleggerita(sessione, exMap) {
   return { ...sessione, exercises: sessione.exercises.map((pe) => {
     const ex = exMap.get(pe.exerciseId);
