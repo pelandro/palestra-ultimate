@@ -17,6 +17,8 @@ import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { elencoControlli } from './controlli.js';
 import { ruoloDi } from '../core/catalog.js';
 import { compatibili, normalizza } from '../core/superset.js';
+import { ammetteLeggere, ammetteLibera, erroreSerieDiverse } from '../core/serieDiverse.js';
+import { p as par } from '../core/parametri.js';
 import { flip } from './movimento.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 
@@ -374,6 +376,8 @@ export async function editor(ctx, params) {
   function errorePrescrizione(pe, ex) {
     const precedente = prescrizioniSalvate.get(pe.id);
     const campi = ['sets', 'repsMin', 'repsMax', 'durationMin', 'durationMax', 'restSec'];
+    const diverse = erroreSerieDiverse(pe, ex?.measure);
+    if (diverse) return diverse;
     if (precedente && campi.every((k) => pe[k] === precedente[k])) return null;
     return erroreCampiPrescrizione(pe, ex?.measure === 'time' || ex?.measure === 'kg_time');
   }
@@ -381,8 +385,37 @@ export async function editor(ctx, params) {
   function editPrescription(pe, ex, redraw) {
     const time = ex?.measure === 'time' || ex?.measure === 'kg_time';
     openSheet((close) => {
-      const num = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe[key] ?? '', onInput: (e) => { const testo = e.target.value.trim(); pe[key] = testo ? Number(testo) : null; touch(); } }));
+      // riga di riepilogo: si legge subito che cosa prevede la prescrizione, anche con le serie differenziate
+      const riepilogo = h('p', { class: 'foot riepilogo-serie', style: 'margin:var(--sp-1) 0 0' });
+      const aggiorna = () => { riepilogo.textContent = describePlan({ ...pe, abbinato: false }, ex?.measure); riepilogo.hidden = !(pe.leggere || pe.ultimaLibera); };
+      const numero = (e) => { const testo = e.target.value.trim(); return testo ? Number(testo) : null; };
+      const num = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe[key] ?? '', onInput: (e) => { pe[key] = numero(e); touch(); aggiorna(); } }));
+      const leggeraBox = h('div');
+      const numLeggero = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe.leggere?.[key] ?? '', onInput: (e) => { pe.leggere = { ...pe.leggere, [key]: numero(e) }; touch(); aggiorna(); } }));
+      // le ultime serie, più leggere (solo con un carico da ridurre): per esempio 1 × 3 pesante e poi 3 × 5 al 90%
+      const disegnaLeggere = () => replace(leggeraBox, pe.leggere ? [
+        h('div', { class: 'row tre' }, numLeggero('Leggere', 'sets'), numLeggero('Rip. min', 'repsMin'), numLeggero('Rip. max', 'repsMax')),
+        h('div', { class: 'row' }, numLeggero('Carico %', 'pct'), h('div', { class: 'grow' })),
+        h('p', { class: 'foot', style: 'margin:0 0 var(--sp-2)' }, 'Le serie leggere sono le ultime, comprese in «Serie», al «Carico %» di quelle pesanti. La progressione guarda solo le pesanti.'),
+      ] : []);
+      const serieDiverseCampi = ammetteLibera(ex?.measure) ? h('div', { class: 'serie-diverse' },
+        ammetteLeggere(ex?.measure) ? h('div', { class: 'row between', style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('span', null, 'Ultime serie più leggere'), switchEl(!!pe.leggere, (v) => {
+          if (v) {
+            if (!(pe.sets >= 2)) pe.sets = 4; // serve almeno una serie pesante e una leggera
+            pe.leggere = { sets: Math.max(1, pe.sets - 1), repsMin: pe.repsMin, repsMax: pe.repsMax, pct: par('serie.leggeraPctProposta') };
+          } else delete pe.leggere;
+          touch(); ridisegnaCampi(); disegnaLeggere(); aggiorna();
+        }, 'Ultime serie più leggere')) : null,
+        leggeraBox,
+        h('div', { class: 'row between', style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('span', null, 'Ultima serie libera'), switchEl(!!pe.ultimaLibera, (v) => { if (v) pe.ultimaLibera = true; else delete pe.ultimaLibera; touch(); aggiorna(); }, 'Ultima serie libera')),
+        h('p', { class: 'foot', style: 'margin:0' }, 'Libera: quante ripetizioni riesci con buona tecnica.'),
+        riepilogo) : null;
+      // con le serie leggere «Serie» cambia anche quando si accende l'interruttore: i tre campi si ridisegnano da pe
+      const campiSerie = h('div', { class: 'row tre' });
+      function ridisegnaCampi() { replace(campiSerie, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')); }
+      ridisegnaCampi(); disegnaLeggere(); aggiorna();
       const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: pe[key] || '', placeholder: ph, onInput: (e) => { pe[key] = e.target.value; touch(); } }, area ? pe[key] || '' : null));
+      pe.alternatives ||= [];
       const alts = h('div', { class: 'tags' });
       const drawAlts = () => replace(alts, ...pe.alternatives.map((a, i) => h('button', { class: 'chip', onClick: () => { pe.alternatives.splice(i, 1); touch(); drawAlts(); }, 'aria-label': `Togli alternativa ${exMap.get(a)?.name}` }, exMap.get(a)?.name || a, icon('chiudi'))));
       drawAlts();
@@ -408,8 +441,9 @@ export async function editor(ctx, params) {
         txt('Note tecniche', 'note', '', true));
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
         // due righe: serie e ripetizioni (o durata); sforzo e recupero
-        h('div', { class: 'row' }, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax')),
+        campiSerie,
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')),
+        serieDiverseCampi,
         ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
           h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
         supersetCampo(pe),

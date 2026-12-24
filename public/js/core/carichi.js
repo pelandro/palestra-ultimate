@@ -150,7 +150,7 @@ export function ultimoUsato(workouts, exerciseId, side = null) {
   for (const w of [...workouts].filter(isCounted).sort((a, b) => byDate(b, a))) {
     for (const e of w.entries || []) {
       if (e.exerciseId !== exerciseId) continue;
-      const s = countedSets(e).filter((x) => isWrittenLoad(x) && x.load === kg && (!side || x.side === side));
+      const s = countedSets(e).filter((x) => isWrittenLoad(x) && !x.leggera && x.load === kg && (!side || x.side === side));
       if (!s.length) continue;
       const rpe = s.map(rpeSerie).filter((v) => v != null);
       return { load: kg, date: w.date, reps: s[s.length - 1].reps ?? null, sets: s.length, rpe: rpe.length ? round1(rpe.reduce((a, b) => a + b, 0) / rpe.length) : null };

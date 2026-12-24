@@ -1,5 +1,5 @@
 // Schermata della seduta: inserimento rapido delle serie, salvataggio a ogni tocco, timer di recupero.
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, apriInfo } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, apriInfo, list, cell } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, doneSetsOf, visibleSets, autoBodyweightPatch, elapsedMs, propagateLoad } from '../core/workout.js';
 import { lastPerformance, kgFmt, numeroIt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
@@ -21,6 +21,8 @@ import { preferitiPerSostituzione } from '../core/alternative.js';
 import { usaDischi, dischiPerLato, testoDischi, normalizzaDischi, BARRA_PREDEFINITA, DISCHI_PREDEFINITI } from '../core/dischi.js';
 import { rampaRiscaldamento } from '../core/rampa.js';
 import { p as par } from '../core/parametri.js';
+import { caricoLeggero } from '../core/serieDiverse.js';
+import { pianoTempo, applicaTempo, unitaLasciata } from '../core/tempoRimasto.js';
 import { faseDelGiorno, FASI_SENZA_AUMENTI } from '../core/fase.js';
 import { rigaObiettivo, testoSerie } from './sedutaObiettivo.js';
 import { apriRecupero } from './sedutaRecupero.js';
@@ -520,7 +522,7 @@ export async function view(ctx, { id }) {
     if (haSerieAttiva(e) || haSerieAttiva(altro)) return 'aperta';
     const unita = unitaSerie(e);
     if (!unita.some((u) => !u.warmup)) return 'aperta';
-    if (unita.every(unitaFatta)) return 'fatta';
+    if (unita.every((u) => unitaFatta(u) || unitaLasciata(u)) && unita.some(unitaFatta)) return 'fatta';
     if (unita.every((u) => !unitaFatta(u))) return 'prossima';
     return 'aperta'; // iniziato e non finito
   }
@@ -569,7 +571,7 @@ export async function view(ctx, { id }) {
         esitoEsercizio({ w, live, e })),
       h('button', { class: 'iconbtn sm', 'aria-label': `Azioni per ${e.exerciseName}`, onClick: () => entryMenu(e) }, icon('menu'))));
     if (e.skipped) {
-      card.append(h('p', { class: 'muted mt-3' }, e.skipReason === 'sostituito' ? 'Sostituito.' : 'Esercizio saltato.'),
+      card.append(h('p', { class: 'muted mt-3' }, e.skipReason === 'sostituito' ? 'Sostituito.' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo.' : 'Esercizio saltato.'),
         e.skipReason === 'sostituito' ? null : h('button', { class: 'btn sm gray mt-2', onClick: () => { mutateEntry(e.id, (x) => ({ ...x, skipped: false, skipReason: '' })); active = active || firstUndone(); redrawAll(); drawBar(); } }, 'Riprendi'));
       return card;
     }
@@ -639,17 +641,18 @@ export async function view(ctx, { id }) {
   }
   // Obiettivo di oggi: si applica con un tocco alle serie ancora da fare, mai da solo (core/obiettivoSerie.js).
   function obiettivo(e) {
-    const righe = visibleSets(e).filter((x) => !x.warmup && !x.done);
+    const righe = visibleSets(e).filter((x) => !x.warmup && !x.done && !x.leggera); // le leggere seguono la pesante
     if (!righe.length || e.stopped) return null;
     return rigaObiettivo({
       entry: e, righe, spiega: spiegaProposta,
       rispondi: (v) => { mutateEntry(e.id, (x) => ({ ...x, caricoProposto: { ...x.caricoProposto, margineRisposta: { v, at: nowIso() } } })); redrawEntry(e.id); drawBar(); },
       applica: (o, ids) => {
+        const kgLeggero = o.kg && e.plan?.leggere ? caricoLeggero(o.kg, e.plan.leggere.pct, passoPer(exMap.get(e.exerciseId), settings)) : null;
         mutateEntry(e.id, (x) => ({
           ...x,
           sets: x.sets.map((s) => ids.includes(s.id) ? {
             ...s, ...(o.kg ? { load: o.kg, autoLoad: false, autoBodyweight: false } : {}), ...(o.reps ? { reps: o.reps } : {}), updatedAt: nowIso(),
-          } : s),
+          } : kgLeggero && s.leggera && !s.done && !s.deletedAt && !s.caricoManuale ? { ...s, load: kgLeggero, autoLoad: true, autoBodyweight: false, updatedAt: nowIso() } : s),
           caricoProposto: { ...x.caricoProposto, applicato: o.kg, applicatoAt: nowIso() },
         }));
         redrawEntry(e.id); drawBar();
@@ -714,10 +717,11 @@ export async function view(ctx, { id }) {
     const flag = u.righe.some((r) => r.flag);
     const testo = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(s, e.measure);
     const nome = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1}`;
+    const lasciata = !u.warmup && unitaLasciata(u);
     // subito dopo «Fatta» un secondo tocco (doppio tocco) può cadere su questa riga: non deve riaprire la serie appena fatta
-    return h('button', { class: `setrow${fatta ? ' done' : ''}${u.warmup ? ' warm' : ''}${attiva ? ' attiva' : ''}`, 'data-set': s.id, 'aria-current': attiva ? 'true' : null, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${nome}, ${attiva ? 'in corso' : fatta ? 'svolta' : 'da fare'}: ${testo}` },
-      h('span', { class: 'n' }, fatta ? icon('spunta') : u.warmup ? 'R' : String(i + 1)),
-      h('span', { class: 'v' }, testo, eff ? h('small', null, `  ${eff}`) : null, flag ? h('small', null, '  · disagio') : null),
+    return h('button', { class: `setrow${fatta ? ' done' : ''}${u.warmup ? ' warm' : ''}${attiva ? ' attiva' : ''}${lasciata ? ' lasciata' : ''}`, 'data-set': s.id, 'aria-current': attiva ? 'true' : null, onClick: (ev) => { if (doppioTocco(ev)) return; setActive(s.id, true); }, 'aria-label': `${nome}, ${attiva ? 'in corso' : fatta ? 'svolta' : lasciata ? 'non svolta' : 'da fare'}: ${testo}` },
+      h('span', { class: 'n' }, fatta ? icon('spunta') : u.warmup ? 'R' : lasciata ? '–' : String(i + 1)),
+      h('span', { class: 'v' }, testo, eff ? h('small', null, `  ${eff}`) : null, s.leggera ? h('small', null, '  · leggera') : s.libera ? h('small', null, '  · libera') : null, lasciata ? h('small', null, '  · non svolta') : null, flag ? h('small', null, '  · disagio') : null),
       attiva ? h('span', { class: 'in-corso' }, 'in corso') : null);
   }
 
@@ -773,21 +777,27 @@ export async function view(ctx, { id }) {
     ];
     // per le serie di lavoro la precedente è l'ultima serie di lavoro (mai il riscaldamento); per il riscaldamento, quella prima
     const pos = unita.findIndex((x) => x.id === u.id);
-    const prevU = u.warmup ? unita[pos - 1] : i > 0 ? lavoroU[i - 1] : null;
-    const precedenti = prevU ? prevU.righe : u.warmup ? [] : last?.sets || [];
+    // una serie leggera si confronta solo con la leggera precedente: copiarne una pesante sarebbe sbagliato
+    const prima = u.warmup ? unita[pos - 1] : i > 0 ? lavoroU[i - 1] : null;
+    const prevU = prima && !!prima.righe[0].leggera !== !!s.leggera ? null : prima;
+    const precedenti = prevU ? prevU.righe : u.warmup || s.leggera || prima ? [] : (last?.sets || []).filter((x) => !x.leggera);
     const riferimenti = u.righe.map((r) => {
       const ref = r.side ? precedenti.find((p) => p.side === r.side) || precedenti.find((p) => !p.side) : precedenti[0];
       return ref && { load: ref.autoBodyweight ? null : ref.load ?? null, reps: ref.reps ?? null, durationSec: ref.durationSec ?? null };
     });
     const el = h('div', { class: `panel${dock ? ' dock' : ''}` });
-    const titolo = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1} di ${total}`;
+    const titolo = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i + 1} di ${total}${s.leggera ? ' · leggera' : ''}`;
     el.append(h('div', { class: 'head' }, h('span', { class: dock ? 'dock-titolo' : null }, dock ? h('b', null, e.exerciseName) : null, dock ? ' · ' : null, titolo, u.coppia ? h('small', { class: 'muted fw-5' }, ' · Dx e Sx') : null),
       h('span', { class: 'row gap-2' },
         // il lato si sceglie solo per una riga sola di un lavoro unilaterale (la serie Dx + Sx li ha già tutti e due)
         unilateral && !u.coppia && !u.warmup ? ['dx', 'sx'].map((sd) => h('button', { class: 'chip', 'aria-pressed': String(s.side === sd), onClick: () => upd({ side: s.side === sd ? null : sd }) }, sd === 'dx' ? 'Dx' : 'Sx')) : null)));
-    if (!u.warmup && !unitaFatta(u) && live()) {
+    if (!u.warmup && !unitaFatta(u) && live() && !s.leggera) {
       const riga = obiettivo(w.entries.find((x) => x.id === e.id));
       if (riga) el.append(riga);
+    }
+    if (!u.warmup && !unitaFatta(u) && (s.leggera || s.libera)) {
+      el.append(h('p', { class: 'foot serie-diversa' }, [s.leggera && e.plan?.leggere ? `Serie leggera: ${e.plan.leggere.pct}% del carico della serie pesante.` : null,
+        s.libera ? 'Ultima serie libera: quante ripetizioni riesci con buona tecnica, poi ti fermi.' : null].filter(Boolean).join(' ')));
     }
     const togli = async () => {
           if (unitaFatta(u) && !(await askConfirm({ title: 'Togliere la serie?', text: 'Non conterà più nelle statistiche, ma resta nello storico delle correzioni.', ok: 'Togli la serie', danger: true }))) return;
@@ -928,7 +938,8 @@ export async function view(ctx, { id }) {
     // una riga sola di un lavoro unilaterale (sedute vecchie, lato scelto a mano): la successiva propone l'altro lato
     const sdNext = e.laterality === 'unilaterale' && !u.coppia && s.side ? (s.side === 'dx' ? 'sx' : 'dx') : null;
     // senza carico indicato, per gli esercizi a peso corporeo vale il peso corporeo del profilo
-    mutateEntry(e.id, (x) => u.righe.reduce((acc, r) => propagateLoad(updateSet(acc, r.id, { done: true, ...autoBodyweightPatch(acc, acc.sets.find((z) => z.id === r.id), bodyKg) }, nowIso()), r.id), x));
+    const passo = passoPer(exMap.get(e.exerciseId), settings);
+    mutateEntry(e.id, (x) => u.righe.reduce((acc, r) => propagateLoad(updateSet(acc, r.id, { done: true, ...autoBodyweightPatch(acc, acc.sets.find((z) => z.id === r.id), bodyKg) }, nowIso()), r.id, { passo }), x));
     if (sdNext) {
       const en = w.entries.find((x) => x.id === e.id);
       const nxt = visibleSets(en).find((x) => !x.done);
@@ -937,7 +948,8 @@ export async function view(ctx, { id }) {
     active = firstUndone();
     const finito = w.entries.find((x) => x.id === e.id);
     const lavoroFinito = unitaSerie(finito).filter((x) => !x.warmup);
-    chiediSforzo = !u.warmup && e.measure === 'kg_reps' && e.plan?.rpe != null && lavoroFinito.every(unitaFatta) && u.righe.every((r) => r.rpe == null && r.rir == null)
+    // con le serie differenziate lo sforzo si chiede alla fine di quelle pesanti: è quello che serve a salire
+    chiediSforzo = !u.warmup && !s.leggera && e.measure === 'kg_reps' && e.plan?.rpe != null && lavoroFinito.filter((x) => !x.righe[0].leggera).every((x) => unitaFatta(x) || unitaLasciata(x)) && u.righe.every((r) => r.rpe == null && r.rir == null)
       ? { eid: e.id, ids: u.righe.map((r) => r.id) } : null;
     ultimaUnita = u.warmup ? null : { eid: e.id, ids: u.righe.map((r) => r.id) };
     redrawEntry(e.id);
@@ -997,7 +1009,7 @@ export async function view(ctx, { id }) {
   function addNewSet(e) {
     const lavoro = unitaSerie(e).filter((x) => !x.warmup);
     const ref = lavoro[lavoro.length - 1]?.righe[0] || visibleSets(e).filter((x) => !x.warmup).pop();
-    const vals = ref ? { load: ref.load, reps: ref.reps, durationSec: ref.durationSec } : {};
+    const vals = ref ? { load: ref.load, reps: ref.reps, durationSec: ref.durationSec, ...(ref.leggera ? { leggera: true, autoLoad: !!ref.autoLoad } : {}) } : {};
     let primaId = null;
     if (e.laterality === 'unilaterale') {
       mutateEntry(e.id, (x) => { const y = addCoppia(x, vals, nowIso()); primaId = y.sets[y.sets.length - 2].id; return y; });
@@ -1237,12 +1249,14 @@ export async function view(ctx, { id }) {
     const chiusa = ['completata', 'parziale', 'saltata'].includes(w.status);
     const v = await chooseAction(w.name, [
       live() ? { label: 'Aggiungi esercizio', value: 'add', icon: 'piu' } : null,
+      live() ? { label: 'Ho poco tempo', value: 'tempo', icon: 'cronometro' } : null,
       chiusa ? { label: 'Cambia esito, sforzo o note', value: 'esito', icon: 'matita' } : null,
       w.status !== 'annullata' ? { label: 'Cambia data', value: 'data', icon: 'calendario' } : null,
       chiusa ? { label: 'Riapri per continuare', value: 'riapri', icon: 'ripristina' } : null,
       w.status !== 'annullata' ? { label: 'Annulla questa seduta', value: 'annulla', icon: 'cestino', danger: true } : null,
     ].filter(Boolean));
     if (v === 'add') addExercise();
+    if (v === 'tempo') tempoSheet();
     if (v === 'esito') finishSheet();
     if (v === 'data') changeDate();
     if (v === 'riapri') reopen();
@@ -1275,6 +1289,49 @@ export async function view(ctx, { id }) {
       items.push(h('button', { class: 'btn primary block', onClick: async () => { await repo.restoreWorkout(w.id); toast('Seduta ripristinata'); ctx.render(); } }, icon('ripristina'), 'Ripristina la seduta'));
     }
     replace(foot, items.length ? h('div', { class: 'stack mt-2' }, items) : null);
+  }
+
+  // «Ho poco tempo»: l'app stima il tempo delle serie che restano e propone che cosa lasciare. Non applica nulla da sola.
+  function tempoSheet() {
+    openSheet((close) => {
+      const esito = h('div', { class: 'tempo-esito mt-3', 'aria-live': 'polite' });
+      const testoPasso = (x) => (x.tipo === 'superset' ? `${x.nomi[0]} e ${x.nomi[1]} in superset`
+        : x.tipo === 'esercizio' ? `${x.nome}: si lascia` : `${x.nome}: ${x.quante} serie in meno (ne ${x.restano === 1 ? 'resta 1' : `restano ${x.restano}`})`);
+      const mostra = (minuti) => {
+        const piano = pianoTempo(w.entries, exMap, { minuti, recuperoPredefinito: settings.restDefaultSec });
+        const stima = piano.minutiOra ? `Con quello che resta servono circa ${piano.minutiOra} minuti.` : 'Non restano serie da fare.';
+        replace(esito,
+          h('p', { class: 'fw-6' }, stima),
+          piano.passi.length ? list(piano.passi.map((x) => cell({ title: testoPasso(x) }))) : null,
+          piano.passi.length ? h('p', { class: 'foot mt-2' }, `Così circa ${piano.minutiDopo} minuti.`) : null,
+          !piano.ci ? h('p', { class: 'foot mt-2' }, 'Principali, potenza e prevenzione restano. Puoi fermarti quando vuoi: quello che non fai risulta non svolto.')
+            : !piano.passi.length && piano.minutiOra ? h('p', { class: 'foot' }, 'Ci stai senza togliere nulla.') : null,
+          piano.passi.length ? h('button', { class: 'btn primary block mt-3', onClick: () => { close(); accorcia(piano); } }, 'Applica') : null,
+          h('p', { class: 'foot mt-2' }, 'Stima con tempi medi: le serie lasciate non si cancellano, restano come non svolte.'));
+      };
+      const scelte = h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Minuti disponibili' }, [10, 15, 20, 30, 45].map((m) => h('button', { class: 'chip', 'aria-pressed': 'false', onClick: (ev) => {
+        for (const b of scelte.children) b.setAttribute('aria-pressed', String(b === ev.currentTarget));
+        mostra(m);
+      } }, `${m} min`)));
+      return h('div', null, sheetBar('Ho poco tempo'), h('p', { class: 'foot' }, 'Quanti minuti hai ancora?'), scelte, esito);
+    }, { label: 'Ho poco tempo' });
+  }
+  function accorcia(piano) {
+    const prima = new Map(w.entries.map((e) => [e.id, e]));
+    w = { ...w, entries: normalizzaRighe(applicaTempo(w.entries, piano), exMap).entries };
+    persist();
+    active = firstUndone(); redrawAll(); drawBar();
+    // «Annulla» toglie solo ciò che ha messo la proposta: le serie fatte nel frattempo restano fatte
+    undoToast('Seduta accorciata', () => {
+      w = { ...w, entries: w.entries.map((e) => {
+        const p0 = prima.get(e.id);
+        if (!p0) return e;
+        const lasciateOra = new Set(p0.sets.filter((s) => s.lasciata).map((s) => s.id));
+        const x = { ...e, plan: p0.plan, sets: e.sets.map((s) => { if (!s.lasciata || lasciateOra.has(s.id)) return s; const { lasciata, ...resto } = s; return resto; }) };
+        return e.skipped && e.skipReason === 'tempo' && !p0.skipped ? { ...x, skipped: false, skipReason: p0.skipReason || '' } : x;
+      }) };
+      persist(); active = firstUndone(); redrawAll(); drawBar();
+    });
   }
 
   function changeDate() {

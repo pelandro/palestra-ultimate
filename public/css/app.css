@@ -474,6 +474,8 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 /* nelle righe a due colonne le etichette stanno su una riga, così i campi restano allineati */
 .grid2 > .field > span, .row > .field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field small { display: block; color: var(--label-2); margin: 6px 16px 0; font-size: var(--fs-foot); line-height: 1.4; }
+/* tre campi stretti in riga: meno margine all'etichetta, per non troncarla a 320 px */
+.row.tre > .field > span { margin-inline: var(--sp-1); letter-spacing: 0; }
 input[type='text'], input[type='number'], input[type='search'], input[type='url'], input[type='password'], input[type='date'], input[type='time'], select, textarea {
   width: 100%; min-height: 48px; padding: 11px 16px; border-radius: var(--r-sm); border: 0;
   background: var(--surface); color: var(--label); font-size: max(16px, var(--fs-body)); /* ≥16px: niente zoom su iPhone */
@@ -1202,3 +1204,6 @@ textarea.campo-riga { min-height: 44px; resize: none; overflow: hidden; line-hei
 .apri-seduta[aria-expanded='true'] svg { transform: rotate(90deg); }
 .cell.seduta-scheda { gap: var(--sp-2); }
 .cell.seduta-scheda.prossima .t { font-weight: 700; }
+
+/* Serie lasciata per mancanza di tempo: forma diversa (trattino) oltre al testo «non svolta» */
+.setrow.lasciata .n { box-shadow: none; border: 1.5px dashed var(--fill-2); }

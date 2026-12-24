@@ -19,6 +19,11 @@ export const PARAMETRI = {
   'carico.passoKg': { v: 2.5, fonte: 'scelta', nota: 'Salto minimo tra due carichi con bilanciere, trap bar, cavi e macchine.' },
   'carico.passoManubriKg': { v: 2, fonte: 'scelta', nota: 'Salto minimo con manubri e kettlebell.' },
 
+  // ---- Serie differenziate
+  'serie.leggeraPctMin': { v: 50, fonte: 'scelta', nota: 'Percentuale minima del carico della serie pesante che si può indicare per le serie leggere.' },
+  'serie.leggeraPctMax': { v: 100, fonte: 'scelta', nota: 'Percentuale massima: al 100% le serie cambiano solo per le ripetizioni.' },
+  'serie.leggeraPctProposta': { v: 90, fonte: 'scelta', nota: 'Valore che compare accendendo le serie leggere: si cambia liberamente.' },
+
   // ---- Progressione
   'progressione.sedute': { v: 2, fonte: 'scelta', nota: 'Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola.' },
   'progressione.eccessoRpe': { v: 1, fonte: 'scelta', nota: 'Sforzo oltre l\'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre.' },
@@ -91,6 +96,7 @@ export const PARAMETRI = {
   // ---- Controllo della scheda (core/qualitaProgramma.js) e durata stimata (core/durata.js)
   'qualita.oreDistanzaCampo': { v: 3, fonte: 'documento', rif: 'MB35', nota: "Palestra esplosiva e allenamento di campo nello stesso giorno: si suggerisce di separarli di almeno 3 ore. Nello studio l'interferenza con la forza esplosiva non era significativa con almeno 3 ore di distanza; l'aerobico studiato non equivale a un allenamento di Ultimate." },
   'qualita.orePrimaGara': { v: 48, fonte: 'documento', rif: 'MB25', nota: "Tra una seduta di forza o potenza per le gambe e una partita si lasciano almeno 48 ore: è il recupero più usato dai tecnici, non una soglia sperimentale." },
+  'qualita.seduteGambe': { v: 3, fonte: 'scelta', nota: "Con almeno 3 sedute, per chi gioca o punta sulla forza, l'app segnala se la forza per le gambe non ha almeno 2 esposizioni, una di ginocchio e una d'anca (le 2 esposizioni da MB32; la soglia delle 3 sedute è una scelta dell'app)." },
   'qualita.frequenzaForza': { v: 2, fonte: 'documento', rif: 'MB32', nota: "Se la forza è una priorità, la scheda la allena in almeno 2 sedute a settimana (ACSM 2026: almeno 2 sedute a settimana per la forza)." },
   'qualita.prevenzioneSettimana': { v: 1, fonte: 'documento', rif: 'MB38', nota: "Almeno una seduta a settimana con un lavoro per ischiocrurali o adduttori: i protocolli studiati in stagione scendono a 1 volta a settimana e funzionano con la continuità." },
   'qualita.squilibrioRapporto': { v: 2, fonte: 'scelta', nota: "Serie di spinta oltre il doppio di quelle di tirata (o viceversa), o di ginocchio oltre il doppio di quelle d'anca: si chiede se è voluto. Non è un limite: le ricerche fornite non danno un rapporto ideale." },

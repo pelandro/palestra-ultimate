@@ -36,6 +36,23 @@ calendario), lo mostra con il perché, e lascia le decisioni all'utente. Quando 
   salto brusco del volume rispetto alle ultime settimane (solo con dati reali). Il volume «giusto» per gruppo non esiste nelle
   fonti: l'app non lo dichiara.
 
+## Serie differenziate (0.49)
+
+Una prescrizione può avere le **ultime serie più leggere** (per esempio 1 × 3 a RPE 8 e poi 3 × 5 al 90%) e/o l'**ultima serie
+libera** (quante ripetizioni riescono con buona tecnica). È una **scelta applicata**: l'app non le propone da sola.
+
+- Nei dati `sets` resta il **totale** delle serie; i campi facoltativi sono `leggere: { sets, repsMin, repsMax, pct }` (serie
+  leggere comprese nel totale, al `pct` % del carico della pesante, tra `serie.leggeraPctMin` e `serie.leggeraPctMax`) e
+  `ultimaLibera`. Volume, durata, superset e schede già salvate non cambiano; nessun cambio di `FORMATO`.
+- In seduta le righe portano `leggera` o `libera`. Il carico della pesante passa alle leggere in percentuale, arrotondato al
+  salto dell'attrezzo; un carico scritto a mano non si sovrascrive.
+- **Progressione, ultimo carico usato e domanda sulla fatica guardano solo le serie pesanti**: saltare le leggere (per
+  tempo) non ferma la progressione. L'ultima serie libera non entra nella media dello sforzo.
+- Cambiando il numero di serie restano le pesanti e si tolgono (o aggiungono) le leggere; in una giornata alleggerita si tolgono
+  prima le leggere e niente serie libera; sostituendo un esercizio restano le serie non ancora svolte.
+- Valgono per gli esercizi con carico e ripetizioni (`ultimaLibera` anche per quelli a sole ripetizioni). **Le piramidi
+  crescenti non sono coperte.**
+
 ## Controllo della scheda
 
 Un solo controllo di qualità (`controlliProgramma` in `qualitaProgramma.js`) vale per le schede scritte a mano (editor, «Controlla la scheda»),
@@ -57,7 +74,8 @@ segnalazioni, mai divieti: si può salvare una scheda con avvisi aperti.
 Che cosa si controlla: giorni (seduta senza giorno, due sedute lo stesso giorno, giorni oltre quelli disponibili), attrezzatura,
 esercizi da evitare, livello tecnico rispetto all'esperienza, ordine della seduta (core pesante prima dei lavori principali, MB16),
 durata stimata, equilibrio tra spinta e tirata e tra ginocchio e anca (rapporto oltre `qualita.squilibrioRapporto`, con almeno
-`qualita.squilibrioMinSerie` serie), priorità allenate e frequenza della forza (`qualita.frequenzaForza`, MB32), prevenzione almeno
+`qualita.squilibrioMinSerie` serie), priorità allenate e frequenza della forza (`qualita.frequenzaForza`, MB32), forza per le gambe
+con almeno `qualita.seduteGambe` sedute (due esposizioni, una di ginocchio e una d'anca; solo per chi gioca o punta sulla forza), prevenzione almeno
 `qualita.prevenzioneSettimana` volta a settimana (MB38), forza pesante o salti lo stesso giorno del campo (meno di `qualita.oreDistanzaCampo`
 ore, MB35) o entro `qualita.orePrimaGara` ore da una partita (MB25), gambe pesanti in giorni consecutivi e le segnalazioni sul volume.
 
@@ -168,8 +186,9 @@ non conta il lavoro in campo.
 esperienza) si ordinano con criteri in ordine, dove il primo che distingue decide: non già nella scheda; non carica una zona delicata;
 allena direttamente un muscolo ancora sotto il riferimento; del nucleo per l'Ultimate se lo sport è di campo; movimento dinamico
 prima della tenuta isometrica (le tenute pesanti affiancano la forza dinamica e restano tra le alternative, MB50); già nella
-**scheda attuale** (continuità: carichi e progressi restano confrontabili; il «Perché così» lo dice); livello più vicino a
-quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha almeno un anno di
+**scheda attuale** (continuità: carichi e progressi restano confrontabili; il «Perché così» lo dice); nel posto di forza
+dominante d'anca prima stacco e stacco rumeno dell'hip thrust (complemento, non sostituto: MB8); per chi gioca, nel posto
+ischiocrurali prima il Nordic (MB13, MB38); livello più vicino a quello adatto all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha almeno un anno di
 esperienza, dove serve un esercizio caricabile); preferito; del catalogo prima dei personali; nome. «Altri esercizi»
 ruota le scelte a parità di criteri. **L'ordine dei criteri è una scelta applicata.**
 
@@ -427,6 +446,9 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `riferimento.divergenzaPct` | 10 | scelta applicata | Se la stima dalle sedute e la prova di forza differiscono di almeno il 10% lo si dice: conta la più recente. |
 | `carico.passoKg` | 2,5 | scelta applicata | Salto minimo tra due carichi con bilanciere, trap bar, cavi e macchine. |
 | `carico.passoManubriKg` | 2 | scelta applicata | Salto minimo con manubri e kettlebell. |
+| `serie.leggeraPctMin` | 50 | scelta applicata | Percentuale minima del carico della serie pesante che si può indicare per le serie leggere. |
+| `serie.leggeraPctMax` | 100 | scelta applicata | Percentuale massima: al 100% le serie cambiano solo per le ripetizioni. |
+| `serie.leggeraPctProposta` | 90 | scelta applicata | Valore che compare accendendo le serie leggere. |
 | `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola. |
 | `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
 | `progressione.margineMinimo` | 2 | scelta applicata | Senza un RPE obiettivo, dopo la domanda «quante ripetizioni avevi ancora?» servono almeno 2 ripetizioni di riserva per proporre un aumento. |
@@ -485,6 +507,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `prescrizione.ripetizioniMaxPotenza` | 24 | documento di partenza (MB32) | Negli esercizi di potenza con carico al massimo circa 24 ripetizioni in tutto per esercizio (volume basso-moderato e fase concentrica veloce, ACSM 2026). |
 | `qualita.oreDistanzaCampo` | 3 | documento di partenza (MB35) | Palestra esplosiva e allenamento di campo nello stesso giorno: si suggerisce di separarli di almeno 3 ore. Nello studio l'interferenza con la forza esplosiva non era significativa con almeno 3 ore di distanza; l'aerobico studiato non equivale a un allenamento di Ultimate. |
 | `qualita.orePrimaGara` | 48 | documento di partenza (MB25) | Tra una seduta di forza o potenza per le gambe e una partita si lasciano almeno 48 ore: è il recupero più usato dai tecnici, non una soglia sperimentale. |
+| `qualita.seduteGambe` | 3 | scelta applicata | Con almeno 3 sedute, per chi gioca o punta sulla forza, si segnala se la forza per le gambe non ha almeno 2 esposizioni, una di ginocchio e una d'anca (le 2 esposizioni da MB32; la soglia delle 3 sedute è una scelta dell'app). |
 | `qualita.frequenzaForza` | 2 | documento di partenza (MB32) | Se la forza è una priorità, la scheda la allena in almeno 2 sedute a settimana (ACSM 2026: almeno 2 sedute a settimana per la forza). |
 | `qualita.prevenzioneSettimana` | 1 | documento di partenza (MB38) | Almeno una seduta a settimana con un lavoro per ischiocrurali o adduttori: i protocolli studiati in stagione scendono a 1 volta a settimana e funzionano con la continuità. |
 | `qualita.squilibrioRapporto` | 2 | scelta applicata | Serie di spinta oltre il doppio di quelle di tirata (o viceversa), o di ginocchio oltre il doppio di quelle d'anca: si chiede se è voluto. Non è un limite: le ricerche fornite non danno un rapporto ideale. |

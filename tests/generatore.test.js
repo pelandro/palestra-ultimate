@@ -124,3 +124,15 @@ test('generatore: nomi delle sedute nel «Perché così» uguali a quelli finali
     assert.ok(!(x.pe.sets > 3 && minPrincipali <= 2), `${x.ex.name} a ${x.pe.sets} serie mentre un principale è a ${minPrincipali}`);
   }
 });
+
+test('generatore (0.49): con tre sedute per chi gioca le gambe hanno squat e stacco, il Nordic c’è e le sedute sono bilanciate', () => {
+  const r = generaBozza({ profilo: profilo({ sport: 'Ultimate', priorita: ['potenza', 'prevenzione'], esperienzaPalestra: '1–3 anni' }), esercizi: CATALOGO, opzioni: { sedute: 3, minuti: 75 } });
+  const tutti = ids(r);
+  assert.ok(tutti.some((id) => ['trap_bar_deadlift', 'rdl', 'deadlift'].includes(id)), `la forza d'anca è uno stacco: ${tutti.join(' ')}`);
+  assert.ok(tutti.includes('nordic_curl'), 'il Nordic è nella scheda');
+  const spinte = r.draft.sessions.filter((s) => s.exercises.some((pe) => CATALOGO_MAP.get(pe.exerciseId).pattern === 'push')).length;
+  assert.ok(spinte >= 2, `spinta in almeno due sedute (${spinte})`);
+  const n = r.draft.sessions.map((s) => s.exercises.length);
+  assert.ok(Math.max(...n) - Math.min(...n) <= 1, `sedute simili per numero di esercizi (${n.join(', ')})`);
+  assert.ok(!r.controlli.some((c) => c.id === 'gambe-frequenza'), 'la bozza non ha il difetto che il controllo segnala');
+});

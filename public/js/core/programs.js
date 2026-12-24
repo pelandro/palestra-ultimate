@@ -2,6 +2,7 @@
 import { uid } from './ids.js';
 import { RUOLI } from './catalogoNucleo.js';
 import { normalizza } from './superset.js';
+import { serieLeggere, ripetizioniLeggere, erroreSerieDiverse, campiSerieDiverse } from './serieDiverse.js';
 
 const RUOLI_AMMESSI = Object.keys(RUOLI);
 
@@ -53,8 +54,16 @@ export function describePlan(p, measure = 'kg_reps') {
   const time = measure === 'time' || measure === 'kg_time';
   const amount = time ? `${range(p.durationMin, p.durationMax)} s` : range(p.repsMin, p.repsMax);
   // senza ripetizioni né durata indicate si scrive «3 serie», non «3 × ?»
-  const parts = [amount ? `${p.sets} × ${amount}${p.perLato ? ' per lato' : ''}` : `${p.sets} serie${p.perLato ? ' per lato' : ''}`];
+  const leggere = serieLeggere(p);
+  const n = p.sets - leggere;
+  const parts = [amount ? `${n} × ${amount}${p.perLato ? ' per lato' : ''}` : `${n} serie${p.perLato ? ' per lato' : ''}`];
   if (p.rpe) parts.push(`RPE ${p.rpe}`);
+  if (leggere) {
+    const r = ripetizioniLeggere(p);
+    const q = range(r.repsMin, r.repsMax);
+    parts.push(`poi ${leggere}${q ? ` × ${q}` : ' serie'} al ${p.leggere.pct}%`);
+  }
+  if (p.ultimaLibera) parts.push('ultima libera');
   if (p.restSec) parts.push(`rec. ${p.restSec >= 60 ? `${Math.floor(p.restSec / 60)}′${p.restSec % 60 ? String(p.restSec % 60).padStart(2, '0') : ''}` : `${p.restSec}″`}`);
   if (p.abbinato) parts.push('superset con l\'esercizio prima');
   return parts.join(' · ');
@@ -73,7 +82,7 @@ export function erroreCampiPrescrizione(pe, aTempo) {
   if (!optInt(min, 1, limite) || !optInt(max, 1, limite)) return `Valori di ${nome} non validi.`;
   if (min != null && max != null && min > max) return `Controlla ${nome}: il minimo supera il massimo.`;
   if (!optInt(pe.restSec, 0, 1800)) return 'Il recupero deve essere un numero intero da 0 a 1800 secondi.';
-  return null;
+  return erroreSerieDiverse(pe);
 }
 
 // I valori devono corrispondere a quelli che la seduta può effettivamente registrare.
@@ -126,10 +135,12 @@ export function validateProgramDraft(obj, knownExerciseIds, exMap = null) {
       if (e.rpe != null && !(typeof e.rpe === 'number' && e.rpe >= 1 && e.rpe <= 10)) errors.push(`${w}: RPE da 1 a 10.`);
       if (!optInt(e.restSec, 0, 1800)) errors.push(`${w}: recupero non valido.`);
       for (const k of ['intent', 'loadCriterion', 'note', 'progression', 'rationale']) if (!optStr(e[k])) errors.push(`${w}: «${k}» deve essere un testo.`);
+      const diverse = erroreSerieDiverse(e, exMap?.get(e.exerciseId)?.measure);
+      if (diverse) errors.push(`${w}: ${diverse}`);
       exercises.push({
         id: uid('pe'), exerciseId: e.exerciseId, sets: e.sets,
         repsMin: e.repsMin ?? null, repsMax: e.repsMax ?? e.repsMin ?? null, durationMin: e.durationMin ?? null, durationMax: e.durationMax ?? e.durationMin ?? null,
-        rpe: e.rpe ?? null, restSec: e.restSec ?? null,
+        rpe: e.rpe ?? null, restSec: e.restSec ?? null, ...campiSerieDiverse(e),
         ...(e.abbinato === true ? { abbinato: true } : {}), ...(typeof e.perLato === 'boolean' ? { perLato: e.perLato } : {}), ...(RUOLI_AMMESSI.includes(e.ruolo) ? { ruolo: e.ruolo } : {}),
         intent: e.intent || '', loadCriterion: e.loadCriterion || '', note: e.note || '', progression: e.progression || '', rationale: e.rationale || '',
         alternatives: Array.isArray(e.alternatives) ? e.alternatives.filter((a) => knownExerciseIds.has(a)) : [],

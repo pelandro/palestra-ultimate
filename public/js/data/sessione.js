@@ -10,6 +10,7 @@ import { faseDelGiorno } from '../core/fase.js';
 import { normalizzaRighe } from '../core/superset.js';
 import { uid } from '../core/ids.js';
 import { stimaSensata } from '../core/stimabile.js';
+import { tipoSerie, caricoLeggero, ripetizioniLeggere, conSerie } from '../core/serieDiverse.js';
 
 const SERIE_LIBERE = 3;
 
@@ -57,7 +58,9 @@ async function buildEntry(repo, exercise, plan, workouts, now, nSets = null, ctx
   // coppie Dx+Sx: nelle prescrizioni «per lato» e negli esercizi aggiunti a mano; le prescrizioni vecchie contavano le righe e restano così
   const accoppia = unilaterale && (!plan || plan.perLato);
   const n = nSets > 0 ? nSets : righePreviste(plan, exercise.laterality) || SERIE_LIBERE * (accoppia ? 2 : 1);
-  const fill = prefillSets({ ...(plan || {}), sets: n }, exercise.measure, last, { perLato: accoppia });
+  // serie differenziate: le serie pesanti ripartono dalle pesanti dell'ultima volta, mai da quelle leggere
+  const lastPesante = last ? { ...last, sets: last.sets.filter((s) => !s.leggera) } : last;
+  const fill = prefillSets({ ...(plan || {}), sets: n }, exercise.measure, lastPesante?.sets?.length ? lastPesante : last, { perLato: accoppia });
   // Lavori unilaterali: le righe alternano Dx e Sx e ogni coppia è UNA serie (stesso `coppia`): in seduta basta toccare «Fatta» una volta
   // (core/lati.js). Se `nSets` è dispari (sostituzione a metà) l'ultima riga resta da sola.
   if (accoppia) { const sigle = []; fill.forEach((v, i) => { sigle[i >> 1] ||= uid('cp'); v.side = i % 2 === 0 ? 'dx' : 'sx'; v.coppia = sigle[i >> 1]; }); }
@@ -66,7 +69,23 @@ async function buildEntry(repo, exercise, plan, workouts, now, nSets = null, ctx
   const ultimo = exercise.measure === 'kg_reps' || exercise.measure === 'kg_time' ? lastWorkingLoad(storico, exercise.id) : null;
   // `autoLoad`: il peso è solo proposto (non scritto dall'utente), quindi si adegua se cambia nelle serie precedenti
   entry.sets = fill.map((v) => { const load = v.load ?? (v.side && accoppia ? lastWorkingLoad(storico, exercise.id, null, v.side) : ultimo); return newSet({ ...v, load: load ?? null, autoLoad: load != null }, now); });
+  if (plan?.leggere || plan?.ultimaLibera) segnaSerieDiverse(entry, plan, accoppia ? 2 : 1, passoPer(exercise, ctx?.settings));
   return entry;
+}
+
+// Le righe delle serie leggere (le ultime) hanno il carico in percentuale di quello della serie pesante dello stesso lato e le
+// loro ripetizioni; l'ultima serie può essere «libera». `righe`: righe per serie (2 nei lavori «per lato»).
+function segnaSerieDiverse(entry, plan, righe, passo) {
+  const pesanti = [];
+  entry.sets = entry.sets.map((s, i) => {
+    const tipo = tipoSerie(plan, Math.floor(i / righe));
+    const libera = tipo.libera ? { libera: true } : {};
+    if (!tipo.leggera) { pesanti.push(s); return { ...s, ...libera }; }
+    const pesante = [...pesanti].reverse().find((x) => x.side === s.side) || pesanti[pesanti.length - 1];
+    const load = caricoLeggero(pesante?.load, plan.leggere.pct, passo);
+    const r = ripetizioniLeggere(plan);
+    return { ...s, leggera: true, ...libera, load, autoLoad: load != null, reps: r.repsMin ?? r.repsMax ?? s.reps };
+  });
 }
 
 // Riduzione volontaria per una singola data. Restano le serie di prevenzione e mobilità.
@@ -75,7 +94,9 @@ export function sedutaAlleggerita(sessione, exMap) {
     const ex = exMap.get(pe.exerciseId);
     if (!ex || ['mobilita', 'prevenzione'].includes(pe.ruolo || ex.ruolo)) return pe;
     if (ex.laterality === 'unilaterale' && !pe.perLato) return pe; // prescrizioni storiche a righe
-    return { ...pe, sets: Math.max(1, Math.ceil(pe.sets / 2)) };
+    // restano le serie pesanti e si tolgono prima le leggere; in una giornata leggera niente serie «libera»
+    const { ultimaLibera, ...ridotta } = conSerie(pe, Math.max(1, Math.ceil(pe.sets / 2)));
+    return ridotta;
   }) };
 }
 

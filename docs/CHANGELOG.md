@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.49.0
+
+La scheda si adatta a come ti alleni.
+
+- **Serie diverse nello stesso esercizio**: le ultime serie possono essere più leggere (per esempio 1 × 3 pesante e poi 3 × 5 al 90%) e l'ultima può essere «libera». In seduta il carico delle leggere segue da solo quello della pesante, e la progressione guarda solo la pesante. Le schede di prima restano identiche. Le piramidi crescenti non sono coperte.
+- **«Ho poco tempo»** (menu «⋯» della seduta): dici i minuti che hai e l'app propone che cosa lasciare, prima con superset tra esercizi compatibili, poi con meno serie complementari. Principali, potenza e prevenzione restano; le serie lasciate risultano «non svolte», non vengono cancellate, e c'è «Annulla».
+- **Creazione guidata**: con tre sedute le gambe si allenano due volte (ginocchio e anca) e l'hip thrust non è la prima scelta per la forza dell'anca; in campo si preferisce il Nordic curl. Un nuovo suggerimento nel controllo della scheda segnala le gambe allenate meno di due volte.
+
+Non ancora provato su un iPhone vero.
+
 ## 0.48.0
 
 Meno cose da inserire e da cercare.
