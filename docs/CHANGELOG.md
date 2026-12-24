@@ -8,6 +8,7 @@ La scheda può finire da sola.
 - **Alla chiusura** la scheda non è più quella attuale e le sue sedute spariscono da Oggi e dal calendario dal giorno dopo. Sedute svolte, versioni e dati restano com'erano; la scheda non viene archiviata.
 - **In Oggi** la data si ricorda negli ultimi 7 giorni e, a scheda chiusa, puoi preparare la prossima, vedere com'è andata o riprenderla. L'ultimo giorno compare anche in «In arrivo» nel Calendario.
 - **«Così anche per le prossime schede»** (spento di default): ogni scheda che diventa attuale riceve da sola durata e data di chiusura.
+- Un tocco sulla pillola del recupero, dato proprio mentre il tempo si aggiornava, poteva andare perso: ora arriva sempre.
 - Le schede con un blocco già impostato non cambiano: non si chiudono finché non lo chiedi. Corretta la data di fine del blocco, che indicava il giorno dopo.
 
 ## 0.51.0

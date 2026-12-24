@@ -701,6 +701,9 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .restmini .lab { font-size: var(--fs-foot); color: var(--label-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .restmini .time { font-size: var(--fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
 .restmini.done .time { color: var(--ok); }
+/* Il tempo si riscrive ogni mezzo secondo. Se il dito è appoggiato proprio sulla cifra che cambia, WebKit perde il nodo premuto e il
+   tocco non arriva: il tocco va sempre al pulsante intero, mai al testo che si riscrive. */
+.restmini > *, .restpill .rest-apri > * { pointer-events: none; }
 .has-restmini .toast { bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 70px); }
 .has-restmini #view { padding-bottom: 84px; } /* la pillola non copre il fondo delle liste */
 /* Senza barra delle schede (seduta, moduli) l'ultimo contenuto non deve finire sotto la barra Home di iPhone */

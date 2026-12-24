@@ -1232,6 +1232,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('calendario');
   await page.waitForSelector('#restmini');
   await shot('65-recupero-fuori-dalla-seduta');
+  // il tocco va alla pillola intera, mai alla cifra che si riscrive ogni mezzo secondo (in WebKit si perdeva)
+  assert.equal(await page.evaluate(() => { const b = document.querySelector('#restmini .time').getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id; }), 'restmini', 'il tocco sul tempo arriva alla pillola');
   await page.locator('#restmini').click();
   await page.waitForSelector('.sessionbar');
   // anche mentre la seduta entra animata il timer resta in basso, dentro lo schermo
