@@ -70,6 +70,8 @@ export function normalizeEvent(e) {
     const ids = [...new Set((Array.isArray(out.garminIds) ? out.garminIds : []).map(String).filter((x) => /^[\w-]{1,40}$/.test(x)))];
     if (ids.length) out.garminIds = ids; else delete out.garminIds;
   }
+  // da Apple Salute (0.51, facoltativo): l'identificativo dell'attività, per non proporla due volte
+  if (out.saluteId != null) { const id = String(out.saluteId); if (/^[\w-]{1,64}$/.test(id)) out.saluteId = id; else delete out.saluteId; }
   if (out.orologio != null) {
     const o = out.orologio || {};
     const pos = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);

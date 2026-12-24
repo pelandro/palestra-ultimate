@@ -6,6 +6,18 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 0000000000. Novità 0.45–0.51 (da provare per prime)
+Mai provate su un iPhone vero. Le prime voci sono solo dell'app da TestFlight.
+
+- [ ] **Recupero a schermo bloccato**: in seduta tocca «Fatta» e blocca il telefono: compaiono tempo, esercizio e serie che viene; il tempo scende da solo; alla fine c'è «Recupero finito». Con −15/+15 il tempo si aggiorna; con «Salta», a seduta chiusa o annullata la scheda sparisce. Sulla Dynamic Island si legge il tempo. Con «Recupero a schermo bloccato» spento non compare nulla.
+- [ ] **Salute, permessi**: Profilo → Impostazioni → Apple Salute: accendendo un interruttore iOS chiede il permesso giusto (scrittura allenamenti; lettura peso; lettura allenamenti e distanza).
+- [ ] **Salute, scrittura**: chiudi una seduta: nell'app Salute c'è un allenamento «Allenamento di forza tradizionale» con gli orari giusti, **senza calorie**. Riaprila, correggi la durata e richiudi: ce n'è ancora uno solo. Annullandola sparisce.
+- [ ] **Salute, doppioni con l'orologio**: registra la stessa seduta anche con l'orologio (che scrive in Salute prima di chiudere quella dell'app): l'app avvisa e non ne scrive un secondo. Se l'orologio scrive dopo, restano due: annota quanto spesso succede.
+- [ ] **Salute, proposte**: con un peso nuovo in Salute e con una corsa registrata da un'altra app, Oggi li propone; «Aggiorna» e «Aggiungi» funzionano; non ricompaiono dopo la ✕; con Garmin collegato non compaiono doppioni.
+- [ ] **Comandi in basso**: vedi la sezione 0.34.0 qui sotto (ora sono accesi di default).
+- [ ] **Serie diverse e «Ho poco tempo» (0.49.0)**: in una seduta vera le serie leggere hanno il carico giusto; «Ho poco tempo» propone tagli sensati.
+- [ ] **Catalogo (0.50.0)**: l'indice per movimento si usa bene con il pollice; «indietro» da un esercizio torna alla lista di partenza.
+
 ## 000000000. App nativa da TestFlight (0.37.0, `docs/TESTFLIGHT.md`; da provare per prima)
 Mai provata su un iPhone vero: il progetto compila solo nel lavoro «compila» di GitHub (simulatore, senza firma).
 - [ ] **Installazione**: la build compare in TestFlight, si installa e si apre; la schermata iniziale è scura con il disco, senza lampi bianchi.

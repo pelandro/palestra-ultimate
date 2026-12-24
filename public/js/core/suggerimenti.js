@@ -133,8 +133,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       id: `fatica:${e.id}`,
       level: 'info',
       title: `${TIPI_EVENTO[e.type]?.breve || 'Attività'} di ${quando}: quanto è stata faticosa?`,
-      text: `Aggiunta dall'orologio: ${misure}. Scrivi la fatica (RPE): entra nel carico della settimana insieme alla palestra.`,
-      why: 'Il carico è fatica × minuti: i minuti li misura l\'orologio, la fatica la scrivi tu. L\'app non la deduce dal battito né dai punteggi di Garmin.',
+      text: `Aggiunta ${e.origine === 'salute' ? 'da Apple Salute' : 'dall\'orologio'}: ${misure}. Scrivi la fatica (RPE): entra nel carico della settimana insieme alla palestra.`,
+      why: 'Il carico è fatica × minuti: i minuti sono misurati, la fatica la scrivi tu. L\'app non la deduce dal battito né da punteggi.',
       uncertainty: 'bassa',
       actions: [{ label: 'Scrivi la fatica', kind: 'nav', href: `#/attivita/${e.id}?registra=1` }],
     });

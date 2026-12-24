@@ -27,6 +27,7 @@ import { disegnaBarra, trascinaBarra, riduciAlloScorrimento, luceAlTocco } from 
 import { indietroConGesto } from './ui/gesti.js';
 import { restMini } from './ui/restmini.js';
 import { avviaBarraNativa } from './ui/barraNativa.js';
+import { nativa, chiudiAttivitaRecupero } from './ui/piattaforma.js';
 
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
@@ -277,6 +278,8 @@ async function boot() {
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
   copiaAutomatica(app.repo, app.settings);
+  // app nativa: un conto rimasto sulla schermata di blocco senza recupero in corso si toglie
+  if (nativa()) app.repo.inProgress().then((w) => { if (!(w?.rest && Date.parse(w.rest.endsAt) > Date.now())) chiudiAttivitaRecupero(); }).catch(() => {});
   avviaBarraNativa({ schede: TABS, vai: vaiAScheda, abilitata: () => app.settings?.barraNativa !== false });
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }

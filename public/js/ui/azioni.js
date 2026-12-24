@@ -310,5 +310,6 @@ export async function runSuggestionAction(ctx, a) {
   if (a.kind === 'occ-skip') return skipOccurrence(ctx, a.occ);
   if (a.kind === 'campo') return menuCampo(ctx, a.date);
   if (a.kind === 'attiva-campo') return attivaCampo(ctx);
+  if (a.kind === 'esegui') return a.esegui();
   return null;
 }

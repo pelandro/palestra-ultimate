@@ -77,7 +77,14 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "tocco", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "avvisoRecupero", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "annullaAvviso", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "salvaBackup", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "salvaBackup", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "attivitaRecupero", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "chiudiAttivita", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saluteAutorizza", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saluteScrivi", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saluteElimina", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "salutePeso", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saluteAttivita", returnType: CAPPluginReturnPromise)
     ]
 
     @objc override public func load() {
@@ -175,5 +182,59 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Non riesco a salvare la copia dei dati")
             }
         }
+    }
+
+    // MARK: Live Activity del recupero (iOS 16.2+)
+
+    /// `fine` e `inizio` in millisecondi dal 1970; `prossima` e `dettaglio` sono il testo della serie che viene.
+    @objc func attivitaRecupero(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else { call.resolve(["mostrata": false]); return }
+        let inizio = Date(timeIntervalSince1970: (call.getDouble("inizio") ?? 0) / 1000)
+        let fine = Date(timeIntervalSince1970: (call.getDouble("fine") ?? 0) / 1000)
+        let prossima = call.getString("prossima") ?? "Tocca a te"
+        let dettaglio = call.getString("dettaglio") ?? ""
+        let seduta = call.getString("seduta") ?? ""
+        Task {
+            let mostrata = await AttivitaRecupero.mostra(inizio: inizio, fine: fine, prossima: prossima, dettaglio: dettaglio, seduta: seduta)
+            call.resolve(["mostrata": mostrata])
+        }
+    }
+
+    @objc func chiudiAttivita(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else { call.resolve(); return }
+        Task {
+            await AttivitaRecupero.chiudi()
+            call.resolve()
+        }
+    }
+
+    // MARK: Apple Salute
+
+    @objc func saluteAutorizza(_ call: CAPPluginCall) {
+        Salute.autorizza(scrivi: call.getBool("scrivi") ?? false, peso: call.getBool("peso") ?? false, attivita: call.getBool("attivita") ?? false) { ok in
+            call.resolve(["disponibile": Salute.disponibile, "ok": ok])
+        }
+    }
+
+    @objc func saluteScrivi(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let inizio = call.getDouble("inizio"), let fine = call.getDouble("fine") else {
+            call.reject("Dati dell'allenamento non validi")
+            return
+        }
+        Salute.scrivi(id: id, inizio: Date(timeIntervalSince1970: inizio / 1000), fine: Date(timeIntervalSince1970: fine / 1000)) { call.resolve($0) }
+    }
+
+    @objc func saluteElimina(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { call.reject("Manca l'identificativo"); return }
+        Salute.elimina(id: id) { call.resolve() }
+    }
+
+    @objc func salutePeso(_ call: CAPPluginCall) {
+        Salute.peso { call.resolve($0) }
+    }
+
+    @objc func saluteAttivita(_ call: CAPPluginCall) {
+        let dal = Date(timeIntervalSince1970: (call.getDouble("dal") ?? 0) / 1000)
+        Salute.attivita(dal: dal) { call.resolve(["attivita": $0]) }
     }
 }

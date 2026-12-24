@@ -22,6 +22,7 @@ import { GRUPPI } from '../core/catalog.js';
 import { p } from '../core/parametri.js';
 import { statoBlocco } from '../core/blocco.js';
 import { cardFineBlocco } from './blocco.js';
+import { suggerimentiSalute } from './salute.js';
 
 export { installata as isInstalled } from './piattaforma.js';
 import { installata as isInstalled } from './piattaforma.js';
@@ -344,7 +345,9 @@ export async function view(ctx) {
       ctx.render();
     },
   })))));
+  const daSalute = await suggerimentiSalute(ctx, { settings: data.settings, events: await repo.listEvents({ withDeleted: true }), profile, today, garminAttivo: garminGiorni.length > 0 }).catch(() => []);
   const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  hints.push(...daSalute); // dopo i suggerimenti dell'app: non spingono giù quelli sulla seduta
   if (hints.length) {
     const altri = hints.slice(1);
     const altriBox = h('div', { class: 'stack mt-3', hidden: true }, altri.map((x) => hintCard(ctx, x)));

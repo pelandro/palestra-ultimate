@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.51.0
+
+Due funzioni per l'app da TestFlight. Nella PWA non cambia nulla.
+
+- **Recupero a schermo bloccato** (iOS 16.2 o più recente): il tempo che manca e la prossima serie compaiono nella schermata di blocco e nella Dynamic Island. Si spegne in Profilo → Impostazioni. Solo il tempo e la serie, senza pulsanti.
+- **Apple Salute** (spento di default, tre interruttori): a seduta chiusa scrive l'allenamento di forza con inizio e fine, senza calorie e senza raddoppiare quello dell'orologio; in Oggi propone il peso corporeo e le corse o gli allenamenti di frisbee registrati da altre app, che aggiungi con un tocco.
+- Cambia una regola del progetto: Apple Salute era escluso.
+
+Codice nuovo, mai provato su un iPhone vero: finora è verificato solo con prove automatiche e, per la parte Swift, con la build.
+
 ## 0.50.0
 
 Più facile trovare e leggere.

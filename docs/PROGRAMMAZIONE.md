@@ -552,6 +552,10 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `motore.iterazioniCorrezione` | 4 | scelta applicata | Il motore corregge la bozza al massimo 4 volte (controllo, correzione, nuovo controllo): ciò che resta si mostra all'utente con la soluzione. |
 | `motore.alternativePosto` | 6 | scelta applicata | Per sostituire un esercizio della bozza si mostrano fino a 6 alternative con lo stesso scopo. |
 | `campo.giorniPromemoria` | 2 | scelta applicata | Allenamento di Ultimate abituale (giorni di campo) non registrato: promemoria in Oggi nei 2 giorni successivi, per scrivere minuti e fatica. |
+| `salute.pesoGiorniMax` | 30 | scelta applicata | Una pesata di Apple Salute più vecchia di 30 giorni non si propone per il profilo. |
+| `salute.pesoDifferenzaKg` | 0,5 | scelta applicata | Il peso di Salute si propone se differisce di almeno 0,5 kg da quello del profilo. |
+| `salute.giorniAttivita` | 7 | scelta applicata | Corse e allenamenti di frisbee di Apple Salute non ancora nell'app si propongono in Oggi per 7 giorni (oggi compreso). |
+| `salute.stessoInizioMin` | 20 | scelta applicata | Una corsa di Salute che inizia entro 20 minuti da una già registrata quel giorno è la stessa: non si propone. |
 | `motore.stagioneFuturaGiorni` | 42 | scelta applicata | Fase della stagione non indicata: si stima dal calendario se ci sono tornei o partite nei prossimi 42 giorni. Stima dichiarata, la risposta dell'utente la sostituisce. |
 | `motore.stagionePassataGiorni` | 28 | scelta applicata | Con gare anche negli ultimi 28 giorni la stagione stimata è «in corso», con gare solo in arrivo «preparazione». |
 | `motore.cavigliaSedute` | 1 | scelta applicata (MB53) | Sport di campo: equilibrio su una gamba in almeno 1 seduta a settimana (prove dal calcio, docs/kit/07). |
@@ -650,6 +654,15 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
   e altre attività; il confronto tra periodi conta le corse e, se tutte hanno la distanza, i chilometri; nella richiesta a
   Claude la corsa porta solo la distanza (`distanceKm`).
 - **Aggiornamento automatico**: all'apertura dell'app e al ritorno in primo piano, se Garmin è collegato, l'opzione è attiva e l'ultimo aggiornamento ha più di 6 ore, i dati si scaricano da soli (ultimi 14 giorni, senza duplicati). Senza rete o con un errore non succede nulla di visibile e si riprova non prima di 30 minuti. Una PWA **non può aggiornarsi con l'app chiusa** (iPhone non lo permette senza un server): i dati si aggiornano quando l'app si apre.
+
+## Apple Salute (app nativa, 0.51)
+
+`core/salute.js`, `ui/salute.js`, `ios-app/ios/App/App/Salute.swift`. Tutto **spento di default** (Profilo → Impostazioni → Apple Salute) e solo nell'app iOS; le regole sono le stesse del resto dell'app: si scrive ciò che è successo, si propone ciò che arriva.
+
+- **Scrittura**: una seduta completata o parziale, chiusa lo stesso giorno a cui è registrata, diventa un allenamento di forza con inizio e fine (fine = chiusura, inizio = fine meno la durata con la seduta aperta). **Mai calorie**, che l'app non misura. Riaprendo e richiudendo si sostituisce; annullando si toglie. Se un'altra app ha già un allenamento di forza negli stessi orari (almeno metà della durata) non si scrive. Le sedute di prima dell'accensione non si aggiungono. Una seduta inserita a memoria in un altro giorno non si scrive: gli orari sarebbero inventati.
+- **Peso corporeo**: si propone in Oggi se la pesata ha al massimo `salute.pesoGiorniMax` giorni, è più recente dell'ultimo peso scritto dall'utente e differisce di almeno `salute.pesoDifferenzaKg`. Cambia il profilo solo con un tocco.
+- **Corse e frisbee** registrati da altre app negli ultimi `salute.giorniAttivita` giorni si propongono in Oggi; accettando nasce un'attività «svolta» con i minuti misurati e **senza fatica**, che la scrive l'utente. Niente doppioni: mai due volte la stessa attività, né un Ultimate in un giorno che ha già un allenamento o una gara, né una corsa entro `salute.stessoInizioMin` minuti da una già registrata; con Garmin collegato ciò che Garmin scrive in Salute non si ripropone.
+- HealthKit non dice a un'app se la lettura è stata rifiutata: con il permesso negato semplicemente non arriva niente.
 
 ## Com'è andata la scheda (resoconto)
 

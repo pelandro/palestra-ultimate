@@ -1,4 +1,5 @@
 // Componenti condivisi tra le schermate.
+import { allineaSalute } from './salute.js';
 import { h, icon, openSheet, tile, list, cell, sheetBar, toast, notice, info } from './kit.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, GRUPPI, AMBITI, videoSearchUrl, ruoloDi, senzaCodiciFonte } from '../core/catalog.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
@@ -171,6 +172,7 @@ export async function conControlloSeduta(ctx, avvia) {
       h('button', { class: 'btn gray block', onClick: async () => {
         // chiude la vecchia con l'esito che le sue serie suggeriscono (come «Chiudi» in seduta), poi ne inizia una nuova
         try { await ctx.repo.saveWorkout(finishWorkout(running, esito, new Date().toISOString())); } catch { toast('Non riesco a chiudere quella seduta: riprova'); return; }
+        allineaSalute(ctx.repo, running.id).catch(() => {});
         close(); toast(`«${running.name}» chiusa come ${NOME_ESITO[esito]}`); avvia();
       } }, `Chiudi quella (${NOME_ESITO[esito]}) e inizia`),
       h('button', { class: 'btn plain block', onClick: () => { close(); avvia(); } }, 'Tienile aperte tutte e due'),

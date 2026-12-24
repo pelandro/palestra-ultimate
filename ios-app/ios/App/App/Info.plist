@@ -24,6 +24,12 @@
 	<true/>
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Se lo accendi in Profilo, Palestra legge il peso corporeo e gli allenamenti di corsa e Ultimate, per proporli senza riscriverli. I dati restano sul telefono.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Se lo accendi in Profilo, Palestra scrive in Salute l'allenamento di forza con inizio e fine, senza calorie stimate.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

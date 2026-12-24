@@ -11,7 +11,8 @@ import { creaEmergenza } from './emergenza.js';
 import { indicazioneFase, FASI } from '../core/fase.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
 import { tocco, conferma, compare, vibra, riduci, segnale } from './movimento.js';
-import { avvisoRecuperoNativo, annullaAvvisoRecupero } from './piattaforma.js';
+import { avvisoRecuperoNativo, annullaAvvisoRecupero, mostraAttivitaRecupero, chiudiAttivitaRecupero } from './piattaforma.js';
+import { allineaSalute } from './salute.js';
 import { restMini } from './restmini.js';
 import { schermoAcceso } from './schermo.js';
 import { spiegaProposta } from './programmazione.js';
@@ -500,14 +501,23 @@ export async function view(ctx, { id }) {
     w = { ...w, rest: null };
     persist();
     drawRest();
+    chiudiRecuperoNativo();
+  }
+  function chiudiRecuperoNativo() {
+    chiudiAttivitaRecupero();
     if (settings.avvisoRecupero) annullaAvvisoRecupero();
   }
-  // Avviso del sistema a fine recupero (solo app nativa e solo se acceso nelle Impostazioni): serve con lo schermo bloccato o in un'altra app.
+  // Con lo schermo bloccato (solo app nativa): il conto nella schermata di blocco (Live Activity) e, se acceso, l'avviso alla fine.
   function avvisaFineRecupero() {
-    if (!settings.avvisoRecupero || !w.rest) return;
-    const secondi = (Date.parse(w.rest.endsAt) - Date.now()) / 1000;
+    if (!w.rest) return;
+    const fine = Date.parse(w.rest.endsAt);
+    const secondi = (fine - Date.now()) / 1000;
+    if (secondi < 1) return;
     const n = prossimaCompleta();
-    if (secondi >= 1) avvisoRecuperoNativo(secondi, { testo: n ? `Poi: ${[n.nome, n.valori || n.serie].join(' · ')}` : 'Tocca a te.' });
+    if (settings.recuperoBloccoSchermo !== false) {
+      mostraAttivitaRecupero({ inizio: Math.min(Date.now(), fine - (w.rest.durationSec || 0) * 1000), fine, seduta: w.name, prossima: n?.nome || 'Tocca a te', dettaglio: n ? n.valori || n.serie : '' });
+    }
+    if (settings.avvisoRecupero) avvisoRecuperoNativo(secondi, { testo: n ? `Poi: ${[n.nome, n.valori || n.serie].join(' · ')}` : 'Tocca a te.' });
   }
 
   // ---- una card per esercizio
@@ -1233,6 +1243,8 @@ export async function view(ctx, { id }) {
         return ok;
       },
       onSalvata: async () => {
+        chiudiRecuperoNativo();
+        allineaSalute(repo, w.id).catch(() => {});
         const sc = document.getElementById('view');
         if (sc) sc.scrollTop = 0; // il riepilogo sta in cima: non si resta in fondo alla pagina
         await ctx.render();
@@ -1266,8 +1278,10 @@ export async function view(ctx, { id }) {
     if (!(await askConfirm({ title: 'Annullare la seduta?', text: 'Non viene cancellata: resta nello storico come «annullata», non conta come lavoro svolto e puoi ripristinarla.', ok: 'Annulla la seduta', cancel: 'Indietro', danger: true }))) return;
     await persist();
     await repo.cancelWorkout(w.id);
+    chiudiRecuperoNativo();
+    allineaSalute(repo, w.id).catch(() => {});
     document.body.classList.remove('has-rest');
-    undoToast('Seduta annullata', async () => { await repo.restoreWorkout(w.id); ctx.render(); });
+    undoToast('Seduta annullata', async () => { await repo.restoreWorkout(w.id); allineaSalute(repo, w.id).catch(() => {}); ctx.render(); });
     ctx.render();
   }
 
@@ -1286,7 +1300,7 @@ export async function view(ctx, { id }) {
       if (tutteFatte) items.push(h('button', { class: 'btn primary block', style: 'min-height:56px', onClick: finishSheet }, 'Termina la seduta'));
       if (annullaFinale) items.push(h('button', { class: 'btn plain block annulla-finale', onClick: () => annullaFinale?.() }, 'Annulla l\'ultima serie'));
     } else if (w.status === 'annullata') {
-      items.push(h('button', { class: 'btn primary block', onClick: async () => { await repo.restoreWorkout(w.id); toast('Seduta ripristinata'); ctx.render(); } }, icon('ripristina'), 'Ripristina la seduta'));
+      items.push(h('button', { class: 'btn primary block', onClick: async () => { await repo.restoreWorkout(w.id); allineaSalute(repo, w.id).catch(() => {}); toast('Seduta ripristinata'); ctx.render(); } }, icon('ripristina'), 'Ripristina la seduta'));
     }
     replace(foot, items.length ? h('div', { class: 'stack mt-2' }, items) : null);
   }

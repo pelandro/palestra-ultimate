@@ -15,7 +15,7 @@ import { applyTheme } from './tema.js';
 import { schermoAccesoDisponibile } from './schermo.js';
 import { BARRE, DISCHI_PREDEFINITI, normalizzaDischi } from '../core/dischi.js';
 import { isInstalled } from './oggi.js';
-import { nativa, condividiFileNativo } from './piattaforma.js';
+import { autorizzaSalute, nativa, condividiFileNativo } from './piattaforma.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { FORMATO } from '../core/backup.js';
 import { misureSchermo } from './vista.js';
@@ -255,6 +255,25 @@ function campoImpostazioni(s, giorni, set, ridisegna) {
   ].filter(Boolean);
 }
 
+// Apple Salute (solo app nativa): tre interruttori spenti di default; accendendone uno si chiede il permesso di iOS.
+function saluteImpostazioni(s, set, sw) {
+  const voce = (label, key, sub, permesso, spiega) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label, spiega ? info(label, spiega) : null), h('div', { class: 's' }, sub)),
+    switchEl(!!s[key], async (v) => {
+      await set({ [key]: v });
+      if (!v) return;
+      const r = await autorizzaSalute(permesso);
+      if (!r.disponibile) toast('Apple Salute non è disponibile su questo dispositivo', { duration: 5200 });
+    }, label));
+  return [
+    groupH('Apple Salute'),
+    list(
+      voce('Scrivi gli allenamenti', 'saluteScrivi', 'Forza, con inizio e fine', { scrivi: true }, 'A seduta chiusa scrive in Salute l\'allenamento di forza con inizio e fine, senza calorie (l\'app non le misura). Se un\'altra app, per esempio l\'orologio, ha già lo stesso allenamento, non lo scrive due volte. Le sedute di prima non si aggiungono.'),
+      voce('Proponi il peso di Salute', 'salutePeso', 'Lo confermi tu in Oggi', { peso: true }),
+      voce('Proponi corse e Ultimate', 'saluteAttivita', 'Registrati da altre app', { attivita: true }, 'In Oggi compaiono le corse e gli allenamenti di frisbee degli ultimi giorni registrati in Salute da altre app: li aggiungi con un tocco, poi scrivi la fatica. Con Garmin collegato le attività di Garmin non si ripropongono.')),
+    groupF('Se non vedi niente, controlla i permessi nell\'app Salute → Condivisione → App → Palestra. I dati restano sul telefono.'),
+  ];
+}
+
 export async function impostazioni(ctx) {
   const { repo, app } = ctx;
   let s = await repo.getSettings();
@@ -278,8 +297,10 @@ export async function impostazioni(ctx) {
     h('div', { class: 'group-f' }, 'In seduta, sotto il carico dei lavori con il bilanciere, vedi quali dischi mettere per lato. Separa i valori con un punto e virgola.'),
     nativa() ? h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Barra delle schede di iOS'), h('div', { class: 's' }, 'Usa la barra in vetro liquido del sistema (iOS 26). Se la preferisci com\'era, spegnila: torna quella dell\'app.')), switchEl(s.barraNativa !== false, (v) => set({ barraNativa: v }), 'Barra delle schede di iOS')))) : null,
     nativa() ? h('div', { class: 'mt-3' }, list(
+      h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Recupero a schermo bloccato', info('Recupero a schermo bloccato', 'Con il telefono bloccato o in un\'altra app vedi il tempo che manca e la prossima serie, anche nella Dynamic Island. Serve iOS 16.2; si può spegnere anche dalle Impostazioni di iPhone.')), h('div', { class: 's' }, 'Tempo e prossima serie (iOS 16.2)')), switchEl(s.recuperoBloccoSchermo !== false, (v) => set({ recuperoBloccoSchermo: v }), 'Recupero a schermo bloccato')),
       sw('Avviso a fine recupero', 'avvisoRecupero', 'Notifica anche con lo schermo bloccato', 'Una notifica del telefono quando il recupero finisce, anche con lo schermo bloccato o in un\'altra app. La prima volta iOS chiede il permesso.'),
       sw('Copia automatica dei dati', 'backupAutomatico', 'Una al giorno, sullo stesso telefono', 'Una volta al giorno salva una copia dei dati nella cartella «File» dell\'app (ultime 7 copie). È sullo stesso telefono: non sostituisce il backup salvato altrove.'))) : null,
+    ...(nativa() ? saluteImpostazioni(s, set, sw) : []),
     h('div', { class: 'mt-3' }, list(sw('Comandi della serie fissi in basso', 'comandiFissi', '«Fatta» sempre nello stesso punto', 'In seduta carico, ripetizioni e «Fatta» restano fissi in fondo allo schermo, sempre nello stesso punto, e sopra scorre l\'elenco. Se li spegni tornano dentro l\'esercizio.'))),
     groupH('Recupero e schermo'),
     list(sw('Il timer parte da solo dopo «Fatta»', 'restAuto'), sw('Suono alla fine', 'restSound', 'Su iPhone non suona con il silenzioso attivo'),
