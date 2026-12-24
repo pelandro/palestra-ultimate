@@ -777,6 +777,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.equal(await page.locator('button[aria-label^="Togli il filtro"]').count(), 0, 'azzerando non resta nessun filtro');
   // attrezzatura: con il profilo vuoto non esclude nulla; con un'attrezzatura indicata nasconde solo ciò che manca e lo dice
   await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ attrezzatura: [] }); });
+  await vai('esercizi/per/tutti'); // (0.50) il catalogo si apre sull'indice per movimento: l'elenco completo ha la sua pagina
   await page.reload(); await page.waitForSelector('.page');
   const totale = await page.locator('.rowmain').count();
   await page.getByRole('button', { name: 'Filtri' }).click();
@@ -1211,7 +1212,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForFunction(() => !document.querySelector('#layer .sh'));
   console.log('   ok: trascinamento corto');
   // tornando indietro si ritrova il punto della lista in cui si era
-  await vai('esercizi');
+  await vai('esercizi/per/tutti');
   await page.waitForSelector('.list .cell');
   await page.evaluate(() => { document.getElementById('view').scrollTop = 900; });
   const scrollPrima = await page.evaluate(() => document.getElementById('view').scrollTop);

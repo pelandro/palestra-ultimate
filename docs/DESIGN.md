@@ -239,6 +239,8 @@ Dalla revisione estetica (analisi di tutte le schermate secondo le HIG), senza c
 - **Grafici**: barre della palestra `--g-palestra` e di ciò che si fa fuori `--g-fuori` (nel tema chiaro più scuri del colore di
   categoria: contrasto ≥ 3:1 sulla superficie, verificato in `tests/contrasto.test.js`); etichette dell'asse che non si accavallano
   (una ogni tante, ancorate all'ultima); «Dati in tabella» piccolo e a destra; linee piccole (`sparkline`) neutre e solo con almeno 3 punti.
+  Dalla 0.50.0 `--g-fuori` è l'azzurro dell'Ultimate (`--c-ultimate`, un colore per un significato); il nome della media sta sopra il
+  grafico e dice il periodo («media al giorno»); in Progressi → Esercizi la linea sta sotto il nome, a tutta larghezza.
 - **Sezioni che si aprono** (`.sec-toggle`): titolo di sezione con una riga di sottotitolo e la freccia che ruota; `aria-expanded`.
 - **Elenchi lunghi** (`elencoConResto` in `kit.js`): le prime righe e, come ultima riga dello stesso elenco, «Tutte (n)» / «Mostra
   tutti (n)» / «Mostra meno» (`.cell.altre`, `--label` 600). Mai una scritta staccata sotto.

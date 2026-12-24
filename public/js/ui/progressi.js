@@ -47,6 +47,9 @@ function monthEnd(mk) {
   return addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`, -1);
 }
 
+// la media del grafico conta tutti i periodi, riposi compresi: l'etichetta lo dice
+const MEDIA_PER = { S: 'media al giorno', M: 'media al giorno', '6M': 'media a settimana', Y: 'media al mese', A: 'media al mese' };
+
 export function buckets(period, today) {
   const out = [];
   if (period === 'S' || period === 'M') {
@@ -148,7 +151,7 @@ export async function riepilogo(ctx, params) {
       (period === 'S' || period === 'M' ? strisciaGiorni : barChart)(period === 'S' || period === 'M'
         ? pts.map((p) => ({ label: p.label, sub: p.sub, gym: p.segments[0].v, fuori: p.segments[1].v, previste: p.planned, detail: p.detail }))
         : pts, { summary: { k: capitalize(NOME_PERIODO[period]), v: String(counted.length + giornate.length), d: `${counted.length} in palestra · ${giornate.length} registrazioni fuori palestra` }, describe: `Allenamenti ${NOME_PERIODO[period]}: ${counted.length} sedute di palestra e ${giornate.length} registrazioni fuori palestra` }),
-      h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Fuori palestra'), plan.items.length ? h('span', { class: 'status programmata' }, h('i'), 'Previste') : null)));
+      h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-ultimate' }, h('i'), 'Fuori palestra'), plan.items.length ? h('span', { class: 'status programmata' }, h('i'), 'Previste') : null)));
 
     // 2. Costanza: previste e svolte
     // (senza sedute previste non c'è nulla da dire: il riquadro dei numeri mostra «—»)
@@ -164,7 +167,7 @@ export async function riepilogo(ctx, params) {
     if (sumVol > 0) {
       const vp = bs.map((b) => ({ label: b.label, sub: b.sub, segments: [{ v: Math.round(counted.filter((w) => inB(b, w.date)).reduce((a, w) => a + workoutSummary(w).volume, 0)), color: 'var(--g-palestra)' }] }));
       volCards.push(h('div', { class: 'card' }, cardHead('progressi', 'Volume delle serie con peso', { tint: 't-gym' }),
-        barChart(vp, { unit: 'kg', avg: true, summary: { k: 'Totale', v: migliaia(Math.round(sumVol)), unit: 'kg', d: 'Carico × ripetizioni, incluso il peso corporeo automatico' } })));
+        barChart(vp, { unit: 'kg', avg: true, mediaNome: MEDIA_PER[period], fmt: (v) => migliaia(Math.round(v)), summary: { k: 'Totale', v: migliaia(Math.round(sumVol)), unit: 'kg', d: 'Carico × ripetizioni, incluso il peso corporeo automatico' } })));
     }
 
     // 3b. Muscoli allenati: serie di lavoro svolte per muscolo (riscaldamento escluso; unilaterali per lato)
@@ -190,7 +193,7 @@ export async function riepilogo(ctx, params) {
     const manca = evs.map((e) => ({ e, date: giorniCaricoMancante(e, from, limite) })).filter((x) => x.date.length);
     if (counted.length || evs.length) caricoCards.push(h('div', { class: 'card' }, cardHead('fiamma', 'Carico registrato', { tint: 't-torneo' }),
       totLoad ? barChart(loadPts, { unit: 'RPE×min', summary: { k: c.gymMancanti || c.sportMancanti ? 'Totale parziale' : 'Totale', v: migliaia(totLoad), unit: 'RPE×min' } }) : h('p', { class: 'muted small' }, 'Ancora nessun carico: inserisci sforzo (RPE) e durata quando chiudi una seduta o registri un\'attività.'),
-      totLoad ? h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-torneo' }, h('i'), 'Fuori palestra')) : null,
+      totLoad ? h('div', { class: 'legend' }, h('span', { class: 'status t-gym' }, h('i'), 'Palestra'), h('span', { class: 'status t-ultimate' }, h('i'), 'Fuori palestra')) : null,
       totLoad ? caricoScomposto(data, from, to) : null,
       c.gymMancanti ? h('p', { class: 'foot mt-2' }, c.gymMancanti === 1 ? 'Una seduta in palestra senza sforzo o durata.' : c.gymMancanti + ' sedute in palestra senza sforzo o durata.') : null,
       c.sportMancanti ? h('p', { class: 'foot mt-2' }, c.sportMancanti === 1 ? 'Una giornata fuori palestra senza sforzo o durata.' : c.sportMancanti + ' giornate fuori palestra senza sforzo o durata.') : null,
@@ -212,8 +215,8 @@ export async function riepilogo(ctx, params) {
     const righeTendenze = trends.map((t) => {
       const vals = t.values; // stessa metrica in tutte le sedute
       return cell({ icon: t.kind === 'miglioramento' ? 'tendenza' : t.kind === 'calo' ? 'giu' : 'regola', tint: t.kind === 'miglioramento' ? 't-gym' : t.kind === 'calo' ? 't-danger' : 't-gray', title: t.exercise.name,
-        sub: `${capitalize(t.label)} · ${t.sessions} sedute`, href: `#/progressi/esercizio/${t.exercise.id}`,
-        right: h('span', { class: 'row gap-2' }, sparkline(vals), h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`)) });
+        sub: conLinea(`${capitalize(t.label)} · ${t.sessions} sedute`, vals), href: `#/progressi/esercizio/${t.exercise.id}`,
+        right: h('span', { class: `delta ${t.kind === 'miglioramento' ? 'up' : t.kind === 'calo' ? 'down' : 'flat'}` }, `${t.deltaPct > 0 ? '+' : ''}${String(t.deltaPct).replace('.', ',')}%`) });
     });
     const righeRecord = recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/seduta/${r.workoutId}` }));
     replace(box, h('div', { class: 'grid-wide' }, cards),
@@ -227,6 +230,9 @@ export async function riepilogo(ctx, params) {
   draw();
   return root;
 }
+
+// testo della riga con sotto la linea dell'andamento (a destra restano solo la percentuale e la freccia)
+const conLinea = (testo, vals) => { const linea = vals.length >= 2 ? sparkline(vals) : null; return linea ? [h('span', null, testo), linea] : testo; };
 
 export async function elencoEsercizi(ctx) {
   const { repo } = ctx;
@@ -258,8 +264,9 @@ export async function elencoEsercizi(ctx) {
       const vals = sparkValues(hist.slice(-8), e.measure); // una sola metrica per esercizio
       // la riga è stretta: data breve e, se l'andamento è piatto (0%), niente percentuale né linea (sarebbero solo rumore)
       const piatto = !tr || tr.deltaPct === 0;
-      return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: [`${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'}`, formatShort(last.date), piatto ? null : etichettaMisura(tr.label)].filter(Boolean).join(' · '), href: `#/progressi/esercizio/${e.id}`,
-        right: piatto ? null : h('span', { class: 'row gap-2' }, vals.length >= 2 ? sparkline(vals) : null, h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}%`)) });
+      const testo = [`${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'}`, formatShort(last.date), piatto ? null : etichettaMisura(tr.label)].filter(Boolean).join(' · ');
+      return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub: piatto ? testo : conLinea(testo, vals), href: `#/progressi/esercizio/${e.id}`,
+        right: piatto ? null : h('span', { class: `delta ${tr.kind === 'miglioramento' ? 'up' : tr.kind === 'calo' ? 'down' : 'flat'}` }, `${tr.deltaPct > 0 ? '+' : ''}${String(tr.deltaPct).replace('.', ',')}%`) });
     })));
   };
   draw();

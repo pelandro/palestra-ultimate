@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.50.0
+
+Più facile trovare e leggere.
+
+- **Catalogo per movimento**: la scheda «Esercizi» si apre su un indice (squat, affondi, anca, spinta, tirata, spalle, braccia, core, salti…) con il numero di esercizi e qualche esempio; l'elenco completo è a un tocco. Ricerca e filtri valgono come prima.
+- **Un colore per lo stesso significato**: ciò che si fa fuori dalla palestra è azzurro anche in Progressi, come l'Ultimate nel Calendario.
+- **Grafico del volume**: il nome della media sta sopra il grafico, non più sulla prima barra, e dice di che media si tratta (al giorno, a settimana, al mese).
+- **Progressi → Esercizi**: la linea dell'andamento è sotto il nome, a tutta larghezza.
+- **Recupero**: «Come stai oggi?» è un pulsante secondario.
+- **Primo avvio**: l'app chiede subito tutti i file che le servono invece di scoprirli un po' alla volta. In una prova con rete lenta simulata circa un decimo in meno; dopo il primo avvio non cambia nulla.
+
+Non ancora provato su un iPhone vero.
+
 ## 0.49.0
 
 La scheda si adatta a come ti alleni.

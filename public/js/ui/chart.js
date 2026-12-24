@@ -57,14 +57,16 @@ function callout(def) {
 }
 
 // points: [{label, sub, segments:[{v, color}], planned?}] — barre impilate, contorno tratteggiato per il previsto.
-export function barChart(points, { unit = '', summary, avg = false, height = 170, fmt = fmtNum, describe } = {}) {
+export function barChart(points, { unit = '', summary, avg = false, mediaNome = 'media', height = 170, fmt = fmtNum, describe } = {}) {
   const tot = (p) => p.segments.reduce((a, s) => a + (s.v || 0), 0);
   // con valori interi (sedute, serie) le tacche sono intere: «2,5 sedute» non ha senso
   const interi = points.every((p) => p.segments.every((s) => Number.isInteger(s.v || 0)));
   // (0.44.0) tacche su numeri tondi vicine al massimo (55 → 0, 25, 50, 75): prima la scala saliva a 100 e metà del grafico restava vuota
   const scala = tacche(0, Math.max(1, ...points.map((p) => Math.max(tot(p), p.planned || 0))), 3, interi);
   const max = scala[scala.length - 1];
-  const W = 340, H = height, L = 6, R = Math.max(24, ...scala.map((v) => largo(fmt(v)) + 4)), T = 8, B = 22;
+  const W = 340, H = height, L = 6, R = Math.max(24, ...scala.map((v) => largo(fmt(v)) + 4)), B = 22;
+  const conMedia = typeof avg === 'number' ? avg > 0 : avg === true && points.some((p) => tot(p) > 0);
+  const T = conMedia ? 22 : 8; // lo spazio in più è per il nome della media
   const step = (W - L - R) / Math.max(points.length, 1);
   const bw = Math.max(4, Math.min(24, step * 0.62));
   const y = (v) => T + (1 - v / max) * (H - T - B);
@@ -101,9 +103,12 @@ export function barChart(points, { unit = '', summary, avg = false, height = 170
   if (media !== null) {
     const ym = y(media);
     svg.append(el('line', { class: 'ref-line', x1: L, x2: W - R, y1: ym, y2: ym }));
-    const t = txt(L + 2, ym - 4, `media ${fmt(Math.round(media * 10) / 10)}`);
+    // il nome sta sopra il grafico, a destra, con un tratto uguale a quello della linea: così non copre mai una barra
+    const nome = `${mediaNome} ${fmt(Math.round(media * 10) / 10)}`;
+    const t = txt(W - R, 11, nome, 'end');
     t.setAttribute('class', 'ref-nome');
-    svg.append(t);
+    const fine = W - R - nome.length * 5.9 - 5; // larghezza del testo stimata: il tratto finisce poco prima
+    svg.append(el('line', { class: 'ref-line', x1: fine - 14, x2: fine, y1: 7, y2: 7 }), t);
   }
   const co = callout(summary || {});
   let cur = -1;
@@ -271,11 +276,11 @@ function interact(svg, toIndex, pick, count, labelOf) {
 export function sparkline(values, color = 'var(--label-2)') {
   const W = 64, H = 28;
   if (!values || values.length < 3) return null;
-  const svg = el('svg', { class: 'spark', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' });
+  const svg = el('svg', { class: 'spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   let lo = Math.min(...values), hi = Math.max(...values);
   if (lo === hi) { lo -= 1; hi += 1; }
   const d = values.map((v, i) => `${i ? 'L' : 'M'}${((i * (W - 4)) / (values.length - 1) + 2).toFixed(1)},${(2 + (1 - (v - lo) / (hi - lo)) * (H - 4)).toFixed(1)}`).join(' ');
-  svg.append(el('path', { d, style: `stroke:${color}` }));
+  svg.append(el('path', { d, style: `stroke:${color}`, 'vector-effect': 'non-scaling-stroke' }));
   return svg;
 }
 

@@ -29,7 +29,7 @@
   /* tipi di attività */
   --c-gym: #a9c45a; /* verde-giallo spento: icone e punti della palestra, distinto dal lime dell'accento */
   --g-palestra: var(--c-gym); /* barre dei grafici: palestra e fuori palestra (nel tema chiaro più vive dei testi, contrasto ≥ 3:1) */
-  --g-fuori: var(--c-torneo);
+  --g-fuori: var(--c-ultimate); /* lo stesso azzurro dell'Ultimate nel Calendario: un colore, un significato */
   --c-ultimate: #40cbe0;
   --c-corsa: #ff85aa;
   --c-torneo: #ff9f0a;
@@ -148,7 +148,7 @@
   --sel-bg: #ffffff;
   --c-gym: #5d6f12;
   --g-palestra: #7a9a14;
-  --g-fuori: #d9661c;
+  --g-fuori: #0085a8;
   --c-ultimate: #006a86;
   --c-corsa: #a8285a;
   --c-torneo: #a84500;
@@ -445,7 +445,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 /* Stato con colore + forma (mai solo colore) */
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-foot); font-weight: 600; white-space: nowrap; color: var(--label-2); }
 .status i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
-.legend .status.t-gym i { background: var(--g-palestra); } .legend .status.t-torneo i { background: var(--g-fuori); } /* la legenda ha i colori delle barre */
+.legend .status.t-gym i { background: var(--g-palestra); } .legend .status.t-ultimate i { background: var(--g-fuori); } /* la legenda ha i colori delle barre */
 .status.completata, .status.svolto { color: var(--ok); }
 .status.parziale { color: var(--partial); }
 .status.parziale i { border-radius: 2px; transform: rotate(45deg) scale(0.85); }
@@ -534,6 +534,7 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .chart-callout .d { font-size: var(--fs-foot); color: var(--label-2); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
 .spark { width: 64px; height: 28px; flex: none; }
+.cell .s .spark { display: block; width: 100%; height: 22px; margin-top: var(--sp-1); }
 .spark path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .delta { font-size: var(--fs-foot); font-weight: 700; white-space: nowrap; }
 .delta.up { color: var(--ok); } .delta.down { color: var(--skip); } .delta.flat { color: var(--label-2); }

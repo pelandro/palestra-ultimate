@@ -87,6 +87,32 @@ export function attrezzaturaPerScheda(ex, profilo) {
 
 export const attrezzaturaPresente = (profilo) => Array.isArray(profilo) && profilo.length > 0;
 
+// ---- Movimenti: l'indice del catalogo. Ogni movimento del catalogo (`pattern`) sta in un solo gruppo.
+export const MOVIMENTI = [
+  { id: 'squat', nome: 'Squat', pattern: ['squat', 'knee'] },
+  { id: 'affondo', nome: 'Affondi e una gamba', pattern: ['lunge', 'balance'] },
+  { id: 'anca', nome: 'Anca e ischiocrurali', pattern: ['hinge', 'hamstring'] },
+  { id: 'spinta', nome: 'Spinta', pattern: ['push', 'fly'] },
+  { id: 'tirata', nome: 'Tirata', pattern: ['pull'] },
+  { id: 'spalle', nome: 'Spalle', pattern: ['shoulder', 'raise'] },
+  { id: 'braccia', nome: 'Braccia e avambracci', pattern: ['curl', 'triceps', 'forearm'] },
+  { id: 'core', nome: 'Core e trasporti', pattern: ['rotation', 'anti-rotation', 'anti-extension', 'lateral-core', 'flexion', 'carry'] },
+  { id: 'salti', nome: 'Salti, frenate e sprint', pattern: ['jump', 'decel', 'sprint'] },
+  { id: 'piccoli', nome: 'Polpacci, caviglie e anche', pattern: ['calf', 'tibialis', 'adductor', 'abductor'] },
+  { id: 'mobilita', nome: 'Mobilità', pattern: ['mobility'] },
+  { id: 'condizionamento', nome: 'Condizionamento', pattern: ['conditioning'] },
+];
+export const nelMovimento = (ex, id) => !!MOVIMENTI.find((m) => m.id === id)?.pattern.includes(ex.pattern);
+
+// Gruppi con il numero di esercizi e qualche esempio (prima quelli del nucleo Ultimate, poi gli altri, in ordine alfabetico).
+export function indiceMovimenti(all, esempi = 3) {
+  return MOVIMENTI.map((m) => {
+    const voci = all.filter((e) => m.pattern.includes(e.pattern))
+      .sort((a, b) => (a.ambito === 'ultimate' ? 0 : 1) - (b.ambito === 'ultimate' ? 0 : 1) || a.name.localeCompare(b.name, 'it'));
+    return { ...m, n: voci.length, esempi: voci.slice(0, esempi).map((e) => e.name) };
+  }).filter((m) => m.n);
+}
+
 // ---- Filtri
 export const FILTRI_VUOTI = Object.freeze({ query: '', vista: 'tutti', ambito: '', gruppo: '', categoria: '', attrezzatura: false });
 

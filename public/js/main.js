@@ -59,6 +59,7 @@ const ROUTES = [
   ['schede/:id/resoconto', resoconto.view, 'schede', true],
   ['esercizi', esercizi.list, 'schede', true],
   ['esercizi/nuovo', esercizi.form, 'schede', false],
+  ['esercizi/per/:m', esercizi.list, 'schede', true], // un movimento del catalogo (o «tutti»)
   ['esercizi/:id', esercizi.detail, 'schede', true],
   ['esercizi/:id/modifica', esercizi.form, 'schede', false],
   ['progressi', progressi.riepilogo, 'progressi', true],

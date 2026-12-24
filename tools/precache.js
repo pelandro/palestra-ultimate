@@ -35,9 +35,31 @@ export function impronta() {
   return h.digest('hex').slice(0, 12);
 }
 
+// Primo avvio più rapido (0.50): senza queste righe il browser scopre i moduli un livello alla volta, ogni volta con un giro di rete.
+// Con `modulepreload` li chiede tutti subito. L'elenco è quello degli import statici a partire da main.js.
+export function moduliIniziali(ingresso = 'js/main.js') {
+  const visti = new Set([ingresso]);
+  const coda = [ingresso];
+  while (coda.length) {
+    const f = coda.shift();
+    const testo = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const m of testo.matchAll(/^(?:import|export)\b[^'";]*?(?:from\s*)?'(\.{1,2}\/[^']+\.js)'/gm)) {
+      const rel = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
+      if (!visti.has(rel)) { visti.add(rel); coda.push(rel); }
+    }
+  }
+  return [...visti].filter((f) => f !== ingresso).sort();
+}
+
+export const BLOCCO_PRECARICO = /<!-- precarico -->[\s\S]*?<!-- \/precarico -->/;
+export const bloccoPrecarico = () => ['<!-- precarico -->', ...moduliIniziali().map((f) => `  <link rel="modulepreload" href="${f}">`), '  <!-- /precarico -->'].join('\n');
+
 export const RIGA_VERSIONE = /^const VERSIONE = '[0-9a-f]*';$/m;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // prima la pagina (entra nell'impronta)
+  const pagina = path.join(root, 'index.html');
+  fs.writeFileSync(pagina, fs.readFileSync(pagina, 'utf8').replace(BLOCCO_PRECARICO, bloccoPrecarico()));
   fs.writeFileSync(path.join(root, 'precache.json'), JSON.stringify(elencoFile(), null, 2) + '\n');
   const sw = path.join(root, 'sw.js');
   const src = fs.readFileSync(sw, 'utf8');
