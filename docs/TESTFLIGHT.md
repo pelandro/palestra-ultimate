@@ -54,7 +54,7 @@ Per pubblicare sull'App Store (non per il test interno) Apple chiede un'informat
 
 ## Che cosa NON è verificato
 
-Il progetto compila su macOS solo nel lavoro «compila» di GitHub (build senza firma per il simulatore); la **firma, il caricamento e l'esecuzione su un iPhone vero non sono mai stati provati**. Al primo giro controlla `docs/CHECKLIST_IPHONE.md` (sezione «App nativa»). Possibili intoppi: computer macOS (`macos-15`; il tentativo con `macos-26` è rimasto in coda oltre 9 minuti, si può riprovare quando sarà disponibile) o versione di Xcode non disponibili, ruolo della chiave insufficiente, app non ancora creata in App Store Connect.
+Il progetto compila su macOS solo nel lavoro «compila» di GitHub (build senza firma per il simulatore); la **firma, il caricamento e l'esecuzione su un iPhone vero non sono mai stati provati**. Al primo giro controlla `docs/CHECKLIST_IPHONE.md` (sezione «App nativa»). Possibili intoppi: computer macOS (se il lavoro resta in coda o GitHub dice che non ha macchine libere, in «Run workflow» scegli **macos-15-intel**; `macos-15`; il tentativo con `macos-26` è rimasto in coda oltre 9 minuti, si può riprovare quando sarà disponibile) o versione di Xcode non disponibili, ruolo della chiave insufficiente, app non ancora creata in App Store Connect.
 
 ## Se vuoi anche altre persone
 
