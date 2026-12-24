@@ -7,9 +7,10 @@ import { formatDate, dateStr, addDays, weekStart } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { GRUPPI, CATEGORIE } from '../core/catalog.js';
 import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte } from '../core/volume.js';
-import { conflittiCalendario, faseDelGiorno } from '../core/fase.js';
+import { conflittiCalendario, faseDelGiorno, gareVicine } from '../core/fase.js';
 import { adattamentoScheda } from '../core/adattamento.js';
 import { volumeFrazionario } from '../core/muscoli.js';
+import { volumeSostenuto } from '../core/sostenuto.js';
 import { mappaVolume } from './mappaMuscoli.js';
 import { barreOrizzontali } from './chart.js';
 import { planInRange } from '../core/pianificazione.js';
@@ -120,7 +121,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
   const workouts = await repo.listWorkouts();
   const settings = await repo.getSettings();
   const profilo = await repo.getProfile();
-  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec });
+  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, dateStr()), misure: { oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) } });
   // coincidenze con il calendario nelle prossime due settimane (solo per la scheda attuale): forza pesante e campo nello stesso giorno
   if (prog.isCurrent) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);

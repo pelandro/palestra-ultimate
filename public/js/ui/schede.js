@@ -14,6 +14,8 @@ import { prescrizioneConsigliata } from '../core/prescrizione.js';
 import { formatDate, dateStr, addDays, capitalize, isoWeekday, GIORNI_BREVI, GIORNI_NOMI } from '../core/dates.js';
 import { sezioniScheda } from './programmazione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
+import { volumeSostenuto } from '../core/sostenuto.js';
+import { gareVicine } from '../core/fase.js';
 import { elencoControlli } from './controlli.js';
 import { ruoloDi } from '../core/catalog.js';
 import { compatibili, normalizza } from '../core/superset.js';
@@ -265,6 +267,8 @@ export async function editor(ctx, params) {
   const touch = () => { dirty = true; };
   const profiloEditor = await repo.getProfile();
   const impostazioniEditor = await repo.getSettings();
+  const sostenutoEditor = volumeSostenuto(await repo.listWorkouts(), exMap, dateStr());
+  const misureEditor = { oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) };
   // perché la prescrizione proposta ha quei numeri (solo per gli esercizi aggiunti ora: non si salva nella scheda)
   const perche = new Map(Object.entries(guidata?.perche || {}));
 
@@ -480,7 +484,7 @@ export async function editor(ctx, params) {
   const controlliDellaBozza = () => {
     const sessions = draft.sessions.filter((x) => x.exercises.length);
     if (!sessions.length) return null;
-    return controlliProgramma({ version: { sessions }, exMap, profile: profiloEditor, ignorati: existing?.controlliIgnorati || [], recuperoPredefinito: impostazioniEditor.restDefaultSec });
+    return controlliProgramma({ version: { sessions }, exMap, profile: profiloEditor, ignorati: existing?.controlliIgnorati || [], recuperoPredefinito: impostazioniEditor.restDefaultSec, sostenuto: sostenutoEditor, misure: misureEditor });
   };
   function aggiornaControlli() {
     const c = controlliDellaBozza();

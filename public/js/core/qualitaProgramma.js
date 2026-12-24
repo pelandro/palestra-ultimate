@@ -22,13 +22,16 @@ import { livelloAtleta } from './prescrizione.js';
 import { durataSeduta, proposteRiduzione } from './durata.js';
 import { alternativeTipizzate } from './alternative.js';
 import { GIORNI_NOMI } from './dates.js';
-import { sportDiCampo, SPORT_DA_TESTO } from './obiettivi.js';
+import { sportDiCampo, SPORT_DA_TESTO, contesto, volumeRiferimento, nomeMuscolo } from './obiettivi.js';
+import { volumeFrazionario } from './muscoli.js';
+import { direzioneDi } from './identita.js';
 
 export const LIVELLI_CONTROLLO = { importante: 'Importante', avviso: 'Avviso', suggerimento: 'Suggerimento' };
 export const AREE = {
   tempo: 'Tempo e giorni', attrezzatura: 'Attrezzatura', ordine: 'Ordine nella seduta', volume: 'Volume', equilibrio: 'Equilibrio',
   priorita: 'Priorità', calendario: 'Campo e partite', livello: 'Livello tecnico', copertura: 'Capacità allenate', superset: 'Superset', scelte: 'Scelte personali',
 };
+const GAMBE = new Set(['quadricipiti', 'glutei', 'ischiocrurali', 'adduttori', 'polpacci']);
 const ORDINE_LIVELLI = ['importante', 'avviso', 'suggerimento'];
 const CALCOLO = 'calcolo sulla scheda';
 
@@ -88,7 +91,10 @@ const nomiGiorni = (ds) => ds.map((d) => GIORNI_NOMI[d - 1]).join(', ');
 // `version`: {sessions}. `profile`: profilo (anche vuoto). `settimane`: volumeSettimane per il confronto con lo storico.
 // `ignorati`: [{id, motivo, at}] della scheda: i controlli ignorati restano nell'elenco con `ignorato` (la schermata li
 // mostra a parte, con il motivo e la possibilità di ripristinarli).
-export function controlliProgramma({ version, exMap, profile = {}, settimane = [], ignorati = [], recuperoPredefinito } = {}) {
+// `sostenuto`: volume abituale (core/sostenuto.js, facoltativo). `misure`: come in obiettivi.js (oggi, gare), per la fase.
+// `riferimento`: volume di riferimento già calcolato (creazione guidata); altrimenti si ricava dal profilo, se l'obiettivo c'è.
+// `sportInSalita`: il carico fuori palestra è più alto del solito (core/fase.js).
+export function controlliProgramma({ version, exMap, profile = {}, settimane = [], ignorati = [], recuperoPredefinito, sostenuto = null, misure = {}, riferimento = null, sportInSalita = false } = {}) {
   const out = [];
   const add = (c) => out.push(c);
   const sessions = (version?.sessions || []).filter((s) => s);
@@ -225,6 +231,49 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
   const giorniPesanti = [...new Set(sessions.filter((s) => gambePesanti(s, exMap)).flatMap((s) => s.weekdays || []))].sort((a, b) => a - b);
   const consecutivi = giorniPesanti.filter((d) => giorniPesanti.includes(giornoPrima(d)));
   if (consecutivi.length) add({ id: 'gambe-consecutive', livello: 'suggerimento', area: 'calendario', testo: `Gambe pesanti in giorni consecutivi (${nomiGiorni(consecutivi.map((d) => giornoPrima(d)).concat(consecutivi).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b))}).`, perche: 'Due sedute pesanti per le gambe di fila lasciano poco recupero tra l\'una e l\'altra.', affidabilita: 'scelta applicata', soluzione: 'Separa le sedute di gambe con almeno un giorno, o alterna gambe pesanti e parte alta.', voluto: 'Con sedute leggere o di tecnica può essere voluto.' });
+
+  // ---- muscoli dell'obiettivo: molto sotto il riferimento, e se il volume che manca potrebbe entrare nel tempo indicato
+  const rif = riferimento || (profile.obiettivoPrimario ? volumeRiferimento(contesto(profile, {}, { ...misure, sostenuto })) : null);
+  const muscoli = volumeFrazionario({ sessions }, exMap).muscoli;
+  if (rif && sessions.some((s) => s.exercises?.length)) {
+    const righe = Object.entries(rif).map(([m, r]) => ({ m, nome: nomeMuscolo(m).toLowerCase(), ha: muscoli[m] || 0, vuole: r.min }));
+    const scoperti = righe.filter((x) => x.ha < x.vuole * p('qualita.coperturaPct') / 100);
+    const num = (n) => String(r1(n)).replace('.', ',');
+    if (scoperti.length) add({ id: `copertura-muscoli:${scoperti.map((x) => x.m).sort().join('+')}`, livello: 'avviso', area: 'copertura',
+      testo: `Poco lavoro per ${scoperti.map((x) => `${x.nome} (${num(x.ha)} serie su ${num(x.vuole)})`).join(', ')}.`,
+      perche: 'Sono muscoli del tuo obiettivo e nella settimana hanno meno della metà delle serie di riferimento (quelle in cui lavorano solo in parte contano metà).', affidabilita: provenienza('qualita.coperturaPct'),
+      soluzione: 'Aggiungi un esercizio che li alleni direttamente, oppure togli serie a un muscolo già coperto.', voluto: 'Se hai scelto di dare la precedenza ad altro, ignoralo con il motivo.' });
+    const manca = righe.reduce((t, x) => t + Math.max(0, x.vuole - x.ha), 0);
+    if (minuti > 0 && manca > 0) {
+      const liberi = sessions.reduce((t, s) => t + Math.max(0, minuti * 60 - durataSeduta(s, exMap, { recuperoPredefinito }).secondi), 0);
+      if (manca * p('qualita.secondiSerie') > liberi) add({ id: 'obiettivo-tempo', livello: 'suggerimento', area: 'tempo',
+        testo: `Con ${sessions.length} ${sessions.length === 1 ? 'seduta' : 'sedute'} da ${minuti} minuti il volume di riferimento non ci sta per tutti i muscoli.`,
+        perche: `Mancano circa ${num(manca)} serie a settimana e il tempo libero nelle sedute non basta: ${righe.filter((x) => x.ha < x.vuole).map((x) => `${x.nome} ${num(x.ha)} su ${num(x.vuole)}`).join(', ')}.`, affidabilita: provenienza('qualita.secondiSerie'),
+        soluzione: 'Si può accettare (anche meno serie danno risultati), allungare le sedute, aggiungerne una o restringere l\'obiettivo a meno muscoli.', voluto: 'Il riferimento è un orientamento: una scheda più corta che si riesce a fare va bene.' });
+    }
+  }
+  // ---- rispetto a ciò che fai di solito (solo con abbastanza settimane registrate)
+  if (sostenuto) {
+    const alti = Object.entries(muscoli).filter(([m, v]) => (sostenuto.muscoli?.[m] || 0) >= p('volume.mediaMinimaSalto') && v > sostenuto.muscoli[m] * p('volume.saltoSettimana'));
+    if (alti.length) add({ id: `volume-abituale:${alti.map(([m]) => m).sort().join('+')}`, livello: 'suggerimento', area: 'volume',
+      testo: `Molte più serie del tuo solito per ${alti.map(([m, v]) => `${nomeMuscolo(m).toLowerCase()} (${v}, di solito ${sostenuto.muscoli[m]})`).join(', ')}.`.replace(/(\d)\.(\d)/g, '$1,$2'),
+      perche: 'Il confronto è con le tue ultime settimane, non con un limite di sicurezza.', affidabilita: provenienza('volume.saltoSettimana'), soluzione: 'Se non è voluto, parti con una o due serie in meno e sali dopo qualche settimana.' });
+    const sedutePreviste = sessions.reduce((n, s) => n + Math.max(1, s.weekdays?.length || 0), 0);
+    const seriePreviste = volumePrevisto({ sessions }, exMap).serie;
+    const aumenti = [sedutePreviste > sostenuto.sedute ? `sedute (${sedutePreviste}, di solito ${sostenuto.sedute})` : null, sostenuto.serie > 0 && seriePreviste > sostenuto.serie * p('volume.saltoSettimana') ? `serie (${seriePreviste}, di solito ${sostenuto.serie})` : null, sportInSalita ? 'lavoro fuori dalla palestra' : null].filter(Boolean);
+    if (aumenti.length > 1) add({ id: 'troppi-aumenti', livello: 'avviso', area: 'volume', testo: `Aumentano insieme: ${aumenti.join(' e ')}.`.replace(/(\d)\.(\d)/g, '$1,$2'), perche: 'Se cambia tutto insieme è difficile capire a che cosa rispondi bene e che cosa ti stanca.', affidabilita: 'scelta applicata', soluzione: 'Aumenta una cosa per volta: prima le sedute con poche serie, poi le serie.' });
+  }
+  // ---- giorni consecutivi: esercizi quasi uguali e stesso muscolo molto carico (le gambe pesanti hanno già il loro controllo)
+  for (const a of sessions) for (const b of sessions) {
+    if (a === b || !(a.weekdays || []).some((d) => (b.weekdays || []).includes((d % 7) + 1))) continue;
+    const forza = (s) => (s.exercises || []).map((pe) => exMap.get(pe.exerciseId)).filter((ex) => ex?.categoria === 'forza');
+    const coppie = forza(a).flatMap((x) => forza(b).filter((y) => x.pattern === y.pattern && x.gruppo === y.gruppo && direzioneDi(x) === direzioneDi(y) && x.laterality === y.laterality && !(consecutivi.length && x.gruppo === 'gambe')).map((y) => [x, y]));
+    if (coppie.length) add({ id: `quasi-uguali:${a.id}:${b.id}`, livello: 'suggerimento', area: 'volume', testo: `«${a.name}» e «${b.name}», in giorni consecutivi, hanno esercizi quasi uguali: ${[...new Set(coppie.map(([x, y]) => (x.id === y.id ? x.name : `${x.name} e ${y.name}`)))].slice(0, p('motore.struttureAlternative')).join('; ')}.`, perche: 'Lo stesso movimento due giorni di fila si fa con i muscoli ancora stanchi.', affidabilita: 'scelta applicata', soluzione: 'Sposta una seduta o cambia uno dei due esercizi con un\'altra direzione.', voluto: 'Con un esercizio obiettivo o una seduta leggera può essere voluto.' });
+    const va = volumeFrazionario({ sessions: [a] }, exMap, { perSeduta: true }).muscoli;
+    const vb = volumeFrazionario({ sessions: [b] }, exMap, { perSeduta: true }).muscoli;
+    const stessi = Object.keys(va).filter((m) => va[m] >= p('qualita.serieDistretto') && vb[m] >= p('qualita.serieDistretto') && !(consecutivi.length && GAMBE.has(m)));
+    if (stessi.length) add({ id: `distretto-consecutivo:${a.id}:${b.id}`, livello: 'suggerimento', area: 'calendario', testo: `«${a.name}» e «${b.name}», in giorni consecutivi, caricano tutte e due ${stessi.map((m) => nomeMuscolo(m).toLowerCase()).join(', ')}.`, perche: 'Tra due sedute impegnative per lo stesso muscolo di solito si lascia almeno un giorno.', affidabilita: provenienza('qualita.serieDistretto'), soluzione: 'Separa le due sedute di un giorno o alternale con una che lavora altro.' });
+  }
 
   // ---- volume, ordine dei salti, superset, copertura, salto del volume (core/volume.js)
   // chi ha dichiarato di non praticare uno sport di campo non riceve il controllo delle capacità per l'Ultimate

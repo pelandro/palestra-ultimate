@@ -1,5 +1,19 @@
 # Cronologia delle modifiche
 
+## 0.53.0
+
+La creazione guidata sceglie gli esercizi per funzione, non per nome.
+
+- **Spinte e tirate hanno una direzione**: orizzontale, inclinata, sopra la testa. Prima una scheda per la massa poteva avere due spinte sopra la testa e nessuna panca.
+- **Il nome non conta più**: a parità di tutto l'app segue un ordine scritto a mano e dice quando due esercizi si equivalgono.
+- **Più modi di dividere la settimana**: l'app ne confronta alcuni, ne propone uno con tre righe di spiegazione e mostra fino a due alternative, da usare con un tocco.
+- **Esercizi in cui vuoi migliorare** (fino a 2, facoltativo): vanno per primi e in due sedute.
+- **Cinque o sei sedute** a settimana, solo senza uno sport di campo, con almeno un anno di esperienza e se di solito ne fai già quattro.
+- **Si parte da quello che fai già**: con almeno tre settimane registrate il volume della scheda nuova non salta di colpo.
+- **Nuovi controlli**: muscoli dell'obiettivo con poche serie, tempo che non basta, esercizi quasi uguali o stesso muscolo in giorni di fila, troppi aumenti insieme.
+
+Le schede che hai già non cambiano: le regole nuove valgono solo per quelle che crei da ora.
+
 ## 0.52.0
 
 La scheda può finire da sola.

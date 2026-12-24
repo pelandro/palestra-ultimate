@@ -4,9 +4,9 @@
 // Passi (ognuno spiegato all'utente):
 //  1. contesto (core/obiettivi.js): obiettivo primario e secondari, sport, stagione, esperienza, tempo, giorni, attrezzatura,
 //     zone delicate, con l'origine di ogni dato;
-//  2. posti per seduta da modelli (sport di campo o palestra) più i posti delle priorità e degli obiettivi;
-//  3. scelta degli esercizi con criteri in ordine (non punteggi): non già usato, non carica una zona delicata, adatto allo
-//     sport, livello adatto, preferito, del catalogo;
+//  2. strutture candidate (core/strutture.js: modi diversi di distribuire il lavoro) più i posti delle priorità e degli
+//     obiettivi; ogni candidata si riempie con i passi 3–9, poi si confrontano con criteri in ordine e se ne propone una;
+//  3. scelta degli esercizi per funzione e direzione (core/identita.js) con criteri in ordine, mai un punteggio e mai il nome;
 //  4. prescrizione per scopo (forza, moderata, massa) e metodo di progressione (lineare, doppia, ondulata, mantenimento);
 //  5. correzioni automatiche: forza in almeno 2 sedute se richiesta, prevenzione settimanale per chi corre;
 //  6. volume per muscolo con il conteggio frazionario, confrontato con il riferimento dell'obiettivo: si aggiungono serie
@@ -31,9 +31,13 @@ import { compatibili, normalizza } from './superset.js';
 import { p } from './parametri.js';
 import { GIORNI_NOMI } from './dates.js';
 import { contesto, volumeRiferimento, scopoEsercizio, metodoProgressione, testoAutoregolazione, sportDiCampo, nomeMuscolo, OBIETTIVI, STAGIONI } from './obiettivi.js';
-import { muscoliDi, volumeFrazionario, zoneCaricate } from './muscoli.js';
+import { muscoliDi, volumeFrazionario, zoneCaricate, monoarticolare } from './muscoli.js';
+import { direzioneDi, funzioneDi, allungato, stabilitaRichiesta, faticaGenerale, diRipiego, confrontoCurato } from './identita.js';
+import { struttureAdatte, STRUTTURE, CRITERI, NOMI_CRITERI, confrontaStrutture, valoriConfronto } from './strutture.js';
 
 // Posti: che cosa serve in quel punto della seduta. `ordine` segue MB16; `facoltativo` si toglie per primo se manca il tempo.
+const spinta = (e) => e.categoria === 'forza' && e.pattern === 'push' && e.gruppo !== 'braccia';
+const tirata = (e) => e.categoria === 'forza' && e.pattern === 'pull' && e.gruppo === 'schiena' && e.id !== 'shrug';
 export const POSTI = {
   mobilita: { ordine: 0, titolo: 'mobilità', breve: 'mobilità', filtro: (e) => e.categoria === 'mobilita', facoltativo: true },
   caviglia: { ordine: 0, titolo: 'prevenzione: equilibrio e caviglia', breve: 'caviglia', filtro: (e) => e.pattern === 'balance' },
@@ -42,12 +46,16 @@ export const POSTI = {
   saltoOrizzontale: { ordine: 1, titolo: 'salto orizzontale', breve: 'salti in avanti', filtro: (e) => (e.categoria === 'pliometria' || e.categoria === 'potenza') && qualitaDi(e).has('velocita') && e.measure !== 'kg_time' },
   frenata: { ordine: 1, titolo: 'frenata e piano laterale', breve: 'frenate', filtro: (e) => e.categoria === 'pliometria' && qualitaDi(e).has('frenata') },
   potenzaAnca: { ordine: 2, titolo: 'potenza dell\'anca', breve: 'potenza', filtro: (e) => e.categoria === 'potenza' && ['hinge', 'jump'].includes(e.pattern), facoltativo: true },
-  forzaGinocchio: { ordine: 3, titolo: 'forza principale (squat)', breve: 'squat', filtro: (e) => e.categoria === 'forza' && e.pattern === 'squat' && e.laterality !== 'unilaterale' },
-  forzaAnca: { ordine: 3, titolo: 'forza principale (stacco)', breve: 'stacco', filtro: (e) => e.categoria === 'forza' && e.pattern === 'hinge' && e.laterality !== 'unilaterale' && e.gruppo === 'gambe' && e.measure === 'kg_reps' },
-  unilaterale: { ordine: 4, titolo: 'forza su una gamba', breve: 'una gamba', filtro: (e) => e.categoria === 'forza' && e.laterality === 'unilaterale' && ['lunge', 'hinge', 'squat'].includes(e.pattern) && (e.plane || 'sagittale') === 'sagittale' },
-  laterale: { ordine: 4, titolo: 'forza nel piano laterale', breve: 'laterale', filtro: (e) => e.categoria === 'forza' && e.plane === 'frontale' && ['lunge', 'squat'].includes(e.pattern) },
-  spinta: { ordine: 5, titolo: 'spinta', breve: 'spinta', filtro: (e) => e.categoria === 'forza' && e.pattern === 'push' && e.gruppo !== 'braccia' },
-  tirata: { ordine: 5, titolo: 'tirata', breve: 'tirata', filtro: (e) => e.categoria === 'forza' && e.pattern === 'pull' && e.gruppo === 'schiena' && e.id !== 'shrug' && e.id !== 'straight_arm_pulldown' },
+  forzaGinocchio: { ordine: 3, titolo: 'forza principale (squat)', breve: 'squat', funzione: 'principale', filtro: (e) => e.categoria === 'forza' && e.pattern === 'squat' && e.laterality !== 'unilaterale' },
+  forzaAnca: { ordine: 3, titolo: 'forza principale (stacco)', breve: 'stacco', funzione: 'principale', filtro: (e) => e.categoria === 'forza' && e.pattern === 'hinge' && e.laterality !== 'unilaterale' && e.gruppo === 'gambe' && e.measure === 'kg_reps' },
+  unilaterale: { ordine: 4, titolo: 'forza su una gamba', breve: 'una gamba', funzione: 'sviluppo', filtro: (e) => e.categoria === 'forza' && e.laterality === 'unilaterale' && ['lunge', 'hinge', 'squat'].includes(e.pattern) && (e.plane || 'sagittale') === 'sagittale' },
+  laterale: { ordine: 4, titolo: 'forza nel piano laterale', breve: 'laterale', funzione: 'sviluppo', filtro: (e) => e.categoria === 'forza' && e.plane === 'frontale' && ['lunge', 'squat'].includes(e.pattern) },
+  spintaOrizzontale: { ordine: 5, titolo: 'spinta orizzontale', breve: 'spinta', funzione: 'sviluppo', direzione: 'spinta-orizzontale', filtro: (e) => spinta(e) && direzioneDi(e) === 'spinta-orizzontale' },
+  spintaInclinata: { ordine: 5, titolo: 'spinta inclinata', breve: 'spinta', funzione: 'sviluppo', direzione: 'spinta-inclinata', filtro: (e) => spinta(e) && ['spinta-inclinata', 'spinta-orizzontale'].includes(direzioneDi(e)) },
+  spintaVerticale: { ordine: 5, titolo: 'spinta sopra la testa', breve: 'spinta', funzione: 'sviluppo', direzione: 'spinta-verticale', filtro: (e) => spinta(e) && direzioneDi(e) === 'spinta-verticale' },
+  tirataVerticale: { ordine: 5, titolo: 'tirata verticale', breve: 'tirata', funzione: 'sviluppo', direzione: 'tirata-verticale', filtro: (e) => tirata(e) && direzioneDi(e) !== 'tirata-orizzontale' },
+  tirataOrizzontale: { ordine: 5, titolo: 'tirata orizzontale', breve: 'tirata', funzione: 'sviluppo', direzione: 'tirata-orizzontale', filtro: (e) => tirata(e) && direzioneDi(e) !== 'tirata-verticale' },
+  petto: { ordine: 6, titolo: 'petto (esercizio monoarticolare)', breve: 'petto', filtro: (e) => e.categoria === 'forza' && e.pattern === 'fly', facoltativo: true },
   gambeIsolamento: { ordine: 6, titolo: 'gambe: esercizio monoarticolare', breve: 'gambe', filtro: (e) => (e.categoria === 'forza' && e.pattern === 'knee') || e.id === 'leg_curl', facoltativo: true },
   accessorio: { ordine: 6, titolo: 'accessorio (braccia e spalle)', breve: 'braccia', filtro: (e) => e.categoria === 'forza' && ['curl', 'triceps', 'raise'].includes(e.pattern), facoltativo: true },
   curl: { ordine: 6, titolo: 'bicipiti', breve: 'bicipiti', filtro: (e) => e.categoria === 'forza' && e.pattern === 'curl', facoltativo: true },
@@ -61,47 +69,6 @@ export const POSTI = {
   sprint: { ordine: 9, titolo: 'sprint ripetuti', breve: 'sprint', filtro: (e) => e.categoria === 'condizionamento' && qualitaDi(e).has('resistenza') && e.measure === 'reps', facoltativo: true },
 };
 
-// Modelli per chi pratica uno sport di campo (corsa, salti, cambi di direzione): alternano gli stimoli (verticale e
-// orizzontale, squat e stacco, spinta e tirata) e mettono la prevenzione in più sedute; l'equilibrio su una gamba (caviglia,
-// MB53) una volta a settimana, a inizio seduta. Con una sola seduta si aggiunge solo se c'è tempo (vedi sotto).
-const MODELLI_CAMPO = {
-  1: [['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'spinta', 'core', 'ischio', 'adduttori']],
-  2: [
-    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'unilaterale', 'tirata', 'core', 'adduttori'],
-    ['saltoOrizzontale', 'forzaAnca', 'laterale', 'spinta', 'core', 'ischio', 'spalla', 'polpaccio'],
-  ],
-  3: [
-    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'tirata', 'core', 'adduttori'],
-    ['frenata', 'forzaAnca', 'unilaterale', 'spinta', 'ischio', 'polpaccio'],
-    ['saltoOrizzontale', 'potenzaAnca', 'laterale', 'spinta', 'tirata', 'core', 'spalla'],
-  ],
-  4: [
-    ['saltoVerticale', 'forzaGinocchio', 'unilaterale', 'core', 'ischio'],
-    ['spinta', 'tirata', 'spinta', 'tirata', 'spalla', 'core'],
-    ['caviglia', 'frenata', 'forzaAnca', 'laterale', 'adduttori', 'polpaccio'],
-    ['saltoOrizzontale', 'tirata', 'spinta', 'accessorio', 'core'],
-  ],
-};
-// Modelli per chi non pratica uno sport di campo: forza generale, senza salti né sprint (si aggiungono solo con le priorità).
-const MODELLI_PALESTRA = {
-  1: [['forzaGinocchio', 'forzaAnca', 'spinta', 'tirata', 'core']],
-  2: [
-    ['forzaGinocchio', 'unilaterale', 'spinta', 'tirata', 'core'],
-    ['forzaAnca', 'spinta', 'tirata', 'gambeIsolamento', 'core', 'spalla'],
-  ],
-  3: [
-    ['forzaGinocchio', 'spinta', 'tirata', 'core'],
-    ['forzaAnca', 'unilaterale', 'spinta', 'tirata'],
-    ['forzaGinocchio', 'laterale', 'spinta', 'tirata', 'core'],
-  ],
-  4: [
-    ['forzaGinocchio', 'unilaterale', 'gambeIsolamento', 'polpaccio', 'core'],
-    ['spinta', 'tirata', 'spinta', 'tirata', 'alzate'],
-    ['forzaAnca', 'laterale', 'ischio', 'core'],
-    ['spinta', 'tirata', 'curl', 'tricipiti'],
-  ],
-};
-
 // Posti aggiunti per le priorità e per gli obiettivi (nella prima seduta che non li ha già, fino a due sedute).
 const PER_PRIORITA = {
   forza: ['forzaAnca', 'forzaGinocchio'], potenza: ['potenzaAnca', 'saltoOrizzontale'], velocita: ['accelerazione', 'saltoOrizzontale'], frenata: ['frenata', 'laterale'],
@@ -112,7 +79,7 @@ const POSTI_ALTROVE = { sprint: ['accelerazione', 'sprint'], mobilita: ['mobilit
 const CAPACITA_OBIETTIVO = { forza: ['forza'], massa: ['massa'], atletismo: ['potenza', 'velocita'], sport: [], forma: [] };
 const OBIETTIVO_DI_CAPACITA = { forza: 'forza', massa: 'massa', potenza: 'atletismo', velocita: 'atletismo' };
 // Per la massa, se un muscolo resta sotto il riferimento, si prova ad aggiungere questo posto.
-const POSTO_MUSCOLO = { bicipiti: 'curl', tricipiti: 'tricipiti', spalle: 'alzate', petto: 'spinta', dorsali: 'tirata', quadricipiti: 'gambeIsolamento', ischiocrurali: 'ischio', glutei: 'unilaterale' };
+const POSTO_MUSCOLO = { bicipiti: 'curl', tricipiti: 'tricipiti', spalle: 'alzate', petto: 'spintaOrizzontale', dorsali: 'tirataOrizzontale', quadricipiti: 'gambeIsolamento', ischiocrurali: 'ischio', glutei: 'unilaterale' };
 const STAGIONE_TESTO = { off: 'Fuori stagione', pre: 'Preparazione', in: 'In stagione', pausa: 'Pausa o recupero' };
 
 const LIVELLO_MAX = { principiante: 2, intermedio: 3, esperto: 3 };
@@ -121,48 +88,64 @@ const LIVELLO_IDEALE = { principiante: 1, intermedio: 2, esperto: 3 };
 // Posti in cui l'esercizio è il lavoro principale della seduta, qualunque sia il suo ruolo nel catalogo.
 const POSTI_PRINCIPALI = new Set(['forzaGinocchio', 'forzaAnca']);
 // Posti mai abbinati in superset dal motore: equilibrio, mobilità e sprint chiedono attenzione o recupero completo.
+const ORDINE_BERSAGLIO = POSTI.forzaGinocchio.ordine - 0.5; // tra la potenza e la forza principale
 const NON_ABBINARE = new Set(['caviglia', 'mobilita', 'accelerazione', 'sprint']);
-const LETTERE = ['A', 'B', 'C', 'D'];
+const LETTERE = ['A', 'B', 'C', 'D', 'E', 'F'];
+// Versione del motore: resta scritta nella bozza (meta), così si sa con quali regole è nata una proposta.
+export const MOTORE = '0.53';
 
 const principale = (x) => (x.pe.ruolo || ruoloDi(x.ex)) === 'principale';
 const gambePesanti = (s) => s.esercizi.some((x) => x.ex.gruppo === 'gambe' && x.ex.categoria === 'forza' && principale(x));
 const esplosiva = (s) => s.esercizi.some((x) => x.ex.categoria === 'pliometria' || x.ex.categoria === 'potenza');
 
 // ---------------------------------------------------------------- scelta degli esercizi
-// Criteri in ordine (il primo che distingue decide), dichiarati: non già nella scheda; non carica una zona delicata;
-// allena direttamente un muscolo ancora sotto il volume di riferimento; del nucleo per l'Ultimate se lo sport è di campo;
-// movimento dinamico prima della tenuta isometrica (l'isometria affianca la forza dinamica, MB50: le tenute restano tra le
-// alternative); già nella scheda attuale (continuità: i progressi restano confrontabili); livello più vicino a quello adatto
-// all'esperienza (a pari distanza il più semplice, salvo la forza principale di chi ha esperienza); preferito; del catalogo
-// prima dei personali; nome.
+// Criteri in ordine (il primo che distingue decide), dichiarati: esercizio obiettivo indicato dalla persona; non già nella
+// scheda; non carica una zona delicata; allena direttamente un muscolo ancora sotto il volume di riferimento; nella direzione
+// del posto; del nucleo per l'Ultimate se lo sport è di campo; movimento dinamico prima della tenuta isometrica (MB50); già
+// nella scheda attuale e non fermo (continuità); adatto alla funzione del posto (principale, sviluppo, rifinitura); non
+// ripete un secondo lavoro molto faticoso se l'obiettivo è la massa; preferito; livello più vicino a quello adatto
+// all'esperienza; stabilità non troppo alta per chi inizia; muscolo caricato in allungamento negli accessori per la massa;
+// del catalogo prima dei personali; infine l'ordine curato a mano (core/identita.js). Il nome non decide mai.
 const tenuta = (e) => e.measure === 'kg_time' && e.categoria !== 'condizionamento';
-function ordinaCandidati(lista, { usati, ctx, preferiti, mancanti = new Set(), posto = null, continuita = new Set() }) {
+function criteriScelta({ usati, ctx, preferiti, mancanti = new Set(), posto = null, continuita = new Set(), faticosi = false }) {
   const ideale = LIVELLO_IDEALE[ctx.livello] || 1;
   const campo = sportDiCampo(ctx.sport);
-  const criteri = [
-    (e) => (usati.has(e.id) ? 1 : 0),
+  const serve = POSTI[posto] || {};
+  const bersagli = new Set(ctx.bersagli || []);
+  return [
+    (e) => (bersagli.has(e.id) ? 0 : 1),
+    // già nella scheda: si cambia, se c'è di meglio di un ripiego
+    (e) => (usati.has(e.id) || diRipiego(e) ? 1 : 0),
     (e) => (ctx.zone.length && zoneCaricate(e).some((z) => ctx.zone.includes(z)) ? 1 : 0),
     (e) => (mancanti.size && !muscoliDi(e).diretti.some((m) => mancanti.has(m)) ? 1 : 0),
+    (e) => (serve.direzione && direzioneDi(e) !== serve.direzione ? 1 : 0),
     (e) => (campo && e.ambito !== 'ultimate' ? 1 : 0),
     (e) => (tenuta(e) ? 1 : 0),
     (e) => (continuita.size && !continuita.has(e.id) ? 1 : 0),
-    // come «forza principale» d'anca prima stacchi e stacco rumeno: l'hip thrust è un complemento, non un sostituto (MB8)
-    (e) => (posto === 'forzaAnca' && e.id === 'hip_thrust' ? 1 : 0),
+    // funzione: in un posto principale solo esercizi adatti a esserlo; in uno di sviluppo mai una rifinitura, se c'è di meglio
+    (e) => (serve.funzione === 'principale' ? funzioneDi(e) !== 'principale' : serve.funzione === 'sviluppo' && funzioneDi(e) === 'rifinitura') ? 1 : 0,
+    (e) => (faticosi && ctx.primario === 'massa' && faticaGenerale(e) === 'alta' ? 1 : 0),
     // ischiocrurali per chi gioca: il Nordic (con la sua progressione) è il lavoro con le prove di efficacia (MB13, MB38)
     (e) => (posto === 'ischio' && campo && e.id !== 'nordic_curl' ? 1 : 0),
+    (e) => (preferiti.has(e.id) ? 0 : 1),
     (e) => Math.abs((e.level || 1) - ideale),
     // a pari distanza: il più semplice, salvo la forza principale di chi ha già esperienza (serve un esercizio caricabile)
     (e) => (POSTI_PRINCIPALI.has(posto) && ctx.livello && ctx.livello !== 'principiante' ? -(e.level || 1) : (e.level || 1)),
-    (e) => (preferiti.has(e.id) ? 0 : 1),
+    (e) => (ctx.livello === 'principiante' && stabilitaRichiesta(e) === 'alta' ? 1 : 0),
+    (e) => (ctx.primario === 'massa' && monoarticolare(e) && !allungato(e) ? 1 : 0),
     (e) => (e.source === 'personale' ? 1 : 0),
   ];
-  return [...lista].sort((a, b) => {
-    for (const c of criteri) { const d = c(a) - c(b); if (d) return d; }
-    return a.name.localeCompare(b.name, 'it');
-  });
+}
+const primaDifferenza = (criteri, a, b) => { for (const c of criteri) { const d = c(a) - c(b); if (d) return d; } return 0; };
+function ordinaCandidati(lista, opzioni) {
+  const criteri = criteriScelta(opzioni);
+  const curato = confrontoCurato(opzioni.posto);
+  return [...lista].sort((a, b) => primaDifferenza(criteri, a, b) || curato(a, b));
 }
 
-const candidatiPosto = (posto, candidati, livelloMax) => candidati.filter((e) => POSTI[posto].filtro(e) && (e.level || 1) <= livelloMax);
+const candidatiPosto = (posto, candidati, livelloMax, bersagli = []) => candidati.filter((e) => POSTI[posto].filtro(e) && ((e.level || 1) <= livelloMax || bersagli.includes(e.id)));
+// Il posto adatto a un esercizio obiettivo: il primo, tra quelli di forza, che lo accetta nella sua direzione.
+const postoDi = (ex) => Object.keys(POSTI).find((k) => POSTI[k].filtro(ex) && (!POSTI[k].direzione || direzioneDi(ex) === POSTI[k].direzione)) || null;
 
 // ---------------------------------------------------------------- giorni
 function permutazioni(arr) {
@@ -262,11 +245,9 @@ function aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata) {
 }
 
 // ---------------------------------------------------------------- bozza
-// opzioni: {sedute, minuti, priorita, giorni, nome, obiettivoPrimario, obiettiviSecondari, sport, faseStagione, familiaritaRpe,
-// zoneDelicate, preferiti, variante}. Valori mancanti presi dal profilo. `misure`: conteggi facoltativi delle registrazioni.
-// Restituisce {draft, spiegazione, vuoti, controlli, perche, correzioni, contesto, volume, metodo, avvisiZone, sedute, meta}.
-export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure = {} }) {
-  const ctx = contesto(profilo, opzioni, misure);
+// Riempie UNA struttura. Valori mancanti presi dal profilo. `misure`: dati facoltativi dalle registrazioni ({test, gare, oggi,
+// sostenuto}). Restituisce {draft, spiegazione, vuoti, controlli, perche, correzioni, contesto, volume, metodo, avvisiZone, sedute, meta}.
+function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const n = ctx.sedute;
   const campo = sportDiCampo(ctx.sport);
   const metodo = metodoProgressione(ctx);
@@ -304,9 +285,21 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   if (variante) spiegazione.push('Altri esercizi: a parità di scopo sono stati scelti esercizi diversi, dove ce ne sono.');
 
   // ---- posti per seduta
-  const modelli = campo || ctx.primario === 'atletismo' ? MODELLI_CAMPO : MODELLI_PALESTRA;
   const postiAltrove = new Set(altrove.flatMap((k) => POSTI_ALTROVE[k] || []));
-  const piano = modelli[n].map((posti) => posti.filter((x) => !postiAltrove.has(x)));
+  const giorniStruttura = (ctx.primario === 'massa' && struttura.giorniMassa) || struttura.giorni;
+  const piano = giorniStruttura.map((posti) => posti.filter((x) => !postiAltrove.has(x)));
+  // esercizi obiettivo: un posto in almeno due sedute, prima dove quel posto c'è già, poi nella seduta mirata, poi nelle più corte
+  const bersagli = ctx.bersagli.map((id) => ({ id, ex: candidati.find((e) => e.id === id) }));
+  const riservati = bersagli.map(() => new Set());
+  bersagli.forEach(({ id, ex }, b) => {
+    const nomeEx = exMap.get(id)?.name || id;
+    const posto = ex && postoDi(ex);
+    if (!posto) { spiegazione.push(ex ? `${nomeEx} è un tuo esercizio obiettivo, ma non è un lavoro che la guida sa mettere nella settimana: aggiungilo nell'editor.` : `${nomeEx} è un tuo esercizio obiettivo, ma non è nella bozza: ${evitati.has(id) ? 'è anche tra quelli da evitare' : 'manca nell\'attrezzatura indicata o lo fai già altrove'}.`); return; }
+    const ordine = piano.map((s, i) => i).sort((x, y) => piano[y].includes(posto) - piano[x].includes(posto) || (y === struttura.spec) - (x === struttura.spec) || piano[x].length - piano[y].length || x - y);
+    for (const i of ordine.slice(0, Math.min(n, p('dose.forzaEsposizioni')))) { if (!piano[i].includes(posto)) piano[i].push(posto); riservati[b].add(i); }
+    bersagli[b].posto = posto;
+    spiegazione.push(`Esercizio obiettivo ${nomeEx}: primo lavoro di forza in ${riservati[b].size === 1 ? 'una seduta' : `${riservati[b].size} sedute`}, perché la forza cresce soprattutto nel gesto allenato.`);
+  });
   const aggiungiPosti = (k, perche) => {
     const extra = (PER_PRIORITA[k] || []).filter((x) => !postiAltrove.has(x));
     let aggiunti = 0;
@@ -317,24 +310,25 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     }
     if (aggiunti) spiegazione.push(`${perche}: ${aggiunti === 1 ? 'un posto in più' : `un posto in più in ${aggiunti} sedute`}${perche.startsWith('Priorità') ? ', e una serie in più negli esercizi che la allenano' : ''}.`);
   };
+  const obiettivoQui = (i, posto) => bersagli.find((x, b) => x.posto === posto && riservati[b].has(i))?.ex || null;
   const forzaInCoppia = n >= p('dose.forzaEsposizioni'); // con più sedute la forza si distribuisce dopo (squat e stacco in 2 sedute)
   for (const k of ctx.priorita) if (k !== 'forza' || !forzaInCoppia) aggiungiPosti(k, `Priorità «${PRIORITA[k]}»`);
   for (const k of capacitaObiettivi) if (!ctx.priorita.includes(k) && (k !== 'forza' || !forzaInCoppia)) aggiungiPosti(k, `Obiettivo «${OBIETTIVI[OBIETTIVO_DI_CAPACITA[k]]}»`);
 
   // ---- scelta degli esercizi e prescrizione
-  const durata = (s) => durataSeduta({ exercises: s.esercizi.map((x) => x.pe) }, exMap).minuti;
+  const durata = (s) => durataSeduta({ exercises: s.esercizi.map((x) => x.pe) }, exMap).secondi / 60; // esatta, come nei controlli
   const usati = new Set();
   const vuoti = [];
   const perche = {};
   const posti = {};
   const principaliVisti = new Set();
-  const prescrivi = (ex, posto) => {
-    const ruolo = POSTI_PRINCIPALI.has(posto) ? 'principale' : ruoloDi(ex);
+  const prescrivi = (ex, posto, bersaglio = false) => {
+    const ruolo = POSTI_PRINCIPALI.has(posto) || (bersaglio && !monoarticolare(ex)) ? 'principale' : ruoloDi(ex);
     const chiave = `${ex.pattern}:${ex.laterality === 'unilaterale' ? 'u' : 'b'}`;
     const scopo = scopoEsercizio(ex, ctx, { secondaVolta: ruolo === 'principale' && principaliVisti.has(chiave), metodo: metodo.tipo, ruolo });
     if (ruolo === 'principale') principaliVisti.add(chiave);
     const c = prescrizioneConsigliata(ex, { profilo: profiloPrescrizione, ruolo, scopo, metodo: metodo.tipo, usaRpe: ctx.usaRpe });
-    if (POSTI_PRINCIPALI.has(posto) && ruoloDi(ex) !== 'principale') c.pe.ruolo = 'principale';
+    if (ruolo !== ruoloDi(ex)) c.pe.ruolo = ruolo;
     perche[c.pe.id] = c;
     posti[c.pe.id] = posto;
     const nomeScopo = { ipertrofia: 'massa muscolare', moderata: 'seduta moderata', forza: 'forza' }[scopo];
@@ -343,22 +337,32 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     const base = ex.categoria === 'prevenzione' && ctx.priorita.length
       ? prescrizioneConsigliata(ex, { profilo: { ...profiloPrescrizione, priorita: [] }, ruolo, scopo, metodo: metodo.tipo, usaRpe: ctx.usaRpe }).pe.sets
       : c.pe.sets;
-    return { ex, posto, base, pe: { ...c.pe, rationale: `${POSTI[posto].titolo[0].toUpperCase()}${POSTI[posto].titolo.slice(1)}${nomeScopo ? ` · scopo ${nomeScopo}` : ''} (creazione guidata).` } };
+    return { ex, posto, base, bersaglio, pe: { ...c.pe, rationale: `${POSTI[posto].titolo[0].toUpperCase()}${POSTI[posto].titolo.slice(1)}${nomeScopo ? ` · scopo ${nomeScopo}` : ''} (creazione guidata).` } };
   };
   const sessions = [];
+  const equivalenti = {};
+  const criteriPosto = (posto) => ({ usati, ctx: { ...ctx, bersagli: [] }, preferiti, mancanti: mancanti(), posto, continuita, faticosi: sessions.some((s) => s.esercizi.some((x) => x.posto === posto && faticaGenerale(x.ex) === 'alta')) });
   const mancanti = () => new Set(confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((v) => v.mancano > 0).map((v) => v.muscolo));
   piano.forEach((lista, i) => {
     const ordinati = [...lista].sort((a, b) => POSTI[a].ordine - POSTI[b].ordine);
     const voci = [];
     sessions.push({ id: uid('ses'), name: `Seduta ${LETTERE[i]}`, order: i, weekdays: [], esercizi: voci });
     for (const posto of ordinati) {
-      const possibili = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto, continuita }).filter((e) => !voci.some((x) => x.ex.id === e.id));
+      const bersaglio = obiettivoQui(i, posto);
+      if (bersaglio && !voci.some((x) => x.ex.id === bersaglio.id)) { usati.add(bersaglio.id); voci.push(prescrivi(bersaglio, posto, true)); continue; }
+      const contestoScelta = criteriPosto(posto);
+      const possibili = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), contestoScelta).filter((e) => !voci.some((x) => x.ex.id === e.id));
       if (!possibili.length) { vuoti.push(POSTI[posto].titolo); continue; }
-      const nuovi = possibili.filter((e) => !usati.has(e.id));
+      const nuovi = possibili.filter((e) => !usati.has(e.id) && !diRipiego(e));
       const tra = nuovi.length ? nuovi : possibili;
       const scelta = tra[variante % Math.min(tra.length, p('motore.alternativePosto'))];
+      const criteri = criteriScelta(contestoScelta);
+      const pari = tra.filter((e) => e !== scelta && !primaDifferenza(criteri, e, scelta));
       usati.add(scelta.id);
-      voci.push(prescrivi(scelta, posto));
+      const voce = prescrivi(scelta, posto);
+      // scelta tra pari: lo si dice, invece di far finta che ci sia una ragione
+      if (pari.length) equivalenti[voce.pe.id] = pari.slice(0, p('motore.alternativePosto')).map((e) => e.name);
+      voci.push(voce);
     }
   });
   // ---- superset (MB55): due esercizi alternati serie per serie con un solo recupero a fine giro. A parità di volume fanno
@@ -370,10 +374,12 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   // Dopo ogni cambio della seduta le coppie si rifanno da capo (`sistema`).
   const supersetSempre = opzioni.superset === true && !!ctx.livello && ctx.livello !== 'principiante';
   const supersetPerTempo = new Set(); // sedute di chi inizia in cui i superset servono per stare nel tempo
+  // un esercizio obiettivo è il primo lavoro di forza della seduta (dopo salti e potenza)
+  const ordineVoce = (x) => (x.bersaglio ? Math.min(POSTI[x.posto].ordine, ORDINE_BERSAGLIO) : POSTI[x.posto].ordine);
   const abbinabile = (x) => !NON_ABBINARE.has(x.posto) && !principale(x);
   const sistema = (s) => {
     const v = s.esercizi;
-    v.sort((a, b) => POSTI[a.posto].ordine - POSTI[b.posto].ordine);
+    v.sort((a, b) => ordineVoce(a) - ordineVoce(b));
     for (const x of v) delete x.pe.abbinato;
     if (!supersetSempre && !supersetPerTempo.has(s)) return;
     for (let i = 0; i < v.length - 1; i++) {
@@ -390,7 +396,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     }
   };
   const aggiungiInSeduta = (posto, s, { entroTempo = false } = {}) => {
-    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), { usati, ctx, preferiti, mancanti: mancanti(), posto, continuita }).filter((e) => !s.esercizi.some((x) => x.ex.id === e.id));
+    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), criteriPosto(posto)).filter((e) => !s.esercizi.some((x) => x.ex.id === e.id));
     if (!lista.length) return null;
     const voce = prescrivi(lista[0], posto);
     s.esercizi.push(voce);
@@ -442,6 +448,12 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   // ---- volume per muscolo
   const aggiunte = new Map();
   aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata);
+  // massa: se il volume manca perché manca il tempo, i superset compatibili servono proprio a far entrare le serie (MB55). Solo
+  // con esperienza e solo nelle sedute che lavorano un muscolo ancora indietro
+  if (ctx.primario === 'massa' && ctx.minuti && ctx.livello && ctx.livello !== 'principiante' && opzioni.superset !== false && mancanti().size) {
+    for (const s of sessions) if (s.esercizi.some((x) => muscoliDi(x.ex).diretti.some((m) => mancanti().has(m)))) { supersetPerTempo.add(s); sistema(s); }
+    aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata);
+  }
   if (ctx.primario === 'massa' || ctx.secondari.includes('massa')) {
     for (const v of confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((x) => x.mancano > 0)) {
       const posto = POSTO_MUSCOLO[v.muscolo];
@@ -504,9 +516,16 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
       while (durata(s) > ctx.minuti && principali().length) menoSerie(principali().sort((a, b) => b.pe.sets - a.pe.sets)[0]);
       // ultima possibilità: si toglie un esercizio complementare intero (dal fondo della seduta), mai principale, di
       // prevenzione o legato a una priorità, e mai l'ultimo della sua capacità nella seduta
-      const interi = () => s.esercizi.filter((x) => !principale(x) && x.ex.categoria !== 'prevenzione' && !ctx.priorita.some((k) => qualitaDi(x.ex).has(k))
+      // Si comincia da chi allena muscoli già allenati da un altro esercizio della settimana: così nessun muscolo resta scoperto
+      // se c'è altro da togliere (per esempio un secondo lavoro di gambe prima dell'unica spinta).
+      const ripetuto = (x) => { const m = muscoliDi(x.ex).diretti; return m.length > 0 && m.every((k) => sessions.some((z) => z.esercizi.some((y) => y !== x && muscoliDi(y.ex).diretti.includes(k)))); };
+      const interi = () => s.esercizi.filter((x) => !x.bersaglio && !POSTI_PRINCIPALI.has(x.posto) && (!principale(x) || ripetuto(x)) && x.ex.categoria !== 'prevenzione' && !ctx.priorita.some((k) => qualitaDi(x.ex).has(k))
         && s.esercizi.some((y) => y !== x && y.ex.categoria === x.ex.categoria));
-      while (durata(s) > ctx.minuti && interi().length) togli(interi().pop());
+      while (durata(s) > ctx.minuti && interi().length) togli(interi().filter(ripetuto).pop() || interi().pop());
+    }
+    // se in una seduta un principale è sceso al minimo, la serie in più della prevenzione non si tiene nelle altre
+    if (sessions.some((s) => s.esercizi.some((x) => principale(x) && x.pe.sets <= p('volume.serieMinPrincipale')))) {
+      for (const s of sessions) for (const x of s.esercizi) if (x.ex.categoria === 'prevenzione' && x.pe.sets > x.base) { tolti.push({ s, nome: x.ex.name, n: x.pe.sets - x.base }); x.pe.sets = x.base; }
     }
     if (tolti.length) {
       const perSeduta = sessions.map((s) => ({ s, voci: tolti.filter((t) => t.s === s).map((t) => (t.via ? `tolto ${t.nome}` : `${t.nome} con ${t.n === 1 ? 'una serie' : `${t.n} serie`} in meno`)) })).filter((x) => x.voci.length);
@@ -555,10 +574,86 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     sessions: sessions.map(({ esercizi: es, ...s }) => ({ ...s, exercises: es.map((x) => x.pe) })),
   };
   const profiloControlli = { ...profilo, minutiSeduta: ctx.minuti ?? profilo.minutiSeduta, priorita: ctx.priorita };
-  const controlli = controlliProgramma({ version: draft, exMap, profile: profiloControlli });
+  const controlli = controlliProgramma({ version: draft, exMap, profile: profiloControlli, riferimento, sostenuto: ctx.sostenuto });
   return {
     draft, spiegazione, vuoti: [...new Set(vuoti)], controlli, perche, correzioni, contesto: ctx.dati, volume, metodo, avvisiZone, sedute,
-    meta: { posti, opzioni: { ...opzioni }, livelloMax },
+    meta: { motore: MOTORE, posti, opzioni: { ...opzioni }, livelloMax, equivalenti, struttura: struttura.id, riferimento, misure: { sostenuto: ctx.sostenuto } },
+  };
+}
+
+// ---------------------------------------------------------------- confronto tra strutture
+// Misure pratiche di una bozza, per confrontarla con le altre (core/strutture.js dice in che ordine contano).
+function misureBozza(r, ctx, exMap, continuita) {
+  const sessions = r.draft.sessions;
+  const oltre = ctx.minuti ? sessions.filter((s) => durataSeduta(s, exMap).secondi > ctx.minuti * 60).length : 0;
+  const quote = r.volume.map((v) => (v.obiettivo ? Math.max(0, v.obiettivo - v.previsto) / v.obiettivo : 0));
+  const media = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const presenti = new Set(sessions.flatMap((s) => s.exercises.map((pe) => pe.exerciseId)));
+  // quanto si perde, al peggio, saltando una seduta: la quota più alta di lavoro per un muscolo che sta tutta in una seduta
+  const totale = volumeFrazionario({ sessions: sessions.map((s) => ({ ...s, weekdays: [] })) }, exMap).muscoli;
+  const perSeduta = sessions.map((s) => volumeFrazionario({ sessions: [s] }, exMap, { perSeduta: true }).muscoli);
+  const persa = media(r.volume.filter((v) => totale[v.muscolo] > 0).map((v) => Math.max(...perSeduta.map((q) => (q[v.muscolo] || 0) / totale[v.muscolo]))));
+  return {
+    problemi: r.controlli.filter((c) => c.livello === 'importante').length + oltre + r.vuoti.length,
+    scoperto: media(quote),
+    calendario: r.controlli.filter((c) => c.area === 'calendario').length,
+    persi: continuita.size ? [...continuita].filter((id) => !presenti.has(id)).length / continuita.size : 0,
+    imprevisti: persa,
+    esercizi: presenti.size,
+  };
+}
+
+const minuscola = (t) => t[0].toLowerCase() + t.slice(1);
+const elenca = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0] || '');
+
+// Le due righe della sintesi che parlano di volume: che cosa riceve più lavoro e che cosa resta indietro.
+function righeVolume(vol, minuti) {
+  const num = (x) => String(x).replace('.', ',');
+  const piu = [...vol].sort((a, b) => b.previsto - a.previsto).filter((v) => v.previsto > 0).slice(0, p('dose.forzaSerieEsposizione'));
+  const meno = vol.filter((v) => v.mancano > 0);
+  return [
+    piu.length ? `Più lavoro per ${elenca(piu.map((v) => `${minuscola(v.nome)} (${num(v.previsto)} serie)`))}.` : 'Nessun volume per muscolo da mostrare.',
+    meno.length ? `Sotto il riferimento: ${elenca(meno.map((v) => `${minuscola(v.nome)} (${num(v.previsto)} serie su ${num(v.obiettivo)})`))}${minuti ? ', con il tempo che hai' : ''}.` : 'Nessun muscolo del tuo obiettivo resta sotto il riferimento.',
+  ];
+}
+
+// opzioni: {sedute, minuti, priorita, giorni, nome, obiettivoPrimario, obiettiviSecondari, sport, faseStagione, familiaritaRpe,
+// zoneDelicate, preferiti, variante, continuita, eserciziObiettivo, struttura}. `struttura`: id scelto dall'utente tra le alternative.
+// Oltre alla bozza restituisce `struttura` {id, nome, perche}, `alternative` [{id, nome, differenza}] e `sintesi`: tre righe
+// (perché questa struttura, che cosa riceve più lavoro, a che cosa si rinuncia).
+export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure = {} }) {
+  const ctx = contesto(profilo, opzioni, misure);
+  const exMap = new Map(esercizi.map((e) => [e.id, e]));
+  const continuita = new Set(opzioni.continuita || []);
+  const ambiente = sportDiCampo(ctx.sport) || ctx.primario === 'atletismo' ? 'campo' : 'palestra';
+  // le strutture di campo arrivano a 4 sedute: chi non gioca ma punta sulla potenza ne ha al massimo altrettante
+  if (!struttureAdatte(ambiente, ctx.sedute).length) ctx.sedute = Math.max(...STRUTTURE.filter((s) => s.ambiente === ambiente).map((s) => s.giorni.length));
+  const candidate = struttureAdatte(ambiente, ctx.sedute).map((struttura) => {
+    const r = costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura });
+    return { id: struttura.id, nome: struttura.nome, r, valori: valoriConfronto(misureBozza(r, ctx, exMap, continuita)) };
+  });
+  const ordinate = confrontaStrutture(candidate);
+  const scelta = ordinate.find((c) => c.id === opzioni.struttura) || ordinate[0];
+  const altre = ordinate.filter((c) => c !== scelta);
+  const consigliata = scelta === ordinate[0];
+  const seconda = altre[0];
+  const motivo = !consigliata ? `l'hai scelta tu al posto di «${ordinate[0].nome}», che l'app metteva per prima`
+    : !seconda ? 'con questo numero di sedute è la distribuzione più semplice'
+      : seconda.criterio ? `rispetto a «${seconda.nome}» ${seconda.criterio.testo}` : `equivale a «${seconda.nome}»: scegli quella che preferisci`;
+  const sintesi = [`${scelta.nome}: ${motivo}.`, ...righeVolume(scelta.r.volume, ctx.minuti)];
+  const differenza = (c) => {
+    if (!consigliata && c === ordinate[0]) return `È quella che l'app mette per prima: ${scelta.criterio ? scelta.criterio.testo : 'le due si equivalgono'}.`;
+    const vs = (id) => c.valori[id] - scelta.valori[id];
+    const meglio = scelta && CRITERI.filter((x) => vs(x.id) < 0).map((x) => x.testo);
+    const peggio = CRITERI.filter((x) => vs(x.id) > 0).map((x) => x.id);
+    const contro = peggio.length ? `peggiore per ${elenca(peggio.map((k) => NOMI_CRITERI[k]))}` : '';
+    return `${[meglio.length ? `${meglio[0][0].toUpperCase()}${meglio[0].slice(1)}` : '', contro].filter(Boolean).join('; ') || 'Si equivalgono: cambia solo come sono distribuite le sedute'}.`.replace(/^./, (x) => x.toUpperCase());
+  };
+  return {
+    ...scelta.r,
+    struttura: { id: scelta.id, nome: scelta.nome, perche: motivo },
+    alternative: altre.slice(0, p('motore.struttureAlternative')).map((c) => ({ id: c.id, nome: c.nome, differenza: differenza(c) })),
+    sintesi,
   };
 }
 
@@ -574,7 +669,7 @@ export function alternativePosto(risultato, peId, { profilo = {}, esercizi = [] 
   const presenti = new Set(s.exercises.map((pe) => pe.exerciseId));
   const usati = new Set(risultato.draft.sessions.flatMap((x) => x.exercises.map((pe) => pe.exerciseId)));
   const candidati = esercizi.filter((e) => !e.archived && !evitati.has(e.id) && !presenti.has(e.id) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
-  return ordinaCandidati(candidatiPosto(posto, candidati, risultato.meta.livelloMax), { usati, ctx, preferiti: new Set(risultato.meta.opzioni.preferiti || []), posto })
+  return ordinaCandidati(candidatiPosto(posto, candidati, risultato.meta.livelloMax, ctx.bersagli), { usati, ctx, preferiti: new Set(risultato.meta.opzioni.preferiti || []), posto })
     .slice(0, p('motore.alternativePosto'));
 }
 
@@ -606,10 +701,14 @@ export function sostituisciInBozza(risultato, peId, nuovo, { profilo = {}, eserc
   delete posti[peId];
   const perche = { ...risultato.perche, [pe.id]: c };
   delete perche[peId];
-  const volume = confrontoVolume(draft, exMap, volumeRiferimento(ctx));
-  const controlli = controlliProgramma({ version: draft, exMap, profile: { ...profilo, minutiSeduta: ctx.minuti ?? profilo.minutiSeduta, priorita: ctx.priorita } });
+  const riferimento = risultato.meta.riferimento || volumeRiferimento(ctx);
+  const volume = confrontoVolume(draft, exMap, riferimento);
+  const controlli = controlliProgramma({ version: draft, exMap, profile: { ...profilo, minutiSeduta: ctx.minuti ?? profilo.minutiSeduta, priorita: ctx.priorita }, riferimento, sostenuto: risultato.meta.misure?.sostenuto || null });
   const avvisiZone = (risultato.avvisiZone || []).filter((a) => a.peId !== peId);
   const z = zoneCaricate(nuovo).filter((k) => ctx.zone.includes(k));
   if (z.length) avvisiZone.push({ seduta: s.name, esercizio: nuovo.name, peId: pe.id, zone: z.map((k) => ZONE_DELICATE[k].toLowerCase()), piuFacili: (nuovo.regress || []).map((id) => exMap.get(id)?.name).filter(Boolean) });
-  return { ...risultato, draft, perche, controlli, volume, avvisiZone, meta: { ...risultato.meta, posti } };
+  const equivalenti = { ...risultato.meta.equivalenti };
+  delete equivalenti[peId];
+  const sintesi = risultato.sintesi ? [risultato.sintesi[0], ...righeVolume(volume, ctx.minuti)] : undefined;
+  return { ...risultato, draft, perche, controlli, volume, avvisiZone, sintesi, meta: { ...risultato.meta, posti, equivalenti } };
 }

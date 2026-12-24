@@ -878,6 +878,15 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.ok(await page.locator('text=scelte dell\'app').count(), 'modelli dichiarati come scelte applicate');
     await shot(`55b-guidata-${w}`);
   }
+  // 0.53: sintesi in tre righe e altre strutture a un tocco
+  assert.equal(await page.locator('.card.sintesi p').count(), 3, 'la bozza si spiega in tre righe');
+  const primaRiga = await page.locator('.card.sintesi p').first().textContent();
+  const altraStruttura = page.getByRole('button', { name: /^Usa questa struttura: / }).first();
+  const nomeAltra = (await altraStruttura.getAttribute('aria-label')).replace('Usa questa struttura: ', '');
+  await altraStruttura.click();
+  await page.waitForFunction((n) => document.querySelector('.card.sintesi p')?.textContent.startsWith(n), nomeAltra);
+  await page.getByRole('button', { name: `Usa questa struttura: ${primaRiga.split(':')[0]}` }).click();
+  await page.waitForFunction((n) => document.querySelector('.card.sintesi p')?.textContent.startsWith(n), primaRiga.split(':')[0]);
   // sostituzione di un esercizio: resta dopo «Altri esercizi»
   await page.locator('.card .cell:has-text("Cambia")').first().click();
   await page.waitForSelector('.sheet h2:text-matches("Al posto di")');

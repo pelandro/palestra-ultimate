@@ -8,8 +8,11 @@
 import { h, icon, page, section, segmented, groupF, cardHead, list, cell, chooseAction, toast } from './kit.js';
 import { replace } from './dom.js';
 import { generaBozza, alternativePosto, sostituisciInBozza } from '../core/generatore.js';
-import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo } from '../core/obiettivi.js';
-import { PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, PROFILE_FIELDS } from '../core/profile.js';
+import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo, seduteConsentite } from '../core/obiettivi.js';
+import { livelloAtleta } from '../core/prescrizione.js';
+import { volumeSostenuto } from '../core/sostenuto.js';
+import { pickExercise } from './elencoEsercizi.js';
+import { PRIORITA, PRIORITA_MAX, ESERCIZI_OBIETTIVO_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, PROFILE_FIELDS } from '../core/profile.js';
 import { GIORNI_BREVI, GIORNI_NOMI, dateStr, nomeMese, addDays, formatDate } from '../core/dates.js';
 import { conflittiCalendario, gareVicine } from '../core/fase.js';
 import { occurrences } from '../core/pianificazione.js';
@@ -19,12 +22,12 @@ import { elencoControlli } from './controlli.js';
 import { apriBozza } from './schede.js';
 
 const MINUTI = [[45, '45′'], [60, '60′'], [75, '75′'], [90, '90′']];
-const SEDUTE = [[1, '1'], [2, '2'], [3, '3'], [4, '4']];
+const SEDUTE = [1, 2, 3, 4, 5, 6].map((n) => [n, String(n)]);
 const CAMPI = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items).map((f) => [f.key, f]));
 const opzioniDi = (k) => CAMPI[k]?.options || [''];
 const ESPERIENZA_INIZIO = 'Nessuna o quasi';
 const SENZA_STAGIONE = 'Nessuno sport';
-const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita',
+const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita',
   'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove'];
 const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
 
@@ -43,6 +46,9 @@ export async function view(ctx) {
   const versioneAttuale = attuale ? (await repo.getProgram(attuale.id))?.active : null;
   const continuita = [...new Set((versioneAttuale?.sessions || []).flatMap((x) => x.exercises.map((pe) => pe.exerciseId)))];
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
+  // che cosa si riesce a fare di solito: limita il salto di volume e apre a 5–6 sedute (core/sostenuto.js); mai salvato
+  const sostenuto = volumeSostenuto(await repo.listWorkouts().catch(() => []), exMap, dateStr());
+  if (sostenuto) misure.sostenuto = sostenuto;
   const vicino = (v, lista) => lista.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 
   // risposte con le stesse chiavi e gli stessi formati del profilo
@@ -52,6 +58,7 @@ export async function view(ctx) {
   r.minutiSeduta = profilo.minutiSeduta ? vicino(Number(profilo.minutiSeduta), MINUTI.map((m) => m[0])) : 60;
   const toccate = new Set(); // solo queste si possono salvare nel profilo
   let variante = 0;
+  let struttura = null; // struttura scelta tra le alternative (null = quella proposta)
   let manuali = []; // [{seduta, posto, exerciseId, nome}]: sostituzioni fatte a mano, da rimettere a ogni rigenerazione
   let risultato = null;
 
@@ -70,7 +77,8 @@ export async function view(ctx) {
 
   const domande = h('div');
   const anteprima = h('div');
-  function azzera() { if (risultato) risultato = null; }
+  function azzera() { if (risultato) risultato = null; struttura = null; }
+  const sedutePossibili = () => seduteConsentite({ sport: SPORT_DA_TESTO[r.sport] || 'ultimate', livello: livelloAtleta(r), sostenuto });
   const cambia = (k, v, { ridisegna = false } = {}) => {
     r[k] = v; toccate.add(k);
     // l'obiettivo principale non può essere anche secondario
@@ -107,6 +115,21 @@ export async function view(ctx) {
     return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), box);
   };
 
+  // esercizi obiettivo: si scelgono dallo stesso elenco del catalogo, al massimo due
+  const esercizioObiettivo = () => {
+    const box = h('div', { class: 'chips', style: 'flex-wrap:wrap;padding:var(--sp-2) 0', role: 'group', 'aria-label': 'Esercizi obiettivo' });
+    const disegna = () => {
+      const scelti = r.eserciziObiettivo || [];
+      box.replaceChildren(...scelti.map((id) => h('button', { type: 'button', class: 'chip', 'aria-label': `Togli ${exMap.get(id)?.name || id} dagli esercizi obiettivo`, onClick: () => { cambia('eserciziObiettivo', scelti.filter((x) => x !== id)); disegna(); } }, `${exMap.get(id)?.name || id} ✕`)),
+        ...(scelti.length >= ESERCIZI_OBIETTIVO_MAX ? [] : [h('button', { type: 'button', class: 'chip', 'aria-label': 'Aggiungi un esercizio obiettivo', onClick: async () => {
+          const e = await pickExercise(repo, { title: 'Esercizio obiettivo', exclude: scelti });
+          if (e) { exMap.set(e.id, e); cambia('eserciziObiettivo', [...scelti, e.id]); disegna(); }
+        } }, '+ Aggiungi')]));
+    };
+    disegna();
+    return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, `Esercizi in cui vuoi migliorare (fino a ${ESERCIZI_OBIETTIVO_MAX})`), box);
+  };
+
   // mesi della stagione: dodici pulsanti come nel profilo (facoltativo)
   const mesi = (k, label) => {
     const box = h('div', { class: 'chips', role: 'group', 'aria-label': label, style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
@@ -129,12 +152,14 @@ export async function view(ctx) {
         return [h('div', { class: 'list' },
           scelta('obiettivoPrimario', 'Obiettivo principale', { ridisegna: true }),
           spunte('obiettiviSecondari', `Obiettivi secondari (fino a ${SECONDARI_MAX})`, OBIETTIVI_SECONDARI, SECONDARI_MAX, { escludi: primarioK ? [primarioK] : [] }),
+          esercizioObiettivo(),
           spunte('priorita', `Capacità su cui insistere (fino a ${PRIORITA_MAX})`, PRIORITA, PRIORITA_MAX),
           spunte('fattoAltrove', 'Che cosa fai già altrove', FATTO_ALTROVE, 0)),
-        groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Le capacità aggiungono un esercizio e una serie dove servono. Ciò che fai già altrove (sprint in campo, mobilità e riscaldamento) non viene inserito né contato nel tempo.`)];
+        groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Un esercizio in cui vuoi migliorare va per primo, in due sedute. Le capacità aggiungono un esercizio e una serie dove servono. Ciò che fai già altrove (sprint in campo, mobilità e riscaldamento) non viene inserito né contato nel tempo.`)];
       },
       risposte: () => [r.obiettivoPrimario || 'Obiettivo non indicato',
         (r.obiettiviSecondari || []).length ? `anche ${r.obiettiviSecondari.map((v) => OBIETTIVI_SECONDARI[v] || v).join(', ')}` : null,
+        (r.eserciziObiettivo || []).length ? `migliorare in ${r.eserciziObiettivo.map((id) => exMap.get(id)?.name || id).join(' e ')}` : null,
         (r.priorita || []).length ? `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}` : null,
         (r.fattoAltrove || []).length ? `già fatti altrove: ${r.fattoAltrove.map((v) => (FATTO_ALTROVE[v] || v).replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}` : null],
     },
@@ -163,10 +188,10 @@ export async function view(ctx) {
       domande: () => {
         const campo = sportCampo();
         return [h('div', { class: 'list' },
-          h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, 'Sedute di palestra a settimana'), segmented(SEDUTE, r.giorniSettimana, (v) => cambia('giorniSettimana', v), 'Sedute a settimana')),
+          h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, 'Sedute di palestra a settimana'), segmented(SEDUTE.filter(([n]) => n <= Math.max(sedutePossibili(), 1)), Math.min(r.giorniSettimana, sedutePossibili()), (v) => cambia('giorniSettimana', v), 'Sedute a settimana')),
           h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, 'Tempo per seduta'), segmented(MINUTI, r.minutiSeduta, (v) => cambia('minutiSeduta', v), 'Minuti per seduta')),
           giorni('giorniDisponibili', 'Giorni in cui puoi andare in palestra', { segna: campo ? [['partita', r.giorniPartita || []], ['campo', r.giorniCampo || []]] : [] })),
-        groupF('Riscaldamento compreso. Se il tempo non basta, la bozza toglie prima gli esercizi accessori e mai la prevenzione. I giorni sono facoltativi: se non li scegli, li indichi poi nell\'editor.')];
+        groupF(`Riscaldamento compreso. ${sedutePossibili() < SEDUTE.length ? 'Cinque o sei sedute si possono scegliere senza uno sport di campo, con almeno un anno di esperienza e dopo alcune settimane con quattro sedute svolte. ' : ''}Se il tempo non basta, la bozza toglie prima gli esercizi accessori e mai la prevenzione. I giorni sono facoltativi: se non li scegli, li indichi poi nell'editor.`)];
       },
       risposte: () => [`${r.giorniSettimana} ${Number(r.giorniSettimana) === 1 ? 'seduta' : 'sedute'} a settimana`, `${r.minutiSeduta} minuti`,
         (r.giorniDisponibili || []).length ? `palestra ${elencoGiorni(r.giorniDisponibili)}` : null],
@@ -251,7 +276,7 @@ export async function view(ctx) {
   const genera = () => {
     const pb = profiloBozza();
     const predefiniti = ['giorniSettimana', 'minutiSeduta'].filter((k) => !toccate.has(k) && !profilo[k]);
-    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: impostazioni.preferiti || [], variante, predefiniti, continuita }, misure });
+    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: impostazioni.preferiti || [], variante, predefiniti, continuita, struttura }, misure });
     const nonRimesse = [];
     for (const m of manuali) {
       const s = ris.draft.sessions[m.seduta];
@@ -272,7 +297,8 @@ export async function view(ctx) {
   async function sostituisci(pe, si) {
     const alternative = alternativePosto(risultato, pe.id, { profilo: profiloBozza(), esercizi });
     if (!alternative.length) { toast('Nessuna alternativa adatta per questo posto'); return; }
-    const scelto = await chooseAction(`Al posto di ${exMap.get(pe.exerciseId)?.name || pe.exerciseId}`, alternative.map((e) => ({ label: e.name, value: e.id })), 'Stesso scopo nella seduta, con i filtri del tuo profilo.');
+    const pari = risultato.meta.equivalenti?.[pe.id];
+    const scelto = await chooseAction(`Al posto di ${exMap.get(pe.exerciseId)?.name || pe.exerciseId}`, alternative.map((e) => ({ label: e.name, value: e.id })), pari ? `Per i criteri dell'app equivale a ${pari.join(', ')}: scegli quello che preferisci.` : 'Stesso scopo nella seduta, con i filtri del tuo profilo.');
     const ex = scelto && exMap.get(scelto);
     if (!ex || !risultato) return;
     const posto = risultato.meta.posti[pe.id];
@@ -282,7 +308,7 @@ export async function view(ctx) {
   }
 
   function disegnaAnteprima() {
-    const { draft, spiegazione, correzioni, controlli, contesto, volume, avvisiZone, sedute, nonRimesse } = risultato;
+    const { draft, spiegazione, correzioni, controlli, contesto, volume, avvisiZone, sedute, nonRimesse, sintesi, alternative } = risultato;
     const focus = new Map(sedute.map((s) => [s.id, s.focus]));
     const oggi = dateStr();
     const versione = { id: 'bozza', number: 1, createdAt: oggi, sessions: draft.sessions };
@@ -291,6 +317,7 @@ export async function view(ctx) {
     const daSalvare = [...toccate].filter((k) => JSON.stringify(r[k]) !== JSON.stringify(profilo[k] ?? (Array.isArray(r[k]) ? [] : '')));
     replace(anteprima,
       section('Bozza', {},
+        h('div', { class: 'card sintesi' }, ...sintesi.map((t) => h('p', { class: 'foot' }, t))),
         conflitti.length ? h('div', { class: 'notice warn mb-3' }, icon('attenzione'), h('div', null,
           h('b', null, 'Da verificare nella prima settimana'),
           ...conflitti.slice(0, 3).map((c) => h('p', { class: 'foot mt-1' }, c.testo)))) : null,
@@ -309,6 +336,12 @@ export async function view(ctx) {
         h('div', { class: 'row wrap mt-3' },
           h('button', { class: 'btn sm gray grow', onClick: () => { variante += 1; risultato = genera(); disegnaAnteprima(); toast('Altri esercizi, stessa struttura'); } }, icon('ripristina'), 'Altri esercizi'),
           manuali.length ? h('button', { class: 'btn sm gray grow', onClick: () => { manuali = []; risultato = genera(); disegnaAnteprima(); } }, 'Togli le mie scelte') : null)),
+      // altre strutture: stesso lavoro distribuito in un altro modo, con che cosa cambia; un tocco e la bozza si rifà
+      alternative.length ? section('Altre strutture', {}, list(...alternative.map((a) => cell({ title: a.nome, sub: a.differenza, value: 'Usa', label: `Usa questa struttura: ${a.nome}`, onClick: () => {
+        struttura = a.id; risultato = genera(); disegnaAnteprima(); toast(`Struttura: ${a.nome}`);
+        domande.closest('#view')?.scrollTo({ top: 0 });
+      } }))),
+      groupF('A parità di serie una distribuzione vale l\'altra per i muscoli (MB42): si confrontano tempo, copertura, partite, continuità e che cosa perdi se salti una seduta. L\'ordine è una scelta dell\'app.')) : null,
       h('details', { class: 'card mt-3' }, h('summary', { class: 'fw-6' }, 'Riepilogo dei dati'), h('div', { class: 'mt-3' },
         list(...contesto.map((d) => cell({ title: d.etichetta, sub: `${testoValore(d)} · ${ORIGINE[d.origine] || d.origine}` }))),
         groupF('Per ogni dato: il valore usato e da dove viene. «Scelta dell\'app» è un valore predefinito, «mancante» un dato non indicato: la bozza è più generica.'),
