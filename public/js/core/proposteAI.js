@@ -289,7 +289,9 @@ export function buildSummary(input, optIn = {}) {
   const evitati = new Set(o.profilo ? profile.eserciziEvitati || [] : []);
   // e quelli che l'atleta fa già altrove (sprint in campo, mobilità e riscaldamento per conto suo): non servono nella scheda
   const altrove = o.profilo && Array.isArray(profile.fattoAltrove) ? profile.fattoAltrove : [];
-  const allowedExercises = exercises.filter((e) => !e.archived && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && (o.generali || e.ambito !== 'generale')).map((e) => senzaVuoti({
+  // le tenute d'integrazione (0.57) non si offrono come novità: vanno alla richiesta solo se sono già nella scheda attuale
+  const inScheda = new Set((cur?.versions.find((v) => v.id === cur.activeVersionId)?.sessions || []).flatMap((x) => x.exercises.map((pe) => pe.exerciseId)));
+  const allowedExercises = exercises.filter((e) => !e.archived && (!e.soloSuProposta || inScheda.has(e.id)) && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && (o.generali || e.ambito !== 'generale')).map((e) => senzaVuoti({
     id: e.id, name: e.name, category: e.categoria, group: e.gruppo, pattern: e.pattern, measure: e.measure, laterality: e.laterality, level: e.level, equipment: e.equipment,
     role: e.ruolo, start: e.proposta ? `${describePlan(e.proposta, e.measure)}${e.laterality === 'unilaterale' ? ' (serie per lato)' : ''}` : undefined,
   }));

@@ -6,6 +6,7 @@ import { loadData, planFor } from './azioni.js';
 import { pianificaSettimana, baseSettimana, contestoSettimana } from '../core/settimana.js';
 import { settimanaDel } from '../core/pianificazione.js';
 import { durataSeduta } from '../core/durata.js';
+import { livelloAtleta } from '../core/prescrizione.js';
 import { sportDiCampo, SPORT_DA_TESTO } from '../core/obiettivi.js';
 import { dateStr, addDays, weekStart, isoWeekday, formatDate, GIORNI_BREVI, GIORNI_NOMI, capitalize } from '../core/dates.js';
 
@@ -48,7 +49,7 @@ export async function apriSettimana(ctx, { leggera: chiestaLeggera = false } = {
       st.date ||= b.proposti.length ? [...b.proposti] : [];
       const contesto = contestoSettimana({ date: st.date.length ? st.date : b.giorni, eventi: data.events, workouts: data.workouts });
       st.leggera ??= chiestaLeggera || contesto.leggera;
-      piano = pianificaSettimana({ version, exMap, date: st.date, escluse: b.escluse, minuti: st.minuti, leggera: st.leggera, eventi: data.events, workouts: data.workouts, gioca: sportDiCampo(SPORT_DA_TESTO[data.profile.sport]), campo: data.profile.giorniCampo || [] });
+      piano = pianificaSettimana({ version, exMap, date: st.date, escluse: b.escluse, minuti: st.minuti, leggera: st.leggera, eventi: data.events, workouts: data.workouts, principiante: livelloAtleta(data.profile) === 'principiante', gioca: sportDiCampo(SPORT_DA_TESTO[data.profile.sport]), campo: data.profile.giorniCampo || [] });
       const giorni = h('div', { class: 'daypick', role: 'group', 'aria-label': 'Giorni in cui puoi allenarti' }, b.giorni.map((d) => h('button', { type: 'button', 'aria-pressed': String(st.date.includes(d)), 'aria-label': formatDate(d, { weekday: true }), onClick: () => {
         st.date = st.date.includes(d) ? st.date.filter((x) => x !== d) : [...st.date, d].sort(); disegna();
       } }, GIORNI_BREVI[isoWeekday(d) - 1])));

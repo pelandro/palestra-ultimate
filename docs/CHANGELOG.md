@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.57.0
+
+Salti e tenute, secondo la situazione.
+
+- **Salti**: le schede nuove partono intorno a 40–60 salti a settimana e lo dicono. Se li fai bene, l'app propone una ripetizione in più, un salto per volta. Segnala quando sono troppi o crescono troppo in fretta.
+- **Gare**: in una settimana con partita o torneo i salti si dimezzano (in «Questa settimana è diversa», o solo per oggi da «Rivedi seduta»). Anche i soli salti vicino alla partita si segnalano, con un giorno in più per chi è alle prime armi.
+- **Tenute nuove**: spinte contro i fermi (squat, panca, stacco), contrazioni senza carico per braccia e addome, polpacci a contrazioni di 3 secondi con il conto che dice quando spingere.
+- **Proposte, mai obblighi**: polpacci per chi salta, contrazioni senza carico se non hai attrezzi, spinte brevi prima di una gara, spinta contro un fermo se ti blocchi sempre nello stesso punto. Ognuna dice quanto è sostenuta dagli studi.
+- Fonti in `docs/kit/08` (MB56–MB61). Nessuna di queste novità è stata provata su un iPhone vero.
+
 ## 0.56.0
 
 Cambiare poco, e sapendo perché.

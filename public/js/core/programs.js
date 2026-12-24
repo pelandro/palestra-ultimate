@@ -1,5 +1,5 @@
 // Schede: prescrizioni, descrizione testuale, validazione dell'importazione, seduta successiva.
-import { campiTenuta, posizioneDi } from './isometrie.js';
+import { campiTenuta, posizioneDi, ritmoDi } from './isometrie.js';
 import { uid } from './ids.js';
 import { RUOLI } from './catalogoNucleo.js';
 import { normalizza } from './superset.js';
@@ -29,6 +29,7 @@ export function newPrescription(exercise) {
     progression: '',
     rationale: '',
     alternatives: [],
+    ...campiTenuta(exercise.proposta),
   };
 }
 
@@ -53,7 +54,8 @@ const range = (a, b) => (a != null && b != null && a !== b ? `${a}–${b}` : a ?
 export function describePlan(p, measure = 'kg_reps') {
   if (!p) return '';
   const time = measure === 'time' || measure === 'kg_time';
-  const amount = time ? `${range(p.durationMin, p.durationMax)} s` : range(p.repsMin, p.repsMax);
+  const ritmo = time ? ritmoDi(p) : null;
+  const amount = ritmo ? `${ritmo.n} contrazioni da ${ritmo.su} s` : time ? `${range(p.durationMin, p.durationMax)} s` : range(p.repsMin, p.repsMax);
   // senza ripetizioni né durata indicate si scrive «3 serie», non «3 × ?»
   const leggere = serieLeggere(p);
   const n = p.sets - leggere;

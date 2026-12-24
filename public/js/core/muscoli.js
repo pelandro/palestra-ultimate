@@ -37,6 +37,7 @@ const PER_ID = {
   shrug: [['trapezi'], ['avambracci']],
   farmer_carry: [['avambracci', 'trapezi'], ['core']],
   suitcase_carry: [['core'], ['avambracci']],
+  iso_cocontraction_arm: [['bicipiti', 'tricipiti'], []],
 };
 
 function daPattern(ex) {
@@ -163,7 +164,7 @@ export function volumeFrazionario(version, exMap, { perSeduta = false } = {}) {
     const qui = {};
     for (const pe of s.exercises || []) {
       const ex = exMap.get(pe.exerciseId);
-      if (!ex || !(pe.sets > 0)) continue;
+      if (!ex || ex.soloSuProposta || !(pe.sets > 0)) continue;
       const { diretti, indiretti } = muscoliDi(ex);
       const n = serieDi(pe, ex);
       for (const m of diretti) qui[m] = (qui[m] || 0) + n;
@@ -188,7 +189,7 @@ export function muscoliSvolti(workouts, exMap, from, to) {
     for (const e of w.entries || []) {
       const righe = countedSets(e);
       const ex = exMap.get(e.exerciseId);
-      if (!righe.length || !ex) continue;
+      if (!righe.length || !ex || ex.soloSuProposta) continue;
       const { diretti, indiretti } = muscoliDi(ex);
       if (!diretti.length) continue;
       const n = serieEquivalenti(righe.length, e.laterality || ex.laterality);

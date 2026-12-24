@@ -66,6 +66,7 @@
   "js/core/superset.js",
   "js/core/tempoRimasto.js",
   "js/core/tendenze.js",
+  "js/core/tenuteProposte.js",
   "js/core/testAtletici.js",
   "js/core/versione.js",
   "js/core/videoCurati.js",

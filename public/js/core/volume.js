@@ -26,7 +26,7 @@ const vuoto = () => ({ serie: 0, serieForza: 0, gruppi: {}, capacita: {}, patter
 function gruppoDi(ex) { return ex?.gruppo || 'altro'; }
 
 function aggiungi(acc, ex, serie, { contatti = 0, tonnellaggio = 0 } = {}) {
-  if (!(serie > 0)) return;
+  if (!(serie > 0) || ex?.soloSuProposta) return; // le tenute d'integrazione non sono serie allenanti
   const g = gruppoDi(ex);
   const riga = (acc.gruppi[g] ||= { dirette: 0, indirette: 0 });
   riga.dirette += serie;
@@ -83,6 +83,9 @@ export function contattiPrevisti(pe, ex) {
   const righe = ex.laterality === 'unilaterale' ? (pe.perLato ? pe.sets * 2 : pe.sets) : pe.sets;
   return righe * (pe.repsMax || pe.repsMin || 0);
 }
+
+// Contatti di salto in una settimana tipo: ogni seduta conta quante volte si fa (almeno una).
+export const contattiSettimana = (version, exMap) => (version?.sessions || []).reduce((t, s) => t + (s.exercises || []).reduce((a, pe) => a + contattiPrevisti(pe, exMap.get(pe.exerciseId)), 0) * Math.max(1, s.weekdays?.length || 0), 0);
 
 // Volume previsto di una seduta della scheda, o (se `volte` > 1) ripetuto.
 export function volumeSeduta(session, exMap, volte = 1) {
@@ -185,6 +188,11 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
       out.push({ id: `superset:${s.id}:${r.exerciseId}`, livello: 'attenzione', testo: `«${s.name}»: il superset di ${nome(r.exerciseId)} non è valido.`, perche: `${r.motivo} Si farà un esercizio alla volta.` });
     }
   }
+  // 4c) salti in tutta la settimana: il tetto, e una salita brusca rispetto a ciò che è stato registrato
+  const salti = contattiSettimana(version, exMap);
+  const fatti = settimane.map((w) => w.contattiPlio).filter((n) => n > 0);
+  if (salti > p('plio.contattiTettoSettimana')) out.push({ id: 'plio-settimana', livello: 'attenzione', testo: `Circa ${salti} contatti di salto a settimana.`, perche: 'Negli studi le dosi più alte non hanno dato vantaggi chiari: oltre questa soglia conta di più la qualità (docs/kit/08). I salti fatti giocando si aggiungono a questi.' });
+  else if (fatti.length > 1 && salti > p('plio.contattiSettimanaMax') && salti > Math.max(...fatti) * (1 + p('plio.passoMassimoPct') / 100)) out.push({ id: 'plio-salita', livello: 'info', testo: `La scheda prevede ${salti} contatti di salto a settimana; nelle ultime ne hai registrati al massimo ${Math.max(...fatti)}.`, perche: 'I salti si aumentano poco per volta, circa il 10% a settimana (docs/kit/08).' });
   // 5) capacità senza nessun lavoro diretto nella scheda (solo informativo)
   const mancano = [];
   const ha = (f) => version.sessions.some((s) => (s.exercises || []).some((pe) => { const ex = exMap.get(pe.exerciseId); return ex && f(ex); }));

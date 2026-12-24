@@ -19,6 +19,7 @@ import { ruoloDi } from './catalog.js';
 import { qualitaDi } from './qualitaAtletiche.js';
 import { PRIORITA, giaFattoAltrove, prioritaAltrove } from './profile.js';
 import { livelloAtleta } from './prescrizione.js';
+import { orePrimaGara } from './fase.js';
 import { durataSeduta, proposteRiduzione } from './durata.js';
 import { alternativeTipizzate } from './alternative.js';
 import { GIORNI_NOMI } from './dates.js';
@@ -68,6 +69,8 @@ export function tempoMinimoSeduta(seduta, exMap) {
 const DA_VOLUME = {
   simili: { area: 'volume', fonte: 'volume.similiSeduta', soluzione: 'Tieni uno o due esercizi di quel movimento e, se vuoi varietà, scegli tra «Stessa capacità» nel catalogo.' },
   plio: { area: 'volume', fonte: 'volume.contattiPlioSeduta', soluzione: 'Riduci serie o ripetizioni dei salti, oppure distribuiscili su due sedute.' },
+  'plio-settimana': { area: 'volume', fonte: 'plio.contattiTettoSettimana', soluzione: 'Riduci serie o ripetizioni dei salti.' },
+  'plio-salita': { area: 'volume', fonte: 'plio.passoMassimoPct', soluzione: 'Parti con meno serie di salti e aumentale dopo qualche settimana.' },
   ordine: { area: 'ordine', affidabilita: 'documento di partenza (MB8)', soluzione: 'Sposta i salti all\'inizio, dopo il riscaldamento e prima della forza principale.' },
   poche: { area: 'volume', fonte: 'volume.serieMinPrincipale', soluzione: 'Se lo scopo è la forza, porta l\'esercizio a 2–3 serie.' },
   molte: { area: 'volume', fonte: 'volume.serieMaxPrincipale', soluzione: 'Valuta 3–4 serie; se vuoi più volume, aggiungilo con un esercizio complementare o un\'altra seduta.' },
@@ -217,13 +220,14 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
   // ---- campo e partite (giorni abituali del profilo) e giorni consecutivi
   const campo = new Set(profile.giorniCampo || []);
   const partite = new Set(profile.giorniPartita || []);
-  const giorniDistanza = Math.ceil(p('qualita.orePrimaGara') / 24);
+  const giorniDistanza = Math.ceil(orePrimaGara(livelloAtleta(profile) === 'principiante') / 24);
   for (const s of sessions) {
     const pesante = gambePesanti(s, exMap);
     const espl = esplosiva(s, exMap);
+    const salti = (s.exercises || []).some((pe) => exMap.get(pe.exerciseId)?.categoria === 'pliometria');
     for (const d of s.weekdays || []) {
       if ((pesante || espl) && partite.has(d)) add({ id: `partita-stesso:${s.id}:${d}`, livello: 'avviso', area: 'calendario', testo: `«${s.name}» (${pesante ? 'gambe pesanti' : 'salti o potenza'}) cade il ${GIORNI_NOMI[d - 1]}, giorno abituale di partita.`, perche: 'Tra forza o potenza e una partita i tecnici lasciano di solito almeno 48 ore.', affidabilita: provenienza('qualita.orePrimaGara'), soluzione: `Sposta la seduta ad almeno ${giorniDistanza} giorni dalla partita.` });
-      else if (pesante && [...Array(giorniDistanza - 1)].some((_, i) => partite.has(((d + i) % 7) + 1))) add({ id: `partita-prima:${s.id}:${d}`, livello: 'avviso', area: 'calendario', testo: `«${s.name}» (gambe pesanti) il ${GIORNI_NOMI[d - 1]}, a meno di ${p('qualita.orePrimaGara')} ore da una partita abituale.`, perche: 'Il recupero di 48 ore tra forza o potenza e gara è il più usato dai tecnici (indicazione pratica, non una soglia sperimentale).', affidabilita: provenienza('qualita.orePrimaGara'), soluzione: 'Sposta la seduta prima nella settimana o alleggerisci le gambe in quella seduta.' });
+      else if ((pesante || salti) && [...Array(giorniDistanza - 1)].some((_, i) => partite.has(((d + i) % 7) + 1))) add({ id: `partita-prima:${s.id}:${d}`, livello: 'avviso', area: 'calendario', testo: `«${s.name}» (${pesante ? 'gambe pesanti' : 'salti'}) il ${GIORNI_NOMI[d - 1]}, a meno di ${orePrimaGara(livelloAtleta(profile) === 'principiante')} ore da una partita abituale.`, perche: 'Il recupero di 48 ore tra forza o potenza e gara è il più usato dai tecnici (indicazione pratica, non una soglia sperimentale); con poca esperienza se ne lasciano di più.', affidabilita: provenienza('qualita.orePrimaGara'), soluzione: 'Sposta la seduta prima nella settimana, o alleggerisci gambe e salti in quella seduta.' });
       if ((pesante || espl) && campo.has(d)) add({ id: `campo-stesso:${s.id}:${d}`, livello: 'suggerimento', area: 'calendario', testo: `«${s.name}» e l'allenamento di Ultimate nello stesso giorno (${GIORNI_NOMI[d - 1]}).`, perche: 'Nello studio l\'allenamento di resistenza nella stessa seduta attenuava la forza esplosiva; con almeno 3 ore di distanza l\'effetto non era significativo. Il campo non equivale all\'aerobico studiato.', affidabilita: provenienza('qualita.oreDistanzaCampo'), soluzione: `Se possibile separa palestra e campo di almeno ${p('qualita.oreDistanzaCampo')} ore, o metti la seduta in un altro giorno.`, voluto: 'Concentrare il lavoro nello stesso giorno lascia altri giorni liberi per recuperare: può essere una scelta.' });
       if (pesante && campo.has((d % 7) + 1) && !partite.has((d % 7) + 1)) add({ id: `campo-prima:${s.id}:${d}`, livello: 'suggerimento', area: 'calendario', testo: `«${s.name}» (gambe pesanti) il giorno prima dell'allenamento di Ultimate.`, perche: 'Le gambe possono arrivare stanche al campo, dove si corre, si salta e si frena.', affidabilita: 'scelta applicata', soluzione: 'Se al campo vuoi essere fresco, sposta la seduta o mettila dopo il campo.', voluto: 'Se il campo di quel giorno è leggero, va bene così.' });
     }

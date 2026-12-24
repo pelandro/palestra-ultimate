@@ -47,7 +47,7 @@ export function confrontoEsercizi(a, b) {
 // `presenti`: ID già nella seduta (non si ripetono); `evita`: esercizi che l'utente non vuole. Restituisce [{ex, confronto}].
 export function alternativePerMotivo({ ex, esercizi, motivo, attrezzi = [], evita = [], presenti = [], preferiti = [] }) {
   if (!ex) return [];
-  const usabili = esercizi.filter((e) => e.id !== ex.id && !e.archived && !evita.includes(e.id) && !presenti.includes(e.id) && statoAttrezzatura(e, attrezzi) !== 'manca');
+  const usabili = esercizi.filter((e) => e.id !== ex.id && !e.archived && !e.soloSuProposta && !evita.includes(e.id) && !presenti.includes(e.id) && statoAttrezzatura(e, attrezzi) !== 'manca');
   const famiglia = (e) => e.categoria === ex.categoria && famigliaDi(e) === famigliaDi(ex) && (e.plane || 'sagittale') === (ex.plane || 'sagittale');
   const direzione = (e) => e.categoria === ex.categoria && stessaDirezione(ex, e);
   const zone = zoneCaricate(ex);

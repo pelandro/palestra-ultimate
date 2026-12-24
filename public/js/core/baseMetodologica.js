@@ -2,7 +2,8 @@
 // docs/kit/04_ricerche_integrative.md (MB20–MB31, campo `doc: '04'`), che organizzano i risultati delle ricerche
 // fornite dall'utente (Consensus e Perplexity), di docs/kit/05_verifica_fonti.md (MB32–MB40, `doc: '05'`) e di
 // docs/kit/06_motore_schede_fonti.md (MB41 in poi, `doc: '06'`):
-// fonti cercate e verificate direttamente (titolo, autori, anno, DOI e abstract; non il testo completo).
+// fonti cercate e verificate direttamente (titolo, autori, anno, DOI e abstract; non il testo completo). MB56 in poi
+// (salti e tenute) stanno in docs/kit/08_pliometria_isometrie.md (`doc: '08'`).
 //
 // Regole di questo file:
 //  - ogni punto riporta SOLO ciò che il documento dice, con la sua provenienza e il livello di evidenza;
@@ -193,6 +194,24 @@ export const BASE = [
   { id: 'MB55', doc: '07', tema: 'Superset', ev: 'ricerca', fonte: 'Zhang 2025, Sports Med (abstract verificato)',
     testo: 'Rispetto alle serie tradizionali i superset danno ripetizioni e volume simili in meno tempo e adattamenti simili di forza e massa, ma uno sforzo percepito e un carico interno più alti. Con muscoli opposti (spinta e tirata) si fanno più ripetizioni; con lo stesso muscolo il volume cala. Nessuno studio riguarda salti, potenza o l\'Ultimate.',
     riscontri: ['**ripetizioni e volume simili in meno tempo**', '**adattamenti cronici simili**', 'con **lo stesso muscolo o movimento** il volume **cala**'] },
+  { id: 'MB56', doc: '08', tema: 'Quanti salti', ev: 'indiretta', fonte: 'de Villarreal 2008, Watkins 2021, Wu 2025, Ramirez-Campillo 2022 (abstract; l\'ultimo anche testo completo)',
+    testo: 'Dosi molto diverse di salti hanno dato risultati simili: non esiste una dose ideale dimostrata. Una revisione sul calcio indica di aumentare di circa il 10% a settimana. Studi su altri sport.',
+    riscontri: ['**dosi molto diverse hanno dato risultati simili**', '**circa il 10% a settimana**'] },
+  { id: 'MB57', doc: '08', tema: 'Salti e pesi prima di una gara', ev: 'indiretta', fonte: 'Doma 2021 (abstract)',
+    testo: 'In 9 giocatori di Ultimate, dopo una seduta di salti e pesi salto e sprint erano ancora peggiorati a 48 ore: 48 ore possono non bastare a chi non è abituato. Studio piccolo, salti e pesi insieme.',
+    riscontri: ['**9 giocatori di ultimate**', '**48 ore possono non bastare**'] },
+  { id: 'MB58', doc: '08', tema: 'Tendine d\'Achille', ev: 'indiretta', fonte: 'Bohm 2014, Arampatzis 2010, Mersmann 2017 (abstract)',
+    testo: 'Per il tendine d\'Achille contano un carico alto e contrazioni di circa 3 secondi ripetute; gli studi le fanno 4 volte a settimana, con 1–2 non si sa.',
+    riscontri: ['**contrazioni di circa 3 secondi ripetute**', '**4 volte a settimana**'] },
+  { id: 'MB59', doc: '08', tema: 'Tenute e angolo', ev: 'indiretta', fonte: 'Bogdanis 2019, Kitai 1989, Lum e Barbosa 2019 (abstract)',
+    testo: 'La forza isometrica cresce soprattutto vicino all\'angolo allenato; quanto una spinta contro un fermo passi al sollevamento intero è incerto.',
+    riscontri: ['**vicino all\'angolo allenato**', 'se la spinta contro un fermo passi al sollevamento intero è incerto'] },
+  { id: 'MB60', doc: '08', tema: 'Contrazioni senza carico', ev: 'indiretta', fonte: 'Maeo 2014, Tayashiki 2016 (abstract)',
+    testo: 'Contrarre al massimo senza carico ha aumentato la forza di braccia e addome in piccoli studi; utile senza attrezzi, non sostituisce i pesi.',
+    riscontri: ['**contrarre al massimo due muscoli opposti**', '**non sostituisce i pesi**'] },
+  { id: 'MB61', doc: '08', tema: 'Tenute vicino alle partite', ev: 'indiretta', fonte: 'Maia 2026, Lum 2023 (abstract)',
+    testo: 'In un solo piccolo studio su giovani calciatori, tenute brevi e massimali hanno lasciato meno fatica a 24 ore rispetto a squat e stacco in movimento.',
+    riscontri: ['**tenute brevi e massimali hanno lasciato meno fatica**'] },
 ];
 
 export const BASE_IDS = new Set(BASE.map((b) => b.id));

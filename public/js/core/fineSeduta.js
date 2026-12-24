@@ -24,7 +24,8 @@ export function confrontoEsercizio(entry, altre, ex = null) {
     return { nome: entry.exerciseName, testo: d === 0 ? `${repOggi} ripetizioni, come l'ultima volta` : `${repOggi} ripetizioni (${segno(d)}${Math.abs(d)})`, verso: Math.sign(d) };
   }
   const durOggi = Math.max(0, ...oggi.map((s) => s.durationSec || 0));
-  if (durOggi > 0 && prima.maxDuration > 0) {
+  // nelle tenute d'integrazione un secondo in più non è un progresso
+  if (!ex?.soloSuProposta && durOggi > 0 && prima.maxDuration > 0) {
     const d = durOggi - prima.maxDuration;
     return { nome: entry.exerciseName, testo: d === 0 ? `${durOggi} s, come l'ultima volta` : `${durOggi} s (${segno(d)}${Math.abs(d)} s)`, verso: Math.sign(d) };
   }

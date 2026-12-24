@@ -337,6 +337,17 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 - **I giorni**: gambe pesanti e salti fuori dalle `qualita.orePrimaGara` ore prima di una gara e, se si può, dalle
   `settimana.oreDopoTorneo` dopo un torneo; poi lontano dal campo e non in giorni consecutivi; poi il giorno della scheda.
 - Le serie perse **non si accumulano** e non si recuperano la settimana dopo.
+- Con una partita o un torneo nei giorni scelti o poco dopo (`fase.giorniSettimanaGara`), anche di campionato, i **salti si dimezzano** (stessa intensità) e il resto resta com'è.
+
+## Salti nella settimana (0.57)
+
+Fonti: `docs/kit/08` (MB56–MB57). Nessuno studio stabilisce una dose ideale: fascia, passi e tetti sono **scelte applicate**.
+
+- **Contatti**: serie × ripetizioni dei lavori pliometrici (`contattiSettimana`); i salti fatti in campo non si contano.
+- **Partenza**: la creazione guidata porta i salti tra `plio.contattiSettimanaMin` e `plio.contattiSettimanaMax` a settimana muovendo solo le serie dei salti, nei limiti di seduta e di tempo, e lo dice nel «Perché così» (anche quando il tempo non basta).
+- **Crescita**: una ripetizione per serie, **un salto per volta**, solo se le ultime `plio.sedutePerCrescita` sedute sono complete, senza disagio e con qualità «mantenuta»; al massimo `plio.passoMassimoPct`% per volta e non prima di `plio.giorniTraCrescite` giorni; fino a `plio.contattiObiettivo` contatti o `plio.ripetizioniMaxSerie` per serie. Mai salti in più e più difficili insieme. Solo proposta.
+- **Controlli**: oltre `plio.contattiTettoSettimana` a settimana si segnala; si segnala anche una salita netta rispetto al massimo già registrato.
+- **Prima di una gara**: salti e gambe pesanti fuori dalle `qualita.orePrimaGara` ore, `gara.orePrimaNonAbituato` per chi ha poca esperienza. Con una gara in settimana Oggi permette di dimezzare i salti solo per quella seduta.
 
 ## Sostituzione, variazioni e nuovo blocco (0.56)
 
@@ -349,14 +360,27 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 
 ## Tenute isometriche per scopo (0.56)
 
-`core/isometrie.js`. Campo facoltativo `tenuta: { scopo, posizione }` sulla prescrizione (nessun cambio di `FORMATO`). Lo scopo propone la dose, la posizione si scrive perché la forza isometrica dipende dall'angolo.
+`core/isometrie.js`, `core/tenuteProposte.js`. Campo facoltativo `tenuta: { scopo, posizione, ritmo }` sulla prescrizione (nessun cambio di `FORMATO`). Lo scopo propone la dose, la posizione si scrive perché la forza isometrica dipende dall'angolo. `ritmo` (0.57) descrive le contrazioni ripetute (`n`, secondi forti, secondi di pausa): in seduta il conto alla rovescia dice quando spingere e quando rilassare.
 
 | Scopo | Dose proposta | Provenienza |
 |---|---|---|
 | Massa | 4 × 15–30 s, RPE 8 | orientativa: durata e tempo totale nelle fasce di Lum e Barbosa 2019 (`docs/kit/07`) |
 | Forza con meno fatica | 6 × 3–5 s, RPE 9 | orientativa: stessa revisione (1–5 s, 30–90 s in tutto) |
-| Polpaccio e tendine | 4 × 30–45 s, RPE 8 | scelta applicata: le fonti chiedono carico alto (MB50–MB51), non un numero di secondi |
+| Polpaccio e tendine | 5 × 4 contrazioni da 3 s con 3 s di pausa, RPE 9 | dal documento (MB58); studiata con 4 sedute a settimana |
+| Forza in un punto debole (spinta contro i fermi) | 4 × 3–5 s, RPE 9 | orientativa (MB59) |
+| Settimana di gara (spinta contro i fermi) | 3 × 4 s, RPE 8 | scelta applicata (MB61, un solo studio) |
 | Core e controllo | 3 × 15–40 s | scelta applicata |
+
+**Quando una tenuta si propone da sola** (0.57, `tenuteProposte.js`; condizioni di progetto): al massimo una per volta, con il motivo e quanto è sostenuta, sempre da approvare.
+
+| Situazione | Proposta | Quanto vale |
+|---|---|---|
+| Partita o torneo entro `tenute.giorniPrimaGara` giorni, seduta con squat principale, chi non è alle prime armi, con il rack | «Rivedi seduta»: metà delle serie di squat e spinte contro i fermi a metà, solo per oggi | un piccolo studio su una seduta |
+| Chi salta o fa uno sport di campo | polpacci con contrazioni ripetute, al posto delle alzate o in più | buono per il tendine con 4 sedute, con 1–2 non si sa |
+| Nessun attrezzo dichiarato oltre a corpo libero e box, nessun lavoro di braccia o tirata | contrazioni senza carico | piccoli studi |
+| Squat, panca o stacco in stallo | nella Progressione, «Ti blocchi sempre nello stesso punto?»: il punto lo sceglie l'utente | effetto vicino all'angolo sì, passaggio al sollevamento incerto |
+
+Le proposte che cambiano la scheda arrivano dopo `progressione.sedute` sedute, non vicino a una gara o dopo un torneo, e un esercizio aggiunto o tolto non si ripropone (`changeLog`, tipo `aggiungi`). La creazione guidata non sceglie mai le tenute d'integrazione (`soloSuProposta`), che non contano nel volume, nella mappa e nella progressione.
 
 - Progressi e confronti solo **a parità di posizione** (`seduteEsercizio`); senza posizione nella scheda si guardano tutte le sedute.
 - Prima si allunga la tenuta dentro la fascia, poi si aumenta il carico (la stessa doppia progressione). Mai nella stima del massimale.
@@ -549,6 +573,16 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 
 | Parametro | Valore | Provenienza | Significato |
 |---|---|---|---|
+| `plio.contattiSettimanaMin` | 40 | scelta applicata | Partenza dei salti: almeno 40 contatti a settimana (MB56). |
+| `plio.contattiSettimanaMax` | 60 | scelta applicata | Partenza dei salti: non più di 60 contatti a settimana. |
+| `plio.contattiObiettivo` | 80 | scelta applicata | La crescita proposta si ferma intorno a 80 contatti. |
+| `plio.contattiTettoSettimana` | 120 | scelta applicata | Oltre 120 contatti a settimana la scheda lo segnala; non è un limite di sicurezza dimostrato. |
+| `plio.passoMassimoPct` | 15 | scelta applicata | Ogni aumento di salti è al massimo il 15% (la revisione sul calcio indica circa il 10% a settimana). |
+| `plio.giorniTraCrescite` | 7 | scelta applicata | Tra un aumento di salti e l'altro passa almeno una settimana. |
+| `plio.sedutePerCrescita` | 2 | scelta applicata | Servono 2 sedute di salti complete e con qualità mantenuta. |
+| `plio.ripetizioniMaxSerie` | 10 | scelta applicata | Non si propongono serie di salti oltre 10 ripetizioni. |
+| `tenute.giorniPrimaGara` | 3 | scelta applicata | Con una gara entro 3 giorni si può sostituire metà squat con spinte brevi, per quella seduta. |
+| `gara.orePrimaNonAbituato` | 72 | scelta applicata | Con poca esperienza salti e gambe pesanti stanno ad almeno 72 ore dalla gara. |
 | `stima.maxRep` | 10 | regola del progetto | Oltre 10 ripetizioni la stima del massimale è troppo incerta (regola del progetto: il tetto vale solo per la stima, mai per ciò che si registra). Le formule sono più accurate con 3–6 ripetizioni e peggiorano oltre le 10 (MB23). |
 | `stima.maxRiserva` | 3 | scelta applicata | Serie con più di 3 ripetizioni in riserva non entrano nella stima: sarebbe una congettura. |
 | `stima.maxRepEffettive` | 12 | scelta applicata | Ripetizioni + riserva oltre 12: la formula non è più ragionevole. |

@@ -254,13 +254,19 @@ export function suggerimentoChiuso(id, dismissed = [], today) {
 // Al massimo UNA proposta sulla scheda in Oggi: prima gli esercizi principali. Chiusa una, per due settimane non ne arriva un'altra
 // al suo posto (le indicazioni restano tutte in «Progressione»). Porta alla revisione, non applica nulla.
 const ORDINE_RUOLI = ['principale', 'potenza', 'complementare'];
-export function propostaScheda({ decisioni, programId, dismissed = [], today }) {
+export function propostaScheda({ decisioni, programId, dismissed = [], today, tenuta = null }) {
   if (dismissed.some((x) => x.startsWith('scheda:') && suggerimentoChiuso(x.split('@')[0], dismissed, today))) return null;
   const posto = (d) => { const i = ORDINE_RUOLI.indexOf(d.ruolo); return i === -1 ? ORDINE_RUOLI.length : i; };
-  const d = decisioni.filter((x) => x.azione === 'varia' && x.stallo).sort((a, b) => posto(a) - posto(b))[0];
+  // prima uno stallo, poi (se non ce ne sono) la crescita dei salti
+  const d = decisioni.filter((x) => x.azione === 'varia' && x.stallo).sort((a, b) => posto(a) - posto(b))[0] || decisioni.find((x) => x.contatti);
+  // per ultima, la tenuta adatta alla situazione (core/tenuteProposte.js)
+  if (!d && tenuta) {
+    return { id: `scheda:tenuta-${tenuta.situazione}`, level: 'info', title: `Una tenuta da aggiungere: ${tenuta.titolo.toLowerCase()}`, text: tenuta.testo, why: tenuta.sostegno, uncertainty: 'alta',
+      actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }] };
+  }
   if (!d) return null;
   return {
-    id: `scheda:${d.peId}`, level: 'info', title: `${d.nome}: fermo da qualche seduta`, text: d.proposta?.testo || d.motivo,
+    id: `scheda:${d.peId}`, level: 'info', title: d.contatti ? `${d.nome}: puoi fare qualche salto in più` : `${d.nome}: fermo da qualche seduta`, text: d.proposta?.testo || d.motivo,
     why: d.motivo, uncertainty: d.sicurezza === 'media' ? 'media' : 'alta',
     actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }],
   };

@@ -60,6 +60,17 @@ export const PARAMETRI = {
 
   // ---- Volume
   'volume.contattiPlioSeduta': { v: 80, fonte: 'scelta', nota: 'Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21).' },
+  // ---- salti nella settimana (0.57): contatti = atterraggi su tutti i lati (docs/kit/08, MB56)
+  'plio.contattiSettimanaMin': { v: 40, fonte: 'scelta', nota: 'La creazione guidata parte da almeno 40 contatti di salto a settimana: il basso degli studi (40–60 contatti due volte a settimana hanno già migliorato il salto). Non conta i salti fatti giocando.' },
+  'plio.contattiSettimanaMax': { v: 60, fonte: 'scelta', nota: 'La creazione guidata non parte oltre i 60 contatti a settimana: si sale dopo, se la qualità regge.' },
+  'plio.contattiObiettivo': { v: 80, fonte: 'scelta', nota: 'La crescita proposta arriva a circa 80 contatti a settimana; da lì si passa a un salto più difficile.' },
+  'plio.contattiTettoSettimana': { v: 120, fonte: 'scelta', nota: 'Oltre 120 contatti a settimana si segnala: le dosi più alte degli studi non hanno dato vantaggi chiari.' },
+  'plio.passoMassimoPct': { v: 15, fonte: 'scelta', nota: 'La crescita si propone di una ripetizione per serie, e solo se aggiunge al massimo il 15% dei contatti della settimana (la revisione sul calcio indica circa il 10%).' },
+  'plio.giorniTraCrescite': { v: 7, fonte: 'scelta', nota: 'Tra due aumenti di salti passa almeno una settimana.' },
+  'plio.sedutePerCrescita': { v: 2, fonte: 'scelta', nota: 'Per proporre più salti servono 2 sedute complete con la qualità mantenuta e senza fastidi.' },
+  'plio.ripetizioniMaxSerie': { v: 10, fonte: 'scelta', nota: 'La crescita non porta una serie di salti oltre 10 ripetizioni: oltre, la qualità è difficile da mantenere.' },
+  'tenute.giorniPrimaGara': { v: 3, fonte: 'scelta', nota: 'Con una gara entro 3 giorni, nella seduta di oggi si può sostituire metà dello squat con spinte brevi contro i fermi (MB61: un solo studio su una seduta).' },
+  'gara.orePrimaNonAbituato': { v: 72, fonte: 'scelta', nota: 'Per chi ha poca esperienza, salti e gambe pesanti si tengono lontani dalla gara di almeno 72 ore invece di 48: lo studio sull\'Ultimate (MB57) misura il calo fino a 48 ore in giocatori abituati.' },
   'volume.serieMinPrincipale': { v: 2, fonte: 'documento', rif: 'MB20', nota: 'Per i lavori principali 2–3 serie per esercizio e per seduta bastano per la forza; sotto le 2 serie lo stimolo può essere scarso.' },
   'volume.serieMaxPrincipale': { v: 5, fonte: 'documento', rif: 'MB6', nota: 'Per i lavori principali il documento di partenza riporta fino a 5 serie; 4–6 serie non risultano superiori a 2–3 (MB20).' },
   'volume.saltoSettimana': { v: 1.5, fonte: 'scelta', nota: 'Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28).' },

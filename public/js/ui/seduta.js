@@ -2,6 +2,7 @@
 import { scegliSostituto } from './sostituisci.js';
 import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
 import { applicaVariazioni } from '../core/progressione.js';
+import { ritmoDi } from '../core/isometrie.js';
 import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, apriInfo, list, cell } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, doneSetsOf, visibleSets, autoBodyweightPatch, elapsedMs, propagateLoad } from '../core/workout.js';
@@ -1047,7 +1048,8 @@ export async function view(ctx, { id }) {
       passi.push({ nome: righe.length > 1 ? `Tenuta · ${r.side === 'sx' ? 'Sinistra' : 'Destra'}` : 'Tenuta', sec: Number(r.durationSec) > 0 ? Number(r.durationSec) : 30, riga: r.id });
       if (i < righe.length - 1) passi.push({ nome: 'Cambia lato', sec: par('tempo.cambioLatoSec') });
     });
-    tenuta = { uid: u.id, eid: e.id, passi, i: 0, endsAt: Date.now() + passi[0].sec * 1000, tempoEl: null, nomeEl: null };
+    // con un ritmo (contrazioni ripetute) la tenuta dice quando spingere e quando rilassare, con una vibrazione a ogni cambio
+    tenuta = { uid: u.id, eid: e.id, passi, i: 0, endsAt: Date.now() + passi[0].sec * 1000, tempoEl: null, nomeEl: null, ritmo: ritmoDi(en.plan), fase: null };
     clearInterval(tenutaTick);
     tenutaTick = setInterval(tickTenuta, 250);
     redrawEntry(e.id);
@@ -1086,8 +1088,24 @@ export async function view(ctx, { id }) {
       tenuta.endsAt += tenuta.passi[tenuta.i].sec * 1000;
       if (passo.riga && tenuta) mutateEntry(tenuta.eid, (x) => updateSet(x, passo.riga, { durationSec: passo.sec, doseManuale: true }, nowIso()));
     }
-    if (tenuta?.tempoEl) { const t = tenuta; t.nomeEl.textContent = t.passi[t.i].nome; t.tempoEl.textContent = clock(Math.max(0, t.endsAt - now) + 999); }
+    if (tenuta?.tempoEl) {
+      const t = tenuta;
+      const passo = t.passi[t.i];
+      const fase = faseRitmo(t, now);
+      const chiave = fase && `${t.i}-${fase.numero}-${fase.spingi}`;
+      if (chiave && chiave !== t.fase) { if (t.fase) vibra(fase.spingi ? [200] : [60]); t.fase = chiave; }
+      t.nomeEl.textContent = nomePasso(passo, fase, t.ritmo);
+      t.tempoEl.textContent = clock(Math.max(0, t.endsAt - now) + 999);
+    }
   }
+  function faseRitmo(t, now) {
+    const passo = t.passi[t.i];
+    if (!t.ritmo || !passo.riga) return null;
+    const passati = Math.max(0, passo.sec - (t.endsAt - now) / 1000);
+    const periodo = t.ritmo.su + t.ritmo.giu;
+    return { numero: Math.min(t.ritmo.n, Math.floor(passati / periodo) + 1), spingi: passati % periodo < t.ritmo.su };
+  }
+  const nomePasso = (passo, fase, ritmo) => (fase ? `${passo.nome} · ${fase.spingi ? 'Spingi' : 'Rilassa'} ${fase.numero} di ${ritmo.n}` : passo.nome);
   function boxTenuta() {
     const t = tenuta;
     t.nomeEl = h('div', { class: 'foot fw-6' });
@@ -1095,7 +1113,7 @@ export async function view(ctx, { id }) {
     const box = h('div', { class: 'tenuta' }, t.nomeEl, t.tempoEl,
       h('button', { class: 'btn gray', onClick: fermaTenuta }, 'Ferma'));
     const passo = t.passi[t.i];
-    t.nomeEl.textContent = passo.nome;
+    t.nomeEl.textContent = nomePasso(passo, faseRitmo(t, Date.now()), t.ritmo);
     t.tempoEl.textContent = clock(Math.max(0, t.endsAt - Date.now()) + 999);
     return box;
   }
