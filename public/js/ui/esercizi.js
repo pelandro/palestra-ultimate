@@ -12,12 +12,15 @@ import { mappaEsercizio } from './mappaMuscoli.js';
 
 // Il catalogo si apre per movimento (0.50): una riga per gruppo con il numero di esercizi; ricerca e filtri valgono su tutti.
 // `#/esercizi/per/<movimento>` mostra quel gruppo, `…/per/tutti` l'elenco completo.
+// «Indietro» da un esercizio torna alla lista da cui si è partiti (con il punto di scorrimento).
+let ultimaLista = { href: '#/esercizi', label: 'Schede' };
 export async function list_(ctx, params = {}) {
   const { repo } = ctx;
   const [all, settings, workouts, profile] = await Promise.all([repo.listExercises(), repo.getSettings(), repo.listWorkouts(), repo.getProfile()]);
   const movimento = MOVIMENTI.find((m) => m.id === params.m);
   const voci = movimento ? all.filter((e) => nelMovimento(e, movimento.id)) : all;
   const ammessi = new Set(voci.map((e) => e.id));
+  ultimaLista = params.m ? { href: `#/esercizi/per/${params.m}`, label: 'Esercizi' } : { href: '#/esercizi', label: 'Schede' };
   const indice = () => h('div', null,
     list(...indiceMovimenti(all).map((m) => cell({ title: m.nome, sub: m.esempi.join(', '), value: String(m.n), href: `#/esercizi/per/${m.id}`, label: `${m.nome}: ${m.n} esercizi` }))),
     h('div', { class: 'mt-3' }, list(cell({ title: 'Tutti gli esercizi', value: String(all.length), href: '#/esercizi/per/tutti' }))));
@@ -43,7 +46,7 @@ export const dettaglioDati = (ctx, params) => pagina(ctx, params, 'dati');
 async function pagina(ctx, { id, query }, vistaIniziale) {
   const { repo } = ctx;
   const daProgressi = vistaIniziale === 'dati';
-  const indietro = daProgressi ? { href: '#/progressi/esercizi', label: 'Progressi' } : { href: '#/esercizi', label: 'Schede' };
+  const indietro = daProgressi ? { href: '#/progressi/esercizi', label: 'Progressi' } : ultimaLista;
   const all = await repo.listExercises({ withArchived: true });
   const ex = all.find((e) => e.id === id);
   if (!ex) return page({ title: 'Esercizio', back: indietro }, empty('info', 'Non trovato', 'Questo esercizio non è nel catalogo.'));
