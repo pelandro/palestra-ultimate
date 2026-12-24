@@ -2,6 +2,7 @@
 import { copiaAutomatica } from './ui/copiaAutomatica.js';
 import { openBackend } from './data/backends.js';
 import { createRepo } from './data/repo.js';
+import { creaEmergenza, recuperaEmergenza } from './ui/emergenza.js';
 import { h, clear, icon, skeleton, toast, chiudiPannelli, pannelliAperti, chiudiPannelliConConferma } from './ui/kit.js';
 import * as oggi from './ui/oggi.js';
 import * as calendario from './ui/calendario.js';
@@ -268,6 +269,9 @@ async function boot() {
   const backend = await openBackend();
   app.repo = createRepo(backend);
   if (backend.fallbackReason) app.warn = 'Archivio del dispositivo non disponibile: i dati NON vengono conservati alla chiusura. Esporta spesso un backup.';
+  // una seduta che l'archivio non era riuscito a salvare torna al suo posto prima di disegnare le schermate
+  let recuperata = null;
+  if (backend.kind === 'indexeddb') recuperata = await recuperaEmergenza(app.repo, creaEmergenza()).catch(() => null);
   app.repo.verificaIntegrita().catch(() => { /* il controllo è un aiuto: se fallisce l'app funziona lo stesso */ });
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
@@ -280,6 +284,7 @@ async function boot() {
   restMini.avvia(app);
   registraSW();
   await render();
+  if (recuperata) toast('Ho recuperato la seduta che non si era salvata');
   // Dati Garmin: aggiornamento automatico (solo se collegato e se serve); la pagina Progressi si ridisegna se è aperta e senza pannelli
   const ridisegnaSeServe = () => { if ((location.hash.startsWith('#/progressi') || location.hash === '' || location.hash.startsWith('#/oggi') || location.hash.startsWith('#/calendario')) && !document.querySelector('#layer .sheet')) render(); };
   const garminAuto = () => garmin.aggiornaSeServe({ repo: app.repo }, { dopo: ridisegnaSeServe });

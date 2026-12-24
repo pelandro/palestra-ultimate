@@ -298,7 +298,15 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
 - **Resta**: in tutti gli altri casi (ripetizioni sotto il massimo della fascia: si sale di ripetizioni prima del carico; sforzo non
   registrato; carico appena cambiato; fase di gara).
 - **Scendi**: 2 sedute di fila con sforzo oltre l'obiettivo o ripetizioni sotto la fascia.
-- **Varia**: stallo documentato, cioè 4 sedute senza miglioramento della stessa misura; nelle fasi che fermano gli aumenti (gara vicina, torneo, rientro, sforzo molto alto) l'esito è «resta»: niente novità.
+- **Varia**: stallo documentato, cioè `stallo.sedute` (4) sedute **allo stesso carico** senza più ripetizioni per serie né uno sforzo
+  più basso di almeno `stallo.rpeMeno` punti. Un aumento di carico nel mezzo non è mai uno stallo (le ripetizioni ripartono dal basso:
+  è il metodo). Si guarda solo per i lavori di forza principali e complementari: in prevenzione, core, equilibrio, salti e tenute
+  restare uguali è normale. Nelle fasi che fermano gli aumenti (gara vicina, partita tra poco, torneo, rientro, sforzo molto alto)
+  l'esito è «resta»: niente novità.
+- **Senza RPE** non si decide al posto dell'utente: quando il massimo della fascia è raggiunto per le sedute richieste ma manca lo
+  sforzo, in seduta si chiede «quante ripetizioni avevi ancora?». Con un RPE obiettivo servono le ripetizioni di riserva
+  corrispondenti (RPE 8 → 2), senza obiettivo almeno `progressione.margineMinimo`; solo allora compare la proposta, da toccare. La
+  risposta si conserva nella seduta di oggi (`caricoProposto.margineRisposta`): lo storico delle sedute precedenti non si tocca.
 - **Chiedi**: esercizio saltato in 2 delle ultime 3 sedute: l'app chiede il perché e offre alternative, non lo presume.
 - Le sedute saltate non si recuperano; quelle parziali contano solo per le serie fatte.
 
@@ -318,7 +326,13 @@ Anche le proposte di Claude sono controllate: un principale tolto o sostituito s
 ## Calendario
 
 `fase.js` deduce la fase dagli eventi reali: *lontano dalle gare*, *avvicinamento*, *settimana di gara*, *durante il torneo*,
-*dopo il torneo*, *nessuna gara in calendario* (la fase non si può dedurre). Nessuna durata o percentuale fissa per fase: le
+*prima di una partita*, *dopo il torneo*, *nessuna gara in calendario* (la fase non si può dedurre).
+
+**Tornei e campionato.** Avvicinamento (`fase.giorniAvvicinamento`), settimana di gara e rientro valgono per i **tornei** e per le
+partite segnate come «Principale». Le altre partite (campionato) contano solo nei `fase.giorniPrimaPartita` giorni prima (niente
+aumenti, poche serie pesanti): altrimenti con una partita a settimana non si salirebbe mai per tutta la stagione. Prima di una
+partita l'invito a ridurre le serie compare in Oggi solo se l'hai segnata come «Principale» o «Importante». È una **scelta
+applicata**; una gara «Secondaria» non cambia nulla. Nessuna durata o percentuale fissa per fase: le
 indicazioni sono qualitative («valuta di…») e l'unico effetto automatico è che **non è il momento di aumentare i carichi**.
 Lo stesso vale con sforzo percepito molto alto nelle ultime sedute o carico sportivo registrato molto più alto del solito.
 Nei tornei si usa il carico reale di ogni giornata (mai un valore ripartito presentato come reale). Il **diario del recupero** è
@@ -409,8 +423,10 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `carico.passoManubriKg` | 2 | scelta applicata | Salto minimo con manubri e kettlebell. |
 | `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola. |
 | `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
+| `progressione.margineMinimo` | 2 | scelta applicata | Senza un RPE obiettivo, dopo la domanda «quante ripetizioni avevi ancora?» servono almeno 2 ripetizioni di riserva per proporre un aumento. |
 | `progressione.seduteQualita` | 4 | scelta applicata | Salti, lanci senza carico e mobilità: dopo 4 sedute con tutte le serie completate si propone una variante più impegnativa (da semplice a complesso). Si valutano dalla qualità, non dalle ripetizioni: le ricerche non danno un numero di sedute. |
 | `stallo.sedute` | 4 | scelta applicata | Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l'ottava e la dodicesima (MB24). |
+| `stallo.rpeMeno` | 1 | scelta applicata | Stesso carico e stesse ripetizioni con uno sforzo (RPE) più basso di almeno 1 punto contano come progresso, non come stallo. |
 | `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
 | `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
 | `volume.contattiPlioSeduta` | 80 | scelta applicata | Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21). |
@@ -423,6 +439,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell'app. |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
+| `fase.giorniPrimaPartita` | 2 | scelta applicata | Una partita non «Principale» non apre i 14 giorni di avvicinamento: conta solo nei 2 giorni prima (niente aumenti), coerente con le 48 ore di MB25. Altrimenti con una partita a settimana non si salirebbe mai. |
 | `fase.giorniDopoTorneo` | 4 | scelta applicata | Nei 4 giorni dopo un torneo si valuta il rientro. |
 | `carico.giorniFinestra` | 7 | scelta applicata | Il carico recente si guarda sugli ultimi 7 giorni (non sulla settimana di calendario): di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota. |
 | `carico.finestrePrecedenti` | 3 | scelta applicata | Il «solito» dell'atleta è la media dei 3 periodi di 7 giorni precedenti (o delle 3 settimane precedenti nei Progressi), contando solo quelli con carico registrato. |

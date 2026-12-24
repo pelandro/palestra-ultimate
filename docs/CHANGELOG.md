@@ -1,5 +1,28 @@
 # Cronologia delle modifiche
 
+## 0.45.0
+
+Affidabilità dei dati e della progressione, campionato, fine seduta.
+
+**Dati al sicuro**
+- Se iOS chiude l'archivio mentre l'app è aperta, l'app **lo riapre e ripete la scrittura**: prima ogni «riprova» falliva fino al riavvio.
+- Una scrittura è riuscita solo quando la transazione è confermata; una lettura o scrittura che non risponde scade invece di restare appesa.
+- Se non si riesce a salvare la seduta, compare un avviso fisso con «Riprova» e «Ricarica l'app», e una copia di emergenza resta sul telefono: alla riapertura la seduta si recupera (solo se più recente di quella salvata).
+
+**Progressione**
+- Niente più **falsi stalli**: «Varia» compare solo dopo 4 sedute di un lavoro di forza allo stesso carico, senza più ripetizioni per serie né meno fatica. Chi aumenta di carico riparte dal basso senza essere segnalato; prevenzione, core, equilibrio, salti e tenute non vanno mai in stallo.
+- **Senza RPE** l'app chiede «quante ripetizioni avevi ancora?» e, se bastano, propone l'aumento da toccare.
+
+**Campionato**
+- I 14 giorni di avvicinamento e il rientro valgono per i tornei e le partite «Principale». Una partita normale ferma gli aumenti solo nei 2 giorni prima (scelta dell'app): prima, con una partita a settimana, non si saliva mai.
+
+**Fine seduta**
+- Dopo l'ultima serie «Annulla» sta sotto «Termina la seduta», che resta visibile e non coperto da un avviso.
+- Dopo «Salva» si torna in cima al riepilogo; «Rispetto all'ultima volta» mostra solo ciò che è cambiato.
+
+**Garmin**
+- Il codice del Worker (`garmin-worker/`) sta nello stesso ramo dell'app.
+
 ## 0.44.0
 
 Revisione dei grafici: forma scelta in base a ciò che i dati devono dire, scale su numeri tondi, nessun numero ripetuto.

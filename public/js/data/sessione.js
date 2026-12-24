@@ -29,7 +29,7 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
   const formula = plan ? caricoSuggerito(rif, plan, { passo }) : null;
   const out = {
     ...istantanea(rif),
-    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli } : null,
+    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
     formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
     formulaNota: formula && !formula.kg ? formula.ragione : null,
     fase: ctx.fase.fase,

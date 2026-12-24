@@ -9,6 +9,7 @@ import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, riscaldam
 import { describePlan, newPrescription } from '../core/programs.js';
 import { formatDate, dateStr } from '../core/dates.js';
 import { entryFor } from '../data/sessione.js';
+import { creaEmergenza } from './emergenza.js';
 import { indicazioneFase, FASI } from '../core/fase.js';
 import { sequenzaSerie, compagno, recuperoDelGiro, normalizzaRighe } from '../core/superset.js';
 import { tocco, conferma, compare, vibra, riduci } from './movimento.js';
@@ -22,7 +23,8 @@ import { preferitiPerSostituzione } from '../core/alternative.js';
 import { usaDischi, dischiPerLato, testoDischi, normalizzaDischi, BARRA_PREDEFINITA, DISCHI_PREDEFINITI } from '../core/dischi.js';
 import { rampaRiscaldamento } from '../core/rampa.js';
 import { p as par } from '../core/parametri.js';
-import { faseDelGiorno } from '../core/fase.js';
+import { faseDelGiorno, FASI_SENZA_AUMENTI } from '../core/fase.js';
+import { margineBasta } from '../core/progressione.js';
 import { ruoloDi } from '../core/catalog.js';
 
 const nowIso = () => new Date().toISOString();
@@ -64,6 +66,7 @@ function beep() {
 // si rilegge solo dopo che le scritture già partite sono finite (altrimenti si leggerebbe uno stato vecchio e la scrittura
 // successiva cancellerebbe quella ancora in corso).
 let codaSalvataggi = Promise.resolve();
+const emergenza = creaEmergenza();
 
 export async function view(ctx, { id }) {
   const { repo, app } = ctx;
@@ -96,6 +99,8 @@ export async function view(ctx, { id }) {
   // (0.42.0) «Annulla» dopo «Fatta» sta dentro il timer appena partito per qualche secondo, invece di un avviso sopra il timer
   let annullaNelTimer = null; // { rest, testo, fn, fino }
   const DURATA_ANNULLA_MS = 5000; // tempo per correggere un tocco sbagliato (scelta di interfaccia, non decisionale)
+  // dopo l'ultima serie «Annulla» sta sotto «Termina la seduta»: un avviso in basso coprirebbe proprio quel pulsante
+  let annullaFinale = null; // () => void
   let tenuta = null; // conto alla rovescia di una serie a tempo: { uid, eid, passi, i, endsAt, tempoEl, nomeEl }
   let tenutaTick = null;
   let recBtn = null; // pulsante «Avvia il recupero» nella barra
@@ -119,8 +124,8 @@ export async function view(ctx, { id }) {
   const faseBox = h('div');
   const gettoneFase = () => {
     const f = faseSeduta;
-    if (!live() || !f || !['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(f.fase)) return null;
-    const testo = f.fase === 'dopo-torneo' ? 'Dopo la gara' : f.fase === 'torneo' || f.giorni === 0 ? 'Giorno di gara' : `Gara tra ${f.giorni} g`;
+    if (!live() || !f || !FASI_SENZA_AUMENTI.includes(f.fase)) return null;
+    const testo = f.fase === 'dopo-torneo' ? 'Dopo la gara' : f.fase === 'torneo' || f.giorni === 0 ? 'Giorno di gara' : f.fase === 'vigilia-partita' ? `Partita tra ${f.giorni} g` : `Gara tra ${f.giorni} g`;
     return h('button', { class: 'chip gettone-fase', 'aria-label': `${testo}: che cosa significa`, onClick: () => apriInfo(FASI[f.fase], [indicazioneFase(f.fase)]) }, h('span', null, testo));
   };
   root.append(bar, faseBox, summaryBox, listBox, foot);
@@ -143,13 +148,25 @@ export async function view(ctx, { id }) {
     clearTimeout(attesaSalvataggio);
     attesaSalvataggio = setTimeout(() => { if (state.cls === '') showSaved(); }, 800); // se è lento lo dice, altrimenti niente lampeggi
     const esito = codaSalvataggi.then(() => repo.saveWorkout(snapshot)).then(
-      (rec) => { w = { ...w, updatedAt: rec.updatedAt }; state = { text: 'Salvato', cls: 'ok' }; showSaved(); return true; },
-      () => { state = { text: 'Non salvato · riprova', cls: 'err' }; showSaved(); return false; },
+      (rec) => { w = { ...w, updatedAt: rec.updatedAt }; state = { text: 'Salvato', cls: 'ok' }; showSaved(); emergenza.togli(snapshot.id); mostraAllarme(null); return true; },
+      () => { state = { text: 'Non salvato · riprova', cls: 'err' }; showSaved(); mostraAllarme(emergenza.salva(snapshot, nowIso())); return false; },
     );
     codaSalvataggi = esito;
     return esito;
   }
   savedEl.addEventListener('click', () => { if (state.cls === 'err') persist(); });
+  // Se l'archivio non risponde nemmeno dopo la riapertura, la seduta è messa da parte (ui/emergenza.js) e si può ricaricare senza
+  // perdere nulla. Sta nella barra, sempre visibile. `copiata`: null = tutto a posto, altrimenti se la copia è riuscita.
+  const allarme = h('div', { class: 'notice danger allarme-salvataggio', role: 'alert', hidden: true });
+  function mostraAllarme(copiata) {
+    allarme.hidden = copiata == null;
+    if (copiata == null) { allarme.replaceChildren(); return; }
+    replace(allarme, icon('attenzione'), h('div', null,
+      h('p', null, copiata ? 'L\'archivio del telefono non risponde. Ho messo da parte una copia di questa seduta: ricarica l\'app per salvarla.' : 'L\'archivio del telefono non risponde e non riesco a mettere da parte una copia. Non chiudere l\'app.'),
+      h('div', { class: 'row gap-2 mt-2' },
+        h('button', { class: 'btn sm gray', onClick: () => persist() }, 'Riprova'),
+        copiata ? h('button', { class: 'btn sm gray', onClick: () => location.reload() }, 'Ricarica l\'app') : null)));
+  }
 
   // La prossima serie da fare, nell'ordine di esecuzione: esercizio per esercizio, oppure a giri tra i due esercizi di un superset.
   function firstUndone() {
@@ -329,7 +346,8 @@ export async function view(ctx, { id }) {
           ? h('div', { class: 'meta' }, icon('orologio'), elapsed, h('span', null, '·'), h('span', { class: 'num' }, planned ? `${cs.fatte}/${planned} serie` : `${cs.fatte} serie`), savedEl, gettoneFase())
           : h('div', { class: 'meta' }, h('span', null, formatDate(w.date, { weekday: true })), savedEl)),
       live() ? h('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Serie svolte', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: `width:${pct}%` })) : null,
-      live() ? oraRiga() : null);
+      live() ? oraRiga() : null,
+      allarme);
     osservaPannello(live() ? root.querySelector('.panel') : null);
     drawFoot();
     bar.querySelector('.meta svg')?.setAttribute('style', 'width:15px;height:15px');
@@ -560,12 +578,23 @@ export async function view(ctx, { id }) {
     // «resta a questo carico» non si mostra: è già quello di partenza, il «perché» sta nel menu dell'esercizio
     else if (dec?.azione === 'chiedi') testo = 'Lo hai saltato spesso: vuoi cambiarlo?';
     else if (c.formula && !c.ultimo) { proposto = c.formula.kg; etichetta = 'Suggerito'; testo = 'Dal tuo massimale, per questa prescrizione.'; }
+    // senza RPE l'app non sa quanto fosse facile: chiede le ripetizioni che avanzavano e, se bastano, propone l'aumento
+    const margine = dec?.margine;
+    let chiede = false;
+    let salita = dec?.azione === 'aumenta';
+    if (margine && !proposto && !testo) {
+      const risposta = c.margineRisposta?.v;
+      if (risposta == null) { chiede = true; testo = `In cima alla fascia a ${kgFmt(margine.da)} kg: quante ripetizioni avevi ancora?`; }
+      else if (margineBasta(risposta, margine.rpe)) { proposto = margine.a; etichetta = 'Prova'; salita = true; testo = 'Con quel margine puoi salire.'; }
+      else testo = `Resta a ${kgFmt(margine.da)} kg: sali quando ti avanzano più ripetizioni.`;
+    }
     if (!proposto && !testo) return null;
-    const aumento = dec?.azione === 'aumenta';
+    const aumento = salita;
     const riduzione = dec?.azione === 'riduci';
-    const ripetizioni = aumento ? dec.ripetizioni ?? e.plan?.repsMin : !riduzione ? e.plan?.repsMin : null;
+    const ripetizioni = aumento ? margine?.ripetizioni ?? dec.ripetizioni ?? e.plan?.repsMin : !riduzione ? e.plan?.repsMin : null;
+    const da = margine?.da ?? dec?.da ?? null;
     const inAttesa = lav.filter((s) => !s.done);
-    const allineate = inAttesa.every((s) => s.load == null || dec?.da == null || s.load === dec.da || s.load === proposto);
+    const allineate = inAttesa.every((s) => s.load == null || da == null || s.load === da || s.load === proposto);
     const ammissibili = inAttesa.filter((s) => !s.caricoManuale && (!ripetizioni || !s.doseManuale)
       && (!(s.load > 0) || s.autoLoad) && (!riduzione || s.load > proposto) && (!aumento || s.load == null || s.load < proposto));
     const modificabili = new Set(ammissibili.map((s) => s.id));
@@ -584,8 +613,11 @@ export async function view(ctx, { id }) {
     const nSerie = unitaSerie(e).filter((u) => u.righe.some((s) => modificabili.has(s.id))).length;
     const valida = proposto && allineate && nSerie > 0 && !e.stopped;
     const obiettivo = ripetizioni ? ' × ' + ripetizioni + (e.plan?.rpe ? ' · RPE ' + e.plan.rpe : '') : '';
+    const rispondi = (v) => { mutateEntry(e.id, (x) => ({ ...x, caricoProposto: { ...x.caricoProposto, margineRisposta: { v, at: nowIso() } } })); redrawEntry(e.id); drawBar(); };
     return h('div', { class: 'proposta' },
       h('p', null, proposto && !applicata && !valida ? 'Mantieni i valori della seduta. La proposta non si applica ai carichi diversi o modificati a mano.' : testo),
+      chiede && !e.stopped ? h('div', { class: 'chips wrap margine mb-2', role: 'group', 'aria-label': 'Ripetizioni che avanzavano' },
+        [[0, '0'], [1, '1'], [2, '2'], [3, '3 o più']].map(([v, l]) => h('button', { class: 'chip', onClick: () => rispondi(v) }, l))) : null,
       h('div', { class: 'row wrap gap-2' },
         valida && !applicata ? h('button', { class: 'chip proposta-obiettivo', 'aria-label': `${etichetta} ${kgFmt(proposto)} chilogrammi sulle serie da fare`, onClick: applica }, etichetta + ' ' + kgFmt(proposto) + ' kg' + obiettivo) : null,
         proposto && applicata ? h('span', { class: 'tag' }, `${kgFmt(proposto)} kg applicato`) : null,
@@ -883,7 +915,7 @@ export async function view(ctx, { id }) {
       redrawAll(); drawBar();
       requestAnimationFrame(mostraAttiva);
     };
-    const testo = !active ? 'Tutte le serie fatte: puoi terminare la seduta' : u.warmup ? 'Riscaldamento fatto' : chiusa ? `Serie ${numero} fatta: esercizio completato` : `Serie ${numero} fatta`;
+    const testo = u.warmup ? 'Riscaldamento fatto' : chiusa ? `Serie ${numero} fatta: esercizio completato` : `Serie ${numero} fatta`;
     // (0.42.0) con il recupero appena partito «Annulla» sta nel timer (un avviso in più lo copriva); altrimenti l'avviso di sempre
     if (restNuovo && w.rest === restNuovo) {
       document.querySelectorAll('#layer .toast[data-solo-qui]').forEach((t) => t.remove()); // un «Annulla» solo: quello dell'ultima serie
@@ -891,8 +923,21 @@ export async function view(ctx, { id }) {
       drawRest();
     } else {
       if (annullaNelTimer) { annullaNelTimer = null; drawRest(); } // l'«Annulla» del timer era della serie prima: ne resta uno solo
-      toast(testo, { action: { label: 'Annulla', fn: annulla }, soloQui: true });
+      if (active) { toast(testo, { action: { label: 'Annulla', fn: annulla }, soloQui: true }); return; }
+      document.querySelectorAll('#layer .toast[data-solo-qui]').forEach((t) => t.remove());
+      annullaFinale = () => { annullaFinale = null; annulla(); };
+      chiaveFoot = '';
+      drawFoot();
+      requestAnimationFrame(mostraFine);
     }
+  }
+  // Porta in vista «Termina la seduta», scorrendo solo #view.
+  function mostraFine() {
+    const sc = document.getElementById('view');
+    if (!sc || !foot.firstElementChild) return;
+    const basso = Math.min(sc.getBoundingClientRect().bottom, dockOn() && !dockBox.hidden ? dockBox.getBoundingClientRect().top : innerHeight) - 16;
+    const delta = foot.getBoundingClientRect().bottom - basso;
+    if (delta > 4) sc.scrollBy({ top: delta, behavior: riduci() ? 'auto' : 'smooth' });
   }
 
   // «Aggiungi serie»: nei lavori unilaterali è una serie intera (Dx e Sx), negli altri una riga. I valori partono da quelli dell'ultima serie di lavoro.
@@ -1150,7 +1195,9 @@ export async function view(ctx, { id }) {
         document.body.classList.remove('has-rest');
         // se la scrittura non è riuscita non si dice «salvata»: la schermata si ricarica dall'archivio e mostra lo stato vero
         toast(!ok ? 'Non sono riuscito a salvare: riprova' : status === 'saltata' ? 'Seduta segnata come saltata' : 'Seduta salvata');
-        ctx.render();
+        const sc = document.getElementById('view');
+        if (sc) sc.scrollTop = 0; // il riepilogo sta in cima: non si resta in fondo alla pagina
+        await ctx.render();
       };
       // (append di DOM scrive «null» per un valore assente: gli elementi facoltativi si filtrano)
       dettagli.append(...[
@@ -1191,13 +1238,22 @@ export async function view(ctx, { id }) {
         h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo della seduta'), h('div', { class: 'mid' }, w.sessionRpe ? `${w.sessionRpe}/10` : '—'))),
       recs.length ? h('div', { class: 'card mb-3' }, cardHead('medaglia', 'Nuovi record misurati', { tint: 't-torneo' }),
         recs.map((r) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted fw-5' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
-      confronti.length ? h('div', { class: 'card mb-3' }, cardHead('tendenza', 'Rispetto all\'ultima volta', { tint: 't-gym' }),
-        confronti.slice(0, 6).map((c) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, c.nome), h('b', { class: 'num' }, c.testo))),
-        confronti.length > 6 ? h('p', { class: 'foot mt-1' }, `e altri ${confronti.length - 6} esercizi`) : null,
-        h('p', { class: 'foot mt-1' }, 'Solo un confronto dei numeri, esercizio per esercizio.')) : null,
+      confronti.length ? confrontoCard(confronti) : null,
       w.note ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, w.note)) : null,
       w.skipReason ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Motivo'), h('p', null, w.skipReason)) : null,
       w.movedTo ? h('div', { class: 'card mb-3' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null);
+  }
+
+  // Solo ciò che è cambiato: gli esercizi uguali all'ultima volta si contano in una riga, senza ripetere i numeri.
+  function confrontoCard(confronti) {
+    const diversi = confronti.filter((c) => c.verso !== 0);
+    const uguali = confronti.length - diversi.length;
+    const resto = [diversi.length > 6 ? `altri ${diversi.length - 6} con differenze` : null,
+      uguali && diversi.length ? `${uguali} come l'ultima volta` : null].filter(Boolean);
+    return h('div', { class: 'card mb-3' }, cardHead('tendenza', 'Rispetto all\'ultima volta', { tint: 't-gym' }),
+      diversi.slice(0, 6).map((c) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, c.nome), h('b', { class: 'num' }, c.testo))),
+      diversi.length ? null : h('p', null, `Stessi numeri dell'ultima volta (${uguali} ${uguali === 1 ? 'esercizio' : 'esercizi'}).`),
+      resto.length ? h('p', { class: 'foot mt-1' }, resto.join(' · ')) : null);
   }
 
   // Azioni della seduta: le rare (data, esito, riapertura, annullamento) stanno qui, mai a tutta larghezza in fondo alla pagina.
@@ -1231,12 +1287,14 @@ export async function view(ctx, { id }) {
   function drawFoot() {
     const items = [];
     const tutteFatte = live() && !active && w.entries.some((e) => !e.skipped && unitaSerie(e).some((u) => !u.warmup));
-    const chiave = `${w.status}|${tutteFatte}`;
+    if (!tutteFatte) annullaFinale = null;
+    const chiave = `${w.status}|${tutteFatte}|${!!annullaFinale}`;
     if (chiave === chiaveFoot) return;
     chiaveFoot = chiave;
     if (live()) {
       items.push(h('button', { class: 'btn gray block', onClick: addExercise }, icon('piu'), 'Aggiungi esercizio'));
       if (tutteFatte) items.push(h('button', { class: 'btn primary block', style: 'min-height:56px', onClick: finishSheet }, 'Termina la seduta'));
+      if (annullaFinale) items.push(h('button', { class: 'btn plain block annulla-finale', onClick: () => annullaFinale?.() }, 'Annulla l\'ultima serie'));
     } else if (w.status === 'annullata') {
       items.push(h('button', { class: 'btn primary block', onClick: async () => { await repo.restoreWorkout(w.id); toast('Seduta ripristinata'); ctx.render(); } }, icon('ripristina'), 'Ripristina la seduta'));
     }

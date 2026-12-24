@@ -94,3 +94,17 @@ test('seduta pesante per le gambe nello stesso giorno di un allenamento di Ultim
 test('ogni fase ha un\'etichetta e un testo', () => {
   for (const k of Object.keys(FASI)) assert.ok(FASI[k].length > 3);
 });
+
+test('campionato: una partita non «Principale» ferma gli aumenti solo nei giorni subito prima', () => {
+  const partita = (date, priority = '') => ev({ date, type: 'partita', priority });
+  const lontana = faseDelGiorno({ today: oggi, events: [partita('2026-11-14')] });
+  assert.equal(lontana.fase, 'lontano');
+  assert.equal(lontana.consentiAumenti, true);
+  const vicina = faseDelGiorno({ today: oggi, events: [partita('2026-11-12')] });
+  assert.equal(vicina.fase, 'vigilia-partita');
+  assert.equal(vicina.consentiAumenti, false);
+  // il giorno dopo una partita di campionato non c'è «rientro»
+  assert.equal(faseDelGiorno({ today: oggi, events: [{ ...partita('2026-11-09'), status: 'svolto' }] }).fase, 'lontano');
+  // una partita segnata «Principale» conta come un torneo
+  assert.equal(faseDelGiorno({ today: oggi, events: [partita('2026-11-18', 'A')] }).fase, 'avvicinamento');
+});

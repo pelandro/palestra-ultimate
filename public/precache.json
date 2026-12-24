@@ -75,6 +75,7 @@
   "js/ui/copiaAutomatica.js",
   "js/ui/dom.js",
   "js/ui/elencoEsercizi.js",
+  "js/ui/emergenza.js",
   "js/ui/esercizi.js",
   "js/ui/garmin.js",
   "js/ui/gesti.js",

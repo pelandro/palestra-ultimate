@@ -22,8 +22,10 @@ export const PARAMETRI = {
   // ---- Progressione
   'progressione.sedute': { v: 2, fonte: 'scelta', nota: 'Servono almeno 2 sedute coerenti prima di proporre un aumento: mai una sola.' },
   'progressione.eccessoRpe': { v: 1, fonte: 'scelta', nota: 'Sforzo oltre l\'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre.' },
+  'progressione.margineMinimo': { v: 2, fonte: 'scelta', nota: 'Senza un RPE obiettivo, dopo la domanda «quante ripetizioni avevi ancora?» servono almeno 2 ripetizioni di riserva per proporre un aumento.' },
   'progressione.seduteQualita': { v: 4, fonte: 'scelta', nota: "Salti, lanci senza carico e mobilità: dopo 4 sedute con tutte le serie completate si propone una variante più impegnativa (da semplice a complesso). Si valutano dalla qualità, non dalle ripetizioni: le ricerche non danno un numero di sedute." },
   'stallo.sedute': { v: 4, fonte: 'scelta', nota: 'Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l\'ottava e la dodicesima (MB24).' },
+  'stallo.rpeMeno': { v: 1, fonte: 'scelta', nota: 'Stesso carico e stesse ripetizioni con uno sforzo (RPE) più basso di almeno 1 punto contano come progresso, non come stallo.' },
   'saltato.finestra': { v: 3, fonte: 'scelta', nota: 'Finestra delle ultime 3 sedute in cui era previsto l\'esercizio, per contare quante volte è stato saltato.' },
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
 
@@ -42,6 +44,7 @@ export const PARAMETRI = {
   // ---- Calendario
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },
+  'fase.giorniPrimaPartita': { v: 2, fonte: 'scelta', nota: 'Una partita non «Principale» non apre i 14 giorni di avvicinamento: conta solo nei 2 giorni prima (niente aumenti), coerente con le 48 ore di MB25. Altrimenti con una partita a settimana non si salirebbe mai.' },
   'fase.giorniDopoTorneo': { v: 4, fonte: 'scelta', nota: 'Nei 4 giorni dopo un torneo si valuta il rientro.' },
   'campo.giorniPromemoria': { v: 2, fonte: 'scelta', nota: "Un allenamento di Ultimate abituale (giorni di campo del profilo) non registrato si ricorda in Oggi nei 2 giorni successivi, poi il promemoria sparisce: dopo, minuti e fatica sono difficili da ricordare." },
   'carico.giorniFinestra': { v: 7, fonte: 'scelta', nota: 'Il carico recente si guarda sugli ultimi 7 giorni (non sulla settimana di calendario): di lunedì, dopo un fine settimana duro, la settimana di calendario sarebbe ancora vuota.' },

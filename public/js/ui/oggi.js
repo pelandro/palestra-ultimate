@@ -95,7 +95,8 @@ function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const fase = faseDelGiorno({ today, events: data.events, workouts: data.workouts });
     const progDi = data.programs.find((q) => q.id === pending.programId);
     const blocco = progDi ? statoBlocco({ program: progDi, today }) : null;
-    const adattaFase = !!(seduta && fase.evento && ['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase));
+    // prima di una partita di campionato l'invito a ridurre compare solo se l'hai segnata come importante: ogni settimana non si legge più
+    const adattaFase = !!(seduta && fase.evento && (['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase) || (fase.fase === 'vigilia-partita' && ['A', 'B'].includes(fase.evento.priorita))));
     // ultima settimana del blocco più leggera (se l'utente l'ha chiesta): si propone di ridurre le serie, la scelta resta sua
     const adatta = adattaFase || !!(seduta && blocco?.scarico);
     const ridotta = adatta ? sedutaAlleggerita(seduta, exMap) : null;

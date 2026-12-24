@@ -1,4 +1,5 @@
 // Profilo: dati atleta (vuoti finché non li inserisci), test, impostazioni, backup e ripristino.
+import { creaEmergenza } from './emergenza.js';
 import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info } from './kit.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
@@ -373,7 +374,7 @@ async function restore(file, ctx, fileAttuali) {
       h('button', { class: 'btn danger block', onClick: async () => {
         const res = await repo.importBackup(obj);
         close();
-        if (res.ok) { toast('Backup ripristinato'); ctx.app.settings = await repo.getSettings(); applyTheme(ctx.app.settings.theme); ctx.render(); } else toast('Ripristino non riuscito');
+        if (res.ok) { creaEmergenza().togli(); toast('Backup ripristinato'); ctx.app.settings = await repo.getSettings(); applyTheme(ctx.app.settings.theme); ctx.render(); } else toast('Ripristino non riuscito');
       } }, 'Sostituisci'))), { label: 'Ripristinare questo backup?' });
 }
 

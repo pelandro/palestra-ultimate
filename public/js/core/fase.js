@@ -15,12 +15,17 @@ export const FASI = {
   avvicinamento: 'Avvicinamento a una gara',
   'settimana-gara': 'Settimana di gara',
   torneo: 'Giorno di gara',
+  'vigilia-partita': 'Prima di una partita',
   'dopo-torneo': 'Dopo una gara',
   'senza-calendario': 'Nessuna gara in calendario',
 };
 
 const gara = (e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.priority !== 'C';
+// Gare «grandi»: tornei e partite segnate come Principale. Aprono avvicinamento, settimana di gara e rientro; le altre partite
+// (campionato) contano solo nei giorni immediatamente prima.
+const grande = (e) => e.type === 'torneo' || e.priority === 'A';
 const fine = (e) => e.endDate || e.date;
+export const FASI_SENZA_AUMENTI = ['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo', 'vigilia-partita'];
 
 // Indicazioni per fase: testi qualitativi, con il perché. `ruoli`: che cosa vale per ogni ruolo di esercizio.
 const INDICAZIONI = {
@@ -38,6 +43,11 @@ const INDICAZIONI = {
     testo: 'Settimana di gara: poche serie di qualità, nessuna novità e niente cedimento. Evita forza pesante e salti intensi nelle 48 ore prima della gara. La palestra non deve togliere energie al campo.',
     perche: 'Con la gara vicina conta arrivare freschi: tra i tecnici la pratica più comune è lasciare 48 ore tra forza o potenza e gara (MB25); non c\'è una regola dimostrata per l\'Ultimate (MB18).',
     ruoli: { principale: 'Mantieni, con poche serie e carichi che non stancano; non farlo nelle 48 ore prima della gara.', potenza: 'Mantieni la qualità: poche ripetizioni, massima intenzione, non nelle 48 ore prima della gara.', complementare: 'Valuta di saltarlo o ridurlo.', prevenzione: 'Mantienilo, è leggero.' },
+  },
+  'vigilia-partita': {
+    testo: 'Partita tra poco: non aumentare i carichi, poche serie pesanti per le gambe e niente salti intensi. Il resto della settimana si progredisce normalmente.',
+    perche: 'Tra forza o potenza per le gambe e una partita i tecnici lasciano di solito 48 ore (MB25). Con una partita a settimana conta la distanza dalla seduta, non tutta la settimana: è una scelta dell\'app.',
+    ruoli: { principale: 'Poche serie, carichi che non stancano.', potenza: 'Poche ripetizioni di qualità.', complementare: 'Valuta di ridurlo.', prevenzione: 'Mantienilo, è leggero.' },
   },
   torneo: {
     testo: 'Gara in corso: il carico di gioco è alto. In palestra, se c\'è, solo mantenimento breve; guarda il carico reale di ogni giornata.',
@@ -94,11 +104,15 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
 
   const inCorso = gare.find((e) => e.date <= today && fine(e) >= today && e.status !== 'saltato');
   const prossime = gare.filter((e) => e.date > today && e.status === 'programmato').sort((a, b) => a.date.localeCompare(b.date));
-  const appenaFinito = gare.filter((e) => fine(e) < today && e.status === 'svolto' && daysBetween(fine(e), today) <= p('fase.giorniDopoTorneo')).sort((a, b) => fine(b).localeCompare(fine(a)))[0];
+  const grandeProssima = prossime.find(grande);
+  const partitaVicina = prossime.find((e) => !grande(e) && daysBetween(today, e.date) <= p('fase.giorniPrimaPartita'));
+  const appenaFinito = gare.filter((e) => grande(e) && fine(e) < today && e.status === 'svolto' && daysBetween(fine(e), today) <= p('fase.giorniDopoTorneo')).sort((a, b) => fine(b).localeCompare(fine(a)))[0];
+  const tra = (e) => daysBetween(today, e.date);
   if (inCorso) { fase = 'torneo'; evento = inCorso; giorni = 0; }
-  else if (prossime[0] && daysBetween(today, prossime[0].date) <= p('fase.giorniSettimanaGara')) { fase = 'settimana-gara'; evento = prossime[0]; giorni = daysBetween(today, prossime[0].date); }
+  else if (grandeProssima && tra(grandeProssima) <= p('fase.giorniSettimanaGara')) { fase = 'settimana-gara'; evento = grandeProssima; giorni = tra(grandeProssima); }
   else if (appenaFinito) { fase = 'dopo-torneo'; evento = appenaFinito; giorni = daysBetween(fine(appenaFinito), today); }
-  else if (prossime[0] && daysBetween(today, prossime[0].date) <= p('fase.giorniAvvicinamento')) { fase = 'avvicinamento'; evento = prossime[0]; giorni = daysBetween(today, prossime[0].date); }
+  else if (grandeProssima && tra(grandeProssima) <= p('fase.giorniAvvicinamento')) { fase = 'avvicinamento'; evento = grandeProssima; giorni = tra(grandeProssima); }
+  else if (partitaVicina) { fase = 'vigilia-partita'; evento = partitaVicina; giorni = tra(partitaVicina); }
   else if (!attive.some((e) => ['torneo', 'partita', 'ultimate'].includes(e.type))) fase = 'senza-calendario';
 
   // sforzo percepito delle ultime sedute: se molto alto non è il momento di aumentare
@@ -115,8 +129,8 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
   const sportAlto = !!(media && !ultima.sportMancanti && ultima.sport > media * p('fase.saltoCarico'));
 
   const giornate = giornateDelTorneo(evento, fase);
-  const consenti = !['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(fase) && !rpeAlto && !sportAlto;
-  if (['avvicinamento', 'settimana-gara', 'torneo', 'dopo-torneo'].includes(fase)) motivi.push(`${FASI[fase]}${evento ? `: «${eventTitle(evento)}»` : ''}.`);
+  const consenti = !FASI_SENZA_AUMENTI.includes(fase) && !rpeAlto && !sportAlto;
+  if (FASI_SENZA_AUMENTI.includes(fase)) motivi.push(`${FASI[fase]}${evento ? `: «${eventTitle(evento)}»` : ''}.`);
   if (rpeAlto) motivi.push(`Sforzo medio molto alto nelle ultime ${ultime.length} sedute (RPE ${String(rpeMedio).replace('.', ',')}).`);
   if (sportAlto) motivi.push('Il carico dello sport registrato negli ultimi giorni è più alto del solito.');
 
@@ -127,7 +141,7 @@ export function faseDelGiorno({ today, events = [], workouts = [], recovery = []
   return {
     fase,
     etichetta: FASI[fase],
-    evento: evento ? { id: evento.id, titolo: eventTitle(evento), date: evento.date, endDate: evento.endDate || '', tipo: evento.type } : null,
+    evento: evento ? { id: evento.id, titolo: eventTitle(evento), date: evento.date, endDate: evento.endDate || '', tipo: evento.type, priorita: evento.priority || '' } : null,
     giorni,
     indicazione: ind.testo,
     perche: ind.perche,
