@@ -1219,7 +1219,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   const voce = page.locator('a.rowmain[href^="#/esercizi/"]').filter({ has: page.locator('.t') });
   const visibile = await page.evaluate(() => { const v = document.getElementById('view').getBoundingClientRect(); return [...document.querySelectorAll('a.rowmain[href^="#/esercizi/"]')].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > v.top + 120 && r.bottom < v.bottom - 80; }); });
   await voce.nth(visibile).click();
-  await page.waitForSelector('.nav .back');
+  await page.waitForSelector('#view .vista-esercizio');
   await page.locator('.nav .back').click();
   await page.waitForSelector('.list .cell');
   await page.waitForTimeout(150);
