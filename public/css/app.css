@@ -588,6 +588,14 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .last > .proposta:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .cal-extra { font-size: 0.65rem; line-height: 1; color: var(--label-2); }
 .proposta-obiettivo { white-space: normal; text-align: left; min-height: 44px; }
+/* obiettivo di oggi: una riga sopra i campi della serie */
+.obiettivo { margin-bottom: var(--sp-3); align-items: center; }
+.obiettivo .k { font-size: var(--fs-foot); font-weight: 600; color: var(--label-2); }
+.obiettivo .v { font-weight: 700; font-family: var(--font-round); }
+.obiettivo .gia svg { width: 16px; height: 16px; margin-left: var(--sp-1); vertical-align: -2px; color: var(--ok); }
+.obiettivo .chips { margin-bottom: 0; }
+.obiettivo p { margin: 0; }
+.dock-serie .obiettivo { margin-bottom: var(--sp-1); }
 .proposta p { color: var(--label); margin-bottom: 4px; }
 /* Le serie sono un elenco, non una pila di riquadri: righe piene di testo separate da un filo, la serie in corso è l'unico blocco
    in rilievo. Fatta = spunta verde piena; da fare = numero in un anello e valori più tenui (sono quelli previsti). */
@@ -1112,7 +1120,7 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
   animation-name: fade; /* «Annulla» compare sopra il timer senza attraversare i comandi */
 }
 .kb-aperta .dock-serie { bottom: calc(var(--kb) + 64px); padding-bottom: var(--sp-2); border-radius: var(--r-xl); }
-.kb-aperta .dock-serie .rpe, .kb-aperta .dock-serie .dock-extra, .kb-aperta .dock-serie .restpill { display: none; }
+.kb-aperta .dock-serie .rpe, .kb-aperta .dock-serie .dock-extra, .kb-aperta .dock-serie .restpill, .kb-aperta .dock-serie .obiettivo { display: none; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .dock-serie { background: var(--lg-pieno); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px var(--lg-pieno-bordo), var(--lg-ombra); }
 }
@@ -1166,3 +1174,10 @@ textarea.campo-riga { min-height: 44px; resize: none; overflow: hidden; line-hei
    è allineato a sinistra e si stacca dalla card */
 .empty .ebadge { background: var(--fill); color: var(--label-2); }
 .empty .list { text-align: left; background: var(--fill); }
+
+/* fatica dell'ultima serie: nel recupero su una riga sua, altrimenti sotto l'esercizio appena finito */
+.restpill.con-sforzo { flex-wrap: wrap; }
+.restpill .sforzo-ultima, .entry.compatta .sforzo-ultima { flex-basis: 100%; margin: 0; }
+.entry.compatta:has(.sforzo-ultima) { flex-wrap: wrap; }
+.sforzo-ultima .lbl { width: auto; flex: none; margin-right: var(--sp-1); }
+@media (max-width: 374px) { .sforzo-ultima { flex-wrap: wrap; } .sforzo-ultima .lbl { flex-basis: 100%; } }

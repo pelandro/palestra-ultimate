@@ -303,6 +303,12 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
   è il metodo). Si guarda solo per i lavori di forza principali e complementari: in prevenzione, core, equilibrio, salti e tenute
   restare uguali è normale. Nelle fasi che fermano gli aumenti (gara vicina, partita tra poco, torneo, rientro, sforzo molto alto)
   l'esito è «resta»: niente novità.
+- **Obiettivo di oggi** (`core/obiettivoSerie.js`): sopra i campi della serie una riga sola, da toccare. Aumento o riduzione
+  decisi (vedi sopra) → il nuovo carico; altrimenti, stesso carico dell'ultima volta e **una ripetizione in più** della serie più
+  corta, finché si è nella fascia (doppia progressione; la ripetizione in più è una scelta applicata). Si ripete soltanto dopo un
+  disagio, serie non finite, sforzo oltre l'obiettivo o quando la fase ferma gli aumenti; in cima alla fascia si conferma per la
+  seconda seduta. Con carichi diversi serie per serie non si propone nulla. Il tocco aggiorna solo le serie ancora da fare e mai i
+  valori scritti dall'utente.
 - **Senza RPE** non si decide al posto dell'utente: quando il massimo della fascia è raggiunto per le sedute richieste ma manca lo
   sforzo, in seduta si chiede «quante ripetizioni avevi ancora?». Con un RPE obiettivo servono le ripetizioni di riserva
   corrispondenti (RPE 8 → 2), senza obiettivo almeno `progressione.margineMinimo`; solo allora compare la proposta, da toccare. La
@@ -437,6 +443,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
 | `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell'app. |
+| `durata.pausaFinaleMin` | 20 | scelta applicata | Se dall'ultima serie fatta sono passati più di 20 minuti, alla chiusura si propone la durata fino all'ultima serie (correggibile). |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
 | `fase.giorniSettimanaGara` | 4 | scelta applicata | Con la gara entro 4 giorni è la «settimana di gara». |
 | `fase.giorniPrimaPartita` | 2 | scelta applicata | Una partita non «Principale» non apre i 14 giorni di avvicinamento: conta solo nei 2 giorni prima (niente aumenti), coerente con le 48 ore di MB25. Altrimenti con una partita a settimana non si salirebbe mai. |

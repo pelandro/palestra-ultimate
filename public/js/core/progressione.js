@@ -54,8 +54,10 @@ export function seduteEsercizio(workouts, exerciseId, pe) {
       const sforzi = righe.map(rpeSerie).filter((v) => v != null);
       const previste = Math.max(righePreviste(piano, e.laterality), righePreviste(pe, e.laterality));
       const perSerie = righe.length ? righe.reduce((a, r) => a + (tempo ? r.durationSec || 0 : r.reps || 0), 0) / righe.length : 0;
+      // la serie «più corta»: è da lì che parte l'obiettivo della volta dopo (una ripetizione in più)
+      const minimo = righe.length ? Math.min(...righe.map((r) => (tempo ? r.durationSec || 0 : r.reps || 0))) : 0;
       out.push({
-        workoutId: w.id, date: w.date, saltato, righe: righe.length, perSerie,
+        workoutId: w.id, date: w.date, saltato, righe: righe.length, perSerie, minimo,
         tutteFatte: !e.stopped && righe.length > 0 && (previste ? righe.length >= previste : true),
         caricoTop,
         caricoMisto: kg.length > 0 && (kg.length !== righe.length || kg.some((v) => v !== kg[0])),

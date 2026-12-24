@@ -26,6 +26,11 @@ export function passoPer(exercise, settings = {}) {
   return solo() ? p('carico.passoManubriKg') : p('carico.passoKg');
 }
 
+// Esercizi che si fanno con un manubrio per mano: il campo lo dice («kg per manubrio»), così non si scrive il totale.
+// Solo quelli dove non c'è dubbio; negli altri il numero resta quello che scrivi.
+const DUE_MANUBRI = new Set(['db_bench_press', 'db_shoulder_press', 'incline_db_press', 'db_fly', 'db_curl', 'hammer_curl', 'incline_db_curl', 'lateral_raise', 'arnold_press']);
+export const unitaCarico = (exerciseId) => (DUE_MANUBRI.has(exerciseId) ? 'kg per manubrio' : 'kg');
+
 export function arrotonda(kg, passo) {
   if (!(kg > 0) || !(passo > 0)) return null;
   const v = Math.round(kg / passo) * passo;

@@ -1,5 +1,26 @@
 # Cronologia delle modifiche
 
+## 0.46.0
+
+Guida in seduta e numeri coerenti.
+
+**Obiettivo di oggi**
+- Sopra i campi della serie una riga sola: «5 rip · 72,5 kg» da toccare. Copre l'aumento o la riduzione di carico, la **ripetizione in più** allo stesso carico (doppia progressione, scelta dell'app), la conferma in cima alla fascia, la ripetizione dopo un disagio o vicino a una gara, la prima volta. Non tocca mai i valori scritti da te.
+- Nella testa dell'esercizio resta solo ciò che chiede una scelta (per esempio «Lo hai saltato spesso»).
+
+**Fatica e durata**
+- Finito un esercizio che sale di carico, nel recupero si chiede la fatica dell'ultima serie (un tocco, facoltativo).
+- Se la seduta è rimasta aperta, alla chiusura si propone la durata fino all'ultima serie fatta, correggibile.
+
+**Numeri**
+- Un solo ordine in tutta l'app, serie × ripetizioni · carico («3 × 8 · 20 kg», «8 rip · 20 kg»), con la virgola nei campi.
+- Il «+» del carico usa il passo dell'attrezzo (2 kg con manubri e kettlebell), lo stesso delle proposte.
+- Negli esercizi con un manubrio per mano il campo dice «kg per manubrio».
+- Nelle serie a tempo il pulsante principale è «Avvia».
+
+**Sotto il cofano**
+- Foglio dell'esito e riepilogo di fine seduta in un file a parte (`ui/sedutaFine.js`), obiettivo in `ui/sedutaObiettivo.js`.
+
 ## 0.45.0
 
 Affidabilità dei dati e della progressione, campionato, fine seduta.

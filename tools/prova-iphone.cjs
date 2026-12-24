@@ -492,7 +492,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     const fatte = () => page.locator('.setrow.done').count();
     await page.getByRole('button', { name: 'Fatta', exact: true }).tap();
     await page.waitForSelector('.setrow.done');
-    assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» è salvato');
+    assert.match(await page.locator('.setrow.done').first().textContent(), /8 rip · 20 kg/, 'il valore scritto subito prima di «Fatta» è salvato');
     assert.equal(await fatte(), 1);
     await page.waitForSelector('.restpill');
     // «Annulla» nel timer appena partito (0.42.0: prima era un avviso sopra il timer): la serie torna da fare
@@ -509,7 +509,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
     assert.equal(await page.getByLabel('carico (kg)').inputValue(), '20');
     await page.getByRole('button', { name: 'Aumenta carico' }).tap();
     const dopoPiu = await page.getByLabel('carico (kg)').inputValue();
-    assert.equal(dopoPiu.replace(',', '.'), '22.5', `il pulsante + aggiunge 2,5 kg (il campo mostra «${dopoPiu}»)`);
+    assert.equal(dopoPiu.replace(',', '.'), '22', `il pulsante + aggiunge 2 kg con manubri e kettlebell (il campo mostra «${dopoPiu}»)`);
     await page.getByRole('button', { name: 'Fatta', exact: true }).tap();
     await page.waitForFunction(() => document.querySelectorAll('.setrow.done').length === 2);
     // il timer non copre il pulsante «Fatta» e sta dentro lo schermo
@@ -1763,7 +1763,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const z2 = await zona();
       assert.ok(Math.abs(z2.fattaBottom - z1.fattaBottom) <= 1, `«Fatta» resta nello stesso punto (${z1.fattaBottom} → ${z2.fattaBottom})`);
       assert.ok(z2.h > z1.h, 'la zona cresce verso l\'alto per far posto al timer');
-      assert.match(await p.locator('.dock-serie .restpill .next').textContent(), /Poi: serie 2 di/, 'il timer dice la serie che viene');
+      assert.match(await p.locator('.dock-serie .restpill .next').textContent(), /Poi: .*rip/, 'il timer dice la serie che viene');
       assert.equal(await p.locator('.setrow.done').count(), 1, 'la prima serie risulta fatta');
       assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 2 di/, 'il comando passa alla serie dopo');
       assert.equal(await p.locator('.sessionbar .titolo').textContent(), (await p.locator('.entry .entry-head h2').first().textContent()).trim(), 'la barra mostra l\'esercizio in corso');

@@ -1,0 +1,37 @@
+// «Obiettivo di oggi» sopra i campi della serie in corso: una riga, si applica con un tocco (core/obiettivoSerie.js).
+import { h } from './dom.js';
+import { icon } from './kit.js';
+import { kgFmt } from '../core/calc.js';
+import { obiettivoAttuale, applicaObiettivo } from '../core/obiettivoSerie.js';
+
+export const testoSerie = (kg, reps) => [reps ? `${reps} rip` : null, kg ? `${kgFmt(kg)} kg` : null].filter(Boolean).join(' · ');
+
+// `righe`: le righe di lavoro non ancora fatte dell'esercizio. Restituisce null se non c'è niente da dire.
+export function rigaObiettivo({ entry, righe, applica, rispondi, spiega }) {
+  const c = entry.caricoProposto;
+  if (!c) return null;
+  const perche = h('button', { class: 'btn sm plain pr-0 perche', onClick: () => spiega(entry) }, 'Perché?');
+  const margine = c.decisione?.margine;
+  if (margine && !c.margineRisposta) {
+    return h('div', { class: 'obiettivo' },
+      h('div', { class: 'row between gap-2' }, h('span', { class: 'foot' }, `A ${kgFmt(margine.da)} kg: quante ripetizioni avevi ancora?`), perche),
+      h('div', { class: 'chips wrap margine', role: 'group', 'aria-label': 'Ripetizioni che avanzavano' },
+        [[0, '0'], [1, '1'], [2, '2'], [3, '3 o più']].map(([v, l]) => h('button', { class: 'chip', onClick: () => rispondi(v) }, l))));
+  }
+  const o = obiettivoAttuale(c);
+  if (!o) return null;
+  if (o.tipo === 'prima') return h('div', { class: 'obiettivo' }, h('p', { class: 'foot' }, o.motivo));
+  const testo = testoSerie(o.kg, o.reps);
+  if (!testo) return null;
+  const { modificabili, gia } = applicaObiettivo(o, righe);
+  const prefisso = o.tipo === 'aumenta' ? 'Prova ' : o.tipo === 'riduci' ? 'Scendi a ' : '';
+  const applicato = c.applicatoAt && c.applicato === o.kg && gia;
+  return h('div', { class: 'obiettivo row gap-2' },
+    h('span', { class: 'k' }, 'Obiettivo'),
+    modificabili.length
+      ? h('button', { class: 'chip proposta-obiettivo', 'aria-label': `Obiettivo di oggi: ${prefisso}${testo}. Applica alle serie da fare`, onClick: () => applica(o, modificabili) }, prefisso + testo)
+      : applicato ? h('span', { class: 'tag' }, `${kgFmt(o.kg)} kg applicato`)
+        : h('span', { class: 'v num' }, testo, gia ? h('span', { class: 'gia', 'aria-label': ' (già impostato)' }, icon('spunta')) : null),
+    h('div', { class: 'grow' }),
+    perche);
+}

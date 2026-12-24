@@ -4,7 +4,8 @@ import { lastPerformance, lastWorkingLoad, righePreviste } from '../core/calc.js
 import { prefillSets } from '../core/programs.js';
 import { dateStr } from '../core/dates.js';
 import { riferimentoCarico, caricoSuggerito, passoPer, istantanea } from '../core/carichi.js';
-import { storicoPerSeduta, valutaEsercizio } from '../core/progressione.js';
+import { storicoPerSeduta, valutaEsercizio, seduteEsercizio } from '../core/progressione.js';
+import { obiettivoSerie } from '../core/obiettivoSerie.js';
 import { faseDelGiorno } from '../core/fase.js';
 import { normalizzaRighe } from '../core/superset.js';
 import { uid } from '../core/ids.js';
@@ -27,15 +28,21 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
   const rif = riferimentoCarico({ workouts, tests: ctx.tests, exerciseId: exercise.id, today: ctx.date, stima: stimaSensata(exercise) });
   const dec = plan ? valutaEsercizio({ pe: { ...plan, exerciseId: exercise.id }, ex: exercise, workouts: storico, fase: ctx.fase, passo }) : null;
   const formula = plan ? caricoSuggerito(rif, plan, { passo }) : null;
+  const obiettivo = plan ? obiettivoSerie({
+    plan, decisione: dec && dec.azione !== 'dati' ? { ...dec, kg: dec.carico?.a ?? null } : null,
+    sedute: seduteEsercizio(storico, exercise.id, plan), formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
+    consentiAumenti: ctx.fase?.consentiAumenti !== false,
+  }) : null;
   const out = {
     ...istantanea(rif),
+    obiettivo,
     decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
     formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
     formulaNota: formula && !formula.kg ? formula.ragione : null,
     fase: ctx.fase.fase,
     passo,
   };
-  return out.ultimo || out.decisione || out.formula || out.riferimento ? out : null;
+  return out.ultimo || out.decisione || out.formula || out.riferimento || out.obiettivo ? out : null;
 }
 
 // `nSets`: numero di serie da creare (per esempio le serie rimaste dopo una sostituzione); altrimenti quelle della prescrizione.

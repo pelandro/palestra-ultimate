@@ -42,6 +42,7 @@ export const PARAMETRI = {
   'volume.similiSeduta': { v: 4, fonte: 'scelta', nota: 'Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile.' },
 
   // ---- Calendario
+  'durata.pausaFinaleMin': { v: 20, fonte: 'scelta', nota: 'Se dall\'ultima serie fatta sono passati più di 20 minuti, alla chiusura si propone la durata fino all\'ultima serie (correggibile).' },
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },
   'fase.giorniPrimaPartita': { v: 2, fonte: 'scelta', nota: 'Una partita non «Principale» non apre i 14 giorni di avvicinamento: conta solo nei 2 giorni prima (niente aumenti), coerente con le 48 ore di MB25. Altrimenti con una partita a settimana non si salirebbe mai.' },

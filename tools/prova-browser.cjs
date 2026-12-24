@@ -91,7 +91,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('carico (kg)').fill('20');
   await btn('Fatta', { exact: true }).click();
   await page.waitForSelector('.setrow.done');
-  assert.match(await page.locator('.setrow.done').first().textContent(), /20 kg × 8/, 'il valore scritto subito prima di «Fatta» va salvato');
+  assert.match(await page.locator('.setrow.done').first().textContent(), /8 rip · 20 kg/, 'il valore scritto subito prima di «Fatta» va salvato');
   // timer di recupero partito da solo
   await page.waitForSelector('.restpill');
   const t1 = await page.locator('.restpill .time').textContent();
@@ -109,7 +109,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Fatta', { exact: true }).click();
   await page.getByLabel('carico (kg)').fill('22,5'); await page.getByLabel('carico (kg)').press('Tab');
   await btn('Aumenta carico').click();
-  assert.equal(await page.getByLabel('carico (kg)').inputValue(), '25', 'Stepper +2,5 da 22,5');
+  assert.equal(await page.getByLabel('carico (kg)').inputValue(), '24,5', 'goblet squat: il passo di manubri e kettlebell è 2 kg, con la virgola');
   await btn('Fatta', { exact: true }).click();
   await page.getByLabel('durata (secondi)').fill('30'); await page.getByLabel('durata (secondi)').press('Tab');
   // lavoro unilaterale: una serie comprende Dx e Sx insieme, con un solo «Fatta» (niente scelta del lato)
@@ -232,13 +232,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('ripetizioni (ripetizioni)').fill('12');
   await btn('Fatta', { exact: true }).click();
   await page.waitForSelector('.setrow.done');
-  assert.match(await page.locator('.setrow.done').first().textContent(), /76 kg \(corpo\) × 12/, 'peso corporeo inserito in automatico');
+  assert.match(await page.locator('.setrow.done').first().textContent(), /12 rip · 76 kg \(corpo\)/, 'peso corporeo inserito in automatico');
   // con una zavorra, il carico scritto vale così com'è
   await page.locator('.setrow:not(.done)').first().click();
   await page.getByLabel('carico (kg)').fill('86');
   await page.getByLabel('ripetizioni (ripetizioni)').fill('8');
   await btn('Fatta', { exact: true }).click();
-  assert.match(await page.locator('.setrow.done').nth(1).textContent(), /86 kg × 8/);
+  assert.match(await page.locator('.setrow.done').nth(1).textContent(), /8 rip · 86 kg/);
   await page.locator('.sessionbar').getByRole('button', { name: 'Termina' }).click();
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForSelector('text=Serie svolte');
@@ -1001,7 +1001,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // gli esercizi non ancora iniziati sono una riga compatta: si apre toccandola (e diventa quello in corso)
   assert.equal(await page.locator('.entry.compatta:has-text("Back squat")').count() + await page.locator('.entry:not(.compatta):has-text("Back squat")').count(), 1, 'una sola card per il back squat');
   if (await page.locator('.entry.compatta:has-text("Back squat")').count()) await page.getByRole('button', { name: 'Apri Back squat' }).click();
-  assert.ok(await page.locator('button.chip:has-text("Prova 102,5 kg")').count(), 'la proposta di salire compare come tocco, non applicata da sola');
+  assert.ok(await page.locator('button.chip:has-text("Prova 3 rip · 102,5 kg")').count(), 'la proposta di salire compare come tocco, non applicata da sola');
   assert.equal(await page.locator('.entry:has-text("Back squat") .setrow:has-text("102,5")').count(), 0, 'il carico non è stato cambiato in silenzio');
   await shot('55-seduta-proposta');
   await page.locator('.entry:has-text("Back squat") button:has-text("Perché?")').click();
@@ -1010,7 +1010,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('.sheet:has-text("Ultimo carico usato")').count());
   await shot('56-seduta-perche');
   await btn('Chiudi').click();
-  await page.locator('button.chip:has-text("Prova 102,5 kg")').click();
+  await page.locator('button.chip:has-text("Prova 3 rip · 102,5 kg")').click();
   await page.waitForSelector('.entry:has-text("Back squat") .tag:has-text("102,5 kg applicato")');
   assert.equal(await page.locator('.entry:has-text("Back squat") input[aria-label^="ripetizioni"]').inputValue(), '3', 'applicare l’aumento riporta le ripetizioni al minimo');
   // riscaldamento: si aggiunge in più (anche più volte, con carichi diversi), non conta nelle serie e non toglie serie di lavoro
@@ -1030,7 +1030,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.getByLabel('carico (kg)').fill('60'); await page.getByLabel('carico (kg)').press('Tab');
   await page.locator('.panel button:has-text("Fatta")').click();
   assert.equal(await card.locator('.setrow.warm').count(), 2, 'due serie di riscaldamento');
-  assert.match(await card.locator('.setrow.warm').nth(0).textContent(), /40 kg × 8/);
+  assert.match(await card.locator('.setrow.warm').nth(0).textContent(), /8 rip · 40 kg/);
   assert.match(await card.locator('.setrow.warm').nth(1).textContent(), /60 kg/, 'carichi diversi nei due riscaldamenti');
   assert.equal(await lavoro(), serieLavoroPrima, 'le serie di lavoro sono le stesse di prima: il riscaldamento si aggiunge, non ne toglie');
   const txt = await page.locator('.sessionbar .meta').innerText();

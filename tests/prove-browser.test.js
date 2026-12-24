@@ -124,7 +124,7 @@ test('fondo dello schermo e navigazione con modifiche non salvate: le regole res
   // seduta: doppio tocco e salvataggio fallito
   const seduta = leggi('public/js/ui/seduta.js');
   assert.match(seduta, /if \(doppioTocco\(ev\)\) return;/);
-  assert.match(seduta, /toast\(!ok \? 'Non sono riuscito a salvare: riprova'/, 'nessun «Seduta salvata» se la scrittura fallisce');
+  assert.match(leggi('public/js/ui/sedutaFine.js'), /const ok = await persist\([^\n]*\n[^\n]*\n\s*toast\(!ok \? 'Non sono riuscito a salvare: riprova'/, 'nessun «Seduta salvata» se la scrittura fallisce');
   assert.match(seduta, /await codaSalvataggi;\n  let w = await repo\.getWorkout\(id\);/, 'la seduta si rilegge dopo le scritture in coda');
 });
 
