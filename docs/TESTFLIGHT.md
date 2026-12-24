@@ -52,6 +52,12 @@ La firma automatica (`-allowProvisioningUpdates`) crea da sola l'identificativo 
 
 Per pubblicare sull'App Store (non per il test interno) Apple chiede un'informativa sulla privacy che dica che cosa l'app legge e scrive in Salute.
 
+## Certificati di sviluppo
+
+Ogni build firmata parte da un Mac di GitHub vuoto, quindi Xcode crea un certificato «Apple Development» nuovo («Created via API»). La chiave privata resta su quel Mac, che viene buttato: il certificato non serve più e Apple ne permette pochi. Per questo il flusso, dopo il caricamento (anche se fallisce), revoca **solo il certificato di cui quel Mac ha la chiave** (`asc.mjs certificati`, solo sulle macchine di GitHub). I certificati di distribuzione non si toccano e le build già su TestFlight non ne risentono.
+
+Se il flusso si ferma con *maximum number of certificates*: developer.apple.com → Certificates, Identifiers & Profiles → Certificates → revoca i certificati **Development** «Created via API» (non quelli «Distribution»), poi rilancia. Il limite è dell'account, non della singola app: anche altri progetti che firmano allo stesso modo lo riempiono.
+
 ## Che cosa NON è verificato
 
 Il progetto compila su macOS solo nel lavoro «compila» di GitHub (build senza firma per il simulatore); la **firma, il caricamento e l'esecuzione su un iPhone vero non sono mai stati provati**. Al primo giro controlla `docs/CHECKLIST_IPHONE.md` (sezione «App nativa»). Possibili intoppi: computer macOS (se il lavoro resta in coda o GitHub dice che non ha macchine libere, in «Run workflow» scegli **macos-15-intel**; `macos-15`; il tentativo con `macos-26` è rimasto in coda oltre 9 minuti, si può riprovare quando sarà disponibile) o versione di Xcode non disponibili, ruolo della chiave insufficiente, app non ancora creata in App Store Connect.

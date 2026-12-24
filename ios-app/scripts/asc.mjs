@@ -2,8 +2,11 @@
 //   node asc.mjs verifica   → prima della build: la chiave funziona e l'app esiste (altrimenti si perdono 20 minuti per niente)
 //   node asc.mjs gruppo     → dopo il caricamento: crea il gruppo interno «Interni» (riceve da solo tutte le build) e ci mette il titolare
 //                             dell'account. Facoltativo: se fallisce il gruppo si crea a mano in App Store Connect → TestFlight.
+//   node asc.mjs certificati → dopo la build: revoca il certificato di sviluppo che la firma automatica ha creato su questo Mac.
+//                             La sua chiave privata sparisce con il Mac di GitHub: resterebbe inutile e Apple ne permette pochi.
 // Legge dall'ambiente: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (testo del file .p8), BUNDLE_ID. La chiave non viene mai stampata.
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const BASE = 'https://api.appstoreconnect.apple.com';
@@ -24,9 +27,9 @@ async function chiama(token, metodo, percorso, corpo) {
   return { stato: r.status, json };
 }
 
-function ambiente() {
+function ambiente(richieste = ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8', 'BUNDLE_ID']) {
   const e = process.env;
-  for (const v of ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8', 'BUNDLE_ID']) if (!e[v]) throw new Error(`manca ${v}`);
+  for (const v of richieste) if (!e[v]) throw new Error(`manca ${v}`);
   return { token: creaToken({ keyId: e.ASC_KEY_ID, issuerId: e.ASC_ISSUER_ID, chiave: e.ASC_KEY_P8 }), bundleId: e.BUNDLE_ID };
 }
 
@@ -73,9 +76,45 @@ async function gruppo() {
   }
 }
 
+const seriale = (x) => String(x || '').toUpperCase().replace(/[^0-9A-F]/g, '').replace(/^0+/, '');
+
+// Numeri di serie dei certificati di sviluppo di cui questo Mac ha anche la chiave privata (le «identità» del portachiavi):
+// `identita` è l'uscita di `security find-identity -p codesigning`, `pem` quella di `security find-certificate -a -p`.
+export function serialiCreatiQui(identita, pem) {
+  const impronte = new Set([...String(identita).matchAll(/\b([0-9A-F]{40})\b\s+"(?:Apple Development|iPhone Developer)[:"]/g)].map((m) => m[1]));
+  const blocchi = String(pem).match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || [];
+  const seriali = blocchi.map((b) => new crypto.X509Certificate(b))
+    .filter((c) => impronte.has(c.fingerprint.replaceAll(':', ''))).map((c) => seriale(c.serialNumber));
+  return [...new Set(seriali)];
+}
+
+// Tra i certificati dell'account, solo quelli di sviluppo con uno di quei numeri di serie: mai quelli di distribuzione.
+export function daRevocare(seriali, certificati) {
+  const cercati = new Set(seriali.map(seriale));
+  return certificati.filter((c) => ['DEVELOPMENT', 'IOS_DEVELOPMENT'].includes(c.attributes?.certificateType) && cercati.has(seriale(c.attributes.serialNumber)));
+}
+
+async function certificati() {
+  // su un Mac che resta, quel certificato serve ancora: si revoca solo sulle macchine usa e getta di GitHub
+  if (process.env.RUNNER_ENVIRONMENT !== 'github-hosted') { console.log('Non è un Mac usa e getta di GitHub: nessun certificato revocato.'); return; }
+  const { token } = ambiente(['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8']);
+  const sicurezza = (...a) => execFileSync('security', a, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const seriali = serialiCreatiQui(sicurezza('find-identity', '-p', 'codesigning'), sicurezza('find-certificate', '-a', '-p'));
+  if (!seriali.length) { console.log('::warning::Nessun certificato di sviluppo su questo Mac: niente da revocare.'); return; }
+  const r = await chiama(token, 'GET', '/v1/certificates?limit=200');
+  if (r.stato !== 200) throw new Error(`Non riesco a leggere i certificati (${r.stato}): revocali a mano (docs/TESTFLIGHT.md).`);
+  const trovati = daRevocare(seriali, r.json.data || []);
+  if (!trovati.length) throw new Error('Il certificato creato da questa build non si trova nell\'account: controlla a mano (docs/TESTFLIGHT.md).');
+  for (const c of trovati) {
+    const d = await chiama(token, 'DELETE', `/v1/certificates/${c.id}`);
+    if (d.stato !== 204) throw new Error(`Non riesco a revocare il certificato (${d.stato}): fallo a mano (docs/TESTFLIGHT.md).`);
+    console.log(`Certificato di sviluppo di questa build revocato («${c.attributes.displayName || c.attributes.name}»).`);
+  }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const comando = process.argv[2];
-  const azioni = { verifica, gruppo };
-  if (!azioni[comando]) { console.error('Uso: node asc.mjs verifica | gruppo'); process.exit(2); }
+  const azioni = { verifica, gruppo, certificati };
+  if (!azioni[comando]) { console.error('Uso: node asc.mjs verifica | gruppo | certificati'); process.exit(2); }
   azioni[comando]().catch((e) => { console.error(`::error::${e.message}`); process.exit(1); });
 }
