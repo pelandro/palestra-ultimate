@@ -59,7 +59,7 @@ export async function list_(ctx) {
       const v = versioneDi(p);
       const days = [...new Set(v.sessions.flatMap((x) => x.weekdays || []))];
       return cell({ icon: 'schede', tint: 't-gym', tileLg: true, title: p.name, bold: true,
-        sub: [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · '), href: `#/schede/${p.id}` });
+        sub: [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, p.conclusa ? `conclusa il ${formatDate(p.conclusa)}` : days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · '), href: `#/schede/${p.id}` });
     };
     if (cur) {
       // la scheda attuale in grande, con la prossima seduta e un tocco per iniziarla
@@ -165,7 +165,7 @@ export async function detail(ctx, { id }) {
           cell({ icon: 'spunta', tint: 't-gym', title: 'Scheda attuale', sub: anyDays ? (open ? `In calendario dal ${formatDate(open.start)}` : 'Le sedute compaiono nel calendario nei giorni scelti') : 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario e misurare la costanza', chevron: false }),
           rigaBlocco(ctx, prog)));
       } else {
-        out.push(h('div', { class: 'card' }, h('p', { class: 'small' }, 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.'),
+        out.push(h('div', { class: 'card' }, h('p', { class: 'small' }, prog.conclusa ? `Conclusa il ${formatDate(prog.conclusa)}. ` : '', 'Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.'),
           h('button', { class: 'btn primary block mt-3', onClick: async () => {
             // cambiando scheda si vede com'è andata quella che si lascia (e si può ancora annullare)
             const attuale = (await repo.listProgramsFull()).find((x) => x.isCurrent && !x.archived && x.id !== prog.id);

@@ -275,6 +275,7 @@ async function boot() {
   let recuperata = null;
   if (backend.kind === 'indexeddb') recuperata = await recuperaEmergenza(app.repo, creaEmergenza()).catch(() => null);
   app.repo.verificaIntegrita().catch(() => { /* il controllo è un aiuto: se fallisce l'app funziona lo stesso */ });
+  await app.repo.chiudiSchedeScadute().catch(() => []); // una scheda oltre la data di chiusura scelta si chiude prima di disegnare Oggi
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
   copiaAutomatica(app.repo, app.settings);
@@ -295,7 +296,11 @@ async function boot() {
   // le attività dell'orologio già salvate (anche prima di questa versione) entrano nel calendario all'apertura, senza aspettare un aggiornamento
   garmin.registraAttivita({ repo: app.repo }).then((n) => { if (n) ridisegnaSeServe(); });
   garminAuto();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') garminAuto(); });
+  document.addEventListener('visibilitychange', () => { 
+    if (document.visibilityState !== 'visible') return;
+    garminAuto();
+    app.repo.chiudiSchedeScadute().then((chiuse) => { if (chiuse.length) ridisegnaSeServe(); }).catch(() => {});
+  });
 }
 
 boot();

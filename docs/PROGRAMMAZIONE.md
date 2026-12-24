@@ -282,6 +282,18 @@ e propone, senza applicare nulla:
 
 Una seduta sola non fa scattare nulla; i segnali descrivono ciò che è registrato, non ne spiegano la causa.
 
+## Durata e chiusura della scheda (0.52)
+
+Una scheda può avere una durata (`blocco`) e una **chiusura** (`chiusura`): alla fine delle settimane (`tipo: 'blocco'`, data calcolata)
+o in una data scelta (`tipo: 'data'`). È l'unico caso in cui la scheda attuale cambia da sola, e succede **solo se l'utente l'ha chiesto**.
+
+- L'ultimo giorno è compreso. Dal giorno dopo le sedute non si prevedono più (`periodiEffettivi`), anche se l'app non è stata riaperta.
+- Alla prima apertura `chiudiSchedeScadute` toglie «attuale», ferma il periodo a quel giorno e scrive `conclusa`. Versioni, sedute svolte
+  e una seduta in corso non si toccano; la scheda non si archivia e la costanza non conta sedute mancate dopo la chiusura.
+- Riprendendola nasce un periodo nuovo: le settimane ripartono da quel giorno, una data ormai passata si toglie.
+- `chiusuraAutomatica` nelle impostazioni (settimane, o spento) dà durata e chiusura alle schede che diventano attuali e non hanno già una scelta.
+- Una data nel passato è rifiutata: cambierebbe il calendario dei giorni trascorsi. I blocchi di prima, senza `chiusura`, non chiudono nulla.
+
 ## Massimali e carichi
 
 Tre cose distinte, sempre con data, origine e affidabilità, mai mescolate:
@@ -572,6 +584,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `pianificazione.anticipoMaxGiorni` | 3 | scelta applicata | Nel giorno di riposo si propone «Anticipa» la prossima seduta solo se è entro 3 giorni. |
 | `blocco.settimaneMin` | 2 | scelta applicata | Durata minima di un blocco di scheda che l'utente può impostare, in settimane. |
 | `blocco.settimaneMax` | 16 | scelta applicata | Durata massima di un blocco di scheda che l'utente può impostare, in settimane. |
+| `chiusura.avvisoGiorni` | 7 | scelta applicata | Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo). |
 | `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |
 | `mappa.livelli` | 3 | scelta applicata | Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto. |
 | `test.recuperoTraProveSec` | 120 | scelta applicata | Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare). |

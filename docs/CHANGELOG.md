@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.52.0
+
+La scheda può finire da sola.
+
+- **Data di chiusura**: nel dettaglio della scheda attuale, «Durata» fa scegliere tra settimane (4, 6 o 8), una data o nessuna. Con le settimane l'app calcola da sola l'ultimo giorno e te lo mostra prima di salvare.
+- **Alla chiusura** la scheda non è più quella attuale e le sue sedute spariscono da Oggi e dal calendario dal giorno dopo. Sedute svolte, versioni e dati restano com'erano; la scheda non viene archiviata.
+- **In Oggi** la data si ricorda negli ultimi 7 giorni e, a scheda chiusa, puoi preparare la prossima, vedere com'è andata o riprenderla. L'ultimo giorno compare anche in «In arrivo» nel Calendario.
+- **«Così anche per le prossime schede»** (spento di default): ogni scheda che diventa attuale riceve da sola durata e data di chiusura.
+- Le schede con un blocco già impostato non cambiano: non si chiudono finché non lo chiedi. Corretta la data di fine del blocco, che indicava il giorno dopo.
+
 ## 0.51.0
 
 Due funzioni per l'app da TestFlight. Nella PWA non cambia nulla.

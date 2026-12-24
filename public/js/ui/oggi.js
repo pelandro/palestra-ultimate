@@ -20,8 +20,8 @@ import { recoveryToday } from './recupero.js';
 import { pianoRegistrazione } from '../core/garmin.js';
 import { GRUPPI } from '../core/catalog.js';
 import { p } from '../core/parametri.js';
-import { statoBlocco } from '../core/blocco.js';
-import { cardFineBlocco } from './blocco.js';
+import { statoBlocco, dataChiusura } from '../core/blocco.js';
+import { cardFineBlocco, cardSchedaConclusa, avvisoChiusura } from './blocco.js';
 import { suggerimentiSalute } from './salute.js';
 
 export { installata as isInstalled } from './piattaforma.js';
@@ -192,6 +192,9 @@ export function sezioneInArrivo(ctx, data, today, { massimo = 4 } = {}) {
     const n = daysBetween(today, e.date);
     righe.push({ d: e.date, cella: cell({ icon: TIPI_EVENTO[e.type].icona, tint: `t-${e.type}`, title: eventTitle(e), sub: `${formatDate(e.date, { weekday: true })}${e.endDate && e.endDate !== e.date ? ` – ${formatDate(e.endDate)}` : ''}`, value: n === 1 ? 'domani' : `tra ${n} giorni`, href: `#/attivita/${e.id}` }) });
   }
+  const attuale = data.programs.find((p) => p.isCurrent && !p.archived);
+  const chiusura = attuale ? dataChiusura(attuale) : null;
+  if (chiusura && chiusura > today && chiusura <= fine) righe.push({ d: chiusura, cella: cell({ icon: 'schede', tint: 't-gray', title: 'Ultimo giorno della scheda', sub: `${formatDate(chiusura, { weekday: true })} · ${attuale.name}`, href: `#/schede/${attuale.id}` }) });
   if (!righe.length) return null;
   righe.sort((x, y) => x.d.localeCompare(y.d));
   return section('In arrivo', {}, list(...righe.slice(0, massimo).map((r) => r.cella)));
@@ -259,12 +262,20 @@ export async function view(ctx) {
   }
   const heroInfo = running ? { shown: [], node: null } : await heroOggi(ctx, { today, plan, data, exMap, rotazione });
   if (heroInfo.node) root.append(heroInfo.node);
+  // scheda chiusa alla data scelta e nessun'altra attuale (si può chiudere: non ricompare)
+  if (!current && !running) {
+    const ultima = programs.filter((p) => p.conclusa).sort((a, b) => b.conclusa.localeCompare(a.conclusa))[0];
+    const c = ultima ? cardSchedaConclusa(ctx, ultima) : null;
+    if (c && !(data.settings.dismissedHints || []).includes(c.id)) root.append(c.node);
+  }
   const postoSuggerimento = h('div'); // un suggerimento solo, subito sotto la seduta (si riempie più avanti)
   root.append(postoSuggerimento);
   // fine del blocco della scheda attuale: com'è andata e come preparare la prossima (si chiude e non ricompare per lo stesso blocco)
   if (current && !running) {
     const stB = statoBlocco({ program: current, today });
-    if (stB?.finito) {
+    const avviso = avvisoChiusura(ctx, current, today);
+    if (avviso) root.append(h('div', { class: 'mt-3' }, list(avviso)));
+    if (stB?.finito && !dataChiusura(current)) {
       const fb = cardFineBlocco(ctx, current, stB);
       if (!(data.settings.dismissedHints || []).includes(fb.id)) root.append(fb.node);
     }

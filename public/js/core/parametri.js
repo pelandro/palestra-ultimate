@@ -166,6 +166,7 @@ export const PARAMETRI = {
   'blocco.settimaneMin': { v: 2, fonte: 'scelta', nota: "Durata minima di un blocco di scheda che l'utente può impostare, in settimane." },
   'blocco.settimaneMax': { v: 16, fonte: 'scelta', nota: "Durata massima di un blocco di scheda che l'utente può impostare, in settimane." },
   'blocco.settimanePredefinite': { v: 6, fonte: 'scelta', nota: "Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile)." },
+  'chiusura.avvisoGiorni': { v: 7, fonte: 'scelta', nota: "Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo)." },
   'mappa.livelli': { v: 3, fonte: 'scelta', nota: "Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto." },
   'test.recuperoTraProveSec': { v: 120, fonte: 'scelta', nota: "Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare)." },
 };

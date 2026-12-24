@@ -896,6 +896,61 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await btn('Esci senza salvare').click();
   await page.waitForFunction(() => location.hash === '#/schede');
 
+  console.log('10c. Durata e chiusura della scheda (0.52.0)');
+  {
+    // contesto a parte: dati propri, orologio della pagina spostabile (la chiusura dipende dal giorno)
+    const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT', serviceWorkers: 'block' });
+    const pg = await c2.newPage();
+    pg.on('pageerror', (e) => errori.push(`pageerror [10c]: ${e.message}`));
+    await pg.clock.setFixedTime(new Date(2026, 9, 5, 9)); // lunedì 5 ottobre 2026
+    const scatto = async (nome) => { await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, `${nome}.png`) }); };
+    await pg.goto(base); await pg.waitForSelector('text=Benvenuto');
+    const idS = await pg.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+      const repo = createRepo(await openBackend());
+      const { program } = await repo.createProgram({ name: 'Forza autunno', sessions: [{ id: 's1', name: 'Seduta A', order: 0, weekdays: [1, 4], exercises: [{ id: 'pe1', exerciseId: 'back_squat', sets: 3, repsMin: 5, repsMax: 8, rpe: 8, restSec: 150 }] }] });
+      await repo.setCurrentProgram(program.id);
+      return program.id;
+    });
+    const apri = async () => { await pg.goto(`${base}#/schede/${idS}`); await pg.locator('.cell:has-text("Durata")').first().click(); await pg.waitForSelector('.sheet:has-text("Durata e chiusura")'); };
+    const chiudiOk = () => pg.waitForSelector('.sheet', { state: 'detached' });
+    await apri();
+    assert.match(await pg.locator('.sheet [data-fine]').textContent(), /Si chiude domenica 15 novembre/, 'sei settimane da lunedì 5 ottobre');
+    await pg.locator('.sheet').getByRole('button', { name: '4 sett.' }).click();
+    assert.match(await pg.locator('.sheet [data-fine]').textContent(), /Si chiude domenica 1 novembre/, 'la data segue la durata');
+    await pg.locator('.sheet').getByRole('switch', { name: 'Così anche per le prossime schede' }).click();
+    await scatto('49a-chiusura-foglio');
+    for (const w of [320, 390]) { await pg.setViewportSize({ width: w, height: 844 }); assert.ok(await pg.evaluate(() => { const b = document.querySelector('.sheet'); return b.scrollWidth <= b.clientWidth + 1; }), `il foglio sta in ${w} px`); }
+    await pg.locator('.sheet').getByRole('button', { name: 'Salva' }).click(); await chiudiOk();
+    await pg.waitForSelector('.cell:has-text("Si chiude da sola il 1 novembre")');
+    await scatto('49b-chiusura-scheda');
+    // ultima settimana: la data si ricorda in Oggi e nel Calendario
+    await pg.clock.setFixedTime(new Date(2026, 9, 29, 9));
+    await pg.goto(base + '#/oggi'); await pg.reload();
+    await pg.waitForSelector('.cell:has-text("La scheda si chiude domenica 1 novembre")');
+    await scatto('49c-chiusura-avviso');
+    await pg.goto(base + '#/calendario'); await pg.waitForSelector('.cell:has-text("Ultimo giorno della scheda")');
+    // dopo la data: la scheda si chiude da sola e si può riprendere
+    await pg.clock.setFixedTime(new Date(2026, 10, 3, 9));
+    await pg.goto(base + '#/oggi'); await pg.reload();
+    await pg.waitForSelector('.card:has-text("Scheda conclusa")');
+    assert.equal(await pg.locator('text=Inizia la seduta').count(), 0, 'nessuna seduta proposta dopo la chiusura');
+    await scatto('49d-scheda-conclusa');
+    await pg.getByRole('button', { name: 'Riprendi questa' }).click();
+    await pg.waitForSelector('text=Ripresa: si chiude il 30 novembre');
+    await pg.waitForSelector('.card:has-text("Scheda conclusa")', { state: 'detached' });
+    // una data scelta a mano; senza data non si salva
+    await apri();
+    await pg.locator('.sheet').getByRole('button', { name: 'Data', exact: true }).click();
+    await pg.locator('.sheet').getByRole('button', { name: 'Salva' }).click();
+    await pg.waitForSelector('.sheet:has-text("Scegli l\'ultimo giorno.")');
+    await pg.getByLabel('Ultimo giorno').fill('2026-12-20');
+    await scatto('49e-chiusura-data');
+    await pg.locator('.sheet').getByRole('button', { name: 'Salva' }).click(); await chiudiOk();
+    await pg.waitForSelector('.cell:has-text("Fino al 20 dicembre")');
+    await c2.close();
+  }
+
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
   await vai('oggi');
   const seme = await page.evaluate(async () => {
