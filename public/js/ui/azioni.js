@@ -2,6 +2,7 @@
 import { h, openSheet, sheetBar, chooseAction, toast } from './kit.js';
 import { planInRange, hasSchedule } from '../core/pianificazione.js';
 import { eventsOn } from '../core/eventi.js';
+import { campoPrevisti, ultimiMinutiCampo } from '../core/campo.js';
 import { dateStr, addDays, formatDate } from '../core/dates.js';
 import { startFromProgram, startFree } from '../data/sessione.js';
 import { conControlloSeduta, undoToast } from './comuni.js';
@@ -15,6 +16,7 @@ export function dotsFor(items) {
     let type = 'gym', st;
     if (it.kind === 'event') { if ((it.e.endDate || it.e.date) !== it.e.date) continue; type = it.e.type; st = it.e.status; }
     else if (it.kind === 'workout') st = it.w.status;
+    else if (it.kind === 'campo') { type = 'ultimate'; st = 'programmata'; }
     else st = it.occ.status;
     if (st === 'spostata' || st === 'annullata' || st === 'annullato') continue;
     const shape = st === 'parziale' ? 'partial' : ['saltata', 'saltato'].includes(st) ? 'skip' : DONE.includes(st) ? '' : 'planned';
@@ -24,8 +26,8 @@ export function dotsFor(items) {
 }
 
 export async function loadData(repo) {
-  const [workouts, events, programs, settings, recovery, garmin] = await Promise.all([repo.listWorkouts(), repo.listEvents(), repo.listProgramsFull(), repo.getSettings(), repo.listRecovery(), repo.listGarminGiorni()]);
-  return { workouts, events, programs, settings, recovery, garmin };
+  const [workouts, events, programs, settings, recovery, garmin, profile] = await Promise.all([repo.listWorkouts(), repo.listEvents(), repo.listProgramsFull(), repo.getSettings(), repo.listRecovery(), repo.listGarminGiorni(), repo.getProfile()]);
+  return { workouts, events, programs, settings, recovery, garmin, profile };
 }
 
 export function planFor(data, from, to, today = dateStr()) {
@@ -55,7 +57,89 @@ export function dayAgenda(data, plan, date) {
     items.push({ kind: 'workout', w, sort: '2' });
   }
   for (const e of eventsOn(data.events, date)) items.push({ kind: 'event', e, sort: `0${e.time || ''}` });
+  if (campoDelGiorno(data, date)) items.push({ kind: 'campo', date, sort: '0' });
   return items.sort((a, b) => a.sort.localeCompare(b.sort));
+}
+
+// L'allenamento di campo previsto (dai giorni del profilo) in un giorno, se l'impostazione è accesa e non c'è già nulla.
+export function campoDelGiorno(data, date) {
+  if (!data.settings?.campoInCalendario) return false;
+  return campoPrevisti({ giorni: data.profile?.giorniCampo, dal: data.settings.campoDal, pause: data.settings.campoPause, events: data.events, from: date, to: date }).length > 0;
+}
+
+// Un solo menu per l'allenamento previsto: fatto, saltato, o una pausa (vacanza, infortunio, fuori stagione).
+export async function menuCampo(ctx, date) {
+  const oggi = dateStr();
+  const v = await chooseAction(`Allenamento di Ultimate · ${formatDate(date, { weekday: true })}`, [
+    date <= oggi ? { label: 'Fatto', value: 'fatto', icon: 'spunta' } : null,
+    { label: 'Saltato o non c\'è', value: 'salta', icon: 'salta' },
+    { label: 'Metti in pausa un periodo', value: 'pausa', icon: 'calendario' },
+  ].filter(Boolean), 'Viene dai giorni di campo del profilo: finché non lo confermi non conta.');
+  if (v === 'fatto') return campoFatto(ctx, date);
+  if (v === 'salta') {
+    const e = await ctx.repo.saveEvent({ type: 'ultimate', date, status: 'saltato' });
+    undoToast('Segnato come saltato', async () => { await ctx.repo.deleteEvent(e.id); ctx.render(); });
+    return ctx.render();
+  }
+  if (v === 'pausa') return campoPausa(ctx, date);
+  return null;
+}
+
+// «Fatto»: minuti (proposti quelli dell'ultima volta, se ce ne sono) e fatica, entrambi facoltativi. Nessun valore inventato.
+function campoFatto(ctx, date) {
+  return new Promise((resolve) => {
+    ctx.repo.listEvents().then((events) => {
+      let rpe = null;
+      openSheet((close) => {
+        const minuti = h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Minuti di allenamento', value: ultimiMinutiCampo(events) ?? '' });
+        const box = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo percepito da 1 a 10' });
+        const disegna = () => box.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => h('button', { 'aria-pressed': String(rpe === x), onClick: () => { rpe = rpe === x ? null : x; disegna(); } }, String(x))));
+        disegna();
+        const salva = async () => {
+          const m = Number(String(minuti.value).replace(',', '.'));
+          try {
+            const e = await ctx.repo.saveEvent({ type: 'ultimate', date, status: 'svolto', actual: { durationMin: m > 0 ? m : null, rpe } });
+            close(); undoToast('Allenamento registrato', async () => { await ctx.repo.deleteEvent(e.id); ctx.render(); }); resolve(e); ctx.render();
+          } catch (err) { toast(err.message || 'Non riesco a salvare'); }
+        };
+        return h('div', null, sheetBar('Allenamento fatto', { onCancel: () => { close(); resolve(null); }, onDone: salva, doneLabel: 'Salva' }),
+          h('p', { class: 'muted mb-3' }, formatDate(date, { weekday: true })),
+          h('label', { class: 'field' }, h('span', null, 'Minuti'), minuti),
+          h('div', { class: 'flabel mt-3' }, 'Sforzo percepito (RPE 1–10, facoltativo)'), box,
+          h('p', { class: 'foot mt-2' }, 'Minuti e fatica entrano nel carico della settimana. Se li lasci vuoti l\'allenamento conta solo come fatto.'));
+      }, { onClose: () => resolve(null), label: 'Allenamento fatto' });
+    });
+  });
+}
+
+function campoPausa(ctx, date) {
+  return new Promise((resolve) => {
+    openSheet((close) => {
+      const dal = h('input', { type: 'date', value: date, 'aria-label': 'Inizio della pausa' });
+      const al = h('input', { type: 'date', value: '', 'aria-label': 'Fine della pausa' });
+      const err = h('p', { class: 'foot', style: 'color:var(--danger);min-height:18px' });
+      const salva = async () => {
+        if (!dal.value) { err.textContent = 'Serve l\'inizio.'; return; }
+        if (al.value && al.value < dal.value) { err.textContent = 'La fine non può precedere l\'inizio.'; return; }
+        const s = await ctx.repo.getSettings();
+        const prima = s.campoPause || [];
+        ctx.app.settings = await ctx.repo.saveSettings({ campoPause: [...prima, { dal: dal.value, al: al.value || '' }] });
+        close();
+        undoToast('Pausa salvata', async () => { ctx.app.settings = await ctx.repo.saveSettings({ campoPause: prima }); ctx.render(); });
+        resolve(true); ctx.render();
+      };
+      return h('div', null, sheetBar('Pausa dagli allenamenti', { onCancel: () => { close(); resolve(null); }, onDone: salva, doneLabel: 'Salva' }),
+        h('p', { class: 'muted mb-3' }, 'In questo periodo il calendario non mostra allenamenti previsti. Senza fine, resta in pausa finché non la togli in Profilo → Impostazioni.'),
+        h('label', { class: 'field' }, h('span', null, 'Dal'), dal), h('label', { class: 'field' }, h('span', null, 'Al (facoltativo)'), al), err);
+    }, { onClose: () => resolve(null), label: 'Pausa dagli allenamenti' });
+  });
+}
+
+// Accende gli allenamenti di campo nel calendario, da oggi (il passato non si riempie).
+export async function attivaCampo(ctx) {
+  ctx.app.settings = await ctx.repo.saveSettings({ campoInCalendario: true, campoDal: dateStr() });
+  toast('Allenamenti di campo aggiunti al calendario');
+  ctx.render();
 }
 
 // ---- Azioni su una seduta prevista
@@ -224,5 +308,7 @@ export async function runSuggestionAction(ctx, a) {
   if (a.kind === 'occ-open') return openOccurrence(ctx, a.occ);
   if (a.kind === 'occ-move') return moveOccurrence(ctx, a.occ);
   if (a.kind === 'occ-skip') return skipOccurrence(ctx, a.occ);
+  if (a.kind === 'campo') return menuCampo(ctx, a.date);
+  if (a.kind === 'attiva-campo') return attivaCampo(ctx);
   return null;
 }

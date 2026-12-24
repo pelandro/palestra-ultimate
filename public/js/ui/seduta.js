@@ -74,6 +74,10 @@ export async function view(ctx, { id }) {
   const { repo, app } = ctx;
   await codaSalvataggi;
   let w = await repo.getWorkout(id);
+  // un salvataggio fallito ha lasciato una copia più recente (ui/emergenza.js): si riparte da lì, o il primo salvataggio riuscito la butterebbe via
+  const copia = emergenza.leggi();
+  const daCopia = !!(w && copia && copia.seduta.id === id && !(w.updatedAt >= copia.salvataIl));
+  if (daCopia) w = copia.seduta;
   if (!w) {
     return h('div', { class: 'page' }, h('div', { class: 'nav solid' }, h('div', { class: 'left' }, h('a', { class: 'back', href: '#/oggi' }, icon('indietro'), h('span', null, 'Oggi'))), h('div'), h('div')),
       h('div', { class: 'mt-4' }, empty('info', 'Seduta non trovata', 'Questa seduta non esiste più.')));
@@ -906,8 +910,11 @@ export async function view(ctx, { id }) {
   let ultimaFatta = { t: -1e9, x: 0, y: 0 };
   const adesso = () => globalThis.performance?.now?.() ?? Date.now();
   const doppioTocco = (ev) => adesso() - ultimaFatta.t < 400 && Math.hypot((ev?.clientX ?? 0) - ultimaFatta.x, (ev?.clientY ?? 0) - ultimaFatta.y) < 40;
-  root.addEventListener('click', (ev) => { if (!ev.target.closest?.('.fatta, .setrow')) ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
-  root.addEventListener('input', () => { ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
+  // i comandi fissi in basso stanno fuori dalla pagina: vale anche per loro
+  for (const zona of [root, dockBox]) {
+    zona.addEventListener('click', (ev) => { if (!ev.target.closest?.('.fatta, .setrow')) ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
+    zona.addEventListener('input', () => { ultimaFatta = { t: -1e9, x: 0, y: 0 }; }, true);
+  }
   // `u`: la serie che si conclude (core/lati.js): una riga, oppure Dx e Sx insieme, con un solo tocco.
   function finishSet(e, u, ev) {
     if (doppioTocco(ev)) return;
@@ -1204,7 +1211,15 @@ export async function view(ctx, { id }) {
   function finishSheet() {
     apriEsito({
       w, live,
-      persist: async (nuova) => { w = nuova; const ok = await persist(); document.body.classList.remove('has-rest'); return ok; },
+      persist: async (nuova) => {
+        const prima = w;
+        w = nuova;
+        const ok = await persist();
+        // non salvata: resta «in corso» con ciò che c'era (anche le modifiche non ancora scritte), mai chiusa a metà
+        if (!ok) { w = prima; mostraAllarme(emergenza.salva(prima, nowIso())); }
+        document.body.classList.remove('has-rest');
+        return ok;
+      },
       onSalvata: async () => {
         const sc = document.getElementById('view');
         if (sc) sc.scrollTop = 0; // il riepilogo sta in cima: non si resta in fondo alla pagina
@@ -1322,8 +1337,10 @@ export async function view(ctx, { id }) {
   document.body.append(barraTastiera);
   const aggiornaBarraTastiera = () => { barraTastiera.hidden = !(live() && campoSerie() && document.documentElement.classList.contains('kb-aperta')); };
   const allaTastiera = () => { aggiornaBarraTastiera(); setTimeout(aggiornaBarraTastiera, 120); };
-  root.addEventListener('focusin', allaTastiera);
-  root.addEventListener('focusout', () => setTimeout(aggiornaBarraTastiera, 250)); // non sparire sotto il dito mentre si tocca la barra
+  for (const zona of [root, dockBox]) {
+    zona.addEventListener('focusin', allaTastiera);
+    zona.addEventListener('focusout', () => setTimeout(aggiornaBarraTastiera, 250)); // non sparire sotto il dito mentre si tocca la barra
+  }
   window.visualViewport?.addEventListener('resize', allaTastiera);
   // ---- schermo acceso mentre la seduta è aperta (se l'impostazione lo chiede e il telefono lo consente)
   schermoAcceso(live() && settings.schermoAcceso !== false);
@@ -1333,6 +1350,7 @@ export async function view(ctx, { id }) {
   drawSummary();
   drawFoot();
   drawRest();
+  if (daCopia) persist(); // si riprova subito: se non riesce, l'allarme resta in vista
   return { node: root, destroy: () => {
     clearInterval(tick); clearInterval(restTick); clearInterval(tenutaTick); clearTimeout(attesaSalvataggio); osservaPannello(null); pill.remove(); document.body.classList.remove('has-rest', 'has-dock');
     areaSeduta?.removeEventListener('scroll', alMovimento);

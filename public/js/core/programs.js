@@ -34,6 +34,18 @@ export function emptySession(order, name = '') {
   return { id: uid('ses'), name: name || `Seduta ${order + 1}`, order, exercises: [] };
 }
 
+// Copie con ID nuovi: le sedute già registrate restano legate alle prescrizioni di prima.
+export function duplicaSeduta(s, name, { giorni = false } = {}) {
+  const copia = JSON.parse(JSON.stringify(s));
+  return { ...copia, id: uid('ses'), name, weekdays: giorni ? copia.weekdays || [] : [], exercises: (copia.exercises || []).map((pe) => ({ ...pe, id: uid('pe') })) };
+}
+export function nomeCopia(nome, esistenti = []) {
+  const base = `${nome.replace(/ \(copia(?: \d+)?\)$/, '')} (copia)`;
+  let out = base;
+  for (let i = 2; esistenti.includes(out); i++) out = base.replace(/\)$/, ` ${i})`);
+  return out;
+}
+
 const range = (a, b) => (a != null && b != null && a !== b ? `${a}–${b}` : a ?? b ?? '');
 
 export function describePlan(p, measure = 'kg_reps') {

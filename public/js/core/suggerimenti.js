@@ -8,10 +8,11 @@ import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { trendsFor } from './tendenze.js';
 import { andamentoSignificativo } from './stimabile.js';
+import { inPausa } from './campo.js';
 
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [] }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
@@ -142,7 +143,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   for (let n = 1; campo.size && n <= p('campo.giorniPromemoria'); n++) {
     const d = addDays(today, -n);
     if (!campo.has(isoWeekday(d)) || conOrologio.has(d)) continue;
-    if (copre(d, ['ultimate', 'torneo', 'partita', 'riposo'])) continue;
+    if (copre(d, ['ultimate', 'torneo', 'partita', 'riposo']) || inPausa(campoPause, d)) continue;
     out.push({
       id: `campo:${d}`,
       level: 'info',
@@ -150,7 +151,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       text: 'Se l\'hai fatto, registra quanti minuti e quanto è stato faticoso: entra nel carico della settimana insieme alla palestra. Se non l\'hai fatto, chiudi il promemoria.',
       why: 'Il carico complessivo si calcola da fatica × minuti che scrivi tu: senza registrazione l\'allenamento di campo manca e la settimana sembra più leggera di com\'è. Il promemoria segue i giorni di campo del profilo.',
       uncertainty: 'bassa',
-      actions: [{ label: 'Registra', kind: 'nav', href: `#/attivita/nuova?data=${d}&tipo=ultimate` }],
+      actions: [campoInCalendario ? { label: 'Registra', kind: 'campo', date: d } : { label: 'Registra', kind: 'nav', href: `#/attivita/nuova?data=${d}&tipo=ultimate` }],
     });
   }
 
@@ -208,6 +209,18 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       why: 'Senza dati la programmazione sarebbe generica: l\'app non inventa valori.',
       uncertainty: 'bassa',
       actions: [{ label: 'Compila il profilo', kind: 'nav', href: '#/profilo/dati' }],
+    });
+  }
+  // una proposta a bassa priorità: con i giorni di campo nel profilo il calendario può compilarsi da solo
+  if (campoInCalendario === false && campo.size) {
+    out.push({
+      id: 'campo-calendario',
+      level: 'info',
+      title: 'Allenamenti di campo nel calendario',
+      text: 'Compaiono nei giorni di campo del profilo, da confermare con un tocco: non devi inserirli uno per uno.',
+      why: 'Sono solo previsti: contano nel carico quando li confermi.',
+      uncertainty: 'bassa',
+      actions: [{ label: 'Aggiungili', kind: 'attiva-campo' }],
     });
   }
   const skip = new Set(dismissed);

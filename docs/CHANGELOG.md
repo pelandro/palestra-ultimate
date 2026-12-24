@@ -1,5 +1,22 @@
 # Cronologia delle modifiche
 
+## 0.48.0
+
+Meno cose da inserire e da cercare.
+
+- **Allenamenti di campo nel calendario** (facoltativo, Impostazioni): nei giorni di campo del profilo compaiono come «previsti»; un tocco e li confermi (minuti dell'ultima volta già scritti, fatica facoltativa), li segni saltati o metti una pausa. Sono solo previsti: contano nel carico quando li confermi.
+- **Schede**: le sedute della scheda attuale si vedono subito, la prossima in evidenza con «Inizia».
+- **Oggi**: per i due esercizi principali c'è l'obiettivo di oggi (carico e ripetizioni), e un solo suggerimento subito sotto la seduta.
+- **Ripristino di un backup**: prima di sostituire, i dati attuali vengono messi da parte per 7 giorni, con «Annulla il ripristino».
+- **Editor della scheda**: le sedute si chiudono in una riga; «Duplica la seduta» e «Duplica scheda».
+
+Correzioni:
+- con i comandi fissi, un secondo «Fatta» dopo + / − / «Copia» ora vale (la protezione dal doppio tocco non si azzerava);
+- il riquadro fisso arriva al fondo anche dove la pagina è più corta dello schermo (iPhone installato);
+- se la chiusura della seduta non si salva, la schermata resta «in corso» con le modifiche e l'allarme, invece di rileggere la versione vecchia e perderle.
+
+Non ancora provato su un iPhone vero.
+
 ## 0.47.0
 
 Recupero e «Fatta» sempre nello stesso punto.

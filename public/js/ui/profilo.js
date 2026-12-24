@@ -1,6 +1,8 @@
 // Profilo: dati atleta (vuoti finché non li inserisci), test, impostazioni, backup e ripristino.
 import { creaEmergenza } from './emergenza.js';
-import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info } from './kit.js';
+import { creaCopie, copiaValida, GIORNI_COPIA } from '../data/copiaRipristino.js';
+import { undoToast } from './comuni.js';
+import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info, askConfirm } from './kit.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
 import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, isProfileEmpty, validaProfilo } from '../core/profile.js';
@@ -240,9 +242,23 @@ export async function dati(ctx, params) {
   return root;
 }
 
+// Gli allenamenti di campo previsti (core/campo.js): interruttore e pause. Si accendono da oggi, mai all'indietro.
+function campoImpostazioni(s, giorni, set, ridisegna) {
+  const sotto = giorni.length ? `Nei giorni ${giorni.map((d) => GIORNI_NOMI[d - 1].slice(0, 3).toLowerCase()).join(', ')} del profilo, da confermare con un tocco`
+    : 'Prima scegli i giorni di allenamento in Profilo → Dati atleta';
+  const pause = s.campoPause || [];
+  return [
+    list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Mostrali nel calendario'), h('div', { class: 's' }, sotto)),
+      switchEl(!!s.campoInCalendario, (v) => set(v ? { campoInCalendario: true, campoDal: dateStr() } : { campoInCalendario: false }), 'Mostra gli allenamenti di campo nel calendario'))),
+    pause.length ? h('div', { class: 'mt-3' }, list(...pause.map((x, i) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, x.al ? `In pausa dal ${formatDate(x.dal)} al ${formatDate(x.al)}` : `In pausa dal ${formatDate(x.dal)}`)),
+      h('button', { class: 'btn sm plain pr-0', onClick: async () => { await set({ campoPause: pause.filter((_, j) => j !== i) }); ridisegna(); } }, 'Togli'))))) : null,
+  ].filter(Boolean);
+}
+
 export async function impostazioni(ctx) {
   const { repo, app } = ctx;
   let s = await repo.getSettings();
+  const giorniCampo = (await repo.getProfile()).giorniCampo || [];
   const set = async (patch) => { s = await repo.saveSettings(patch); app.settings = s; if ('theme' in patch) applyTheme(s.theme); document.dispatchEvent(new Event('pu-impostazioni')); };
   // (0.42.0) `spiega`: la spiegazione lunga sta dietro «ⓘ» accanto al titolo; sotto resta una riga sola
   const sw = (label, key, sub, spiega) => h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label, spiega ? info(label, spiega) : null), sub ? h('div', { class: 's' }, sub) : null), switchEl(!!s[key], (v) => set({ [key]: v }), label));
@@ -273,6 +289,8 @@ export async function impostazioni(ctx) {
     h('div', { class: 'ctl-t mt-3' }, 'Recupero predefinito'),
     segmented([[60, '1′'], [90, '1′30'], [120, '2′'], [180, '3′']], s.restDefaultSec, (v) => set({ restDefaultSec: v }), 'Recupero predefinito'),
     h('div', { class: 'group-f' }, 'Si usa quando la scheda non indica il recupero dell\'esercizio.'),
+    groupH('Allenamenti di campo'),
+    ...campoImpostazioni(s, giorniCampo, set, async () => ctx.render()),
     groupH('Promemoria e diario'),
     list(sw('Proponi «Come stai oggi?» in Oggi', 'recoveryPrompt', 'Facoltativo: sonno, stanchezza, indolenzimento')),
     h('div', { class: 'ctl-t mt-3' }, 'Promemoria del backup'),
@@ -331,6 +349,8 @@ export async function backup(ctx) {
   const fileCsv = new File([setsToCsv(workouts)], `palestra-ultimate-serie-${dateStr()}.csv`, { type: 'text/csv' });
   const root = page({ title: 'Backup e dati', back: { href: '#/profilo', label: 'Profilo' } });
   if (app.warn) root.append(notice('danger', app.warn));
+  const carta = await cartaCopia(ctx);
+  if (carta) root.append(carta);
   root.append(h('div', { class: 'card' },
     h('div', { class: 'grid2', style: 'grid-template-columns:repeat(4,1fr);text-align:center' },
       ...[[workouts.length, 'sedute'], [programs.filter((p) => !p.eliminata).length, 'schede'], [events.length, 'attività'], [tests.length, 'test']].map(([n, l]) => h('div', null, h('div', { class: 'mid' }, String(n)), h('div', { class: 'foot' }, l)))),
@@ -343,7 +363,7 @@ export async function backup(ctx) {
   root.append(groupH('Ripristino'), h('div', { class: 'stack' },
     h('label', { class: 'btn gray block', style: 'cursor:pointer' }, icon('carica'), 'Ripristina da backup',
       h('input', { type: 'file', accept: '.json,application/json', class: 'sr', 'aria-label': 'Scegli il file di backup', onChange: (e) => restore(e.target.files[0], ctx, fileBackup) }))),
-    groupF('Sostituisce i dati di questo dispositivo con quelli del file: prima di confermare puoi esportare i dati attuali.'));
+    groupF(`Sostituisce i dati di questo dispositivo con quelli del file. Quelli attuali vengono tenuti da parte per ${GIORNI_COPIA} giorni, così puoi annullare.`));
   root.append(groupH('Conservazione dei dati'), list(
     cell({ title: 'Archivio', value: repo.backend.kind === 'indexeddb' ? 'Sul dispositivo' : 'Temporaneo' }),
     cell({ title: 'Protezione del browser', value: app.persisted === true ? 'Attiva' : isInstalled() ? 'App installata' : 'Non garantita' })));
@@ -372,10 +392,49 @@ async function restore(file, ctx, fileAttuali) {
     h('div', { class: 'stack mt-3' },
       h('button', { class: 'btn gray block', onClick: () => esportaFile(new File([fileAttuali], `palestra-ultimate-prima-del-ripristino-${dateStr()}.json`, { type: 'application/json' }), ctx, { segna: false }) }, icon('scarica'), 'Esporta prima i dati attuali'),
       h('button', { class: 'btn danger block', onClick: async () => {
+        // prima si mette da parte ciò che c'è: senza copia non si sostituisce nulla
+        try { await creaCopie().salva({ at: new Date().toISOString(), backup: JSON.parse(await fileAttuali.text()) }); }
+        catch { toast('Non riesco a mettere da parte i dati attuali: esportali prima con il pulsante sopra'); return; }
         const res = await repo.importBackup(obj);
         close();
-        if (res.ok) { creaEmergenza().togli(); toast('Backup ripristinato'); ctx.app.settings = await repo.getSettings(); applyTheme(ctx.app.settings.theme); ctx.render(); } else toast('Ripristino non riuscito');
+        if (res.ok) {
+          creaEmergenza().togli(); await dopoRipristino(ctx);
+          undoToast('Backup ripristinato', () => annullaRipristino(ctx));
+        } else toast('Ripristino non riuscito');
       } }, 'Sostituisci'))), { label: 'Ripristinare questo backup?' });
+}
+
+async function dopoRipristino(ctx) {
+  ctx.app.settings = await ctx.repo.getSettings();
+  applyTheme(ctx.app.settings.theme);
+  ctx.render();
+}
+
+async function annullaRipristino(ctx) {
+  const copie = creaCopie();
+  const c = await copie.leggi().catch(() => null);
+  if (!c) { toast('La copia non c\'è più'); return; }
+  const res = await ctx.repo.importBackup(c.backup);
+  if (!res.ok) { toast('Non riesco a tornare indietro'); return; }
+  await copie.togli().catch(() => {});
+  toast('Ripristino annullato: ci sono di nuovo i dati di prima');
+  await dopoRipristino(ctx);
+}
+
+// «Annulla il ripristino»: la copia dei dati precedenti resta per qualche giorno.
+async function cartaCopia(ctx) {
+  const copie = creaCopie();
+  const c = await copie.leggi().catch(() => null);
+  if (!c) return null;
+  if (!copiaValida(c, dateStr())) { await copie.togli().catch(() => {}); return null; }
+  const n = validateBackup(c.backup).counts || {};
+  return h('div', { class: 'card mt-4' },
+    h('p', null, `Hai ripristinato un backup il ${formatDate(c.at.slice(0, 10))}.`),
+    h('p', { class: 'foot mt-1' }, `I dati di prima (${n.workouts || 0} sedute, ${n.programs || 0} schede) sono ancora su questo telefono per ${GIORNI_COPIA} giorni.`),
+    h('button', { class: 'btn gray block mt-3', onClick: async () => {
+      if (!(await askConfirm({ title: 'Annullare il ripristino?', text: 'Tornano i dati di prima del ripristino. Quello che hai registrato dopo si perde.', ok: 'Annulla il ripristino', danger: true }))) return;
+      await annullaRipristino(ctx);
+    } }, 'Annulla il ripristino'));
 }
 
 // Chiede al service worker attivo l'impronta dei file in uso.

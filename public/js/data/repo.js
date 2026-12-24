@@ -19,6 +19,9 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
   weightStep: 2.5,
   barraKg: 20,
+  campoInCalendario: false, // gli allenamenti di campo del profilo compaiono nel calendario come previsti (core/campo.js)
+  campoDal: '', // da quando: i giorni precedenti non si riempiono
+  campoPause: [], // periodi senza allenamenti di campo: [{ dal, al }]
   dischiKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   noteEsercizi: {},
   avvisoRecupero: false, // app nativa: notifica locale a fine recupero (si chiede il permesso la prima volta)

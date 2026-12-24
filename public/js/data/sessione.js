@@ -79,6 +79,26 @@ export function sedutaAlleggerita(sessione, exMap) {
   }) };
 }
 
+// Anteprima per «Oggi»: i due esercizi principali della seduta con il loro obiettivo, calcolato come lo calcolerà la seduta.
+export async function anteprimaObiettivi(repo, { programId, versionId, sessionId, date = dateStr(), quanti = 2 }) {
+  const version = await repo.getVersion(versionId);
+  const session = version?.sessions.find((s) => s.id === sessionId);
+  if (!session) return [];
+  const exercises = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
+  const workouts = await repo.listWorkouts();
+  const ctx = await contestoCarichi(repo, workouts, date);
+  const peso = (pe) => { const ruolo = pe.ruolo || exercises.get(pe.exerciseId)?.ruolo; return ruolo === 'principale' ? 0 : ruolo === 'potenza' ? 1 : ['mobilita', 'prevenzione'].includes(ruolo) ? 3 : 2; };
+  const scelti = session.exercises.map((pe, i) => ({ pe, i, ex: exercises.get(pe.exerciseId) })).filter((x) => x.ex && peso(x.pe) < 3)
+    .sort((a, b) => peso(a.pe) - peso(b.pe) || a.i - b.i).slice(0, quanti);
+  return scelti.map(({ pe, ex }) => {
+    const separa = version.sessions.some((altra) => altra.id !== sessionId && altra.exercises?.some((v) => v.exerciseId === pe.exerciseId));
+    const precedenti = workouts.filter((w) => w.date <= date);
+    const storico = storicoPerSeduta(precedenti, { programId, sessionId, separa });
+    const c = proponiCarico({ exercise: ex, plan: pe, workouts: precedenti, ctx, storico });
+    return { nome: ex.name, proposta: c, plan: pe, misura: ex.measure };
+  });
+}
+
 // `plannedDate`: giorno della seduta prevista che si sta svolgendo (resta collegato anche se poi si cambia la data).
 export async function startFromProgram(repo, programId, versionId, sessionId, { date = dateStr(), plannedDate = null, plannedSessionId = null, fuoriProgramma = false, alleggerita = false, now = new Date().toISOString() } = {}) {
   const version = await repo.getVersion(versionId);
