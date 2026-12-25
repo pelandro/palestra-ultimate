@@ -69,3 +69,7 @@ I **test esterni** (link pubblico) richiedono la revisione della prima build da 
 ## Costi e limiti
 
 Account Apple Developer (99 $/anno, che hai già). Minuti di GitHub Actions su macOS: costano 10 volte quelli Linux (un repository privato ha una quota gratuita mensile limitata); il lavoro «compila» parte solo se tocchi `ios-app/`.
+
+## Vedere la schermata di blocco senza un iPhone
+
+In GitHub: **Actions → App iOS (TestFlight) → Run workflow**, scegli il ramo, accendi **anteprima** e lascia spento il caricamento. Il lavoro fotografa nel simulatore la schermata di blocco e la Dynamic Island (con dati inventati) e lascia le immagini in fondo alla pagina della run, in «anteprima». Non firma, non carica nulla su TestFlight e non crea certificati; consuma alcuni minuti macOS. Il progetto di prova sta in `ios-app/anteprima`.

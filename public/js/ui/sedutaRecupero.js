@@ -1,6 +1,7 @@
-// Vista grande del recupero: si apre solo toccando il timer. Tempo in cifre grandi, la serie che viene per intero con i dischi,
+// Vista grande del recupero: si apre solo toccando il timer. Tempo in cifre grandi dentro l'anello che si svuota, la serie che viene per intero con i dischi,
 // la fatica della serie appena fatta e −15 / +15 / Salta. Fondo pieno (non vetro): si legge da lontano, con il telefono sulla panca.
 import { h, openSheet, sheetBar } from './kit.js';
+import { anello } from './anelli.js';
 
 // `dati()`: { endsAt, durationSec, prossima: { nome, serie, valori, dischi }, sforzo: { etichetta, opzioni, scelto, scegli } | null }
 // oppure null se il recupero non c'è più (la vista si chiude). `clock`: formato del tempo della seduta.
@@ -12,8 +13,9 @@ export function apriRecupero({ dati, clock, sposta, salta }) {
   openSheet((close) => {
     chiudi = close;
     const tempo = h('div', { class: 'rec-tempo num', role: 'timer', 'aria-label': 'Tempo di recupero' });
-    const barra = h('i');
+    const giro = anello(1, { spesso: 6 });
     const prossima = h('div', { class: 'rec-prossima' });
+    const cerchio = h('div', { class: 'rec-anello' }, giro, tempo);
     const sforzo = h('div');
     const disegnaTesto = () => {
       const d = dati();
@@ -36,10 +38,10 @@ export function apriRecupero({ dati, clock, sposta, salta }) {
       if (!d) { close(); return; }
       const resta = Date.parse(d.endsAt) - Date.now();
       const tot = (d.durationSec || 0) * 1000;
-      barra.style.transform = `scaleX(${tot ? Math.max(0, Math.min(1, 1 - resta / tot)) : 1})`;
+      giro.imposta(resta > 0 && tot ? resta / tot : 1); // si svuota come il Timer di iPhone; finito, torna intero e cambia colore
+      cerchio.classList.toggle('finito', resta <= 0);
       if (titolo) titolo.textContent = resta > 0 ? 'Recupero' : 'Recupero finito';
       tempo.textContent = resta > 0 ? clock(resta) : `+${clock(-resta)}`;
-      tempo.classList.toggle('finito', resta <= 0);
     };
     const barraTitolo = sheetBar('Recupero', { onClose: close });
     titolo = barraTitolo.querySelector('.ttl');
@@ -47,7 +49,7 @@ export function apriRecupero({ dati, clock, sposta, salta }) {
     aggiorna();
     tick = setInterval(aggiorna, 500);
     return h('div', { class: 'rec' },
-      barraTitolo, tempo, h('div', { class: 'restbar rec-barra', 'aria-hidden': 'true' }, barra), prossima, sforzo,
+      barraTitolo, cerchio, prossima, sforzo,
       h('div', { class: 'row gap-2 rec-azioni' },
         h('button', { class: 'btn gray grow', 'aria-label': 'Togli 15 secondi', onClick: () => { sposta(-15); aggiorna(); } }, '−15'),
         h('button', { class: 'btn gray grow', 'aria-label': 'Aggiungi 15 secondi', onClick: () => { sposta(15); aggiorna(); } }, '+15'),

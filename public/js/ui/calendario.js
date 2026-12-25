@@ -8,16 +8,18 @@ import { adherence } from '../core/pianificazione.js';
 import { isCounted, kgFmt, workoutSummary } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
 import { sommaCarico } from '../core/carico.js';
-import { loadData, planFor, dayAgenda, dotsFor, menuAggiungi } from './azioni.js';
+import { loadData, planFor, dayAgenda, segniDi, menuAggiungi } from './azioni.js';
 import { rigaSettimana, apriSettimana, schedaAttuale } from './settimana.js';
 import { agendaCell, sezioneInArrivo } from './oggi.js';
 import { rigaRecuperoDi } from './recupero.js';
+import { anelloGiorno } from './anelli.js';
 
 function legend() {
   const item = (cls, label) => h('span', { class: 'status', style: 'color:var(--label-2)' }, h('span', { class: `dots`, style: 'height:auto' }, h('i', { class: cls })), label);
+  const forma = (shape, label) => h('span', { class: 'status', style: 'color:var(--label-2)' }, anelloGiorno([{ type: 'gym', shape }], { classe: 'anello-giorno piccolo' }), label);
   return h('div', null,
     h('div', { class: 'legend' }, item('t-gym', 'Palestra'), item('t-ultimate', 'Ultimate'), item('t-torneo', 'Partite e tornei'), item('t-riposo', 'Riposo'), item('t-test', 'Test')),
-    h('div', { class: 'legend mt-2' }, item('', 'Svolto'), item('planned', 'In programma'), item('partial', 'Parziale'), item('skip', 'Saltato')));
+    h('div', { class: 'legend mt-2' }, forma('', 'Svolto'), forma('planned', 'In programma'), forma('partial', 'Parziale'), forma('skip', 'Saltato')));
 }
 
 // Un giorno: ciò che c'è in agenda, il carico registrato e, se è già arrivato, sensazioni e orologio. È lo stesso sotto il mese e nella
@@ -38,15 +40,21 @@ export function dayBox(ctx, data, plan, date, { titolo = true } = {}) {
 // sulla prima del mese, non su quella del giorno scelto.)
 const tabs = (cur, date) => segLinks([[`#/calendario/${monthKey(date)}?g=${date}`, 'Mese', cur === 'mese'], [`#/calendario/settimana/${date}`, 'Settimana', cur === 'settimana'], ['#/calendario/elenco', 'Elenco', cur === 'elenco']]);
 
-// I sette giorni di una settimana con i pallini di ciò che c'è: ogni giorno si tocca per aprirlo (Oggi e schermata del giorno).
+// Che cosa c'è in un giorno, a parole (per i lettori di schermo: gli anelli sono solo un disegno).
+const descrizioneGiorno = (items) => items.map((it) => (it.kind === 'event' ? `${eventTitle(it.e)} (${statoLabel(it.e.status)})` : it.kind === 'workout' ? `${it.w.name} (${statoLabel(it.w.status)})` : it.kind === 'campo' ? 'Allenamento di Ultimate (previsto)' : `${it.occ.sessionName} (${statoLabel(it.occ.status)})`)).join(', ');
+const etichettaGiorno = (d, items) => { const testo = descrizioneGiorno(items); return `${formatDate(d, { weekday: true })}${testo ? `: ${testo}` : ''}`; };
+// Il numero del giorno dentro il suo anello.
+const numeroGiorno = (d, items, opzioni) => h('span', { class: 'gn' }, anelloGiorno(segniDi(items), opzioni), h('span', { class: 'n' }, String(parseDate(d).getDate())));
+
+// I sette giorni di una settimana con gli anelli di ciò che c'è: ogni giorno si tocca per aprirlo (Oggi e schermata del giorno).
 export function strisciaSettimana(data, plan, ws, { scelto = null } = {}) {
   const today = dateStr();
   return h('div', { class: 'cal', role: 'list', 'aria-label': 'Giorni della settimana' },
     ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => h('div', { class: 'dow', 'aria-hidden': 'true', title: GIORNI_NOMI[i] }, d)),
     Array.from({ length: 7 }, (_, i) => {
       const d = addDays(ws, i);
-      return h('a', { class: `day${d === today ? ' today' : ''}${d === scelto ? ' scelto' : ''}`, role: 'listitem', 'aria-current': d === scelto ? 'date' : null, href: `#/calendario/giorno/${d}`, 'aria-label': formatDate(d, { weekday: true }) },
-        h('span', { class: 'n' }, String(parseDate(d).getDate())), h('span', { class: 'dots' }, dotsFor(dayAgenda(data, plan, d))));
+      const items = dayAgenda(data, plan, d);
+      return h('a', { class: `day${d === today ? ' today' : ''}${d === scelto ? ' scelto' : ''}`, role: 'listitem', 'aria-current': d === scelto ? 'date' : null, href: `#/calendario/giorno/${d}`, 'aria-label': etichettaGiorno(d, items) }, numeroGiorno(d, items, { vuoto: true }));
     }));
 }
 
@@ -74,10 +82,8 @@ export async function view(ctx, params) {
       const items = dayAgenda(data, plan, d);
       const multi = items.filter((it) => it.kind === 'event' && (it.e.endDate || it.e.date) !== it.e.date);
       const inMonth = monthKey(d) === month;
-      const desc = items.map((it) => (it.kind === 'event' ? `${eventTitle(it.e)} (${statoLabel(it.e.status)})` : it.kind === 'workout' ? `${it.w.name} (${statoLabel(it.w.status)})` : it.kind === 'campo' ? 'Allenamento di Ultimate (previsto)' : `${it.occ.sessionName} (${statoLabel(it.occ.status)})`)).join(', ');
-      cells.push(h('button', { class: `day${inMonth ? '' : ' out'}${d === today ? ' today' : ''}`, 'aria-pressed': String(d === selected), 'aria-label': `${formatDate(d, { weekday: true })}${desc ? `: ${desc}` : ''}`, onClick: () => { selected = d; draw(); } },
-        h('span', { class: 'n' }, String(parseDate(d).getDate())),
-        h('span', { class: 'dots' }, dotsFor(items)),
+      cells.push(h('button', { class: `day${inMonth ? '' : ' out'}${d === today ? ' today' : ''}`, 'aria-pressed': String(d === selected), 'aria-label': etichettaGiorno(d, items), onClick: () => { selected = d; draw(); } },
+        numeroGiorno(d, items),
         multi.map((it) => h('span', { class: `band${it.e.date === d ? ' start' : ''}${it.e.endDate === d ? ' end' : ''}`, style: `background:var(--c-${TIPI_EVENTO[it.e.type].colore})` }))));
     }
     replace(grid, ...cells);
@@ -95,7 +101,7 @@ export async function view(ctx, params) {
     h('div', { class: 'card', style: 'padding:var(--sp-3) var(--sp-2)' }, // ai lati poco margine: le caselle dei giorni restano larghe da toccare anche a 320 px
       h('div', { class: 'cal-head', style: 'padding:0 var(--sp-2)' },
         h('h2', null, `${capitalize(nomeMese(m - 1))} ${y}`),
-        info('Come leggere i giorni', 'Il colore del pallino dice il tipo, la forma dice come è andata.', legend()),
+        info('Come leggere i giorni', 'Il colore dell\'anello dice il tipo, la forma dice come è andata. Con più cose nello stesso giorno l\'anello si divide.', legend()),
         month !== monthKey(today) ? h('a', { class: 'btn sm plain', href: `#/calendario/${monthKey(today)}` }, 'Oggi') : null,
         h('a', { class: 'iconbtn sm', href: `#/calendario/${prev}`, 'aria-label': 'Mese precedente' }, icon('indietro')),
         h('a', { class: 'iconbtn sm', href: `#/calendario/${next}`, 'aria-label': 'Mese successivo' }, icon('avanti'))),

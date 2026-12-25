@@ -6,6 +6,7 @@ import { formatDate } from '../core/dates.js';
 import { anima, inEntrata } from './movimento.js';
 
 const NS = 'http://www.w3.org/2000/svg';
+let contaTinte = 0; // ogni grafico ha la sua sfumatura
 const el = (name, attrs = {}, ...kids) => {
   const n = document.createElementNS(NS, name);
   for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
@@ -91,7 +92,7 @@ export function barChart(points, { unit = '', summary, avg = false, mediaNome = 
     pieni.forEach((s, k) => {
       const y0 = y(acc + s.v);
       const alto = Math.max(1.5, y(acc) - y0 - (acc ? 2 : 0));
-      const bar = barra(cx - bw / 2, y0, bw, alto, k === pieni.length - 1 ? 4 : 0, { class: 'bar', style: `fill:${s.color}` });
+      const bar = barra(cx - bw / 2, y0, bw, alto, k === pieni.length - 1 ? 6 : 0, { class: 'bar', style: `fill:${s.color}` });
       svg.append(bar);
       barre.push(bar);
       acc += s.v;
@@ -138,7 +139,7 @@ export function strisciaGiorni(points, { summary, describe, legenda = null } = {
   const W = 340, L = 6, R = 6, T = 6, B = 22;
   const n = Math.max(points.length, 1);
   const step = (W - L - R) / n;
-  const raggio = Math.max(4, Math.min(7, step * 0.36));
+  const raggio = Math.max(4, Math.min(7, step * 0.44));
   const passoY = raggio * 2 + 3;
   const righe = Math.max(2, ...points.map((p) => Math.max(p.gym + p.fuori, p.gym + p.fuori + Math.max(0, p.previste - p.gym))));
   const H = T + righe * passoY + B;
@@ -208,7 +209,11 @@ export function lineChart(points, { unit = '', color = 'var(--g-palestra)', summ
     svg.append(el('line', { class: 'ref-line', x1: fine - 14, x2: fine, y1: 7, y2: 7 }), t);
   }
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ');
-  svg.append(el('path', { class: 'area', d: `${d} L${x(points.length - 1)},${H - B} L${x(0)},${H - B} Z`, style: `fill:${color}` }));
+  // sotto la linea la stessa tinta che sfuma verso il basso, come nei grafici di Salute
+  const idTinta = `tinta-${contaTinte += 1}`;
+  const tinta = el('linearGradient', { id: idTinta, x1: 0, y1: 0, x2: 0, y2: 1 });
+  tinta.append(el('stop', { offset: 0, style: `stop-color:${color};stop-opacity:0.34` }), el('stop', { offset: 1, style: `stop-color:${color};stop-opacity:0` }));
+  svg.append(tinta, el('path', { class: 'area', d: `${d} L${x(points.length - 1)},${H - B} L${x(0)},${H - B} Z`, fill: `url(#${idTinta})` }));
   const linea = el('path', { class: 'line', d, style: `stroke:${color}`, pathLength: '1' });
   svg.append(linea);
   // entrata: la linea si disegna da sinistra a destra

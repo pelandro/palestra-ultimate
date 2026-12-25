@@ -217,11 +217,11 @@ function sezioneOrologio(e) {
   const passo = e.type === 'corsa' ? passoSecKm(o.distanzaM, o.durataMin) : null;
   const box = (...voce) => voce;
   const caselle = [
-    o.distanzaM ? box('Distanza', kmTesto(o.distanzaM).replace(' km', ''), 'km') : null,
-    passo ? box('Passo medio', passoTesto(passo).replace(' /km', ''), '/km') : null,
-    o.fcMedia ? box('Battito medio', String(o.fcMedia), 'bpm') : null,
-    o.fcMax ? box('Battito massimo', String(o.fcMax), 'bpm') : null,
-    e.status !== 'svolto' || e.actual?.durationMin !== o.durataMin ? box('Durata misurata', String(o.durataMin), 'min') : null,
+    o.distanzaM ? box('Distanza', kmTesto(o.distanzaM).replace(' km', ''), 'km', `t-${e.type}`) : null,
+    passo ? box('Passo medio', passoTesto(passo).replace(' /km', ''), '/km', 't-tempo') : null,
+    o.fcMedia ? box('Battito medio', String(o.fcMedia), 'bpm', 't-cuore') : null,
+    o.fcMax ? box('Battito massimo', String(o.fcMax), 'bpm', 't-cuore') : null,
+    e.status !== 'svolto' || e.actual?.durationMin !== o.durataMin ? box('Durata misurata', String(o.durataMin), 'min', 't-tempo') : null,
   ].filter(Boolean);
   const n = e.garminIds?.length || o.n || 1;
   const daSalute = e.origine === 'salute' && !e.garminIds?.length;
@@ -242,18 +242,18 @@ export async function detail(ctx, params) {
   const dd = daysBetween(today, e.date);
   const quando = e.status === 'programmato' && dd > 0 ? ` · ${dd === 1 ? 'domani' : `tra ${dd} giorni`}` : e.status === 'programmato' && dd === 0 ? ' · oggi' : '';
   const when = (days.length > 1 ? formatRange(e.date, e.endDate) : capitalize(formatDate(e.date, { weekday: true }))) + quando;
-  const root = page({ title: eventTitle(e), sub: when, back: { href: `#/calendario/${monthKey(e.date)}?g=${e.date}`, label: 'Calendario' }, actions: [navButton('Modifica', { href: `#/attivita/${e.id}/modifica` }), navButton('menu', { onClick: () => menuAttivita(), label: 'Altre azioni' })] });
+  const root = page({ tono: e.type, title: eventTitle(e), sub: when, back: { href: `#/calendario/${monthKey(e.date)}?g=${e.date}`, label: 'Calendario' }, actions: [navButton('Modifica', { href: `#/attivita/${e.id}/modifica` }), navButton('menu', { onClick: () => menuAttivita(), label: 'Altre azioni' })] });
   if (e.deletedAt) root.append(h('div', { class: 'notice warn' }, icon('attenzione'), h('div', { class: 'grow' }, 'Questa attività è stata eliminata.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreEvent(e.id); ctx.render(); } }, 'Ripristina')));
 
   // un elenco solo: che cos'è e com'è andata nella prima riga, poi i dettagli (il tipo non si ripete se è già il titolo della pagina)
   root.append(list(
       cell({ icon: t.icona, tint: `t-${e.type}`, title: e.title ? t.label : 'Stato', right: badge(e.status === 'programmato' && e.date < today ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < today ? 'Da registrare' : null) }),
-      e.time ? cell({ icon: 'orologio', title: 'Ora', value: e.time }) : null,
+      e.time ? cell({ icon: 'orologio', tint: 't-tempo', title: 'Ora', value: e.time }) : null,
       e.plannedMin && !(e.garminIds?.length && e.status === 'svolto') ? cell({ icon: 'cronometro', title: e.garminIds?.length ? 'Durata misurata' : 'Durata prevista', value: `${e.plannedMin} min` }) : null,
       e.garminIds?.length && !e.orologio ? cell({ icon: 'polso', title: 'Dall\'orologio', value: e.garminIds.length === 1 ? '1 attività Garmin' : `${e.garminIds.length} attività Garmin`, chevron: false }) : null,
-      e.gamesPlanned != null ? cell({ icon: 'partita', title: 'Partite previste', value: String(e.gamesPlanned) }) : null,
-      e.location ? cell({ icon: 'luogo', title: 'Luogo', value: e.location }) : null,
-      e.priority ? cell({ icon: 'stella', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null));
+      e.gamesPlanned != null ? cell({ icon: 'partita', tint: 't-torneo', title: 'Partite previste', value: String(e.gamesPlanned) }) : null,
+      e.location ? cell({ icon: 'luogo', tint: 't-cuore', title: 'Luogo', value: e.location }) : null,
+      e.priority ? cell({ icon: 'stella', tint: 't-tempo', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null));
   if (e.note) root.append(h('div', { class: 'card mt-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, e.note)));
 
   if (e.type === 'riposo' && !e.deletedAt && e.status === 'programmato' && e.date <= today) {
@@ -276,8 +276,8 @@ export async function detail(ctx, params) {
   } else if (e.type !== 'riposo') {
     if (e.status === 'svolto') {
       root.append(h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, 'Com\'è andata'), h('button', { onClick: () => registerSheet(ctx, e) }, 'Correggi')),
-        misure(['Durata', e.actual?.durationMin || null, 'min'], ['Sforzo', e.actual?.rpe ? numeroIt(e.actual.rpe) : null, '/10'],
-          e.actual?.games != null ? ['Partite', String(e.actual.games)] : null, ['Carico', load ? kgFmt(load) : null]),
+        misure(['Durata', e.actual?.durationMin || null, 'min', 't-tempo'], ['Sforzo', e.actual?.rpe ? numeroIt(e.actual.rpe) : null, '/10', 't-sforzo'],
+          e.actual?.games != null ? ['Partite', String(e.actual.games)] : null, ['Carico', load ? kgFmt(load) : null, null, `t-${e.type}`]),
         !load && e.actual?.durationMin && !e.actual?.rpe ? h('button', { class: 'btn primary block mt-3', onClick: () => registerSheet(ctx, e) }, 'Scrivi quanto è stata faticosa') : null,
         !load ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, e.actual?.durationMin && !e.actual?.rpe ? 'Aggiungi lo sforzo percepito per calcolare il carico sui minuti registrati.' : 'Per calcolare il carico servono durata e sforzo.') : null,
         e.actual?.note ? h('div', { class: 'card mt-3' }, h('p', null, e.actual.note)) : null));

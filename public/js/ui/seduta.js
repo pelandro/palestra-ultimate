@@ -34,6 +34,7 @@ import { faseDelGiorno, FASI_SENZA_AUMENTI } from '../core/fase.js';
 import { rigaObiettivo, testoSerie } from './sedutaObiettivo.js';
 import { apriRecupero } from './sedutaRecupero.js';
 import { workoutRecords } from '../core/tendenze.js';
+import { anello } from './anelli.js';
 import { apriEsito, riepilogoSeduta, rigaEsercizioChiuso } from './sedutaFine.js';
 import { passoPer, unitaCarico } from '../core/carichi.js';
 import { ruoloDi } from '../core/catalog.js';
@@ -408,19 +409,18 @@ export async function view(ctx, { id }) {
     if (recBtn) recBtn.hidden = senzaAvvio();
     document.body.classList.toggle('has-rest', !!r && live());
     // la pillola piccola tiene il tempo anche se si esce dalla seduta
-    restMini.imposta(r && live() ? { workoutId: w.id, endsAt: r.endsAt, nome: w.name } : null);
+    restMini.imposta(r && live() ? { workoutId: w.id, endsAt: r.endsAt, durationSec: r.durationSec, nome: w.name } : null);
     if (!r || !live()) { replace(pill); return; }
     const time = h('span', { class: 'time num' });
     const lab = h('span', { class: 'lab' });
     // dopo il recupero: quale esercizio e quale serie (così non serve scorrere per saperlo)
     const dopo = prossima() ? h('span', { class: 'next' }, `Poi: ${prossima()}`) : null;
-    const barra = h('i');
+    const giro = anello(1, { spesso: 13 }); // il tempo che resta, come nel Timer di iPhone
     const an = annullaNelTimer && annullaNelTimer.rest === r && Date.now() < annullaNelTimer.fino ? annullaNelTimer : null;
     const annullaBtn = an ? h('button', { class: 'btn sm plain annulla-rec', onClick: () => { annullaNelTimer = null; an.fn(); } }, 'Annulla') : null;
     const sforzo = chiediSforzo ? rigaSforzo() : null;
     const box = h('div', { class: `restpill${sforzo ? ' con-sforzo' : ''}`, role: 'timer', 'aria-label': 'Timer di recupero' },
-      h('div', { class: 'restbar', 'aria-hidden': 'true' }, barra),
-      h('button', { class: 'grow rest-apri', 'aria-label': 'Apri il recupero a tutto schermo', onClick: apriVista }, lab, time, dopo),
+      h('button', { class: 'grow rest-apri', 'aria-label': 'Apri il recupero a tutto schermo', onClick: apriVista }, giro, h('span', { class: 'rest-testi' }, lab, time, dopo)),
       an ? h('span', { class: 'sr', role: 'status' }, an.testo) : null,
       annullaBtn,
       h('button', { class: 'iconbtn', 'aria-label': 'Togli 15 secondi', onClick: () => shiftRest(-15) }, '−15'),
@@ -430,7 +430,7 @@ export async function view(ctx, { id }) {
     const upd = () => {
       const left = Date.parse(r.endsAt) - Date.now();
       const tot = (r.durationSec || 0) * 1000;
-      barra.style.transform = `scaleX(${tot ? Math.max(0, Math.min(1, 1 - left / tot)) : 1})`;
+      giro.imposta(left > 0 && tot ? left / tot : 1);
       // nei primi secondi l'etichetta dice che cosa è appena stato segnato, accanto ad «Annulla»; poi torna «Recupero»
       const conAnnulla = annullaBtn && annullaNelTimer === an && Date.now() < an.fino;
       if (annullaBtn && !conAnnulla && annullaBtn.isConnected) { annullaBtn.remove(); if (annullaNelTimer === an) annullaNelTimer = null; }
@@ -1318,7 +1318,7 @@ export async function view(ctx, { id }) {
   }
   function drawSummary() {
     if (live()) { replace(summaryBox); return; }
-    replace(summaryBox, h('div', { class: 'riepilogo' }, riepilogoSeduta({ w, others })));
+    replace(summaryBox, h('div', { class: 'riepilogo' }, riepilogoSeduta({ w, others, exMap })));
   }
 
   // Azioni della seduta: le rare (data, esito, riapertura, annullamento) stanno qui, mai a tutta larghezza in fondo alla pagina.

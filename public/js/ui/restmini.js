@@ -1,8 +1,9 @@
 // Il recupero resta visibile anche fuori dalla seduta: se si va a guardare il calendario o i progressi mentre il timer
 // corre, una piccola pillola in basso mostra il tempo e riporta alla seduta con un tocco.
 import { h } from './dom.js';
+import { anello } from './anelli.js';
 
-let stato = null; // {workoutId, endsAt, nome}
+let stato = null; // {workoutId, endsAt, durationSec, nome}
 let tick = null;
 let rotta = '';
 let ascolta = false;
@@ -22,11 +23,12 @@ function disegna() {
     return;
   }
   if (!el) {
-    el = h('a', { id: 'restmini', class: 'restmini', href: `#/seduta/${stato.workoutId}`, 'aria-label': 'Torna alla seduta' }, h('span', { class: 'lab' }), h('span', { class: 'time num' }));
+    el = h('a', { id: 'restmini', class: 'restmini', href: `#/seduta/${stato.workoutId}`, 'aria-label': 'Torna alla seduta' }, h('span', { class: 'giro' }, anello(1, { spesso: 13 })), h('span', { class: 'lab' }), h('span', { class: 'time num' }));
     document.body.append(el);
   }
   el.setAttribute('href', `#/seduta/${stato.workoutId}`);
   el.classList.toggle('done', left <= 0);
+  el.querySelector('.anello').imposta(left > 0 && stato.durationSec ? left / (stato.durationSec * 1000) : 1);
   el.querySelector('.lab').textContent = left > 0 ? `Recupero · ${stato.nome}` : `Recupero finito · ${stato.nome}`;
   el.querySelector('.time').textContent = left > 0 ? mm(left) : `+${mm(-left)}`;
   document.body.classList.add('has-restmini');
@@ -47,7 +49,7 @@ export const restMini = {
     }
     try {
       const w = (await app.repo.listWorkouts()).find((x) => x.status === 'in_corso' && x.rest?.endsAt);
-      if (w && !stato) this.imposta({ workoutId: w.id, endsAt: w.rest.endsAt, nome: w.name });
+      if (w && !stato) this.imposta({ workoutId: w.id, endsAt: w.rest.endsAt, durationSec: w.rest.durationSec, nome: w.name });
     } catch { /* è solo un aiuto */ }
   },
 };

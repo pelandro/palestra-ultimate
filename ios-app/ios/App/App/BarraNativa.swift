@@ -31,6 +31,12 @@ final class BarraNativa: NSObject, UITabBarControllerDelegate {
         contenitore.translatesAutoresizingMaskIntoConstraints = false
         contenitore.isHidden = true
         contenitore.barra = controller.tabBar
+        // la scheda attiva ha il colore dell'app (lo stesso di --accent-text in app.css): senza, iOS userebbe il blu di sistema
+        controller.tabBar.tintColor = UIColor { t in
+            t.userInterfaceStyle == .light
+                ? UIColor(red: 59 / 255, green: 110 / 255, blue: 0, alpha: 1)
+                : UIColor(red: 199 / 255, green: 243 / 255, blue: 60 / 255, alpha: 1)
+        }
 
         padre.addChild(controller)
         contenitore.addSubview(controller.view)

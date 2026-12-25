@@ -16,6 +16,10 @@ on:
         description: 'Carica la build su TestFlight (serve tutti i segreti)'
         type: boolean
         default: false
+      anteprima:
+        description: 'Solo foto della schermata di blocco e della Dynamic Island nel simulatore'
+        type: boolean
+        default: false
       macchina:
         description: 'Computer macOS (Intel se quello predefinito resta in coda)'
         type: choice
@@ -27,7 +31,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Foto vere (simulatore) della Live Activity, con gli stessi file Swift dell'app: ios-app/anteprima. Solo a richiesta.
+  anteprima:
+    if: github.event_name == 'workflow_dispatch' && inputs.anteprima
+    runs-on: ${{ inputs.macchina || 'macos-15' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Progetto di prova
+        working-directory: ios-app/anteprima
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Foto nel simulatore
+        working-directory: ios-app/anteprima
+        run: |
+          mkdir -p "$RUNNER_TEMP/foto"
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          t = [(k, x) for k, v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone') and x['name'].endswith('Pro')]
+          print(t[0][0], t[0][1]['name'], file=sys.stderr); print(t[0][1]['udid'])")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID"
+          xcrun simctl ui "$ID" appearance dark
+          TEST_RUNNER_FOTO="$RUNNER_TEMP/foto" xcodebuild test -project Anteprima.xcodeproj -scheme Anteprima -destination "id=$ID" -quiet
+      - name: Foto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anteprima
+          path: ${{ runner.temp }}/foto
+
   compila:
+    if: ${{ !inputs.anteprima }}
     runs-on: ${{ inputs.macchina || 'macos-15' }}
     timeout-minutes: 40
     steps:

@@ -162,7 +162,7 @@ export async function elenco(ctx, params) {
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const tmap = new Map(types.map((t) => [t.id, t]));
   // un solo comando per registrare un risultato: il pulsante qui sotto (niente «+» in alto che fa la stessa cosa)
-  const root = page({ title: 'Progressi' }, progressiTabs('t'));
+  const root = page({ title: 'Progressi', tono: 'test' }, progressiTabs('t'));
   const groups = groupSeries(tests);
   root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
   // in testa ai test: «Sto diventando un atleta migliore?», costruito proprio sui test, con il periodo da scegliere (0.36.0: una sola pagina, prima c'era anche «Atleta»)
@@ -204,10 +204,10 @@ export async function serie(ctx, { chiave }) {
   const last = s.at(-1);
   const compatibili = s.filter((r) => stessoMetodo(r, last));
   const best = bestOf(compatibili, t?.better);
-  const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Progressi' },
+  const root = page({ tono: 'test', title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Progressi' },
     actions: [navButton('piu', { label: 'Nuovo risultato', onClick: () => openTestForm(ctx, { typeId: last.typeId, side: last.side, exerciseId: last.exerciseId, reps: last.reps, onSaved: () => ctx.render() }) })] });
   const ultimo = [`Ultimo · ${formatShort(last.date)}`, formatTestValue(last.value, t)];
-  root.append(misure(best ? [`Migliore · ${formatShort(best.date)}`, formatTestValue(best.value, t)] : null, ultimo));
+  root.append(misure(best ? [`Migliore · ${formatShort(best.date)}`, formatTestValue(best.value, t), null, 't-test'] : null, ultimo));
   if (compatibili.length !== s.length) root.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, 'Il grafico e il record usano il metodo dell’ultimo test. Tutti i risultati sono nello storico qui sotto.')));
   const pts = compatibili.map((r) => ({ date: r.date, label: formatShort(r.date), y: r.value, detail: r.protocol || '' }));
   const chart = lineChart(pts, { unit: t?.unit || '', color: 'var(--c-test)', summary: sommarioVariazione(pts, { unit: t?.unit || '', fmt: (v) => formatTestValue(v, t).replace(` ${t?.unit}`, '') }) }); // l'ultimo è già nella card sopra

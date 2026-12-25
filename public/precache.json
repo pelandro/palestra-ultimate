@@ -79,6 +79,7 @@
   "js/data/sessione.js",
   "js/main.js",
   "js/tema-iniziale.js",
+  "js/ui/anelli.js",
   "js/ui/assistente.js",
   "js/ui/attivita.js",
   "js/ui/azioni.js",

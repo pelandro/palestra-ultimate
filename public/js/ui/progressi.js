@@ -12,10 +12,10 @@ import { eventTitle, dateRegistrazioni, giorniCaricoMancante, isActive, eventDay
 import { CATEGORIE } from '../core/catalog.js';
 import { volumeSvolto } from '../core/volume.js';
 import { muscoliSvolti } from '../core/muscoli.js';
-import { mappaVolume } from './mappaMuscoli.js';
+import { mappaVolume, miniatura } from './mappaMuscoli.js';
 import { formatDate, formatShort, addDays, dateStr, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
 import { barChart, lineChart, strisciaGiorni, sommarioVariazione } from './chart.js';
-import { setText, serieRaggruppate, CAT_ICON } from './comuni.js';
+import { setText, serieRaggruppate } from './comuni.js';
 import { cardAtleta } from './prestazione.js';
 import { loadData, planFor } from './azioni.js';
 import { riferimentoCarico, istantanea, storiaStime } from '../core/carichi.js';
@@ -234,7 +234,7 @@ export async function elencoEsercizi(ctx) {
       const { e, hist } = r;
       const tr = trendDi(r);
       const sub = [valore(r), ordine === 'piu' ? `${hist.length} ${hist.length === 1 ? 'seduta' : 'sedute'}` : null, formatShort(hist[hist.length - 1].date)].filter(Boolean).join(' · ');
-      return cell({ icon: CAT_ICON[e.categoria] || 'schede', tint: 't-gym', title: e.name, sub, href: `#/progressi/esercizio/${e.id}`, right: tr && tr.deltaPct !== 0 ? deltaRiga(tr) : null });
+      return cell({ icon: miniatura(e), title: e.name, sub, href: `#/progressi/esercizio/${e.id}`, right: tr && tr.deltaPct !== 0 ? deltaRiga(tr) : null });
     })));
   };
   draw();

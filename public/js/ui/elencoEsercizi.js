@@ -4,7 +4,8 @@ import { h, icon, segmented, switchEl, tile, openSheet, sheetBar } from './kit.j
 import { replace } from './dom.js';
 import { CATEGORIE, PATTERN, GRUPPI, AMBITI } from '../core/catalog.js';
 import { applicaFiltri, filtriAttivi, attrezzaturaPresente, statoAttrezzatura, esercizioRecenti, preferitiValidi, FILTRI_VUOTI } from '../core/elenco.js';
-import { CAT_ICON, equipmentText } from './comuni.js';
+import { equipmentText } from './comuni.js';
+import { miniatura } from './mappaMuscoli.js';
 
 const ETICHETTE = { ambito: AMBITI, gruppo: GRUPPI, categoria: CATEGORIE };
 
@@ -23,7 +24,7 @@ function stella(e, attivo, onClick) {
 function rigaEsercizio(e, { apri, preferito, onStella, nota = '', senzaGruppo = false, stelleVuote = true }) {
   const testo = h(apri.href ? 'a' : 'button', { class: 'grow rowmain', href: apri.href || null, onClick: apri.onClick || null },
     h('div', { class: 't' }, e.name), h('div', { class: 's' }, `${sottoTitolo(e, { senzaGruppo })}${nota}`));
-  return h('div', { class: 'cell has-ico favrow' }, tile(CAT_ICON[e.categoria] || 'schede', 't-gym'), testo, preferito || stelleVuote ? stella(e, preferito, onStella) : null);
+  return h('div', { class: 'cell has-ico favrow' }, miniatura(e), testo, preferito || stelleVuote ? stella(e, preferito, onStella) : null);
 }
 
 /**

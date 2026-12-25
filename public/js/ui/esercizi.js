@@ -8,7 +8,11 @@ import { alternativeTipizzate } from '../core/alternative.js';
 import { datiEsercizio } from './progressi.js';
 import { schedeTabs } from './schede.js';
 import { rigaEsercizio, videoBlock, proposalBlock } from './comuni.js';
-import { mappaEsercizio } from './mappaMuscoli.js';
+import { mappaEsercizio, tondoMuscolo } from './mappaMuscoli.js';
+
+// Il tondo di ogni gruppo del catalogo: il muscolo che lo rappresenta, oppure un'icona dove conta il gesto e non un muscolo.
+const TONDI = { squat: ['quadricipiti'], affondo: ['glutei'], anca: ['ischiocrurali'], spinta: ['petto'], tirata: ['dorsali'], spalle: ['spalle'], braccia: ['bicipiti'], core: ['core'], piccoli: ['polpacci'] };
+const ICONE_MOVIMENTO = { salti: 'salto', mobilita: 'regola', condizionamento: 'cronometro' };
 
 // Il catalogo si apre per movimento (0.50): una riga per gruppo con il numero di esercizi; ricerca e filtri valgono su tutti.
 // `#/esercizi/per/<movimento>` mostra quel gruppo, `…/per/tutti` l'elenco completo.
@@ -22,7 +26,7 @@ export async function list_(ctx, params = {}) {
   const ammessi = new Set(voci.map((e) => e.id));
   ultimaLista = params.m ? { href: `#/esercizi/per/${params.m}`, label: 'Esercizi' } : { href: '#/esercizi', label: 'Schede' };
   const indice = () => h('div', null,
-    list(...indiceMovimenti(all).map((m) => cell({ title: m.nome, sub: m.esempi.join(', '), cls: 'una-riga', value: String(m.n), href: `#/esercizi/per/${m.id}`, label: `${m.nome}: ${m.n} esercizi` }))),
+    list(...indiceMovimenti(all).map((m) => cell({ icon: TONDI[m.id] ? tondoMuscolo(...TONDI[m.id]) : ICONE_MOVIMENTO[m.id], tint: 't-gym', title: m.nome, sub: m.esempi.join(', '), cls: 'una-riga', value: String(m.n), href: `#/esercizi/per/${m.id}`, label: `${m.nome}: ${m.n} esercizi` }))),
     h('div', { class: 'mt-3' }, list(cell({ title: 'Tutti gli esercizi', value: String(all.length), href: '#/esercizi/per/tutti' }))));
   const el = elencoEsercizi({
     all: voci, preferiti: preferitiValidi(settings.preferiti), recenti: esercizioRecenti(workouts).filter((id) => ammessi.has(id)), profilo: profile.attrezzatura || [],
@@ -71,7 +75,7 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   come.append(rigaEsercizio(ex));
   // (0.42.0) la mappa subito sotto l'intestazione, più piccola: dice a colpo d'occhio che cosa lavora; il testo resta accanto
   const mappa = mappaEsercizio(ex);
-  if (mappa) come.append(h('div', { class: 'card mappa-alta mt-3' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
+  if (mappa) come.append(h('div', { class: 'card evidenza mappa-alta mt-3' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
   const videoSlot = h('div');
   // una card sola per la tecnica: si legge di seguito, senza quattro riquadri con lo stesso peso
   const parte = (title, text) => (text ? h('div', null, h('h3', null, title), h('p', null, text)) : null);
