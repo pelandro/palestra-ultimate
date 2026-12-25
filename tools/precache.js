@@ -56,7 +56,7 @@ export function moduliIniziali(ingresso = 'js/main.js') {
 // indirizzo la pagina nuova girava con pezzi vecchi e poteva restare vuota. Con un indirizzo nuovo il file vecchio non si può riusare.
 // Gli import scritti nei moduli restano com'erano: li traduce la mappa degli import. Dove non c'è (iOS prima del 16.4) resta tutto come prima.
 export const conImpronta = (f) => `${f}?v=${crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex').slice(0, 8)}`;
-export const mappaImport = () => JSON.stringify({ imports: Object.fromEntries(moduliIniziali().map((f) => [`./${f}`, `./${conImpronta(f)}`])) });
+export const mappaImport = () => JSON.stringify({ imports: Object.fromEntries(['js/main.js', ...moduliIniziali()].map((f) => [`./${f}`, `./${conImpronta(f)}`])) });
 
 export const BLOCCO_PRECARICO = /<!-- precarico -->[\s\S]*?<!-- \/precarico -->/;
 // la mappa viene prima di ogni modulo, altrimenti Safari la ignora

@@ -1114,7 +1114,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.deepEqual(v4, { n: 4, oggi: true, curl: true });
     // tenuta per scopo nell'editor
     await pg.goto(`${base}#/schede/${idB}/modifica`);
-    await pg.locator('.cell, .rowmain, button', { hasText: 'Tenuta' }).first().click();
+    await pg.locator('button[aria-label^="Modifica "]', { hasText: 'Tenuta' }).first().click(); // la riga dell'editor, non quella del dettaglio appena lasciato
     await foglio().getByRole('button', { name: 'Forza con meno fatica' }).click();
     await foglio().getByLabel('Posizione della tenuta').selectOption('Ginocchio a 90°');
     await foto('49n-tenuta-scopo');

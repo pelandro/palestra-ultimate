@@ -31,10 +31,10 @@ test('ogni modulo ha un indirizzo che cambia con il contenuto, e la politica di 
   assert.equal(pagina, paginaAggiornata(pagina), 'indirizzi non aggiornati: lancia npm run precache');
   assert.equal(read('_headers'), intestazioniAggiornate(read('_headers')), '_headers non aggiornato: lancia npm run precache');
   const { imports } = JSON.parse(mappaImport());
-  for (const f of jsFiles.filter((x) => !['sw.js', 'js/main.js', 'js/tema-iniziale.js'].includes(x))) {
+  for (const f of jsFiles.filter((x) => !['sw.js', 'js/tema-iniziale.js'].includes(x))) {
     assert.match(imports[`./${f}`] || '', /\?v=[0-9a-f]{8}$/, `${f}: manca nella mappa degli import (nessun modulo lo importa?)`);
   }
-  assert.equal(Object.keys(imports).length, moduliIniziali().length);
+  assert.equal(Object.keys(imports).length, moduliIniziali().length + 1, 'tutti i moduli e main.js (un solo main.js: una sola app)');
   assert.ok(pagina.indexOf('type="importmap"') < pagina.indexOf('rel="modulepreload"'), 'la mappa viene prima di ogni modulo');
   assert.doesNotMatch(read('_headers'), /script-src[^;]*unsafe-inline/, 'niente script scritti nella pagina, a parte la mappa');
   assert.match(read('sw.js'), /ignoreSearch: true/, 'il service worker trova i file anche con l\'impronta nell\'indirizzo');
