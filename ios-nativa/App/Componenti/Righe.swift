@@ -194,11 +194,18 @@ struct ConControllo<S: View>: View {
         case "numero": Contatore(c: c, nome: c["nome"].testo ?? r["titolo"].testo ?? "") { tocca(r["azione"], $0) }
         case "scelta":
             let opzioni = c["opzioni"].lista
-            Picker(r["titolo"].testo ?? "", selection: Binding(get: { opzioni.firstIndex { $0["scelta"].acceso } ?? -1 }, set: { if $0 >= 0 { tocca(r["azione"], .numero(Double($0))) } })) {
+            // il menu è quello di sistema; l'etichetta è nostra perché con il testo grande va a capo senza tagliarsi
+            Menu {
+              Picker(r["titolo"].testo ?? "", selection: Binding(get: { opzioni.firstIndex { $0["scelta"].acceso } ?? -1 }, set: { if $0 >= 0 { tocca(r["azione"], .numero(Double($0))) } })) {
                 if !opzioni.contains(where: { $0["scelta"].acceso }) { Text("Scegli").tag(-1) }
                 ForEach(opzioni.indices, id: \.self) { Text(opzioni[$0]["etichetta"].testo ?? "").tag($0) }
             }
-            .pickerStyle(.menu).labelsHidden().tint(.testo2).accessibilityLabel(r["titolo"].testo ?? "")
+              .pickerStyle(.inline).labelsHidden()
+            } label: {
+                HStack(spacing: 5) { Text(opzioni.first { $0["scelta"].acceso }?["etichetta"].testo ?? "Scegli").multilineTextAlignment(grande.isAccessibilitySize ? .leading : .trailing).fixedSize(horizontal: false, vertical: true); Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)) }
+                    .foregroundStyle(Color.testo2).frame(minHeight: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(r["titolo"].testo ?? "").accessibilityValue(opzioni.first { $0["scelta"].acceso }?["etichetta"].testo ?? "Scegli").accessibilityAddTraits(.isButton)
         case "data", "ora": Quando(c: c, titolo: r["titolo"].testo ?? "") { tocca(r["azione"], .testo($0)) }
         default: CampoTesto(c: c, titolo: r["titolo"].testo ?? "", aFine: r["aFine"].acceso) { tocca(r["azione"], .testo($0)) }
         }

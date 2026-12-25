@@ -14,7 +14,9 @@ import XCTest
         app.launch()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 30) || app.buttons["fatta"].exists, "l'app non è partita")
     }
-    func vai(_ via: String) { app.open(URL(string: "palestra://\(via)")!); _ = app.wait(for: .runningForeground, timeout: 5); pausa(0.9) }
+    func vai(_ via: String) { app.open(URL(string: "palestra://\(via)")!); _ = app.wait(for: .runningForeground, timeout: 5); pausa(0.9)
+        if !app.staticTexts.firstMatch.exists { print("VUOTA per un momento: \(via)"); XCTAssert(app.staticTexts.firstMatch.waitForExistence(timeout: 6), "\(via): schermata vuota"); pausa(0.4) }
+    }
     func pausa(_ s: Double) { Thread.sleep(forTimeInterval: s) }
     func foto(_ nome: String) {
         guard let c = ambiente["FOTO"] else { return }

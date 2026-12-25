@@ -32,5 +32,5 @@ prova; ESITO=$?
 if [ $ESITO -ne 0 ] && ! grep -q "^Test Case .* started" "$F/$GIRO.log"; then echo "Il simulatore non era pronto: riprovo."; sleep 20; prova; ESITO=$?; fi
 xcrun simctl spawn "$ID" log show --last 40m --style compact --predicate 'subsystem == "it.palestraultimate.app" OR (process == "PalestraWidget" AND messageType >= 16)' > "$F/$GIRO-registro.log" 2>/dev/null; grep -v "^Timestamp" "$F/$GIRO-registro.log" | tail -25 | cut -c1-260
 cp -r "$HOME/Library/Logs/DiagnosticReports" "$F/arresti" 2>/dev/null
-grep -E "Test Case .*(passed|failed)|error:|ACCESSIBILITA|Fatal error|crashed" "$F/$GIRO.log" | sort -u | cut -c1-300 | head -80
+grep -E "Test Case .*(passed|failed)|error:|ACCESSIBILITA|VUOTA|Fatal error|crashed" "$F/$GIRO.log" | sort -u | cut -c1-300 | head -80
 exit $ESITO
