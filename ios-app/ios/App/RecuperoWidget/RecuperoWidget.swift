@@ -57,15 +57,15 @@ struct RecuperoLiveActivity: Widget {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(context.state.esercizio).font(.system(.title3, design: .rounded).weight(.bold)).minimumScaleFactor(0.75)
-                                .layoutPriority(1)
                             Spacer(minLength: 8)
                             Text(etichetta(context)).font(.subheadline.weight(.semibold))
                                 .foregroundStyle(context.state.fine != nil ? Tinta.lime : .secondary)
+                                .layoutPriority(context.state.fine != nil ? 1 : 0) // «Recupero» e «Tocca a te» sempre per intero
                         }
                         HStack(alignment: .firstTextBaseline) {
-                            Text(context.state.dettaglio).fontWeight(.medium).minimumScaleFactor(0.8).layoutPriority(1)
+                            Text(context.state.dettaglio).fontWeight(.medium).minimumScaleFactor(0.75)
                             Spacer(minLength: 8)
-                            Conteggio(stato: context.state)
+                            Conteggio(stato: context.state).layoutPriority(1)
                         }
                         .font(.subheadline)
                         Serie(stato: context.state).padding(.top, 7).padding(.horizontal, 6)
@@ -205,27 +205,30 @@ private struct BloccoSchermo: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 14) {
-                Anello(stato: stato, recupero: recupero, spessore: 6, simbolo: 22)
-                    .frame(width: 58, height: 58)
+                Anello(stato: stato, recupero: recupero, spessore: 6, simbolo: 21)
+                    .frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(titolo).font(.footnote.weight(.semibold))
+                    Text(titolo).font(.footnote.weight(.semibold)).lineLimit(1)
                         .foregroundStyle(stato.fine != nil ? Tinta.lime : .white.opacity(0.7))
-                    Text(stato.esercizio).font(.system(.title3, design: .rounded).weight(.bold)).minimumScaleFactor(0.75)
-                    Text(stato.dettaglio).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85)).minimumScaleFactor(0.8)
+                    // i nomi lunghi vanno su due righe: tagliati non si riconoscono
+                    Text(stato.esercizio).font(.system(.title3, design: .rounded).weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
                 }
-                .lineLimit(1)
                 .fixedSize(horizontal: false, vertical: true) // altrimenti l'altezza dell'anello rimpicciolisce il nome
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 1) {
-                    Tempo(stato: stato, recupero: recupero)
-                        .font(.system(size: recupero ? 38 : 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(recupero ? Tinta.lime : .white)
-                    Conteggio(stato: stato).font(.footnote)
-                }
-                .frame(maxWidth: 104, alignment: .trailing)
+                Tempo(stato: stato, recupero: recupero)
+                    .font(.system(size: recupero ? 38 : 30, weight: .bold, design: .rounded))
+                    .foregroundStyle(recupero ? Tinta.lime : .white)
+                    .frame(maxWidth: 100, alignment: .trailing)
             }
+            HStack(alignment: .firstTextBaseline) {
+                Text(stato.dettaglio).fontWeight(.semibold).minimumScaleFactor(0.75)
+                Spacer(minLength: 8)
+                Conteggio(stato: stato).layoutPriority(1)
+            }
+            .font(.subheadline)
+            .lineLimit(1)
             Serie(stato: stato)
         }
         .foregroundStyle(.white)
