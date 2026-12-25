@@ -38,8 +38,9 @@ struct RecuperoLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: recupero(context) ? "timer" : "dumbbell.fill")
             } compactTrailing: {
-                if recupero(context) {
-                    Tempo(stato: context.state, recupero: true).frame(maxWidth: 52)
+                // in una seduta libera ancora vuota non ci sono serie da contare: si vede la durata
+                if recupero(context) || context.state.previste == 0 {
+                    Tempo(stato: context.state, recupero: recupero(context)).frame(maxWidth: 52)
                 } else {
                     Text("\(context.state.fatte)/\(context.state.previste)").monospacedDigit()
                 }

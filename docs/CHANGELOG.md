@@ -11,6 +11,7 @@ Schermate più semplici, e la seduta sempre sulla schermata di blocco.
 - **Progressi**: prima gli allenamenti e il carico, poi recupero, tendenze e record; muscoli, volume e confronti si aprono solo se servono. In Recupero ogni misura dell'orologio è una riga con il suo grafico dentro. I test stanno in un elenco solo.
 - **Profilo**: Impostazioni è lunga circa la metà, una riga per scelta come nelle Impostazioni di iPhone. Backup dice per prima cosa quando hai fatto l'ultima esportazione. Garmin e Promemoria hanno meno testo e un solo pulsante principale.
 - **In tutta l'app**: numeri, righe che si aprono, spiegazioni («ⓘ») e chiusura dei pannelli (✕) sono uguali dappertutto; i numeri hanno la virgola e il punto delle migliaia.
+- **Aggiornamenti più sicuri** (app web): dopo «Aggiorna» la pagina poteva usare ancora alcuni file della versione precedente e, in certi casi, restare vuota finché non si chiudeva l'app. Ora ogni file ha un indirizzo legato al suo contenuto e non può succedere.
 - Nessun dato cambia e nessuna funzione è stata tolta.
 
 ## 0.57.0

@@ -66,6 +66,11 @@ require('assert').ok(['chromium', 'webkit'].includes(MOTORE), `MOTORE deve esser
   await page.reload();
   await page.waitForTimeout(1500);
 
+  // la pagina gira con i moduli nuovi, non con quelli rimasti in memoria dalla versione precedente
+  const attesa = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'core', 'versione.js'), 'utf8').match(/VERSIONE_APP = '([^']+)'/)[1];
+  assert.equal(await page.evaluate(async () => (await import('/js/core/versione.js')).VERSIONE_APP), attesa, 'moduli della versione nuova');
+  assert.deepEqual(errori, [], 'nessun errore dopo l\'aggiornamento');
+
   console.log('3. Controlli sui dati');
   const stato = await page.evaluate(() => new Promise((res) => {
     const r = indexedDB.open('palestra-ultimate');
