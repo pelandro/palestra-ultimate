@@ -28,7 +28,7 @@ import WebKit
         let c = WKWebViewConfiguration(); c.websiteDataStore = .default(); c.setURLSchemeHandler(self, forURLScheme: "capacitor")
         let v = WKWebView(frame: .zero, configuration: c); v.navigationDelegate = self; vista = v
         return await withCheckedContinuation { caricata = $0; v.load(URLRequest(url: URL(string: "capacitor://localhost/passaggio.html")!))
-            Task { try? await Task.sleep(for: .seconds(15)); finita(false) } }
+            Task { try? await Task.sleep(for: .seconds(45)); finita(false) } }
     }
     private func finita(_ ok: Bool) { caricata?.resume(returning: ok); caricata = nil }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) { finita(true) }

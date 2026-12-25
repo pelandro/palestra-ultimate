@@ -22,7 +22,12 @@ for f in sys.argv[1:]:
     if imp is None: imp = {'id': 'settings'}; d['kv'].append(imp)
     imp['theme'] = 'auto'; json.dump(d, open(f, 'w'))
 PY
-xcrun simctl bootstatus "$ID" -b >/dev/null; xcrun simctl ui "$ID" appearance $ASPETTO
+sudo -n mdutil -a -i off >/dev/null 2>&1 # niente indicizzazione del Mac durante le prove
+xcrun simctl bootstatus "$ID" -b >/dev/null
+# un simulatore appena creato riordina iOS per qualche minuto e il Mac non risponde più: si comincia quando si è calmato (al massimo 6 minuti)
+carico() { sysctl -n vm.loadavg | tr ',' '.' | awk '{print int($2)}'; }
+for i in $(seq 1 24); do L=$(carico); [ "$L" -lt 15 ] && break; [ $((i % 6)) = 1 ] && { echo "carico $L, aspetto. Chi lavora:"; ps -Aro %cpu,comm | head -9 | sed 's#/.*/##'; }; sleep 15; done; echo "comincio con carico $(carico)"
+xcrun simctl ui "$ID" appearance $ASPETTO
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100
 export TEST_RUNNER_FOTO="$F" TEST_RUNNER_SERIE="$GIRO" TEST_RUNNER_DATI="$RUNNER_TEMP/dati.json" TEST_RUNNER_DATI_SEDUTA="$RUNNER_TEMP/dati-seduta.json"
 [ -n "$TESTO" ] && export TEST_RUNNER_TESTO="$TESTO"

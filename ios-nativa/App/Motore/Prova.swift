@@ -16,7 +16,7 @@ import UIKit
         guard modo != "vuoto", let f = e["DATI"], let testo = try? String(contentsOfFile: f, encoding: .utf8) else { return }
         let dati = try Json(leggi: testo)
         let record = Json.lista(dati.oggetto.flatMap { s, v in v.lista.map { ["store": .testo(s), "id": $0["id"], "json": .testo($0.scritto)] } }).scritto
-        if modo == "vecchia" { _ = await VecchiaApp().simula(record: record); try a.annota(Migrazione.nota, nil) } else { try a.sostituisci(record: record) }
+        if modo == "vecchia" { guard await VecchiaApp().simula(record: record) else { throw ErroreArchivio("prova: l'archivio finto non si è creato") }; try a.annota(Migrazione.nota, nil) } else { try a.sostituisci(record: record) }
     }
 }
 extension Prova {
