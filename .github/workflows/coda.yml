@@ -1,0 +1,12 @@
+name: Coda dei Mac (prova)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/coda.yml']
+permissions: { contents: read }
+jobs:
+  coda:
+    runs-on: ${{ matrix.m }}
+    timeout-minutes: 5
+    strategy: { fail-fast: false, matrix: { m: [macos-15, macos-26, macos-14] } }
+    steps: [{ run: 'uname -m; ls /Applications | grep Xcode; xcrun simctl list devices available | grep -c iPhone' }]
