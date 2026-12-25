@@ -14,7 +14,8 @@ import XCTest
         app.launch()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 30) || app.buttons["fatta"].exists, "l'app non è partita")
     }
-    func vai(_ via: String) { app.open(URL(string: "palestra://\(via)")!); _ = app.wait(for: .runningForeground, timeout: 5); pausa(0.9)
+    /// Come un collegamento toccato altrove: l'app resta aperta (`app.open` la riavvierebbe ogni volta).
+    func vai(_ via: String) { XCUIDevice.shared.system.open(URL(string: "palestra://\(via)")!); _ = app.wait(for: .runningForeground, timeout: 5); pausa(0.8)
         if !app.staticTexts.firstMatch.exists { print("VUOTA per un momento: \(via)"); XCTAssert(app.staticTexts.firstMatch.waitForExistence(timeout: 6), "\(via): schermata vuota"); pausa(0.4) }
     }
     func pausa(_ s: Double) { Thread.sleep(forTimeInterval: s) }
@@ -36,13 +37,14 @@ import XCTest
 }
 
 final class Schermate: Base {
-    /// Ogni schermata si apre, con i dati e senza, e si fotografa.
+    /// Ogni schermata si apre e si fotografa. In chiaro e con il testo grande bastano le principali (PRINCIPALI): cambiano solo colori e misure.
     func testTutte() {
         apri("demo")
         let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" }, torneo = id("events") { $0["type"] as? String == "torneo" }
         let vie = ["oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude", "schede/importa",
                    "esercizi", "esercizi/pull_up", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria"]
-        for (i, v) in vie.enumerated() {
+        let principali: Set = ["oggi", "calendario", "attivita/nuova", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/guidata", "esercizi/pull_up", "progressi", "progressi/recupero", "seduta/\(seduta)", "profilo/impostazioni"]
+        for (i, v) in vie.enumerated() where ambiente["PRINCIPALI"] == nil || principali.contains(v) {
             vai(v); sano(v)
             let nome = String(format: "%02d-", i) + v.split(separator: "/").map { $0.count > 14 || $0.contains("2026") || $0.contains("2027") ? "x" : String($0) }.joined(separator: "-")
             foto(nome)
@@ -124,7 +126,6 @@ final class Flussi: Base {
     func testNavigazione() {
         apri("demo")
         for t in ["Calendario", "Schede", "Progressi", "Profilo", "Oggi"] { app.tabBars.buttons[t].tap(); pausa(0.5); sano(t); XCTAssert(app.tabBars.buttons[t].isSelected, "\(t) non è attiva") }
-        // (con i tocchi: aprire un collegamento da una prova riavvia l'app)
         app.tabBars.buttons["Schede"].tap(); tocca(testo("Forza e campo"), "Forza e campo"); XCTAssert(app.buttons["Modifica"].waitForExistence(timeout: 6), "la scheda non si è aperta")
         // una scheda dell'app ricorda dov'era, e un secondo tocco riporta all'inizio
         app.tabBars.buttons["Oggi"].tap(); pausa(0.6); app.tabBars.buttons["Schede"].tap(); pausa(0.6); XCTAssert(app.buttons["Modifica"].exists, "tornando su Schede si è persa la schermata aperta")
@@ -149,8 +150,8 @@ final class Flussi: Base {
         XCTAssert(molla.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Equilibrio' OR label CONTAINS 'Seduta A'")).firstMatch.waitForExistence(timeout: 8), "la seduta non è sulla schermata di blocco")
         let salta = molla.buttons["Salta il recupero"], fatta = molla.buttons["Segna la serie fatta"]
         if salta.exists { salta.tap() }
-        XCTAssert(fatta.waitForExistence(timeout: 10), "dopo «Salta» non compare «Fatta»"); foto("blocco-fatta"); fatta.tap(); pausa(3); foto("blocco-dopo")
-        app.activate(); XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 8), "«Fatta» dalla schermata di blocco non ha registrato la serie"); foto("blocco-rientro")
+        let comparsa = fatta.waitForExistence(timeout: 30); foto("blocco-fatta"); XCTAssert(comparsa, "dopo «Salta» non compare «Fatta»"); fatta.tap(); pausa(3); foto("blocco-dopo")
+        app.activate(); XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 20), "«Fatta» dalla schermata di blocco non ha registrato la serie"); foto("blocco-rientro")
     }
     // il tasto laterale non ha un'interfaccia pubblica: serve solo a questa prova, mai nell'app
     private func blocca() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }

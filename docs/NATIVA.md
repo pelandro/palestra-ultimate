@@ -54,7 +54,7 @@ I record hanno già identificativo stabile e `updatedAt`, che servono a entrambe
 
 ## Che cosa c'è e quanto è provato
 
-Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `repo.js` usata dalla PWA è usata anche qui (`repo` è lo stesso). «Simulatore» vuol dire aperta e fotografata in scuro, chiaro e testo grande; «flusso» vuol dire percorsa con i tocchi, con il controllo del risultato.
+Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `repo.js` usata dalla PWA è usata anche qui (`repo` è lo stesso). «Simulatore» vuol dire aperta e fotografata in scuro (le principali anche in chiaro e con il testo grande); «flusso» vuol dire percorsa con i tocchi, con il controllo del risultato.
 
 | Area | Stato |
 |---|---|
@@ -93,7 +93,15 @@ cd ios-nativa/motore && npm ci && npm test
 cd ios-nativa/Nucleo && swift test
 ```
 
-Il primo costruisce il motore e fa toccare a un robot ogni comando di ogni schermata. Il secondo prova archivio, copie e passaggio dei dati (Linux o Mac). Per l'app serve un Mac: lo fa GitHub (`.github/workflows/nativa.yml`, a ogni push che tocca `ios-nativa/`): genera il progetto con XcodeGen, compila, apre l'app nel simulatore con dati inventati, prova i flussi e lascia le **foto** di ogni schermata in fondo alla pagina della run.
+Il primo costruisce il motore e fa toccare a un robot ogni comando di ogni schermata. Il secondo prova archivio, copie e passaggio dei dati (Linux o Mac). Per l'app serve un Mac: lo fa GitHub (`.github/workflows/nativa.yml`), con tre misure:
+
+| Quando | Che cosa prova |
+|---|---|
+| ogni push che tocca `ios-nativa/` o le regole condivise | motore, archivio, compilazione |
+| push con `[prove]` nel messaggio | in più il simulatore: percorsi con i tocchi e ogni schermata in scuro |
+| pull request, avvio a mano o `[prove complete]` | in più le schermate principali in chiaro e con il testo grande |
+
+Conviene finire il lavoro e provare una volta sola: i Mac di GitHub hanno la coda (dopo 15 minuti annulla) e il simulatore nuovo tiene occupato il Mac per qualche minuto prima di rispondere bene. Le **foto** e i registri sono in fondo alla pagina della run.
 
 Su un Mac:
 

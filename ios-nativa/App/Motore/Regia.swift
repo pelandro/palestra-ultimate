@@ -138,7 +138,6 @@ final class Regia {
     func avviaSeduta() { appenaPronta { [self] in motore?.chiama("avviaSeduta") } }
     /// Un pulsante sulla schermata di blocco. Finisce quando il motore ha salvato: solo allora iOS può fermare di nuovo l'app.
     func comando(_ nome: String) async {
-        servizi.registro.notice("pulsante della schermata di blocco: \(nome, privacy: .public)")
         await avvia()
         if case .guasto = fase { return }
         await withCheckedContinuation { c in attese[nome, default: []].append(c); appenaPronta { [self] in motore?.chiama("comando", nome) } }
