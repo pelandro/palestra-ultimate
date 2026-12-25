@@ -22,6 +22,9 @@ targets:
         CFBundleDisplayName: Palestra
         NSSupportsLiveActivities: true
         UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.palestraultimate.anteprima.app
     dependencies:
       - target: AnteprimaWidget
   AnteprimaWidget:
@@ -37,6 +40,9 @@ targets:
         CFBundleDisplayName: Palestra
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.palestraultimate.anteprima.app.widget
   AnteprimaProve:
     type: bundle.ui-testing
     platform: iOS
