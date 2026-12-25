@@ -51,6 +51,25 @@ Non c'è, e l'app non finge di averla. Oggi il passaggio tra dispositivi è il b
 
 I record hanno già identificativo stabile e `updatedAt`, che servono a entrambe.
 
+## Che cosa c'è e quanto è provato
+
+Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `repo.js` usata dalla PWA è usata anche qui (`repo` è lo stesso). «Simulatore» vuol dire aperta e fotografata in scuro, chiaro e testo grande; «flusso» vuol dire percorsa con i tocchi, con il controllo del risultato.
+
+| Area | Stato |
+|---|---|
+| Oggi, Calendario (mese, settimana, elenco), attività, tornei per giornata, diario | simulatore e flusso |
+| Seduta: serie, recupero, fine, ripresa dopo la chiusura dell'app | simulatore e flusso |
+| Schede, editor con uscita protetta, progressione, com'è andata, guidata, Claude, importazione | simulatore; flusso per l'editor |
+| Esercizi, Progressi, confronto, Recupero, test, Profilo, backup, promemoria | simulatore; i comandi li tocca il robot del motore |
+| Schermata di blocco e Dynamic Island, con i pulsanti | flusso nel simulatore |
+| Passaggio dei dati dall'involucro | flusso nel simulatore, con un archivio web inventato |
+| Widget, Comandi rapidi, Siri, tasto Azione | compilati, **non provati** |
+| Apple Salute, notifica di fine recupero, vibrazioni | compilati, **non provati** (servono un iPhone e i permessi) |
+| Garmin | richiesta al Worker provata con risposte inventate, **non** con l'account vero |
+| Firma, gruppo di app, caricamento | **non provati**: servono i secrets, si vede alla prima build TestFlight |
+
+Nessuna di queste cose è stata vista su un iPhone vero: l'elenco da seguire è in cima a [`CHECKLIST_IPHONE.md`](CHECKLIST_IPHONE.md).
+
 ## Integrazioni
 
 | | Stato |
