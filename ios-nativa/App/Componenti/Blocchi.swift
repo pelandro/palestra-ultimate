@@ -338,7 +338,7 @@ struct Apribile: View {
         }
         .onChange(of: b["aperto"], initial: true) { aperto = b["aperto"].acceso }
         .animation(.snappy(duration: 0.22), value: aperto)
-        if inCarta { dentro } else { dentro.carta(bordo: 12).padding(.horizontal, 0) }
+        if inCarta { dentro } else { dentro.padding(.vertical, -4).carta() }
     }
 }
 

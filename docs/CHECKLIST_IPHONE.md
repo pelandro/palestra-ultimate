@@ -6,6 +6,21 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## App nativa in Swift (`docs/NATIVA.md`, da provare per prima quando arriva su TestFlight)
+Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → Dati e backup → Esporta, e conserva il file.
+
+- [ ] **Passaggio dei dati**: aggiornando da TestFlight, al primo avvio compaiono sedute, schede, attività, test e profilo di prima. Confronta i conteggi in Profilo. Se qualcosa manca, importa il backup e segnalalo: i dati vecchi non vengono cancellati.
+- [ ] **Una seduta intera**, con il telefono che si blocca tra una serie e l'altra: valori, recupero, segnale di fine recupero, chiusura.
+- [ ] **Schermata di blocco e Dynamic Island**: esercizio, serie, tempo; i pulsanti «Fatta», «+15 s» e «Salta» senza aprire l'app; alla fine della seduta la vista sparisce.
+- [ ] **Widget** sulla schermata Home e su quella di blocco: seduta di oggi o in corso, si aggiornano dopo una modifica.
+- [ ] **Comandi rapidi e Siri**: «Inizia la seduta» con Palestra.
+- [ ] **Avviso di fine recupero** (Profilo → Impostazioni): arriva con il telefono bloccato e a volume basso.
+- [ ] **Apple Salute**: autorizza, finisci una seduta e guardala in Salute; poi togli il permesso da Impostazioni → Salute e controlla che l'app lo dica senza bloccarsi.
+- [ ] **Garmin**: il collegamento già fatto funziona ancora; scarica i dati di oggi.
+- [ ] **Backup**: esporta, importa lo stesso file, e controlla la cartella «Palestra» nell'app File.
+- [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
+- [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
+
 ## 0000000000000. Novità della 0.60.0 (da provare per prime)
 La schermata di blocco è stata fotografata nel simulatore di iPhone, mai su un telefono vero.
 

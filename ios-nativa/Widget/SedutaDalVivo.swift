@@ -202,15 +202,19 @@ private struct BloccoSchermo: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 14) {
-                Anello(stato: stato, recupero: recupero, spessore: 6, simbolo: 21)
-                    .frame(width: 56, height: 56)
+        VStack(alignment: .leading, spacing: 7) { // iOS taglia oltre i 160 punti: con i pulsanti ci si sta appena
+            HStack(alignment: .center, spacing: 12) {
+                Anello(stato: stato, recupero: recupero, spessore: 5, simbolo: 18)
+                    .frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(titolo).font(.footnote.weight(.semibold)).lineLimit(1)
                         .foregroundStyle(stato.fine != nil ? Tinta.lime : .white.opacity(0.7))
-                    // i nomi lunghi vanno su due righe: tagliati non si riconoscono
-                    Text(stato.esercizio).font(.system(.title3, design: .rounded).weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
+                    // i nomi lunghi vanno su due righe più piccole: tagliati non si riconoscono
+                    ViewThatFits(in: .horizontal) {
+                        Text(stato.esercizio).font(.system(.title3, design: .rounded).weight(.bold)).lineLimit(1)
+                        Text(stato.esercizio).font(.system(.headline, design: .rounded).weight(.bold)).lineLimit(1)
+                        Text(stato.esercizio).font(.system(.subheadline, design: .rounded).weight(.bold)).lineLimit(2).minimumScaleFactor(0.85)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true) // altrimenti l'altezza dell'anello rimpicciolisce il nome
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -231,7 +235,7 @@ private struct BloccoSchermo: View {
             Pulsanti(stato: stato, recupero: recupero)
         }
         .foregroundStyle(.white)
-        .padding(16)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .background(LinearGradient(colors: [Tinta.fondoAlto, Tinta.fondoBasso], startPoint: .topTrailing, endPoint: .bottomLeading))
         .environment(\.colorScheme, .dark)
     }

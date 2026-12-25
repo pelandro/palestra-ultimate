@@ -14,12 +14,22 @@ case "$GIRO" in
   grande) PROVE="Schermate/testTutte"; TESTO=UICTContentSizeCategoryAccessibilityL; ID=$(telefono 'e') ;;
   *) PROVE="Schermate" ;;
 esac
+# il tema dei dati di prova segue il telefono, così «chiaro» è davvero chiaro
+python3 - "$RUNNER_TEMP/dati.json" "$RUNNER_TEMP/dati-seduta.json" <<'PY'
+import json, sys
+for f in sys.argv[1:]:
+    d = json.load(open(f)); imp = next((x for x in d['kv'] if x['id'] == 'settings'), None)
+    if imp is None: imp = {'id': 'settings'}; d['kv'].append(imp)
+    imp['theme'] = 'auto'; json.dump(d, open(f, 'w'))
+PY
 xcrun simctl bootstatus "$ID" -b >/dev/null; xcrun simctl ui "$ID" appearance $ASPETTO
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100
 export TEST_RUNNER_FOTO="$F" TEST_RUNNER_SERIE="$GIRO" TEST_RUNNER_DATI="$RUNNER_TEMP/dati.json" TEST_RUNNER_DATI_SEDUTA="$RUNNER_TEMP/dati-seduta.json"
 [ -n "$TESTO" ] && export TEST_RUNNER_TESTO="$TESTO"
-xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)" -destination "id=$ID" -only-testing:"ProveInterfaccia/$PROVE" > "$F/$GIRO.log" 2>&1
-ESITO=$?
+prova() { xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)" -destination "id=$ID" -only-testing:"ProveInterfaccia/$PROVE" > "$F/$GIRO.log" 2>&1; }
+prova; ESITO=$?
+# solo se il simulatore non si è avviato (nessuna prova partita) si ritenta: una prova fallita non si ripete mai
+if [ $ESITO -ne 0 ] && ! grep -q "^Test Case .* started" "$F/$GIRO.log"; then echo "Il simulatore non era pronto: riprovo."; sleep 20; prova; ESITO=$?; fi
 xcrun simctl spawn "$ID" log show --last 40m --style compact --predicate 'subsystem == "it.palestraultimate.app" OR (process == "PalestraWidget" AND messageType >= 16)' > "$F/$GIRO-registro.log" 2>/dev/null; grep -v "^Timestamp" "$F/$GIRO-registro.log" | tail -25 | cut -c1-260
 cp -r "$HOME/Library/Logs/DiagnosticReports" "$F/arresti" 2>/dev/null
 grep -E "Test Case .*(passed|failed)|error:|ACCESSIBILITA|Fatal error|crashed" "$F/$GIRO.log" | sort -u | cut -c1-300 | head -80

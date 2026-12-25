@@ -20,7 +20,7 @@ struct Grafico: View {
                 default: EmptyView()
                 }
             }
-            if !b["legenda"].lista.isEmpty { HStack(spacing: 16) { ForEach(b["legenda"].voci) { l in HStack(spacing: 6) { Circle().fill(colore(l.j["tinta"].testo)).frame(width: 9, height: 9); Text(l.j["nome"].testo ?? "") } } }.font(.footnote).foregroundStyle(Color.testo2) }
+            if !b["legenda"].lista.isEmpty { HStack(spacing: 16) { ForEach(b["legenda"].voci) { l in HStack(spacing: 6) { Group { if l.j["tinta"] == "previste" { Circle().strokeBorder(Color.anelloGym.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, dash: [2, 2])) } else { Circle().fill(colore(l.j["tinta"].testo)) } }.frame(width: 9, height: 9); Text(l.j["nome"].testo ?? "") } } }.font(.footnote).foregroundStyle(Color.testo2) }
         }
         .accessibilityElement(children: .contain).accessibilityLabel(b["nome"].testo ?? "Grafico")
         .sensoryFeedback(.selection, trigger: scelto)
@@ -72,8 +72,9 @@ struct Grafico: View {
         let passo = max(1, Int((Double(v.count) / 6).rounded(.up)))
         return Chart {
             ForEach(v, id: \.offset) { i, p in
-                if let y = p["palestra"].numero ?? p["y"].numero { BarMark(x: .value("Periodo", i), y: .value("Palestra", y), width: .ratio(0.62)).foregroundStyle(Color.anelloGym.opacity(scelto == nil || scelto == i ? 1 : 0.4)).cornerRadius(4) }
-                if let y = p["fuori"].numero, y > 0 { BarMark(x: .value("Periodo", i), y: .value("Fuori palestra", y), width: .ratio(0.62)).foregroundStyle(Color.tinta("ultimate")!.opacity(scelto == nil || scelto == i ? 1 : 0.4)).cornerRadius(4) }
+                let sotto = p["palestra"].numero ?? p["y"].numero ?? 0
+                if sotto > 0 { RectangleMark(xStart: .value("Periodo", Double(i) - 0.32), xEnd: .value("Periodo", Double(i) + 0.32), yStart: .value("Palestra", 0), yEnd: .value("Palestra", sotto)).foregroundStyle(Color.anelloGym.opacity(scelto == nil || scelto == i ? 1 : 0.4)).cornerRadius(4) }
+                if let y = p["fuori"].numero, y > 0 { RectangleMark(xStart: .value("Periodo", Double(i) - 0.32), xEnd: .value("Periodo", Double(i) + 0.32), yStart: .value("Fuori palestra", sotto), yEnd: .value("Fuori palestra", sotto + y)).foregroundStyle(Color.tinta("ultimate")!.opacity(scelto == nil || scelto == i ? 1 : 0.4)).cornerRadius(4) }
             }
             if let n = b["mediaNome"].testo, media > 0 { RuleMark(y: .value("Media", media)).foregroundStyle(Color.testo2).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).annotation(position: .top, alignment: .leading) { Text(n).font(.caption2).foregroundStyle(Color.testo2) } }
         }

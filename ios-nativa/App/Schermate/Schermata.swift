@@ -14,7 +14,7 @@ struct Schermata: View {
             .background(Sfondo(tono: p["tono"].testo))
             .navigationBarTitleDisplayMode(.inline).navigationTitle(p["titolo"].testo ?? "")
             .toolbar {
-                ToolbarItem(placement: .principal) { Text(p["titolo"].testo ?? "").font(.headline).lineLimit(1).opacity(titoloSotto || p["genere"] == "seduta" || p["compatto"].acceso ? 1 : 0).animation(.easeOut(duration: 0.15), value: titoloSotto).accessibilityHidden(true) }
+                ToolbarItem(placement: .principal) { if p["genere"] == "seduta" { TitoloSeduta(p: p) } else { Text(p["titolo"].testo ?? "").font(.headline).lineLimit(1).opacity(titoloSotto || p["compatto"].acceso ? 1 : 0).animation(.easeOut(duration: 0.15), value: titoloSotto).accessibilityHidden(true) } }
                 if p["toccata"].acceso { ToolbarItem(placement: .topBarLeading) { Button { esci(p) } label: { Label("Indietro", systemImage: "chevron.left") } } }
                 ToolbarItemGroup(placement: .topBarTrailing) { azioni(p) }
             }

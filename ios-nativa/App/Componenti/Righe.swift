@@ -5,6 +5,7 @@ import Nucleo
 struct Lista: View {
     let b: Json
     @Environment(\.tocca) private var tocca
+    @Environment(\.inCarta) private var inCarta
     @State private var preso: Int?
     @State private var scarto: CGFloat = 0
     @State private var altezze: [Int: CGFloat] = [:]
@@ -12,7 +13,14 @@ struct Lista: View {
     var body: some View {
         let voci = b["righe"].voci; let riordina = b["sposta"].esiste && voci.count > 1
         let conIcona = voci.contains { $0.j["icona"].esiste || $0.j["mini"].esiste }
-        LazyVStack(spacing: 0) {
+        // gli elenchi lunghi si disegnano mentre si scorre; quelli corti (e quelli che si riordinano) tutti insieme
+        let pila = voci.count > 30 && !riordina ? AnyLayout?.none : AnyLayout(VStackLayout(spacing: 0))
+        Group { if let pila { pila { righe(voci, riordina, conIcona) } } else { LazyVStack(spacing: 0) { righe(voci, riordina, conIcona) } } }
+        .background { if !inCarta { RoundedRectangle(cornerRadius: Misura.carta, style: .continuous).fill(b["evidenza"].acceso ? Color.superficie2 : .superficie) } }
+        .clipShape(RoundedRectangle(cornerRadius: inCarta ? 0 : Misura.carta, style: .continuous))
+        .disabled(b["spento"].acceso).opacity(b["spento"].acceso ? 0.45 : 1)
+    }
+    private func righe(_ voci: [Voce], _ riordina: Bool, _ conIcona: Bool) -> some View {
             ForEach(voci) { v in
                 HStack(spacing: 0) {
                     Riga(r: v.j)
@@ -24,15 +32,11 @@ struct Lista: View {
                 .offset(y: preso == v.i ? scarto : spostamento(v.i, voci.count)).zIndex(preso == v.i ? 1 : 0)
                 .animation(preso == v.i ? nil : .snappy(duration: 0.2), value: arrivo(voci.count))
             }
-        }
-        .background(RoundedRectangle(cornerRadius: Misura.carta, style: .continuous).fill(b["evidenza"].acceso ? Color.superficie2 : .superficie))
-        .clipShape(RoundedRectangle(cornerRadius: Misura.carta, style: .continuous))
-        .disabled(b["spento"].acceso).opacity(b["spento"].acceso ? 0.45 : 1)
     }
 
     // ---- riordino con il dito, sulla maniglia; per VoiceOver ci sono le azioni «Sposta su» e «Sposta giù»
     private func maniglia(_ v: Voce, _ n: Int) -> some View {
-        Image(systemName: "line.3.horizontal").font(.body).foregroundStyle(Color.testo3).frame(width: 44).frame(maxHeight: .infinity).contentShape(Rectangle())
+        Image(systemName: "line.3.horizontal").font(.body).foregroundStyle(Color.testo3).frame(width: 44, height: 52).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                 .onChanged { if preso == nil { preso = v.i }; scarto = $0.translation.height }
                 .onEnded { _ in let a = arrivo(n); let da = v.i; preso = nil; scarto = 0; if a != da { tocca(b["sposta"], ["da": .numero(Double(da)), "a": .numero(Double(a))]) } })
@@ -89,6 +93,7 @@ struct Riga: View {
                     .accessibilityLabel("Altre azioni: \(r["titolo"].testo ?? "")")
             }
         }
+        .background(r["evidenza"].acceso ? Color.luceGym.opacity(0.1) : .clear) // tutta la riga, anche sotto il pulsante
     }
     private var voce: String { [r["titolo"].testo, r["etichetta"].testo, r["valore"].testo, r["unita"].testo, r["stato"]["testo"].testo, r["delta"]["nome"].testo, r["sotto"].testo, r["errore"].testo, r["stella"].acceso ? "preferito" : nil].compactMap { $0 }.joined(separator: ", ") }
 
@@ -102,7 +107,6 @@ struct Riga: View {
         }
         .padding(.leading, 16).padding(.trailing, r["comando2"].esiste || r["menu"].esiste ? 4 : 16).padding(.vertical, r["grande"].acceso ? 14 : 10)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-        .background(r["evidenza"].acceso ? Color.luceGym.opacity(0.1) : .clear)
     }
     private var sinistra: some View {
         HStack(spacing: 12) {

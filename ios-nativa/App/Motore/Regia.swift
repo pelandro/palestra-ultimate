@@ -12,7 +12,7 @@ enum Scheda: String, CaseIterable, Identifiable {
     var titolo: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     var simbolo: String {
         switch self {
-        case .oggi: "bolt.fill"
+        case .oggi: "smallcircle.filled.circle"
         case .calendario: "calendar"
         case .schede: "dumbbell.fill"
         case .progressi: "chart.line.uptrend.xyaxis"

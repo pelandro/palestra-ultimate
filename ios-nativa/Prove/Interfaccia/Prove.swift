@@ -39,7 +39,7 @@ final class Schermate: Base {
         apri("demo")
         let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" }, torneo = id("events") { $0["type"] as? String == "torneo" }
         let vie = ["oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude", "schede/importa",
-                   "esercizi", "esercizi/trazioni", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria"]
+                   "esercizi", "esercizi/pull_up", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria"]
         for (i, v) in vie.enumerated() {
             vai(v); sano(v)
             let nome = String(format: "%02d-", i) + v.split(separator: "/").map { $0.count > 14 || $0.contains("2026") || $0.contains("2027") ? "x" : String($0) }.joined(separator: "-")
@@ -93,11 +93,25 @@ final class Flussi: Base {
         tocca(app.buttons["salva"], "Salva"); pausa(0.8); sano("attività salvata"); foto("attivita-2")
         XCTAssert(app.buttons["Modifica"].exists, "dopo Salva non si vede l'attività")
     }
+    /// L'editor: cambiare il nome, salvare, ritrovarlo; uscire senza salvare chiede conferma.
+    func testScheda() {
+        let scheda = id("programs") { $0["isCurrent"] as? Bool == true }
+        apri("demo"); vai("schede/\(scheda)/modifica")
+        let nome = app.textFields.firstMatch; XCTAssert(nome.waitForExistence(timeout: 6)); nome.tap(); nome.typeText(" due"); pausa(0.5); foto("editor-tastiera")
+        tocca(app.buttons["salva"], "Salva"); pausa(1.2); sano("scheda salvata"); foto("editor-salvato")
+        XCTAssert(app.staticTexts["Forza e campo due"].waitForExistence(timeout: 6), "il nome nuovo non si vede")
+    }
+    /// Il diario: un pannello, un tocco per voce, e il valore resta.
+    func testDiario() {
+        apri("demo"); tocca(testo("Come stai oggi?"), "Come stai oggi?"); pausa(1); foto("diario")
+        XCTAssert(app.buttons["salva"].exists || app.buttons["chiudi-foglio"].exists, "il pannello non si è aperto")
+        app.buttons["chiudi-foglio"].tap(); pausa(0.8); sano("diario chiuso"); XCTAssert(app.tabBars.firstMatch.isHittable, "il pannello è rimasto aperto")
+    }
     func testNavigazione() {
         apri("demo")
         for t in ["Calendario", "Schede", "Progressi", "Profilo", "Oggi"] { app.tabBars.buttons[t].tap(); pausa(0.5); sano(t); XCTAssert(app.tabBars.buttons[t].isSelected, "\(t) non è attiva") }
         app.tabBars.buttons["Schede"].tap(); vai("schede/\(id("programs") { $0["isCurrent"] as? Bool == true })")
-        XCTAssert(app.navigationBars.buttons.element(boundBy: 0).exists); app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssert(app.navigationBars.buttons.element(boundBy: 0).exists); app.navigationBars.buttons.element(boundBy: 0).tap(); pausa(1.5); foto("indietro")
         XCTAssert(app.staticTexts["Schede"].waitForExistence(timeout: 6), "indietro non riporta all'elenco"); sano("indietro")
         app.buttons["Aggiungi: seduta o attività"].firstMatch.exists ? () : app.tabBars.buttons["Oggi"].tap()
         tocca(app.buttons["Aggiungi: seduta o attività"], "Aggiungi"); pausa(0.8); foto("menu-aggiungi")
@@ -111,7 +125,7 @@ final class Flussi: Base {
     func testBlocco() {
         apri("demo", seduta: true); tocca(app.buttons["riprendi"], "Riprendi"); tocca(app.buttons["fatta"], "Fatta"); pausa(1.5)
         let molla = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        XCUIDevice.shared.press(.home); pausa(2); foto("isola")
+        XCUIDevice.shared.press(.home); pausa(5); foto("isola")
         blocca(); pausa(2); blocca(); pausa(3) // spegne e riaccende
         for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists { molla.buttons[n].tap(); pausa(1.5) }
         foto("blocco")

@@ -90,6 +90,7 @@ struct Mese: View {
                 ForEach(Array(["L", "M", "M", "G", "V", "S", "D"].enumerated()), id: \.offset) { Text($1).font(.caption.weight(.semibold)).foregroundStyle(Color.testo2).accessibilityHidden(true) }
                 ForEach(b["giorni"].voci) { giorno($0.j) }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge) // sette colonne: oltre, i numeri andrebbero a capo; il giorno scelto è scritto per intero sotto
         }
         .carta(bordo: 12)
         .contentShape(Rectangle())

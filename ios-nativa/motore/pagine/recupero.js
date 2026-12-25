@@ -19,7 +19,7 @@ export const diario = (ctx, d) => ctx.foglio(async (c) => {
 
 export async function schermata(ctx) {
   const { repo, stato: st } = ctx; st.g ??= 30; const d = await schermataRecupero(repo, { giorni: st.g }); const link = await collegato(ctx);
-  return { titolo: 'Progressi', tono: 'cuore', schede: schedeProgressi('recupero'), blocchi: [
+  return { titolo: 'Progressi', tono: 'cuore', schede: schedeProgressi(3), blocchi: [
     B.segmenti([[7, '7 giorni'], [30, '30 giorni'], [90, '90 giorni']], st.g, (v) => { st.g = v; ctx.render(); }, 'Periodo'),
     B.sezione('Le tue sensazioni', { info: d.sensazioni?.legenda || null, azione: { etichetta: 'Oggi', azione: () => diario(ctx, dateStr()) } }, d.sensazioni ? B.lista(d.sensazioni.voci.map((v) => ({ id: v.id, titolo: v.nome, sotto: d.sensazioni.quando, valore: v.media, serie: v.valori }))) : B.scheda(B.testo('Ancora nessuna sensazione in questo periodo. Si scrivono in Oggi, quando vuoi.', 'secondario'))),
     B.sezione('Dall\'orologio', { info: d.orologio.length ? [`Media degli ultimi ${d.giorniRecenti} giorni confrontata con la tua media dei ${d.giorniBase} giorni prima. È un confronto con te stesso, non un giudizio né un'indicazione medica.`, d.aggiornato ? `Aggiornato il ${d.aggiornato}.` : null] : null, azione: link ? { etichetta: 'Aggiorna', azione: async () => { ctx.avviso('Scarico…'); const r = await aggiornaDaGarmin(ctx); ctx.avviso(r.ok ? 'Aggiornato' : r.errore); ctx.render(); } } : null },

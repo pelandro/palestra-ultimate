@@ -36,18 +36,10 @@ struct SedutaVista: View {
 
     private var testa: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(s["quando"].testo ?? "").foregroundStyle(Color.testo2)
-                if s["stato"].esiste { Stato(s: s["stato"]) }
-                Spacer()
-                if let i = s["iniziata"].data { Label { Text(i, style: .timer).monospacedDigit() } icon: { Icona(nome: "cronometro") }.foregroundStyle(Color.tinta("tempo")!).accessibilityLabel("Durata della seduta") }
-            }
-            .font(.subheadline)
+            // con la seduta in corso tempo e serie stanno nella barra in alto, sempre in vista
+            if !s["viva"].acceso { HStack(spacing: 8) { Text(s["quando"].testo ?? "").foregroundStyle(Color.testo2); if s["stato"].esiste { Stato(s: s["stato"]) } }.font(.subheadline) }
             if s["viva"].acceso, let n = s["previste"].intero, n > 0 {
-                HStack(spacing: 10) {
-                    HStack(spacing: n > 18 ? 2 : 3) { ForEach(0..<min(n, 40), id: \.self) { i in Capsule().fill(i < s["fatte"].intero ?? 0 ? Color.lime : .riempi).frame(height: 6) } }
-                    Text("\(s["fatte"].intero ?? 0)/\(n)").font(.system(.subheadline, design: .rounded).weight(.bold)).monospacedDigit()
-                }
+                HStack(spacing: n > 18 ? 2 : 3) { ForEach(0..<min(n, 40), id: \.self) { i in Capsule().fill(i < s["fatte"].intero ?? 0 ? Color.lime : .riempi).frame(height: 6) } }
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(s["fatte"].intero ?? 0) serie fatte su \(n)")
             }
             if let f = s["fase"]["testo"].testo { Button { tocca(s["fase"]["azione"]) } label: { HStack(spacing: 5) { Icona(nome: "partita"); Text(f); Image(systemName: "info.circle") }.font(.footnote.weight(.semibold)).foregroundStyle(Color.tinta("torneo")!).padding(.horizontal, 12).frame(minHeight: 34).background(Color.tinta("torneo")!.opacity(0.16), in: Capsule()) }.buttonStyle(.plain) }
@@ -68,6 +60,7 @@ struct SedutaVista: View {
                 if s["recupera"].esiste { Bottone(b: ["etichetta": "Avvia recupero", "icona": "cronometro", "stile": "testo", "piccolo": true, "azione": s["recupera"]]) }
             }
             .padding(14).vetro(RoundedRectangle(cornerRadius: 30, style: .continuous)).padding(.horizontal, 8).padding(.bottom, 6)
+            .background(alignment: .bottom) { LinearGradient(colors: [.fondo.opacity(0), .fondo, .fondo], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
         }
     }
 }
@@ -417,5 +410,18 @@ struct Conto: View {
                 .aspectRatio(1, contentMode: .fit)
                 .accessibilityElement(children: .ignore).accessibilityLabel(finito ? "\(nome): finito" : "\(nome): mancano \(Int(resta.rounded(.up))) secondi")
         }
+    }
+}
+
+/// Nome, durata e serie fatte nella barra in alto: restano visibili mentre si scorre.
+struct TitoloSeduta: View {
+    let p: Json
+    var body: some View {
+        let s = p["seduta"]
+        VStack(spacing: 0) {
+            Text(p["titolo"].testo ?? "").font(.headline).lineLimit(1)
+            if let i = s["iniziata"].data { HStack(spacing: 4) { Text(i, style: .timer); if let n = s["previste"].intero, n > 0 { Text("· \(s["fatte"].intero ?? 0)/\(n) serie") } }.font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(Color.testo2).lineLimit(1).fixedSize() }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityElement(children: .combine)
     }
 }

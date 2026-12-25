@@ -29,7 +29,7 @@ jobs:
         run: npm ci && npm test
 
   archivio:
-    runs-on: ${{ vars.MACCHINA || 'macos-15-intel' }}
+    runs-on: ${{ vars.MACCHINA || 'macos-26' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
         run: MOTORE="$PWD/../App/Risorse/motore.js" DATI="$RUNNER_TEMP/dati.json" swift test
 
   app:
-    runs-on: ${{ vars.MACCHINA || 'macos-15-intel' }} # il Mac ARM (macos-15) resta spesso in coda
+    runs-on: ${{ vars.MACCHINA || 'macos-26' }} # macos-15 resta spesso in coda
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +72,7 @@ jobs:
   # Ogni giro è un simulatore a parte: i flussi, poi tutte le schermate in scuro, in chiaro, con il testo grande e su un telefono piccolo.
   simulatore:
     needs: app
-    runs-on: ${{ vars.MACCHINA || 'macos-15-intel' }}
+    runs-on: ${{ vars.MACCHINA || 'macos-26' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
