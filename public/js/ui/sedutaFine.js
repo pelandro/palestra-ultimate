@@ -1,5 +1,5 @@
 // Chiusura della seduta: il foglio dell'esito e il riepilogo a seduta chiusa (prima stavano in seduta.js).
-import { h, openSheet, askConfirm, toast, segmented, sheetBar, cardHead, misure, icon, list, rigaNumero, scalaSforzo } from './kit.js';
+import { h, openSheet, askConfirm, toast, segmented, sheetBar, cardHead, numeri, icon, list, rigaNumero, scalaSforzo } from './kit.js';
 import { finishWorkout, suggestStatus, visibleSets, elapsedMs, minutesOf } from '../core/workout.js';
 import { workoutSummary, kgFmt, isCounted, countedSets, numeroIt } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
@@ -8,6 +8,8 @@ import { serieRaggruppate } from './comuni.js';
 import { conteggioSerie, conteggioSeduta } from '../core/lati.js';
 import { formatDate } from '../core/dates.js';
 import { p as par } from '../core/parametri.js';
+import { muscoliSvolti } from '../core/muscoli.js';
+import { miniMappa } from './mappaMuscoli.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -101,14 +103,15 @@ export function rigaEsercizioChiuso({ w, others, ex, e, apri }) {
 
 // In testa alla seduta chiusa: i quattro numeri in una card sola, i record e le note. Il confronto con l'ultima volta sta accanto a ogni
 // esercizio (`rigaEsercizioChiuso`): prima era un elenco a parte con gli stessi nomi.
-export function riepilogoSeduta({ w, others }) {
+export function riepilogoSeduta({ w, others, exMap = new Map() }) {
   const sum = workoutSummary(w);
   const svolta = ['completata', 'parziale'].includes(w.status);
   const recs = svolta ? workoutRecords(others.concat([w]), w) : [];
   const cs = conteggioSeduta(w);
   return [
-    svolta ? misure(['Serie svolte', String(cs.fatte), cs.previste ? `/ ${cs.previste}` : null], ['Volume', sum.volume ? kgFmt(Math.round(sum.volume)) : null, 'kg'],
-      ['Durata', w.durationMin ? String(w.durationMin) : null, 'min'], ['Sforzo', w.sessionRpe ? String(w.sessionRpe) : null, '/ 10']) : null,
+    // (0.60.0) i numeri hanno ognuno il suo colore, come nel riepilogo di un allenamento in Fitness, con la figura di ciò che si è allenato
+    svolta ? h('div', { class: 'card evidenza riepilogo-numeri' }, numeri(['Serie svolte', String(cs.fatte), cs.previste ? `/ ${cs.previste}` : null, 't-gym'], ['Durata', w.durationMin ? String(w.durationMin) : null, 'min', 't-tempo'],
+      ['Volume', sum.volume ? kgFmt(Math.round(sum.volume)) : null, 'kg', 't-volume'], ['Sforzo', w.sessionRpe ? String(w.sessionRpe) : null, '/ 10', 't-sforzo']), miniMappa(muscoliSvolti([w], exMap, w.date, w.date).muscoli)) : null,
     recs.length ? h('div', { class: 'card' }, cardHead('medaglia', recs.length === 1 ? 'Nuovo record' : 'Nuovi record', { tint: 't-torneo' }),
       recs.map((r) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted fw-5' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
     w.note ? h('div', { class: 'card' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, w.note)) : null,

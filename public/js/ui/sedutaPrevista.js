@@ -13,7 +13,8 @@ import { tenutaGara } from '../core/tenuteProposte.js';
 import { obiettivoAttuale, prefissoObiettivo } from '../core/obiettivoSerie.js';
 import { anteprimaObiettivi, sedutaAlleggerita, sedutaPochiSalti } from '../data/sessione.js';
 import { testoSerie } from './sedutaObiettivo.js';
-import { showExercise, CAT_ICON, etichetteSuperset } from './comuni.js';
+import { showExercise, etichetteSuperset } from './comuni.js';
+import { miniatura } from './mappaMuscoli.js';
 import { loadData, openOccurrence, faiOggi, startAt, moveOccurrence, skipOccurrence } from './azioni.js';
 import { apriSettimana } from './settimana.js';
 
@@ -78,7 +79,7 @@ export async function apriSedutaPrevista(ctx, occ) {
       exs.length ? h('div', { class: 'mt-4' }, list(...exs.map((pe, i) => {
         const ex = exMap.get(pe.exerciseId);
         const piano = [sup[i]?.etichetta, describePlan({ ...pe, abbinato: false, rpe: null, restSec: null }, ex?.measure)].filter(Boolean).join(' · ');
-        return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: piano, value: perEsercizio.get(pe.id) || null, cls: sup[i] ? `ss ss-${sup[i].posto}` : '', onClick: () => ex && showExercise(ex) });
+        return cell({ icon: miniatura(ex), title: ex?.name || pe.exerciseId, sub: piano, value: perEsercizio.get(pe.id) || null, cls: sup[i] ? `ss ss-${sup[i].posto}` : '', onClick: () => ex && showExercise(ex) });
       }))) : null,
       h('div', { class: 'mt-4' }, list(cell({ icon: 'calendario', tint: 't-gray', title: 'Questa settimana è diversa…', sub: 'Meno giorni, meno tempo o una gara', onClick: fai(() => apriSettimana(ctx)) }))));
   }, { label: occ.sessionName });

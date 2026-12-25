@@ -12,3 +12,6 @@ palestra-ultimate-*.csv
 *.cer
 *.mobileprovision
 ios-app/ios/App/build/
+# Progetto di prova delle foto della schermata di blocco: si rigenera (ios-app/anteprima/project.yml)
+ios-app/anteprima/Anteprima.xcodeproj/
+ios-app/anteprima/generati/

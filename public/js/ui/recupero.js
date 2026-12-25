@@ -63,7 +63,7 @@ export const rigaRecuperoDi = (ctx, d, data) => rigaRecupero(ctx, d, (data.recov
 export function rigaRecupero(ctx, d, r, g, { data = false } = {}) {
   const orologio = g ? testoGiorno(g) : '';
   const sensazioni = r ? riga(r, '') || 'Solo una nota' : null;
-  return cell({ icon: data ? null : 'cuore', tint: 't-gym', title: data ? capitalize(formatDate(d, { weekday: true })) : sensazioni || (d === dateStr() ? 'Come stai oggi?' : 'Come stavi?'), sub: h('span', null,
+  return cell({ icon: data ? null : 'cuore', tint: 't-cuore', title: data ? capitalize(formatDate(d, { weekday: true })) : sensazioni || (d === dateStr() ? 'Come stai oggi?' : 'Come stavi?'), sub: h('span', null,
     // «Sonno 2» è una sensazione, «Sonno 7 h» una misura: nell'elenco ogni riga dice che cos'è
     data && sensazioni ? h('span', { class: 'd-block' }, h('b', { class: 'fw-6' }, 'Sensazioni '), sensazioni) : null,
     orologio ? h('span', { class: 'd-block' }, data ? h('b', { class: 'fw-6' }, 'Orologio ') : null, orologio) : null,
@@ -77,13 +77,13 @@ export function recoveryToday(ctx, data) {
   const rec = (data.recovery || []).find((r) => r.date === today && !r.deletedAt);
   const orologio = testoGiorno((data.garmin || []).find((g) => g.date === today));
   if (rec) {
-    return cell({ icon: 'cuore', tint: 't-gym', title: 'Recupero di oggi', sub: [riga(rec) || 'Solo una nota', orologio ? `Orologio: ${orologio}` : null].filter(Boolean).join(' · '), onClick: () => recoverySheet(ctx, today, rec) });
+    return cell({ icon: 'cuore', tint: 't-cuore', title: 'Recupero di oggi', sub: [riga(rec) || 'Solo una nota', orologio ? `Orologio: ${orologio}` : null].filter(Boolean).join(' · '), onClick: () => recoverySheet(ctx, today, rec) });
   }
   if (nascosto(today)) return null;
   // una riga sola: l'invito a registrare le sensazioni (facoltativo) e «Non oggi»; i numeri dell'orologio si vedono nel foglio
   // (0.42.0) una riga d'elenco come le altre di Oggi, non un pulsante dentro una card: la ✕ resta accanto, piccola
   return h('div', { class: 'list invito' },
-    cell({ icon: 'cuore', tint: 't-gym', title: 'Come stai oggi?', chevron: false, onClick: () => recoverySheet(ctx, today) }),
+    cell({ icon: 'cuore', tint: 't-cuore', title: 'Come stai oggi?', chevron: false, onClick: () => recoverySheet(ctx, today) }),
     h('button', { class: 'iconbtn ghost neutro sm mr-2', 'aria-label': 'Non oggi', title: 'Non oggi', onClick: () => { nascondi(today); ctx.render(); } }, icon('chiudi')));
 }
 
@@ -97,7 +97,7 @@ export function righeRecupero(data, from, to) {
   const righe = [];
   if (rs.length) {
     const sum = recoverySummary(rs, from, to);
-    righe.push(cell({ icon: 'cuore', tint: 't-gym', title: 'Le tue sensazioni', href: '#/progressi/recupero',
+    righe.push(cell({ icon: 'cuore', tint: 't-cuore', title: 'Le tue sensazioni', href: '#/progressi/recupero',
       sub: CAMPI_RECUPERO.filter((c) => sum[c.key].giorni).map((c) => `${BREVE[c.key]} ${kgFmt(sum[c.key].media)}`).join(' · ') || 'Solo note' }));
   }
   if (data.garmin?.length) {
@@ -114,7 +114,7 @@ function cardSensazioni(recovery, da, a) {
   const rs = recovery.filter((r) => !r.deletedAt && r.date >= da && r.date <= a).sort((x, y) => x.date.localeCompare(y.date));
   if (!rs.length) return null;
   const sum = recoverySummary(rs, da, a);
-  return h('div', { class: 'card' }, cardHead('cuore', 'Le tue sensazioni', { tint: 't-gym', when: `${sum.giorni} ${sum.giorni === 1 ? 'giorno' : 'giorni'}`,
+  return h('div', { class: 'card' }, cardHead('cuore', 'Le tue sensazioni', { tint: 't-cuore', when: `${sum.giorni} ${sum.giorni === 1 ? 'giorno' : 'giorni'}`,
     info: ['Media dei giorni registrati, da 1 a 5. Sono percezioni tue, non una diagnosi.', `${CAMPI_RECUPERO.map((c) => `${c.label}: 1 = ${c.min.toLowerCase()}, 5 = ${c.max.toLowerCase()}`).join('. ')}.`, 'La linea mostra i giorni registrati, dal più vecchio al più recente.'] }),
   CAMPI_RECUPERO.filter((c) => sum[c.key].giorni).map((c) => {
     const vals = rs.map((r) => r[c.key]).filter((v) => v != null);

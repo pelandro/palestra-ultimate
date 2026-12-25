@@ -242,7 +242,7 @@ export async function detail(ctx, params) {
   const dd = daysBetween(today, e.date);
   const quando = e.status === 'programmato' && dd > 0 ? ` · ${dd === 1 ? 'domani' : `tra ${dd} giorni`}` : e.status === 'programmato' && dd === 0 ? ' · oggi' : '';
   const when = (days.length > 1 ? formatRange(e.date, e.endDate) : capitalize(formatDate(e.date, { weekday: true }))) + quando;
-  const root = page({ title: eventTitle(e), sub: when, back: { href: `#/calendario/${monthKey(e.date)}?g=${e.date}`, label: 'Calendario' }, actions: [navButton('Modifica', { href: `#/attivita/${e.id}/modifica` }), navButton('menu', { onClick: () => menuAttivita(), label: 'Altre azioni' })] });
+  const root = page({ tono: e.type, title: eventTitle(e), sub: when, back: { href: `#/calendario/${monthKey(e.date)}?g=${e.date}`, label: 'Calendario' }, actions: [navButton('Modifica', { href: `#/attivita/${e.id}/modifica` }), navButton('menu', { onClick: () => menuAttivita(), label: 'Altre azioni' })] });
   if (e.deletedAt) root.append(h('div', { class: 'notice warn' }, icon('attenzione'), h('div', { class: 'grow' }, 'Questa attività è stata eliminata.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreEvent(e.id); ctx.render(); } }, 'Ripristina')));
 
   // un elenco solo: che cos'è e com'è andata nella prima riga, poi i dettagli (il tipo non si ripete se è già il titolo della pagina)

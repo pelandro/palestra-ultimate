@@ -10,7 +10,8 @@ import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDra
 import { nextPlanned } from '../core/pianificazione.js';
 import { loadData, planFor, openOccurrence, avviaSedutaScheda } from './azioni.js';
 import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
-import { showExercise, CAT_ICON, undoToast, etichetteSuperset } from './comuni.js';
+import { showExercise, undoToast, etichetteSuperset } from './comuni.js';
+import { miniatura } from './mappaMuscoli.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
@@ -97,9 +98,11 @@ export async function list_(ctx) {
         h('a', { class: 'grow', href: `#/schede/${cur.id}?s=${s.id}`, style: 'color:inherit;text-decoration:none;min-height:44px' }, h('div', { class: 't' }, s.name), h('div', { class: 's' }, testiSeduta(s, { prossima, exMap, recupero }).testo)),
         iniziaBtn(ctx, cur, v, s, prossima));
       // (0.42.0) la scheda si apre toccandola (prima c'era anche «Apri»)
-      root.append(section('Scheda attuale', {}, list(
+      const elencoAttuale = list(
         cell({ icon: 'schede', tint: 't-gym', tileLg: true, title: cur.name, bold: true, sub: [`${v.sessions.length} ${v.sessions.length === 1 ? 'seduta' : 'sedute'}`, days.length ? giorniTesto(days) : 'giorni non scelti'].join(' · '), href: `#/schede/${cur.id}` }),
-        ...v.sessions.map(rigaSeduta))));
+        ...v.sessions.map(rigaSeduta));
+      elencoAttuale.classList.add('evidenza');
+      root.append(section('Scheda attuale', {}, elencoAttuale));
     }
     const others = programs.filter((p) => p.id !== cur?.id);
     if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(rigaScheda))));
@@ -181,7 +184,7 @@ export async function detail(ctx, params) {
       const esercizi = [...s.exercises.map((pe, i) => {
         const ex = exMap.get(pe.exerciseId);
         // (0.42.0) superset come A1/A2 (B1/B2…) con una parentesi a sinistra, al posto di «superset con l'esercizio prima»
-        return cell({ icon: CAT_ICON[ex?.categoria] || 'schede', tint: 't-gym', title: ex?.name || pe.exerciseId, sub: [sup[i]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure), pe.intent].filter(Boolean).join(' · '), cls: sup[i] ? `ss ss-${sup[i].posto}` : '', onClick: () => ex && showExercise(ex) });
+        return cell({ icon: miniatura(ex), title: ex?.name || pe.exerciseId, sub: [sup[i]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure), pe.intent].filter(Boolean).join(' · '), cls: sup[i] ? `ss ss-${sup[i].posto}` : '', onClick: () => ex && showExercise(ex) });
       }), d ? h('div', { class: 'cell durata-stimata' }, h('span', { class: 'foot grow' }, minutiDisponibili && d.secondi > minutiDisponibili * 60 ? `Durata stimata oltre i tuoi ${minutiDisponibili} minuti` : 'Come si arriva alla durata'), info('Durata stimata', dettagliDurata, NOTA_DURATA)) : cell({ title: 'Nessun esercizio' })];
       const freccia = h('span', { class: 'apri', 'aria-hidden': 'true' }, icon('avanti'));
       const apri = h('button', { class: 'grow riga-apri', onClick: () => { if (aperte.has(s.id)) aperte.delete(s.id); else aperte.add(s.id); mostra(); } }, freccia,

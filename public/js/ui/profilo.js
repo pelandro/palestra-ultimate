@@ -47,28 +47,28 @@ export async function hub(ctx) {
   const empty = isProfileEmpty(profile);
   const root = page({ title: 'Profilo' });
   root.append(h('a', { class: 'card tap gap-4', href: '#/profilo/dati', style: 'display:flex;align-items:center' },
-    h('div', { class: 'fs-title2 fw-7', style: 'width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--fill-2);color:var(--label);flex:none' }, initials(profile.nome) || icon('profilo')),
+    h('div', { class: 'avatar fs-title2 fw-7' }, initials(profile.nome) || icon('profilo', '', { piena: true })),
     h('div', { class: 'grow' }, h('div', { class: 'fs-title3 fw-7' }, profile.nome || 'Il tuo profilo'),
       h('div', { class: 'muted small' }, empty ? 'Esperienza, obiettivi, disponibilità: da compilare quando vuoi' : `${sezioniCompilate(profile)} di ${PROFILE_FIELDS.length} sezioni compilate`)),
     icon('avanti', 'chev')));
   // test e diario del recupero stanno in Progressi (e in Oggi): qui non si ripetono
   root.append(groupH('App'), list(
-    cell({ icon: 'regola', tint: 't-gray', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
-    cell({ icon: 'polso', tint: 't-info', title: 'Collegamento Garmin', sub: statoGarmin(garminGiorni), href: '#/profilo/garmin' }),
-    cell({ icon: 'orologio', tint: 't-ultimate', title: 'Promemoria', sub: 'Nel Calendario del telefono', href: '#/profilo/promemoria' }),
-    cell({ icon: 'archivio', tint: 't-gray', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultima esportazione oggi' : `Ultima esportazione ${days} giorni fa`, href: '#/profilo/backup' })));
+    cell({ icon: 'regola', tint: 'q-grigio', title: 'Impostazioni', sub: `Tema, ${settings.effort.toUpperCase()}, recupero ${settings.restDefaultSec} s`, href: '#/profilo/impostazioni' }),
+    cell({ icon: 'polso', tint: 'q-blu', title: 'Collegamento Garmin', sub: statoGarmin(garminGiorni), href: '#/profilo/garmin' }),
+    cell({ icon: 'orologio', tint: 'q-rosso', title: 'Promemoria', sub: 'Nel Calendario del telefono', href: '#/profilo/promemoria' }),
+    cell({ icon: 'archivio', tint: 'q-verde', title: 'Backup e dati', sub: days === null ? 'Nessun backup ancora' : days === 0 ? 'Ultima esportazione oggi' : `Ultima esportazione ${days} giorni fa`, href: '#/profilo/backup' })));
   // «Chiedi una scheda a Claude» sta in Schede, accanto alle schede: non si ripete qui
   // Identificativo dei file in uso: lo comunica il service worker attivo (se c'è).
   const build = h('span', { class: 'num' }, '…');
   chiediBuild().then((b) => { build.textContent = b || (nativa() ? 'app per iPhone' : 'non disponibile'); });
   // i dettagli tecnici (file, formato, misure dello schermo) servono per una diagnosi: restano a un tocco, chiusi
   root.append(groupH('Informazioni'), list(
-    cell({ icon: 'info', tint: 't-gray', title: 'Versione', value: VERSIONE_APP }),
-    cell({ icon: 'carica', tint: 't-gray', title: 'Controlla aggiornamenti', onClick: () => controllaAggiornamenti() })),
+    cell({ icon: 'info', tint: 'q-blu', title: 'Versione', value: VERSIONE_APP }),
+    cell({ icon: 'carica', tint: 'q-viola', title: 'Controlla aggiornamenti', onClick: () => controllaAggiornamenti() })),
   h('div', { class: 'mt-3' }, apribile('Dettagli tecnici', list(
     cell({ title: 'Identificativo dei file', right: build }),
     cell({ title: 'Formato dei dati', value: String(FORMATO) }),
-    cell({ title: 'Schermo', sub: schermoTesto() })), { icon: 'lista', tint: 't-gray' })),
+    cell({ title: 'Schermo', sub: schermoTesto() })), { icon: 'lista', tint: 'q-grigio' })),
   groupF('Palestra Ultimate. I dati restano su questo dispositivo. Le indicazioni dell\'app non sostituiscono un medico, un fisioterapista o un allenatore qualificato.', { visibile: true }));
   if (app.persisted === false && !isInstalled()) root.append(groupF('Archiviazione non ancora protetta: aggiungi l\'app alla schermata Home e fai backup regolari.', { visibile: true }));
   return root;

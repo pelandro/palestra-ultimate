@@ -8,9 +8,10 @@
 //  - mappaVolume(muscoli): serie frazionarie per muscolo di una settimana tipo (`volumeFrazionario`) o delle sedute svolte in un
 //    periodo (`muscoliSvolti`, in Progressi), in gradini di colore (`livelliMuscoli`), con i numeri in tabella.
 import { h } from './dom.js';
-import { groupF } from './kit.js';
+import { groupF, tile } from './kit.js';
 import { MUSCOLI, muscoliPerMappa, livelliMuscoli } from '../core/muscoli.js';
 import { p } from '../core/parametri.js';
+import { CAT_ICON } from './comuni.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name, attrs = {}, ...kids) => {
@@ -109,6 +110,40 @@ function vista(titolo, forme, stato) {
 
 function figura(stato) {
   return h('div', { class: 'mappa-muscoli' }, vista('Davanti', DAVANTI, stato), vista('Dietro', DIETRO, stato));
+}
+
+// Miniatura di un esercizio (0.60.0): il tondo della riga mostra il pezzo di corpo che lavora, con il muscolo principale acceso. Prima quasi
+// tutte le righe avevano lo stesso bilanciere. Salti, potenza, mobilità e condizionamento tengono la loro icona (dicono un altro lavoro).
+const RITAGLI = { // [vista, x, y, lato] della sagoma
+  quadricipiti: ['davanti', 20, 102, 60], adduttori: ['davanti', 22, 100, 56], tibiali: ['davanti', 22, 160, 56], polpacci: ['dietro', 23, 156, 54],
+  glutei: ['dietro', 20, 88, 60], ischiocrurali: ['dietro', 21, 116, 58], lombari: ['dietro', 22, 66, 56], dorsali: ['dietro', 17, 34, 66], trapezi: ['dietro', 18, 14, 64],
+  spalle: ['davanti', 14, 18, 72], petto: ['davanti', 18, 20, 64], core: ['davanti', 21, 50, 58], bicipiti: ['davanti', 1, 42, 44], tricipiti: ['dietro', 1, 40, 44], avambracci: ['davanti', -6, 72, 44],
+};
+export function miniatura(ex, { lg = false } = {}) {
+  const icona = () => tile(CAT_ICON[ex?.categoria] || 'schede', 't-gym', lg);
+  if (!ex || !['forza', 'core', 'prevenzione'].includes(ex.categoria)) return icona();
+  const { diretti, spalla } = muscoliPerMappa(ex);
+  const m = diretti[0];
+  if (!RITAGLI[m]) return icona();
+  return tondoMuscolo(m, { lg, accesi: new Set(diretti), dietro: m === 'spalle' && spalla === 'dietro' });
+}
+// Il tondo di un muscolo (anche per i gruppi del catalogo).
+export function tondoMuscolo(m, { lg = false, accesi = new Set([m]), dietro = false } = {}) {
+  const [vista, x, y, lato] = RITAGLI[m];
+  const svg = sagoma(dietro || vista === 'dietro' ? DIETRO : DAVANTI, (k) => (accesi.has(k) ? 'mm-l3' : ''));
+  svg.setAttribute('viewBox', `${x} ${y} ${lato} ${lato}`);
+  svg.setAttribute('class', 'mm-tondo');
+  return h('span', { class: `tile t-gym miniatura${lg ? ' lg' : ''}`, 'aria-hidden': 'true' }, svg);
+}
+
+// Figura piccola, solo disegno (0.60.0): accanto al nome della seduta mostra a colpo d'occhio che cosa si allena. I muscoli sono sempre
+// scritti lì vicino. `muscoli` = {muscolo: serie frazionarie}, con gli stessi gradini delle altre mappe.
+export function miniMappa(muscoli = {}) {
+  const livelli = livelliMuscoli(muscoli);
+  if (!Object.values(livelli).some((l) => l > 0)) return null;
+  const n = p('mappa.livelli');
+  const stato = (m) => (livelli[m] > 0 ? `mm-l${Math.max(1, Math.round((livelli[m] / n) * 3))}` : '');
+  return h('div', { class: 'mini-mappa', 'aria-hidden': 'true' }, sagoma(DAVANTI, stato), sagoma(DIETRO, stato));
 }
 
 const nomi = (lista) => lista.map((m) => MUSCOLI[m] || m).join(', ');

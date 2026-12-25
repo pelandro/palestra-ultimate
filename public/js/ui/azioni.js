@@ -12,8 +12,9 @@ import { conControlloSeduta, undoToast } from './comuni.js';
 const DONE = ['completata', 'parziale', 'in_corso', 'svolto'];
 
 // Pallini del giorno: colore = tipo, forma = esito (pieno svolto, vuoto previsto, croce saltato, rombo parziale)
-export function dotsFor(items) {
-  const dots = [];
+// Che cosa c'è in un giorno, come segni da disegnare: [{ type, shape }] (forma vuota = svolto).
+export function segniDi(items) {
+  const segni = [];
   for (const it of items) {
     let type = 'gym', st;
     if (it.kind === 'event') { if ((it.e.endDate || it.e.date) !== it.e.date) continue; type = it.e.type; st = it.e.status; }
@@ -21,10 +22,10 @@ export function dotsFor(items) {
     else if (it.kind === 'campo') { type = 'ultimate'; st = 'programmata'; }
     else st = it.occ.status;
     if (st === 'spostata' || st === 'annullata' || st === 'annullato') continue;
-    const shape = st === 'parziale' ? 'partial' : ['saltata', 'saltato'].includes(st) ? 'skip' : DONE.includes(st) ? '' : 'planned';
-    dots.push(h('i', { class: `t-${type} ${shape}` }));
+    const shape = ['parziale', 'in_corso'].includes(st) ? 'partial' : ['saltata', 'saltato'].includes(st) ? 'skip' : DONE.includes(st) ? '' : 'planned';
+    segni.push({ type, shape });
   }
-  return dots.length > 4 ? [...dots.slice(0, 2), h('small', { class: 'cal-extra', 'aria-hidden': 'true' }, '+' + (dots.length - 2))] : dots;
+  return segni;
 }
 
 export async function loadData(repo) {

@@ -204,7 +204,7 @@ export async function serie(ctx, { chiave }) {
   const last = s.at(-1);
   const compatibili = s.filter((r) => stessoMetodo(r, last));
   const best = bestOf(compatibili, t?.better);
-  const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Progressi' },
+  const root = page({ tono: 'test', title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Progressi' },
     actions: [navButton('piu', { label: 'Nuovo risultato', onClick: () => openTestForm(ctx, { typeId: last.typeId, side: last.side, exerciseId: last.exerciseId, reps: last.reps, onSaved: () => ctx.render() }) })] });
   const ultimo = [`Ultimo · ${formatShort(last.date)}`, formatTestValue(last.value, t)];
   root.append(misure(best ? [`Migliore · ${formatShort(best.date)}`, formatTestValue(best.value, t)] : null, ultimo));

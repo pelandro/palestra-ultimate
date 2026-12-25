@@ -22,7 +22,7 @@ export function disegnaBarra(bar, schede, attiva, visibile, tocca) {
   const i = schede.findIndex((t) => t.id === attiva);
   const pastiglia = i >= 0 ? h('i', { class: 'pastiglia', 'aria-hidden': 'true', style: `--n:${n};--i:${i}` }) : null;
   clear(bar).append(h('div', { class: 'in', style: `--n:${n}` }, pastiglia,
-    schede.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === attiva ? 'page' : null, onClick: (e) => tocca(e, t) }, icon(t.icon), h('span', null, t.label)))));
+    schede.map((t) => h('a', { class: 'tab', href: t.href, 'aria-current': t.id === attiva ? 'page' : null, onClick: (e) => tocca(e, t) }, icon(t.icon, 'vuota'), icon(t.icon, 'piena', { piena: true }), h('span', null, t.label)))));
   const chiave = schede.map((t) => t.id).join();
   const da = partenza ?? (ultimo && ultimo.chiave === chiave ? ultimo.i : null);
   partenza = null;
