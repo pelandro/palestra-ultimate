@@ -12,6 +12,9 @@ public enum GarminWorker {
         r.httpMethod = "POST"
         r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // il Worker accetta solo le origini scelte dall'utente (APP_ORIGIN): questa è quella dell'app per iPhone, già autorizzata per la versione
+        // precedente. A proteggere i dati resta il token.
+        r.setValue("capacitor://localhost", forHTTPHeaderField: "Origin")
         r.httpBody = Data(intervallo.scritto.utf8) // {"from":"AAAA-MM-GG","to":"AAAA-MM-GG"}
         return r
     }

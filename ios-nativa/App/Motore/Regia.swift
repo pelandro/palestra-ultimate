@@ -37,7 +37,7 @@ struct Toast: Equatable { let id = UUID(); let testo: String; let etichetta: Str
 final class Regia {
     enum Fase: Equatable { case avvio, passaggio, pronta, guasto(String) }
 
-    private(set) var fase = Fase.avvio
+    private(set) var fase = Fase.avvio { didSet { if case .guasto = fase { attese.values.joined().forEach { $0.resume() }; attese = [:] } } }
     private(set) var pagine: [String: Json] = [:]
     var scheda = Scheda.oggi
     private(set) var radici: [Scheda: Posto] = [:]
@@ -48,18 +48,22 @@ final class Regia {
     private(set) var viva: Json = .nullo
     private(set) var tema = UserDefaults.standard.string(forKey: "tema") ?? "auto"
 
+    @ObservationIgnored private var partenza: Task<Void, Never>?
     @ObservationIgnored private var motore: Motore?
     @ObservationIgnored private(set) var archivio: Archivio?
     @ObservationIgnored let servizi = Servizi()
     @ObservationIgnored private var contatore = 0
     @ObservationIgnored private var quandoPronta: [() -> Void] = []
     @ObservationIgnored private var attese: [String: [CheckedContinuation<Void, Never>]] = [:]
-    @ObservationIgnored private var importa: CheckedContinuation<Json, Never>?
 
     // MARK: Avvio
 
+    /// L'app si avvia una volta sola, anche se la chiedono insieme la finestra e un pulsante della schermata di blocco.
     func avvia() async {
-        guard motore == nil else { return }
+        if partenza == nil { partenza = Task { await prepara() } }
+        await partenza?.value
+    }
+    private func prepara() async {
         do {
             let archivio = try Archivio(percorso: Luoghi.archivio.path)
             self.archivio = archivio
@@ -78,7 +82,7 @@ final class Regia {
         } catch { fase = .guasto("Non riesco ad aprire l'archivio: \(error.localizedDescription)") }
     }
     /// Dopo un passaggio dei dati non riuscito: si parte lo stesso, con un archivio vuoto. I dati vecchi restano dove sono.
-    func continuaSenza() async { try? archivio?.annota(Migrazione.nota, "rimandata"); archivio = nil; motore = nil; fase = .avvio; await avvia() }
+    func continuaSenza() async { try? archivio?.annota(Migrazione.nota, "rimandata"); archivio = nil; motore = nil; partenza = nil; fase = .avvio; await avvia() }
 
     private func pronta() {
         for s in Scheda.allCases { let p = posto(s.href); radici[s] = p; percorsi[s] = [] }
@@ -135,7 +139,7 @@ final class Regia {
     /// Un pulsante sulla schermata di blocco. Finisce quando il motore ha salvato: solo allora iOS può fermare di nuovo l'app.
     func comando(_ nome: String) async {
         await avvia()
-        guard motore != nil else { return }
+        if case .guasto = fase { return }
         await withCheckedContinuation { c in attese[nome, default: []].append(c); appenaPronta { [self] in motore?.chiama("comando", nome) } }
         await servizi.blocco.fermo()
     }
