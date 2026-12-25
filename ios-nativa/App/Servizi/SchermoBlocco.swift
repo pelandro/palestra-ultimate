@@ -4,7 +4,7 @@ import Nucleo
 
 /// La seduta sulla schermata di blocco e nella Dynamic Island. Che cosa mostrare lo decidono le regole condivise (core/schermoBlocco.js);
 /// qui si avvia, si aggiorna e si chiude, un comando alla volta e mai due volte la stessa cosa.
-@MainActor final class Blocco {
+@MainActor final class SchermoBlocco {
     private var coda = Task<Void, Never> {}
     private var ultimo: Json?
 

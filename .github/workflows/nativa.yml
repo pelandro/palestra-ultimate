@@ -28,6 +28,22 @@ jobs:
         working-directory: ios-nativa/motore
         run: npm ci && npm test
 
+  archivio:
+    runs-on: ${{ vars.MACCHINA || 'macos-15-intel' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Motore e dati di prova
+        working-directory: ios-nativa/motore
+        run: npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json"
+      - name: Archivio, passaggio dei dati e motore in JavaScriptCore
+        working-directory: ios-nativa/Nucleo
+        run: MOTORE="$PWD/../App/Risorse/motore.js" DATI="$RUNNER_TEMP/dati.json" swift test
+
   app:
     runs-on: ${{ vars.MACCHINA || 'macos-15-intel' }} # il Mac ARM (macos-15) resta spesso in coda
     timeout-minutes: 60
@@ -42,16 +58,13 @@ jobs:
         run: |
           (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json")
           brew install xcodegen && xcodegen generate
-      - name: Archivio, passaggio dei dati e motore in JavaScriptCore
-        working-directory: ios-nativa/Nucleo
-        run: MOTORE="$PWD/../App/Risorse/motore.js" DATI="$RUNNER_TEMP/dati.json" swift test
       - name: Compilazione
         if: ${{ !cancelled() }}
         id: compila
         working-directory: ios-nativa
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
+          xcodebuild build-for-testing -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
           grep -E "warning:" "$RUNNER_TEMP/compila.log" | grep ios-nativa | sort -u | head -30 || true
       - name: Prove nel simulatore
         if: ${{ !cancelled() && steps.compila.outcome == 'success' }}

@@ -9,7 +9,7 @@ import UserNotifications
 @MainActor final class Servizi {
     let registro = Logger(subsystem: "it.palestraultimate.app", category: "app")
     let copie = Copie(documenti: .documentsDirectory, interna: Luoghi.interna)
-    let blocco = Blocco()
+    let blocco = SchermoBlocco()
     let avvisi = Avvisi()
     let garmin = Garmin()
 
