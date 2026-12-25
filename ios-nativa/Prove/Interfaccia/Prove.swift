@@ -95,14 +95,23 @@ final class Flussi: Base {
         tocca(app.buttons["salva"], "Salva"); pausa(0.8); sano("attività salvata"); foto("attivita-2")
         XCTAssert(app.buttons["Modifica"].exists, "dopo Salva non si vede l'attività")
     }
-    /// L'editor: cambiare il nome, salvare, ritrovarlo; uscire senza salvare chiede conferma.
+    /// L'editor, arrivandoci con i tocchi: cambiare il nome, salvare, ritrovarlo; uscire senza salvare chiede conferma.
     func testScheda() {
-        let scheda = id("programs") { $0["isCurrent"] as? Bool == true }
-        apri("demo"); vai("schede/\(scheda)/modifica")
-        let nome = app.textFields.firstMatch; XCTAssert(nome.waitForExistence(timeout: 6)); nome.tap(); nome.typeText(" due"); pausa(0.5); foto("editor-tastiera")
-        tocca(app.buttons["salva"], "Salva"); pausa(1.2); sano("scheda salvata"); foto("editor-salvato")
-        XCTAssert(app.staticTexts["Forza e campo due"].waitForExistence(timeout: 6), "il nome nuovo non si vede")
+        apri("demo"); app.tabBars.buttons["Schede"].tap(); tocca(testo("Forza e campo"), "Forza e campo"); tocca(app.buttons["Modifica"], "Modifica")
+        scrivi(" due"); foto("editor-tastiera"); tocca(app.buttons["salva"], "Salva"); pausa(1.2); sano("scheda salvata"); foto("editor-salvato")
+        XCTAssert(testo("Forza e campo due").waitForExistence(timeout: 6), "il nome nuovo non si vede nella scheda")
+        tocca(app.buttons["Modifica"], "Modifica di nuovo"); scrivi(" tre"); fuori()
+        tocca(app.alerts.buttons["Resta qui"], "Resta qui"); pausa(0.6); XCTAssert(app.buttons["salva"].exists, "restando, l'editor si è chiuso"); fuori()
+        tocca(app.alerts.buttons["Esci senza salvare"], "Esci senza salvare"); pausa(1)
+        XCTAssert(testo("Forza e campo due").waitForExistence(timeout: 6), "dopo l'uscita non si torna alla scheda"); XCTAssertFalse(testo("Forza e campo due tre").exists, "le modifiche lasciate sono state salvate")
+        fuori(); XCTAssert(testo("Forza e campo due").waitForExistence(timeout: 6), "l'elenco ha ancora il nome vecchio"); foto("editor-elenco")
     }
+    /// Scrive in fondo al primo campo: un tocco al centro metterebbe il cursore prima del testo.
+    private func scrivi(_ t: String) {
+        let c = app.textFields.firstMatch; XCTAssert(c.waitForExistence(timeout: 6), "manca il campo del nome")
+        c.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap(); c.typeText(t); pausa(0.5)
+    }
+    private func fuori() { app.navigationBars.buttons.element(boundBy: 0).tap(); pausa(1) }
     /// Il diario: un pannello, un tocco per voce, e il valore resta.
     func testDiario() {
         apri("demo"); tocca(testo("Come stai oggi?"), "Come stai oggi?"); pausa(1); foto("diario")
@@ -112,10 +121,13 @@ final class Flussi: Base {
     func testNavigazione() {
         apri("demo")
         for t in ["Calendario", "Schede", "Progressi", "Profilo", "Oggi"] { app.tabBars.buttons[t].tap(); pausa(0.5); sano(t); XCTAssert(app.tabBars.buttons[t].isSelected, "\(t) non è attiva") }
-        app.tabBars.buttons["Schede"].tap(); vai("schede/\(id("programs") { $0["isCurrent"] as? Bool == true })")
-        XCTAssert(app.navigationBars.buttons.element(boundBy: 0).exists); app.navigationBars.buttons.element(boundBy: 0).tap(); pausa(1.5); foto("indietro")
-        XCTAssert(app.staticTexts["Schede"].waitForExistence(timeout: 6), "indietro non riporta all'elenco"); sano("indietro")
-        app.buttons["Aggiungi: seduta o attività"].firstMatch.exists ? () : app.tabBars.buttons["Oggi"].tap()
+        // (con i tocchi: aprire un collegamento da una prova riavvia l'app)
+        app.tabBars.buttons["Schede"].tap(); tocca(testo("Forza e campo"), "Forza e campo"); XCTAssert(app.buttons["Modifica"].waitForExistence(timeout: 6), "la scheda non si è aperta")
+        // una scheda dell'app ricorda dov'era, e un secondo tocco riporta all'inizio
+        app.tabBars.buttons["Oggi"].tap(); pausa(0.6); app.tabBars.buttons["Schede"].tap(); pausa(0.6); XCTAssert(app.buttons["Modifica"].exists, "tornando su Schede si è persa la schermata aperta")
+        fuori(); foto("indietro"); XCTAssertFalse(app.buttons["Modifica"].exists, "indietro non chiude la scheda"); XCTAssert(testo("Forza e campo").exists, "indietro non riporta all'elenco"); sano("indietro")
+        tocca(testo("Forza e campo"), "Forza e campo"); XCTAssert(app.buttons["Modifica"].waitForExistence(timeout: 6)); app.tabBars.buttons["Schede"].tap(); pausa(1); XCTAssertFalse(app.buttons["Modifica"].exists, "il secondo tocco non riporta all'inizio")
+        app.tabBars.buttons["Oggi"].tap()
         tocca(app.buttons["Aggiungi: seduta o attività"], "Aggiungi"); pausa(0.8); foto("menu-aggiungi")
     }
     /// I dati della versione precedente (l'involucro web) arrivano nell'app nativa.
@@ -123,15 +135,19 @@ final class Flussi: Base {
         apri("vecchia"); sano("passaggio"); foto("passaggio")
         app.tabBars.buttons["Schede"].tap(); XCTAssert(testo("Forza e campo").waitForExistence(timeout: 8), "la scheda della versione precedente non c'è")
     }
-    /// La schermata di blocco vera, con la seduta in corso.
+    /// La schermata di blocco vera, con la seduta in corso: si vede, e i suoi pulsanti registrano la serie senza aprire l'app.
     func testBlocco() {
         apri("demo", seduta: true); tocca(app.buttons["riprendi"], "Riprendi"); tocca(app.buttons["fatta"], "Fatta"); pausa(1.5)
         let molla = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        XCUIDevice.shared.press(.home); pausa(5); foto("isola")
+        XCUIDevice.shared.press(.home); pausa(3); foto("isola")
         blocca(); pausa(2); blocca(); pausa(3) // spegne e riaccende
         for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists { molla.buttons[n].tap(); pausa(1.5) }
         foto("blocco")
         XCTAssert(molla.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Equilibrio' OR label CONTAINS 'Seduta A'")).firstMatch.waitForExistence(timeout: 8), "la seduta non è sulla schermata di blocco")
+        let salta = molla.buttons["Salta il recupero"], fatta = molla.buttons["Segna la serie fatta"]
+        if salta.exists { salta.tap() }
+        XCTAssert(fatta.waitForExistence(timeout: 10), "dopo «Salta» non compare «Fatta»"); foto("blocco-fatta"); fatta.tap(); pausa(3); foto("blocco-dopo")
+        app.activate(); XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 8), "«Fatta» dalla schermata di blocco non ha registrato la serie"); foto("blocco-rientro")
     }
     // il tasto laterale non ha un'interfaccia pubblica: serve solo a questa prova, mai nell'app
     private func blocca() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
