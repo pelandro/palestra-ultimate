@@ -75,7 +75,7 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   come.append(rigaEsercizio(ex));
   // (0.42.0) la mappa subito sotto l'intestazione, più piccola: dice a colpo d'occhio che cosa lavora; il testo resta accanto
   const mappa = mappaEsercizio(ex);
-  if (mappa) come.append(h('div', { class: 'card mappa-alta mt-3' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
+  if (mappa) come.append(h('div', { class: 'card evidenza mappa-alta mt-3' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
   const videoSlot = h('div');
   // una card sola per la tecnica: si legge di seguito, senza quattro riquadri con lo stesso peso
   const parte = (title, text) => (text ? h('div', null, h('h3', null, title), h('p', null, text)) : null);

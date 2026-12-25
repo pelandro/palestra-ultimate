@@ -340,7 +340,7 @@ export async function editor(ctx, params) {
       h('div', { class: 'list', style: 'margin:var(--sp-3) calc(-1 * var(--sp-4)) 0;border-radius:0;border-top:0.5px solid var(--sep);background:transparent' }, s.exercises.map((pe, ei) => {
         const ex = exMap.get(pe.exerciseId);
         const sup = etichetteSuperset(s.exercises);
-        return h('div', { class: `cell pr-2${sup[ei] ? ` ss ss-${sup[ei].posto}` : ''}`, 'data-flip': `e-${pe.id}` },
+        return h('div', { class: `cell has-ico pr-2${sup[ei] ? ` ss ss-${sup[ei].posto}` : ''}`, 'data-flip': `e-${pe.id}` }, miniatura(ex),
           h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:var(--sp-1) 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, [sup[ei]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure)].filter(Boolean).join(' · '))),
           s.exercises.length > 1 ? maniglia({ nome: ex?.name || pe.exerciseId, chiave: pe.id, indice: ei, righe: () => [...sessionsBox.querySelectorAll(`[data-flip="s-${CSS.escape(s.id)}"] [data-flip^="e-"]`)], sposta: (da, a) => spostaEsercizio(s, da, a) }) : icon('avanti', 'chev'));

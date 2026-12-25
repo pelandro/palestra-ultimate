@@ -76,6 +76,9 @@ export async function hub(ctx) {
 
 const campoCompilato = (f, k) => (Array.isArray(f[k]) ? f[k].length > 0 : f[k] !== '' && f[k] != null);
 
+// Icone delle sezioni, nello stesso ordine di PROFILE_FIELDS (core/profile.js).
+const ICONE_SEZIONI = [['profilo', 'q-blu'], ['medaglia', 'q-viola'], ['disco', 'q-arancio'], ['stella', 'q-rosso'], ['scudo', 'q-verde'], ['lista', 'q-grigio']];
+
 // «Dati atleta»: un indice delle sezioni (con quanti campi sono compilati) e, per ogni sezione, la sua pagina con il proprio «Salva»
 export async function dati(ctx, params) {
   const { repo } = ctx;
@@ -91,7 +94,7 @@ export async function dati(ctx, params) {
     if (utili.length) radice.append(h('p', { class: 'foot mx-1 mb-3' }, 'Per una scheda più adatta indica anche: ' + utili.join(', ') + '.'));
     radice.append(list(...PROFILE_FIELDS.map((g, i) => {
       const fatti = g.items.filter((f) => campoCompilato(profile, f.key)).length;
-      return cell({ title: g.group, sub: fatti ? `${fatti} di ${g.items.length} compilati` : 'Da compilare', href: `#/profilo/dati/${i}` });
+      return cell({ icon: ICONE_SEZIONI[i]?.[0], tint: ICONE_SEZIONI[i]?.[1], title: g.group, sub: fatti ? `${fatti} di ${g.items.length} compilati` : 'Da compilare', href: `#/profilo/dati/${i}` });
     })));
     // (0.42.0) ogni modifica in una riga corta («20 campi»); con un tocco si vede quali
     if (hist.length) radice.append(section('Storico delle modifiche', {}, list(...hist.slice(0, 15).map((e) => {

@@ -70,9 +70,9 @@ Tutti token; contrasto ≥ 4,5:1 nei due temi (`tests/contrasto.test.js`).
 | Testo primario / secondario / terziario | `--label`, `--label-2`, `--label-3` | bianco / #a1a1a8 / #6e6e75 | ridefiniti |
 | Accento (azione principale, avanzamento, oggi) | `--accent`, testo sopra `--on-accent` | lime #c7f33c | ridefinito |
 | Testo nel colore d'accento | `--accent-text` | lime | verde scuro leggibile |
-| Scelta selezionata (0.34.0) | `--sel-bg`, `--sel-ring` | #48484a, filo neutro | bianco, filo neutro |
-| Palestra / Ultimate / Gare / Riposo / Test | `--c-gym` (verde-giallo spento, **non** il lime), `--c-ultimate`, `--c-torneo`, `--c-riposo`, `--c-test` | | |
-| Mappa dei muscoli (0.41.0, ridisegnata nella 0.42.0) | `--c-muscolo` (corallo, **non** il lime), sagoma `--mm-corpo`, muscoli a riposo `--mm-riposo`; diretti pieni, indiretti tenui con bordo tratteggiato | #ff8a65 / #343437 / #545459 | #b5400f / #e1e1e6 / #c5c5cc |
+| Scelta selezionata (0.60.0) | `--sel`, testo `--on-sel` | bianco su nero | nero su bianco |
+| Palestra / Ultimate / Gare / Riposo / Test | `--c-gym` (dalla 0.60.0 è il lime), `--c-ultimate`, `--c-torneo`, `--c-riposo`, `--c-test` | | |
+| Mappa dei muscoli (0.41.0, ridisegnata nella 0.42.0) | `--c-muscolo` (dalla 0.60.0 il lime; verde nel chiaro), sagoma `--mm-corpo`, muscoli a riposo `--mm-riposo`; diretti pieni, indiretti tenui con bordo tratteggiato | #c7f33c / #343437 / #545459 | #b5400f / #e1e1e6 / #c5c5cc |
 | Esito: fatto / parziale / saltato | `--ok`, `--partial`, `--skip` (sempre con la forma: ●, ◆, ✕) | | |
 | Distruttivo | `--danger` | | |
 | Informazione | `--info` | | |
@@ -307,3 +307,17 @@ Tre regole: **ogni pannello sta in una schermata, la stessa cosa si fa sempre ne
 - **Azioni rare e distruttive** nel menu «⋯» in alto (seduta, attività, esercizio), mai in rosso in fondo a una pagina che si consulta.
 - **Titoli dei pannelli**: fino a due righe, mai a contatto con i pulsanti. Niente maiuscoletto.
 - **Moduli a passi**: introduzione e avvisi solo all'inizio e nel riepilogo.
+
+## Revisione 0.60.0 (aspetto)
+
+**Dove dice cose diverse dalle sezioni precedenti, vale questa.** Riferimenti: Fitness, Salute, Timer e Impostazioni di iPhone. Il contenuto resta web: nessuna imitazione di parti di sistema dove il sistema non c'è.
+
+- **Tono della schermata** (`page({ tono })` → `data-tono`, variabile `--tono`): una luce tenue in alto, dello stesso colore dell'argomento. Senza tono: palestra. Mai sotto il testo lungo, sparisce scorrendo.
+- **Lime**: pulsante principale, avanzamento, oggi e **tutto ciò che è palestra** (icone, barre, muscoli, voce attiva della barra). Le scelte (chip, giorni, sforzo, spunte) restano neutre ma **invertite**: `--sel` con testo `--on-sel`. I controlli segmentati restano come in iOS.
+- **Un colore per misura**, uguale ovunque: durata `--c-tempo`, sforzo `--c-sforzo`, volume `--c-volume`, sensazioni e battito `--c-cuore`. Nei numeri si passa come quarto elemento: `numeri(['Durata', '68', 'min', 't-tempo'])`. Il colore non dice mai «bene» o «male».
+- **Card in evidenza** (`.evidenza`): una per schermata, la cosa che conta adesso (seduta di oggi, riepilogo di fine seduta, scheda attuale, mappa dell'esercizio).
+- **Anelli** (`ui/anelli.js`): `anello()` per una quota (settimana, seduta, recupero), `anelloGiorno()` per un giorno del calendario: pieno = svolto, metà = parziale o in corso, tratteggiato = previsto. Lo stato è sempre anche nel nome accessibile.
+- **Figure** (`ui/mappaMuscoli.js`): `miniatura(ex)` nelle righe degli esercizi (un ritaglio della sagoma, o il simbolo del movimento per salti, sprint, equilibrio, lanci), `miniMappa(muscoli)` nella seduta di oggi e a fine seduta. Sempre decorative: nome e muscoli sono scritti.
+- **Icone piene** (`icon(nome, classe, { piena: true })`): dentro i tondi, nelle intestazioni e nella voce attiva della barra; a contorno nei menu e nei comandi. Tondi `t-*` per gli argomenti, quadrati pieni `q-*` solo in Profilo e nelle sue pagine.
+- **Forme**: card 26, pannelli 30, campi 16, pulsanti a capsula. «Indietro» è solo la freccia nel cerchio di vetro (il nome accessibile resta).
+- **Schermata di blocco e Dynamic Island** (`RecuperoWidget.swift`): anello a sinistra, che cosa fare al centro, tempo a destra, una capsula per serie sotto (fino a 30 serie, poi una barra). In recupero l'anello si svuota da solo, altrimenti mostra le serie fatte. Nessun pulsante. **Per vederla davvero** senza un iPhone: flusso «App iOS (TestFlight)» con «anteprima» acceso (`ios-app/anteprima`), che la fotografa nel simulatore.

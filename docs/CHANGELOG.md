@@ -1,5 +1,17 @@
 # Cronologia delle modifiche
 
+## 0.60.0
+
+Nuovo aspetto per tutta l'app, sulla linea di Fitness, Salute e Timer di iPhone. Nessun dato e nessuna funzione cambia.
+
+- **Colori vivi e un tono per ogni schermata**: una luce tenue in alto, lime per la palestra, viola per i test, rosa per il recupero, arancio per i tornei. Durata, sforzo e volume hanno sempre lo stesso colore. Tema chiaro ridisegnato allo stesso modo.
+- **Esercizi con la figura del muscolo che lavora**: in Oggi, schede, editor, catalogo e progressi ogni esercizio si riconosce a colpo d'occhio; la seduta di oggi mostra il corpo con i muscoli del giorno.
+- **Calendario ad anelli**, come in Fitness: anello pieno se la giornata è fatta, a metà se è parziale, tratteggiato se è prevista.
+- **Recupero ad anello**, come il Timer di iPhone, sia grande sia nella barra in basso.
+- **Fine seduta** con i numeri in grande e la figura dei muscoli allenati.
+- **Icone piene**, forme più tonde, pulsanti a capsula, interruttori e scelte come in iOS 26; nel Profilo le icone quadrate colorate delle Impostazioni.
+- **Schermata di blocco e Dynamic Island** (app per iPhone): anello che si svuota durante il recupero e si riempie con le serie fatte, tempo grande, una tacca per ogni serie della seduta. La barra delle schede di iOS usa il colore dell'app.
+
 ## 0.59.0
 
 Ogni pannello in una schermata, la stessa cosa sempre nello stesso modo, l'ordine degli esercizi lo decidi tu.

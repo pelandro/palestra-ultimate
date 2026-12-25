@@ -6,7 +6,17 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
-## 000000000000. Novità della 0.59.0 (da provare per prime)
+## 0000000000000. Novità della 0.60.0 (da provare per prime)
+La schermata di blocco è stata fotografata nel simulatore di iPhone, mai su un telefono vero.
+
+- [ ] **Schermata di blocco** (app da TestFlight): durante il recupero l'anello si svuota da solo e il tempo scende; finito il recupero passa a «Tocca a te» e l'anello mostra le serie fatte. Nomi lunghi e pesi si leggono per intero.
+- [ ] **Dynamic Island** (iPhone 14 Pro o successivo): piccolo anello a sinistra e tempo o «8/22» a destra; tenendo premuto si apre con esercizio, serie e tacche.
+- [ ] **Con lo schermo sempre acceso** (modelli Pro) la scheda resta leggibile quando il telefono si attenua.
+- [ ] **Barra delle schede**: la voce attiva è lime (verde scuro nel tema chiaro), non blu.
+- [ ] **Scorrimento** in Oggi, nella scheda e nel catalogo: fluido anche con le figure dei muscoli e la luce in alto.
+- [ ] **Tema chiaro all'aperto**: testi e anelli si leggono al sole.
+
+## 000000000000. Novità della 0.59.0
 Mai provate su un iPhone vero.
 
 - [ ] **Riordino con il dito**: in «Modifica scheda» trascina un esercizio dalla maniglia a destra: la pagina non scorre con lui, le altre righe si spostano, vicino al bordo l'elenco scorre da solo. Con un secondo dito o una notifica il gesto si annulla.

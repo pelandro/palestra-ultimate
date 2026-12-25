@@ -5,6 +5,7 @@
 // Niente si salva qui: «Apri nell'editor» porta la bozza nell'editor normale, dove si cambia tutto e si salva.
 // Le risposte partono dal profilo e lo aggiornano solo con «Salva le risposte nel profilo».
 // Le sostituzioni fatte a mano restano anche quando si chiedono altri esercizi o si cambia una risposta.
+import { miniatura } from './mappaMuscoli.js';
 import { h, icon, page, section, segmented, groupF, cardHead, list, cell, chooseAction, toast } from './kit.js';
 import { replace } from './dom.js';
 import { generaBozza, alternativePosto, sostituisciInBozza } from '../core/generatore.js';
@@ -30,6 +31,8 @@ const SENZA_STAGIONE = 'Nessuno sport';
 const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita',
   'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove'];
 const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
+
+const ICONE_PASSI = ['stella', 'disco', 'orologio', 'medaglia', 'scudo']; // obiettivo, sport, tempo, esperienza, attenzioni
 
 export async function view(ctx) {
   const { repo, go } = ctx;
@@ -258,7 +261,7 @@ export async function view(ctx) {
   function disegnaRiepilogo() {
     replace(domande,
       section('Le tue risposte', {},
-        list(...PASSI.map((ps, i) => cell({ title: `${i + 1}. ${ps.titolo}`, sub: ps.risposte().filter(Boolean).join(' · '), onClick: () => vaiA(i, { daRiep: true }), label: `Modifica: ${ps.titolo}` })))), // la freccia basta: niente «Modifica» scritto su ogni riga
+        list(...PASSI.map((ps, i) => cell({ icon: ICONE_PASSI[i], tint: 't-gym', title: `${i + 1}. ${ps.titolo}`, sub: ps.risposte().filter(Boolean).join(' · '), onClick: () => vaiA(i, { daRiep: true }), label: `Modifica: ${ps.titolo}` })))), // la freccia basta: niente «Modifica» scritto su ogni riga
       h('button', { class: 'btn primary block mt-4', onClick: () => vaiA(BOZZA) }, 'Mostra la bozza'),
       profiloCompleto ? null : h('button', { class: 'btn plain block mt-2', onClick: () => vaiA(PASSI.length - 1) }, icon('indietro'), 'Indietro'));
     replace(anteprima);
@@ -334,7 +337,7 @@ export async function view(ctx) {
             const manuale = manuali.some((m) => m.seduta === si && m.exerciseId === pe.exerciseId);
             // «Cambia» solo dove esiste un'alternativa con lo stesso scopo: un comando che non porta a niente non si mostra
             const cambiabile = alternativePosto(risultato, pe.id, { profilo: profiloBozza(), esercizi }).length > 0;
-            return cell({ title: ex?.name || pe.exerciseId, sub: `${describePlan(pe, ex?.measure)}${manuale ? ' · scelto da te' : ''}`, ...(cambiabile ? { value: 'Cambia', onClick: () => sostituisci(pe, si), chevron: true } : { chevron: false }) });
+            return cell({ icon: miniatura(ex), title: ex?.name || pe.exerciseId, sub: `${describePlan(pe, ex?.measure)}${manuale ? ' · scelto da te' : ''}`, ...(cambiabile ? { value: 'Cambia', onClick: () => sostituisci(pe, si), chevron: true } : { chevron: false }) });
           })))),
         groupF(NOTA_DURATA),
         manuali.length ? groupF(`Le tue sostituzioni (${manuali.length}) restano anche se chiedi altri esercizi o cambi una risposta.${nonRimesse?.length ? ` Non più applicabili: ${nonRimesse.join(', ')}.` : ''}`) : null,

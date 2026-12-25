@@ -89,6 +89,7 @@ export function recoveryToday(ctx, data) {
 
 const fmtN = (v, dec = 0) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',');
 const ESITO = { 'in-linea': 'In linea con la tua media', 'piu-alta': 'Più alta della tua media', 'piu-bassa': 'Più bassa della tua media' };
+const ESITO_BREVE = { 'in-linea': 'In linea', 'piu-alta': 'Più alta', 'piu-bassa': 'Più bassa' }; // nelle righe, accanto alla propria media
 const SEGNO = { 'in-linea': '=', 'piu-alta': '↑', 'piu-bassa': '↓' };
 
 // Le righe «Recupero» di Progressi → Riepilogo: le medie del periodo in una riga ciascuna, il resto nella schermata Recupero.
@@ -118,7 +119,7 @@ function cardSensazioni(recovery, da, a) {
     info: ['Media dei giorni registrati, da 1 a 5. Sono percezioni tue, non una diagnosi.', `${CAMPI_RECUPERO.map((c) => `${c.label}: 1 = ${c.min.toLowerCase()}, 5 = ${c.max.toLowerCase()}`).join('. ')}.`, 'La linea mostra i giorni registrati, dal più vecchio al più recente.'] }),
   CAMPI_RECUPERO.filter((c) => sum[c.key].giorni).map((c) => {
     const vals = rs.map((r) => r[c.key]).filter((v) => v != null);
-    return h('div', { class: 'riga-dato' }, h('span', { class: 'grow' }, BREVE[c.key]), vals.length >= 2 ? sparkline(vals) : null, h('b', { class: 'num' }, kgFmt(sum[c.key].media), h('span', { class: 'muted fw-5' }, '/5')));
+    return h('div', { class: 'riga-dato' }, h('span', { class: 'grow' }, BREVE[c.key]), vals.length >= 2 ? sparkline(vals, 'var(--c-cuore)') : null, h('b', { class: 'num' }, kgFmt(sum[c.key].media), h('span', { class: 'muted fw-5' }, '/5')));
   }));
 }
 
@@ -127,6 +128,8 @@ const PERIODI_REC = [['14', '14 giorni'], ['30', '30 giorni'], ['90', '3 mesi']]
 
 export const haDatiOrologio = (data) => !!data.garmin?.length;
 
+// Un colore per ogni misura dell'orologio, come le categorie di Salute.
+const ICONE_METRICHE = { riposo: ['cuore', 't-cuore'], hrv: ['progressi', 't-test'], sonno: ['luna', 't-riposo'], stress: ['fiamma', 't-torneo'], bb: ['fulmine', 't-gym'] };
 let insiemeAperto = false; // resta aperto anche cambiando periodo
 
 function sezioneOrologio(ctx, garmin, da, oggi) {
@@ -141,8 +144,8 @@ function sezioneOrologio(ctx, garmin, da, oggi) {
     const c = conf.get(m.id);
     const u = m.unita ? ` ${m.unita}` : '';
     const sub = !c || c.stato === 'pochi-dati' ? (c?.recenti ? `${c.recenti} ${c.recenti === 1 ? 'giorno' : 'giorni'} su ${recenti}: ne servono almeno ${p('garmin.minimoRecenti')}` : 'Nessun dato recente')
-      : c.stato === 'senza-confronto' ? `Per il confronto ne servono almeno ${p('garmin.minimoBase')} precedenti (finora ${c.base})` : `${SEGNO[c.esito]} ${ESITO[c.esito]} (${fmtN(c.mediaBase, m.dec)})`;
-    return [m.nome, () => graficoOrologio(garmin, m, c, da, oggi), { sub, valore: c && c.stato !== 'pochi-dati' ? `${fmtN(c.mediaRecente, m.dec)}${u}` : null, aperto: metricaAperta === m.id, onCambio: (si) => { if (si) metricaAperta = m.id; else if (metricaAperta === m.id) metricaAperta = null; } }];
+      : c.stato === 'senza-confronto' ? `Per il confronto ne servono almeno ${p('garmin.minimoBase')} precedenti (finora ${c.base})` : `${SEGNO[c.esito]} ${ESITO_BREVE[c.esito]} · media ${fmtN(c.mediaBase, m.dec)}`;
+    return [m.nome, () => graficoOrologio(garmin, m, c, da, oggi), { sub, icon: ICONE_METRICHE[m.id]?.[0], tint: ICONE_METRICHE[m.id]?.[1], valore: c && c.stato !== 'pochi-dati' ? `${fmtN(c.mediaRecente, m.dec)}${u}` : null, aperto: metricaAperta === m.id, onCambio: (si) => { if (si) metricaAperta = m.id; else if (metricaAperta === m.id) metricaAperta = null; } }];
   });
   const aggiornato = ultimoAggiornamento(garmin);
   return section('Dall\'orologio', { info: [`Numeri misurati dal tuo orologio (Garmin): la media degli ultimi ${recenti} giorni, confrontata con la tua media dei ${p('garmin.giorniBase')} giorni precedenti. «In linea» vuol dire dentro la tua variazione abituale (± 1 deviazione standard).`, 'Non dicono se stai bene o male né come allenarti.', 'Tocca una riga per vedere il grafico.'] },
@@ -175,9 +178,9 @@ export async function schermata(ctx, { query }) {
   const { repo } = ctx;
   const [recovery, garmin, workouts, events] = await Promise.all([repo.listRecovery(), repo.listGarminGiorni(), repo.listWorkouts(), repo.listEvents()]);
   let giorni = ['14', '30', '90'].includes(query?.get('g')) ? Number(query.get('g')) : 30;
-  const root = page({ title: 'Progressi' }, progressiTabs('c'));
+  const root = page({ title: 'Progressi', tono: 'cuore' }, progressiTabs('c'));
   const corpo = h('div');
-  root.append(h('button', { class: 'btn gray block mb-3', onClick: () => recoverySheet(ctx, dateStr()) }, icon('cuore'), 'Come stai oggi?'),
+  root.append(h('button', { class: 'btn gray block mb-3', onClick: () => recoverySheet(ctx, dateStr()) }, icon('cuore', 't-cuore', { piena: true }), 'Come stai oggi?'),
     segmented(PERIODI_REC, String(giorni), (v) => { giorni = Number(v); history.replaceState(null, '', `#/progressi/recupero?g=${v}`); disegna(); }, 'Periodo', { piccolo: true }), corpo);
 
   function disegna() {

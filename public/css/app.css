@@ -44,7 +44,7 @@
   --c-volume: #64d2ff;  /* volume sollevato */
   --c-cuore: #ff6482;   /* recupero e sensazioni */
   --interruttore: #34c759; /* il verde degli interruttori di iOS */
-  --q-grigio: #7c7c82; --q-blu: #0a7aff; --q-rosso: #e8453c; --q-verde: #248a3d; --q-viola: #7d5fff; /* icone delle impostazioni: quadrato pieno, segno bianco */
+  --q-grigio: #7c7c82; --q-blu: #0a7aff; --q-rosso: #e8453c; --q-verde: #248a3d; --q-arancio: #c86400; --q-viola: #7d5fff; /* icone delle impostazioni: quadrato pieno, segno bianco */
   --mm-corpo: #323236;  /* mappa dei muscoli: sagoma */
   --mm-riposo: #4d4d53; /* mappa dei muscoli: muscoli non coinvolti */
   /* esiti */
@@ -266,7 +266,7 @@ svg { flex: none; }
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
 #app { background-image: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--tono) var(--tono-forza), transparent), transparent 72%); background-size: 100% 380px; background-repeat: no-repeat; }
 #app:has(.page[data-tono='ultimate']) { --tono: var(--c-ultimate); } #app:has(.page[data-tono='corsa']) { --tono: var(--c-corsa); } #app:has(.page[data-tono='torneo']) { --tono: var(--c-torneo); }
-#app:has(.page[data-tono='riposo']) { --tono: var(--c-riposo); } #app:has(.page[data-tono='test']) { --tono: var(--c-test); } #app:has(.page[data-tono='altro']) { --tono: var(--c-altro); }
+#app:has(.page[data-tono='riposo']) { --tono: var(--c-riposo); } #app:has(.page[data-tono='test']) { --tono: var(--c-test); } #app:has(.page[data-tono='cuore']) { --tono: var(--c-cuore); } #app:has(.page[data-tono='altro']) { --tono: var(--c-altro); }
 /* App installata sulla schermata Home: l'app occupa almeno l'altezza intera dello schermo (100lvh), anche se iOS dovesse
    dare all'area della pagina un'altezza più corta (la barra delle schede finirebbe sopra il fondo, lasciando una fascia).
    Solo installata: in Safari 100lvh è l'altezza con le barre del browser nascoste e la barra delle schede finirebbe sotto di esse. */
@@ -1309,7 +1309,7 @@ textarea.campo-riga { min-height: 44px; resize: none; overflow: hidden; line-hei
 .colonna-4:empty { display: none; }
 /* (0.42.0) pagina dell'esercizio: riga delle caratteristiche e mappa alta circa 200 px subito sotto */
 .riga-esercizio { display: flex; align-items: center; gap: var(--sp-1); margin: 0 var(--sp-1); }
-.mappa-alta .mm-svg { max-width: 86px; }
+.mappa-alta .mm-svg { max-width: 100px; }
 .mappa-alta .mappa-muscoli { max-width: 220px; }
 /* (0.42.0) stati vuoti: l'icona è neutra (il lime resta per principale, avanzamento e oggi); un elenco dentro uno stato vuoto
    è allineato a sinistra e si stacca dalla card */
@@ -1384,12 +1384,13 @@ textarea.campo-riga { min-height: 44px; resize: none; overflow: hidden; line-hei
 .riepilogo-numeri { display: flex; align-items: center; gap: var(--sp-3); } .riepilogo-numeri .misure { flex: 1; min-width: 0; } .riepilogo-numeri .mid { white-space: nowrap; } .riepilogo-numeri .mini-mappa .mm-svg { width: 50px; }
 @media (max-width: 374px) { .mini-mappa .mm-svg { width: 42px; } .mini-mappa svg:first-child { display: none; } }
 .t-tempo { color: var(--c-tempo); } .t-sforzo { color: var(--c-sforzo); } .t-volume { color: var(--c-volume); } .t-cuore { color: var(--c-cuore); }
-.tile.t-cuore { background: color-mix(in srgb, var(--c-cuore) 22%, transparent); }
+.tile.t-cuore { background: color-mix(in srgb, var(--c-cuore) 22%, transparent); } .tile.t-tempo { background: color-mix(in srgb, var(--c-tempo) 20%, transparent); }
 /* miniature degli esercizi */
 .list:has(> .cell > .miniatura) { --lato-ico: 42px; }
+@media (max-width: 359px) { .list:has(> .cell > .miniatura) { --lato-ico: 34px; } }
 .miniatura { overflow: hidden; } .miniatura .mm-tondo { width: 100%; height: 100%; display: block; } .miniatura .mm-m { stroke-width: 0.8; stroke: color-mix(in srgb, var(--mm-corpo) 60%, var(--surface)); }
 .lista-esercizi { --lato-ico: 44px; }
 /* icone delle impostazioni: quadrato a colore pieno con il segno bianco, come in Impostazioni di iPhone */
 .tile[class*='q-'] { border-radius: var(--r-xs); color: var(--on-color); }
-.tile.q-grigio { background: var(--q-grigio); } .tile.q-blu { background: var(--q-blu); } .tile.q-rosso { background: var(--q-rosso); } .tile.q-verde { background: var(--q-verde); } .tile.q-viola { background: var(--q-viola); }
+.tile.q-grigio { background: var(--q-grigio); } .tile.q-blu { background: var(--q-blu); } .tile.q-rosso { background: var(--q-rosso); } .tile.q-arancio { background: var(--q-arancio); } .tile.q-verde { background: var(--q-verde); } .tile.q-viola { background: var(--q-viola); }
 .avatar { width: 64px; height: 64px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-round); color: var(--on-accent); background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 62%, var(--c-ultimate))); }
