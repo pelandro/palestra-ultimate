@@ -6,6 +6,7 @@ import XCTest
 final class ProveMotore: XCTestCase {
     private final class Posta: @unchecked Sendable {
         private var m: [Json] = []; private let l = NSLock()
+        weak var motore: Motore?
         func metti(_ j: Json) { l.lock(); m.append(j); l.unlock() }
         func cerca(_ f: (Json) -> Bool) -> Json? { l.lock(); defer { l.unlock() }; return m.first(where: f) }
         func aspetta(_ che: String, _ f: @escaping (Json) -> Bool) throws -> Json {
@@ -23,7 +24,11 @@ final class ProveMotore: XCTestCase {
         let dati = try Json(leggi: String(contentsOfFile: d, encoding: .utf8))
         try a.sostituisci(record: Json.lista(dati.oggetto.flatMap { s, l in l.lista.map { ["store": .testo(s), "id": $0["id"], "json": .testo($0.scritto)] } }).scritto)
         let p = Posta()
-        let motore = Motore(archivio: a, copie: Copie(documenti: c, interna: c), guasto: { p.metti(["tipo": "log", "testo": .testo($0)]) }) { p.metti($0) }
+        let motore = Motore(archivio: a, copie: Copie(documenti: c, interna: c), guasto: { p.metti(["tipo": "log", "testo": .testo($0)]) }) { m in
+            p.metti(m)
+            if m["tipo"] == "nativo", let id = m["id"].testo { p.motore?.chiama("risposta", id, "null") } // il telefono risponde sempre, qui «niente»
+        }
+        p.motore = motore
         motore.avvia(testo: try String(contentsOfFile: m, encoding: .utf8), dati: try a.tutto())
         _ = try p.aspetta("pronto") { $0["tipo"] == "pronto" }
         return (motore, a, p)

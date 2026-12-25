@@ -46,12 +46,15 @@ jobs:
         working-directory: ios-nativa/Nucleo
         run: MOTORE="$PWD/../App/Risorse/motore.js" DATI="$RUNNER_TEMP/dati.json" swift test
       - name: Compilazione
+        if: ${{ !cancelled() }}
+        id: compila
         working-directory: ios-nativa
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
           grep -E "warning:" "$RUNNER_TEMP/compila.log" | grep ios-nativa | sort -u | head -30 || true
       - name: Prove nel simulatore
+        if: ${{ !cancelled() && steps.compila.outcome == 'success' }}
         working-directory: ios-nativa
         run: bash Prove/simulatore.sh
       - name: Foto
