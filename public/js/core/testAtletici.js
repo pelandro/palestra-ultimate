@@ -120,6 +120,6 @@ export function lastChange(series, better) {
 export function formatTestValue(v, type) {
   if (v == null) return '—';
   const d = type?.dec ?? 1;
-  const s = Number(v).toFixed(d).replace('.', ',');
+  const s = Number(v).toFixed(d).replace('.', ',').replace(type?.unit === 'kg' ? /,0+$/ : /$^/, ''); // «100 kg», non «100,0 kg»; i decimi di un tempo restano
   return `${s} ${type?.unit || ''}`.trim();
 }

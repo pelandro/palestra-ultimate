@@ -1,5 +1,35 @@
 # Cronologia delle modifiche
 
+## 0.59.0
+
+Ogni pannello in una schermata, la stessa cosa sempre nello stesso modo, l'ordine degli esercizi lo decidi tu.
+
+- **Seduta prevista**: toccandola, da Oggi o dal Calendario, si apre un pannello solo con tutti gli esercizi, i carichi e la durata; da lì la inizi, la sposti o la salti. Prima erano un menu, un foglio e una schermata diversi.
+- **In seduta** si resta sull'esercizio che stai facendo: se ne scegli uno più avanti, dopo «Fatta» non ti riporta indietro finché non lo hai finito. Il riscaldamento ha un comando solo: scegli tra la rampa e una serie con il carico che vuoi.
+- **Fine seduta**: per prima cosa quanto è stata dura, poi durata ed esito, senza scorrere.
+- **Editor della scheda**: gli esercizi si spostano trascinandoli; serie, ripetizioni e recupero si cambiano con «−» e «+». Se spostando un esercizio si scioglie un superset, l'app lo dice e puoi annullare.
+- **Come stai oggi?** sta in una schermata; i numeri dell'orologio sono sotto le domande, per non guidare le risposte.
+- **Calendario**: passando da Mese a Settimana resta il giorno che avevi scelto; nel giorno c'è la striscia della settimana per saltare a un altro. «Questa settimana è diversa» sta nella vista Settimana e nel pannello della seduta.
+- **Attività**: tutti i tipi in vista, durata e partite con «−» e «+», la stessa scala per lo sforzo in tutta l'app.
+- **Schede**: toccando una seduta si apre proprio quella. **Esercizi**: «Archivia» è nel menu «⋯» e non più in rosso in fondo alla pagina. In Progressi → Esercizi è scritto su quali sedute è calcolata la variazione.
+- **Crea con la guida**: introduzione e avviso si leggono una volta, non a ogni passo.
+- **Testi più leggibili**: niente etichette in maiuscoletto; su schermi piccoli i titoli dei pannelli vanno a capo invece di toccare i pulsanti, i sette giorni ci stanno tutti e le scelte lunghe non sono tagliate.
+- Calcoli, dati salvati e formato del backup non cambiano; nessuna funzione è stata tolta. Il trascinamento **non è ancora stato provato su un iPhone vero.**
+
+## 0.58.0
+
+Schermate più semplici, e la seduta sempre sulla schermata di blocco.
+
+- **Schermata di blocco** (app per iPhone): dall'inizio alla fine della seduta vedi l'esercizio, la serie con peso e ripetizioni, quante serie hai fatto e da quanto ti alleni. Durante il recupero c'è il conto alla rovescia; quando finisce passa da solo a «Tocca a te». C'è anche nella Dynamic Island e si spegne in Impostazioni → «Schermata di blocco». iOS la toglie da solo dopo circa 8 ore. **Non ancora provata su un iPhone vero.**
+- **Oggi e Calendario**: prima la seduta, poi ciò che riguarda oggi, poi la settimana in una card sola. Da un giorno si passa al precedente e al successivo con le frecce, e sotto ci sono sensazioni e orologio di quel giorno.
+- **Seduta**: la barra dice in quale seduta sei, quanto tempo è passato e quante serie hai fatto; una seduta chiusa si legge come un riepilogo, una riga per esercizio, e si apre solo ciò che vuoi correggere.
+- **Schede ed esercizi**: «Come si esegue», errori e quando fermarsi stanno in una card sola; le alternative si aprono con un tocco; «Come proporlo» si chiama «Dose di partenza».
+- **Progressi**: prima gli allenamenti e il carico, poi recupero, tendenze e record; muscoli, volume e confronti si aprono solo se servono. In Recupero ogni misura dell'orologio è una riga con il suo grafico dentro. I test stanno in un elenco solo.
+- **Profilo**: Impostazioni è lunga circa la metà, una riga per scelta come nelle Impostazioni di iPhone. Backup dice per prima cosa quando hai fatto l'ultima esportazione. Garmin e Promemoria hanno meno testo e un solo pulsante principale.
+- **In tutta l'app**: numeri, righe che si aprono, spiegazioni («ⓘ») e chiusura dei pannelli (✕) sono uguali dappertutto; i numeri hanno la virgola e il punto delle migliaia.
+- **Aggiornamenti più sicuri** (app web): dopo «Aggiorna» la pagina poteva usare ancora alcuni file della versione precedente e, in certi casi, restare vuota finché non si chiudeva l'app. Ora ogni file ha un indirizzo legato al suo contenuto e non può succedere.
+- Nessun dato cambia e nessuna funzione è stata tolta.
+
 ## 0.57.0
 
 Salti e tenute, secondo la situazione.

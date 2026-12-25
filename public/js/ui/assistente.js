@@ -84,7 +84,7 @@ export async function hub(ctx) {
     replace(anteprima,
       summary.criticalMissing?.length ? notice('warn', h('span', null, 'Nel profilo mancano dati importanti (', summary.criticalMissing.join(', '), '). Claude ti farà delle domande invece di inventarli. ', h('a', { class: 'fw-6', href: '#/profilo/dati' }, 'Compila il profilo'))) : null,
       // una sola riga: si apre solo per vedere che cosa contiene la richiesta
-      list(cell({ icon: 'lista', title: 'Cosa viene copiato', sub: 'Il tuo nome non viene mai incluso', value: stato.dettagli ? 'Chiudi' : 'Mostra', onClick: () => { stato.dettagli = !stato.dettagli; aggiorna(); } })),
+      list(cell({ icon: 'lista', title: 'Cosa viene copiato', sub: 'Mai il tuo nome', value: stato.dettagli ? 'Chiudi' : 'Mostra', onClick: () => { stato.dettagli = !stato.dettagli; aggiorna(); } })),
       stato.dettagli ? h('div', { class: 'card' },
         h('div', { class: 'stack small' }, ri.righe.map((x) => h('div', null, x))),
         h('p', { class: 'foot mt-3' }, `${ri.caratteri.toLocaleString('it-IT')} caratteri, circa ${ri.tokenApprossimati.toLocaleString('it-IT')} token.`),
@@ -114,7 +114,7 @@ export async function hub(ctx) {
     switchEl(!!opz[chiave], async (v) => { opz[chiave] = v; await salva(); aggiorna(); }, titolo));
   const CHIAVI = ['profilo', 'limitazioni', 'note', 'testoLibero', 'storico', 'resoconto', 'recupero', 'eventi', 'test', 'generali', 'base'];
   const rigaInclude = h('div');
-  const disegnaInclude = () => replace(rigaInclude, list(cell({ title: 'Cosa includi', sub: 'Dati, periodo e base metodologica: tocca per cambiare', value: `${CHIAVI.filter((k) => opz[k]).length} di ${CHIAVI.length}`, onClick: apriInclude })));
+  const disegnaInclude = () => replace(rigaInclude, list(cell({ title: 'Cosa includi', sub: 'Dati e base metodologica', value: `${CHIAVI.filter((k) => opz[k]).length} di ${CHIAVI.length}`, onClick: apriInclude })));
   // gli interruttori stanno in un pannello: sono una scelta che si fa una volta, non una colonna sempre aperta
   function apriInclude() {
     openSheet((close) => h('div', null, sheetBar('Cosa includere', { onDone: close, doneLabel: 'Fine' }),
@@ -138,9 +138,8 @@ export async function hub(ctx) {
   root.append(section('1. Prepara la richiesta', { info: giaVisto ? comeFunziona : undefined },
     h('label', { class: 'field' }, h('span', null, 'Che cosa vuoi? (facoltativo)'),
       h('textarea', { placeholder: 'Per esempio: più potenza in vista dei Nazionali', maxlength: '500', 'aria-label': 'La tua richiesta a Claude', style: 'min-height:72px', onChange: async (e) => { noteRichiesta.v = e.target.value; await salva(); aggiorna(); } }, noteRichiesta.v)),
-    groupH('Periodo da analizzare'),
+    groupH('Periodo da analizzare', 'Sedute, volume e resoconto riguardano questo periodo. «Dalla scheda» parte da quando segui la scheda attuale (da 4 settimane a un anno).'),
     segmented([['28', '4 sett.'], ['56', '8 sett.'], ['84', '12 sett.'], ['scheda', 'Dalla scheda']], opz.periodoScheda ? 'scheda' : String(opz.periodoGiorni), async (v) => { if (v === 'scheda') opz.periodoScheda = true; else { opz.periodoScheda = false; opz.periodoGiorni = Number(v); } await salva(); aggiorna(); }, 'Periodo da analizzare', { piccolo: true }),
-    groupF('Sedute, volume e resoconto riguardano questo periodo. «Dalla scheda» parte da quando segui la scheda attuale (da 4 settimane a un anno).'),
     h('div', { class: 'mt-3' }, rigaInclude),
     anteprima, bottoni));
   aggiorna();
@@ -182,7 +181,7 @@ export async function hub(ctx) {
 const SIMBOLI = { aggiunto: ['piu', 't-accent', 'aggiunto'], tolto: ['chiudi', 't-danger', 'tolto'], modificato: ['scambia', 't-info', 'modificato'], uguale: ['spunta', 't-gray', 'uguale'] };
 
 function dettaglioEsercizio(pe, ex, exMap) {
-  openSheet((close) => h('div', null, sheetBar(ex?.name || pe.exerciseId, { onDone: () => close() }),
+  openSheet((close) => h('div', null, sheetBar(ex?.name || pe.exerciseId, { onClose: close }),
     h('p', { class: 'num mb-2 fw-6' }, describePlan(pe, ex?.measure)),
     h('div', { class: 'group-h ml-0' }, 'Perché questo esercizio'), h('p', { style: 'line-height:1.45' }, pe.rationale),
     pe.intent ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Esecuzione'), h('p', null, pe.intent)) : null,

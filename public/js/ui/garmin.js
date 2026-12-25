@@ -1,7 +1,7 @@
 // Collegamento Garmin: si inseriscono l'indirizzo del Worker e il token, si vede quali dati arrivano davvero e si possono salvare nell'app
 // (un record per giorno, mostrato nella card «Recupero» di Progressi). Indirizzo e token restano su questo dispositivo (localStorage,
 // fuori dall'archivio che si esporta); i dati dei giorni salvati sì, sono nel backup come il resto. La logica è in core/garmin.js.
-import { h, icon, page, section, list, cell, notice, groupF, toast, askConfirm, switchEl, chooseAction } from './kit.js';
+import { h, icon, page, section, list, cell, notice, groupF, toast, askConfirm, switchEl, chooseAction, groupH } from './kit.js';
 import { replace } from './dom.js';
 import { normalizzaIndirizzo, validaToken, intervalloProva, messaggioErrore, leggiRisposta, strutturaSenzaValori, giorniDaRisposta, ultimoAggiornamento, GIORNI_PROVA, tipiAttivita, nomeTipo, categoriaTipo, CATEGORIE_OROLOGIO } from '../core/garmin.js';
 import { p } from '../core/parametri.js';
@@ -101,17 +101,15 @@ export async function view(ctx) {
   const esito = h('div', { class: 'mt-3' });
   const errore = h('p', { class: 'foot', role: 'alert', style: 'color:var(--danger);min-height:18px' });
 
-  root.append(notice('info', h('span', null, 'Qui vedi quali dati arrivano da Garmin e puoi salvarli nell\'app: li ritrovi nella card «Recupero» di Progressi. L\'indirizzo e il token restano su questo dispositivo e non vanno nel backup; i dati dei giorni salvati sì.')));
+  root.append(h('p', { class: 'muted mx-1' }, 'Qui vedi quali dati arrivano da Garmin e scegli se salvarli.'));
 
   const url = h('input', { type: 'url', inputmode: 'url', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'https://…workers.dev', value: stato.url, 'aria-label': 'Indirizzo del Worker', onInput: (e) => { stato.url = e.target.value; } });
   const token = h('input', { type: 'password', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'Il token scelto nel Worker', value: stato.token, 'aria-label': 'Token', onInput: (e) => { stato.token = e.target.value; } });
   const formBox = h('div');
   let modifica = false;
-  const formSezione = section('Collegamento', {},
+  const formSezione = section('Collegamento', { info: ['Il token non è la chiave Garmin: è la password che hai scelto tu nel Worker (GARMIN_APP_TOKEN).', 'L\'indirizzo e il token restano su questo dispositivo e non vanno nel backup; i giorni salvati sì, e si vedono in Progressi → Recupero.'] },
     h('label', { class: 'field' }, h('span', null, 'Indirizzo del Worker'), url),
-    h('label', { class: 'field' }, h('span', null, 'Token'), token), errore,
-    h('button', { class: 'btn gray block', onClick: () => { if (controlla()) { toast('Salvato su questo dispositivo'); disegnaStato(); } } }, 'Salva'),
-    groupF('Il token non è la chiave Garmin: è la password che hai scelto tu nel Worker (GARMIN_APP_TOKEN).'));
+    h('label', { class: 'field' }, h('span', null, 'Token'), token), errore);
   root.append(formBox);
 
   function controlla() {
@@ -134,6 +132,7 @@ export async function view(ctx) {
     const letta = leggiRisposta(r.risposta);
     if (!letta.ok) { replace(esito, notice('danger', letta.errore)); return; }
     scrivi({ ...config, ultimaProva: new Date().toISOString() });
+    modifica = false;
     dettagliAperti = true; // il risultato della prova resta in vista
     disegnaStato();
     const ricevute = letta.categorie.filter((c) => c.stato === 'ricevuto').length;
@@ -155,7 +154,6 @@ export async function view(ctx) {
       groupF('La copia contiene solo i nomi dei campi e il loro tipo (numero, testo…), mai i valori: si può incollare in chat senza condividere dati personali.'));
   } }, `Prova: ultimi ${GIORNI_PROVA} giorni`);
 
-  const statoBox = h('div');
   const salvatiBox = h('div');
   // Attività dell'orologio: per ogni tipo di Garmin che cosa è (Ultimate, corsa, niente). Finché l'utente non sceglie, l'app suppone dal nome
   // (dichiarato). Con «Aggiungi le attività al calendario» le attività riconosciute entrano nel calendario con le misure dell'orologio; la fatica la scrive l'utente.
@@ -180,11 +178,9 @@ export async function view(ctx) {
     });
     const supposti = tipi.some((t) => { const c = categoriaTipo(t.tipo, imp); return c.supposta && c.categoria; });
     replace(tipiBox, h('div', { class: 'mt-3' },
-      h('div', { class: 'fw-6' }, 'Attività dell\'orologio'),
-      h('p', { class: 'foot mt-1 mb-2' }, 'Scegli che cosa è ogni tipo di attività registrata con l\'orologio. Ultimate e corsa entrano nel calendario con durata, distanza e battito misurati; la fatica la scrivi tu.'),
+      groupH('Attività dell\'orologio', ['Scegli che cosa è ogni tipo di attività registrata con l\'orologio. Ultimate e corsa entrano nel calendario con durata, distanza e battito misurati; la fatica la scrivi tu.', supposti ? '«Supposto dal nome»: l\'app l\'ha riconosciuto dalla chiave di Garmin (per esempio «running»). Tocca per confermare o cambiare.' : null].filter(Boolean)),
       list(...righe),
-      supposti ? groupF('«Supposto dal nome»: l\'app l\'ha riconosciuto dalla chiave di Garmin (per esempio «running»). Tocca per confermare o cambiare.') : null,
-      h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Aggiungi le attività al calendario'), h('div', { class: 's' }, 'Se spento, Oggi te le propone e le aggiungi con un tocco')),
+      h('div', { class: 'mt-3' }, list(h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Aggiungi le attività al calendario'), h('div', { class: 's' }, 'Se spento, te le propone Oggi')),
         switchEl(imp.garminRegistraAuto !== false, async (v) => {
           await ctx.repo.saveSettings({ garminRegistraAuto: v });
           const reg = v ? await registraAttivita(ctx) : 0;
@@ -247,7 +243,8 @@ export async function view(ctx) {
         h('button', { class: 'btn sm plain pl-1 mt-3', 'aria-expanded': String(dettagliAperti), 'aria-controls': 'garmin-dettagli', onClick: (ev) => { dettagliAperti = !dettagliAperti; dettagli.hidden = !dettagliAperti; aggiorna.className = dettagliAperti ? 'btn gray block' : 'btn primary block'; ev.currentTarget.setAttribute('aria-expanded', String(dettagliAperti)); } }, 'Dettagli tecnici'),
         dettagli);
     } else {
-      replace(corpo, section('Prova', {}, prova, s.ultimaProva ? h('p', { class: 'foot mt-2' }, `Ultima prova: ${oraBreve(s.ultimaProva)}`) : null, esito, scollega ? h('div', { class: 'mt-3' }, scollega) : null));
+      // un comando solo: la prova controlla e salva anche indirizzo e token
+      replace(corpo, prova, s.ultimaProva ? h('p', { class: 'foot mt-2' }, `Ultima prova: ${oraBreve(s.ultimaProva)}`) : null, esito, scollega ? h('div', { class: 'mt-3' }, scollega) : null);
     }
   }
   disegnaStato();

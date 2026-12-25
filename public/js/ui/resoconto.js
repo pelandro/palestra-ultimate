@@ -1,16 +1,16 @@
 // «Com'è andata»: resoconto di una scheda in un periodo (core/resoconto.js). Descrive ciò che è stato registrato, senza voti né cause.
 // Si apre dal dettaglio della scheda e compare in forma breve quando si cambia scheda attuale.
 import { testoVariazione } from '../core/progressione.js';
-import { h, icon, page, section, list, cell, segmented, groupF, notice, empty, openSheet, sheetBar, cardHead, info, elencoConResto } from './kit.js';
+import { h, icon, page, section, list, cell, segmented, groupF, notice, empty, openSheet, sheetBar, cardHead, info, elencoConResto, numeri } from './kit.js';
 import { replace } from './dom.js';
 import { resocontoPeriodo, periodoScheda } from '../core/resoconto.js';
 import { formatDate, formatShort, dateStr, addDays, weekStart, capitalize } from '../core/dates.js';
-import { isCounted } from '../core/calc.js';
+import { isCounted, kgFmt } from '../core/calc.js';
 import { volumeSvolto } from '../core/volume.js';
-import { barChart, sparkline, barreOrizzontali } from './chart.js';
+import { barChart, barreOrizzontali } from './chart.js';
 import { loadData } from './azioni.js';
 
-const fmtN = (v, dec = 1) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',');
+const fmtN = (v, dec = 1) => (dec > 1 ? String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',') : kgFmt(v)); // kgFmt si ferma a un decimale: i test ne vogliono due
 const ESITO = { 'in-linea': 'in linea con', 'piu-alta': 'più alta di', 'piu-bassa': 'più bassa di' };
 // (0.42.0) etichette corte: stanno su una riga anche a 320 px (il periodo esatto è scritto nell'intestazione delle Sedute)
 const PERIODI = [['tutto', 'Tutto'], ['8', '8 settimane'], ['4', '4 settimane']];
@@ -31,11 +31,12 @@ export function calcolaResoconto(dati, program, { settimane = null } = {}) {
 }
 
 // Righe di testo del resoconto, in parole semplici (usate nella schermata breve e nella lunga).
+const pctTesto = (v) => (v == null ? null : v ? `${v > 0 ? '+' : '−'}${fmtN(Math.abs(v))}%` : '=');
+// «70 → 87,5 kg»: il massimale stimato si dice sempre stimato, le altre misure si capiscono dall'unità
+const daA = (e) => `${e.metrica === 'massimale stimato' ? 'stimato: ' : ''}${e.primo === e.ultimo ? fmtN(e.ultimo) : `${fmtN(e.primo)} → ${fmtN(e.ultimo)}`} ${e.unita}`;
 function righeEsercizio(e) {
-  const sub = e.primo !== undefined
-    ? `${e.metrica}: ${fmtN(e.primo)} → ${fmtN(e.ultimo)} ${e.unita}${e.pct ? ` (${e.pct > 0 ? '+' : e.pct < 0 ? '−' : ''}${fmtN(Math.abs(e.pct))}%)` : ''} · ${e.sedute} sedute`
-    : `${e.sedute} ${e.sedute === 1 ? 'seduta' : 'sedute'}: servono almeno 2 per vedere come è cambiato`;
-  return cell({ title: e.nome, sub: e.saltato ? `${sub} · saltato ${e.saltato} ${e.saltato === 1 ? 'volta' : 'volte'}` : sub, right: e.serie && e.serie.length >= 2 ? sparkline(e.serie) : null, chevron: false, href: `#/progressi/esercizio/${e.exerciseId}` });
+  const sub = [e.primo !== undefined ? daA(e) : 'una seduta sola', e.saltato ? `saltato ${e.saltato} ${e.saltato === 1 ? 'volta' : 'volte'}` : null].filter(Boolean).join(' · ');
+  return cell({ title: e.nome, sub, value: e.primo !== undefined ? pctTesto(e.pct) : null, href: `#/progressi/esercizio/${e.exerciseId}` });
 }
 
 export async function view(ctx, { id, query }) {
@@ -79,18 +80,17 @@ export async function view(ctx, { id, query }) {
           barreOrizzontali(r.volume.gruppi.slice(0, 8).map((g) => ({ nome: g.nome, valore: g.serieASettimana, testo: fmtN(g.serieASettimana) })), { describe: 'Serie a settimana per gruppo muscolare' })) : null,
       ));
       const f = r.sforzo;
-      blocchi.push(h('div', { class: 'card' }, cardHead('fiamma', 'Sforzo', { tint: 't-torneo' }),
-        f.rpeMedioSerie || f.rpeMedioSeduta || f.durataMediaMin ? h('p', null, [f.rpeMedioSerie ? `RPE medio delle serie ${fmtN(f.rpeMedioSerie)}` : null, f.rpeMedioSeduta ? `RPE medio delle sedute ${fmtN(f.rpeMedioSeduta)}` : null, f.durataMediaMin ? `durata media ${f.durataMediaMin} min` : null].filter(Boolean).join(' · ')) : h('p', { class: 'muted' }, 'Nessun RPE o durata registrati.'),
-        r.carico.palestra || r.carico.sport ? h('p', { class: 'foot mt-2' }, `Carico registrato (RPE × minuti): palestra ${fmtN(r.carico.palestra, 0)}${r.carico.sport ? `, fuori palestra ${fmtN(r.carico.sport, 0)}${r.carico.stimato ? ` (di cui stimato ${fmtN(r.carico.stimato, 0)})` : ''}` : ''}.${r.carico.senzaDati ? ` ${r.carico.senzaDati} allenamenti senza sforzo o durata non sono conteggiati.` : ''}`) : null));
+      blocchi.push(h('div', { class: 'card' }, cardHead('fiamma', 'Sforzo medio', { tint: 't-torneo' }),
+        f.rpeMedioSerie || f.rpeMedioSeduta || f.durataMediaMin ? h('div', { class: 'mt-2' }, numeri(['RPE delle serie', f.rpeMedioSerie ? fmtN(f.rpeMedioSerie) : null], ['RPE delle sedute', f.rpeMedioSeduta ? fmtN(f.rpeMedioSeduta) : null], ['Durata', f.durataMediaMin ? String(f.durataMediaMin) : null, 'min'])) : h('p', { class: 'muted' }, 'Nessun RPE o durata registrati.'),
+        r.carico.palestra || r.carico.sport ? h('p', { class: 'foot mt-3' }, `Carico (RPE × minuti): palestra ${fmtN(r.carico.palestra, 0)}${r.carico.sport ? `, fuori palestra ${fmtN(r.carico.sport, 0)}${r.carico.stimato ? ` (di cui stimato ${fmtN(r.carico.stimato, 0)})` : ''}` : ''}.${r.carico.senzaDati ? ` ${r.carico.senzaDati} allenamenti senza sforzo o durata non sono conteggiati.` : ''}`) : null));
     }
     // esercizi
     if (r.esercizi.length) {
-      blocchi.push(section('Esercizi', {}, elencoConResto(r.esercizi.map(righeEsercizio), 'Mostra tutti', 8),
-        groupF('Per ogni esercizio il valore migliore della prima e dell\'ultima seduta del periodo, sempre con la stessa misura (carico, ripetizioni o durata).'),
+      blocchi.push(section('Esercizi', { info: 'Per ogni esercizio il valore migliore della prima e dell\'ultima seduta del periodo, sempre con la stessa misura: il carico più alto in kg, le ripetizioni della serie migliore o la durata più lunga. A destra la differenza.' }, elencoConResto(r.esercizi.map(righeEsercizio), 'Mostra tutti', 8),
         r.eserciziSaltati.length ? groupF(`Saltati sempre: ${r.eserciziSaltati.map((x) => x.nome).join(', ')}.`) : null));
     }
     // test
-    if (r.test.length) blocchi.push(section('Test atletici', {}, list(...r.test.map((t) => cell({ title: `${t.test}${t.lato ? ` (${t.lato === 'dx' ? 'destra' : 'sinistra'})` : ''}`, sub: t.da !== null && t.stato !== 'dati-insufficienti' ? `${fmtN(t.da, 2)} → ${fmtN(t.a, 2)} ${t.unita}${t.pct !== null ? ` (${t.pct > 0 ? '+' : t.pct < 0 ? '−' : ''}${fmtN(Math.abs(t.pct))}%)` : ''}` : t.stato === 'protocollo-diverso' ? 'Protocolli diversi: non confrontabili' : `${fmtN(t.a, 2)} ${t.unita} · un solo risultato`, chevron: false }))), groupF('Solo test dello stesso tipo e con lo stesso protocollo.')));
+    if (r.test.length) blocchi.push(section('Test atletici', { info: 'Si confrontano solo risultati dello stesso test, con lo stesso protocollo e lo stesso lato.' }, list(...r.test.map((t) => cell({ title: `${t.test}${t.lato ? ` (${t.lato === 'dx' ? 'destra' : 'sinistra'})` : ''}`, sub: t.da !== null && t.stato !== 'dati-insufficienti' ? `${fmtN(t.da, 2)} → ${fmtN(t.a, 2)} ${t.unita}` : t.stato === 'protocollo-diverso' ? 'Protocolli diversi: non confrontabili' : `${fmtN(t.a, 2)} ${t.unita} · un solo risultato`, value: t.da !== null && t.stato !== 'dati-insufficienti' ? pctTesto(t.pct) : null, chevron: false })))));
     // recupero
     const rec = r.recupero;
     if (rec.sensazioni || rec.orologio.length) {
@@ -111,8 +111,7 @@ export async function view(ctx, { id, query }) {
     // variazioni
     if (r.variazioni.length) blocchi.push(section('Variazioni alla scheda', {}, list(...r.variazioni.map((v) => cell({ title: testoVariazione(v, exMap), sub: `${formatDate(v.data)} · ${v.motivo}`, chevron: false })))));
     if (r.note.length) blocchi.push(...r.note.map((n) => notice('info', n)));
-    blocchi.push(h('a', { class: 'btn gray block mt-3', href: '#/schede/claude' }, icon('lampadina'), 'Chiedi una nuova scheda a Claude'),
-      groupF('Nella richiesta a Claude puoi includere questo resoconto e scegliere il periodo da analizzare.'));
+    blocchi.push(h('a', { class: 'btn gray block mt-3', href: '#/schede/claude' }, icon('lampadina'), 'Chiedi una nuova scheda a Claude'));
     replace(corpo, ...blocchi);
   }
   disegna();
@@ -135,7 +134,7 @@ export async function resocontoPrimaDelCambio(ctx, daLasciare, nuova) {
         list(
           cell({ icon: 'schede', tint: 't-gym', title: `${r.sedute.svolte + r.sedute.parziali} sedute svolte`, sub: r.sedute.previste ? `${r.sedute.previsteSvolte} delle ${r.sedute.previste} previste (${r.sedute.costanzaPct}%)` : 'Giorni non scelti: sedute previste non note', chevron: false }),
           cell({ icon: 'progressi', tint: 't-gym', title: `${fmtN(r.volume.serie, 0)} serie di lavoro`, sub: `${fmtN(r.volume.serieASettimana)} a settimana${r.sforzo.rpeMedioSerie ? ` · RPE medio ${fmtN(r.sforzo.rpeMedioSerie)}` : ''}`, chevron: false }),
-          ...progressi.map((e) => cell({ icon: 'tendenza', tint: 't-gym', title: e.nome, sub: `${e.metrica}: ${fmtN(e.primo)} → ${fmtN(e.ultimo)} ${e.unita} (${e.pct > 0 ? '+' : e.pct < 0 ? '−' : ''}${fmtN(Math.abs(e.pct))}%)`, chevron: false }))),
+          ...progressi.map((e) => cell({ icon: 'tendenza', tint: 't-gym', title: e.nome, sub: daA(e), value: pctTesto(e.pct), chevron: false }))),
         h('div', { class: 'stack mt-4' },
           h('a', { class: 'btn gray block', href: `#/schede/${daLasciare.id}/resoconto`, onClick: () => fine('annulla') }, 'Vedi il resoconto completo'),
           h('button', { class: 'btn primary block', onClick: () => fine('cambia') }, `Passa a «${nuova.name}»`),

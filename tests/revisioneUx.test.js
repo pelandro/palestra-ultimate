@@ -241,9 +241,9 @@ test('Oggi: nessuna duplicazione delle azioni di aggiunta e ordine delle sezioni
   assert.match(oggi, /menuAggiungi\(ctx, today\)/, 'una sola funzione per tutte le azioni di aggiunta');
   assert.ok(!/async function (aggiungi|occMenu)\b/.test(oggi), 'i menu stanno in azioni.js, condivisi con il calendario');
   // 0.48.0: un solo suggerimento, subito sotto la seduta (gli altri dietro un tocco)
-  const ordine = ['heroOggi(', 'root.append(postoSuggerimento)', "'Questa settimana'", 'recoveryToday('].map((k) => oggi.indexOf(k, oggi.indexOf('export async function view')));
+  const ordine = ['heroOggi(', 'root.append(postoSuggerimento)', 'recoveryToday(', "'Questa settimana'"].map((k) => oggi.indexOf(k, oggi.indexOf('export async function view')));
   assert.ok(ordine.every((x) => x > 0), 'tutte le sezioni ci sono');
-  assert.deepEqual([...ordine].sort((a, b) => a - b), ordine, 'seduta di oggi, suggerimento, settimana, recupero');
+  assert.deepEqual([...ordine].sort((a, b) => a - b), ordine, 'seduta di oggi, suggerimento, sensazioni di oggi (0.58.0: riguardano oggi, stanno con il resto di oggi), settimana');
   // 0.34.0: Oggi non ripete il Calendario («Attività recenti» e «Prossimi appuntamenti» stanno altrove: «In arrivo» è nel Calendario)
   const vista = oggi.slice(oggi.indexOf('export async function view'));
   assert.ok(!/'Attività recenti'|'Prossimi appuntamenti'|rings\(/.test(vista), 'Oggi è corta: niente elenchi che ripetono il Calendario né anelli');

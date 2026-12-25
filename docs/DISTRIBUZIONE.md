@@ -32,7 +32,7 @@ In alternativa alla schermata Home: l'app dentro un involucro nativo, da TestFli
 - **I dati restano sul telefono** (IndexedDB). Cloudflare ospita solo il codice: chi apre l'indirizzo vede un'app vuota, non i tuoi allenamenti.
 - L'indirizzo `.workers.dev` però è pubblico. Se vuoi limitarlo a te, in Cloudflare puoi attivare **Zero Trust → Access** sul progetto (gratuito fino a 50 utenti).
 - Quando pubblichi un aggiornamento, l'app lo scarica in background e mostra «Aggiornamento disponibile»: si attiva toccando «Aggiorna» o alla successiva apertura dell'app, mai a metà seduta. I dati non vengono toccati.
-- `_headers` imposta le regole di sicurezza (CSP) e impedisce di tenere in cache `index.html` e `sw.js`.
+- `_headers` imposta le regole di sicurezza (CSP) e impedisce di tenere in cache `index.html` e `sw.js`. L'impronta `sha256-…` in `script-src` ammette solo la mappa degli import scritta in `index.html`: la aggiorna `npm run precache`, non va cambiata a mano. La mappa dà a ogni modulo un indirizzo che cambia con il contenuto, così dopo un aggiornamento non restano pezzi vecchi in memoria.
 - Se cambi dominio, i dati non si spostano da soli: esporta il backup e ripristinalo sul nuovo indirizzo.
 
 ## Provare in locale

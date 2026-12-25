@@ -60,6 +60,25 @@ export function normalizza(exercises, exMap) {
   return { exercises: out, rimossi };
 }
 
+// Dopo aver cambiato l'ordine degli esercizi: una coppia resta tale solo se i suoi due esercizi sono ancora vicini (anche scambiati tra loro).
+// Mai un superset nuovo con l'esercizio che si trova lì per caso. Pura: {exercises, sciolti:[exerciseId]}.
+export function dopoSpostamento(prima, dopo) {
+  const coppie = prima.flatMap((pe, i) => (pe.abbinato && i > 0 ? [[prima[i - 1].id, pe.id]] : []));
+  const seconda = new Set();
+  const sciolti = [];
+  for (const [a, b] of coppie) {
+    const ia = dopo.findIndex((x) => x.id === a);
+    const ib = dopo.findIndex((x) => x.id === b);
+    if (ia >= 0 && ib >= 0 && Math.abs(ia - ib) === 1) seconda.add(Math.max(ia, ib)); else if (ib >= 0) sciolti.push(dopo[ib].exerciseId);
+  }
+  return { sciolti, exercises: dopo.map((pe, i) => {
+    if (seconda.has(i)) return pe.abbinato ? pe : { ...pe, abbinato: true };
+    if (!pe.abbinato) return pe;
+    const { abbinato, ...resto } = pe;
+    return resto;
+  }) };
+}
+
 // Le righe «sostituite» (esercizio cambiato prima di farlo) non contano: il compagno è quello che le precede davvero.
 const conta = (e) => !(e.skipped && e.skipReason === 'sostituito');
 

@@ -215,6 +215,7 @@ export function enoughForTrend(points, min = 3) {
 
 // Numero per un campo di testo: con la virgola e senza arrotondare (un carico di 71,25 resta 71,25).
 export const numeroIt = (v) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','));
-export const kgFmt = (n) => (Number.isInteger(n) ? String(n) : String(round1(n)).replace('.', ','));
-// Come kgFmt, con il punto per le migliaia (86.690): per i totali grandi (volume, carico) che altrimenti si leggono male.
-export const migliaia = (n) => { const [i, d] = kgFmt(n).split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? `,${d}` : ''); };
+// (0.58.0) Una sola forma per tutti i numeri mostrati: virgola per i decimali e punto per le migliaia (86.690): i totali grandi
+// (volume, carico) senza punto si leggono male.
+export const kgFmt = (n) => { const [i, d] = (Number.isInteger(n) ? String(n) : String(round1(n))).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? `,${d}` : ''); };
+export const migliaia = kgFmt;

@@ -267,3 +267,20 @@ test('seduta avviata dalla scheda: il superset valido arriva nella seduta, quell
   const cattiva = await mk('barbell_bench_press');
   assert.equal(cattiva.entries[1].plan.abbinato, undefined);
 });
+
+test('riordinando gli esercizi un superset resta solo se i due sono ancora vicini, e non ne nasce mai uno per caso', async () => {
+  const { dopoSpostamento } = await import('../public/js/core/superset.js');
+  const pe = (id, abbinato) => ({ id, exerciseId: `ex-${id}`, ...(abbinato ? { abbinato: true } : {}) });
+  const [a, b, c, d] = [pe('a'), pe('b', true), pe('c'), pe('d')];
+  const chi = (r) => r.exercises.filter((x) => x.abbinato).map((x) => x.id);
+  // la coppia si sposta intera rispetto agli altri: resta
+  assert.deepEqual(chi(dopoSpostamento([a, b, c, d], [c, a, b, d])), ['b']);
+  // scambiati tra loro: la coppia resta, «abbinato» passa a chi ora è secondo
+  const scambio = dopoSpostamento([a, b, c], [b, a, c]);
+  assert.deepEqual(chi(scambio), ['a']); assert.equal(scambio.exercises[0].abbinato, undefined); assert.deepEqual(scambio.sciolti, []);
+  // un esercizio in mezzo: si scioglie e lo dice, senza legarsi a quello nuovo
+  const mezzo = dopoSpostamento([a, b, c], [a, c, b]);
+  assert.deepEqual(chi(mezzo), []); assert.deepEqual(mezzo.sciolti, ['ex-b']);
+  assert.deepEqual(chi(dopoSpostamento([a, b, c], [b, c, a])), [], 'il primo va in fondo: nessun superset con chi resta');
+  assert.equal(b.abbinato, true, 'gli originali non cambiano');
+});

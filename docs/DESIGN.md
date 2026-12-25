@@ -111,7 +111,7 @@ Larghezza: `.block` (100%), `.grow` in una riga. Icone nei pulsanti: 20 px, prim
   verde-giallo spento, solo per icone e punti di categoria. Il contrasto è verificato in `tests/contrasto.test.js`.
 - **Spiegazioni a un tocco** (0.26.0, `info()`, `section(titolo, { info })`, `cardHead(…, { info })`, `groupF`): visibile una riga al
   massimo; il resto (come si calcola, da dove viene, che cosa non dice) dietro una «ⓘ» che apre un pannello. Una nota lunga sotto un
-  gruppo (`groupF`, oltre 96 caratteri) diventa da sola «ⓘ Come si legge»; `{ visibile: true }` la lascia scritta ed è per le
+  gruppo (`groupF`, oltre 96 caratteri) diventa da sola «ⓘ Come si legge» (dalla 0.58.0 si preferisce la «ⓘ» accanto al titolo: `groupH(titolo, spiegazione)`); `{ visibile: true }` la lascia scritta ed è per le
   avvertenze che cambiano una decisione (una stima, un invito alla prudenza, dati che non bastano, dati sensibili). Mai un dato o un
   avviso di sicurezza solo dentro una «ⓘ».
 - **Intestazione di una card** (`cardHead`): icona nel colore della categoria, titolo neutro.
@@ -151,7 +151,7 @@ La schermata che si usa con una mano, tra una serie e l'altra: deve dire **che c
 
 ## Comandi in basso in seduta (predefiniti dalla 0.47.0)
 
-Impostazione «Comandi della serie fissi in basso» (`comandiFissi`, accesa di default; chi vuole la spegne). Il problema che risolve:
+Impostazione «Comandi fissi in basso» (`comandiFissi`, accesa di default; chi vuole la spegne). Il problema che risolve:
 «Fatta» cambia posizione a ogni serie e la pagina deve scorrere per ritrovarlo. Con l'impostazione accesa:
 
 - **Zona fissa** in basso (`.dock-serie`, vetro, sopra l'area sicura, circa 210–260 px): nome dell'esercizio e «Serie n di N»,
@@ -241,7 +241,7 @@ Dalla revisione estetica (analisi di tutte le schermate secondo le HIG), senza c
   (una ogni tante, ancorate all'ultima); «Dati in tabella» piccolo e a destra; linee piccole (`sparkline`) neutre e solo con almeno 3 punti.
   Dalla 0.50.0 `--g-fuori` è l'azzurro dell'Ultimate (`--c-ultimate`, un colore per un significato); il nome della media sta sopra il
   grafico e dice il periodo («media al giorno»); in Progressi → Esercizi la linea sta sotto il nome, a tutta larghezza.
-- **Sezioni che si aprono** (`.sec-toggle`): titolo di sezione con una riga di sottotitolo e la freccia che ruota; `aria-expanded`.
+- **Sezioni che si aprono**: dalla 0.58.0 sono righe (`apribile`, vedi in fondo).
 - **Elenchi lunghi** (`elencoConResto` in `kit.js`): le prime righe e, come ultima riga dello stesso elenco, «Tutte (n)» / «Mostra
   tutti (n)» / «Mostra meno» (`.cell.altre`, `--label` 600). Mai una scritta staccata sotto.
 - **Azioni riconoscibili**: «Giornata dei test», «Controlla aggiornamenti», «Mostra di nuovo i suggerimenti chiusi», «Modifica i link»,
@@ -278,3 +278,32 @@ Ogni grafico parte dal compito dei dati, poi viene il colore.
 - **Colori**: palestra `--g-palestra`, fuori palestra `--g-fuori`, orologio `--c-ultimate`, test `--c-test`; mai il lime. Testi dei grafici nei colori del testo, mai in quello della serie.
 - Tabella dei dati sempre disponibile («Dati in tabella»); legenda da due serie in su.
 
+## Revisione 0.58.0 (tutte le schermate)
+
+Una domanda per ogni schermata: che cosa serve sapere o fare qui? Quello sta in vista; il resto è a un tocco, mai tolto.
+
+- **Numeri** (`misure(...)` = card, `numeri(...)` = dentro una card): da due a quattro valori con la loro etichetta sulla stessa riga. Sostituisce le griglie scritte a mano in Oggi, attività, resoconto, test e Progressi.
+- **Righe che si aprono** (`apribile(titolo, contenuto, { valore, sub, icon })`; più righe nello stesso elenco: `elencoApribile`): la riga dice già il dato principale, il dettaglio compare sotto. Un solo modo di aprire in tutta l'app, con `aria-expanded`. Niente titoli di sezione che si aprono.
+- **Spiegazioni**: «ⓘ» accanto al titolo (`section(…, { info })`, `cardHead(…, { info })`, `groupH(titolo, spiegazione)`). Le avvertenze che cambiano una decisione restano scritte.
+- **Pannelli**: da consultare → «✕» (`sheetBar(titolo, { onClose })`); da compilare → «Annulla» e la conferma con il suo nome.
+- **Impostazioni**: una riga per scelta. Interruttore per sì/no, menu del telefono (`select.scelta`) per tre o più valori, controllo segmentato piccolo per due valori che si vogliono vedere insieme. Una sola scelta a tutta larghezza: il tema.
+- **Oggi**: seduta, un suggerimento, ciò che riguarda oggi (agenda e sensazioni), settimana in una card.
+- **Seduta**: in corso la barra è una riga sola (nome, tempo, serie); la fase della gara sta in testa all'elenco; a seduta chiusa ogni esercizio è una riga con il risultato e si apre per correggerlo.
+- **Confronti e andamenti**: «70 → 87,5 kg» con la variazione a destra; la direzione la dà il segno, il colore solo dove «meglio» ha un significato (i test).
+- **Grafici**: legenda e «Dati in tabella» sulla stessa riga; il nome della media in alto a destra, mai sopra la linea.
+- **Numeri scritti** (`kgFmt`): virgola per i decimali, punto per le migliaia, al massimo un decimale (i test tengono i loro).
+- **Schermata di blocco** (app per iPhone, `RecuperoWidget.swift`): stessa disposizione per tutta la seduta, a sinistra che cosa fare, a destra un tempo, sotto l'avanzamento in lime. Nessun pulsante.
+- Due prove statiche in più: ogni icona usata esiste, ogni componente di `kit.js` usato è importato.
+
+## Revisione 0.59.0 (flussi e pannelli)
+
+Tre regole: **ogni pannello sta in una schermata, la stessa cosa si fa sempre nello stesso modo, l'ordine degli esercizi lo decide chi si allena.**
+
+- **Righe dei moduli** (`kit.js`): `riga(etichetta, controllo, { sub, spiega })`, `rigaInterruttore`, `rigaNumero` («− valore +», il valore si può anche scrivere). Una scelta per riga; la spiegazione dietro «ⓘ» accanto all'etichetta. Per i tempi `tempoBreve` («1′30») a riposo e secondi mentre si scrive.
+- **Sforzo** (`scalaSforzo`): la stessa domanda da 1 a 10, con gli stessi estremi e la stessa spiegazione, in fine seduta, attività, giornate di torneo e allenamento di campo. Il nome accessibile dice sempre «Sforzo…».
+- **Scelte multiple**: chip con la spunta (`.checks`) o cerchio a destra negli elenchi (`.scelta-cerchio`); mai i quadratini del browser. Nei moduli le chip vanno a capo (`.chips.wrap`): la riga che scorre resta solo ai filtri.
+- **Pannello della seduta prevista** (`ui/sedutaPrevista.js`): unico punto per vedere, iniziare, spostare o saltare una seduta prevista; il «⋯» di Oggi, «e altri N» e il Calendario aprono lo stesso.
+- **Riordino** (`ui/riordina.js`): maniglia a destra della riga, trascinamento con gli eventi del puntatore, scorrimento ai bordi, frecce da tastiera; un gesto interrotto annulla. Restano «Sposta su/giù» nel pannello dell'esercizio per chi non può trascinare.
+- **Azioni rare e distruttive** nel menu «⋯» in alto (seduta, attività, esercizio), mai in rosso in fondo a una pagina che si consulta.
+- **Titoli dei pannelli**: fino a due righe, mai a contatto con i pulsanti. Niente maiuscoletto.
+- **Moduli a passi**: introduzione e avvisi solo all'inizio e nel riepilogo.

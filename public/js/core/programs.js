@@ -60,7 +60,7 @@ export function describePlan(p, measure = 'kg_reps') {
   const leggere = serieLeggere(p);
   const n = p.sets - leggere;
   const parts = [amount ? `${n} × ${amount}${p.perLato ? ' per lato' : ''}` : `${n} serie${p.perLato ? ' per lato' : ''}`];
-  if (p.rpe) parts.push(`RPE ${p.rpe}`);
+  if (p.rpe) parts.push(`RPE ${String(p.rpe).replace('.', ',')}`);
   if (leggere) {
     const r = ripetizioniLeggere(p);
     const q = range(r.repsMin, r.repsMax);

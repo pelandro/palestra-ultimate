@@ -42,7 +42,7 @@ L'app nativa ha un **archivio separato** da quello della schermata Home. Prima d
 - **Backup, CSV e promemoria**: si salvano con il foglio di condivisione nativo (file nella cache dell'app, poi «Salva su File» o altra app).
 - **Schermo e gesti**: l'app nativa si comporta da «installata» (gesto «indietro» dal bordo, nessun invito ad aggiungerla alla Home).
 - **Garmin**: il Worker deve accettare anche l'origine `capacitor://localhost` (oltre a quella della PWA, `APP_ORIGIN`), altrimenti il collegamento dall'app nativa viene rifiutato. Il Worker non sta in questo repository.
-- **Recupero a schermo bloccato** (0.51.0, iOS 16.2+): una seconda parte del pacchetto, l'estensione `RecuperoWidget` (identificativo `<appId>.widgets`), mostra il tempo del recupero nella schermata di blocco e nella Dynamic Island.
+- **Schermata di blocco** (0.51.0, dalla 0.58.0 per tutta la seduta, iOS 16.2+): una seconda parte del pacchetto, l'estensione `RecuperoWidget` (identificativo `<appId>.widgets`), mostra esercizio, serie, serie fatte e tempo (recupero o durata della seduta) nella schermata di blocco e nella Dynamic Island.
 - **Apple Salute** (0.51.0, spento di default): vedi `docs/PROGRAMMAZIONE.md`, «Apple Salute».
 - **Notifiche**: solo quella locale di fine recupero, se accesa in Profilo; nessun server.
 

@@ -6,12 +6,35 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
+## 000000000000. Novità della 0.59.0 (da provare per prime)
+Mai provate su un iPhone vero.
+
+- [ ] **Riordino con il dito**: in «Modifica scheda» trascina un esercizio dalla maniglia a destra: la pagina non scorre con lui, le altre righe si spostano, vicino al bordo l'elenco scorre da solo. Con un secondo dito o una notifica il gesto si annulla.
+- [ ] **Superset sciolto**: sposta un esercizio in mezzo a una coppia: compare l'avviso e «Annulla» rimette tutto com'era.
+- [ ] **«−» e «+»**: nell'editor, nelle attività e a fine seduta i tocchi rapidi non ingrandiscono la pagina; toccando il numero si apre la tastiera e il recupero si scrive in secondi.
+- [ ] **Seduta prevista**: da Oggi («⋯» o «e altri N») e dal Calendario si apre lo stesso pannello; «Inizia», «Sposta» e «Salta» si raggiungono con il pollice.
+- [ ] **Ordine libero in seduta**: comincia dal terzo esercizio: dopo ogni «Fatta» resta lì fino all'ultima serie, poi torna al primo rimasto indietro (anche sulla schermata di blocco).
+- [ ] **Fine seduta e «Come stai oggi?»** stanno in una schermata, senza scorrere, anche con il testo un po' più grande.
+- [ ] **Giorni della settimana**: nei sette cerchi (editor, guida, «Questa settimana è diversa») si tocca sempre il giorno giusto.
+
+## 00000000000. Novità della 0.58.0
+Mai provate su un iPhone vero: la schermata di blocco è scritta ma qui non si può né compilare né vedere.
+
+- [ ] **Schermata di blocco, tutta la seduta** (solo app da TestFlight, iOS 16.2 o successivo): inizia una seduta e blocca il telefono: ci sono nome della seduta, esercizio, «Serie 1 di …» con peso e ripetizioni, durata che scorre e serie fatte.
+- [ ] **Recupero**: dopo «Fatta» compare il conto alla rovescia grande con la serie che viene; il tempo scende da solo; alla fine, senza riaprire l'app, passa a «Tocca a te» con la durata della seduta. −15/+15 e «Chiudi il timer» si vedono subito.
+- [ ] **Resta sempre**: passando ad altre app, bloccando e sbloccando più volte e chiudendo l'app del tutto (scorrendola via) la scheda resta; riaprendo l'app è di nuovo aggiornata.
+- [ ] **Si toglie**: con «Termina», annullando la seduta e spegnendo Impostazioni → «Schermata di blocco». Mai due schede insieme.
+- [ ] **Nomi lunghi**: con un esercizio dal nome lungo («Stacco rumeno su una gamba con manubri») e una serie «Dx e Sx» il testo si accorcia ma il tempo resta intero.
+- [ ] **Dynamic Island** (14 Pro o successivi): chiusa mostra manubrio e «3/18» fuori dal recupero, timer e tempo durante; tenendola premuta si vedono esercizio, serie e barra.
+- [ ] **Impostazioni**: toccando «Passo di + e −», «Recupero predefinito», «Bilanciere» e «Ricorda il backup» si apre il menu di iOS e il valore scelto resta.
+- [ ] **Righe che si aprono** (Progressi, Recupero, esercizio): il tocco apre e chiude senza far saltare la pagina.
+- [ ] **Colpo d'occhio**: Oggi, Seduta, Progressi e Recupero si capiscono senza leggere le spiegazioni; annota quello che cerchi e non trovi.
+
 ## 0000000000. Novità 0.45–0.56 (da provare per prime)
 Mai provate su un iPhone vero. Le prime voci sono solo dell'app da TestFlight.
 
 - [ ] **Contrazioni ripetute (0.57.0)**: sui polpacci il conto dice «Spingi 1 di 4 / Rilassa», la vibrazione segna i cambi e si capisce senza guardare di continuo.
 - [ ] **Salti in settimana di gara (0.57.0)**: con una partita in calendario «Rivedi seduta» propone di dimezzare i salti (e, con il rack, le spinte brevi); la scheda resta com'era.
-- [ ] **Recupero a schermo bloccato**: in seduta tocca «Fatta» e blocca il telefono: compaiono tempo, esercizio e serie che viene; il tempo scende da solo; alla fine c'è «Recupero finito». Con −15/+15 il tempo si aggiorna; con «Salta», a seduta chiusa o annullata la scheda sparisce. Sulla Dynamic Island si legge il tempo. Con «Recupero a schermo bloccato» spento non compare nulla.
 - [ ] **Salute, permessi**: Profilo → Impostazioni → Apple Salute: accendendo un interruttore iOS chiede il permesso giusto (scrittura allenamenti; lettura peso; lettura allenamenti e distanza).
 - [ ] **Salute, scrittura**: chiudi una seduta: nell'app Salute c'è un allenamento «Allenamento di forza tradizionale» con gli orari giusti, **senza calorie**. Riaprila, correggi la durata e richiudi: ce n'è ancora uno solo. Annullandola sparisce.
 - [ ] **Salute, doppioni con l'orologio**: registra la stessa seduta anche con l'orologio (che scrive in Salute prima di chiudere quella dell'app): l'app avvisa e non ne scrive un secondo. Se l'orologio scrive dopo, restano due: annota quanto spesso succede.
@@ -52,9 +75,9 @@ Non provato con un account Garmin vero né su un iPhone vero (solo con un Worker
 
 ## 0000000. Novità della 0.34.0
 Nessuna di queste voci è stata provata su un iPhone vero (solo simulazione).
-- [ ] **App nativa, 0.40.0 (codice nuovo, mai provato)**: Impostazioni → «Avviso a fine recupero» (la prima volta iOS chiede il permesso): avvia un recupero di 30 secondi, blocca lo schermo o passa a un'altra app: arriva la notifica a fine tempo; chiudendo il timer prima, la notifica non arriva. Impostazioni → «Copia automatica dei dati»: riapri l'app e controlla nell'app File (Su iPhone → Palestra) che compaia `palestra-backup-AAAA-MM-GG.json` (al massimo 7). Se qualcosa non funziona, la pagina continua a usare il suo timer e i backup manuali.
+- [ ] **App nativa, 0.40.0 (codice nuovo, mai provato)**: Impostazioni → «Notifica alla fine» (la prima volta iOS chiede il permesso): avvia un recupero di 30 secondi, blocca lo schermo o passa a un'altra app: arriva la notifica a fine tempo; chiudendo il timer prima, la notifica non arriva. Impostazioni → «Copia automatica dei dati»: riapri l'app e controlla nell'app File (Su iPhone → Palestra) che compaia `palestra-backup-AAAA-MM-GG.json` (al massimo 7). Se qualcosa non funziona, la pagina continua a usare il suo timer e i backup manuali.
 - [ ] **Serie a tempo (0.40.0)**: su un lavoro a tempo (es. plank) «Avvia» fa il conto alla rovescia (3 s di preparazione, la tenuta, il cambio lato di 5 s per i lavori unilaterali), suona/vibra e alla fine segna «Fatta»; con lo schermo bloccato a metà e riaperto il tempo è quello giusto; «Ferma» scrive i secondi tenuti.
-- [ ] **Comandi in basso** (predefiniti dalla 0.47.0; si spengono in Profilo → Impostazioni → «Comandi della serie fissi in basso»): in seduta la zona fissa con carico, ripetizioni e «Fatta» sta sopra la barra Home senza fascia sotto, in Safari e con l'app installata, nei due temi. Fai due sedute intere così e una con l'impostazione spenta: **«Fatta» è davvero più comodo con il pollice?** Annota dove il dito esita e quante serie dell'elenco si vedono sopra la zona fissa su un iPhone piccolo (320–375 pt) e con il testo grande.
+- [ ] **Comandi in basso** (predefiniti dalla 0.47.0; si spengono in Profilo → Impostazioni → «Comandi fissi in basso»): in seduta la zona fissa con carico, ripetizioni e «Fatta» sta sopra la barra Home senza fascia sotto, in Safari e con l'app installata, nei due temi. Fai due sedute intere così e una con l'impostazione spenta: **«Fatta» è davvero più comodo con il pollice?** Annota dove il dito esita e quante serie dell'elenco si vedono sopra la zona fissa su un iPhone piccolo (320–375 pt) e con il testo grande.
 - [ ] **Comandi in basso e tastiera**: toccando il carico, la zona fissa sale sopra la barra «Chiudi · Fatta» (che sta sopra la tastiera) e non copre il campo; dopo «Chiudi» torna in fondo. Con il timer acceso, il timer sta sopra i comandi.
 - [ ] **Comandi in basso: casi particolari**: un superset alterna i due esercizi nella zona fissa; una serie Dx e Sx con «Valori diversi per Dx e Sx» si compila nell'elenco (nella zona fissa resta il timer); «Annulla» dopo «Fatta» riporta la serie nella zona fissa.
 - [ ] **Vista grande del recupero (0.47.0)**: toccando il tempo si apre a tutto schermo; dalla panca si legge il tempo a un paio di metri; la serie che viene e i dischi sono giusti; −15, +15, «Salta» e la fatica funzionano; chiudendo si torna dove si era.

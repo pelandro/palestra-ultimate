@@ -171,7 +171,7 @@ test('i parametri garmin.* sono dichiarati con la loro provenienza', () => {
 test('la card Recupero mostra i dati Garmin senza giudizi e dice quando servono più giorni', () => {
   const r = fs.readFileSync(path.join(root, 'public/js/ui/recupero.js'), 'utf8');
   assert.match(r, /Non dicono se stai bene o male né come allenarti/);
-  assert.match(r, /confrontoRecupero\(giorni, dateStr\(\)\)/);
+  assert.match(r, /confrontoRecupero\(garmin, oggi\)/);
   assert.match(r, /servono almeno \$\{p\('garmin\.minimoBase'\)\} giorni precedenti/);
 });
 

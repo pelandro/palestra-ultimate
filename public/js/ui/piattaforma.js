@@ -33,12 +33,12 @@ export async function avvisoRecuperoNativo(secondi, { titolo = 'Recupero finito'
 }
 export const annullaAvvisoRecupero = () => { nativo('annullaAvviso'); };
 
-// Live Activity del recupero (app nativa, iOS 16.2+): orari in millisecondi e la serie che viene, a parole. Vero se il sistema la mostra.
-export async function mostraAttivitaRecupero(dati) {
-  const r = await nativo('attivitaRecupero', dati);
+// Live Activity della seduta (app nativa, iOS 16.2+): lo stato di core/schermoBlocco.js. Vero se il sistema la mostra.
+export async function mostraSedutaBloccata(dati) {
+  const r = await nativo('attivitaSeduta', dati);
   return !!r?.mostrata;
 }
-export const chiudiAttivitaRecupero = () => { nativo('chiudiAttivita'); };
+export const chiudiSedutaBloccata = () => nativo('chiudiAttivita');
 
 // Apple Salute (app nativa, spenta di default). La pagina decide che cosa scrivere e che cosa proporre (core/salute.js).
 export const autorizzaSalute = async (cosa) => (await nativo('saluteAutorizza', cosa)) ?? { ok: false, disponibile: false };

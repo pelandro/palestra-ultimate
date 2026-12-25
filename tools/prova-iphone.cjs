@@ -1336,10 +1336,10 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
         const w = await startFromProgram(repo, prog.id, pr.active.id, pr.active.sessions[0].id); return w.id;
       }, giorno(3));
       await vai(p, `seduta/${fase}`); await p.waitForSelector('.sessionbar');
-      // dalla 0.40.0 la fase è un gettone nella barra («Gara tra 3 g»); il testo lungo si apre toccandolo
-      const gettone = p.locator('.sessionbar .gettone-fase');
+      // dalla 0.40.0 la fase è un gettone (dalla 0.58.0 in testa alla seduta, non più nella barra); il testo lungo si apre toccandolo
+      const gettone = p.locator('.gettone-fase');
       await gettone.waitFor();
-      assert.match((await gettone.textContent()).trim(), /^Gara tra 3 g$/, 'il gettone dice quanti giorni mancano');
+      assert.match((await gettone.textContent()).trim(), /^Gara tra 3 giorni$/, 'il gettone dice quanti giorni mancano');
       assert.equal(await p.locator('#view .notice.info').count(), 0, 'niente più riquadro della fase in seduta');
       await gettone.tap();
       await p.waitForSelector('#layer .sheet');
@@ -1568,12 +1568,12 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await p.locator('.premuto').count(), 0, 'alzando il dito la luce si spegne');
       // e) controllo segmentato: il cursore scivola dalla scelta vecchia alla nuova, poi sparisce
       await vai(p, 'profilo/impostazioni');
-      await p.getByRole('button', { name: 'RIR', exact: true }).tap();
+      await p.getByRole('button', { name: 'Automatico', exact: true }).tap();
       assert.equal(await p.locator('.segmented .cursore-seg').count(), 1, 'durante il cambio c\'è il cursore che scivola');
       await p.waitForTimeout(900);
       assert.equal(await p.locator('.segmented .cursore-seg').count(), 0, 'finito il movimento il cursore si toglie');
-      assert.equal(await p.getByRole('button', { name: 'RIR', exact: true }).getAttribute('aria-pressed'), 'true');
-      await p.getByRole('button', { name: 'RPE', exact: true }).tap(); await p.waitForTimeout(900);
+      assert.equal(await p.getByRole('button', { name: 'Automatico', exact: true }).getAttribute('aria-pressed'), 'true');
+      await p.getByRole('button', { name: 'Scuro', exact: true }).tap(); await p.waitForTimeout(900);
       // f) pulsante «indietro» in vetro
       await vai(p, 'esercizi/goblet_squat'); await p.waitForSelector('.nav .back');
       const bk = await stile('.nav .back', 'backgroundColor', 'boxShadow', 'borderTopLeftRadius', 'height');
@@ -1635,6 +1635,7 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.ok(dk.fatta <= 852 - 34 + 1, `«Fatta» sta sopra la barra Home vera (${Math.round(dk.fatta)})`);
       // Informazioni dice come stanno le cose, così da un'immagine si capisce
       await vai(p, 'profilo');
+      await p.locator('button.cell', { hasText: 'Dettagli tecnici' }).click();
       const testo = await p.locator('.cell', { hasText: 'Schermo' }).first().textContent();
       assert.match(testo, /393×792/); assert.match(testo, /393×852/); assert.match(testo, /estesa di 60/); assert.match(testo, /installata/);
       await shot('schermo-piu-corto-profilo', p);
@@ -1745,11 +1746,16 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const lavoroPrima = (await leggi()).squat.length;
       if (await p.locator('.entry.compatta:has-text("Back squat")').count()) { await p.getByRole('button', { name: 'Apri Back squat' }).tap(); await animazioniFinite(p); } // da fare: riga compatta, si apre con un tocco
       assert.equal(await p.locator('.panel .chip:has-text("Riscaldamento")').count(), 0);
-      await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+      const unRiscaldamento = async () => { // se la rampa ha senso si sceglie tra la rampa e una serie sola
+        await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+        const una = p.locator('.sheet button', { hasText: 'Una serie, scelgo io il carico' });
+        if (await una.count()) { await p.waitForTimeout(400); await una.tap(); await animazioniFinite(p); }
+      };
+      await unRiscaldamento();
       await att.getByLabel('carico (kg)').fill('40'); await att.getByLabel('carico (kg)').press('Tab');
       await att.getByLabel('ripetizioni (ripetizioni)').fill('8'); await att.getByLabel('ripetizioni (ripetizioni)').press('Tab');
       await att.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p); await p.waitForTimeout(450);
-      await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+      await unRiscaldamento();
       assert.match(await att.locator('.head').textContent(), /Riscaldamento 2/);
       await att.getByLabel('carico (kg)').fill('60'); await att.getByLabel('carico (kg)').press('Tab');
       await att.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p);
@@ -1796,7 +1802,8 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       assert.equal(await p.getByLabel('ripetizioni (ripetizioni)').inputValue(), '8', 'la serie che viene è già scritta sotto il timer');
       assert.equal(await p.locator('.setrow.done').count(), 1, 'la prima serie risulta fatta');
       assert.match(await p.locator('.dock-serie .dock-titolo').textContent(), /Serie 2 di/, 'il comando passa alla serie dopo');
-      assert.equal(await p.locator('.sessionbar .titolo').textContent(), (await p.locator('.entry .entry-head h2').first().textContent()).trim(), 'la barra mostra l\'esercizio in corso');
+      // (0.58.0) la barra dice in quale seduta si è; l'esercizio in corso ha il suo nome sulla card e, scorrendo via, nei comandi in basso
+      assert.ok((await p.locator('.sessionbar .titolo').textContent()).trim().length > 0, 'la barra ha un titolo');
       // (0.42.0) «Annulla» sta nel timer, dentro la zona fissa: intero, visibile e non coperto da altro
       const av = await p.evaluate(() => { const b = document.querySelector('.dock-serie .restpill .annulla-rec').getBoundingClientRect(); const d = document.querySelector('.dock-serie').getBoundingClientRect(); const sopra = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { dentro: b.top >= d.top - 1 && b.bottom <= d.bottom + 1 && b.left >= d.left - 1 && b.right <= d.right + 1, libero: !!sopra?.closest('.annulla-rec'), h: b.height }; });
       assert.ok(av.dentro && av.libero, `«Annulla» sta nella zona fissa e non è coperto (${JSON.stringify(av)})`);
@@ -1815,6 +1822,105 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await imposta(false);
       await vai(p, 'oggi'); await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.entry .panel');
       assert.equal(await p.locator('.dock-serie:not([hidden])').count(), 0, 'spenta l\'impostazione la zona fissa non c\'è più');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('29c. Schermata di blocco (app per iPhone simulata): segue la seduta dall\'inizio alla fine, si spegne nelle Impostazioni', async () => {
+    // il ponte di Capacitor è finto: si controlla che cosa la pagina chiede a iOS, non come iOS lo disegna
+    const c = await apri(browser, base, PRINCIPALE, { standalone: true, area: { t: 47, b: 34, l: 0, r: 0 } });
+    try {
+      const p = c.page;
+      await p.addInitScript(() => {
+        window.__blocco = [];
+        window.Capacitor = { isNativePlatform: () => true, nativePromise: (plugin, metodo, dati) => { if (/^(attivitaSeduta|chiudiAttivita)$/.test(metodo)) window.__blocco.push({ metodo, dati }); return Promise.resolve({}); } };
+      });
+      await p.reload(); await p.waitForSelector('.page');
+      const ultimo = async (prova_, msg) => { try { await p.waitForFunction(prova_, null, { timeout: 5000 }); } catch { throw new Error(`${msg}: ${JSON.stringify(await p.evaluate(() => window.__blocco.slice(-3)))}`); } return p.evaluate(() => window.__blocco.at(-1).dati); };
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+      const aperta = await ultimo(() => window.__blocco.at(-1)?.metodo === 'attivitaSeduta', 'aprendo la seduta l\'attività parte');
+      assert.match(aperta.dettaglio, /^Serie 1 di/); assert.equal(aperta.fatte, 0); assert.equal(aperta.fine, 0, 'nessun recupero in corso'); assert.ok(aperta.previste > 0 && aperta.iniziata > 0);
+      await p.getByLabel('carico (kg)').fill('20'); await p.getByLabel('ripetizioni (ripetizioni)').fill('8'); await p.getByLabel('ripetizioni (ripetizioni)').blur();
+      await p.getByRole('button', { name: 'Fatta', exact: true }).tap();
+      const recupero = await ultimo(() => window.__blocco.at(-1).dati?.fine > Date.now(), 'dopo «Fatta» si vede il recupero');
+      assert.equal(recupero.fatte, 1); assert.match(recupero.dettaglio, /^Serie 2 di .*20 kg/, 'e la serie che viene, con i suoi valori'); assert.ok(recupero.inizio < recupero.fine);
+      await p.getByRole('button', { name: 'Chiudi il timer' }).tap();
+      await ultimo(() => window.__blocco.at(-1).metodo === 'attivitaSeduta' && window.__blocco.at(-1).dati.fine === 0, 'chiuso il timer resta la serie da fare');
+      // uscendo dalla seduta resta; spegnendo l'impostazione sparisce, riaccendendola torna
+      await vai(p, 'profilo/impostazioni');
+      assert.notEqual(await p.evaluate(() => window.__blocco.at(-1).metodo), 'chiudiAttivita', 'in un\'altra schermata resta');
+      const interruttore = p.getByRole('switch', { name: 'Seduta nella schermata di blocco' });
+      await interruttore.tap(); await ultimo(() => window.__blocco.at(-1).metodo === 'chiudiAttivita', 'spenta l\'impostazione si toglie');
+      await interruttore.tap(); await ultimo(() => window.__blocco.at(-1).metodo === 'attivitaSeduta', 'riaccesa torna');
+      await controlloLayout(p, 'impostazioni-nativa'); await controlloFuoriSchermo(p, 'impostazioni-nativa');
+      await p.screenshot({ path: path.join(SHOTS, 'impostazioni-app-nativa.png'), fullPage: true });
+      // chiudendo la seduta non resta niente
+      await vai(p, `seduta/${c.dati.vivoId}`); await p.waitForSelector('.panel');
+      await p.locator('.sessionbar').getByRole('button', { name: 'Termina' }).tap();
+      await p.locator('#layer .sheet').getByRole('button', { name: 'Salva' }).tap();
+      await p.waitForSelector('text=Serie svolte');
+      await ultimo(() => window.__blocco.at(-1).metodo === 'chiudiAttivita', 'a seduta chiusa si toglie');
+      await p.waitForTimeout(300);
+      assert.equal(await p.evaluate(() => window.__blocco.at(-1).metodo), 'chiudiAttivita', 'e non torna');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('29d. Editor della scheda: riordino con la maniglia, gesto interrotto, secondo dito, frecce, salvataggio', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { standalone: true });
+    try {
+      const p = c.page;
+      const id = await p.evaluate(async () => {
+        const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+        const repo = createRepo(await openBackend());
+        const pe = (k, exerciseId, x = {}) => ({ id: k, exerciseId, sets: 3, repsMin: 6, repsMax: 8, rpe: 8, restSec: 90, ...x });
+        return (await repo.createProgram({ name: 'Riordino', sessions: [{ id: 'R', name: 'Seduta R', order: 0, weekdays: [], exercises: [pe('r1', 'back_squat'), pe('r2', 'rdl'), pe('r3', 'barbell_bench_press'), pe('r4', 'barbell_curl')] }] })).program.id;
+      });
+      await vai(p, `schede/${id}/modifica`); await p.waitForSelector('.maniglia'); await animazioniFinite(p);
+      const ordine = () => p.locator('.maniglia').evaluateAll((els) => els.map((e) => e.dataset.maniglia));
+      const partenza = await ordine();
+      assert.equal(partenza.length, 4, 'ogni esercizio ha la sua maniglia');
+      const area = await p.locator('.maniglia').first().boundingBox();
+      assert.ok(area.width >= 40 && area.height >= 44, `maniglia comoda da prendere (${Math.round(area.width)}×${Math.round(area.height)})`);
+      // il dito è simulato con gli eventi del puntatore: la cattura vera esiste solo con un puntatore vero
+      await p.evaluate(() => { Element.prototype.setPointerCapture = () => {}; });
+      const trascina = async (i, righe, fine = 'pointerup') => {
+        const m = p.locator('.maniglia').nth(i);
+        const r = await m.evaluate((el) => { el.scrollIntoView({ block: 'center' }); const q = el.getBoundingClientRect(); // al centro: lontano dai bordi, dove l'elenco scorre da solo
+          return { x: q.x + q.width / 2, y: q.y + q.height / 2, passo: el.closest('.cell').getBoundingClientRect().height }; });
+        const ev = (t, y, altro = {}) => m.evaluate((el, a) => el.dispatchEvent(new PointerEvent(a.t, { pointerId: 7, isPrimary: true, pointerType: 'touch', clientX: a.x, clientY: a.y, bubbles: true, cancelable: true, ...a.altro })), { t, x: r.x, y, altro });
+        const dy = righe * r.passo;
+        await ev('pointerdown', r.y);
+        for (let k = 1; k <= 6; k++) { await ev('pointermove', r.y + (dy * k) / 6); await p.waitForTimeout(20); }
+        assert.equal(await p.locator('.cell.trascinata').count(), 1, 'la riga segue il dito');
+        if (fine === 'secondo') { await ev('pointerdown', r.y, { pointerId: 8, isPrimary: false }); await ev('pointerup', r.y + dy); } else await ev(fine, r.y + dy);
+        await p.waitForTimeout(300); await animazioniFinite(p);
+        assert.equal(await p.locator('.cell.trascinata').count(), 0, 'a gesto finito nessuna riga resta sollevata');
+      };
+      const [a, b2, c3, d] = partenza;
+      await trascina(0, 2); assert.deepEqual(await ordine(), [b2, c3, a, d], 'giù di due posti');
+      await trascina(2, -2); assert.deepEqual(await ordine(), partenza, 'e di nuovo in cima');
+      await trascina(1, 2, 'pointercancel'); assert.deepEqual(await ordine(), partenza, 'gesto interrotto: tutto com\'era');
+      await trascina(1, 2, 'secondo'); assert.deepEqual(await ordine(), partenza, 'secondo dito: tutto com\'era');
+      // vicino al fondo: prendere la riga non fa scorrere l'elenco, trascinarla verso il bordo sì
+      const bordo = await p.evaluate(async () => {
+        const v = document.getElementById('view'); const m = [...document.querySelectorAll('.maniglia')].at(-1);
+        v.scrollTop += m.getBoundingClientRect().top - (v.getBoundingClientRect().bottom - 70);
+        const q = m.getBoundingClientRect(); const x = q.x + q.width / 2; const y = q.y + q.height / 2;
+        const ev = (t, yy) => m.dispatchEvent(new PointerEvent(t, { pointerId: 7, isPrimary: true, pointerType: 'touch', clientX: x, clientY: yy, bubbles: true, cancelable: true }));
+        const attesa = () => new Promise((ok) => setTimeout(ok, 250));
+        const s0 = v.scrollTop; ev('pointerdown', y); await attesa(); const fermo = v.scrollTop - s0;
+        ev('pointermove', y + 30); await attesa(); const mosso = v.scrollTop - s0; ev('pointercancel', y + 30);
+        return { fermo, mosso };
+      });
+      assert.equal(bordo.fermo, 0, 'dito fermo vicino al fondo: l\'elenco non scorre');
+      assert.ok(bordo.mosso > 5, `dito verso il fondo: l'elenco scorre (${Math.round(bordo.mosso)} px)`);
+      assert.deepEqual(await ordine(), partenza);
+      await p.locator('.maniglia').nth(1).focus(); await p.keyboard.press('ArrowUp'); await animazioniFinite(p);
+      assert.deepEqual(await ordine(), [b2, a, c3, d], 'freccia su');
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.maniglia), b2, 'il fuoco resta sull\'esercizio spostato');
+      await shot('riordino-editor', p);
+      await p.getByRole('button', { name: 'Salva', exact: true }).tap(); await p.waitForSelector('h1:text("Riordino")');
+      const salvato = await p.evaluate(async (k) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getProgram(k)).active.sessions[0].exercises.map((x) => x.exerciseId); }, id);
+      assert.deepEqual(salvato, ['rdl', 'back_squat', 'barbell_bench_press', 'barbell_curl'], 'l\'ordine nuovo è salvato');
     } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
   });
 

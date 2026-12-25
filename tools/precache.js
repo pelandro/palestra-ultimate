@@ -51,15 +51,32 @@ export function moduliIniziali(ingresso = 'js/main.js') {
   return [...visti].filter((f) => f !== ingresso).sort();
 }
 
+// Ogni file della pagina ha nell'indirizzo l'impronta del proprio contenuto («js/ui/kit.js?v=1a2b3c4d»). Serve agli aggiornamenti (0.58):
+// dopo «Aggiorna» il motore di Safari riprende dalla memoria i moduli già letti, senza chiederli al service worker; con lo stesso
+// indirizzo la pagina nuova girava con pezzi vecchi e poteva restare vuota. Con un indirizzo nuovo il file vecchio non si può riusare.
+// Gli import scritti nei moduli restano com'erano: li traduce la mappa degli import. Dove non c'è (iOS prima del 16.4) resta tutto come prima.
+export const conImpronta = (f) => `${f}?v=${crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex').slice(0, 8)}`;
+export const mappaImport = () => JSON.stringify({ imports: Object.fromEntries(['js/main.js', ...moduliIniziali()].map((f) => [`./${f}`, `./${conImpronta(f)}`])) });
+
 export const BLOCCO_PRECARICO = /<!-- precarico -->[\s\S]*?<!-- \/precarico -->/;
-export const bloccoPrecarico = () => ['<!-- precarico -->', ...moduliIniziali().map((f) => `  <link rel="modulepreload" href="${f}">`), '  <!-- /precarico -->'].join('\n');
+// la mappa viene prima di ogni modulo, altrimenti Safari la ignora
+export const bloccoPrecarico = () => ['<!-- precarico -->', `  <script type="importmap">${mappaImport()}</script>`,
+  ...moduliIniziali().map((f) => `  <link rel="modulepreload" href="${conImpronta(f)}">`), '  <!-- /precarico -->'].join('\n');
+// La pagina con il blocco e gli indirizzi dei suoi file aggiornati.
+export const paginaAggiornata = (testo) => testo.replace(BLOCCO_PRECARICO, () => bloccoPrecarico())
+  .replace(/(href|src)="(css\/app\.css|js\/tema-iniziale\.js|js\/main\.js)(?:\?v=[0-9a-f]*)?"/g, (_, a, f) => `${a}="${conImpronta(f)}"`);
+// La politica di sicurezza (_headers) ammette solo script dell'app: la mappa è scritta nella pagina, quindi si ammette quel testo esatto.
+export const intestazioniAggiornate = (testo) => testo.replace(/script-src 'self'(?: 'sha256-[^']*')?/,
+  () => `script-src 'self' 'sha256-${crypto.createHash('sha256').update(mappaImport()).digest('base64')}'`);
 
 export const RIGA_VERSIONE = /^const VERSIONE = '[0-9a-f]*';$/m;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // prima la pagina (entra nell'impronta)
   const pagina = path.join(root, 'index.html');
-  fs.writeFileSync(pagina, fs.readFileSync(pagina, 'utf8').replace(BLOCCO_PRECARICO, bloccoPrecarico()));
+  fs.writeFileSync(pagina, paginaAggiornata(fs.readFileSync(pagina, 'utf8')));
+  const intestazioni = path.join(root, '_headers');
+  fs.writeFileSync(intestazioni, intestazioniAggiornate(fs.readFileSync(intestazioni, 'utf8')));
   fs.writeFileSync(path.join(root, 'precache.json'), JSON.stringify(elencoFile(), null, 2) + '\n');
   const sw = path.join(root, 'sw.js');
   const src = fs.readFileSync(sw, 'utf8');

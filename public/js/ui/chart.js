@@ -57,7 +57,7 @@ function callout(def) {
 }
 
 // points: [{label, sub, segments:[{v, color}], planned?}] — barre impilate, contorno tratteggiato per il previsto.
-export function barChart(points, { unit = '', summary, avg = false, mediaNome = 'media', height = 170, fmt = fmtNum, describe } = {}) {
+export function barChart(points, { unit = '', summary, avg = false, mediaNome = 'media', height = 170, fmt = fmtNum, describe, legenda = null } = {}) {
   const tot = (p) => p.segments.reduce((a, s) => a + (s.v || 0), 0);
   // con valori interi (sedute, serie) le tacche sono intere: «2,5 sedute» non ha senso
   const interi = points.every((p) => p.segments.every((s) => Number.isInteger(s.v || 0)));
@@ -127,14 +127,14 @@ export function barChart(points, { unit = '', summary, avg = false, mediaNome = 
   const righe = points.map((p) => [p.sub || p.label, `${fmt(tot(p))}${unit ? ` ${unit}` : ''}`, p.detail || '']);
   if (media !== null) righe.push(['Media', `${fmt(Math.round(media * 10) / 10)}${unit ? ` ${unit}` : ''}`, '']);
   const tabella = dataTable(righe, ['Periodo', 'Valore', 'Dettaglio'], describe || summary?.k || 'Dati del grafico');
-  return h('div', null, co.box, svg, tabella);
+  return h('div', null, co.box, svg, piede(legenda, tabella));
 }
 
 // Striscia dei giorni (0.44.0): per periodi brevi (7 o 30 giorni) ogni giorno è una colonna con un pallino per attività,
 // impilati dal basso (palestra, poi fuori palestra) e un cerchio vuoto per ogni seduta prevista non svolta. Le sedute sono eventi
 // da contare (0, 1, 2 al giorno): le barre tutte alte uguali sembravano un codice a barre e l'asse dei numeri non serviva.
 // points: [{ label, sub, gym, fuori, previste, detail }]
-export function strisciaGiorni(points, { summary, describe } = {}) {
+export function strisciaGiorni(points, { summary, describe, legenda = null } = {}) {
   const W = 340, L = 6, R = 6, T = 6, B = 22;
   const n = Math.max(points.length, 1);
   const step = (W - L - R) / n;
@@ -171,7 +171,7 @@ export function strisciaGiorni(points, { summary, describe } = {}) {
   interact(svg, (vx) => Math.max(0, Math.min(points.length - 1, Math.floor((vx - L) / step))), pick, points.length);
   if (inEntrata()) pallini.forEach((c) => { c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center'; anima(c, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 200, fill: 'backwards' }); });
   const tabella = dataTable(points.map((p) => [p.sub || p.label, String(p.gym + p.fuori), p.detail || '']), ['Giorno', 'Attività', 'Dettaglio'], describe || summary?.k || 'Dati del grafico');
-  return h('div', null, co.box, svg, tabella);
+  return h('div', null, co.box, svg, piede(legenda, tabella));
 }
 
 // Richiamo di un grafico a linee quando l'ultimo valore è già scritto sopra nella stessa schermata (0.44.0): la variazione
@@ -193,7 +193,7 @@ export function lineChart(points, { unit = '', color = 'var(--g-palestra)', summ
   const pad = (hi - lo) * 0.12;
   const scala = tacche(Math.max(0, lo - pad), hi + pad, 2, fmt(2.5) === fmt(3) || fmt(2.5) === fmt(2));
   lo = scala[0]; hi = scala[scala.length - 1];
-  const W = 340, H = 170, L = 6, R = Math.max(28, ...scala.map((v) => largo(fmt(v)) + 4)), T = 12, B = 22;
+  const W = 340, H = 170, L = 6, R = Math.max(28, ...scala.map((v) => largo(fmt(v)) + 4)), T = riferimento ? 22 : 12, B = 22;
   const x = (i) => L + (i * (W - L - R)) / (points.length - 1);
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const svg = el('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': describe || `${summary?.k || ''}: da ${fmt(ys[0])} a ${fmt(ys[ys.length - 1])} ${unit} in ${points.length} misure` });
@@ -201,9 +201,11 @@ export function lineChart(points, { unit = '', color = 'var(--g-palestra)', summ
   if (riferimento) {
     svg.append(el('rect', { class: 'ref-band', x: L, width: W - L - R, y: y(riferimento.a), height: Math.max(1, y(riferimento.da) - y(riferimento.a)) }),
       el('line', { class: 'ref-line', x1: L, x2: W - R, y1: y(riferimento.media), y2: y(riferimento.media) }));
-    const t = txt(L + 2, y(riferimento.a) - 4, riferimento.etichetta || `tua media ${fmt(riferimento.media)}`);
+    const nome = riferimento.etichetta || `la tua media ${fmt(riferimento.media)}`;
+    const t = txt(W - R, 11, nome, 'end');
     t.setAttribute('class', 'ref-nome');
-    svg.append(t);
+    const fine = W - R - nome.length * 5.9 - 5;
+    svg.append(el('line', { class: 'ref-line', x1: fine - 14, x2: fine, y1: 7, y2: 7 }), t);
   }
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ');
   svg.append(el('path', { class: 'area', d: `${d} L${x(points.length - 1)},${H - B} L${x(0)},${H - B} Z`, style: `fill:${color}` }));
@@ -232,8 +234,11 @@ export function lineChart(points, { unit = '', color = 'var(--g-palestra)', summ
   };
   interact(svg, (vx) => Math.max(0, Math.min(points.length - 1, Math.round(((vx - L) / (W - L - R)) * (points.length - 1)))), pick, points.length);
   const tabella = dataTable(points.map((p) => [dayText(p), `${fmt(p.y)}${unit ? ` ${unit}` : ''}`, p.detail || '']), ['Data', 'Valore', 'Dettaglio'], describe || summary?.k || 'Dati del grafico');
-  return h('div', null, co.box, svg, tabella);
+  return h('div', null, co.box, svg, piede(null, tabella));
 }
+
+// Sotto il grafico, su una riga sola: a sinistra la legenda (se c'è), a destra «Dati in tabella».
+const piede = (legenda, tabella) => h('div', { class: 'chart-piede' }, legenda, tabella);
 
 // Alternativa testuale: gli stessi dati in una tabella, chiusa di default (per lettori di schermo e per chi preferisce i numeri).
 function dataTable(rows, headers, caption) {
@@ -288,7 +293,7 @@ export function sparkline(values, color = 'var(--label-2)') {
 // uno qualsiasi lo si seleziona in tutti e il riquadro in alto mostra i valori di quel giorno. Un giorno senza dato resta vuoto
 // (la linea si interrompe, nessuna interpolazione). `righe`: [{id, nome, unita, dec, tipo: 'barre'|'linea', valori}] allineate a
 // `giorni` (core/insieme.js). Nelle barre del carico: palestra e campo impilati, la parte stimata dei tornei più chiara.
-export function graficiInsieme(giorni, righe, { fmt = (v, dec = 0) => fmtNum(dec ? Math.round(v * 10) / 10 : Math.round(v)), describe = 'Dati allineati per giorno' } = {}) {
+export function graficiInsieme(giorni, righe, { fmt = (v, dec = 0) => fmtNum(dec ? Math.round(v * 10) / 10 : Math.round(v)), describe = 'Dati allineati per giorno', legenda = null } = {}) {
   const n = giorni.length;
   const W = 340, L = 6, R = 40, T = 6;
   const step = (W - L - R) / Math.max(n, 1);
@@ -369,7 +374,7 @@ export function graficiInsieme(giorni, righe, { fmt = (v, dec = 0) => fmtNum(dec
   });
   const conDato = giorni.map((d, i) => i).filter((i) => righe.some((r) => (r.tipo === 'barre' ? r.valori[i]?.totale : r.valori[i] !== null)));
   const tabella = dataTable(conDato.map((i) => [formatDate(giorni[i]), ...righe.map((r) => testoValore(r, r.valori[i]))]), ['Giorno', ...righe.map((r) => r.nome)], describe);
-  return h('div', null, titolo, elenco, fuori, tabella);
+  return h('div', null, titolo, elenco, fuori, piede(legenda, tabella));
 }
 
 // Barre orizzontali (0.44.0): confronto tra parti con nome (gruppi muscolari, capacità…). Ogni riga ha nome, numero e una barra

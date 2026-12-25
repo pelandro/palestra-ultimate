@@ -3,6 +3,7 @@
    numeri tondi e un solo colore d'accento (il lime) affiancato da colori per tipo di attività.
    Tutti i colori passano dai token: tema scuro (predefinito) e chiaro. */
 :root {
+  --m-spunta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); /* spunta delle scelte */
   /* superfici */
   --bg: #000000;
   --surface: #1c1c1e;
@@ -287,33 +288,34 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .navbtn.strong { font-weight: 600; }
 .navbtn svg { width: 24px; height: 24px; }
 .largetitle { padding: 2px 0 14px; }
+/* Schermate principali: titolo grande e pulsanti sulla stessa riga (la barra sta sopra il titolo, senza spingerlo giù) */
+.nav.radice { margin-bottom: calc(-1 * (var(--sat) + 56px)); pointer-events: none; }
+.nav.radice .left > *, .nav.radice .right > *, .nav.radice.compact { pointer-events: auto; }
+.largetitle.radice { padding-top: calc(var(--sat) + 9px); min-height: calc(var(--sat) + 56px); }
+.largetitle.radice.con-azioni { padding-right: 60px; }
 .largetitle h1 { font-size: var(--fs-large); line-height: 1.12; font-weight: 700; letter-spacing: -0.025em; }
 .largetitle .sub { color: var(--label-2); font-size: var(--fs-sub); margin-top: 4px; font-weight: 500; }
-.largetitle .eyebrow-date { color: var(--label-2); font-size: var(--fs-foot); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+.largetitle .eyebrow-date { color: var(--label-2); font-size: var(--fs-sub); font-weight: 600; margin-bottom: 1px; }
 
 /* ---------- Sezioni, card, liste raggruppate */
 .sec { margin-top: 26px; }
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
 .sec-head h2 { font-size: var(--fs-title2); font-weight: 700; letter-spacing: -0.02em; }
 .sec-head a, .sec-head button { font-size: var(--fs-sub); font-weight: 600; color: var(--label); text-decoration: none; background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: flex-end; }
-.group-h { font-size: var(--fs-foot); color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; margin: 22px 16px 7px; }
+/* (0.59.0) etichette in minuscolo e semigrassetto, come su iOS 26: il MAIUSCOLETTO grigio era il testo meno leggibile dell'app */
+.group-h { font-size: var(--fs-sub); font-weight: 600; color: var(--label-2); margin: 22px 16px 7px; }
+.group-h.con-info { display: flex; align-items: center; margin-right: 4px; margin-bottom: 10px; } /* 10 px: l'area di tocco della «ⓘ» non copre la prima riga */
 .group-f { font-size: var(--fs-foot); color: var(--label-2); margin: 7px 16px 0; line-height: 1.4; }
-.ctl-t { font-size: var(--fs-sub); font-weight: 600; color: var(--label); margin: 0 16px 8px; }
-.ctl-t.mt-3 { margin-top: var(--sp-3); }
 .group-f + .field { margin-top: 16px; }
 /* ⓘ: spiegazioni a un tocco (kit.js: info, groupF lungo, section con `info`) */
 .sec-title { display: flex; align-items: center; min-width: 0; }
 /* Sezione che si apre (Progressi): il titolo è il comando, la freccia ruota; il sottotitolo dice che cosa c'è dentro */
-.sec-toggle-h { margin: 0 0 var(--sp-2); }
-.sec-toggle { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--label); text-align: left; font: inherit; cursor: pointer; }
-.sec-toggle .grow { display: flex; flex-direction: column; min-width: 0; }
-.sec-toggle-t { font-size: var(--fs-title2); font-weight: 700; letter-spacing: -0.02em; }
-.sec-toggle-s { font-size: var(--fs-foot); font-weight: 400; color: var(--label-2); }
-.sec-toggle .chev { flex: none; width: 18px; height: 18px; color: var(--label-2); transform: rotate(-90deg); transition: transform var(--dur); }
-.sec-toggle[aria-expanded="true"] .chev { transform: none; }
 .info-btn { flex: none; min-width: 44px; min-height: 44px; margin: -10px -2px -10px 0; display: inline-grid; place-items: center; background: none; border: 0; padding: 0; color: var(--label-3); }
 .info-btn svg { width: 20px; height: 20px; }
-.card-h .info-btn { margin-left: auto; margin-top: -12px; margin-bottom: -12px; }
+/* la «ⓘ» sta sempre subito dopo le parole che spiega: titolo di sezione, etichetta, intestazione di una card */
+.sec-title .info-btn { justify-content: center; margin-left: -5px; color: var(--label-3); }
+.group-h .info-btn { margin-left: -6px; }
+.card-h .info-btn { margin: -12px -6px -12px -10px; }
 .info-riga { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--label-2); font-size: var(--fs-foot); text-align: left; }
 .info-riga svg { width: 16px; height: 16px; flex: none; }
 .group-f:has(.info-riga) { margin-top: 0; }
@@ -326,6 +328,7 @@ html.installata, html.installata body { height: max(100%, 100lvh, var(--schermo-
 .card-h { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sub); font-weight: 600; margin-bottom: 10px; }
 .card-h .when { margin-left: auto; color: var(--label-2); font-weight: 400; font-size: var(--fs-foot); display: inline-flex; align-items: center; gap: 4px; }
 .card-h svg { width: 18px; height: 18px; }
+.hero .card-h > span:not(.when) { flex-shrink: 0; } .hero .card-h .when { min-width: 0; text-align: right; } /* a 320 px si stringe il contorno, non il titolo */
 /* intestazione di una card: icona nel colore della categoria, titolo neutro (il colore dice «che cosa», non «tocca qui») */
 .card-h[class*='t-'] > span:not(.when) { color: var(--label); }
 .card h3 { font-size: var(--fs-title3); font-weight: 700; letter-spacing: -0.015em; }
@@ -393,6 +396,7 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 .btn.gray { background: var(--fill); color: var(--label); }
 .btn.plain { background: none; color: var(--label); padding: 0 8px; }
 .btn.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.btn.plain.danger { background: none; }
 .btn.block { display: flex; width: 100%; }
 .btn.sm { min-height: 44px; padding: 0 16px; font-size: var(--fs-sub); border-radius: var(--r-sm); }
 .btn.pill { border-radius: var(--r-pill); }
@@ -470,7 +474,8 @@ a.cell:active, button.cell:active { background: var(--surface-2); }
 
 /* ---------- Moduli */
 .field { display: block; margin-bottom: 14px; }
-.field > span, .flabel { display: block; font-size: var(--fs-foot); color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; margin: 0 16px 6px; }
+.field > span, .flabel { display: block; font-size: var(--fs-sub); font-weight: 600; color: var(--label-2); margin: 0 16px 6px; }
+.card .flabel { margin-left: 0; margin-right: 0; }
 /* nelle righe a due colonne le etichette stanno su una riga, così i campi restano allineati */
 .grid2 > .field > span, .row > .field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field small { display: block; color: var(--label-2); margin: 6px 16px 0; font-size: var(--fs-foot); line-height: 1.4; }
@@ -484,7 +489,7 @@ input[type='text'], input[type='number'], input[type='search'], input[type='url'
 input[type='date'], input[type='time'] { display: block; text-align: left; min-width: 0; }
 input::placeholder, textarea::placeholder { color: var(--label-3); }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--label-2) 50%), linear-gradient(135deg, var(--label-2) 50%, transparent 50%); background-position: calc(100% - 20px) 21px, calc(100% - 14px) 21px; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
-textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
+textarea { min-height: 76px; resize: none; line-height: 1.4; field-sizing: content; max-height: 50vh; }
 .list input, .list select, .list textarea { background-color: transparent; border-radius: 0; }
 .formcell { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 52px; padding: 0 16px; position: relative; }
 /* messaggio d'errore sotto il campo (testo + icona del colore: non solo il rosso) */
@@ -503,14 +508,39 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .formcell.col textarea { min-height: 64px; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px; }
 .checks label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); font-weight: 500; cursor: pointer; }
-.checks input[type='checkbox'] { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--accent); margin: 0; padding: 0; }
-.checks label:has(input:checked) { background: var(--sel-bg); color: var(--label); }
-.daypick { display: flex; gap: 6px; }
+.checks label { position: relative; }
+/* (0.59.0) niente quadratini del browser: la scelta è la stessa dei filtri (sfondo e filo neutri), con la spunta davanti */
+.checks input[type='checkbox'] { position: absolute; left: 14px; top: calc(50% - 11px); width: 22px; height: 22px; min-height: 0; opacity: 0; margin: 0; padding: 0; cursor: pointer; } /* invisibile: si tocca tutta l'etichetta */
+.checks label:has(input:checked) { background: var(--sel-bg); color: var(--label); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--sel-ring); }
+.checks label:has(input:checked)::before { content: ''; width: 15px; height: 15px; flex: none; background: currentColor; -webkit-mask: var(--m-spunta) center / contain no-repeat; mask: var(--m-spunta) center / contain no-repeat; }
+.checks label:has(input:disabled) { opacity: 0.4; }
+.checks label:has(input:focus-visible) { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+/* più voci di un elenco: cerchio a destra, pieno con la spunta quando è scelta */
+/* maniglia per riordinare: solo lei blocca lo scorrimento, il resto della riga scorre come sempre */
+.maniglia { flex: none; width: 44px; min-height: 44px; margin: -4px 0; border: 0; background: none; color: var(--label-3); display: grid; place-items: center; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+.maniglia svg { width: 22px; height: 22px; }
+.cell.trascinata { z-index: 2; background: var(--surface-3); border-radius: var(--r-sm); box-shadow: var(--shadow-sm); }
+.cell.trascinata .maniglia { cursor: grabbing; color: var(--label); }
+.cell[data-flip^='e-'] { position: relative; }
+.cell[data-flip^='e-']:not(.trascinata) { transition: transform var(--dur-s); }
+.riepilogo-serie { margin: 0 var(--sp-1) var(--sp-3); text-align: center; }
+.elenco-motivi { margin: 0; padding-left: var(--sp-4); }
+/* riga con un numero da cambiare: «−», valore, «+» (kit.js: rigaNumero) */
+.contatore { display: inline-flex; align-items: center; flex: none; background: var(--fill); border-radius: var(--r-pill); margin: -4px -4px -4px 0; }
+.contatore button { width: 44px; height: 44px; border: 0; background: none; color: var(--label); font-size: var(--fs-title2); font-weight: 500; line-height: 1; display: grid; place-items: center; border-radius: 50%; }
+.contatore button:active { background: var(--fill-2); }
+.contatore button:disabled { color: var(--label-3); }
+.contatore input[type='text'] { width: calc(50 * var(--u)); min-height: 44px; padding: 0; text-align: center; background: none; border: 0; border-radius: var(--r-xs); font-weight: 600; font-size: max(16px, var(--fs-body)); }
+.cell input.scelta-cerchio { -webkit-appearance: none; appearance: none; flex: none; width: 26px; height: 26px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; border: 2px solid var(--label-3); display: grid; place-items: center; background: none; }
+.cell input.scelta-cerchio:checked { background: var(--label); border-color: var(--label); }
+.cell input.scelta-cerchio:checked::before { content: ''; width: 16px; height: 16px; background: var(--bg); -webkit-mask: var(--m-spunta) center / contain no-repeat; mask: var(--m-spunta) center / contain no-repeat; }
+.daypick { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 44px); justify-content: space-between; gap: 6px; }
 /* (0.42.0) giorno non scelto: solo il contorno sottile e il testo secondario; scelto: lo stato selezionato neutro di sempre */
-.daypick button { flex: 1; min-width: 0; height: 44px; border-radius: 50%; border: 0; background: none; box-shadow: inset 0 0 0 1px var(--fill-2); font-weight: 500; font-size: var(--fs-sub); color: var(--label-2); aspect-ratio: 1; max-width: 44px; }
+.daypick button { width: 100%; min-width: 0; padding: 0; position: relative; border-radius: 50%; border: 0; background: none; box-shadow: inset 0 0 0 1px var(--fill-2); font-weight: 500; font-size: var(--fs-sub); color: var(--label-2); aspect-ratio: 1; }
+.daypick button::after { content: ''; position: absolute; inset: -3px; } /* con sette giorni il cerchio è di circa 41 px: l'area di tocco arriva a 44 */
 .daypick button[aria-pressed='true'] { background: var(--sel-bg); color: var(--label); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--sel-ring); }
 /* schermi stretti (320): sette cerchi da 31 px erano troppo piccoli da toccare; diventano pulsanti alti 44 px e larghi quanto lo spazio */
-@media (max-width: 359px) { .daypick { gap: 3px; margin: 0 calc(-1 * var(--sp-2)); } .daypick button { aspect-ratio: auto; max-width: none; border-radius: var(--r-sm); } }
+@media (max-width: 359px) { .daypick { grid-auto-columns: minmax(0, 1fr); gap: 3px; margin: 0 calc(-1 * var(--sp-2)); } .daypick button { aspect-ratio: auto; height: 44px; border-radius: var(--r-sm); } .daypick button::after { content: none; } }
 
 /* «Che cosa cambia» nella settimana modificata */
 .elenco-cambi { margin: 0; }
@@ -520,6 +550,8 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 /* riepilogo della settimana in Oggi: «2 di 4 sedute» in una riga, sopra i sette giorni */
 .sett-riepilogo { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); align-items: baseline; margin-bottom: var(--sp-2); color: var(--label-2); font-size: var(--fs-body); font-weight: 600; text-decoration: none; }
 .sett-riepilogo b { color: var(--label); font-family: var(--font-round); font-size: var(--fs-title2); font-weight: 700; margin-right: 2px; }
+.altri-esercizi { color: var(--label-2); justify-content: flex-start; }
+.altri-esercizi .ico, .altri-esercizi svg { width: 14px; height: 14px; }
 a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono collegamenti: niente sottolineatura da pagina web */
 .chart { width: 100%; height: auto; display: block; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .chart text { fill: var(--label-2); font-size: var(--fs-chart); font-family: var(--font); }
@@ -532,7 +564,7 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .chart .previsto { fill: none; stroke: var(--label-3); stroke-width: 1.5; } /* seduta prevista non svolta: cerchio vuoto, forma oltre al colore */
 .chart .bar-planned { fill: none; stroke: var(--label-3); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .chart-callout { min-height: 46px; margin-bottom: 6px; }
-.chart-callout .k { font-size: var(--fs-foot); color: var(--label-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.chart-callout .k { font-size: var(--fs-foot); color: var(--label-2); font-weight: 600; }
 .chart-callout .v { font-family: var(--font-round); font-size: var(--fs-title1); font-weight: 700; } /* cifre proporzionali: un numero grande da solo non si allinea a nulla */
 .chart-callout .v small { font-size: var(--fs-sub); color: var(--label-2); font-weight: 600; margin-left: 3px; }
 .chart-callout .d { font-size: var(--fs-foot); color: var(--label-2); }
@@ -560,7 +592,8 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .day.out { opacity: 0.32; }
 .day.today .n { color: var(--accent-text); font-weight: 700; }
 .day[aria-pressed='true'] .n { background: var(--label); color: var(--bg); font-weight: 700; }
-.day.today[aria-pressed='true'] .n { background: var(--accent); color: var(--on-accent); }
+.day.scelto .n { background: var(--label); color: var(--bg); font-weight: 700; }
+.day.today.scelto .n, .day.today[aria-pressed='true'] .n { background: var(--accent); color: var(--on-accent); }
 .dots { display: flex; gap: 3px; height: 7px; align-items: center; }
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .dots i.planned { background: none; border: 1.5px solid currentColor; }
@@ -568,18 +601,29 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .dots i.partial { border-radius: 1px; transform: rotate(45deg) scale(0.85); }
 .band { position: absolute; left: 0; right: 0; bottom: 1px; height: 3px; background: var(--c-torneo); }
 .band.start { left: 6px; border-radius: 2px 0 0 2px; } .band.end { right: 6px; border-radius: 0 2px 2px 0; }
-.week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.wday { background: var(--surface); border-radius: var(--r); padding: 12px 14px; }
-.wday.today { box-shadow: inset 0 0 0 2px var(--accent); }
-.wday .wd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-bottom: 6px; } /* testo grande a 320 px: «Apri» va a capo invece di uscire dallo schermo */
-.wday .wd b { font-size: var(--fs-sub); text-transform: capitalize; }
-.wday .wd span { font-size: var(--fs-foot); color: var(--label-2); }
-.wday .cell { padding-left: 0; padding-right: 0; }
-.wday .cell + .cell::before { left: 42px; }
-.agenda-item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; text-decoration: none; color: inherit; width: 100%; background: none; border: 0; text-align: left; }
-.agenda-item + .wday .cell { padding-left: 0; padding-right: 0; }
-.wday .cell + .cell::before { left: 42px; }
-.agenda-item { border-top: 0.5px solid var(--sep); }
+/* Settimana come un'agenda: un elenco solo, il giorno a sinistra e ciò che c'è a destra */
+.week { background: var(--surface); border-radius: var(--r); overflow: hidden; }
+.wday { display: grid; grid-template-columns: 60px minmax(0, 1fr); position: relative; }
+.wday + .wday::before { content: ''; position: absolute; top: 0; right: 0; left: 60px; border-top: 0.5px solid var(--sep); }
+.wday .gg { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 0; min-height: 60px; color: var(--label); text-decoration: none; }
+.wday .gg .dow { font-size: var(--fs-cap); font-weight: 600; color: var(--label-2); text-transform: capitalize; }
+.wday .gg .n { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: var(--fs-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wday.today .gg .n { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.wday .cose { min-width: 0; align-self: center; }
+.wday .cell { padding-left: 4px; }
+.wday .cell + .cell::before { left: 46px; }
+.wday .cell.vuoto .t { color: var(--label-2); font-size: var(--fs-sub); }
+.wday .cell.vuoto .chev { width: 18px; height: 18px; stroke-width: 2; }
+/* pochi numeri in una scheda sola (kit.js: misure) */
+.misure { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: var(--sp-3); }
+/* tecnica dell'esercizio: tre parti nella stessa card */
+.tecnica { display: grid; gap: var(--sp-4); }
+.tecnica h3 { font-size: var(--fs-sub); font-weight: 600; color: var(--label-2); margin-bottom: var(--sp-1); }
+.tecnica p { line-height: 1.45; }
+/* sottotitolo su una riga sola: negli elenchi lunghi dà un'idea, il resto si legge aprendo */
+.una-riga .s, .favrow .rowmain .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.misure.quattro { grid-template-columns: 1fr 1fr; }
+.misure .mid { overflow-wrap: anywhere; }
 
 /* ---------- Seduta */
 .entry { margin-bottom: 12px; }
@@ -607,8 +651,9 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 /* Le serie sono un elenco, non una pila di riquadri: righe piene di testo separate da un filo, la serie in corso è l'unico blocco
    in rilievo. Fatta = spunta verde piena; da fare = numero in un anello e valori più tenui (sono quelli previsti). */
 .sets { margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* colonna che si stringe: con caratteri più larghi le righe non escono dallo schermo */
-.setrow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px 6px 2px; border-radius: var(--r-sm); background: none; border: 0; width: 100%; text-align: left; color: var(--label-2); }
-.setrow + .setrow::before { content: ''; position: absolute; left: 42px; right: 0; top: 0; border-top: 0.5px solid var(--sep); }
+.sets { margin: 0 -8px; padding-top: var(--sp-2); } /* la riga in corso ha un bordo: sporge un po', così i numeri restano allineati al testo della card */
+.setrow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; border-radius: var(--r-sm); background: none; border: 0; width: 100%; text-align: left; color: var(--label-2); }
+.setrow + .setrow::before { content: ''; position: absolute; left: 48px; right: 8px; top: 0; border-top: 0.5px solid var(--sep); }
 .setrow.done { color: var(--label); }
 .setrow .n { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--fill-2); color: var(--label-2); font-weight: 700; font-size: var(--fs-sub); }
 .setrow .v { flex: 1; min-width: 0; font-weight: 600; font-size: var(--fs-body); font-family: var(--font-round); font-variant-numeric: tabular-nums; }
@@ -633,15 +678,23 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .stepper .val { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--r); background: var(--fill); min-width: 0; }
 .stepper .val:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .stepper .val input { width: 100%; min-height: 40px; text-align: center; font-family: var(--font-round); font-size: var(--fs-title1); font-weight: 700; border: 0; background: none; padding: 0; font-variant-numeric: tabular-nums; }
-.stepper .val small { color: var(--label-2); font-weight: 600; font-size: var(--fs-cap); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+.stepper .val small { color: var(--label-2); font-weight: 600; font-size: var(--fs-foot); margin-bottom: 4px; }
 .rpe { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
 .rpe button { flex: 1; min-height: 44px; border-radius: var(--r-sm); border: 0; background: var(--fill); font-weight: 700; color: var(--label); font-family: var(--font-round); }
 .rpe button[aria-pressed='true'] { background: var(--sel-bg); color: var(--label); box-shadow: inset 0 0 0 2px var(--sel-ring); }
-.rpe .lbl { font-size: var(--fs-cap); font-weight: 700; color: var(--label-2); width: 34px; text-transform: uppercase; letter-spacing: 0.04em; }
+.rpe .lbl { font-size: var(--fs-cap); font-weight: 700; color: var(--label-2); width: 34px; }
 .rpe.grid5 { display: grid; grid-template-columns: repeat(5, 1fr); }
 /* schermi stretti: l'etichetta RPE/RIR va sopra, così i cinque pulsanti restano larghi abbastanza da toccare */
 @media (max-width: 359px) { .rpe { flex-wrap: wrap; } .rpe .lbl { flex-basis: 100%; width: auto; } .panel { padding: 12px; } }
 .sessionbar { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--gut)) 12px; padding: calc(var(--sat) + 6px) var(--gut) 10px; background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 0.5px solid var(--sep); }
+/* in corso: una riga sola, con nome e tempo al centro e i comandi ai lati */
+.sessionbar .viva { min-height: 48px; }
+.sessionbar .viva .back { width: 44px; padding: 0; justify-content: center; flex: none; }
+.sessionbar .centro { min-width: 0; padding: 0 var(--sp-2); }
+.sessionbar .viva .titolo { font-size: var(--fs-body); }
+.sessionbar .viva .meta { margin-top: 1px; gap: 6px; white-space: nowrap; }
+.sessionbar .saved { display: block; }
+.sessionbar .saved[hidden] { display: none; }
 /* titolo su una riga: quando diventa il nome dell'esercizio in corso la barra non cambia altezza */
 .sessionbar .titolo { letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sessionbar .meta { display: flex; align-items: center; gap: 10px; font-size: var(--fs-foot); color: var(--label-2); margin-top: 6px; }
@@ -652,9 +705,8 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .nowline > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nowline .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 /* «Termina»: pulsante di testo nella barra (il pieno è «Fatta»; a serie finite ce n'è uno pieno in fondo) */
-.sessionbar .navbtn.termina { padding: 0 12px; font-weight: 600; color: var(--label); } /* lime solo per «Fatta», avanzamento e oggi */
-/* schermi stretti: nella barra della seduta il «‹ Oggi» diventa la sola freccia (c'è l'etichetta per i lettori di schermo) */
-@media (max-width: 359px) { .sessionbar .back span { display: none; } .sessionbar .back { padding: 0 8px; } .sessionbar .navbtn.termina { padding: 0 8px; } }
+.sessionbar .navbtn.termina { margin-left: var(--sp-1); padding: 0 12px; font-weight: 600; color: var(--label); } /* lime solo per «Fatta», avanzamento e oggi */
+@media (max-width: 359px) { .sessionbar .navbtn.termina { padding: 0 8px; } .sessionbar .centro { padding: 0 var(--sp-1); } }
 /* Card compatte della seduta: esercizio fatto (spunta) o da fare (prescrizione), un tocco per aprirle */
 .entry.compatta { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; }
 .compatta-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; border: 0; background: none; color: var(--label); text-align: left; }
@@ -664,6 +716,12 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .compatta-stato { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--fill-2); color: var(--label-2); font-weight: 700; font-size: var(--fs-sub); font-family: var(--font-round); }
 .compatta-stato.ok { background: var(--ok); box-shadow: none; color: var(--on-ok); }
 .compatta-stato svg { width: 16px; height: 16px; stroke-width: 3; }
+/* seduta chiusa: risultato dell'esercizio e, a destra, la differenza dall'ultima volta */
+.entry.chiusa { padding-right: 16px; }
+.entry.chiusa .delta { flex: none; font-size: var(--fs-sub); font-weight: 600; font-family: var(--font-round); color: var(--label-2); }
+.entry.chiusa .delta.su { color: var(--ok); }
+.riepilogo > .card + .card { margin-top: var(--sp-3); }
+.riepilogo > .group-h { margin-bottom: var(--sp-2); }
 .entry.compatta.fatta .compatta-nome { color: var(--label-2); }
 /* schermi bassi: la riga «Ora» si nasconde (la barra fissa mangerebbe troppo spazio, soprattutto con il testo grande);
    in orizzontale la barra della seduta non resta nemmeno fissa (occuperebbe metà schermo) */
@@ -714,9 +772,8 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .no-tabs #view { padding-bottom: calc(var(--sab) + 32px); }
 .no-tabs.has-restmini #view { padding-bottom: calc(var(--sab) + 84px); }
 .tocco { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-.restpill .lab { font-size: var(--fs-cap); color: var(--label-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.restpill .lab { font-size: var(--fs-cap); color: var(--label-2); font-weight: 600; }
 .restpill.done .time { color: var(--ok); }
-.restpill .ringmini { width: 36px; height: 36px; }
 .restpill .iconbtn { width: 44px; height: 44px; font-size: var(--fs-foot); font-weight: 700; }
 .has-rest #view { padding-bottom: calc(var(--sab) + 110px); }
 /* schermi stretti: il timer diventa una capsula bassa (una riga: tempo e comandi), così la serie attiva resta visibile */
@@ -735,10 +792,13 @@ a.day { text-decoration: none; } /* i giorni della settimana in Oggi sono colleg
 .notice.danger svg { color: var(--danger); }
 .notice.info svg { color: var(--info); }
 .hint .why { font-size: var(--fs-foot); color: var(--label-2); margin-top: 8px; line-height: 1.4; }
-.hint .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.hint .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.hint { display: flex; gap: var(--sp-3); align-items: flex-start; padding-bottom: 12px; }
 .hint .x { position: absolute; top: 6px; right: 6px; }
-.hint h3 { font-size: var(--fs-body); padding-right: 36px; }
+.hint h3 { font-size: var(--fs-body); font-weight: 600; line-height: 1.25; padding: 4px 32px 0 0; letter-spacing: 0; }
 .hint p { font-size: var(--fs-sub); margin-top: 6px; line-height: 1.4; }
+.hint .testo { color: var(--label-2); margin-top: 4px; }
+.hint .testo.breve { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 .empty { text-align: center; padding: 30px 20px; }
 .empty .ebadge { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
@@ -828,6 +888,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .chip, .iconbtn, .navbtn, .daypick button, .rpe button, .segmented button, .segmented a { transition: transform var(--dur-s), background var(--dur); }
 
 /* Elenco esercizi: stella dei preferiti, barra dei filtri e pannello compatto */
+.formcell .chips.wrap { margin-bottom: 0; padding-top: 8px; padding-bottom: 8px; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
 .favrow { padding-right: 4px; }
 .favrow .rowmain { flex: 1; min-width: 0; background: none; border: 0; padding: 0; color: inherit; text-align: left; text-decoration: none; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
@@ -839,7 +900,8 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .filtribar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
 /* vista e «Filtri» sulla stessa riga; se non c'è spazio (320 px, testo grande) «Filtri» va sotto, mai sopra la vista */
 .filtribar.nowrap > :first-child { flex: 1 1 230px; min-width: 0; }
-.filtribar.nowrap .filtribtn { flex: none; }
+.filtribar.nowrap .filtribtn { flex: none; min-height: 48px; border-radius: var(--r-pill); }
+.filtribar.nowrap .segmented { margin: 0; }
 .filtribar[hidden] { display: none; }
 .tag.tagwrap { white-space: normal; max-width: 100%; text-align: left; line-height: 1.3; padding-top: 4px; padding-bottom: 4px; }
 .filtribar .chip svg { width: 14px; height: 14px; }
@@ -873,9 +935,27 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .sh .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 0 auto 8px; position: relative; cursor: grab; touch-action: none; }
 /* la maniglia è sottile da vedere ma larga da prendere */
 .sh .grab::after { content: ''; position: absolute; inset: -14px -48px; }
-.sheet-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; margin: 0 -6px 8px; min-height: 44px; }
-.sheet-bar .ttl { font-weight: 600; font-size: var(--fs-body); text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 0 8px; align-items: center; margin: 0 -6px 8px; min-height: 44px; }
+/* un titolo lungo va su due righe: tagliato con i puntini non direbbe di quale esercizio si parla */
+.sheet-bar .ttl { font-weight: 600; font-size: var(--fs-body); line-height: 1.25; text-align: center; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: balance; }
 .sheet-bar .r { justify-self: end; }
+/* diario: una scala per riga, gli estremi accanto al nome; quattro domande in una schermata */
+.scala { margin-bottom: var(--sp-4); }
+.scala-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); margin: 0 var(--sp-1) 6px; font-weight: 600; font-size: var(--fs-sub); }
+.scala-h .foot { font-weight: 400; text-align: right; }
+/* con la «ⓘ» la riga è alta quanto la sua area di tocco: sotto ci sono subito i numeri da toccare */
+.scala-h:has(.info-btn) { align-items: center; min-height: 44px; margin-bottom: 0; }
+.scala-h .info-btn { margin: 0 0 0 -8px; }
+.scala-h .sec-title { display: flex; align-items: center; }
+.con-info.foot { display: flex; align-items: center; gap: var(--sp-1); margin-left: var(--sp-1); }
+.con-info.foot .info-btn { margin: -14px -8px -14px -8px; }
+.fine-dettagli[inert] { opacity: 0.35; }
+textarea.campo-nota { min-height: 48px; }
+.spiegazione p { line-height: 1.45; margin: 0 var(--sp-1) var(--sp-3); }
+.spiegazione .list + p { margin-top: var(--sp-3); }
+/* pannelli da consultare: il titolo è lungo quanto serve (due righe al massimo) */
+.sheet-bar.consulta { margin-bottom: 12px; }
+.sheet-bar.consulta .ttl { white-space: normal; text-wrap: balance; line-height: 1.25; }
 .sh h2 { font-size: var(--fs-title2); font-weight: 700; margin: 4px 0 10px; letter-spacing: -0.02em; }
 .toast {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--tab-gap) + var(--sab) + 16px); width: max-content; max-width: calc(100% - 32px); /* senza width l'avviso si stringeva a metà schermo e andava a capo */
@@ -911,7 +991,11 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .card.hero.done { box-shadow: none; }
 
 /* Alternativa testuale dei grafici */
-.chart-data { margin-top: 8px; }
+.chart-piede { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--sp-3); }
+.chart-piede .legend { margin: 0; flex: 1 1 auto; }
+.chart-data { margin-left: auto; }
+.chart-data[open] { flex: 1 1 100%; }
+.card > :last-child > .chart-piede:last-child { margin-bottom: calc(var(--sp-3) * -1); } /* il comando ha già il suo spazio di tocco */
 .chart-data summary { font-size: var(--fs-foot); font-weight: 600; color: var(--label-2); min-height: 44px; display: flex; align-items: center; justify-content: flex-end; cursor: pointer; list-style: none; }
 .chart-data summary::-webkit-details-marker { display: none; }
 .chart-data summary::before { content: '▸'; margin-right: 6px; font-size: var(--fs-cap); }
@@ -945,7 +1029,7 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .mm-scala .mm-chiave { margin-top: 0; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); }
 .chart-table th, .chart-table td { text-align: left; padding: 7px 8px 7px 0; border-top: 0.5px solid var(--sep); font-weight: 500; vertical-align: top; }
-.chart-table thead th { font-size: var(--fs-cap); color: var(--label-2); text-transform: uppercase; letter-spacing: 0.03em; border-top: 0; }
+.chart-table thead th { font-size: var(--fs-cap); color: var(--label-2); border-top: 0; }
 .chart-table td { font-variant-numeric: tabular-nums; }
 
 /* ---------- Utilità della scala (usate dalle schermate al posto degli stili scritti a mano).
@@ -987,8 +1071,11 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .nav .back, .sessionbar .back { margin-left: 0; padding: 0 14px 0 6px; font-weight: 600; }
 .nav .back svg, .sessionbar .back svg { width: 22px; height: 22px; }
 .nav .back.corta { padding: 0; justify-content: center; }
+.nav .back:not(:has(svg)) { padding: 0 14px; } /* «Annulla»: senza freccia il testo sta al centro */
 .nav .navbtn { min-width: 44px; padding: 0 12px; }
 .sheet-bar .navbtn { min-height: 40px; padding: 0 14px; position: relative; }
+.sheet-bar .navbtn.tondo { width: 40px; padding: 0; justify-content: center; }
+.sheet-bar .navbtn.tondo svg { width: 20px; height: 20px; }
 .sheet-bar .navbtn::after { content: ''; position: absolute; inset: -2px; } /* area di tocco 44 px */
 /* l'azione che conclude (Salva, Fine) è vetro tinto con il colore d'accento */
 .nav .navbtn.strong, .sheet-bar .navbtn.strong { background-color: var(--accent); color: var(--on-accent); }
@@ -1080,10 +1167,28 @@ body.has-restmini:not(.no-tabs) #view { padding-bottom: calc(var(--sab) + var(--
 .bo-traccia > .bo-prev { background: var(--fill-2); }
 
 /* ---------- Giorni di una seduta come sette pallini (dettaglio scheda) */
-.gg { display: inline-flex; gap: 4px; }
-.gg i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: var(--fs-cap); font-weight: 600; color: var(--label-3); }
-.gg i.on { background: var(--sel-bg); color: var(--label); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--sel-ring); }
-.gg-riga { margin: var(--sp-2) var(--sp-1) var(--sp-2); align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+/* sedute nel dettaglio della scheda: la riga apre gli esercizi, a destra «Inizia» */
+.testa-seduta { gap: var(--sp-2); }
+.riga-apri { display: flex; align-items: center; gap: var(--sp-3); min-height: 48px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.riga-apri .t { display: block; font-weight: 700; } .riga-apri .s { display: block; }
+.riga-apri .apri svg { width: 18px; height: 18px; display: block; color: var(--label-2); transition: transform var(--dur-s); }
+.riga-apri[aria-expanded='true'] .apri svg { transform: rotate(90deg); }
+.durata-stimata { min-height: 44px; padding-top: 0; padding-bottom: 0; }
+.apribile-corpo { margin-top: var(--sp-2); }
+.apribile-corpo[hidden], .cell-corpo[hidden] { display: none; }
+.cell-corpo { padding: 0 var(--sp-4) var(--sp-4); }
+.cell-corpo + .cell { position: relative; }
+.cell-corpo + .cell::before { content: ''; position: absolute; top: 0; right: 0; left: 16px; border-top: 0.5px solid var(--sep); }
+/* Impostazioni: la scelta attuale a destra della riga, si apre con il menu del telefono */
+.cell .t:has(.info-btn) { display: flex; align-items: center; }
+select.scelta { flex: none; width: auto; max-width: 60%; min-height: 44px; margin: -8px 0; padding: 0 22px 0 0; border: 0; background-color: transparent; color: var(--label-2); text-align: right; text-align-last: right; background-position: calc(100% - 10px) 50%, calc(100% - 4px) 50%; }
+.cell input.campo-riga { width: 100%; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--label-2); }
+.cell .segmented.sm { margin: 0; }
+/* un dato su una riga: nome, andamento, valore (Recupero) */
+.riga-dato { display: flex; align-items: center; gap: var(--sp-3); min-height: 36px; }
+.riga-dato .num { min-width: 44px; text-align: right; }
+/* seconda parte di una card, separata da un filo (Presenza sotto gli allenamenti) */
+.blocco-card { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 0.5px solid var(--sep); }
 button.cell[disabled] { opacity: 0.4; pointer-events: none; }
 
 /* ---------- Chiedi a Claude: passo evidenziato e barra della decisione */
@@ -1095,7 +1200,6 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 /* ---------- Comandi della serie in basso (impostazione «comandiFissi», seduta.js): zona fissa con timer e pannello compatto ---------- */
 .setrow.attiva { box-shadow: inset 0 0 0 1.5px var(--sel-ring); background: var(--fill); color: var(--label); }
 .setrow.attiva::before, .setrow.attiva + .setrow::before { display: none; }
-.setrow .in-corso { flex: none; font-size: var(--fs-cap); font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: 0.04em; }
 .dock-serie { position: fixed; z-index: 28; left: 0; right: 0; bottom: calc(-1 * var(--fondo-extra)); margin: 0 auto; max-width: 640px; display: grid; gap: var(--sp-1);
   padding: var(--sp-2) calc(var(--sar) + var(--gut)) calc(var(--sab) + var(--sp-2)) calc(var(--sal) + var(--gut)); border-radius: var(--r-xl) var(--r-xl) 0 0;
   grid-template-columns: minmax(0, 1fr); /* il riquadro non si allarga oltre lo schermo se un campo ha un testo grande */
@@ -1121,6 +1225,7 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 .panel:not(.dock) > .dock-extra { gap: var(--sp-2); } .panel:not(.dock) > .dock-extra .altro { margin: 0; } /* fatica dietro un tocco anche nell'elenco (lavori senza RPE previsto) */
 .dock-serie .dock-extra .btn { margin: 0; min-height: 40px; }
 .dock-serie .dock-extra .altro { margin: 0; }
+@media (max-width: 359px) { .dock-serie .dock-extra { gap: 0; } .dock-serie .dock-extra .btn { padding-left: 2px; padding-right: 2px; gap: 4px; } } /* Fatica, Lati diversi e Altro su una riga sola */
 .dock-serie .rpe { margin-bottom: var(--sp-2); }
 .dock-serie .panel .actions, .dock-serie .panel > .row:last-child { margin-top: 0; }
 .dock-serie .panel .foot { margin-top: 0; }
@@ -1143,8 +1248,8 @@ body.no-tabs .barra-decisione { bottom: calc(var(--sab) + 8px); }
 .tenuta { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-1); }
 .tenuta .tempo { font-size: var(--fs-large); font-weight: 700; letter-spacing: -0.02em; color: var(--label); }
 /* (0.42.0) un'etichetta, non un filtro: bassa, grigia, senza il filo dello stato selezionato; l'area di tocco resta 44 px */
-.gettone-fase { min-height: 40px; padding: 0 2px; background: none; box-shadow: none; }
-.gettone-fase > span { display: inline-flex; align-items: center; min-height: 26px; padding: 0 var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-cap); font-weight: 600; background: var(--fill); color: var(--label-2); }
+.gettone-fase { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; margin: calc(-1 * var(--sp-2)) 0 var(--sp-1); background: none; box-shadow: none; border: 0; font-size: var(--fs-sub); font-weight: 600; color: var(--label-2); }
+.gettone-fase svg { width: 18px; height: 18px; flex: none; }
 .entry.superset { box-shadow: inset 3px 0 0 var(--sel-ring); }
 .dischi { margin: calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-2); }
 .nota-esercizio { display: flex; align-items: center; gap: var(--sp-1); }
@@ -1198,7 +1303,6 @@ textarea.campo-riga { min-height: 44px; resize: none; overflow: hidden; line-hei
 .rest-apri > span { display: block; }
 .sh.pieno { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sh.pieno .rec { display: grid; gap: var(--sp-3); text-align: center; }
-.rec-lab { margin: 0; font-weight: 700; color: var(--label-2); text-transform: uppercase; letter-spacing: 0.06em; }
 .rec-tempo { font-family: var(--font-round); font-weight: 700; font-size: min(34vw, 24vh, 10rem); line-height: 1; font-variant-numeric: tabular-nums; }
 .rec-tempo.finito { color: var(--ok); }
 .rec-barra { position: relative; height: 8px; border-radius: 4px; overflow: hidden; }

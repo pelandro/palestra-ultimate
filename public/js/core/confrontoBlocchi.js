@@ -56,9 +56,9 @@ function righeAllenamenti({ workouts, events, a, b, costanza, giorniA, giorniB }
   if (giorniA !== giorniB) out.push(riga({ id: 'frequenza', label: 'Sedute di palestra a settimana', unit: 'a settimana', a: perSettimana(nA, giorniA), b: perSettimana(nB, giorniB) }));
   if (costanza) {
     const pc = (x) => (x && x.previste > 0 ? Math.round((x.svolte / x.previste) * 100) : null);
-    const r = riga({ id: 'costanza', label: 'Costanza (svolte su previste)', unit: '%', a: pc(costanza.a), b: pc(costanza.b), dec: 0, percentuale: false,
-      nota: 'Serve una scheda con i giorni scelti in tutti e due i periodi per confrontare le sedute previste.' });
-    r.sub = `A: ${costanza.a?.svolte ?? 0} su ${costanza.a?.previste ?? 0} · B: ${costanza.b?.svolte ?? 0} su ${costanza.b?.previste ?? 0}`;
+    const pa = pc(costanza.a); const pb = pc(costanza.b);
+    const r = riga({ id: 'costanza', label: 'Presenza (svolte su previste)', unit: '%', a: pa, b: pb, dec: 0, percentuale: false,
+      nota: pa == null || pb == null ? 'Serve una scheda con i giorni scelti in tutti e due i periodi.' : null });
     out.push(r);
   }
   // attività sportive svolte, per tipo
@@ -84,10 +84,10 @@ function righeCarico({ workouts, events, a, b, giorniA, giorniB }) {
   const f = (x, g) => (norma ? perSettimana(x, g) : Math.round(x));
   const unit = norma ? 'RPE×min a sett.' : 'RPE×min';
   const out = [];
-  if (ca.gym || cb.gym) out.push(riga({ id: 'carico-gym', label: 'Carico registrato in palestra', unit, a: f(ca.gym, giorniA), b: f(cb.gym, giorniB), dec: 0 }));
+  if (ca.gym || cb.gym) out.push(riga({ id: 'carico-gym', label: 'Carico in palestra', unit, a: f(ca.gym, giorniA), b: f(cb.gym, giorniB), dec: 0 }));
   if (ca.sport || cb.sport) {
     const stima = ca.stimato || cb.stimato;
-    out.push(riga({ id: 'carico-sport', label: 'Carico registrato fuori palestra (Ultimate, gare, corsa)', unit, a: f(ca.sport, giorniA), b: f(cb.sport, giorniB), dec: 0, nota: stima ? 'Parte del carico dei tornei è ripartita tra i giorni: è una stima.' : null }));
+    out.push(riga({ id: 'carico-sport', label: 'Carico fuori palestra', unit, a: f(ca.sport, giorniA), b: f(cb.sport, giorniB), dec: 0, nota: stima ? 'in parte stimato (tornei in blocco)' : null }));
   }
   const mancanti = { a: ca.gymMancanti + ca.sportMancanti, b: cb.gymMancanti + cb.sportMancanti };
   return { righe: out, mancanti };
@@ -102,8 +102,8 @@ function righeVolume({ workouts, exMap, a, b, giorniA, giorniB }) {
   const kgA = workouts.filter(isCounted).filter((w) => w.date >= a.from && w.date <= a.to).reduce((t, w) => t + workoutSummary(w).volume, 0);
   const kgB = workouts.filter(isCounted).filter((w) => w.date >= b.from && w.date <= b.to).reduce((t, w) => t + workoutSummary(w).volume, 0);
   const out = [
-    riga({ id: 'serie', label: 'Serie di lavoro', unit: `serie${suf}`, a: f(va.serie, giorniA), b: f(vb.serie, giorniB), nota: 'Riscaldamento escluso; nei lavori unilaterali si conta per lato.' }),
-    riga({ id: 'volume-kg', label: 'Volume sollevato (carico × ripetizioni)', unit: `kg${suf}`, a: norma ? perSettimana(kgA, giorniA) : Math.round(kgA), b: norma ? perSettimana(kgB, giorniB) : Math.round(kgB), dec: 0 }),
+    riga({ id: 'serie', label: 'Serie di lavoro', unit: `serie${suf}`, a: f(va.serie, giorniA), b: f(vb.serie, giorniB) }),
+    riga({ id: 'volume-kg', label: 'Volume sollevato', unit: `kg${suf}`, a: norma ? perSettimana(kgA, giorniA) : Math.round(kgA), b: norma ? perSettimana(kgB, giorniB) : Math.round(kgB), dec: 0 }),
   ];
   const gruppi = [];
   for (const k of new Set([...Object.keys(va.gruppi), ...Object.keys(vb.gruppi)])) {
@@ -133,7 +133,7 @@ function righeEsercizi({ workouts, exercises, a, b }) {
     const vals = (r) => sm.values.filter((v) => v.date >= r.from && v.date <= r.to).map((v) => v.v);
     const va = vals(a); const vb = vals(b);
     if (!va.length || !vb.length) { soloUno += 1; continue; }
-    const r = riga({ id: `es-${ex.id}`, label: ex.name, unit: sm.unit, a: Math.max(...va), b: Math.max(...vb), sub: `${sm.label}: il valore più alto di ogni periodo`, dec: sm.unit === 'kg' ? 1 : 0 });
+    const r = riga({ id: `es-${ex.id}`, label: ex.name, unit: sm.unit, a: Math.max(...va), b: Math.max(...vb), sub: sm.key === 'e1rm' ? 'stimato' : null, dec: sm.unit === 'kg' ? 1 : 0 });
     r.metrica = sm.key;
     out.push(r);
   }
@@ -167,8 +167,7 @@ function righeTest({ tests, types, a, b, exMap }) {
     const soglia = sogliaCambio(t.id, bb.protocol, bb.instrument);
     const { delta, pct, stato: esito } = variazioneTest(ba.value, bb.value, t.better, soglia);
     out.push({ ...base, a: ba.value, b: bb.value, delta, pct, stato: 'ok', esito,
-      nota: 'Soglia di cambiamento · ' + soglia.fonte,
-      sub: 'Migliore per periodo · ' + nomeMetodo(riferimento) + ' · ' + aCompatibili.length + ' e ' + bCompatibili.length + ' prove compatibili' });
+      sub: nomeMetodo(riferimento) || null, metodo: `${label}: ${aCompatibili.length} e ${bCompatibili.length} prove compatibili · soglia di cambiamento: ${soglia.fonte}` });
 
   }
   return out.sort((x, y) => x.label.localeCompare(y.label));
@@ -198,11 +197,11 @@ export function confrontaBlocchi({ workouts, events = [], exercises = [], tests 
   if (giorniA !== giorniB) avvisi.push(`I due periodi hanno lunghezze diverse (${giorniA} e ${giorniB} giorni): i totali sono riportati a settimana.`);
   if (carico.mancanti.a || carico.mancanti.b) avvisi.push(`Allenamenti senza sforzo o durata: ${carico.mancanti.a} nel periodo A e ${carico.mancanti.b} nel B. Non sono conteggiati nel carico (nessuna stima).`);
   const gruppi = [
-    { id: 'allenamenti', titolo: 'Allenamenti', righe: [...allen, ...carico.righe] },
-    { id: 'volume', titolo: 'Volume e serie', righe: vol.righe },
+    { id: 'allenamenti', titolo: 'Allenamenti', righe: [...allen, ...carico.righe], nota: 'Il carico è lo sforzo (RPE) × i minuti registrati.' },
+    { id: 'volume', titolo: 'Volume', righe: vol.righe, nota: 'Serie di lavoro senza riscaldamento; nei lavori unilaterali si contano per lato. Il volume è carico × ripetizioni.' },
     { id: 'muscoli', titolo: 'Serie per gruppo muscolare', righe: vol.gruppi },
-    { id: 'esercizi', titolo: 'Esercizi svolti in tutti e due i periodi', righe: es.righe, nota: es.soloUno ? `${es.soloUno} ${es.soloUno === 1 ? 'esercizio è stato svolto' : 'esercizi sono stati svolti'} in un solo periodo: non si confrontano.` : null },
-    { id: 'test', titolo: 'Test atletici', righe: test },
+    { id: 'esercizi', titolo: 'Esercizi', righe: es.righe, nota: `Il valore più alto di ogni periodo, sempre con la stessa misura (carico, ripetizioni o durata).${es.soloUno ? ` ${es.soloUno} ${es.soloUno === 1 ? 'esercizio è stato svolto' : 'esercizi sono stati svolti'} in un solo periodo: non si confrontano.` : ''}` },
+    { id: 'test', titolo: 'Test atletici', righe: test, nota: ['Il risultato migliore di ogni periodo, solo con lo stesso protocollo.', ...test.map((x) => x.metodo).filter(Boolean)] },
   ];
   return { a, b, giorniA, giorniB, nA, nB, avvisi, gruppi };
 }

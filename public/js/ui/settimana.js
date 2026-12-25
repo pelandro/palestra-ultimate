@@ -76,7 +76,7 @@ export function rigaSettimana(ctx, data, date = dateStr()) {
   const s = prog ? settimanaDel(prog, date) : null;
   if (!s) return null;
   return cell({ icon: 'calendario', tint: 't-gym', title: 'Settimana modificata', sub: `${s.sessions.length === 1 ? 'Una seduta' : `${s.sessions.length} sedute`}, poi torna la scheda`, onClick: () => openSheet((close) => h('div', null,
-    sheetBar('Settimana modificata', { onDone: close, doneLabel: 'Chiudi' }),
+    sheetBar('Settimana modificata', { onClose: close }),
     h('div', { class: 'card' }, h('ul', { class: 'pl-4 elenco-cambi' }, s.cambi.map((c) => h('li', null, c)))),
     section(null, {}, list(
       cell({ icon: 'regola', tint: 't-gray', title: 'Cambia ancora', onClick: () => { close(); apriSettimana(ctx); } }),

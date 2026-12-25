@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { elencoFile, impronta, RIGA_VERSIONE, BLOCCO_PRECARICO, bloccoPrecarico } from '../tools/precache.js';
+import { elencoFile, impronta, RIGA_VERSIONE, BLOCCO_PRECARICO, bloccoPrecarico, moduliIniziali, mappaImport, conImpronta, paginaAggiornata, intestazioniAggiornate } from '../tools/precache.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -22,7 +22,22 @@ test('aggiornamento: la prima installazione non sembra un aggiornamento (nessun 
 
 test('index.html precarica i moduli dell\'avvio (lancia: npm run precache)', () => {
   assert.equal(read('index.html').match(BLOCCO_PRECARICO)?.[0], bloccoPrecarico());
-  assert.ok(bloccoPrecarico().includes('href="js/core/catalog.js"'), 'ci sono anche i moduli importati dagli altri');
+  assert.ok(bloccoPrecarico().includes(`href="${conImpronta('js/core/catalog.js')}"`), 'ci sono anche i moduli importati dagli altri');
+});
+
+// Dopo «Aggiorna» WebKit riprende dalla memoria i moduli già letti: con lo stesso indirizzo la pagina nuova girava con pezzi vecchi (vuota).
+test('ogni modulo ha un indirizzo che cambia con il contenuto, e la politica di sicurezza ammette solo quella mappa', () => {
+  const pagina = read('index.html');
+  assert.equal(pagina, paginaAggiornata(pagina), 'indirizzi non aggiornati: lancia npm run precache');
+  assert.equal(read('_headers'), intestazioniAggiornate(read('_headers')), '_headers non aggiornato: lancia npm run precache');
+  const { imports } = JSON.parse(mappaImport());
+  for (const f of jsFiles.filter((x) => !['sw.js', 'js/tema-iniziale.js'].includes(x))) {
+    assert.match(imports[`./${f}`] || '', /\?v=[0-9a-f]{8}$/, `${f}: manca nella mappa degli import (nessun modulo lo importa?)`);
+  }
+  assert.equal(Object.keys(imports).length, moduliIniziali().length + 1, 'tutti i moduli e main.js (un solo main.js: una sola app)');
+  assert.ok(pagina.indexOf('type="importmap"') < pagina.indexOf('rel="modulepreload"'), 'la mappa viene prima di ogni modulo');
+  assert.doesNotMatch(read('_headers'), /script-src[^;]*unsafe-inline/, 'niente script scritti nella pagina, a parte la mappa');
+  assert.match(read('sw.js'), /ignoreSearch: true/, 'il service worker trova i file anche con l\'impronta nell\'indirizzo');
 });
 
 test('precache.json e impronta di sw.js aggiornati (lancia: npm run precache)', () => {
@@ -164,6 +179,26 @@ test('sistema grafico: spaziature, testi e raggi solo dalla scala (niente valori
     for (const s of stili) {
       assert.ok(!/(margin|padding|gap)[a-z-]*:[^;'`]*\d+px/.test(s), `ui/${f}: spaziatura scritta a mano (${s}): usa mt-*, mb-*… o var(--sp-*)`);
       assert.ok(!/font-size/.test(s), `ui/${f}: grandezza del testo scritta a mano (${s}): usa fs-*`);
+    }
+  }
+});
+
+test('interfaccia: ogni icona usata esiste e ogni componente di kit.js usato è importato', () => {
+  const kit = read('js/ui/kit.js');
+  const icone = new Set([...kit.slice(kit.indexOf('const ICONE'), kit.indexOf('export function icon(')).matchAll(/^ {2}(\w+): '</gm)].map((m) => m[1]));
+  assert.ok(icone.size > 30, 'elenco delle icone letto');
+  const esportati = [...kit.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map((m) => m[1]);
+  for (const f of jsFiles) {
+    const src = read(f);
+    // un'icona che non esiste lascia un quadratino vuoto, senza nessun errore
+    for (const m of src.matchAll(/\b(?:icon|tile|navButton)\('([a-z][\w-]*)'|\bicona?: '([\w-]+)'/g)) assert.ok(icone.has(m[1] || m[2]), `${f}: icona «${m[1] || m[2]}» inesistente`);
+    if (!f.startsWith('js/ui/') || f.endsWith('kit.js')) continue;
+    // un componente usato ma non importato blocca la schermata solo quando si arriva a quella riga
+    const senzaCommenti = src.replace(/^\s*\/\/.*$/gm, '');
+    for (const nome of esportati) {
+      const usato = new RegExp(`(?<![\\w.'"\`-])${nome}\\(`).test(senzaCommenti);
+      const noto = new RegExp(`import \\{[^}]*\\b${nome}\\b[^}]*\\} from|(?:function|const|let) ${nome}\\b|[(,{] ?${nome}\\b[^)]*\\) ?(?:=>|\\{)`).test(senzaCommenti);
+      assert.ok(!usato || noto, `${f}: usa ${nome}() senza importarlo`);
     }
   }
 });

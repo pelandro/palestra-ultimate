@@ -9,7 +9,6 @@ import { adherence } from '../core/pianificazione.js';
 import { addDays, dateStr, formatDate, formatShort, daysBetween } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { loadData, planFor } from './azioni.js';
-import { sparkline } from './chart.js';
 import { p } from '../core/parametri.js';
 
 const PERIODI = [['3M', '3 mesi', 91], ['6M', '6 mesi', 182], ['A', '1 anno', 365]];
@@ -20,7 +19,7 @@ const STATO = {
 const num = (n, dec = 1) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace('.', ',');
 // (0.42.0) Lo stato in poco spazio: la freccia dice da che parte va il numero, il colore se è un passo avanti (verde), indietro
 // (rosso) o entro la variabilità (grigio, «=»). Negli sprint un tempo più basso è verde con la freccia in giù.
-// Gli stati senza confronto restano scritti per esteso; l'etichetta completa resta per i lettori di schermo.
+// Gli stati senza confronto si scrivono nella riga; l'etichetta completa resta per i lettori di schermo.
 const COLORE = { migliorato: 'up', peggiorato: 'down', stabile: 'flat' };
 function statoBreve(stato, pct) {
   const [etichetta] = STATO[stato];
@@ -78,7 +77,7 @@ export async function analisi(ctx, query) {
 
     blocchi.push(h('div', { class: 'card' }, cardHead('tendenza', l.titolo, { tint: 't-gym' }),
       h('p', { style: 'line-height:1.45' }, l.testo),
-      h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, l.limiti.map((x) => h('li', null, x)))));
+      ...l.limiti.map((x) => h('p', { class: 'foot mt-2' }, x))));
 
     if (!tests.length) {
       blocchi.push(empty('cronometro', 'Nessun test registrato', 'Registra salti, sprint, cambi di direzione e prove di forza, sempre con lo stesso metodo: così si possono confrontare nel tempo.', h('a', { class: 'btn primary', href: '#/progressi/test?nuovo=1' }, 'Registra un test')));
@@ -86,20 +85,18 @@ export async function analisi(ctx, query) {
       return;
     }
 
-    for (const [cap, def] of Object.entries(CAPACITA)) {
-      const voci = conf.filter((c) => c.capacita === cap);
-      if (!voci.length) continue;
-      blocchi.push(section(def.label, {}, list(...voci.map((c) => {
-        const t = types.find((x) => x.id === c.typeId);
-        const titolo = `${c.label}${c.side ? ` (${c.side === 'dx' ? 'destra' : 'sinistra'})` : ''}${c.exerciseId ? ` · ${exMap.get(c.exerciseId)?.name || c.exerciseId}${c.reps ? ` × ${c.reps}` : ''}` : ''}`;
-        // (0.42.0) l'ultimo valore a destra, in evidenza; sotto da dove si parte e quando. Prima la riga andava su quattro righe.
-        const dettaglio = c.ultimo
-          ? (c.base && c.pct != null ? `da ${formatTestValue(c.base.value, t)} (${formatShort(c.base.date)}) · ${formatShort(c.ultimo.date)}` : formatShort(c.ultimo.date))
-          : '';
-        const rel = c.relativa ? ` · rispetto al peso: ${num(c.relativa.da, 2)} → ${num(c.relativa.a, 2)} volte il peso corporeo (${c.relativa.pct > 0 ? '+' : ''}${num(c.relativa.pct)}%)` : '';
-        return cell({ title: titolo, sub: `${dettaglio}${rel}${c.note?.length ? ` · ${c.note.join(' ')}` : ''}`, value: c.ultimo ? formatTestValue(c.ultimo.value, t) : null, right: statoBreve(c.stato, c.base ? c.pct : null), href: `#/progressi/test/${encodeURIComponent(c.key)}` });
-      })), groupF(def.label === 'Accelerazione e velocità' ? 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato: puoi aggiungerlo come test tuo.' : 'Si confronta l\'ultimo risultato del periodo con quello precedente, solo se lo stesso test, lo stesso lato e lo stesso metodo di misura.')));
-    }
+    // un elenco solo, nell'ordine delle capacità: con un test per capacità quattro sezioni erano quattro titoli per quattro righe
+    const righe = Object.keys(CAPACITA).flatMap((cap) => conf.filter((c) => c.capacita === cap)).map((c) => {
+      const t = types.find((x) => x.id === c.typeId);
+      const titolo = c.exerciseId ? `${exMap.get(c.exerciseId)?.name || c.exerciseId}${c.reps ? ` × ${c.reps}` : ''}` : `${c.label}${c.side ? ` (${c.side === 'dx' ? 'destra' : 'sinistra'})` : ''}`;
+      const confrontabile = COLORE[c.stato] && c.base && c.pct != null;
+      const parti = [c.exerciseId ? c.label : null, !c.ultimo ? null : confrontabile ? `da ${formatTestValue(c.base.value, t)} (${formatShort(c.base.date)})` : formatShort(c.ultimo.date),
+        confrontabile ? null : STATO[c.stato][0].replace(/^[≠…]\s*/, '').toLowerCase(),
+        c.relativa ? `rispetto al peso: ${num(c.relativa.da, 2)} → ${num(c.relativa.a, 2)} volte il peso corporeo (${c.relativa.pct > 0 ? '+' : ''}${num(c.relativa.pct)}%)` : null,
+        confrontabile ? c.note?.join(' ') : null];
+      return cell({ title: titolo, sub: parti.filter(Boolean).join(' · '), value: c.ultimo ? formatTestValue(c.ultimo.value, t) : null, right: confrontabile ? statoBreve(c.stato, c.pct) : null, href: `#/progressi/test/${encodeURIComponent(c.key)}` });
+    });
+    if (righe.length) blocchi.push(section('I tuoi test', { info: ['Si confronta l\'ultimo risultato del periodo con quello precedente, solo se sono lo stesso test, lo stesso lato e lo stesso metodo di misura.', 'La freccia dice se il numero sale o scende; il verde che è un passo avanti (negli sprint un tempo più basso).', 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato.'] }, list(...righe)));
 
     const lati = differenzaLati(tests, types, { from, to: oggi });
     if (lati.length) blocchi.push(section('Differenza tra i lati', {}, list(...lati.map((x) => cell({ title: x.label, sub: `Destra ${num(x.dx, x.dec)} ${x.unit} · Sinistra ${num(x.sx, x.dec)} ${x.unit} · ${formatDate(x.date)}`, value: `${num(x.diffPct)}%`, chevron: false }))),
@@ -110,7 +107,8 @@ export async function analisi(ctx, query) {
       // (0.44.0) l'affidabilità uguale per tutti si scrive una volta sotto l'elenco, non su ogni riga
       const stessa = fs.every((x) => x.affidabilita === fs[0].affidabilita);
       blocchi.push(section('Forza stimata dalle sedute', {}, elencoConResto(fs.map((x) => cell({ title: x.nome, sub: `da ${kgFmt(x.da)} kg · ${x.n} ${x.n === 1 ? 'seduta' : 'sedute'}${stessa ? '' : ` · affidabilità ${x.affidabilita}`}`, value: `${kgFmt(x.a)} kg`, right: statoBreve(x.stato, x.pct), href: `#/progressi/esercizio/${x.exerciseId}` })), 'Tutti', 4),
-        groupF(`È una STIMA dalle serie normali (con RPE o RIR se registrati), non un massimale misurato: non si confronta con le prove di forza.${stessa ? ` Affidabilità della stima: ${fs[0].affidabilita}.` : ''}`, { visibile: true })));
+        // l'avvertenza «è una stima» resta scritta: è ciò che distingue questi numeri dalle prove
+        groupF(`Stima dalle serie normali, non un massimale misurato.${stessa ? ` Affidabilità ${fs[0].affidabilita}.` : ''}`, { visibile: true })));
     }
 
     // (0.42.0) la costanza è già nella lettura qui sopra e nella Presenza del Riepilogo: niente sezione ripetuta

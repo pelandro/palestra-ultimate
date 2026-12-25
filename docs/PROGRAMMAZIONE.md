@@ -24,7 +24,7 @@ calendario), lo mostra con il perché, e lascia le decisioni all'utente. Quando 
   `coppia`, si riconoscono a due a due (righe 1-2, 3-4…); una serie con un lato solo fatto resta a righe separate. «Aggiungi serie»,
   «Togli questa serie», «Annulla» e «Segna non fatta» agiscono sulla serie intera. Le prescrizioni vecchie (senza «per lato») non
   si accoppiano. Nel conteggio della seduta (`1/6 serie`) Dx + Sx sono una serie; per il volume restano una serie per lato.
-- **Riscaldamento** (0.13.0): si **aggiunge** con «Aggiungi riscaldamento» (anche più volte, ognuna con il suo carico: la nuova parte dai
+- **Riscaldamento** (0.13.0): si **aggiunge** con «Aggiungi riscaldamento» (dalla 0.59.0 lo stesso comando propone la rampa, quando ha senso, o una serie con il carico scelto da te; anche più volte, ognuna con il suo carico: la nuova parte dai
   valori dell'ultimo riscaldamento, o vuota la prima volta) e sta in testa all'esercizio, nell'ordine in cui si fa. **Non toglie mai
   serie di lavoro**: prima della 0.13.0 un tasto nel pannello trasformava una serie di lavoro in riscaldamento, e la scheda ne perdeva una.
   Ora quel tasto non c'è; un riscaldamento messo per sbaglio si riporta tra le serie di lavoro con «Non è un riscaldamento».
@@ -562,7 +562,7 @@ Si possono abbinare solo due esercizi che stanno uno dopo l'altro nella scheda e
 - **Solo coppie**: tre esercizi di fila non si abbinano.
 - **Sì**, per esempio: un lavoro principale con un esercizio di mobilità o di prevenzione leggera di un altro gruppo (trazioni + mobilità dell'anca), spinta + tirata complementari, un lavoro di spalla leggero con uno di gambe.
 
-**Come funziona in seduta.** Le serie si alternano (una di A, una di B). Il recupero parte solo a fine giro e dura quanto il più lungo dei due esercizi. I riscaldamenti si fanno prima, i due esercizi uno dopo l'altro. Nei lavori unilaterali «per lato» una serie sono le due righe Dx e Sx. Le serie in più dell'esercizio più lungo si fanno da sole. Se uno dei due è saltato o sostituito con un esercizio non compatibile, l'altro si fa da solo e il superset si scioglie, con un avviso.
+**Come funziona in seduta.** Le serie si alternano (una di A, una di B). Il recupero parte solo a fine giro e dura quanto il più lungo dei due esercizi. I riscaldamenti si fanno prima, i due esercizi uno dopo l'altro. Nei lavori unilaterali «per lato» una serie sono le due righe Dx e Sx. Le serie in più dell'esercizio più lungo si fanno da sole. Se uno dei due è saltato o sostituito con un esercizio non compatibile, l'altro si fa da solo e il superset si scioglie, con un avviso. Nell'editor (0.59.0) una coppia resta solo se i due esercizi sono ancora vicini, anche scambiati: spostarne uno, o metterne un altro in mezzo, la scioglie con un avviso e «Annulla»; riordinare non crea mai coppie nuove.
 
 **Dove è controllato.** Nell'editor della scheda l'interruttore compare solo per le coppie compatibili (altrimenti si legge il perché no) e dopo ogni spostamento, aggiunta, rimozione o cambio di recupero la coppia si ricontrolla. L'importazione e la proposta di Claude tengono le coppie valide e tolgono le altre, **senza bloccare la scheda**, con un avviso. Il campo è `abbinato: true` sulla seconda prescrizione (facoltativo: nessun cambio di formato dei dati).
 
