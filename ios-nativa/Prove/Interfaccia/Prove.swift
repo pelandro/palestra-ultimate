@@ -91,14 +91,14 @@ final class Flussi: Base {
     func testAttivita() {
         apri("demo"); vai("attivita/nuova"); foto("attivita-1")
         tocca(app.buttons["salva"], "Salva"); pausa(0.8); sano("attività salvata"); foto("attivita-2")
-        XCTAssertFalse(app.navigationBars["Nuova attività"].exists)
+        XCTAssert(app.buttons["Modifica"].exists, "dopo Salva non si vede l'attività")
     }
     func testNavigazione() {
         apri("demo")
         for t in ["Calendario", "Schede", "Progressi", "Profilo", "Oggi"] { app.tabBars.buttons[t].tap(); pausa(0.5); sano(t); XCTAssert(app.tabBars.buttons[t].isSelected, "\(t) non è attiva") }
         app.tabBars.buttons["Schede"].tap(); vai("schede/\(id("programs") { $0["isCurrent"] as? Bool == true })")
-        XCTAssert(app.navigationBars.buttons.element(boundBy: 0).exists); app.navigationBars.buttons.element(boundBy: 0).tap(); pausa(0.6)
-        XCTAssert(app.staticTexts["Schede"].exists, "indietro non riporta all'elenco"); sano("indietro")
+        XCTAssert(app.navigationBars.buttons.element(boundBy: 0).exists); app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssert(app.staticTexts["Schede"].waitForExistence(timeout: 6), "indietro non riporta all'elenco"); sano("indietro")
         app.buttons["Aggiungi: seduta o attività"].firstMatch.exists ? () : app.tabBars.buttons["Oggi"].tap()
         tocca(app.buttons["Aggiungi: seduta o attività"], "Aggiungi"); pausa(0.8); foto("menu-aggiungi")
     }
@@ -110,7 +110,13 @@ final class Flussi: Base {
     /// La schermata di blocco vera, con la seduta in corso.
     func testBlocco() {
         apri("demo", seduta: true); tocca(app.buttons["riprendi"], "Riprendi"); tocca(app.buttons["fatta"], "Fatta"); pausa(1.5)
+        let molla = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIDevice.shared.press(.home); pausa(2); foto("isola")
-        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); pausa(1.5); XCUIDevice.shared.press(.home); pausa(2.5); foto("blocco")
+        blocca(); pausa(2); blocca(); pausa(3) // spegne e riaccende
+        for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists { molla.buttons[n].tap(); pausa(1.5) }
+        foto("blocco")
+        XCTAssert(molla.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Equilibrio' OR label CONTAINS 'Seduta A'")).firstMatch.waitForExistence(timeout: 8), "la seduta non è sulla schermata di blocco")
     }
+    // il tasto laterale non ha un'interfaccia pubblica: serve solo a questa prova, mai nell'app
+    private func blocca() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
 }

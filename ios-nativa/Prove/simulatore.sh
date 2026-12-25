@@ -20,5 +20,7 @@ export TEST_RUNNER_FOTO="$F" TEST_RUNNER_SERIE="$GIRO" TEST_RUNNER_DATI="$RUNNER
 [ -n "$TESTO" ] && export TEST_RUNNER_TESTO="$TESTO"
 xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)" -destination "id=$ID" -only-testing:"ProveInterfaccia/$PROVE" > "$F/$GIRO.log" 2>&1
 ESITO=$?
+xcrun simctl spawn "$ID" log show --last 40m --style compact --predicate 'subsystem == "it.palestraultimate.app" OR (process == "PalestraWidget" AND messageType >= 16)' > "$F/$GIRO-registro.log" 2>/dev/null; grep -v "^Timestamp" "$F/$GIRO-registro.log" | tail -25 | cut -c1-260
+cp -r "$HOME/Library/Logs/DiagnosticReports" "$F/arresti" 2>/dev/null
 grep -E "Test Case .*(passed|failed)|error:|ACCESSIBILITA|Fatal error|crashed" "$F/$GIRO.log" | sort -u | cut -c1-300 | head -80
 exit $ESITO

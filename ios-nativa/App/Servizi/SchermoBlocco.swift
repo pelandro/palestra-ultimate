@@ -1,12 +1,14 @@
 import ActivityKit
 import Foundation
 import Nucleo
+import os
 
 /// La seduta sulla schermata di blocco e nella Dynamic Island. Che cosa mostrare lo decidono le regole condivise (core/schermoBlocco.js);
 /// qui si avvia, si aggiorna e si chiude, un comando alla volta e mai due volte la stessa cosa.
 @MainActor final class SchermoBlocco {
     private var coda = Task<Void, Never> {}
     private var ultimo: Json?
+    private static let registro = Logger(subsystem: "it.palestraultimate.app", category: "blocco")
 
     func mostra(_ j: Json) {
         guard j != ultimo else { return }
@@ -17,6 +19,7 @@ import Nucleo
     func fermo() async { await coda.value }
 
     private static func applica(_ j: Json) async {
+        registro.notice("comando: \(j["seduta"].esiste ? "mostra" : "chiudi", privacy: .public), consentite \(ActivityAuthorizationInfo().areActivitiesEnabled)")
         guard let nome = j["seduta"].testo, let iniziata = j["iniziata"].data, ActivityAuthorizationInfo().areActivitiesEnabled else {
             for a in Activity<SedutaAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
             return
@@ -27,6 +30,7 @@ import Nucleo
         for a in Activity<SedutaAttributes>.activities {
             if !trovata, a.attributes.seduta == nome, a.activityState == .active || a.activityState == .stale { trovata = true; await a.update(contenuto) } else { await a.end(nil, dismissalPolicy: .immediate) }
         }
-        if !trovata { _ = try? Activity.request(attributes: SedutaAttributes(seduta: nome), content: contenuto, pushType: nil) }
+        guard !trovata else { return }
+        do { _ = try Activity.request(attributes: SedutaAttributes(seduta: nome), content: contenuto, pushType: nil); registro.notice("attività avviata") } catch { registro.error("attività non avviata: \(String(describing: error), privacy: .public)") }
     }
 }
