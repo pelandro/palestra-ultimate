@@ -43,37 +43,37 @@ struct RecuperoLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     Anello(stato: context.state, recupero: recupero(context), spessore: 5, simbolo: 18)
                         .frame(width: 46, height: 46)
-                        .padding(.leading, 4)
+                        .padding(.leading, 8)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Tempo(stato: context.state, recupero: recupero(context))
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .foregroundStyle(recupero(context) ? Tinta.lime : .white)
                         .frame(maxWidth: 92, minHeight: 46, alignment: .trailing)
-                        .padding(.trailing, 4)
+                        .padding(.trailing, 8)
                 }
-                DynamicIslandExpandedRegion(.center) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(etichetta(context)).font(.caption.weight(.semibold))
-                            .foregroundStyle(context.state.fine != nil ? Tinta.lime : .secondary)
-                        Text(context.state.esercizio).font(.system(.headline, design: .rounded)).minimumScaleFactor(0.75)
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-                }
+                // lo spazio al centro è sotto la fotocamera: il testo sta tutto nella parte bassa, a tutta larghezza
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(context.state.dettaglio).fontWeight(.semibold).minimumScaleFactor(0.8)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(context.state.esercizio).font(.system(.title3, design: .rounded).weight(.bold)).minimumScaleFactor(0.75)
+                                .layoutPriority(1)
+                            Spacer(minLength: 8)
+                            Text(etichetta(context)).font(.subheadline.weight(.semibold))
+                                .foregroundStyle(context.state.fine != nil ? Tinta.lime : .secondary)
+                        }
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(context.state.dettaglio).fontWeight(.medium).minimumScaleFactor(0.8).layoutPriority(1)
                             Spacer(minLength: 8)
                             Conteggio(stato: context.state)
                         }
                         .font(.subheadline)
-                        .lineLimit(1)
-                        Serie(stato: context.state)
+                        Serie(stato: context.state).padding(.top, 7).padding(.horizontal, 6)
                     }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 4)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 2)
+                    .padding(.bottom, 6)
                 }
             } compactLeading: {
                 Anello(stato: context.state, recupero: recupero(context), spessore: 3, simbolo: 9)
@@ -103,7 +103,7 @@ struct RecuperoLiveActivity: Widget {
     }
 
     private func etichetta(_ context: ActivityViewContext<RecuperoAttributes>) -> String {
-        if recupero(context) { return "Recupero, poi" }
+        if recupero(context) { return "Recupero" }
         return context.state.fine != nil ? "Tocca a te" : context.attributes.seduta
     }
 }
@@ -216,10 +216,11 @@ private struct BloccoSchermo: View {
                     Text(stato.dettaglio).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85)).minimumScaleFactor(0.8)
                 }
                 .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true) // altrimenti l'altezza dell'anello rimpicciolisce il nome
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 1) {
                     Tempo(stato: stato, recupero: recupero)
-                        .font(.system(size: recupero ? 38 : 26, weight: .bold, design: .rounded))
+                        .font(.system(size: recupero ? 38 : 30, weight: .bold, design: .rounded))
                         .foregroundStyle(recupero ? Tinta.lime : .white)
                     Conteggio(stato: stato).font(.footnote)
                 }

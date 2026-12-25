@@ -17,8 +17,8 @@ struct AnteprimaApp: App {
         let finito = nome == "finito"
         let stato = RecuperoAttributes.ContentState(
             iniziata: ora.addingTimeInterval(-24 * 60),
-            inizio: recupero ? ora.addingTimeInterval(-60) : finito ? ora.addingTimeInterval(-181) : nil,
-            fine: recupero ? ora.addingTimeInterval(120) : finito ? ora.addingTimeInterval(-1) : nil,
+            inizio: recupero ? ora.addingTimeInterval(-60) : finito ? ora.addingTimeInterval(-175) : nil,
+            fine: recupero ? ora.addingTimeInterval(120) : finito ? ora.addingTimeInterval(4) : nil, // «finito»: scade da solo, come nell'app
             esercizio: finito ? "Stacco rumeno a una gamba" : "Back squat",
             dettaglio: finito ? "Serie 1 di 3 · 26,5 kg × 8 per lato" : "Serie 3 di 4 · 87,5 kg × 6",
             fatte: finito ? 14 : 8,

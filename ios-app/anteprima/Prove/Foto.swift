@@ -10,7 +10,7 @@ final class Foto: XCTestCase {
             app.launch()
             sleep(3)
             XCUIDevice.shared.press(.home)
-            sleep(3)
+            sleep(stato == "recupero" ? 4 : 12) // la prima volta la vista ci mette un po'; «finito» deve scadere
             try salva("\(stato)-1-isola")
             molla.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
             sleep(1)
@@ -21,6 +21,8 @@ final class Foto: XCTestCase {
             sleep(2)
             blocca() // riaccende lo schermo
             sleep(3)
+            let consenti = molla.buttons["Allow"]
+            if consenti.exists { consenti.tap(); sleep(2) }
             try salva("\(stato)-3-blocco")
             XCUIDevice.shared.press(.home)
             sleep(2)
