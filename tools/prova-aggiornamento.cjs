@@ -59,8 +59,9 @@ require('assert').ok(['chromium', 'webkit'].includes(MOTORE), `MOTORE deve esser
   server = creaServer();
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   await page.reload();
-  await page.waitForTimeout(2500);
-  // il service worker nuovo non ricarica da solo: propone l'aggiornamento
+  // il service worker nuovo non ricarica da solo: propone l'aggiornamento. Si aspetta l'avviso, non un tempo fisso: su una macchina carica
+  // 2,5 secondi non bastavano a installare la versione nuova e la prova falliva senza motivo.
+  await page.locator('.banner-update').waitFor({ timeout: 20000 }).catch(() => {});
   const banner = await page.locator('.banner-update').count();
   if (banner) { console.log('   avviso «Aggiornamento disponibile» mostrato'); await page.locator('.banner-update').getByRole('button', { name: 'Aggiorna' }).click(); await page.waitForTimeout(2500); }
   await page.reload();

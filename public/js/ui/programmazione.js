@@ -68,6 +68,8 @@ export function spiegaProposta(entry, { nome } = {}) {
       corpo.push(section('Dal massimale', {}, h('p', { class: 'muted' }, c.formulaNota)));
     }
     corpo.push(section('Massimali e carichi', { info: NOTA_RIFERIMENTI }, blocchiRiferimento(c)));
+    // il criterio scritto nella scheda: in seduta sta qui (nella card dell'esercizio si vede solo la prima volta)
+    if (entry.plan?.loadCriterion) corpo.push(section('Come scegliere il carico', {}, h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, entry.plan.loadCriterion))));
     for (const n of c.riferimento?.note || []) corpo.push(notice('info', n));
     if (c.fase && !['lontano', 'senza-calendario'].includes(c.fase)) corpo.push(notice('warn', 'La fase del calendario può consigliare di non salire: è già considerata nella proposta.'));
     return h('div', null, sheetBar(nome || entry.exerciseName, { onClose: close }), ...corpo);

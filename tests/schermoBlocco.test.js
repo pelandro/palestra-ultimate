@@ -71,3 +71,24 @@ test('i campi che manda la pagina sono quelli che l\'app per iPhone legge e most
   const pagina = fs.readFileSync(new URL('../public/js/ui/piattaforma.js', import.meta.url), 'utf8');
   for (const m of ['attivitaSeduta', 'chiudiAttivita']) { assert.ok(pagina.includes(`'${m}'`), m); assert.ok(nativo.includes(`CAPPluginMethod(name: "${m}"`), m); }
 });
+
+test('l\'ordine lo decide chi si allena: si resta sull\'esercizio cominciato, poi si riprende da ciò che è rimasto indietro', () => {
+  const s = (id, at) => ({ id, done: !!at, doneAt: at || null, deletedAt: null });
+  const e = (id, sets, plan = {}) => ({ id, exerciseId: id, laterality: 'bilaterale', plan, sets });
+  const ore = (m) => `2026-01-10T10:${m}:00.000Z`;
+  // niente ancora fatto: dal primo
+  assert.equal(serieDaFare({ entries: [e('a', [s('a1'), s('a2')]), e('b', [s('b1'), s('b2')])] }), 'a1');
+  // rack occupato: si comincia da B e si resta su B
+  assert.equal(serieDaFare({ entries: [e('a', [s('a1'), s('a2')]), e('b', [s('b1', ore('01')), s('b2')])] }), 'b2');
+  // finito B si torna ad A, anche se cominciato e lasciato a metà
+  assert.equal(serieDaFare({ entries: [e('a', [s('a1', ore('00')), s('a2')]), e('b', [s('b1', ore('01')), s('b2', ore('03'))]), e('c', [s('c1')])] }), 'a2');
+  // conta l'ultima serie fatta, non l'ultimo esercizio dell'elenco
+  assert.equal(serieDaFare({ entries: [e('a', [s('a1', ore('09')), s('a2')]), e('b', [s('b1', ore('01')), s('b2')])] }), 'a2');
+  // superset cominciato fuori ordine: si resta nella coppia, a giri
+  const coppia = [e('z', [s('z1')]), e('a', [s('a1', ore('05')), s('a2')]), e('b', [s('b1'), s('b2')], { abbinato: true })];
+  assert.equal(serieDaFare({ entries: coppia }), 'b1');
+  // un esercizio terminato prima («Termina qui») non trattiene
+  assert.equal(serieDaFare({ entries: [e('a', [s('a1')]), { ...e('b', [s('b1', ore('01')), s('b2')]), stopped: true }] }), 'a1');
+  // sedute vecchie senza l'orario della serie: come sempre, dal primo
+  assert.equal(serieDaFare({ entries: [e('a', [s('a1')]), e('b', [{ ...s('b1'), done: true }, s('b2')])] }), 'a1');
+});

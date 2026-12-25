@@ -6,7 +6,18 @@ Prova **due volte** ogni voce dove indicato: in **Safari** e con l'app **install
 
 Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno con notch (X–14) e, se possibile, un iPhone SE o altro schermo piccolo (320–375 pt). iOS aggiornato e, se hai la versione precedente, anche quella.
 
-## 00000000000. Novità della 0.58.0 (da provare per prime)
+## 000000000000. Novità della 0.59.0 (da provare per prime)
+Mai provate su un iPhone vero.
+
+- [ ] **Riordino con il dito**: in «Modifica scheda» trascina un esercizio dalla maniglia a destra: la pagina non scorre con lui, le altre righe si spostano, vicino al bordo l'elenco scorre da solo. Con un secondo dito o una notifica il gesto si annulla.
+- [ ] **Superset sciolto**: sposta un esercizio in mezzo a una coppia: compare l'avviso e «Annulla» rimette tutto com'era.
+- [ ] **«−» e «+»**: nell'editor, nelle attività e a fine seduta i tocchi rapidi non ingrandiscono la pagina; toccando il numero si apre la tastiera e il recupero si scrive in secondi.
+- [ ] **Seduta prevista**: da Oggi («⋯» o «e altri N») e dal Calendario si apre lo stesso pannello; «Inizia», «Sposta» e «Salta» si raggiungono con il pollice.
+- [ ] **Ordine libero in seduta**: comincia dal terzo esercizio: dopo ogni «Fatta» resta lì fino all'ultima serie, poi torna al primo rimasto indietro (anche sulla schermata di blocco).
+- [ ] **Fine seduta e «Come stai oggi?»** stanno in una schermata, senza scorrere, anche con il testo un po' più grande.
+- [ ] **Giorni della settimana**: nei sette cerchi (editor, guida, «Questa settimana è diversa») si tocca sempre il giorno giusto.
+
+## 00000000000. Novità della 0.58.0
 Mai provate su un iPhone vero: la schermata di blocco è scritta ma qui non si può né compilare né vedere.
 
 - [ ] **Schermata di blocco, tutta la seduta** (solo app da TestFlight, iOS 16.2 o successivo): inizia una seduta e blocca il telefono: ci sono nome della seduta, esercizio, «Serie 1 di …» con peso e ripetizioni, durata che scorre e serie fatte.

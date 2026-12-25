@@ -1,6 +1,7 @@
 // Dati e azioni condivise da Oggi, Calendario e suggerimenti: sedute previste e svolte, attività.
 import { apriSettimana } from './settimana.js';
-import { h, openSheet, sheetBar, chooseAction, toast } from './kit.js';
+import { apriSedutaPrevista } from './sedutaPrevista.js';
+import { h, openSheet, sheetBar, chooseAction, toast, list, rigaNumero, scalaSforzo } from './kit.js';
 import { planInRange, hasSchedule } from '../core/pianificazione.js';
 import { eventsOn } from '../core/eventi.js';
 import { campoPrevisti, ultimiMinutiCampo } from '../core/campo.js';
@@ -92,12 +93,9 @@ function campoFatto(ctx, date) {
     ctx.repo.listEvents().then((events) => {
       let rpe = null;
       openSheet((close) => {
-        const minuti = h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Minuti di allenamento', value: ultimiMinutiCampo(events) ?? '' });
-        const box = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo percepito da 1 a 10' });
-        const disegna = () => box.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => h('button', { 'aria-pressed': String(rpe === x), onClick: () => { rpe = rpe === x ? null : x; disegna(); } }, String(x))));
-        disegna();
+        let minuti = ultimiMinutiCampo(events) ?? null;
         const salva = async () => {
-          const m = Number(String(minuti.value).replace(',', '.'));
+          const m = Number(minuti);
           try {
             const e = await ctx.repo.saveEvent({ type: 'ultimate', date, status: 'svolto', actual: { durationMin: m > 0 ? m : null, rpe } });
             close(); undoToast('Allenamento registrato', async () => { await ctx.repo.deleteEvent(e.id); ctx.render(); }); resolve(e); ctx.render();
@@ -105,9 +103,8 @@ function campoFatto(ctx, date) {
         };
         return h('div', null, sheetBar('Allenamento fatto', { onCancel: () => { close(); resolve(null); }, onDone: salva, doneLabel: 'Salva' }),
           h('p', { class: 'muted mb-3' }, formatDate(date, { weekday: true })),
-          h('label', { class: 'field' }, h('span', null, 'Minuti'), minuti),
-          h('div', { class: 'flabel mt-3' }, 'Sforzo percepito (RPE 1–10, facoltativo)'), box,
-          h('p', { class: 'foot mt-2' }, 'Minuti e fatica entrano nel carico della settimana. Se li lasci vuoti l\'allenamento conta solo come fatto.'));
+          scalaSforzo({ onChange: (v) => { rpe = v; } }),
+          list(rigaNumero('Durata (min)', { valore: minuti, passo: 5, min: 5, max: 600, nome: 'Minuti di allenamento', onChange: (v) => { minuti = v; } })));
       }, { onClose: () => resolve(null), label: 'Allenamento fatto' });
     });
   });
@@ -188,23 +185,11 @@ export async function faiOggi(ctx, occ) {
   });
 }
 
-// ---- Un solo menu per una seduta prevista, con le voci adatte al giorno (Oggi, Calendario e suggerimenti lo usano tutti):
-// passata → «Registra la seduta svolta»; oggi → «Inizia»; futura → «Falla oggi». Sempre: sposta e segna come saltata.
+// ---- Un solo pannello per una seduta prevista (ui/sedutaPrevista.js): esercizi e azioni adatte al giorno. Con un esito già scritto restano le
+// azioni sull'esito.
 export async function menuOccorrenza(ctx, o) {
   if (o.workoutId || ['saltata', 'spostata'].includes(o.status)) return openOccurrence(ctx, o);
-  const today = dateStr();
-  const futura = o.date > today;
-  const v = await chooseAction(`${o.sessionName} · ${formatDate(o.date, { weekday: true })}`, [
-    { label: futura ? 'Falla oggi (la sposto a oggi)' : o.date < today ? 'Registra la seduta svolta' : 'Inizia la seduta', value: 'open', icon: 'play' },
-    { label: 'Sposta a un altro giorno', value: 'move', icon: 'sposta' },
-    { label: 'Segna come saltata', value: 'skip', icon: 'salta' },
-    { label: 'Questa settimana è diversa…', value: 'settimana', icon: 'calendario' },
-  ]);
-  if (v === 'settimana') return apriSettimana(ctx);
-  if (v === 'open') return futura ? faiOggi(ctx, o) : openOccurrence(ctx, o);
-  if (v === 'move') return moveOccurrence(ctx, o);
-  if (v === 'skip') return skipOccurrence(ctx, o);
-  return null;
+  return apriSedutaPrevista(ctx, o);
 }
 
 // ---- «+»: lo stesso menu in Oggi e in tutto il Calendario, con il giorno di cui si sta guardando (la data è già quella giusta nei moduli).
@@ -218,12 +203,10 @@ export async function menuAggiungi(ctx, date = dateStr()) {
     { label: 'Torneo o partita', value: 'torneo', icon: 'trofeo' },
     { label: 'Risultato di un test', value: 'test', icon: 'cronometro' },
     { label: 'Altra attività o riposo', value: 'altro', icon: 'calendario' },
-    { label: 'Questa settimana è diversa…', value: 'settimana', icon: 'regola' },
   ].filter(Boolean));
   if (v === 'seduta') return conControlloSeduta(ctx, async () => { const w = await startFree(ctx.repo, date === today ? {} : { date }); ctx.go(`#/seduta/${w.id}`); });
   if (v === 'ultimate' || v === 'corsa' || v === 'torneo') return ctx.go(`#/attivita/nuova?data=${date}&tipo=${v}`);
   if (v === 'test') return ctx.go(`#/progressi/test?nuovo=1${date === today ? '' : `&data=${date}`}`);
-  if (v === 'settimana') return apriSettimana(ctx);
   if (v === 'altro') return ctx.go(`#/attivita/nuova?data=${date}`);
   return null;
 }
@@ -266,7 +249,7 @@ export function skipOccurrence(ctx, occ) {
   return new Promise((resolve) => {
     let motivo = '';
     openSheet((close) => {
-      const chips = h('div', { class: 'chips', style: 'flex-wrap:wrap;overflow:visible' });
+      const chips = h('div', { class: 'chips wrap' });
       const note = h('input', { type: 'text', placeholder: 'Nota (facoltativa)', 'aria-label': 'Nota sul motivo' });
       const draw = () => chips.replaceChildren(...MOTIVI.map((m) => h('button', { class: 'chip', 'aria-pressed': String(motivo === m), onClick: () => { motivo = motivo === m ? '' : m; draw(); } }, m)));
       draw();

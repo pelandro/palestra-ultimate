@@ -1,5 +1,5 @@
 // Chiusura della seduta: il foglio dell'esito e il riepilogo a seduta chiusa (prima stavano in seduta.js).
-import { h, openSheet, askConfirm, toast, segmented, sheetBar, cardHead, misure, icon } from './kit.js';
+import { h, openSheet, askConfirm, toast, segmented, sheetBar, cardHead, misure, icon, list, rigaNumero, scalaSforzo } from './kit.js';
 import { finishWorkout, suggestStatus, visibleSets, elapsedMs, minutesOf } from '../core/workout.js';
 import { workoutSummary, kgFmt, isCounted, countedSets, numeroIt } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
@@ -17,38 +17,33 @@ export function apriEsito({ w, live, persist, onSalvata }) {
   let status = suggested;
   let srpe = w.sessionRpe;
   openSheet((close, cancel) => {
-    const opts = [['completata', 'Ho fatto tutto quello che era previsto.'], ['parziale', 'Ho fatto una parte: restano registrate le serie svolte.'], ['saltata', 'Non ho svolto la seduta.']];
-    const noteIn = h('textarea', { placeholder: 'Come è andata, motivo se non l\'hai fatta, sensazioni…', 'aria-label': 'Note sulla seduta' }, w.note || '');
+    const noteIn = h('textarea', { rows: 1, class: 'campo-nota', placeholder: 'Nota', 'aria-label': 'Note sulla seduta' }, w.note || '');
     // da chiudere: il tempo realmente trascorso con la seduta aperta; già chiusa: la durata registrata
     const auto = live() ? minutesOf(elapsedMs(w, Date.now())) : w.durationMin ?? '';
     // seduta lasciata aperta: se dall'ultima serie è passato del tempo, si propone la durata fino a lì (correggibile)
     const fineSerie = Math.max(0, ...w.entries.flatMap((e) => e.sets).map((x) => Date.parse(x.doneAt || '') || 0));
     const fermata = live() && fineSerie > 0 && Date.now() - fineSerie > par('durata.pausaFinaleMin') * 60000;
     const proposta = fermata ? minutesOf(elapsedMs(w, fineSerie)) : auto;
-    const durIn = h('input', { type: 'text', inputmode: 'numeric', value: proposta, 'aria-label': 'Durata in minuti' });
+    let durata = Number(proposta) || null;
+    const rigaDurata = rigaNumero('Durata (min)', { valore: durata, passo: 5, min: 5, max: 600, nome: 'Durata in minuti', onChange: (v) => { durata = v; } });
     const durNote = fermata ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Ultima serie alle ${new Date(fineSerie).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}: propongo ${proposta} minuti (il cronometro ne segna ${auto}).`)
       : live() && auto >= 180 ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Il cronometro è rimasto acceso a lungo: controlla che la durata sia quella dell\'allenamento e correggila se serve.') : null;
-    // l'esito è un controllo a tre voci con la spiegazione di quella scelta sotto; con «Saltata» sforzo e durata non servono
+    // (0.59.0) prima lo sforzo, l'unica cosa che l'app non sa già: durata ed esito sono proposti. Con «Saltata» sforzo e durata non
+    // servono: si spengono sul posto, senza spostare il comando appena toccato.
+    const { fatte, previste } = conteggioSeduta(w);
     const spiega = h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0', 'aria-live': 'polite' });
-    const dettagli = h('div');
+    const dettagli = h('div', { class: 'fine-dettagli' });
     const aggiorna = () => {
-      const d = opts.find(([k]) => k === status)[1];
-      spiega.textContent = d + (status === suggested && live() ? ' Suggerito in base alle serie svolte.' : '');
-      // una seduta saltata non conta mai come lavoro svolto: con serie già fatte lo si dice subito, prima di salvare
-      const fatte = conteggioSeduta(w).fatte;
-      if (status === 'saltata' && fatte > 0) spiega.textContent += ` Hai già fatto ${fatte} serie: con «Saltata» non contano in volume, record e carico. Per tenerle scegli «Parziale».`;
-      dettagli.hidden = status === 'saltata';
+      spiega.textContent = [previste ? `${fatte} serie su ${previste}.` : fatte ? `${fatte} serie.` : null,
+        // una seduta saltata non conta mai come lavoro svolto: con serie già fatte lo si dice subito, prima di salvare
+        status === 'saltata' && fatte > 0 ? 'Con «Saltata» non contano in volume, record e carico: per tenerle scegli «Parziale».' : null].filter(Boolean).join(' ');
+      dettagli.inert = status === 'saltata';
     };
-    const seg = segmented([['completata', 'Completata'], ['parziale', 'Parziale'], ['saltata', 'Saltata']], status, (v) => { status = v; aggiorna(); }, 'Esito della seduta', { piccolo: true });
+    const seg = segmented([['completata', 'Completata'], ['parziale', 'Parziale'], ['saltata', 'Saltata']], status, (v) => { status = v; aggiorna(); }, 'Esito della seduta');
     aggiorna();
-    const rpeRow = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': 'Sforzo della seduta da 1 a 10' });
-    const drawR = () => rpeRow.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => h('button', { 'aria-pressed': String(srpe === v), onClick: () => { srpe = srpe === v ? null : v; drawR(); } }, String(v))));
-    drawR();
     const save = async () => {
-      const fatte = conteggioSeduta(w).fatte;
       if (status === 'saltata' && fatte > 0 && !(await askConfirm({ title: 'Segnare la seduta come saltata?', text: `Hai ${fatte} ${fatte === 1 ? 'serie fatta' : 'serie fatte'}: una seduta saltata non conta come lavoro svolto, quindi non entrano in volume, record e carico. Per tenerle scegli «Parziale».`, ok: 'Segna come saltata', danger: true }))) return;
-      const dm = parseInt(String(durIn.value).replace(/[^\d]/g, ''), 10);
-      const manual = Number.isFinite(dm) && dm > 0 && dm !== auto ? dm : null; // corretta a mano
+      const manual = Number.isFinite(durata) && durata > 0 && Math.round(durata) !== auto ? Math.round(durata) : null; // corretta a mano
       const nw = live() ? finishWorkout(w, status, nowIso(), { durationMin: manual }) : { ...w, status, updatedAt: nowIso(), ...(manual ? { durationMin: manual, activeMs: manual * 60000 } : {}) };
       close();
       const ok = await persist({ ...nw, sessionRpe: status === 'saltata' ? null : srpe, note: noteIn.value.trim(), rest: null });
@@ -58,12 +53,12 @@ export function apriEsito({ w, live, persist, onSalvata }) {
     };
     // (append di DOM scrive «null» per un valore assente: gli elementi facoltativi si filtrano)
     dettagli.append(...[
-      h('div', { class: 'group-h' }, 'Quanto è stata dura? (RPE 1–10, facoltativo)'), rpeRow,
-      h('div', { class: 'group-h' }, 'Durata (minuti)'), durIn, durNote,
-      h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Con sforzo e durata l\'app calcola il carico della seduta (RPE × minuti), solo se li inserisci.')].filter(Boolean));
-    return h('div', null, sheetBar(live() ? 'Esito' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
-      seg, spiega, dettagli,
-      h('div', { class: 'group-h' }, 'Note'), noteIn);
+      scalaSforzo({ valore: srpe, nome: 'Sforzo della seduta da 1 a 10', onChange: (v) => { srpe = v; } }),
+      list(rigaDurata), durNote].filter(Boolean));
+    return h('div', null, sheetBar(live() ? 'Com\'è andata?' : 'Esito della seduta', { onCancel: cancel, onDone: save, doneLabel: 'Salva' }),
+      dettagli,
+      h('div', { class: 'mt-4' }, seg), spiega,
+      h('div', { class: 'mt-4' }, noteIn));
   }, { label: 'Termina seduta', guard: true });
 }
 

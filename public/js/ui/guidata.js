@@ -117,7 +117,7 @@ export async function view(ctx) {
 
   // esercizi obiettivo: si scelgono dallo stesso elenco del catalogo, al massimo due
   const esercizioObiettivo = () => {
-    const box = h('div', { class: 'chips', style: 'flex-wrap:wrap;padding:var(--sp-2) 0', role: 'group', 'aria-label': 'Esercizi obiettivo' });
+    const box = h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Esercizi obiettivo' });
     const disegna = () => {
       const scelti = r.eserciziObiettivo || [];
       box.replaceChildren(...scelti.map((id) => h('button', { type: 'button', class: 'chip', 'aria-label': `Togli ${exMap.get(id)?.name || id} dagli esercizi obiettivo`, onClick: () => { cambia('eserciziObiettivo', scelti.filter((x) => x !== id)); disegna(); } }, `${exMap.get(id)?.name || id} ✕`)),
@@ -132,7 +132,7 @@ export async function view(ctx) {
 
   // mesi della stagione: dodici pulsanti come nel profilo (facoltativo)
   const mesi = (k, label) => {
-    const box = h('div', { class: 'chips', role: 'group', 'aria-label': label, style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
+    const box = h('div', { class: 'chips wrap', role: 'group', 'aria-label': label });
     const disegna = () => box.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
       const m = i + 1;
       const attivo = (r[k] || []).includes(m);
@@ -264,7 +264,12 @@ export async function view(ctx) {
     replace(anteprima);
   }
 
+  const intro = h('p', { class: 'foot mt-2' }, 'Cinque passi per una bozza da modificare, senza AI. Si parte dal tuo profilo, che cambia solo se salvi le risposte.');
+  const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
+  const avviso = h('div', null, mancanti.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, `Nel profilo mancano: ${mancanti.join(' e ')}. La bozza sarà più generica. `, h('a', { href: '#/profilo/dati' }, 'Completa il profilo'))) : null);
   function disegna() {
+    // introduzione e avviso si leggono una volta, all'inizio o nel riepilogo: nei passi e sopra la bozza allontanavano solo le domande
+    intro.hidden = avviso.hidden = !(passo === RIEPILOGO || (passo === 0 && !daRiepilogo));
     if (passo < PASSI.length) return disegnaPasso();
     if (passo === RIEPILOGO) return disegnaRiepilogo();
     replace(domande, h('button', { class: 'btn sm plain pl-1 mt-2', onClick: () => vaiA(RIEPILOGO) }, icon('indietro'), 'Modifica le risposte'));
@@ -322,7 +327,7 @@ export async function view(ctx) {
           h('b', null, 'Da verificare nella prima settimana'),
           ...conflitti.slice(0, 3).map((c) => h('p', { class: 'foot mt-1' }, c.testo)))) : null,
         ...draft.sessions.map((s, si) => h('div', { class: 'card' },
-          cardHead('schede', s.name, { when: [s.weekdays?.length ? formatDate(calendario.find((o) => o.sessionId === s.id)?.date || oggi, { weekday: true }) : 'senza giorno', `~${durataSeduta(s, exMap).minuti} min`].join(' · ') }),
+          cardHead('schede', s.name, { when: [s.weekdays?.length ? formatDate(calendario.find((o) => o.sessionId === s.id)?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap).minuti}\u00a0min`].join(' · ') }),
           focus.get(s.id) ? h('p', { class: 'foot muted mt-1' }, focus.get(s.id)) : null,
           h('div', { class: 'list mt-2' }, s.exercises.map((pe) => {
             const ex = exMap.get(pe.exerciseId);
@@ -368,11 +373,10 @@ export async function view(ctx) {
   }
 
   disegna();
-  const mancanti = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
   // (0.42.0) titolo grande come le altre schermate principali e una frase sola in testa (prima erano due, una per schermata)
   return page({ title: 'Crea con la guida', back: { href: '#/schede', label: 'Schede' } },
-    h('p', { class: 'foot mt-2' }, 'Cinque passi per una bozza da modificare, senza AI. Si parte dal tuo profilo, che cambia solo se salvi le risposte.'),
-    mancanti.length ? h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, `Nel profilo mancano: ${mancanti.join(' e ')}. La bozza sarà più generica. `, h('a', { href: '#/profilo/dati' }, 'Completa il profilo'))) : null,
+    intro,
+    avviso,
     domande,
     anteprima);
 }

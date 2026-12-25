@@ -118,7 +118,7 @@ export async function giornataTest(ctx) {
     const righe = h('div');
     const disegna = () => replace(righe, list(...ordinati.map((t) => h('label', { class: 'cell' },
       h('div', { class: 'grow' }, h('div', { class: 't' }, t.label), h('div', { class: 's' }, ultimaVolta.has(t.id) ? `Ultima volta ${formatDate(ultimaVolta.get(t.id))}` : 'Mai registrato')),
-      h('input', { type: 'checkbox', checked: scelti.has(t.id), 'aria-label': t.label, onChange: (e) => { if (e.target.checked) scelti.add(t.id); else scelti.delete(t.id); } })))));
+      h('input', { type: 'checkbox', class: 'scelta-cerchio', checked: scelti.has(t.id), 'aria-label': t.label, onChange: (e) => { if (e.target.checked) scelti.add(t.id); else scelti.delete(t.id); } })))));
     disegna();
     return h('div', null, sheetBar('Giornata dei test', { onCancel: () => close(), doneLabel: 'Inizia', onDone: () => { const coda = ordinati.filter((t) => scelti.has(t.id)).map((t) => t.id); if (!coda.length) { toast('Scegli almeno un test'); return; } close(); eseguiCoda(ctx, coda); } }),
       h('p', { class: 'foot mb-3' }, 'Scegli i test da fare oggi: li registri uno dopo l\'altro, con lo stesso metodo dell\'ultima volta e un recupero tra le prove.'),

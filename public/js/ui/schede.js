@@ -3,13 +3,14 @@ import { testoVariazione } from '../core/progressione.js';
 import { scopiPer, applicaScopo, ritmoDi, durataRitmo } from '../core/isometrie.js';
 import { rigaBlocco } from './blocco.js';
 import { apriNuovoBlocco } from './nuovoBlocco.js';
-import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, switchEl, info, apribile } from './kit.js';
+import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, groupH, info, apribile, elencoApribile, riga, rigaInterruttore, rigaNumero, tempoBreve, leggiTempo } from './kit.js';
+import { maniglia } from './riordina.js';
 import { replace } from './dom.js';
 import { emptySession, describePlan, erroreCampiPrescrizione, validateProgramDraft, nextSessionIndex, duplicaSeduta, nomeCopia } from '../core/programs.js';
 import { nextPlanned } from '../core/pianificazione.js';
 import { loadData, planFor, openOccurrence, avviaSedutaScheda } from './azioni.js';
 import { durataSeduta, NOTA_DURATA } from '../core/durata.js';
-import { showExercise, CAT_ICON, undoToast } from './comuni.js';
+import { showExercise, CAT_ICON, undoToast, etichetteSuperset } from './comuni.js';
 import { resocontoPrimaDelCambio } from './resoconto.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
@@ -21,7 +22,7 @@ import { volumeSostenuto } from '../core/sostenuto.js';
 import { gareVicine } from '../core/fase.js';
 import { elencoControlli } from './controlli.js';
 import { ruoloDi } from '../core/catalog.js';
-import { compatibili, normalizza } from '../core/superset.js';
+import { compatibili, normalizza, dopoSpostamento } from '../core/superset.js';
 import { ammetteLeggere, ammetteLibera, erroreSerieDiverse } from '../core/serieDiverse.js';
 import { p as par } from '../core/parametri.js';
 import { flip } from './movimento.js';
@@ -53,7 +54,7 @@ async function prossimaSeduta(repo, prog, v) {
 function testiSeduta(s, { prossima, exMap, recupero }) {
   const d = s.exercises.length ? durataSeduta(s, exMap, { recuperoPredefinito: recupero }) : null;
   const n = s.exercises.length;
-  return { durata: d, testo: [prossima?.id === s.id ? prossima.quando : null, s.weekdays?.length && !(prossima?.id === s.id && prossima.occ && s.weekdays.length === 1) ? giorniTesto(s.weekdays) : null, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`, d ? `≈ ${d.minuti} min` : null].filter(Boolean).join(' · ') };
+  return { durata: d, testo: [prossima?.id === s.id ? prossima.quando : null, s.weekdays?.length && !(prossima?.id === s.id && prossima.occ && s.weekdays.length === 1) ? giorniTesto(s.weekdays) : null, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`, d ? `≈\u00a0${d.minuti}\u00a0min` : null].filter(Boolean).join(' · ') };
 }
 const iniziaBtn = (ctx, prog, v, s, prossima) => (!s.exercises.length ? null
   : h('button', { class: prossima?.id === s.id ? 'btn primary sm' : 'btn sm plain inizia-seduta', 'aria-label': `Inizia ${s.name}`,
@@ -78,7 +79,7 @@ export async function list_(ctx) {
   } else {
     const cur = programs.find((p) => p.isCurrent);
     const versioneDi = (p) => p.versions.find((x) => x.id === p.activeVersionId) || p.versions[p.versions.length - 1];
-    const riga = (p) => {
+    const rigaScheda = (p) => {
       const v = versioneDi(p);
       const days = [...new Set(v.sessions.flatMap((x) => x.weekdays || []))];
       return cell({ icon: 'schede', tint: 't-gym', tileLg: true, title: p.name, bold: true,
@@ -93,7 +94,7 @@ export async function list_(ctx) {
       const recupero = (await repo.getSettings()).restDefaultSec;
       // (0.48.0) le sedute della scheda attuale si vedono subito, con la prossima in evidenza: un passaggio in meno
       const rigaSeduta = (s) => h('div', { class: `cell seduta-scheda${prossima.id === s.id ? ' prossima' : ''}` },
-        h('a', { class: 'grow', href: `#/schede/${cur.id}`, style: 'color:inherit;text-decoration:none;min-height:44px' }, h('div', { class: 't' }, s.name), h('div', { class: 's' }, testiSeduta(s, { prossima, exMap, recupero }).testo)),
+        h('a', { class: 'grow', href: `#/schede/${cur.id}?s=${s.id}`, style: 'color:inherit;text-decoration:none;min-height:44px' }, h('div', { class: 't' }, s.name), h('div', { class: 's' }, testiSeduta(s, { prossima, exMap, recupero }).testo)),
         iniziaBtn(ctx, cur, v, s, prossima));
       // (0.42.0) la scheda si apre toccandola (prima c'era anche «Apri»)
       root.append(section('Scheda attuale', {}, list(
@@ -101,7 +102,7 @@ export async function list_(ctx) {
         ...v.sessions.map(rigaSeduta))));
     }
     const others = programs.filter((p) => p.id !== cur?.id);
-    if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(riga))));
+    if (others.length) root.append(section(cur ? 'Altre schede' : 'Le tue schede', {}, list(...others.map(rigaScheda))));
     // (0.42.0) i modi di creare una scheda stanno nel «+» in alto: niente riga che lo ripete
   }
   if (archived.length) {
@@ -110,20 +111,6 @@ export async function list_(ctx) {
   return root;
 }
 export { list_ as list };
-
-// Superset della seduta come lettere: la prima coppia A1/A2, la seconda B1/B2… (`abbinato` sta sulla seconda prescrizione).
-function etichetteSuperset(esercizi) {
-  const out = [];
-  let lettera = 0;
-  esercizi.forEach((pe, i) => {
-    if (pe.abbinato && i > 0) {
-      const L = String.fromCharCode(65 + lettera++);
-      out[i - 1] = { etichetta: `${L}1`, posto: 'primo' };
-      out[i] = { etichetta: `${L}2`, posto: 'secondo' };
-    }
-  });
-  return out;
-}
 
 const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata' };
 
@@ -140,8 +127,9 @@ const vistaScheda = new Map();
 // Sedute aperte nel dettaglio: all'inizio solo la prossima (o l'unica); le altre sono una riga.
 const seduteAperte = new Map();
 
-export async function detail(ctx, { id }) {
+export async function detail(ctx, params) {
   const { repo, go } = ctx;
+  const { id } = params;
   const prog = await repo.getProgram(id);
   if (!prog || prog.eliminata) return page({ title: 'Scheda', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
@@ -149,6 +137,9 @@ export async function detail(ctx, { id }) {
   const isCurrent = !!prog.isCurrent;
   const settings = await repo.getSettings();
   const prossima = isCurrent && !prog.archived ? await prossimaSeduta(repo, prog, v) : null;
+  // arrivando da una seduta dell'elenco (`?s=`) si apre quella, non la prossima
+  const chiesta = v.sessions.find((x) => x.id === params.query?.get('s'))?.id;
+  if (chiesta) { seduteAperte.set(prog.id, new Set([chiesta])); vistaScheda.set(prog.id, 'sedute'); }
   if (!seduteAperte.has(prog.id)) seduteAperte.set(prog.id, new Set([prossima?.id || v.sessions[0]?.id]));
   const aperte = seduteAperte.get(prog.id);
   const profilo = await repo.getProfile();
@@ -288,6 +279,16 @@ export async function editor(ctx, params) {
   requestAnimationFrame(() => adatta(goal));
   // spostando un esercizio o una seduta gli elementi scivolano al loro posto (si vede che cosa si è mosso)
   const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; flip(sessionsBox, () => { [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); draw(); }); };
+  // un esercizio cambia posto nella seduta (trascinato, o con «Sposta su» e «Sposta giù»): i superset seguono solo se i due restano vicini
+  function spostaEsercizio(s, da, a) {
+    if (a < 0 || a >= s.exercises.length || a === da) return;
+    const prima = s.exercises;
+    const dopo = [...prima];
+    dopo.splice(a, 0, ...dopo.splice(da, 1));
+    const n = dopoSpostamento(prima, dopo);
+    flip(sessionsBox, () => { s.exercises = n.exercises; touch(); draw(); });
+    if (n.sciolti.length) toast(`Superset sciolto: ${n.sciolti.map((id) => exMap.get(id)?.name || id).join(', ')}`, { duration: 5200, action: { label: 'Annulla', fn: () => { s.exercises = prima; draw(); } } });
+  }
 
   // Un superset vale solo tra due esercizi compatibili e vicini: dopo ogni spostamento, aggiunta, rimozione o cambio di recupero si ricontrolla.
   function ricontrollaSuperset() {
@@ -339,7 +340,7 @@ export async function editor(ctx, params) {
         return h('div', { class: `cell pr-2${sup[ei] ? ` ss ss-${sup[ei].posto}` : ''}`, 'data-flip': `e-${pe.id}` },
           h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;color:inherit;padding:var(--sp-1) 0;min-height:44px', 'aria-label': `Modifica ${ex?.name}`, onClick: () => editPrescription(pe, ex, draw) },
             h('div', { class: 't' }, ex?.name || pe.exerciseId), h('div', { class: 's num' }, [sup[ei]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure)].filter(Boolean).join(' · '))),
-          icon('avanti', 'chev'));
+          s.exercises.length > 1 ? maniglia({ nome: ex?.name || pe.exerciseId, chiave: pe.id, indice: ei, righe: () => [...sessionsBox.querySelectorAll(`[data-flip="s-${CSS.escape(s.id)}"] [data-flip^="e-"]`)], sposta: (da, a) => spostaEsercizio(s, da, a) }) : icon('avanti', 'chev'));
       })),
       h('button', { class: 'btn sm plain mt-2 pl-0', onClick: async () => {
         const ex = await pickExercise(repo, { title: `Aggiungi a «${s.name}»` });
@@ -356,27 +357,26 @@ export async function editor(ctx, params) {
   }
 
   // «Superset con l'esercizio sopra»: l'interruttore c'è solo se la coppia è sensata; altrimenti si dice perché no.
-  function supersetCampo(pe) {
+  function supersetRiga(pe) {
     const sess = draft.sessions.find((x) => x.exercises.includes(pe));
     const i = sess ? sess.exercises.indexOf(pe) : -1;
-    if (i < 0) return null;
-    const prev = sess.exercises[i - 1];
-    const exPrev = prev && exMap.get(prev.exerciseId);
-    if (!prev) return h('p', { class: 'foot', style: 'margin:var(--sp-2) 0' }, 'Superset: si può abbinare a un esercizio che lo precede nella seduta.');
+    const prev = i > 0 ? sess.exercises[i - 1] : null;
+    if (!prev) return null; // il primo della seduta non ha nessuno sopra
+    const exPrev = exMap.get(prev.exerciseId);
+    const nome = 'Superset';
+    const sopra = `Con ${exPrev?.name || 'l\'esercizio sopra'}`;
     const c = prev.abbinato ? { ok: false, motivo: 'Un superset è di due esercizi: quello sopra è già in coppia con il suo precedente.' } : compatibili(exPrev, prev, exMap.get(pe.exerciseId), pe);
-    if (!c.ok && !pe.abbinato) return h('p', { class: 'foot', style: 'margin:var(--sp-2) 0' }, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}: non consigliato. ${c.motivo}`);
-    return h('div', { style: 'margin:var(--sp-2) 0' },
-      h('div', { class: 'row between' }, h('span', null, `Superset con ${exPrev?.name || 'l\'esercizio sopra'}`), switchEl(!!pe.abbinato, (v) => { if (v) pe.abbinato = true; else delete pe.abbinato; touch(); }, 'Superset con l\'esercizio sopra')),
-      h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, c.ok ? 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' : `Non più valido: ${c.motivo} Verrà sciolto.`));
+    if (!c.ok && !pe.abbinato) return riga(nome, h('span', { class: 'v' }, 'Non consigliato'), { sub: sopra, spiega: c.motivo });
+    return rigaInterruttore(nome, pe.abbinato, (v) => { if (v) pe.abbinato = true; else delete pe.abbinato; touch(); }, c.ok
+      ? { sub: sopra, spiega: 'Le serie si alternano: una dell\'uno, una dell\'altro, e un solo recupero a fine giro (il più lungo dei due). Il recupero scelto qui conta per il giro.' }
+      : { sub: `Non più valido: ${c.motivo} Verrà sciolto.` });
   }
 
   // «Perché questi numeri»: le ragioni della proposta, con la provenienza di ciascuna, e gli avvisi
   function perchePrescrizione(c) {
-    return h('details', { class: 'chart-data' },
-      h('summary', null, `Perché questi numeri (${c.affidabilita === 'documento' ? 'base dai documenti' : 'base orientativa'})`),
-      h('ul', { class: 'foot', style: 'margin:var(--sp-2) 0 0;padding-left:var(--sp-4)' }, c.motivi.map((m) => h('li', null, `${m.testo} `, h('span', { class: 'fs-cap' }, `[${m.fonte}]`)))),
+    return [h('ul', { class: 'foot elenco-motivi' }, c.motivi.map((m) => h('li', null, `${m.testo} `, h('span', { class: 'fs-cap' }, `[${m.fonte}]`)))),
       c.avvisi.length ? h('div', { class: 'notice warn mt-2' }, icon('attenzione'), h('div', null, c.avvisi.map((a) => a.testo).join(' '))) : null,
-      h('p', { class: 'foot mt-2' }, 'È una proposta di partenza: cambia pure i valori.'));
+      h('p', { class: 'foot mt-2' }, `${c.affidabilita === 'documento' ? 'Base dai documenti' : 'Base orientativa'}: è una proposta di partenza, cambia pure i valori.`)];
   }
 
   const prescrizioniSalvate = new Map((existing?.active.sessions || []).flatMap((s) => s.exercises.map((pe) => [pe.id, pe])));
@@ -391,88 +391,88 @@ export async function editor(ctx, params) {
     return erroreCampiPrescrizione(pe, ex?.measure === 'time' || ex?.measure === 'kg_time');
   }
 
+  // Il pannello di un esercizio (0.59.0): i numeri si cambiano con «−» e «+» (o si scrivono), le scelte stanno in un elenco solo con la spiegazione
+  // dietro «ⓘ», ciò che è facoltativo si apre. Prima erano campi da scrivere con la tastiera e testi lunghi tra un interruttore e l'altro.
   function editPrescription(pe, ex, redraw) {
     const time = ex?.measure === 'time' || ex?.measure === 'kg_time';
     openSheet((close) => {
       // riga di riepilogo: si legge subito che cosa prevede la prescrizione, anche con le serie differenziate
-      const riepilogo = h('p', { class: 'foot riepilogo-serie', style: 'margin:var(--sp-1) 0 0' });
-      const aggiorna = () => { riepilogo.textContent = describePlan({ ...pe, abbinato: false }, ex?.measure); riepilogo.hidden = !(pe.leggere || pe.ultimaLibera); };
-      const numero = (e) => { const testo = e.target.value.trim(); return testo ? Number(testo) : null; };
-      const num = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe[key] ?? '', onInput: (e) => { pe[key] = numero(e); touch(); aggiorna(); } }));
-      const leggeraBox = h('div');
-      const numLeggero = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe.leggere?.[key] ?? '', onInput: (e) => { pe.leggere = { ...pe.leggere, [key]: numero(e) }; touch(); aggiorna(); } }));
-      // le ultime serie, più leggere (solo con un carico da ridurre): per esempio 1 × 3 pesante e poi 3 × 5 al 90%
-      const disegnaLeggere = () => replace(leggeraBox, pe.leggere ? [
-        h('div', { class: 'row tre' }, numLeggero('Leggere', 'sets'), numLeggero('Rip. min', 'repsMin'), numLeggero('Rip. max', 'repsMax')),
-        h('div', { class: 'row' }, numLeggero('Carico %', 'pct'), h('div', { class: 'grow' })),
-        h('p', { class: 'foot', style: 'margin:0 0 var(--sp-2)' }, 'Le serie leggere sono le ultime, comprese in «Serie», al «Carico %» di quelle pesanti. La progressione guarda solo le pesanti.'),
-      ] : []);
-      const serieDiverseCampi = ammetteLibera(ex?.measure) ? h('div', { class: 'serie-diverse' },
-        ammetteLeggere(ex?.measure) ? h('div', { class: 'row between', style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('span', null, 'Ultime serie più leggere'), switchEl(!!pe.leggere, (v) => {
-          if (v) {
-            if (!(pe.sets >= 2)) pe.sets = 4; // serve almeno una serie pesante e una leggera
-            pe.leggere = { sets: Math.max(1, pe.sets - 1), repsMin: pe.repsMin, repsMax: pe.repsMax, pct: par('serie.leggeraPctProposta') };
-          } else delete pe.leggere;
-          touch(); ridisegnaCampi(); disegnaLeggere(); aggiorna();
-        }, 'Ultime serie più leggere')) : null,
-        leggeraBox,
-        h('div', { class: 'row between', style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('span', null, 'Ultima serie libera'), switchEl(!!pe.ultimaLibera, (v) => { if (v) pe.ultimaLibera = true; else delete pe.ultimaLibera; touch(); aggiorna(); }, 'Ultima serie libera')),
-        h('p', { class: 'foot', style: 'margin:0' }, 'Libera: quante ripetizioni riesci con buona tecnica.'),
-        riepilogo) : null;
-      // con le serie leggere «Serie» cambia anche quando si accende l'interruttore: i tre campi si ridisegnano da pe
-      const campiSerie = h('div', { class: 'row tre' });
-      // con un ritmo (contrazioni ripetute) la durata della serie si calcola: si scrivono contrazioni, secondi e pausa
-      const numRitmo = (label, key) => h('label', { class: 'field grow' }, h('span', null, label), h('input', { type: 'text', inputmode: 'numeric', value: pe.tenuta.ritmo[key] ?? '', onInput: (e) => {
-        pe.tenuta = { ...pe.tenuta, ritmo: { ...pe.tenuta.ritmo, [key]: numero(e) } };
-        const r = ritmoDi(pe);
-        if (r) pe.durationMin = pe.durationMax = durataRitmo(r);
-        touch(); aggiorna();
-      } }));
-      function ridisegnaCampi() {
+      const riepilogo = h('p', { class: 'foot riepilogo-serie num', 'aria-live': 'polite' });
+      const aggiorna = () => { riepilogo.textContent = describePlan({ ...pe, abbinato: false }, ex?.measure); };
+      const numero = (etichetta, dove, key, opzioni = {}) => rigaNumero(etichetta, { min: 1, ...opzioni, valore: dove()[key] ?? null, onChange: (v, daTocco) => { dove()[key] = v; touch(); opzioni.poi?.(v, daTocco); aggiorna(); } });
+      const [kMin, kMax, limite] = time ? ['durationMin', 'durationMax', 3600] : ['repsMin', 'repsMax', 100];
+      const passo = time ? 5 : 1;
+      const suPe = () => pe;
+      const suRitmo = () => pe.tenuta.ritmo;
+      const recupero = () => rigaNumero('Recupero', { valore: pe.restSec ?? null, passo: 15, max: 1800, mostra: tempoBreve, leggi: leggiTempo, nome: 'Recupero in secondi', onChange: (v) => { pe.restSec = v; touch(); aggiorna(); } });
+      const sforzo = () => riga('RPE obiettivo', h('select', { class: 'scelta', 'aria-label': 'RPE obiettivo', onChange: (e) => { pe.rpe = e.target.value ? Number(e.target.value) : null; touch(); aggiorna(); } },
+        h('option', { value: '' }, 'Nessuno'), [6, 7, 8, 9, 10].map((v) => h('option', { value: String(v), selected: pe.rpe === v }, String(v)))));
+      const campi = h('div');
+      function disegnaCampi() {
+        const serie = numero('Serie', suPe, 'sets', { max: 20 });
         if (pe.tenuta?.ritmo) {
-          campiSerie.className = '';
-          replace(campiSerie, h('div', { class: 'row' }, num('Serie', 'sets'), numRitmo('Contrazioni', 'n')), h('div', { class: 'row' }, numRitmo('Forti (s)', 'su'), numRitmo('Pausa (s)', 'giu')));
+          // con un ritmo (contrazioni ripetute) la durata della serie si calcola: si scrivono contrazioni, secondi e pausa
+          pe.tenuta = { ...pe.tenuta, ritmo: { ...pe.tenuta.ritmo } };
+          const poi = () => { const r = ritmoDi(pe); if (r) pe.durationMin = pe.durationMax = durataRitmo(r); };
+          replace(campi, list(serie, numero('Contrazioni', suRitmo, 'n', { max: 30, poi }), numero('Forti (s)', suRitmo, 'su', { max: 30, poi }), numero('Pausa (s)', suRitmo, 'giu', { max: 30, poi }), sforzo(), recupero()));
           return;
         }
-        campiSerie.className = 'row tre';
-        replace(campiSerie, num('Serie', 'sets'), time ? num('Min (s)', 'durationMin') : num('Rip. min', 'repsMin'), time ? num('Max (s)', 'durationMax') : num('Rip. max', 'repsMax'));
+        // con «−» e «+» il minimo e il massimo non si scavalcano: l'altro numero segue (scrivendo a mano decide l'utente, l'errore si vede su «Fine»)
+        const min = numero(time ? 'Secondi, da' : 'Ripetizioni, da', suPe, kMin, { passo, max: limite, poi: (v, daTocco) => { if (daTocco && pe[kMax] != null && v > pe[kMax]) { pe[kMax] = v; max.imposta(v); } } });
+        const max = numero(time ? 'Secondi, a' : 'Ripetizioni, a', suPe, kMax, { passo, max: limite, poi: (v, daTocco) => { if (daTocco && pe[kMin] != null && v < pe[kMin]) { pe[kMin] = v; min.imposta(v); } } });
+        replace(campi, list(serie, min, max, sforzo(), recupero()));
       }
-      ridisegnaCampi(); disegnaLeggere(); aggiorna();
+
       // tenute: lo scopo propone la dose, la posizione si scrive perché i progressi si confrontano solo a parità di posizione
       const scopi = scopiPer(ex);
       const tenutaBox = h('div');
-      const disegnaTenuta = () => replace(tenutaBox, scopi.length ? [
-        h('div', { class: 'flabel mt-3' }, 'Scopo della tenuta'),
-        h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Scopo della tenuta' }, scopi.map((k) => h('button', { class: 'chip', 'aria-pressed': String(pe.tenuta?.scopo === k.id), onClick: () => {
-          if (pe.tenuta?.scopo === k.id) delete pe.tenuta; // un secondo tocco toglie lo scopo, la dose resta
-          else applicaScopo(pe, k.id);
-          touch(); ridisegnaCampi(); ridisegnaSforzo(); disegnaTenuta(); aggiorna();
-        } }, k.label))),
-        pe.tenuta ? [h('p', { class: 'foot' }, `${scopi.find((k) => k.id === pe.tenuta.scopo)?.nota || ''} Dose ${scopi.find((k) => k.id === pe.tenuta.scopo)?.fonte === 'documento' ? 'orientativa, dalle revisioni' : 'orientativa, scelta dell\'app'}.`),
-          h('label', { class: 'field mt-2' }, h('span', null, 'Posizione'), h('select', { 'aria-label': 'Posizione della tenuta', onChange: (e) => { const { posizione, ...resto } = pe.tenuta; pe.tenuta = { ...resto, ...(e.target.value ? { posizione: e.target.value } : {}) }; touch(); aggiorna(); } },
-            h('option', { value: '' }, 'Non indicata'), scopi[0].posizioni.map((x) => h('option', { value: x, selected: pe.tenuta.posizione === x }, x)))),
-          h('p', { class: 'foot' }, 'I progressi si confrontano solo a parità di posizione.')] : null].flat().filter(Boolean) : []);
+      const disegnaTenuta = () => {
+        const scopo = scopi.find((k) => k.id === pe.tenuta?.scopo);
+        replace(tenutaBox, scopi.length ? [
+          groupH('Scopo della tenuta', 'Lo scopo propone la dose, poi la cambi come vuoi. I progressi si confrontano solo a parità di posizione.'),
+          h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Scopo della tenuta' }, scopi.map((k) => h('button', { class: 'chip', 'aria-pressed': String(pe.tenuta?.scopo === k.id), onClick: () => {
+            if (pe.tenuta?.scopo === k.id) delete pe.tenuta; // un secondo tocco toglie lo scopo, la dose resta
+            else applicaScopo(pe, k.id);
+            touch(); disegnaCampi(); disegnaTenuta(); aggiorna();
+          } }, k.label))),
+          pe.tenuta ? [h('p', { class: 'foot mt-2 ml-1' }, `${scopo?.nota || ''} Dose ${scopo?.fonte === 'documento' ? 'orientativa, dalle revisioni' : 'orientativa, scelta dell\'app'}.`),
+            h('div', { class: 'mt-2' }, list(riga('Posizione', h('select', { class: 'scelta', 'aria-label': 'Posizione della tenuta', onChange: (e) => { const { posizione, ...resto } = pe.tenuta; pe.tenuta = { ...resto, ...(e.target.value ? { posizione: e.target.value } : {}) }; touch(); aggiorna(); } },
+              h('option', { value: '' }, 'Non indicata'), scopi[0].posizioni.map((x) => h('option', { value: x, selected: pe.tenuta.posizione === x }, x))))))] : null].flat().filter(Boolean) : []);
+      };
+
+      // scelte: le ultime serie più leggere (solo con un carico da ridurre: per esempio 1 × 3 pesante e poi 3 × 5 al 90%), l'ultima libera,
+      // le serie per lato, il superset con l'esercizio sopra
+      const scelte = h('div');
+      const suLeggere = () => { pe.leggere = { ...pe.leggere }; return pe.leggere; };
+      const disegnaScelte = () => {
+        const righe = [
+          ammetteLeggere(ex?.measure) ? rigaInterruttore('Ultime serie più leggere', pe.leggere, (v) => {
+            if (v) {
+              if (!(pe.sets >= 2)) pe.sets = 4; // serve almeno una serie pesante e una leggera
+              pe.leggere = { sets: Math.max(1, pe.sets - 1), repsMin: pe.repsMin, repsMax: pe.repsMax, pct: par('serie.leggeraPctProposta') };
+            } else delete pe.leggere;
+            touch(); disegnaCampi(); disegnaScelte(); aggiorna();
+          }, { spiega: 'Le serie leggere sono le ultime, comprese in «Serie», al «Carico %» di quelle pesanti. La progressione guarda solo le pesanti.' }) : null,
+          ...(pe.leggere ? [numero('Serie leggere', suLeggere, 'sets', { max: 19 }), numero('Ripetizioni leggere, da', suLeggere, 'repsMin', { max: 100 }), numero('Ripetizioni leggere, a', suLeggere, 'repsMax', { max: 100 }), numero('Carico %', suLeggere, 'pct', { passo: 5, max: 100 })] : []),
+          ammetteLibera(ex?.measure) ? rigaInterruttore('Ultima serie libera', pe.ultimaLibera, (v) => { if (v) pe.ultimaLibera = true; else delete pe.ultimaLibera; touch(); aggiorna(); }, { spiega: 'Quante ripetizioni riesci con buona tecnica.' }) : null,
+          ex?.laterality === 'unilaterale' ? rigaInterruttore('Serie per lato', pe.perLato, (v) => { pe.perLato = v; touch(); aggiorna(); }, { spiega: 'Acceso: 3 serie sono 3 per gamba (Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.' }) : null,
+          supersetRiga(pe)].filter(Boolean);
+        replace(scelte, righe.length ? h('div', { class: 'mt-4' }, list(...righe)) : null);
+      };
+      disegnaCampi(); disegnaTenuta(); disegnaScelte(); aggiorna();
+
       const txt = (label, key, ph = '', area = false) => h('label', { class: 'field' }, h('span', null, label), h(area ? 'textarea' : 'input', { type: 'text', value: pe[key] || '', placeholder: ph, onInput: (e) => { pe[key] = e.target.value; touch(); } }, area ? pe[key] || '' : null));
       pe.alternatives ||= [];
-      const alts = h('div', { class: 'tags' });
-      const drawAlts = () => replace(alts, ...pe.alternatives.map((a, i) => h('button', { class: 'chip', onClick: () => { pe.alternatives.splice(i, 1); touch(); drawAlts(); }, 'aria-label': `Togli alternativa ${exMap.get(a)?.name}` }, exMap.get(a)?.name || a, icon('chiudi'))));
+      const alts = h('div', { class: 'chips wrap' });
+      const drawAlts = () => replace(alts, ...pe.alternatives.map((a, i) => h('button', { class: 'chip', onClick: () => { pe.alternatives.splice(i, 1); touch(); drawAlts(); }, 'aria-label': `Togli alternativa ${exMap.get(a)?.name}` }, exMap.get(a)?.name || a, icon('chiudi'))),
+        h('button', { class: 'chip', onClick: async () => {
+          const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: preferitiPerSostituzione(ex, [...exMap.values()]), exclude: [pe.exerciseId, ...pe.alternatives] });
+          if (a) { exMap.set(a.id, a); pe.alternatives.push(a.id); touch(); drawAlts(); }
+        }, 'aria-label': 'Aggiungi alternativa' }, icon('piu'), 'Aggiungi'));
       drawAlts();
-      const rpeSel = h('select', { 'aria-label': 'RPE obiettivo', onChange: (e) => { pe.rpe = e.target.value ? Number(e.target.value) : null; touch(); } }, h('option', { value: '' }, 'Nessuno'), [6, 7, 8, 9, 10].map((v) => h('option', { value: String(v), selected: pe.rpe === v }, String(v))));
-      const campiSforzo = h('div', { class: 'row' });
-      function ridisegnaSforzo() { rpeSel.value = pe.rpe ?? ''; replace(campiSforzo, h('label', { class: 'field grow' }, h('span', null, 'RPE obiettivo'), rpeSel), num('Recupero (s)', 'restSec')); }
-      ridisegnaSforzo(); disegnaTenuta();
-      const done = () => {
-        const errore = errorePrescrizione(pe, ex);
-        if (errore) { toast(errore); return; }
-        close(); redraw();
-      };
-      // posto dell'esercizio nella seduta: spostarlo o toglierlo si fa da qui (nella riga resta solo il testo)
-      const sess = draft.sessions.find((x) => x.exercises.includes(pe));
-      const ei = sess ? sess.exercises.indexOf(pe) : -1;
       const compilati = ['intent', 'loadCriterion', 'progression', 'rationale', 'note'].filter((k) => (pe[k] || '').trim()).length + (pe.ruolo ? 1 : 0);
-      const dettagli = h('details', { class: 'chart-data mt-3', },
-        h('summary', null, `Dettagli (facoltativi)${compilati ? ` · ${compilati} ${compilati === 1 ? 'compilato' : 'compilati'}` : ''}`),
-        h('label', { class: 'field mt-2' }, h('span', null, 'Ruolo nella scheda'), h('select', { 'aria-label': 'Ruolo nella scheda', onChange: (e) => { if (e.target.value) pe.ruolo = e.target.value; else delete pe.ruolo; touch(); } },
+      const dettagli = () => h('div', null,
+        h('label', { class: 'field' }, h('span', null, 'Ruolo nella scheda'), h('select', { 'aria-label': 'Ruolo nella scheda', onChange: (e) => { if (e.target.value) pe.ruolo = e.target.value; else delete pe.ruolo; touch(); } },
           h('option', { value: '' }, `Come nel catalogo (${RUOLI[ruoloDi(ex)]})`), Object.entries(RUOLI).map(([k, v]) => h('option', { value: k, selected: pe.ruolo === k }, v)))),
         h('p', { class: 'foot', style: 'margin:0 0 var(--sp-2)' }, `${RUOLI_CONTINUI.includes(pe.ruolo || ruoloDi(ex)) ? 'Principale, di potenza e di prevenzione restano stabili tra le versioni: si cambiano solo con un motivo.' : 'Complementare o di mobilità: può variare più liberamente.'}`),
         txt('Intento / esecuzione', 'intent', 'Per esempio: concentrica esplosiva'),
@@ -480,30 +480,30 @@ export async function editor(ctx, params) {
         txt('Progressione', 'progression', 'Quando e come aumentare o ridurre', true),
         txt('Perché questo esercizio', 'rationale', 'Capacità allenata'),
         txt('Note tecniche', 'note', '', true));
+      const done = () => {
+        const errore = errorePrescrizione(pe, ex);
+        if (errore) { toast(errore); return; }
+        close(); redraw();
+      };
+      // posto dell'esercizio nella seduta: si sposta anche da qui (nella riga c'è la maniglia da trascinare)
+      const sess = draft.sessions.find((x) => x.exercises.includes(pe));
+      const ei = sess ? sess.exercises.indexOf(pe) : -1;
+      const perQuesti = perche.get(pe.id);
       return h('div', null, sheetBar(ex?.name || 'Esercizio', { onDone: done }),
-        // due righe: serie e ripetizioni (o durata); sforzo e recupero
-        campiSerie,
-        campiSforzo,
-        tenutaBox,
-        serieDiverseCampi,
-        ex?.laterality === 'unilaterale' ? h('div', { style: 'margin:var(--sp-2) 0 var(--sp-1)' }, h('div', { class: 'row between' }, h('span', null, 'Serie per lato'), switchEl(!!pe.perLato, (v) => { pe.perLato = v; touch(); }, 'Serie per lato')),
-          h('p', { class: 'foot', style: 'margin:var(--sp-1) 0 0' }, 'Acceso: 3 serie sono 3 per gamba (6 righe in seduta, Dx e Sx a turno). Spento: le serie sono righe totali, come nelle schede precedenti.')) : null,
-        supersetCampo(pe),
-        perche.has(pe.id) ? perchePrescrizione(perche.get(pe.id)) : null,
-        h('div', { class: 'flabel mt-3' }, 'Alternative'), alts,
-        h('button', { class: 'btn sm plain pl-1 mt-1', onClick: async () => {
-          const a = await pickExercise(repo, { title: 'Aggiungi alternativa', prefer: preferitiPerSostituzione(ex, [...exMap.values()]), exclude: [pe.exerciseId, ...pe.alternatives] });
-          if (a) { exMap.set(a.id, a); pe.alternatives.push(a.id); touch(); drawAlts(); }
-        } }, icon('piu'), 'Aggiungi alternativa'),
-        dettagli,
-        sess ? h('div', { class: 'list mt-4' },
-          h('button', { class: 'cell', 'aria-label': 'Sposta su', disabled: ei === 0, onClick: () => { close(); move(sess.exercises, ei, -1); } }, icon('su', ''), h('span', { class: 't grow' }, 'Sposta su')),
-          h('button', { class: 'cell', 'aria-label': 'Sposta giù', disabled: ei === sess.exercises.length - 1, onClick: () => { close(); move(sess.exercises, ei, 1); } }, icon('giu', ''), h('span', { class: 't grow' }, 'Sposta giù')),
-          h('button', { class: 'cell danger', 'aria-label': `Togli ${ex?.name}`, onClick: () => {
-            close();
-            const [tolto] = sess.exercises.splice(ei, 1); touch(); redraw();
-            undoToast(`${ex?.name || 'Esercizio'} tolto`, () => { sess.exercises.splice(Math.min(ei, sess.exercises.length), 0, tolto); touch(); redraw(); });
-          } }, icon('chiudi', ''), h('span', { class: 't grow' }, 'Togli dalla seduta'))) : null);
+        riepilogo, campi, tenutaBox, scelte,
+        h('div', { class: 'mt-4' }, elencoApribile([
+          perQuesti ? ['Perché questi numeri', () => perchePrescrizione(perQuesti)] : null,
+          ['Alternative', () => alts, { valore: pe.alternatives.length ? String(pe.alternatives.length) : 'Nessuna' }],
+          ['Dettagli facoltativi', dettagli, { valore: compilati ? `${compilati} ${compilati === 1 ? 'compilato' : 'compilati'}` : 'Nessuno' }],
+        ].filter(Boolean))),
+        sess ? h('div', { class: 'grid2 mt-4' },
+          h('button', { class: 'btn gray', 'aria-label': 'Sposta su', disabled: ei === 0, onClick: () => { close(); spostaEsercizio(sess, ei, ei - 1); } }, icon('su'), 'Sposta su'),
+          h('button', { class: 'btn gray', 'aria-label': 'Sposta giù', disabled: ei === sess.exercises.length - 1, onClick: () => { close(); spostaEsercizio(sess, ei, ei + 1); } }, icon('giu'), 'Sposta giù')) : null,
+        sess ? h('button', { class: 'btn danger block mt-3', 'aria-label': `Togli ${ex?.name}`, onClick: () => {
+          close();
+          const [tolto] = sess.exercises.splice(ei, 1); touch(); redraw();
+          undoToast(`${ex?.name || 'Esercizio'} tolto`, () => { sess.exercises.splice(Math.min(ei, sess.exercises.length), 0, tolto); touch(); redraw(); });
+        } }, 'Togli dalla seduta') : null);
     }, { label: ex?.name });
   }
 

@@ -1,6 +1,6 @@
 // Diario del recupero: scheda in «Oggi», foglio di registrazione e riepilogo nei progressi.
 // Sono sensazioni dell'utente (1–5): nessun punteggio complessivo, nessun consiglio automatico, nessuna diagnosi.
-import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead, page, section, segmented, elencoConResto, elencoApribile, apribile } from './kit.js';
+import { h, icon, openSheet, sheetBar, askConfirm, toast, cell, cardHead, page, section, segmented, elencoConResto, elencoApribile, apribile, info } from './kit.js';
 import { replace } from './dom.js';
 import { CAMPI_RECUPERO, MAX_NOTA_RECUPERO, recoverySummary } from '../core/recupero.js';
 import { formatDate, formatShort, dateStr, addDays, capitalize } from '../core/dates.js';
@@ -23,7 +23,8 @@ export async function recoverySheet(ctx, date, esistente = null) {
   for (const c of CAMPI_RECUPERO) a[c.key] = cur[c.key] ?? null;
   // i numeri dell'orologio di quel giorno, accanto alle sensazioni (solo se Garmin li ha mandati)
   const dellOrologio = testoGiorno((await ctx.repo.listGarminGiorni().catch(() => [])).find((g) => g.date === date));
-  const orologioBox = dellOrologio ? h('div', { class: 'card mb-3' }, h('div', { class: 'flabel ml-0' }, 'Dall\'orologio quel giorno'), h('p', { class: 'num' }, dellOrologio), h('p', { class: 'foot mt-1' }, 'Numeri misurati: le tue sensazioni sotto sono un\'altra cosa e possono non coincidere.')) : null;
+  // stanno sotto le domande: letti prima, i numeri guiderebbero le risposte
+  const orologioBox = dellOrologio ? h('div', { class: 'con-info foot mb-3' }, h('span', { class: 'num' }, h('b', { class: 'fw-6' }, 'Orologio '), dellOrologio), info('Dall\'orologio', 'Sono numeri misurati quel giorno. Le tue sensazioni sono un\'altra cosa e possono non coincidere.')) : null;
   return new Promise((resolve) => {
     openSheet((close, cancel) => {
       const err = h('p', { class: 'foot', role: 'alert', style: 'color:var(--danger);min-height:18px' });
@@ -31,10 +32,9 @@ export async function recoverySheet(ctx, date, esistente = null) {
         const grp = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': `${c.label}: da 1 (${c.min.toLowerCase()}) a 5 (${c.max.toLowerCase()})` });
         const draw = () => grp.replaceChildren(...[1, 2, 3, 4, 5].map((v) => h('button', { 'aria-pressed': String(a[c.key] === v), 'aria-label': `${c.label} ${v}`, onClick: () => { a[c.key] = a[c.key] === v ? null : v; draw(); } }, String(v))));
         draw();
-        return h('div', { class: 'mb-3' }, h('div', { class: 'flabel mb-2' }, c.label), grp,
-          h('div', { class: 'row between foot', style: 'margin:var(--sp-1) var(--sp-2) 0' }, h('span', null, `1 · ${c.min}`), h('span', null, `5 · ${c.max}`)));
+        return h('div', { class: 'scala' }, h('div', { class: 'scala-h' }, h('span', null, c.label), h('span', { class: 'foot' }, `1 ${c.min.toLowerCase()} · 5 ${c.max.toLowerCase()}`)), grp);
       });
-      const note = h('textarea', { 'aria-label': 'Nota', maxlength: String(MAX_NOTA_RECUPERO), placeholder: 'Facoltativa: per esempio come hai dormito o dove senti fatica', onInput: (e) => { a.note = e.target.value; } }, a.note);
+      const note = h('textarea', { 'aria-label': 'Nota', maxlength: String(MAX_NOTA_RECUPERO), rows: 1, class: 'campo-nota', placeholder: 'Nota', onInput: (e) => { a.note = e.target.value; } }, a.note);
       const write = async (fields, msg) => {
         try { const rec = await ctx.repo.saveRecovery({ date, ...fields }); close(rec); toast(msg); ctx.render(); resolve(rec); } catch (x) { err.textContent = x.message; }
       };
@@ -46,9 +46,8 @@ export async function recoverySheet(ctx, date, esistente = null) {
         ctx.render(); resolve(null);
       };
       return h('div', null, sheetBar(date === dateStr() ? 'Come stai oggi?' : formatDate(date), { onCancel: () => { cancel(); }, onDone: () => write({ ...Object.fromEntries(CAMPI_RECUPERO.map((c) => [c.key, a[c.key]])), note: a.note }, 'Registrato'), doneLabel: 'Salva' }),
-        orologioBox,
-        h('p', { class: 'foot', style: 'margin:0 var(--sp-1) var(--sp-3)' }, 'Tutto facoltativo. Sono tue sensazioni, non misure: servono a leggere il tuo andamento accanto al carico, non sono una diagnosi.'),
-        ...rows, h('label', { class: 'field' }, h('span', null, 'Nota'), note), err,
+        h('div', { class: 'con-info foot mb-2' }, h('span', null, 'Rispondi solo a ciò che vuoi'), info('Come stai', 'Tutto facoltativo. Sono tue sensazioni, non misure: servono a leggere il tuo andamento accanto al carico, non sono una diagnosi.')),
+        ...rows, h('div', { class: 'mb-3' }, note), orologioBox, err,
         cur.id && !cur.deletedAt ? h('button', { class: 'btn danger block', onClick: remove }, 'Togli questa registrazione') : null);
     }, { label: 'Diario del recupero', guard: true, onClose: () => resolve(null) });
   });

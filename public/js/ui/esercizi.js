@@ -1,5 +1,5 @@
 // Catalogo esercizi: elenco, scheda dettagliata con video, esercizi personali.
-import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, section, switchEl, segmented, apribile } from './kit.js';
+import { h, icon, page, list, cell, navButton, toast, askConfirm, chooseAction, empty, openSheet, sheetBar, groupH, switchEl, segmented, apribile } from './kit.js';
 import { replace } from './dom.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, cleanVideoUrl, senzaCodiciFonte } from '../core/catalog.js';
 import { elencoEsercizi } from './elencoEsercizi.js';
@@ -57,7 +57,16 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
     stellaNav.setAttribute('aria-label', preferito ? 'Togli dai preferiti' : 'Aggiungi ai preferiti');
     try { await repo.setPreferito(ex.id, preferito); toast(preferito ? 'Aggiunto ai preferiti' : 'Tolto dai preferiti'); } catch { preferito = !preferito; stellaNav.setAttribute('aria-pressed', String(preferito)); toast('Non riesco a salvare: riprova'); }
   } }, icon('stella'));
-  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: indietro, actions: [stellaNav, ...(ex.source === 'personale' ? [navButton('Modifica', { href: `#/esercizi/${ex.id}/modifica` })] : [])] });
+  const root = page({ title: ex.name, sub: ex.capacita || undefined, back: indietro, actions: [stellaNav, navButton('menu', { onClick: () => menuEsercizio(), label: 'Altre azioni' })] });
+  // (0.59.0) le azioni rare stanno in «⋯», come in attività e sedute: «Archivia» in rosso in fondo alla pagina sembrava un invito
+  async function menuEsercizio() {
+    const v = await chooseAction(ex.name, [
+      ex.source === 'personale' ? { label: 'Modifica', value: 'modifica', icon: 'matita' } : null,
+      ex.archived ? { label: 'Ripristina esercizio', value: 'archivio', icon: 'ripristina' } : { label: 'Archivia esercizio', value: 'archivio', icon: 'archivio', danger: true },
+    ].filter(Boolean), ex.archived ? '' : 'Un esercizio archiviato non compare nelle ricerche, ma resta nello storico.');
+    if (v === 'modifica') ctx.go(`#/esercizi/${ex.id}/modifica`);
+    if (v === 'archivio') { await repo.setArchived(ex.id, !ex.archived); toast(ex.archived ? 'Ripristinato' : 'Archiviato'); ctx.render(); }
+  }
   const come = h('div', { class: 'vista-esercizio' });
   come.append(rigaEsercizio(ex));
   // (0.42.0) la mappa subito sotto l'intestazione, più piccola: dice a colpo d'occhio che cosa lavora; il testo resta accanto
@@ -141,10 +150,6 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
 
   const note = h('textarea', { placeholder: 'Appunti tuoi (impostazioni, sensazioni, varianti…)', 'aria-label': 'Nota personale', onChange: async (e) => { await repo.patchExercise(ex.id, { userNote: e.target.value.trim() }); toast('Nota salvata'); } }, ex.userNote || '');
   come.append(groupH('La tua nota'), note);
-
-  const acts = [];
-  acts.push(cell({ title: ex.archived ? 'Ripristina esercizio' : 'Archivia esercizio', cls: ex.archived ? 'accent' : 'danger', chevron: false, onClick: async () => { await repo.setArchived(ex.id, !ex.archived); toast(ex.archived ? 'Ripristinato' : 'Archiviato'); ctx.render(); } }));
-  come.append(section(null, {}, list(...acts)));
 
   // ---- le due viste: l'avviso dell'archivio sta sopra, comune a entrambe; la vista dei dati si costruisce solo quando serve
   const corpo = h('div', { class: 'corpo-esercizio' });

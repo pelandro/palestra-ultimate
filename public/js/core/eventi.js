@@ -10,7 +10,7 @@ export const TIPI_EVENTO = {
   torneo: { label: 'Torneo', breve: 'Torneo', icona: 'trofeo', colore: 'torneo', piuGiorni: true },
   riposo: { label: 'Riposo', breve: 'Riposo', icona: 'luna', colore: 'riposo' },
   test: { label: 'Test atletici', breve: 'Test', icona: 'cronometro', colore: 'test' },
-  altro: { label: 'Altra attività (per esempio un raduno)', breve: 'Attività', icona: 'stella', colore: 'altro', piuGiorni: true },
+  altro: { label: 'Altra attività (per esempio un raduno)', breve: 'Altro', icona: 'stella', colore: 'altro', piuGiorni: true },
 };
 
 export const STATI_EVENTO = { programmato: 'In programma', svolto: 'Svolto', saltato: 'Saltato', annullato: 'Annullato' };

@@ -1,19 +1,23 @@
 // Che cosa si vede sulla schermata di blocco durante la seduta (Live Activity, solo app per iPhone): la serie da fare adesso, quante ne
 // sono state fatte e, durante il recupero, il conto alla rovescia. Solo ciò che è già nella seduta: niente consigli, niente dati nuovi.
-import { sequenzaSerie } from './superset.js';
+import { sequenzaSerie, compagno } from './superset.js';
 import { unitaSerie, unitaDi, conteggioSeduta } from './lati.js';
 import { elapsedMs } from './workout.js';
 
 // iOS chiude da solo un'attività dal vivo dopo 8 ore: una seduta rimasta aperta da più tempo è stata dimenticata, non è in corso
 export const ORE_ATTIVITA = 8;
 
-// La prossima serie da fare nell'ordine di esecuzione (esercizio per esercizio, oppure a giri in un superset): il suo id, o null.
+// La prossima serie da fare: il suo id, o null. L'ordine è quello di esecuzione (esercizio per esercizio, oppure a giri in un superset),
+// ma lo decide chi si allena: se ha cominciato un altro esercizio (l'attrezzo era occupato) si resta lì finché non è finito, e solo
+// dopo si riprende dal primo rimasto indietro. Fino alla 0.58.0 ogni «Fatta» riportava al primo esercizio non finito della seduta.
 export function serieDaFare(w) {
-  for (const it of sequenzaSerie(w.entries)) {
-    const s = w.entries.find((x) => x.id === it.entryId)?.sets.find((x) => x.id === it.setId);
-    if (s && !s.done) return s.id;
-  }
-  return null;
+  const righe = new Map(w.entries.flatMap((e) => e.sets.map((s) => [s.id, s])));
+  const aperte = sequenzaSerie(w.entries).filter((it) => righe.get(it.setId) && !righe.get(it.setId).done);
+  if (!aperte.length) return null;
+  let ultima = null;
+  for (const e of w.entries) for (const s of e.sets) if (s.done && !s.deletedAt && s.doneAt && (!ultima || s.doneAt >= ultima.at)) ultima = { id: e.id, at: s.doneAt };
+  const insieme = ultima ? [ultima.id, compagno(w.entries, ultima.id)?.altro.id] : [];
+  return (aperte.find((it) => insieme.includes(it.entryId)) || aperte[0]).setId;
 }
 
 // L'esercizio e la serie di una riga, con il posto tra le serie di lavoro: { e, u, serie: 'serie 2 di 4' }.

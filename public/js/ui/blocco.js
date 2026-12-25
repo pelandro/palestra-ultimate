@@ -1,7 +1,7 @@
 // Durata e chiusura di una scheda (facoltative): settimane, ultima settimana più leggera, data in cui la scheda si chiude da sola.
 // La chiusura avviene solo se l'utente l'ha chiesta, e si può sempre spostare, togliere o annullare riprendendo la scheda.
 import { apriNuovoBlocco } from './nuovoBlocco.js';
-import { h, openSheet, sheetBar, segmented, switchEl, toast, cardHead, cell } from './kit.js';
+import { h, openSheet, sheetBar, segmented, toast, cardHead, cell, list, rigaInterruttore } from './kit.js';
 import { BLOCCHI_SETTIMANE, statoBlocco, bloccoValido, dataChiusura, ultimoGiorno } from '../core/blocco.js';
 import { p } from '../core/parametri.js';
 import { dateStr, formatDate, addDays, daysBetween } from '../core/dates.js';
@@ -26,26 +26,24 @@ export async function apriBlocco(ctx, prog) {
       const fineDa = (inizio) => ultimoGiorno(inizio, st.settimane);
       // una fine già passata (scheda seguita da più tempo della durata scelta) non può chiudere: si conta da oggi
       const daOggi = () => st.riparti || (st.chiudi && fineDa(att?.inizio || inizioPeriodo) < oggi);
-      const riga = (testo, valore, cambia) => h('div', { class: 'row between mt-3' }, h('span', null, testo), switchEl(valore, cambia, testo));
       const dopo = 'Dal giorno dopo le sue sedute non compaiono più in Oggi e nel calendario. Sedute svolte e dati restano, e puoi riprenderla quando vuoi.';
       // le parti si costruiscono una volta sola: cambiando un valore si aggiorna solo il testo (il comando toccato non perde il fuoco)
-      const testoFine = h('p', { class: 'foot mt-1', 'data-fine': '', 'aria-live': 'polite' });
-      const anche = h('div', null, riga('Così anche per le prossime schede', st.sempre, (v) => { st.sempre = v; }),
-        h('p', { class: 'foot mt-1' }, 'Ogni scheda che diventa attuale avrà da sola questa durata e la data di chiusura.'));
+      const testoFine = h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-4) 0', 'data-fine': '', 'aria-live': 'polite' });
+      const anche = rigaInterruttore('Così anche per le prossime schede', st.sempre, (v) => { st.sempre = v; }, { spiega: 'Ogni scheda che diventa attuale avrà da sola questa durata e la data di chiusura.' });
       const aggiorna = () => {
         const fine = formatDate(fineDa(daOggi() ? oggi : att?.inizio || inizioPeriodo), { weekday: true });
-        testoFine.textContent = st.chiudi ? `Si chiude ${fine}${daOggi() ? ', contando da oggi' : ''}. ${dopo}` : `Finisce ${fine}: te lo ricordo in Oggi, ma la scheda resta attuale.`;
+        testoFine.textContent = st.chiudi ? `Si chiude ${fine}${daOggi() ? ', contando da oggi' : ''}.` : `Finisce ${fine}: te lo ricordo in Oggi, ma la scheda resta attuale.`;
         anche.hidden = !st.chiudi;
       };
       const parti = {
         settimane: h('div', null,
           segmented(BLOCCHI_SETTIMANE.map((n) => [n, `${n} sett.`]), st.settimane, (v) => { st.settimane = v; aggiorna(); }, 'Durata in settimane'),
-          riga('Chiudi da sola alla fine', st.chiudi, (v) => { st.chiudi = v; aggiorna(); }),
           testoFine,
-          riga('Conta da oggi', false, (v) => { st.riparti = v; aggiorna(); }),
-          riga('Ultima settimana più leggera', st.scarico, (v) => { st.scarico = v; }),
-          h('p', { class: 'foot mt-1' }, 'Ti propongo di ridurre le serie: la scelta resta tua, seduta per seduta.'),
-          anche),
+          h('div', { class: 'mt-4' }, list(
+            rigaInterruttore('Chiudi da sola alla fine', st.chiudi, (v) => { st.chiudi = v; aggiorna(); }, { spiega: dopo }),
+            anche,
+            rigaInterruttore('Conta da oggi', false, (v) => { st.riparti = v; aggiorna(); }),
+            rigaInterruttore('Ultima settimana più leggera', st.scarico, (v) => { st.scarico = v; }, { spiega: 'Ti propongo di ridurre le serie: la scelta resta tua, seduta per seduta.' })))),
         data: h('div', null,
           h('label', { class: 'field' }, h('span', null, 'Ultimo giorno'), h('input', { type: 'date', value: st.data, min: oggi, onInput: (e) => { st.data = e.target.value; err.textContent = ''; } })),
           h('p', { class: 'foot' }, dopo)),

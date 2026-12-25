@@ -2,7 +2,7 @@
 import { creaEmergenza } from './emergenza.js';
 import { creaCopie, copiaValida, GIORNI_COPIA } from '../data/copiaRipristino.js';
 import { undoToast } from './comuni.js';
-import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info, askConfirm, apribile } from './kit.js';
+import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info, askConfirm, apribile, riga } from './kit.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
 import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, isProfileEmpty, validaProfilo } from '../core/profile.js';
@@ -149,7 +149,9 @@ export async function dati(ctx, params) {
   for (const g of [PROFILE_FIELDS[idx]]) {
     const cells = [];
     for (const f of g.items) {
-      const lunga = f.label.length > LUNGA;
+      // un menu con voci lunghe va sotto l'etichetta: accanto, «Prestazione nello sport» restava tagliato
+      const voce = f.type === 'select' ? Math.max(...f.options.map((o) => String(o).length)) : 0;
+      const lunga = f.label.length > LUNGA || f.label.length + voce > 34;
       const unita = f.unit ? ` (${f.unit})` : '';
       if (f.type === 'priorities') {
         const box = h('div', { class: 'checks', style: 'padding:var(--sp-2) 0', role: 'group', 'aria-label': f.label });
@@ -184,7 +186,7 @@ export async function dati(ctx, params) {
         disegna();
         cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
       } else if (f.type === 'months') {
-        const box = h('div', { class: 'chips', role: 'group', 'aria-label': f.label, style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
+        const box = h('div', { class: 'chips wrap', role: 'group', 'aria-label': f.label });
         const disegna = () => box.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
           const m = i + 1;
           const attivo = (draft[f.key] || []).includes(m);
@@ -193,7 +195,7 @@ export async function dati(ctx, params) {
         disegna();
         cells.push(h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, f.label), box, fieldErr(f.key)));
       } else if (f.type === 'exercises') {
-        const box = h('div', { class: 'chips', style: 'flex-wrap:wrap;padding:var(--sp-2) 0' });
+        const box = h('div', { class: 'chips wrap' });
         const nomi = new Map((await ctx.repo.listExercises({ withArchived: true })).map((e) => [e.id, e.name]));
         const disegna = () => box.replaceChildren(
           ...(draft[f.key] || []).map((id) => h('button', { type: 'button', class: 'chip', 'aria-label': `Togli ${nomi.get(id) || id} ${f.togliDa || 'dagli esercizi da evitare'}`, onClick: () => { draft[f.key] = draft[f.key].filter((x) => x !== id); disegna(); } }, `${nomi.get(id) || id} ✕`)),
@@ -269,8 +271,6 @@ export async function impostazioni(ctx) {
   const set = async (patch) => { s = await repo.saveSettings(patch); app.settings = s; if ('theme' in patch) applyTheme(s.theme); document.dispatchEvent(new Event('pu-impostazioni')); };
   // Una riga per impostazione, come nelle Impostazioni di iPhone: a sinistra il nome (con «ⓘ» se serve una spiegazione), a destra
   // l'interruttore o la scelta attuale, che si apre con il menu del telefono.
-  const testo = (label, sub, spiega) => h('div', { class: 'grow' }, h('div', { class: 't' }, label, spiega ? info(label, ...[].concat(spiega)) : null), sub ? h('div', { class: 's' }, sub) : null);
-  const riga = (label, controllo, { sub, spiega } = {}) => h('div', { class: 'cell' }, testo(label, sub, spiega), controllo);
   const sw = (label, key, sub, spiega) => riga(label, switchEl(!!s[key], (v) => set({ [key]: v }), label), { sub, spiega });
   const scelta = (label, key, voci, attuale, opzioni) => riga(label, h('select', { class: 'scelta', 'aria-label': label, onChange: (e) => set({ [key]: Number(e.target.value) }) }, voci.map(([v, l]) => h('option', { value: String(v), selected: v === attuale }, l))), opzioni);
   const nativo = nativa();

@@ -1,7 +1,7 @@
 // «Oggi»: cosa fare oggi (seduta prevista o prossima della scheda), la settimana in una riga, il diario del recupero e i suggerimenti.
 // I prossimi giorni stanno nel Calendario («In arrivo»).
 import { chooseAction, h, icon, badge, empty, page, section, list, cell, navButton, notice, cardHead, tile, toast } from './kit.js';
-import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday, parseDate } from '../core/dates.js';
+import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
 import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, sedutaPrevista } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
@@ -12,14 +12,13 @@ import { passoPer } from '../core/carichi.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
-import { anteprimaObiettivi, sedutaAlleggerita, sedutaPochiSalti, startFromProgram, startFree } from '../data/sessione.js';
-import { contestoSettimana } from '../core/settimana.js';
-import { tenutaGara, tenutaScheda } from '../core/tenuteProposte.js';
+import { anteprimaObiettivi, startFromProgram, startFree } from '../data/sessione.js';
+import { tenutaScheda } from '../core/tenuteProposte.js';
 import { durataSeduta } from '../core/durata.js';
 import { rigaSettimana } from './settimana.js';
-import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, menuCampo, campoDelGiorno, dotsFor, runSuggestionAction } from './azioni.js';
-import { testoSerie } from './sedutaObiettivo.js';
-import { obiettivoAttuale, prefissoObiettivo } from '../core/obiettivoSerie.js';
+import { strisciaSettimana } from './calendario.js';
+import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, menuCampo, campoDelGiorno, runSuggestionAction } from './azioni.js';
+import { variantiDiOggi, testoObiettivo } from './sedutaPrevista.js';
 import { conControlloSeduta } from './comuni.js';
 import { recoveryToday } from './recupero.js';
 import { pianoRegistrazione } from '../core/garmin.js';
@@ -100,16 +99,11 @@ function scopoSeduta(exs, exMap) {
   return gruppi.slice(0, 3).join(', ');
 }
 
-// Gli esercizi principali della seduta con il loro obiettivo (la stessa regola che poi si vede in seduta).
-async function righeObiettivo(ctx, { programId, versionId, sessionId, settimana = null }) {
+// Gli esercizi principali della seduta con il loro obiettivo (la stessa regola che poi si vede in seduta) e quanti ne restano.
+async function righeObiettivo(ctx, { programId, versionId, sessionId, settimana = null }, totale) {
   const righe = await anteprimaObiettivi(ctx.repo, { programId, versionId, sessionId, settimana }).catch(() => []);
-  if (!righe.length) return null;
-  return h('div', { class: 'stack mt-3 obiettivi-oggi' }, righe.map((x) => {
-    const o = x.proposta ? obiettivoAttuale(x.proposta) : null;
-    const prefisso = prefissoObiettivo(o);
-    const testo = o && o.tipo !== 'prima' && (o.kg || o.reps) ? prefisso + testoSerie(o.kg, o.reps) : describePlan(x.plan, x.misura);
-    return h('div', { class: 'row between gap-2' }, h('span', { class: 'grow' }, x.nome), h('span', { class: 'muted small num' }, testo));
-  }));
+  return { altri: righe.length ? Math.max(0, totale - righe.length) : 0,
+    righe: righe.length ? h('div', { class: 'stack mt-3 obiettivi-oggi' }, righe.map((x) => h('div', { class: 'row between gap-2' }, h('span', { class: 'grow' }, x.nome), h('span', { class: 'muted small num' }, testoObiettivo(x) || describePlan(x.plan, x.misura))))) : null };
 }
 
 async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
@@ -122,40 +116,23 @@ async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const seduta = sedutaPrevista(data.programs, pending);
     const exs = seduta?.exercises || [];
     const minuti = seduta && exs.length ? durataSeduta(seduta, exMap).minuti : null;
-    const fase = faseDelGiorno({ today, events: data.events, workouts: data.workouts });
     const progDi = data.programs.find((q) => q.id === pending.programId);
     const blocco = progDi ? statoBlocco({ program: progDi, today }) : null;
-    // prima di una partita di campionato l'invito a ridurre compare solo se l'hai segnata come importante: ogni settimana non si legge più
-    // una settimana già modificata ha già deciso quante serie fare
-    const adattaFase = !!(seduta && !pending.settimana && fase.evento && (['settimana-gara', 'torneo', 'dopo-torneo'].includes(fase.fase) || (fase.fase === 'vigilia-partita' && ['A', 'B'].includes(fase.evento.priorita))));
-    // ultima settimana del blocco più leggera (se l'utente l'ha chiesta): si propone di ridurre le serie, la scelta resta sua
-    const adatta = adattaFase || !!(seduta && !pending.settimana && blocco?.scarico);
-    // con una gara in settimana, anche di campionato, si possono dimezzare solo i salti
-    const gara = seduta && !pending.settimana && !adatta ? contestoSettimana({ date: [today], eventi: data.events }).gara : null;
-    const ridotta = adatta ? sedutaAlleggerita(seduta, exMap) : gara ? sedutaPochiSalti(seduta, exMap) : null;
-    const differenze = ridotta ? ridotta.exercises.flatMap((pe, i) => pe.sets < exs[i].sets
-      ? [(exMap.get(pe.exerciseId)?.name || pe.exerciseId) + ' · ' + exs[i].sets + ' → ' + pe.sets + ' serie'] : []) : [];
-    // gara entro pochi giorni: in alternativa, metà dello squat come spinta breve contro i fermi (solo oggi)
-    const spinte = seduta && !pending.settimana ? tenutaGara({ session: seduta, exMap, events: data.events, today, profile: data.profile }) : null;
-    const apriAdattamento = async () => {
-      const scelta = await chooseAction(!differenze.length ? 'Come vuoi fare la seduta oggi?' : gara ? 'Quanti salti vuoi fare oggi?' : 'Quante serie vuoi fare oggi?', [
-        { label: 'Inizia come da scheda', value: 'normale', icon: 'play' },
-        ...(differenze.length ? [{ label: gara ? 'Dimezza i salti solo oggi' : 'Riduci le serie solo oggi', value: gara ? 'salti' : 'riduci', icon: 'regola' }] : []),
-        ...(spinte ? [{ label: 'Spinte brevi al posto di metà squat', value: 'tenuta', icon: 'cronometro' }] : []),
-      ], [differenze.length ? differenze.join(' · ') + '. Circa ' + durataSeduta(ridotta, exMap).minuti + ' minuti.' : null, spinte?.testo, 'I carichi restano da confermare in seduta.'].filter(Boolean).join(' '));
-      const trasforma = (s, exMapSeduta) => tenutaGara({ session: s, exMap: exMapSeduta, events: data.events, today, profile: data.profile })?.session || s;
-      if (scelta) await startAt(ctx, pending, today, { alleggerita: scelta === 'tenuta' ? trasforma : scelta === 'salti' ? 'salti' : scelta === 'riduci' });
-    };
+    const { varianti, nota } = variantiDiOggi({ occ: pending, seduta, data, exMap, today });
+    const { righe, altri } = await righeObiettivo(ctx, pending, exs.length);
+    const apri = () => menuOccorrenza(ctx, pending);
     return { shown, node: h('div', { class: 'card hero' },
       cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: [pending.programName, blocco && !blocco.finito ? blocco.testo : null].filter(Boolean).join(' · ') }),
       h('h3', null, pending.sessionName),
-      exs.length ? h('p', { class: 'muted mt-1' }, [scopoSeduta(exs, exMap), `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}`, minuti ? `circa ${minuti} min` : null].filter(Boolean).join(' · ')) : null,
-      await righeObiettivo(ctx, pending),
-      adatta ? h('p', { class: 'foot mt-2' }, adattaFase ? fase.etichetta + ' · ' + fase.evento.titolo : 'Ultima settimana del blocco, più leggera: puoi ridurre le serie.') : null,
-      gara && differenze.length ? h('p', { class: 'foot mt-2' }, `«${eventTitle(gara)}» è vicina: puoi dimezzare i salti, stessa intensità.`) : null,
+      exs.length ? h('p', { class: 'muted mt-1' }, [scopoSeduta(exs, exMap), `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}`, minuti ? `≈\u00a0${minuti}\u00a0min` : null].filter(Boolean).join(' · ')) : null,
+      righe,
+      // gli altri esercizi si leggono con un tocco: il pannello è lo stesso di «⋯» e del Calendario
+      altri ? h('button', { class: 'btn plain sm pl-0 altri-esercizi', onClick: apri }, `e altri ${altri}`, icon('avanti')) : null,
+      nota ? h('p', { class: 'foot mt-2' }, nota) : null,
       h('div', { class: 'row mt-4' },
-        h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: differenze.length || spinte ? apriAdattamento : () => openOccurrence(ctx, pending) }, icon('play'), differenze.length || spinte ? 'Rivedi seduta' : 'Inizia la seduta'),
-        h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: sposta o segna come saltata', onClick: () => menuOccorrenza(ctx, pending) }, icon('menu')))) };
+        // con una scelta da fare (serie ridotte, salti dimezzati) si passa dal pannello, che le mostra accanto agli esercizi
+        h('button', { class: 'btn primary grow', style: 'min-height:54px', onClick: varianti.length ? apri : () => openOccurrence(ctx, pending) }, icon('play'), varianti.length ? 'Rivedi seduta' : 'Inizia la seduta'),
+        h('button', { class: 'btn gray', style: 'min-height:54px', 'aria-label': 'Altre opzioni: esercizi, sposta o salta', onClick: apri }, icon('menu')))) };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
   const nextTxt = next ? `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.` : null;
@@ -181,7 +158,7 @@ async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const quando = giorniAlla === 1 ? 'Domani' : next ? GIORNI_NOMI[isoWeekday(next.date) - 1] : '';
     return { shown, node: h('div', { class: 'card hero' },
       cardHead('luna', campoDelGiorno(data, today) ? 'Oggi niente palestra' : 'Oggi riposo', { tint: 't-gym' }),
-      next ? h('p', null, `${quando}: ${next.sessionName}.`) : null,
+      next ? h('button', { class: 'btn plain pl-0 altri-esercizi', onClick: () => menuOccorrenza(ctx, next) }, `${quando}: ${next.sessionName}`, icon('avanti')) : null,
       vicina ? h('div', { class: 'row mt-3' }, h('button', { class: 'btn gray grow', onClick: () => startAt(ctx, next, today) }, icon('play'), `Anticipa «${next.sessionName}»`)) : null,
       h('p', { class: 'foot mt-2' }, 'Per registrare una seduta libera o un\'attività usa il «+» in alto.')) };
   }
@@ -240,9 +217,9 @@ export async function view(ctx) {
   avvisiInCima.forEach((n) => root.append(n));
 
   if (!hasData) {
-    root.append(empty('oggi', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scrivertela da solo o registrare subito una seduta libera.',
+    root.append(empty('oggi', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scriverla a mano o registrare subito una seduta libera.',
       h('a', { class: 'btn primary block', href: '#/schede/guidata' }, icon('piu'), 'Crea la tua scheda'),
-      h('a', { class: 'btn gray block', href: '#/schede/nuova' }, 'Scrivila da solo'),
+      h('a', { class: 'btn gray block', href: '#/schede/nuova' }, 'Scrivila a mano'),
       // (0.42.0) le altre strade in un elenco di righe riconoscibili, invece di tre scritte sparse
       list(
         cell({ icon: 'play', tint: 't-gray', title: 'Registra una seduta libera', onClick: async () => { const w = await startFree(repo); go(`#/seduta/${w.id}`); } }),
@@ -270,11 +247,12 @@ export async function view(ctx) {
     const v = prog.active;
     const nx = v.sessions[nextSessionIndex(v, data.workouts, prog.id)];
     if (nx) {
+      const obiettivi = await righeObiettivo(ctx, { programId: prog.id, versionId: v.id, sessionId: nx.id }, nx.exercises.length);
       rotazione = h('div', { class: 'card hero' },
         cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: prog.name }),
         h('h3', null, nx.name),
-        await righeObiettivo(ctx, { programId: prog.id, versionId: v.id, sessionId: nx.id }),
-        nx.exercises.length > 2 ? h('p', { class: 'foot mt-2' }, `e altri ${nx.exercises.length - 2}`) : null,
+        obiettivi.righe,
+        obiettivi.altri ? h('a', { class: 'btn plain sm pl-0 altri-esercizi', href: `#/schede/${prog.id}?s=${nx.id}` }, `e altri ${obiettivi.altri}`, icon('avanti')) : null,
         h('button', { class: 'btn primary block mt-4', style: 'min-height:54px', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, nx.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia la seduta'));
     }
   }
@@ -326,14 +304,7 @@ export async function view(ctx) {
   // la settimana a colpo d'occhio, in una riga: «2 di 4 sedute», i sette giorni con i pallini dello stato e, se c'è, la prossima gara
   // dei 14 giorni. Un tocco su un giorno lo apre; il resto (carico, andamento) sta in Calendario e Progressi.
   const garaVicina = inArrivo(data, today).find((e) => e.type !== 'test' && e.date <= addDays(today, 14)) || null;
-  const striscia = h('div', { class: 'cal', role: 'list', 'aria-label': 'Giorni della settimana' },
-    ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => h('div', { class: 'dow', 'aria-hidden': 'true', title: GIORNI_NOMI[i] }, d)),
-    Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(ws, i);
-      const items = dayAgenda(data, plan, d);
-      return h('a', { class: `day${d === today ? ' today' : ''}`, role: 'listitem', href: `#/calendario/giorno/${d}`, 'aria-label': formatDate(d, { weekday: true }) },
-        h('span', { class: 'n' }, String(parseDate(d).getDate())), h('span', { class: 'dots' }, dotsFor(items)));
-    }));
+  const striscia = strisciaSettimana(data, plan, ws);
   const giorniGara = garaVicina ? daysBetween(today, garaVicina.date) : 0;
   const riepilogo = [
     plannedWeek ? h('span', null, h('b', { class: 'num' }, String(gymDone)), ` di ${plannedWeek} ${plannedWeek === 1 ? 'seduta' : 'sedute'}`) : h('span', null, h('b', { class: 'num' }, String(gymDone)), gymDone === 1 ? ' seduta' : ' sedute'),

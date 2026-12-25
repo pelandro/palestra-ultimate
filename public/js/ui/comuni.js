@@ -57,6 +57,20 @@ export function effortText(s) {
   return '';
 }
 
+// Superset della seduta come lettere: la prima coppia A1/A2, la seconda B1/B2… (`abbinato` sta sulla seconda prescrizione).
+export function etichetteSuperset(esercizi) {
+  const out = [];
+  let lettera = 0;
+  esercizi.forEach((pe, i) => {
+    if (pe.abbinato && i > 0) {
+      const L = String.fromCharCode(65 + lettera++);
+      out[i - 1] = { etichetta: `${L}1`, posto: 'primo' };
+      out[i] = { etichetta: `${L}2`, posto: 'secondo' };
+    }
+  });
+  return out;
+}
+
 // Icona e colore per categoria di esercizio
 export const CAT_ICON = { forza: 'schede', potenza: 'fiamma', pliometria: 'salto', core: 'core', prevenzione: 'scudo', mobilita: 'regola', condizionamento: 'cronometro' };
 

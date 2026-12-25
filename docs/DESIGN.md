@@ -294,3 +294,16 @@ Una domanda per ogni schermata: che cosa serve sapere o fare qui? Quello sta in 
 - **Numeri scritti** (`kgFmt`): virgola per i decimali, punto per le migliaia, al massimo un decimale (i test tengono i loro).
 - **Schermata di blocco** (app per iPhone, `RecuperoWidget.swift`): stessa disposizione per tutta la seduta, a sinistra che cosa fare, a destra un tempo, sotto l'avanzamento in lime. Nessun pulsante.
 - Due prove statiche in più: ogni icona usata esiste, ogni componente di `kit.js` usato è importato.
+
+## Revisione 0.59.0 (flussi e pannelli)
+
+Tre regole: **ogni pannello sta in una schermata, la stessa cosa si fa sempre nello stesso modo, l'ordine degli esercizi lo decide chi si allena.**
+
+- **Righe dei moduli** (`kit.js`): `riga(etichetta, controllo, { sub, spiega })`, `rigaInterruttore`, `rigaNumero` («− valore +», il valore si può anche scrivere). Una scelta per riga; la spiegazione dietro «ⓘ» accanto all'etichetta. Per i tempi `tempoBreve` («1′30») a riposo e secondi mentre si scrive.
+- **Sforzo** (`scalaSforzo`): la stessa domanda da 1 a 10, con gli stessi estremi e la stessa spiegazione, in fine seduta, attività, giornate di torneo e allenamento di campo. Il nome accessibile dice sempre «Sforzo…».
+- **Scelte multiple**: chip con la spunta (`.checks`) o cerchio a destra negli elenchi (`.scelta-cerchio`); mai i quadratini del browser. Nei moduli le chip vanno a capo (`.chips.wrap`): la riga che scorre resta solo ai filtri.
+- **Pannello della seduta prevista** (`ui/sedutaPrevista.js`): unico punto per vedere, iniziare, spostare o saltare una seduta prevista; il «⋯» di Oggi, «e altri N» e il Calendario aprono lo stesso.
+- **Riordino** (`ui/riordina.js`): maniglia a destra della riga, trascinamento con gli eventi del puntatore, scorrimento ai bordi, frecce da tastiera; un gesto interrotto annulla. Restano «Sposta su/giù» nel pannello dell'esercizio per chi non può trascinare.
+- **Azioni rare e distruttive** nel menu «⋯» in alto (seduta, attività, esercizio), mai in rosso in fondo a una pagina che si consulta.
+- **Titoli dei pannelli**: fino a due righe, mai a contatto con i pulsanti. Niente maiuscoletto.
+- **Moduli a passi**: introduzione e avvisi solo all'inizio e nel riepilogo.

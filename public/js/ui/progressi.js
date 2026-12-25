@@ -238,7 +238,8 @@ export async function elencoEsercizi(ctx) {
     })));
   };
   draw();
-  root.append(...[chips, ordinamento ? h('div', { class: 'row', style: 'justify-content:flex-end' }, ordinamento) : null, box].filter(Boolean));
+  root.append(...[chips, // la percentuale di questa vista guarda le ultime sedute dell'esercizio, quella di «Riepilogo» il periodo scelto: lo si dice qui
+    h('div', { class: 'row between' }, h('span', { class: 'con-info foot' }, 'Variazione: ultime 8 sedute', info('Variazione', 'Confronta le prime e le ultime 2 delle ultime 8 sedute di ogni esercizio. In «Riepilogo» la stessa misura riguarda il periodo scelto: i due numeri possono essere diversi.')), ordinamento), box].filter(Boolean));
   return root;
 }
 

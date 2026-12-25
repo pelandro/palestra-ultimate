@@ -13,6 +13,7 @@ const ICONE = {
   indietro: '<path d="M15 5l-7 7 7 7"/>',
   avanti: '<path d="M9 5l7 7-7 7"/>',
   piu: '<path d="M12 5v14M5 12h14"/>',
+  righe: '<path d="M5 9h14M5 15h14"/>',
   menu: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
   spunta: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   chiudi: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
@@ -278,7 +279,7 @@ function trascinabile(sheet, scrim, { chiudi, annulla }) {
 // Intestazione dei pannelli-modulo: Annulla · titolo · Fine (come iOS).
 // `onClose`: il pannello si consulta e basta. La ✕ è neutra: il pulsante pieno si usa solo quando c'è qualcosa da confermare.
 export function sheetBar(title, { onCancel, onDone, onClose, doneLabel = 'Fine', cancelLabel = 'Annulla' } = {}) {
-  return h('div', { class: 'sheet-bar' },
+  return h('div', { class: `sheet-bar${onClose && !onDone && !onCancel ? ' consulta' : ''}` },
     onCancel ? h('button', { class: 'navbtn', style: 'justify-self:start', onClick: onCancel }, cancelLabel) : h('span'),
     h('div', { class: 'ttl' }, title),
     onDone ? h('button', { class: 'navbtn strong r', onClick: onDone }, doneLabel)
@@ -360,10 +361,9 @@ export function section(title, { action, id, info: spiegazione } = {}, ...childr
 // ---- Spiegazioni a un tocco. Visibile: una riga al massimo; il resto (come si calcola, da dove viene, che cosa non dice) dietro una «ⓘ».
 // Restano scritte solo le avvertenze che cambiano una decisione (una stima, dati che non bastano, un invito alla prudenza).
 export function apriInfo(titolo, contenuto = []) {
-  openSheet((close) => h('div', null,
-    h('h2', null, titolo),
-    ...contenuto.filter(Boolean).map((c) => (typeof c === 'string' ? h('p', { class: 'muted mb-3', style: 'line-height:1.45' }, c) : c)),
-    h('button', { class: 'btn block gray mt-3', onClick: () => close() }, 'Chiudi')), { label: titolo });
+  // (0.59.0) si chiude con la ✕ in alto come ogni pannello da consultare: prima un «Chiudi» in fondo, che nei testi lunghi restava fuori vista
+  openSheet((close) => h('div', { class: 'spiegazione' }, sheetBar(titolo, { onClose: close }),
+    ...contenuto.filter(Boolean).map((c) => (typeof c === 'string' ? h('p', { class: 'muted' }, c) : c))), { label: titolo });
 }
 export function info(titolo, ...contenuto) {
   return h('button', { class: 'info-btn', 'aria-label': `Spiegazione: ${titolo}`, onClick: () => apriInfo(titolo, contenuto) }, icon('info'));
@@ -392,7 +392,7 @@ function accessori(...parti) {
 // Intestazione di una card: icona, titolo (colorato secondo il tipo) e, a destra, un dato secondario (data, scheda…).
 // Una sola forma per tutte le card, così titoli e allineamenti sono uguali in ogni schermata.
 export function cardHead(iconName, title, { tint = '', when = null, info: spiegazione } = {}) {
-  return h('div', { class: `card-h${tint ? ` ${tint}` : ''}` }, icon(iconName), h('span', null, title), when != null && when !== '' ? h('span', { class: 'when' }, when) : null, spiegazione ? info(title, ...[].concat(spiegazione)) : null);
+  return h('div', { class: `card-h${tint ? ` ${tint}` : ''}` }, icon(iconName), h('span', null, title), spiegazione ? info(title, ...[].concat(spiegazione)) : null, when != null && when !== '' ? h('span', { class: 'when' }, when) : null);
 }
 
 // Pochi numeri che si leggono insieme (durata, sforzo, carico…) in una scheda sola, uno accanto all'altro: mai una scheda per numero.
@@ -501,6 +501,58 @@ export function segLinks(items) {
 export function switchEl(checked, onChange, label) {
   const input = h('input', { type: 'checkbox', role: 'switch', checked, 'aria-label': label, onChange: (e) => onChange(e.target.checked) });
   return h('span', { class: 'switch' }, input, h('span'));
+}
+
+// ---- Righe con un comando a destra (impostazioni e pannelli): etichetta a sinistra, una riga di aiuto se serve, il resto dietro «ⓘ».
+export function riga(etichetta, controllo, { sub, spiega } = {}) {
+  return h('div', { class: 'cell con-controllo' }, h('div', { class: 'grow' },
+    h('div', { class: 't' }, h('span', null, etichetta), spiega ? info(etichetta, ...[].concat(spiega)) : null),
+    sub ? h('div', { class: 's' }, sub) : null), controllo);
+}
+export const rigaInterruttore = (etichetta, valore, onChange, opzioni) => riga(etichetta, switchEl(!!valore, onChange, etichetta), opzioni);
+
+// Lo sforzo da 1 a 10 (RPE) di una seduta o di un'attività: la stessa domanda, gli stessi estremi e la stessa spiegazione ovunque (0.59.0: erano
+// quattro versioni diverse). Un secondo tocco toglie il valore: è sempre facoltativo.
+export function scalaSforzo({ titolo = 'Quanto è stata dura?', valore = null, nome = 'Sforzo percepito da 1 a 10', onChange }) {
+  let v = valore;
+  const griglia = h('div', { class: 'rpe grid5', role: 'group', 'aria-label': nome });
+  const disegna = () => griglia.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => h('button', { type: 'button', 'aria-pressed': String(v === n), onClick: () => { v = v === n ? null : n; onChange(v); disegna(); } }, String(n))));
+  disegna();
+  return h('div', { class: 'scala' },
+    h('div', { class: 'scala-h' }, h('span', { class: 'sec-title' }, titolo, info(titolo, 'Da 1 (facilissima) a 10 (il massimo che potevi dare), pensando a tutto l\'allenamento. È facoltativo.', 'Con sforzo e durata l\'app calcola il carico (RPE × minuti). Se non li sai lasciali vuoti: non viene stimato nulla.')),
+      h('span', { class: 'foot' }, '1 facile · 10 massima')), griglia);
+}
+
+// Un tempo breve come si legge in seduta («45″», «1′30», «3′») e come si scrive: secondi, oppure minuti e secondi («1:30»).
+export const tempoBreve = (s) => (s == null ? '' : s < 60 ? `${s}″` : `${Math.floor(s / 60)}′${s % 60 ? String(s % 60).padStart(2, '0') : ''}`);
+export const leggiTempo = (t) => { const m = /^(\d+)\s*[:′'.]\s*(\d{0,2})$/.exec(t); return t === '' ? null : m ? Number(m[1]) * 60 + Number(m[2] || 0) : Number(t.replace(/[″"s]\s*$/, '')); };
+
+// Un numero con «−» e «+» (editor delle schede, durata di una seduta): si cambia con un tocco, o si scrive toccando il numero.
+// `mostra` e `leggi` servono quando ciò che si legge non è il numero nudo (1′30 al posto di 90). `imposta(v)` aggiorna solo il campo.
+export function numeroStepper(etichetta, { valore = null, passo = 1, min = 0, max = 9999, mostra = (v) => (v == null ? '' : String(v).replace('.', ',')), leggi, decimali = false, vuoto = '—', nome = etichetta, onChange }) {
+  let v = valore;
+  const campo = h('input', { type: 'text', inputmode: decimali ? 'decimal' : 'numeric', class: 'num', 'aria-label': nome, placeholder: vuoto,
+    onFocus: () => { if (leggi) campo.value = v ?? ''; campo.select?.(); }, // un tempo si legge «1′30» e si scrive in secondi
+    onInput: (e) => {
+      const t = e.target.value.trim();
+      const n = leggi ? leggi(t) : t === '' ? null : Number(t.replace(',', '.'));
+      v = n; onChange(v); stato();
+    },
+    onBlur: () => { if (!Number.isNaN(v)) campo.value = mostra(v); } });
+  const muovi = (d) => { const base = Number(v) || 0; v = Math.min(max, Math.max(min, Math.round((base + d) * 100) / 100)); campo.value = mostra(v); onChange(v, true); stato(); };
+  const meno = h('button', { type: 'button', 'aria-label': `Diminuisci: ${etichetta}`, onClick: () => muovi(-passo) }, '−');
+  const piu = h('button', { type: 'button', 'aria-label': `Aumenta: ${etichetta}`, onClick: () => muovi(passo) }, '+');
+  const stato = () => { meno.disabled = v != null && v <= min; piu.disabled = v != null && v >= max; };
+  const el = h('span', { class: 'contatore' }, meno, campo, piu);
+  el.imposta = (n) => { v = n; campo.value = mostra(v); stato(); };
+  el.imposta(valore);
+  return el;
+}
+export function rigaNumero(etichetta, opzioni) {
+  const contatore = numeroStepper(etichetta, opzioni);
+  const el = riga(etichetta, contatore, opzioni);
+  el.imposta = contatore.imposta;
+  return el;
 }
 
 const STATO_LABEL = {

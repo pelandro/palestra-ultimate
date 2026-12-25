@@ -3,7 +3,7 @@ import { scegliSostituto } from './sostituisci.js';
 import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
 import { applicaVariazioni } from '../core/progressione.js';
 import { ritmoDi } from '../core/isometrie.js';
-import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, chooseAction, empty, apriInfo, list, cell } from './kit.js';
+import { h, icon, openSheet, askConfirm, toast, badge, sheetBar, segmented, chooseAction, empty, apriInfo, list, cell } from './kit.js';
 import { replace } from './dom.js';
 import { addSet, updateSet, removeSet, replaceEntry, doneSetsOf, visibleSets, autoBodyweightPatch, elapsedMs, propagateLoad } from '../core/workout.js';
 import { lastPerformance, kgFmt, numeroIt, righePreviste, countedSets, isWrittenLoad } from '../core/calc.js';
@@ -605,7 +605,8 @@ export async function view(ctx, { id }) {
     // Criterio di carico e indicazione della fase servono quando si lavora su quell'esercizio: nelle altre card restano nascosti
     // (meno testo da scorrere con una mano). La nota scritta nella scheda si vede sempre.
     const corrente = live() && unitaSerie(e).some((u) => u.righe.some((z) => z.id === active));
-    const criteri = [corrente || !live() ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean);
+    // (0.59.0) il criterio del carico serve la prima volta; con un'«Ultima volta» da cui partire sta dietro «Perché?», non sopra ogni serie
+    const criteri = [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean);
     if (criteri.length) card.append(h('p', { class: 'foot mt-2' }, criteri.join(' — ')));
     // Un solo riquadro di contesto: l'ultima volta e, sotto un filo, la proposta di carico (prima erano due blocchi e tre righe)
     const proposta = e.caricoProposto ? propostaBox(e) : null; // null se non c'è nulla da proporre
@@ -641,8 +642,7 @@ export async function view(ctx, { id }) {
     const primaDelLavoro = !unitaSerie(e).some((u) => !u.warmup && unitaFatta(u));
     if (live() && !e.stopped) card.append(h('div', { class: 'row wrap gap-3 mt-2' },
       h('button', { class: 'btn sm plain pl-0', onClick: () => addNewSet(e) }, icon('piu'), 'Aggiungi serie'),
-      !primaDelLavoro ? null : rampaDi(e).length ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi la rampa di riscaldamento', onClick: () => addRampa(e) }, icon('riscalda'), 'Rampa') : null,
-      primaDelLavoro && riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi riscaldamento', onClick: () => addWarmup(e) }, icon('riscalda'), 'Riscaldamento') : null));
+      primaDelLavoro && riscaldamentoPossibile(e, exMap.get(e.exerciseId)) ? h('button', { class: 'btn sm plain pl-0', 'aria-label': 'Aggiungi riscaldamento', onClick: () => scegliRiscaldamento(e) }, icon('riscalda'), 'Riscaldamento') : null));
     return card;
   }
   // Rispetto all'ultima volta: solo con almeno una serie di lavoro già fatta oggi; a parole, non solo con un colore.
@@ -1142,6 +1142,17 @@ export async function view(ctx, { id }) {
     const lavoro = caricoLavoroDi(e);
     return lavoro ? rampaRiscaldamento({ caricoLavoro: lavoro, passo: passoPer(ex, settings), barraKg, conBarra: usaDischi(ex) }) : [];
   }
+  // Un solo comando: dove la rampa ha senso si sceglie tra le serie già calcolate e una serie da decidere, altrimenti si aggiunge subito.
+  async function scegliRiscaldamento(e) {
+    const rampa = rampaDi(e);
+    if (!rampa.length) { addWarmup(e); return; }
+    const v = await chooseAction('Riscaldamento', [
+      { label: `Rampa: ${rampa.map((r) => `${kgFmt(r.load)} kg × ${r.reps}`).join(', ')}`, value: 'rampa', icon: 'tendenza' },
+      { label: 'Una serie, scelgo io il carico', value: 'una', icon: 'piu' },
+    ]);
+    if (v === 'rampa') addRampa(e);
+    if (v === 'una') addWarmup(e);
+  }
   function addRampa(e) {
     const rampa = rampaDi(e);
     if (!rampa.length) return;
@@ -1186,7 +1197,7 @@ export async function view(ctx, { id }) {
     if (v === 'swap') substitute(e);
     if (v === 'nota') notaEsercizio(e);
     if (v === 'serie') { aperte.add(e.id); addNewSet(e); }
-    if (v === 'warm') addWarmup(e);
+    if (v === 'warm') scegliRiscaldamento(e);
     if (v === 'perche') spiegaProposta(e);
     if (v === 'rest') { unlockAudio(); startRest(e.plan?.restSec || settings.restDefaultSec || 90); }
     if (v === 'skip') { mutateEntry(e.id, (x) => (doneSetsOf(x).length ? { ...x, stopped: true } : { ...x, skipped: true, skipReason: 'saltato' })); active = firstUndone(); redrawAll(); drawBar(); }
@@ -1377,11 +1388,8 @@ export async function view(ctx, { id }) {
           piano.passi.length ? h('button', { class: 'btn primary block mt-3', onClick: () => { close(); accorcia(piano); } }, 'Applica') : null,
           h('p', { class: 'foot mt-2' }, 'Stima con tempi medi: le serie lasciate non si cancellano, restano come non svolte.'));
       };
-      const scelte = h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Minuti disponibili' }, [10, 15, 20, 30, 45].map((m) => h('button', { class: 'chip', 'aria-pressed': 'false', onClick: (ev) => {
-        for (const b of scelte.children) b.setAttribute('aria-pressed', String(b === ev.currentTarget));
-        mostra(m);
-      } }, `${m} min`)));
-      return h('div', null, sheetBar('Ho poco tempo'), h('p', { class: 'foot' }, 'Quanti minuti hai ancora?'), scelte, esito);
+      const scelte = segmented([10, 15, 20, 30, 45].map((m) => [m, String(m)]), null, mostra, 'Minuti disponibili');
+      return h('div', null, sheetBar('Ho poco tempo', { onClose: close }), h('div', { class: 'scala-h' }, 'Quanti minuti hai ancora?'), scelte, esito);
     }, { label: 'Ho poco tempo' });
   }
   function accorcia(piano) {

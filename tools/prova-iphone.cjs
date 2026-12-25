@@ -1746,11 +1746,16 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       const lavoroPrima = (await leggi()).squat.length;
       if (await p.locator('.entry.compatta:has-text("Back squat")').count()) { await p.getByRole('button', { name: 'Apri Back squat' }).tap(); await animazioniFinite(p); } // da fare: riga compatta, si apre con un tocco
       assert.equal(await p.locator('.panel .chip:has-text("Riscaldamento")').count(), 0);
-      await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+      const unRiscaldamento = async () => { // se la rampa ha senso si sceglie tra la rampa e una serie sola
+        await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+        const una = p.locator('.sheet button', { hasText: 'Una serie, scelgo io il carico' });
+        if (await una.count()) { await p.waitForTimeout(400); await una.tap(); await animazioniFinite(p); }
+      };
+      await unRiscaldamento();
       await att.getByLabel('carico (kg)').fill('40'); await att.getByLabel('carico (kg)').press('Tab');
       await att.getByLabel('ripetizioni (ripetizioni)').fill('8'); await att.getByLabel('ripetizioni (ripetizioni)').press('Tab');
       await att.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p); await p.waitForTimeout(450);
-      await squat.getByRole('button', { name: 'Aggiungi riscaldamento' }).tap(); await animazioniFinite(p);
+      await unRiscaldamento();
       assert.match(await att.locator('.head').textContent(), /Riscaldamento 2/);
       await att.getByLabel('carico (kg)').fill('60'); await att.getByLabel('carico (kg)').press('Tab');
       await att.getByRole('button', { name: 'Fatta', exact: true }).tap(); await animazioniFinite(p);
@@ -1856,6 +1861,66 @@ const scorri = (page, dy) => page.evaluate((d) => { document.getElementById('vie
       await ultimo(() => window.__blocco.at(-1).metodo === 'chiudiAttivita', 'a seduta chiusa si toglie');
       await p.waitForTimeout(300);
       assert.equal(await p.evaluate(() => window.__blocco.at(-1).metodo), 'chiudiAttivita', 'e non torna');
+    } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
+  });
+
+  await prova('29d. Editor della scheda: riordino con la maniglia, gesto interrotto, secondo dito, frecce, salvataggio', async () => {
+    const c = await apri(browser, base, PRINCIPALE, { standalone: true });
+    try {
+      const p = c.page;
+      const id = await p.evaluate(async () => {
+        const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+        const repo = createRepo(await openBackend());
+        const pe = (k, exerciseId, x = {}) => ({ id: k, exerciseId, sets: 3, repsMin: 6, repsMax: 8, rpe: 8, restSec: 90, ...x });
+        return (await repo.createProgram({ name: 'Riordino', sessions: [{ id: 'R', name: 'Seduta R', order: 0, weekdays: [], exercises: [pe('r1', 'back_squat'), pe('r2', 'rdl'), pe('r3', 'barbell_bench_press'), pe('r4', 'barbell_curl')] }] })).program.id;
+      });
+      await vai(p, `schede/${id}/modifica`); await p.waitForSelector('.maniglia'); await animazioniFinite(p);
+      const ordine = () => p.locator('.maniglia').evaluateAll((els) => els.map((e) => e.dataset.maniglia));
+      const partenza = await ordine();
+      assert.equal(partenza.length, 4, 'ogni esercizio ha la sua maniglia');
+      const area = await p.locator('.maniglia').first().boundingBox();
+      assert.ok(area.width >= 40 && area.height >= 44, `maniglia comoda da prendere (${Math.round(area.width)}×${Math.round(area.height)})`);
+      // il dito è simulato con gli eventi del puntatore: la cattura vera esiste solo con un puntatore vero
+      await p.evaluate(() => { Element.prototype.setPointerCapture = () => {}; });
+      const trascina = async (i, righe, fine = 'pointerup') => {
+        const m = p.locator('.maniglia').nth(i);
+        const r = await m.evaluate((el) => { el.scrollIntoView({ block: 'center' }); const q = el.getBoundingClientRect(); // al centro: lontano dai bordi, dove l'elenco scorre da solo
+          return { x: q.x + q.width / 2, y: q.y + q.height / 2, passo: el.closest('.cell').getBoundingClientRect().height }; });
+        const ev = (t, y, altro = {}) => m.evaluate((el, a) => el.dispatchEvent(new PointerEvent(a.t, { pointerId: 7, isPrimary: true, pointerType: 'touch', clientX: a.x, clientY: a.y, bubbles: true, cancelable: true, ...a.altro })), { t, x: r.x, y, altro });
+        const dy = righe * r.passo;
+        await ev('pointerdown', r.y);
+        for (let k = 1; k <= 6; k++) { await ev('pointermove', r.y + (dy * k) / 6); await p.waitForTimeout(20); }
+        assert.equal(await p.locator('.cell.trascinata').count(), 1, 'la riga segue il dito');
+        if (fine === 'secondo') { await ev('pointerdown', r.y, { pointerId: 8, isPrimary: false }); await ev('pointerup', r.y + dy); } else await ev(fine, r.y + dy);
+        await p.waitForTimeout(300); await animazioniFinite(p);
+        assert.equal(await p.locator('.cell.trascinata').count(), 0, 'a gesto finito nessuna riga resta sollevata');
+      };
+      const [a, b2, c3, d] = partenza;
+      await trascina(0, 2); assert.deepEqual(await ordine(), [b2, c3, a, d], 'giù di due posti');
+      await trascina(2, -2); assert.deepEqual(await ordine(), partenza, 'e di nuovo in cima');
+      await trascina(1, 2, 'pointercancel'); assert.deepEqual(await ordine(), partenza, 'gesto interrotto: tutto com\'era');
+      await trascina(1, 2, 'secondo'); assert.deepEqual(await ordine(), partenza, 'secondo dito: tutto com\'era');
+      // vicino al fondo: prendere la riga non fa scorrere l'elenco, trascinarla verso il bordo sì
+      const bordo = await p.evaluate(async () => {
+        const v = document.getElementById('view'); const m = [...document.querySelectorAll('.maniglia')].at(-1);
+        v.scrollTop += m.getBoundingClientRect().top - (v.getBoundingClientRect().bottom - 70);
+        const q = m.getBoundingClientRect(); const x = q.x + q.width / 2; const y = q.y + q.height / 2;
+        const ev = (t, yy) => m.dispatchEvent(new PointerEvent(t, { pointerId: 7, isPrimary: true, pointerType: 'touch', clientX: x, clientY: yy, bubbles: true, cancelable: true }));
+        const attesa = () => new Promise((ok) => setTimeout(ok, 250));
+        const s0 = v.scrollTop; ev('pointerdown', y); await attesa(); const fermo = v.scrollTop - s0;
+        ev('pointermove', y + 30); await attesa(); const mosso = v.scrollTop - s0; ev('pointercancel', y + 30);
+        return { fermo, mosso };
+      });
+      assert.equal(bordo.fermo, 0, 'dito fermo vicino al fondo: l\'elenco non scorre');
+      assert.ok(bordo.mosso > 5, `dito verso il fondo: l'elenco scorre (${Math.round(bordo.mosso)} px)`);
+      assert.deepEqual(await ordine(), partenza);
+      await p.locator('.maniglia').nth(1).focus(); await p.keyboard.press('ArrowUp'); await animazioniFinite(p);
+      assert.deepEqual(await ordine(), [b2, a, c3, d], 'freccia su');
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.maniglia), b2, 'il fuoco resta sull\'esercizio spostato');
+      await shot('riordino-editor', p);
+      await p.getByRole('button', { name: 'Salva', exact: true }).tap(); await p.waitForSelector('h1:text("Riordino")');
+      const salvato = await p.evaluate(async (k) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); return (await createRepo(await openBackend()).getProgram(k)).active.sessions[0].exercises.map((x) => x.exerciseId); }, id);
+      assert.deepEqual(salvato, ['rdl', 'back_squat', 'barbell_bench_press', 'barbell_curl'], 'l\'ordine nuovo è salvato');
     } finally { raccogli({ errori: c.errori }); await c.ctx.close(); }
   });
 

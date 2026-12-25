@@ -1,5 +1,21 @@
 # Cronologia delle modifiche
 
+## 0.59.0
+
+Ogni pannello in una schermata, la stessa cosa sempre nello stesso modo, l'ordine degli esercizi lo decidi tu.
+
+- **Seduta prevista**: toccandola, da Oggi o dal Calendario, si apre un pannello solo con tutti gli esercizi, i carichi e la durata; da lì la inizi, la sposti o la salti. Prima erano un menu, un foglio e una schermata diversi.
+- **In seduta** si resta sull'esercizio che stai facendo: se ne scegli uno più avanti, dopo «Fatta» non ti riporta indietro finché non lo hai finito. Il riscaldamento ha un comando solo: scegli tra la rampa e una serie con il carico che vuoi.
+- **Fine seduta**: per prima cosa quanto è stata dura, poi durata ed esito, senza scorrere.
+- **Editor della scheda**: gli esercizi si spostano trascinandoli; serie, ripetizioni e recupero si cambiano con «−» e «+». Se spostando un esercizio si scioglie un superset, l'app lo dice e puoi annullare.
+- **Come stai oggi?** sta in una schermata; i numeri dell'orologio sono sotto le domande, per non guidare le risposte.
+- **Calendario**: passando da Mese a Settimana resta il giorno che avevi scelto; nel giorno c'è la striscia della settimana per saltare a un altro. «Questa settimana è diversa» sta nella vista Settimana e nel pannello della seduta.
+- **Attività**: tutti i tipi in vista, durata e partite con «−» e «+», la stessa scala per lo sforzo in tutta l'app.
+- **Schede**: toccando una seduta si apre proprio quella. **Esercizi**: «Archivia» è nel menu «⋯» e non più in rosso in fondo alla pagina. In Progressi → Esercizi è scritto su quali sedute è calcolata la variazione.
+- **Crea con la guida**: introduzione e avviso si leggono una volta, non a ogni passo.
+- **Testi più leggibili**: niente etichette in maiuscoletto; su schermi piccoli i titoli dei pannelli vanno a capo invece di toccare i pulsanti, i sette giorni ci stanno tutti e le scelte lunghe non sono tagliate.
+- Calcoli, dati salvati e formato del backup non cambiano; nessuna funzione è stata tolta. Il trascinamento **non è ancora stato provato su un iPhone vero.**
+
 ## 0.58.0
 
 Schermate più semplici, e la seduta sempre sulla schermata di blocco.
