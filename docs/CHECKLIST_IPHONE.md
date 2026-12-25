@@ -9,7 +9,7 @@ Dispositivi consigliati: un iPhone con Dynamic Island (14 Pro o successivi), uno
 ## 0000000000000. Novità della 0.60.0 (da provare per prime)
 La schermata di blocco è stata fotografata nel simulatore di iPhone, mai su un telefono vero.
 
-- [ ] **Schermata di blocco** (app da TestFlight): durante il recupero l'anello si svuota da solo e il tempo scende; finito il recupero passa a «Tocca a te» e l'anello mostra le serie fatte. Nomi lunghi e pesi si leggono per intero.
+- [ ] **Schermata di blocco** (app da TestFlight): durante il recupero l'anello si svuota da solo e il tempo scende; finito il recupero dovrebbe passare da solo a «Tocca a te». **Nel simulatore non lo fa**: resta «0:00» finché non riapri l'app. Da guardare sul telefono: se resta «0:00» anche lì, è iOS che non ridisegna la vista. Nomi lunghi e pesi si leggono per intero.
 - [ ] **Dynamic Island** (iPhone 14 Pro o successivo): piccolo anello a sinistra e tempo o «8/22» a destra; tenendo premuto si apre con esercizio, serie e tacche.
 - [ ] **Con lo schermo sempre acceso** (modelli Pro) la scheda resta leggibile quando il telefono si attenua.
 - [ ] **Barra delle schede**: la voce attiva è lime (verde scuro nel tema chiaro), non blu.

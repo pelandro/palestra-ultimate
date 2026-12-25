@@ -97,7 +97,8 @@ struct RecuperoLiveActivity: Widget {
         }
     }
 
-    // finito il recupero la vista è «scaduta»: si torna alla serie da fare senza aspettare l'app
+    // finito il recupero la vista è «scaduta» e si torna alla serie da fare. Quando ridisegnarla lo decide iOS (nel simulatore non lo fa):
+    // fino ad allora resta «0:00» con l'anello vuoto, che si capisce lo stesso
     private func recupero(_ context: ActivityViewContext<RecuperoAttributes>) -> Bool {
         context.state.intervallo != nil && !context.isStale
     }
@@ -220,7 +221,7 @@ private struct BloccoSchermo: View {
                 Tempo(stato: stato, recupero: recupero)
                     .font(.system(size: recupero ? 38 : 30, weight: .bold, design: .rounded))
                     .foregroundStyle(recupero ? Tinta.lime : .white)
-                    .frame(maxWidth: 100, alignment: .trailing)
+                    .frame(width: recupero ? 108 : 96, alignment: .trailing) // larghezza fissa: altrimenti divide lo spazio con il nome e si rimpicciolisce
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(stato.dettaglio).fontWeight(.semibold).minimumScaleFactor(0.75)
@@ -229,6 +230,7 @@ private struct BloccoSchermo: View {
             }
             .font(.subheadline)
             .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             Serie(stato: stato)
         }
         .foregroundStyle(.white)
