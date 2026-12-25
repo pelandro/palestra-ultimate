@@ -93,7 +93,7 @@ final class Flussi: Base {
     func testAttivita() {
         apri("demo"); vai("attivita/nuova")
         // i minuti scritti a mano arrivano anche toccando subito «Salva», con la tastiera ancora aperta
-        let minuti = app.textFields["Durata (min)"]; tocca(minuti, "Durata"); minuti.typeText("95"); foto("attivita-1")
+        let minuti = app.textFields["Durata in minuti"]; tocca(minuti, "Durata"); minuti.typeText("95"); foto("attivita-1")
         tocca(app.buttons["salva"], "Salva"); pausa(0.8); sano("attività salvata"); foto("attivita-2")
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '95'")).firstMatch.exists, "i minuti scritti si sono persi")
         XCTAssert(app.buttons["Modifica"].exists, "dopo Salva non si vede l'attività")
