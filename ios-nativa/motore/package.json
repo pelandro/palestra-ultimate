@@ -1,0 +1,14 @@
+{
+  "name": "palestra-ultimate-motore",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Regole dell'allenamento di ../../public/js/core raccolte in un file solo per l'app nativa (JavaScriptCore). Nessuna pagina web.",
+  "scripts": {
+    "costruisci": "node costruisci.mjs",
+    "test": "node costruisci.mjs && node --test 'prove/*.test.mjs'"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  }
+}
