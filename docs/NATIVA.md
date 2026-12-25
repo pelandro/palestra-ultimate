@@ -35,6 +35,7 @@ Solo testi JSON. Il motore manda `pagina`, `foglio`, `vai`, `avviso`, `domanda`,
 
 ## Dati
 
+- **Ciò che scrivi**: ogni lettera e cifra arriva al motore anche scrivendo in fretta, e un numero ancora in modifica si manda prima di «Salva».
 - **Scrittura**: ogni «Fatta» finisce subito su disco in una transazione. Se la scrittura non riesce la schermata lo dice, e la seduta resta in una copia d'emergenza ripresa all'avvio dopo.
 - **Copie**: giornaliera nella cartella File → Palestra (ultime 7, se accesa in Profilo); prima di ogni ripristino, i dati di quel momento.
 - **Passaggio dall'app attuale**: stesso identificativo (`it.palestraultimate.app`), quindi l'aggiornamento da TestFlight trova i dati dell'involucro. Al primo avvio, e solo se l'archivio nativo è vuoto, `VecchiaApp.swift` apre **una volta** l'archivio web (IndexedDB) con una vista web nascosta: è l'unico modo che iOS offre per leggerlo. Controlla che ogni record sia leggibile e che i conteggi coincidano, altrimenti non scrive nulla. **L'archivio vecchio non viene mai cancellato**: tornando alla build precedente i dati di allora ci sono ancora (ciò che si registra dopo no: si porta con un backup).
@@ -61,7 +62,7 @@ Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `rep
 | Seduta: serie, recupero, fine, ripresa dopo la chiusura dell'app | simulatore e flusso |
 | Schede, editor con uscita protetta, progressione, com'è andata, guidata, Claude, importazione | simulatore; flusso per l'editor |
 | Esercizi, Progressi, confronto, Recupero, test, Profilo, backup, promemoria | simulatore; i comandi li tocca il robot del motore |
-| Schermata di blocco e Dynamic Island, con i pulsanti | flusso nel simulatore |
+| Schermata di blocco e Dynamic Island | simulatore; «Salta» e «Fatta» toccati sulla schermata di blocco registrano la serie ad app chiusa sullo sfondo («+15 s» usa la stessa via, non toccato) |
 | Passaggio dei dati dall'involucro | flusso nel simulatore, con un archivio web inventato |
 | Widget, Comandi rapidi, Siri, tasto Azione | compilati, **non provati** |
 | Apple Salute, notifica di fine recupero, vibrazioni | compilati, **non provati** (servono un iPhone e i permessi) |
