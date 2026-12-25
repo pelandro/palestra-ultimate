@@ -27,9 +27,14 @@ xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batt
 export TEST_RUNNER_FOTO="$F" TEST_RUNNER_SERIE="$GIRO" TEST_RUNNER_DATI="$RUNNER_TEMP/dati.json" TEST_RUNNER_DATI_SEDUTA="$RUNNER_TEMP/dati-seduta.json"
 [ -n "$TESTO" ] && export TEST_RUNNER_TESTO="$TESTO"
 prova() { xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)" -destination "id=$ID" -only-testing:"ProveInterfaccia/$PROVE" > "$F/$GIRO.log" 2>&1; }
+# se l'app occupa a lungo il processore si guarda che cosa sta facendo (al massimo 6 volte)
+( N=0; ALTO=0; mkdir -p "$F/campioni"; while [ $N -lt 6 ]; do sleep 2; P=$(pgrep -nx Palestra) || { ALTO=0; continue; }
+  C=$(ps -o %cpu= -p "$P" | tr ',' '.' | cut -d. -f1 | tr -d ' '); if [ "${C:-0}" -ge 75 ]; then ALTO=$((ALTO+1)); else ALTO=0; fi
+  if [ $ALTO -ge 2 ]; then N=$((N+1)); ALTO=0; date -u +"%T cpu $C" > "$F/campioni/$GIRO-$N.txt"; uptime >> "$F/campioni/$GIRO-$N.txt"; sample "$P" 1 -mayDie >> "$F/campioni/$GIRO-$N.txt" 2>/dev/null; fi; done ) & GUARDA=$!
 prova; ESITO=$?
 # solo se il simulatore non si è avviato (nessuna prova partita) si ritenta: una prova fallita non si ripete mai
 if [ $ESITO -ne 0 ] && ! grep -q "^Test Case .* started" "$F/$GIRO.log"; then echo "Il simulatore non era pronto: riprovo."; sleep 20; prova; ESITO=$?; fi
+kill $GUARDA 2>/dev/null; echo "carico del Mac: $(uptime)"
 xcrun simctl spawn "$ID" log show --last 40m --style compact --predicate 'subsystem == "it.palestraultimate.app" OR (process == "PalestraWidget" AND messageType >= 16)' > "$F/$GIRO-registro.log" 2>/dev/null; grep -v "^Timestamp" "$F/$GIRO-registro.log" | tail -25 | cut -c1-260
 cp -r "$HOME/Library/Logs/DiagnosticReports" "$F/arresti" 2>/dev/null
 grep -E "Test Case .*(passed|failed)|error:|ACCESSIBILITA|VUOTA|Fatal error|crashed" "$F/$GIRO.log" | sort -u | cut -c1-300 | head -80

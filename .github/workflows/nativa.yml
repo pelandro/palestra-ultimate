@@ -55,6 +55,7 @@ jobs:
           grep -E "warning:" "$RUNNER_TEMP/compila.log" | grep ios-nativa | sort -u | head -30 || true
       # Un lavoro solo: di Mac ARM liberi ce n'è di solito uno alla volta. Ogni giro si prova anche se il precedente è fallito.
       - { name: 'Prove: flussi', if: "!cancelled() && steps.compila.outcome == 'success'", run: bash ios-nativa/Prove/simulatore.sh flussi }
+      - { name: Foto dei flussi, if: always(), uses: actions/upload-artifact@v4, with: { name: flussi, path: '${{ runner.temp }}/foto' } }
       - { name: 'Prove: schermate in scuro, accessibilità, primo avvio', if: "!cancelled() && steps.compila.outcome == 'success'", run: bash ios-nativa/Prove/simulatore.sh scuro }
       - { name: 'Prove: schermate in chiaro', if: "!cancelled() && steps.compila.outcome == 'success'", run: bash ios-nativa/Prove/simulatore.sh chiaro }
       - { name: 'Prove: testo grande', if: "!cancelled() && steps.compila.outcome == 'success'", run: bash ios-nativa/Prove/simulatore.sh grande }
