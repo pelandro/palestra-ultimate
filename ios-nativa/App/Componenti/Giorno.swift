@@ -155,11 +155,7 @@ struct Principale: View {
             if b["altro"].esiste { Button("Vedi la seduta") { tocca(b["altro"]) }.buttonStyle(StilePulsante(stile: "testo", piccolo: true)) }
             if let n = b["nota"].testo { Text(n).font(.footnote).foregroundStyle(Color.testo2) }
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            let f = RoundedRectangle(cornerRadius: 30, style: .continuous); let c = genere == "riposo" ? Color.tinta("riposo")! : Color.luceGym
-            f.fill(Color.superficie).overlay(f.fill(LinearGradient(colors: [c.opacity(0.16), .clear], startPoint: .topTrailing, endPoint: .bottomLeading)))
-        }
+        .cartaPrincipale(genere == "riposo" ? Color.tinta("riposo")! : .luceGym)
     }
 }
 
@@ -170,12 +166,13 @@ struct InCorso: View {
         VStack(alignment: .leading, spacing: 14) {
             Testata(b: ["icona": "play", "titolo": "Seduta in corso", "tinta": "gym", "quando": b["quando"]])
             HStack(spacing: 14) {
-                Anello(quota: b["quota"].numero ?? 0, spessore: 7).frame(width: 54, height: 54).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) { Text(b["nome"].testo ?? "").font(.system(.title2, design: .rounded).weight(.bold)); Text(b["testo"].testo ?? "").font(.subheadline).foregroundStyle(Color.testo2); if let s = b["sotto"].testo { Text(s).font(.footnote).foregroundStyle(Color.testo2) } }
+                Spacer(minLength: 0)
+                Anello(quota: b["quota"].numero ?? 0, spessore: 8).frame(width: 64, height: 64).overlay { Text("\(Int(((b["quota"].numero ?? 0) * 100).rounded()))%").font(.system(.footnote, design: .rounded).weight(.bold)).monospacedDigit() }.accessibilityHidden(true)
             }
             Button { tocca(b["azione"]) } label: { HStack(spacing: 7) { Icona(nome: "play"); Text("Riprendi") } }.buttonStyle(StilePulsante(stile: "principale")).accessibilityIdentifier("riprendi")
         }
-        .carta(true)
+        .cartaPrincipale()
     }
 }
 

@@ -78,7 +78,7 @@ Il primo costruisce il motore e fa toccare a un robot ogni comando di ogni scher
 Su un Mac:
 
 ```bash
-cd ios-nativa/motore && npm ci && npm run costruisci && cd .. && xcodegen generate && open Palestra.xcodeproj
+cd ios-nativa/motore && npm ci && npm run costruisci && cd .. && bash progetto.sh && open Palestra.xcodeproj
 ```
 
 Per TestFlight vedi [`TESTFLIGHT.md`](TESTFLIGHT.md).

@@ -85,6 +85,13 @@ extension View {
         padding(bordo).frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: evidenza ? 30 : Misura.carta, style: .continuous).fill(Color.superficie))
     }
+    /// La card in cima a Oggi: la stessa superficie con una luce nel colore dell'argomento. Una sola per schermata.
+    func cartaPrincipale(_ c: Color = .luceGym) -> some View {
+        padding(18).frame(maxWidth: .infinity, alignment: .leading).background {
+            let f = RoundedRectangle(cornerRadius: 30, style: .continuous)
+            f.fill(Color.superficie).overlay(f.fill(LinearGradient(colors: [c.opacity(0.3), c.opacity(0.06)], startPoint: .topTrailing, endPoint: .bottomLeading)))
+        }
+    }
     /// Vetro di sistema (iOS 26) per ciò che galleggia sopra il contenuto; prima di iOS 26 il materiale di sistema.
     @ViewBuilder func vetro(_ forma: some InsettableShape = Capsule()) -> some View {
         if #available(iOS 26, *) { glassEffect(.regular, in: forma) } else { background(.regularMaterial, in: forma).overlay(forma.strokeBorder(Color.separa.opacity(0.4), lineWidth: 0.5)) }

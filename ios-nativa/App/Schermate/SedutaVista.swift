@@ -255,9 +255,9 @@ struct PannelloSerie: View {
     }
     private var comandi: some View {
         HStack(spacing: 8) {
-            if p["avvia"].esiste, !p["tenuta"].esiste { Bottone(b: ["etichetta": "Avvia", "icona": "play", "nome": "Avvia il conto alla rovescia", "azione": p["avvia"]]) }
+            if p["avvia"].esiste, !p["tenuta"].esiste { Bottone(b: ["etichetta": "Avvia", "icona": "cronometro", "stile": "principale", "nome": "Avvia il conto alla rovescia", "azione": p["avvia"]]) }
             if p["fatto"].esiste {
-                Button { campo = nil; fatta() } label: { HStack(spacing: 7) { Icona(nome: "spunta"); Text("Fatta") } }.buttonStyle(StilePulsante(stile: "principale")).disabled(bloccata).accessibilityIdentifier("fatta").accessibilityLabel("Fatta: \(p["nome"].testo ?? "")")
+                Button { campo = nil; fatta() } label: { HStack(spacing: 7) { Icona(nome: "spunta"); Text("Fatta") } }.buttonStyle(StilePulsante(stile: p["avvia"].esiste && !p["tenuta"].esiste ? "secondario" : "principale")).disabled(bloccata).accessibilityIdentifier("fatta").accessibilityLabel("Fatta: \(p["nome"].testo ?? "")")
             }
             if p["nonFatta"].esiste { Bottone(b: ["etichetta": "Segna non fatta", "azione": p["nonFatta"]]) }
             if p["ok"].esiste { Bottone(b: ["etichetta": "Ok", "stile": "principale", "azione": p["ok"]]) }

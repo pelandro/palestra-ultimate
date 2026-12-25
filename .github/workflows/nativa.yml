@@ -57,20 +57,36 @@ jobs:
         working-directory: ios-nativa
         run: |
           (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json")
-          brew install xcodegen && xcodegen generate
+          bash progetto.sh
       - name: Compilazione
-        if: ${{ !cancelled() }}
-        id: compila
         working-directory: ios-nativa
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
           grep -E "warning:" "$RUNNER_TEMP/compila.log" | grep ios-nativa | sort -u | head -30 || true
+      - name: App costruita, per le prove
+        run: tar czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" dati.json dati-seduta.json dd/Build/Products
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: '${{ runner.temp }}/app.tgz', retention-days: 2 }
+
+  # Ogni giro è un simulatore a parte: i flussi, poi tutte le schermate in scuro, in chiaro, con il testo grande e su un telefono piccolo.
+  simulatore:
+    needs: app
+    runs-on: ${{ vars.MACCHINA || 'macos-15-intel' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        giro: [flussi, scuro, chiaro, grande]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: '${{ runner.temp }}' }
       - name: Prove nel simulatore
-        if: ${{ !cancelled() && steps.compila.outcome == 'success' }}
-        working-directory: ios-nativa
-        run: bash Prove/simulatore.sh
+        run: tar xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" && bash ios-nativa/Prove/simulatore.sh ${{ matrix.giro }}
       - name: Foto
         if: always()
         uses: actions/upload-artifact@v4
-        with: { name: foto, path: '${{ runner.temp }}/foto' }
+        with: { name: 'foto-${{ matrix.giro }}', path: '${{ runner.temp }}/foto' }

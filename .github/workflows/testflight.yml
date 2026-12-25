@@ -141,7 +141,7 @@ jobs:
         working-directory: ios-nativa
         run: |
           (cd motore && npm ci && npm test)
-          brew install xcodegen && xcodegen generate
+          bash progetto.sh
           echo "VERSIONE=$(sed -n "s/.*MARKETING_VERSION: '\(.*\)'/\1/p" project.yml)" >> "$GITHUB_ENV"
           echo "PROGETTO=$PWD/Palestra.xcodeproj" >> "$GITHUB_ENV"; echo "SCHEMA=Palestra" >> "$GITHUB_ENV"
       - name: Identificativo
