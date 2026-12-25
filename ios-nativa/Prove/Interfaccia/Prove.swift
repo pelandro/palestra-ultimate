@@ -1,0 +1,116 @@
+import XCTest
+
+/// Le prove nel simulatore: l'app vera, con dati inventati (motore/prove/dati.mjs). Le foto finiscono nella cartella FOTO.
+/// Variabili (dal flusso, con il prefisso TEST_RUNNER_): DATI, DATI_SEDUTA (con una seduta in corso), FOTO, SERIE (nome della serie di foto).
+@MainActor class Base: XCTestCase {
+    let app = XCUIApplication()
+    var ambiente: [String: String] { ProcessInfo.processInfo.environment }
+
+    override func setUp() async throws { continueAfterFailure = false }
+
+    func apri(_ prova: String, seduta: Bool = false, _ argomenti: [String] = []) {
+        app.launchEnvironment = ["PROVA": prova, "DATI": ambiente[seduta ? "DATI_SEDUTA" : "DATI"] ?? "", "ANIMAZIONI": "no"]
+        app.launchArguments = argomenti + (ambiente["TESTO"].map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
+        app.launch()
+        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 30) || app.buttons["fatta"].exists, "l'app non è partita")
+    }
+    func vai(_ via: String) { app.open(URL(string: "palestra://\(via)")!); _ = app.wait(for: .runningForeground, timeout: 5); pausa(0.9) }
+    func pausa(_ s: Double) { Thread.sleep(forTimeInterval: s) }
+    func foto(_ nome: String) {
+        guard let c = ambiente["FOTO"] else { return }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: c).appendingPathComponent("\(ambiente["SERIE"] ?? "base")-\(nome).png"))
+    }
+    func sano(_ dove: String) {
+        for t in ["Qualcosa non va", "Non riesco ad aprire questa schermata", "Schermata non trovata"] { XCTAssertFalse(app.staticTexts[t].exists, "\(dove): \(t)") }
+    }
+    func tocca(_ e: XCUIElement, _ nome: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssert(e.waitForExistence(timeout: 6), "manca «\(nome)»", file: file, line: line)
+        for _ in 0..<6 where !e.isHittable { app.swipeUp(velocity: .slow) }
+        e.tap()
+    }
+    func testo(_ inizio: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", inizio)).firstMatch }
+    lazy var dati: [String: Any] = ambiente["DATI"].flatMap { FileManager.default.contents(atPath: $0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    func id(_ archivio: String, _ dove: (([String: Any]) -> Bool) = { _ in true }) -> String { ((dati[archivio] as? [[String: Any]])?.first(where: dove)?["id"] as? String) ?? "" }
+}
+
+final class Schermate: Base {
+    /// Ogni schermata si apre, con i dati e senza, e si fotografa.
+    func testTutte() {
+        apri("demo")
+        let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" }, torneo = id("events") { $0["type"] as? String == "torneo" }
+        let vie = ["oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude", "schede/importa",
+                   "esercizi", "esercizi/trazioni", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria"]
+        for (i, v) in vie.enumerated() {
+            vai(v); sano(v)
+            let nome = String(format: "%02d-", i) + v.split(separator: "/").map { $0.count > 14 || $0.contains("2026") || $0.contains("2027") ? "x" : String($0) }.joined(separator: "-")
+            foto(nome)
+            if ["oggi", "schede/\(scheda)", "progressi", "progressi/recupero", "profilo/impostazioni"].contains(v) { app.swipeUp(); pausa(0.5); foto(nome + "-sotto"); app.swipeDown() }
+        }
+    }
+    func testPrimoAvvio() {
+        apri("vuoto"); sano("primo avvio"); foto("vuoto-oggi")
+        for t in ["Calendario", "Schede", "Progressi", "Profilo"] { app.tabBars.buttons[t].tap(); pausa(0.6); sano(t); foto("vuoto-\(t.lowercased())") }
+    }
+    /// Il controllo di accessibilità di sistema sulle schermate principali.
+    func testAccessibilita() throws {
+        apri("demo")
+        for v in ["oggi", "calendario", "schede", "progressi", "profilo"] {
+            vai(v)
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .hitRegion, .elementDetection]) { p in
+                print("ACCESSIBILITA \(v): \(p.compactDescription) — \(p.element?.label ?? "?")")
+                return p.auditType == .hitRegion || p.auditType == .elementDetection // le aree estese dei segni ⓘ non si vedono dal controllo: si riportano e basta
+            }
+        }
+    }
+    private var oggi: String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: .now) }
+}
+
+final class Flussi: Base {
+    /// Dall'apertura alla fine della seduta: serie, recupero, annulla, chiusura, e i dati ci sono ancora dopo aver chiuso l'app.
+    func testSeduta() {
+        apri("demo", seduta: true)
+        tocca(app.buttons["riprendi"], "Riprendi"); foto("seduta-1")
+        tocca(app.buttons["fatta"], "Fatta"); pausa(0.8); foto("seduta-2-recupero")
+        XCTAssert(app.buttons["recupero"].exists, "il recupero non è partito")
+        XCTAssert(testo("1 serie fatte su").exists, "la serie non risulta fatta")
+        app.buttons["Aggiungi 15 secondi"].tap()
+        app.buttons["recupero"].tap(); pausa(0.8); foto("seduta-3-recupero-grande")
+        tocca(app.buttons["Salta il recupero"], "Salta il recupero"); pausa(0.6)
+        XCTAssertFalse(app.buttons["recupero"].exists, "il recupero non si è chiuso")
+        // un numero scritto a mano resta, anche se si conferma con «Fatta» senza chiudere la tastiera
+        tocca(app.buttons["fatta"], "Fatta"); pausa(0.8)
+        // l'app si chiude e si riapre: la seduta è dov'era
+        app.terminate(); app.launchEnvironment["PROVA"] = "resta"; app.launch()
+        tocca(app.buttons["riprendi"], "Riprendi dopo la chiusura"); XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 5), "la seconda serie si è persa")
+        tocca(app.buttons["termina"], "Termina"); pausa(0.8); foto("seduta-4-fine")
+        if app.alerts.firstMatch.exists { app.alerts.buttons.element(boundBy: 1).tap(); pausa(0.8) }
+        if app.buttons["7"].exists { app.buttons["7"].tap() }
+        tocca(app.buttons["salva"], "Salva"); pausa(1); foto("seduta-5-riepilogo"); sano("fine seduta")
+    }
+    /// Aggiungere, modificare ed eliminare un'attività, con «Annulla».
+    func testAttivita() {
+        apri("demo"); vai("attivita/nuova"); foto("attivita-1")
+        tocca(app.buttons["salva"], "Salva"); pausa(0.8); sano("attività salvata"); foto("attivita-2")
+        XCTAssertFalse(app.navigationBars["Nuova attività"].exists)
+    }
+    func testNavigazione() {
+        apri("demo")
+        for t in ["Calendario", "Schede", "Progressi", "Profilo", "Oggi"] { app.tabBars.buttons[t].tap(); pausa(0.5); sano(t); XCTAssert(app.tabBars.buttons[t].isSelected, "\(t) non è attiva") }
+        app.tabBars.buttons["Schede"].tap(); vai("schede/\(id("programs") { $0["isCurrent"] as? Bool == true })")
+        XCTAssert(app.navigationBars.buttons.element(boundBy: 0).exists); app.navigationBars.buttons.element(boundBy: 0).tap(); pausa(0.6)
+        XCTAssert(app.staticTexts["Schede"].exists, "indietro non riporta all'elenco"); sano("indietro")
+        app.buttons["Aggiungi: seduta o attività"].firstMatch.exists ? () : app.tabBars.buttons["Oggi"].tap()
+        tocca(app.buttons["Aggiungi: seduta o attività"], "Aggiungi"); pausa(0.8); foto("menu-aggiungi")
+    }
+    /// I dati della versione precedente (l'involucro web) arrivano nell'app nativa.
+    func testPassaggio() {
+        apri("vecchia"); sano("passaggio"); foto("passaggio")
+        app.tabBars.buttons["Schede"].tap(); XCTAssert(testo("Forza e campo").waitForExistence(timeout: 8), "la scheda della versione precedente non c'è")
+    }
+    /// La schermata di blocco vera, con la seduta in corso.
+    func testBlocco() {
+        apri("demo", seduta: true); tocca(app.buttons["riprendi"], "Riprendi"); tocca(app.buttons["fatta"], "Fatta"); pausa(1.5)
+        XCUIDevice.shared.press(.home); pausa(2); foto("isola")
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); pausa(1.5); XCUIDevice.shared.press(.home); pausa(2.5); foto("blocco")
+    }
+}

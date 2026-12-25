@@ -4,6 +4,8 @@ import { ospite } from './ospite.mjs';
 
 const CIFRE = /\d+([.,:]\d+)?/g; const uno = (t) => String(t ?? '').replace(CIFRE, '#').slice(0, 40);
 export const BRUTTI = /undefined|\bNaN\b|\[object|\bnull\b|function\s*\(/;
+const PAROLE = ['icona', 'icona2', 'tinta', 'tintaEtichetta', 'tono', 'stile', 'genere', 'forma', 'stato', 'verso', 'quadro', 'categoria', 'muscolo', 'esito']; // da qui i nomi che l'app deve saper disegnare
+const uguale = (p) => JSON.stringify(p).replace(/"\d+\.\d+"/g, '"f"'); // una pagina, a parte i numeri dei comandi
 const OGGI = new Date().toISOString().slice(0, 10);
 
 // ogni funzione della pagina con il percorso, il nome e un valore plausibile da mandare
@@ -11,7 +13,7 @@ export function comandi(p) {
   const out = [];
   const visita = (x, via, padre, nonno) => {
     if (Array.isArray(x)) { const v = x.length > 6 && via.endsWith('righe') ? [...x.slice(0, 2), ...x.slice(-1)] : x.length > 6 && via.endsWith('giorni') ? x.slice(0, 2) : x; v.forEach((y) => visita(y, `${via}*`, y, padre)); return; }
-    if (x && typeof x === 'object') { for (const [k, y] of Object.entries(x)) { if (typeof y === 'string' && /^\d+\.\d+$/.test(y) && !['valore', 'testo', 'titolo', 'sotto', 'versione', 'etichetta', 'nome'].includes(k)) out.push({ f: y, via: `${via}.${k}`, nome: uno(x.nome || x.etichetta || x.titolo || padre?.titolo || ''), valori: valori(x, k) }); else visita(y, `${via}.${k}`, x, padre); } }
+    if (x && typeof x === 'object') { for (const [k, y] of Object.entries(x)) { if (typeof y === 'string' && /^\d+\.\d+$/.test(y) && !['valore', 'testo', 'titolo', 'sotto', 'versione', 'etichetta', 'nome'].includes(k)) out.push({ f: y, via: `${via}.${k}`, nome: uno(x.nome || x.etichetta || x.titolo || padre?.titolo || ''), gia: x.spunta === true || x.attiva === true, valori: valori(x, k) }); else visita(y, `${via}.${k}`, x, padre); } }
   };
   visita(p, '', p, null); return out;
 }
@@ -27,7 +29,7 @@ function valori(x, k) {
 }
 
 export async function robot(dati, vie, { profondita = 3, nativo = {}, ogni = () => {} } = {}) {
-  const visti = new Set(); const problemi = []; let tocchi = 0; const inventario = new Map();
+  const visti = new Set(); const problemi = []; let tocchi = 0; const inventario = new Map(); const parole = new Map();
   const nota = (dove, che) => problemi.push(`${dove}: ${che}`);
   const guarda = (o, dove, da) => {
     for (const m of o.messaggi.slice(da)) {
@@ -38,29 +40,29 @@ export async function robot(dati, vie, { profondita = 3, nativo = {}, ogni = () 
     }
     for (const e of o.errori.splice(0)) nota(dove, e.split('\n').slice(0, 3).join(' '));
   };
-  const inventaria = (x, tipo) => { if (Array.isArray(x)) return x.forEach((y) => inventaria(y, tipo)); if (!x || typeof x !== 'object') return; const t = x.tipo ? `${tipo.split('/')[0]}/${x.tipo}` : tipo; const k = inventario.get(t) || new Map(); inventario.set(t, k); for (const [c, v] of Object.entries(x)) { const s = k.get(c) || new Set(); k.set(c, s); s.add(Array.isArray(v) ? `[${typeof v[0]}]` : typeof v); inventaria(v, c); } };
+  const inventaria = (x, tipo) => { if (Array.isArray(x)) return x.forEach((y) => inventaria(y, tipo)); if (!x || typeof x !== 'object') return; const t = x.tipo ? `${tipo.split('/')[0]}/${x.tipo}` : tipo; const k = inventario.get(t) || new Map(); inventario.set(t, k); for (const [c, v] of Object.entries(x)) { const s = k.get(c) || new Set(); k.set(c, s); s.add(Array.isArray(v) ? `[${typeof v[0]}]` : typeof v); if (typeof v === 'string' && PAROLE.includes(c)) { const w = parole.get(c) || new Set(); parole.set(c, w); w.add(v); } inventaria(v, c); } };
 
   // passi: [{ pagina: 'radice'|'foglio', via, nome, valore } | { risposta }]
   async function ripeti(via, passi) {
-    const o = await ospite(dati, { nativo }); const base = await o.apri(`#/${via}`); let cima = base; let da = 0;
+    const o = await ospite(dati, { nativo }); const base = await o.apri(`#/${via}`); let cima = base; let da = 0; let prima = new Map();
     for (const s of passi) {
-      da = o.messaggi.length;
+      da = o.messaggi.length; prima = new Map([...o.pagine].map(([k, p]) => [k, uguale(p)]));
       if ('risposta' in s) { if (!o.domande.length) return null; await o.rispondi(s.risposta); } else {
         cima = o.fogli[o.fogli.length - 1] || base; const c = comandi(o.pagine.get(cima) || {}).find((x) => x.via === s.via && x.nome === s.nome); if (!c) return null;
         await o.tocca(cima, c.f, s.valore);
       }
     }
-    return { o, base, da };
+    return { o, base, da, prima };
   }
   async function esplora(modello, via, passi) {
-    const r = await ripeti(via, passi); if (!r) return; const { o, base, da } = r; const dove = `${modello}${passi.map((s) => ('risposta' in s ? ` ⇒ risposta ${s.risposta}` : ` → ${s.nome || s.via}${s.valore === undefined ? '' : ` = ${JSON.stringify(s.valore)}`}`)).join('')}`;
-    tocchi++; guarda(o, dove, da);
-    if (passi.length && o.messaggi.length === da && !('risposta' in passi[passi.length - 1]) && passi[passi.length - 1].valore === undefined && !o.domande.length) nota(dove, `il comando non fa nulla (${passi[passi.length - 1].via})`);
+    const r = await ripeti(via, passi); if (!r) return; const { o, base, da, prima } = r; const dove = `${modello}${passi.map((s) => ('risposta' in s ? ` ⇒ risposta ${s.risposta}` : ` → ${s.nome || s.via}${s.valore === undefined ? '' : ` = ${JSON.stringify(s.valore)}`}`)).join('')}`;
+    tocchi++; guarda(o, dove, da); const visto = o.messaggi.slice(da).filter((m) => m.tipo !== 'pagina' || uguale(m.pagina) !== prima.get(m.istanza));
+    if (passi.length && !visto.length && !passi[passi.length - 1].gia && !('risposta' in passi[passi.length - 1]) && passi[passi.length - 1].valore === undefined && !o.domande.length) nota(dove, `il comando non fa nulla (${passi[passi.length - 1].via})`);
     if (passi.length >= profondita) return;
     if (o.domande.length) { const d = o.domande[0]; const ch = `${modello}|${uno(d.titolo)}`; const v = d.tipo === 'domanda' ? [true, false] : [...d.voci.map((_, i) => i), null]; for (const x of v) { const k = `${ch}|${d.tipo === 'scelta' && x !== null ? uno(d.voci[x].etichetta) : x}`; if (visti.has(k)) continue; visti.add(k); await esplora(modello, via, [...passi, { risposta: x }]); } return; }
     const cima = o.fogli[o.fogli.length - 1] || base; const p = o.pagine.get(cima); if (!p) return; const testa = cima === base ? modello : uno(p.titolo);
-    for (const c of comandi(p)) for (const [i, valore] of c.valori.entries()) { const k = `${testa}|${c.via}|${c.nome}|${i}`; if (visti.has(k)) continue; visti.add(k); await esplora(modello, via, [...passi, { via: c.via, nome: c.nome, valore }]); }
+    for (const c of comandi(p)) for (const [i, valore] of c.valori.entries()) { const k = `${testa}|${c.via}|${c.nome}|${i}`; if (visti.has(k)) continue; visti.add(k); await esplora(modello, via, [...passi, { via: c.via, nome: c.nome, valore, gia: c.gia }]); }
   }
   for (const [modello, via] of vie) await esplora(modello, via, []);
-  return { problemi: [...new Set(problemi)], tocchi, inventario };
+  return { problemi: [...new Set(problemi)], tocchi, inventario, parole };
 }

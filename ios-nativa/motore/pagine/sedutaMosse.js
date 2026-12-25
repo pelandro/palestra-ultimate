@@ -59,7 +59,8 @@ export function prossima(S) {
 // Che cosa mostrare sulla schermata di blocco e quando avvisare: una descrizione sola, la applica l'app.
 export function fuoriDallApp(S) {
   const acceso = S.settings.recuperoBloccoSchermo !== false; const n = prossima(S); const r = viva(S) ? S.w.rest : null;
-  return { blocco: acceso && viva(S) ? { ...statoBlocco(S.w, { adesso: Date.now(), attiva: S.attiva, valori: valoriSerie }), id: S.w.id } : {}, avviso: S.settings.avvisoRecupero && r ? { fine: Date.parse(r.endsAt), testo: n ? `Poi: ${[n.nome, n.valori || n.serie].join(' · ')}` : 'Tocca a te.' } : {} };
+  return { viva: viva(S) ? { id: S.w.id, nome: S.w.name, fine: r ? Date.parse(r.endsAt) : null, durata: r?.durationSec || null, suono: !!S.settings.restSound } : null, // per la striscia sopra la barra delle schede
+    blocco: acceso && viva(S) ? { ...statoBlocco(S.w, { adesso: Date.now(), attiva: S.attiva, valori: valoriSerie }), id: S.w.id } : {}, avviso: S.settings.avvisoRecupero && r ? { fine: Date.parse(r.endsAt), testo: n ? `Poi: ${[n.nome, n.valori || n.serie].join(' · ')}` : 'Tocca a te.' } : {} };
 }
 
 // Una serie conclusa: una riga, oppure Dx e Sx insieme. Restituisce ciò che la schermata deve dire, o null se era già fatta.

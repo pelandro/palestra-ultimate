@@ -1,0 +1,101 @@
+import AudioToolbox
+import Nucleo
+import os
+import UIKit
+import UserNotifications
+
+/// Ciò che il motore può chiedere al telefono. Ogni richiesta ha una risposta: se qualcosa non è disponibile la risposta è vuota,
+/// e la schermata lo dice invece di fingere.
+@MainActor final class Servizi {
+    let registro = Logger(subsystem: "it.palestraultimate.app", category: "app")
+    let copie = Copie(documenti: .documentsDirectory, interna: Luoghi.interna)
+    let blocco = Blocco()
+    let avvisi = Avvisi()
+    let garmin = Garmin()
+
+    func esegui(_ nome: String, _ d: Json) async -> Json {
+        switch nome {
+        case "apri": if let u = d["url"].testo.flatMap(URL.init), u.scheme == "https" { await UIApplication.shared.open(u) }
+        case "copia": UIPasteboard.general.string = d["testo"].testo
+        case "incolla": return Json(UIPasteboard.general.string)
+        case "condividi": return .vero(await Finestre.condividi([d["testo"].testo ?? ""]))
+        case "condividi-file": return .vero(await Finestre.condividi(nome: d["nome"].testo ?? "dati.json", testo: d["testo"].testo ?? ""))
+        case "scegli-file": if let t = await Finestre.scegliFile() { return ["testo": .testo(t)] }
+        case "copia-salva": let c = copie; let t = d["testo"].testo ?? ""; return .vero(await Task.detached { c.salvaRipristino(t) }.value)
+        case "copia-leggi": return Json(copie.leggiRipristino())
+        case "copia-togli": copie.togliRipristino()
+        case "copia-giornaliera": let c = copie; let n = d["nome"].testo ?? "", t = d["testo"].testo ?? ""; return .vero(await Task.detached { c.salvaGiornaliera(nome: n, testo: t) }.value)
+        case "preferenza": if let k = d["chiave"].testo { UserDefaults.standard.set(d["valore"].testo, forKey: "pref-\(k)") }
+        case "tocco": Tatto.fai(d["genere"].testo)
+        case "seduta": seduta(d)
+        case "seduta-chiusa": seduta([:])
+        case "salute-autorizza": return ["disponibile": .vero(await Salute.autorizza(scrivi: d["scrivi"].acceso, peso: d["peso"].acceso, attivita: d["attivita"].acceso))]
+        case "salute-scrivi": if let id = d["id"].testo, let i = d["inizio"].data, let f = d["fine"].data { return await Salute.scrivi(id: id, inizio: i, fine: f) }
+        case "salute-elimina": if let id = d["id"].testo { await Salute.elimina(id: id) }
+        case "notifiche-autorizza": return .vero(await avvisi.autorizza())
+        case "garmin-stato": return garmin.stato
+        case "garmin-salva": garmin.salva(d)
+        case "garmin-togli": garmin.togli()
+        case "garmin-scarica": return await garmin.scarica(d)
+        case "dispositivo":
+            let i = Bundle.main.infoDictionary; let g = garmin.stato
+            async let peso = d["peso"].acceso ? Salute.peso() : .nullo
+            async let attivita = d["dal"].data.map { t in Task { await Salute.attivita(dal: t) } }?.value ?? .nullo
+            return ["recuperoNascosto": Json(UserDefaults.standard.string(forKey: "pref-recuperoNascosto")), "garmin": .vero(g["url"].esiste && g["token"].acceso), "pesoSalute": await peso, "attivitaSalute": await attivita,
+                    "versione": Json(i?["CFBundleShortVersionString"] as? String), "build": Json(i?["CFBundleVersion"] as? String), "ios": .testo(UIDevice.current.systemVersion)]
+        default: break
+        }
+        return .nullo
+    }
+
+    /// Schermata di blocco, notifica di fine recupero e schermo acceso seguono la seduta.
+    private func seduta(_ d: Json) {
+        blocco.mostra(d["blocco"])
+        avvisi.recupero(fine: d["avviso"]["fine"].data, testo: d["avviso"]["testo"].testo ?? "")
+    }
+}
+
+/// La notifica di fine recupero: programmata sul telefono, nessun server.
+@MainActor final class Avvisi {
+    private let id = "recupero"
+    func autorizza() async -> Bool { (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false }
+    func recupero(fine: Date?, testo: String) {
+        let c = UNUserNotificationCenter.current(); c.removePendingNotificationRequests(withIdentifiers: [id])
+        guard let fine, fine.timeIntervalSinceNow > 1 else { return }
+        c.removeDeliveredNotifications(withIdentifiers: [id])
+        let n = UNMutableNotificationContent(); n.title = "Recupero finito"; n.body = testo; n.sound = .default; n.interruptionLevel = .active; n.userInfo = ["via": "palestra://avvia"]
+        c.add(UNNotificationRequest(identifier: id, content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: fine.timeIntervalSinceNow, repeats: false)))
+    }
+}
+
+/// Il collegamento con il Worker dell'utente. Il token sta solo nel Portachiavi e non arriva mai alle schermate.
+@MainActor final class Garmin {
+    private let campi = ["ultimaProva", "ultimoTentativo"]
+    var stato: Json {
+        var o: [String: Json] = ["url": Json(Portachiavi.leggi("garmin-url")), "token": .vero(Portachiavi.leggi("garmin-token") != nil), "auto": .vero(UserDefaults.standard.object(forKey: "garmin-auto") as? Bool ?? true)]
+        for c in campi { o[c] = Json(UserDefaults.standard.string(forKey: "garmin-\(c)")) }
+        return .oggetto(o.filter { $0.value.esiste })
+    }
+    func salva(_ d: Json) {
+        if let u = d["url"].testo { Portachiavi.scrivi("garmin-url", u) }
+        if let t = d["token"].testo, !t.isEmpty { Portachiavi.scrivi("garmin-token", t) }
+        if case .vero(let a) = d["auto"] { UserDefaults.standard.set(a, forKey: "garmin-auto") }
+        for c in campi { if let v = d[c].testo { UserDefaults.standard.set(v, forKey: "garmin-\(c)") } }
+    }
+    func togli() { ["garmin-url", "garmin-token"].forEach(Portachiavi.togli); (campi + ["auto"]).forEach { UserDefaults.standard.removeObject(forKey: "garmin-\($0)") } }
+    func scarica(_ intervallo: Json) async -> Json {
+        guard let u = Portachiavi.leggi("garmin-url"), let t = Portachiavi.leggi("garmin-token"), let r = GarminWorker.richiesta(indirizzo: u, token: t, intervallo: intervallo) else { return ["errore": "indirizzo"] }
+        do { let (dati, x) = try await URLSession.shared.data(for: r); return ["stato": .numero(Double((x as? HTTPURLResponse)?.statusCode ?? 0)), "testo": .testo(String(decoding: dati, as: UTF8.self))] }
+        catch { return ["errore": (error as? URLError)?.code == .timedOut ? "tempo" : "rete"] }
+    }
+}
+
+enum Portachiavi {
+    private static func base(_ k: String) -> [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "it.palestraultimate.app", kSecAttrAccount: k] }
+    static func leggi(_ k: String) -> String? {
+        var q = base(k); q[kSecReturnData] = true; var r: CFTypeRef?
+        return SecItemCopyMatching(q as CFDictionary, &r) == errSecSuccess ? (r as? Data).map { String(decoding: $0, as: UTF8.self) } : nil
+    }
+    static func scrivi(_ k: String, _ v: String) { togli(k); var q = base(k); q[kSecValueData] = Data(v.utf8); q[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly; SecItemAdd(q as CFDictionary, nil) }
+    static func togli(_ k: String) { SecItemDelete(base(k) as CFDictionary) }
+}

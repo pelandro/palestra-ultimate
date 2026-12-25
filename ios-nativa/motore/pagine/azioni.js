@@ -28,7 +28,7 @@ export async function conControllo(ctx, avvia) {
     { etichetta: 'Riprendi quella', icona: 'play', fn: () => ctx.vai(`#/seduta/${w.id}`) },
     { etichetta: `Chiudi quella (${ESITO[esito]}) e inizia`, icona: 'spunta', fn: async () => {
       await ctx.repo.saveWorkout(finishWorkout(w, esito, new Date().toISOString()));
-      allineaSalute(ctx, w.id); ctx.segnala('blocco', {});
+      allineaSalute(ctx, w.id); ctx.segnala('seduta', { blocco: {}, avviso: {} });
       ctx.avviso(`«${w.name}» chiusa come ${ESITO[esito]}`);
       return avvia();
     } },

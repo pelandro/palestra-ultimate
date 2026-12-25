@@ -55,7 +55,7 @@ async function primoPiano() {
 // Per i widget: poche parole già pronte, senza dati di salute.
 async function riassunto() {
   const d = await datiOggi(repo, {}); const c = d.principale; const s = d.settimana;
-  return { data: d.data, inCorso: d.inCorso?.[0] ? { nome: d.inCorso[0].nome, id: d.inCorso[0].id } : null, titolo: d.vuoto ? 'Benvenuto' : c?.titolo || 'Oggi', nome: c?.nome || c?.testo || null, sotto: c?.esercizi ? `${c.esercizi} esercizi${c.minuti ? ` · circa ${c.minuti} min` : ''}` : null, svolte: s?.svolte || 0, previste: s?.previste || 0, giorni: (s?.giorni || []).map((x) => ({ breve: x.breve, numero: x.numero, stato: x.stato || null, oggi: !!x.oggi })) };
+  return { data: d.data, inCorso: d.inCorso?.[0] ? { nome: d.inCorso[0].nome, id: d.inCorso[0].id } : null, titolo: d.vuoto ? 'Benvenuto' : c?.titolo || 'Oggi', nome: c?.nome || c?.testo || null, sotto: c?.esercizi ? `${c.esercizi} esercizi${c.minuti ? ` · circa ${c.minuti} min` : ''}` : null, svolte: s?.svolte || 0, previste: s?.previste || 0, giorni: (s?.giorni || []).map((x) => ({ breve: x.breve, numero: x.numero, stato: x.segni?.[0]?.forma || null, oggi: !!x.oggi })) };
 }
 
 g.Palestra = {
@@ -68,7 +68,8 @@ g.Palestra = {
     manda({ tipo: 'pronto', tema: (await repo.getSettings()).theme });
     if (recuperata) manda({ tipo: 'avviso', testo: 'Ho recuperato la seduta che non si era salvata' });
   },
-  apri: (href) => nucleo.apri(href), esiste: (href) => nucleo.esiste(href), aggiorna: (id, sempre) => { nucleo.aggiorna(id, sempre); }, chiudi: (id) => { nucleo.chiudi(id); },
+  apri: (href, id) => { nucleo.apri(href, id); }, // il nome della schermata lo dà l'app
+  esiste: (href) => nucleo.esiste(href), aggiorna: (id, sempre) => { nucleo.aggiorna(id, sempre); }, chiudi: (id) => { nucleo.chiudi(id); },
   tocca: (id, f, valore) => { nucleo.tocca(id, f, valore === undefined ? undefined : JSON.parse(valore)); },
   risposta: (id, valore) => { nucleo.risposta(id, valore == null ? null : JSON.parse(valore)); },
   primoPiano: () => { primoPiano(); },

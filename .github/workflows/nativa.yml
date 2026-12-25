@@ -1,0 +1,60 @@
+name: App nativa
+# L'app iOS nativa (ios-nativa, SwiftUI): prove del motore e dell'archivio, compilazione, prove di interfaccia nel simulatore con foto.
+# Nessuna firma e nessun segreto: il caricamento su TestFlight è nel flusso «App iOS (TestFlight)».
+on:
+  push:
+    branches: ['claude/**', 'agg/**']
+    paths: ['ios-nativa/**', 'public/js/core/**', 'public/js/data/**', '.github/workflows/nativa.yml']
+  pull_request:
+    paths: ['ios-nativa/**', 'public/js/core/**', 'public/js/data/**', '.github/workflows/nativa.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: nativa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  motore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Prove del motore (ogni schermata, ogni comando)
+        working-directory: ios-nativa/motore
+        run: npm ci && npm test
+
+  app:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Motore, dati di prova, progetto
+        working-directory: ios-nativa
+        run: |
+          (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json")
+          brew install xcodegen && xcodegen generate
+      - name: Archivio, passaggio dei dati e motore in JavaScriptCore
+        working-directory: ios-nativa/Nucleo
+        run: MOTORE="$PWD/../App/Risorse/motore.js" DATI="$RUNNER_TEMP/dati.json" swift test
+      - name: Compilazione
+        working-directory: ios-nativa
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
+          grep -E "warning:" "$RUNNER_TEMP/compila.log" | grep ios-nativa | sort -u | head -30 || true
+      - name: Prove nel simulatore
+        working-directory: ios-nativa
+        run: bash Prove/simulatore.sh
+      - name: Foto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: foto, path: '${{ runner.temp }}/foto' }

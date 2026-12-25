@@ -53,8 +53,8 @@ export function creaNucleo({ repo, manda, rotte, versione }) {
   const globali = new Map();
   function globale(fn) { const id = nuovo('g'); globali.set(id, fn); if (globali.size > 40) globali.delete(globali.keys().next().value); return id; }
 
-  function crea(fn, params, esito = null) {
-    const ist = { id: nuovo('p'), fn, params, stato: {}, funzioni: new Map(), prima: new Map(), giro: 0, coda: Promise.resolve(), esito, uscite: [], versione: -1 };
+  function crea(fn, params, esito = null, id = nuovo('p')) {
+    const ist = { id, fn, params, stato: {}, funzioni: new Map(), prima: new Map(), giro: 0, coda: Promise.resolve(), esito, uscite: [], versione: -1 };
     ist.ctx = comune(ist);
     istanze.set(ist.id, ist);
     return ist;
@@ -84,14 +84,16 @@ export function creaNucleo({ repo, manda, rotte, versione }) {
   return {
     comune, crea, istanze,
     esiste: (href) => { const h = String(href).replace(/^#/, '').split('?')[0].split('/').filter(Boolean); return rotte.some(([m]) => { const a = m.split('/').filter(Boolean); return a.length === h.length && a.every((x, i) => x.startsWith(':') || x === h[i]); }); },
-    apri(href) { const { fn, params } = trova(href); const ist = crea(fn, params); disegna(ist); return ist.id; },
+    apri(href, id) { const { fn, params } = trova(href); disegna(crea(fn, params, null, id)); },
     // `valore`: ciò che l'utente ha scritto o scelto; le pagine aperte si ridisegnano se i dati sono cambiati
     async tocca(id, f, valore) {
       const ist = istanze.get(id);
       const fn = f.startsWith('g') ? globali.get(f) : ist?.funzioni.get(f) || ist?.prima.get(f);
       if (!fn) return;
-      const prima = versione();
+      const prima = versione(); const coda = ist?.coda;
       try { await fn(valore); } catch (e) { errore(e); }
+      // un comando cambia sempre qualcosa di visibile (una scelta, un interruttore): se la pagina non l'ha chiesto, si ridisegna qui
+      if (ist && !ist.chiusa && ist.coda === coda && !f.startsWith('g')) disegna(ist);
       if (versione() !== prima) { manda({ tipo: 'cambiati' }); for (const a of ascoltatori) a(); }
     },
     risposta(id, valore) { const r = domande.get(id); domande.delete(id); r?.(valore); },

@@ -19,6 +19,8 @@ ios-app/anteprima/generati/
 # app nativa (ios-nativa): dipendenze e file generati
 ios-nativa/motore/node_modules/
 ios-nativa/App/Risorse/motore.js
+ios-nativa/App/Risorse/figure.json
 ios-nativa/App/Risorse/demo.json
 ios-nativa/*.xcodeproj/
 ios-nativa/Nucleo/.build/
+ios-nativa/generati/

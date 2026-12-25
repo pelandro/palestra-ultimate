@@ -165,7 +165,7 @@ async function comeSiFa(ctx, ex, all) {
       const suoi = e.source === 'personale' ? e.videos || [] : (e.videos || []).filter((x) => x.own);
       await salva([...suoi, { url, label: (st.nome || '').trim() || 'Video', source: new URL(url).hostname.replace(/^www\./, ''), own: true, addedAt: new Date().toISOString().slice(0, 10) }], e.videosHidden || []);
       c.chiudi(); c0.render(); return ctx.avviso('Link aggiunto');
-    } }), blocchi: [B.lista(B.campo('Indirizzo', st.url, (v) => { st.url = v; }, { segnaposto: 'https://…', genere: 'url' }), B.campo('Etichetta', st.nome, (v) => { st.nome = v; }, { segnaposto: 'Per esempio: tecnica base' })), B.errore(st.err), B.testo('Solo indirizzi https. Controlla tu che il video mostri l\'esercizio giusto.')] };
+    } }), blocchi: [B.lista(B.campo('Indirizzo', st.url, (v) => { st.url = v; }, { segnaposto: 'https://…', genere: 'indirizzo' }), B.campo('Etichetta', st.nome, (v) => { st.nome = v; }, { segnaposto: 'Per esempio: tecnica base' })), B.errore(st.err), B.testo('Solo indirizzi https. Controlla tu che il video mostri l\'esercizio giusto.')] };
   }, {}, { misura: 'media' });
   return [riassunto(ex), mappa ? B.evidenza(mappa, ex.muscoli ? B.testo(`In dettaglio: ${ex.muscoli}`) : null) : null, tecnica(ex), !mappa && ex.muscoli ? B.testo(`Muscoli coinvolti: ${ex.muscoli}`) : null, dose(ex),
     ex.caution ? B.avviso('attenzione', senzaCodiciFonte(ex.caution), { tono: 'attenzione' }) : null,
