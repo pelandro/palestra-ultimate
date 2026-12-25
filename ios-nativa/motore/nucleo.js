@@ -8,7 +8,9 @@ export function creaNucleo({ repo, manda, rotte, versione }) {
   const nuovo = (p) => `${p}${++n}`;
   const attesa = (msg) => new Promise((resolve) => { const id = nuovo('d'); domande.set(id, resolve); manda({ ...msg, id }); });
 
-  // Le funzioni dentro la descrizione diventano numeri; quelle del disegno precedente restano valide (un tocco può arrivare mentre si ridisegna).
+  // Le funzioni dentro la descrizione diventano numeri («disegno.posto»). Quelle degli ultimi disegni restano valide: scrivendo in fretta
+  // arrivano più tocchi di quante pagine lo schermo abbia già ricevuto, e nessuno deve perdersi (una lettera, una cifra del carico).
+  const DISEGNI = 30;
   function registra(ist, x) {
     if (typeof x === 'function') { const id = `${ist.giro}.${ist.funzioni.size}`; ist.funzioni.set(id, x); return id; }
     if (Array.isArray(x)) return x.flat(Infinity).filter((v) => v != null && v !== false).map((v) => registra(ist, v));
@@ -16,8 +18,11 @@ export function creaNucleo({ repo, manda, rotte, versione }) {
     return x;
   }
 
-  async function disegna(ist) {
-    ist.coda = ist.coda.then(async () => {
+  // Un disegno già in attesa vale per tutti i cambiamenti arrivati prima che cominci.
+  function disegna(ist) {
+    if (ist.attesa) return ist.attesa;
+    ist.attesa = ist.coda = ist.coda.then(async () => {
+      ist.attesa = null;
       if (ist.chiusa) return;
       let p;
       try { p = await ist.fn(ist.ctx, ist.params); } catch (e) {
@@ -26,7 +31,7 @@ export function creaNucleo({ repo, manda, rotte, versione }) {
       }
       if (ist.chiusa) return;
       ist.giro += 1;
-      ist.prima = ist.funzioni; ist.funzioni = new Map();
+      ist.funzioni = new Map(); ist.disegni.set(ist.giro, ist.funzioni); ist.disegni.delete(ist.giro - DISEGNI);
       ist.versione = versione();
       manda({ tipo: 'pagina', istanza: ist.id, pagina: registra(ist, p) });
     });
@@ -54,7 +59,7 @@ export function creaNucleo({ repo, manda, rotte, versione }) {
   function globale(fn) { const id = nuovo('g'); globali.set(id, fn); if (globali.size > 40) globali.delete(globali.keys().next().value); return id; }
 
   function crea(fn, params, esito = null, id = nuovo('p')) {
-    const ist = { id, fn, params, stato: {}, funzioni: new Map(), prima: new Map(), giro: 0, coda: Promise.resolve(), esito, uscite: [], versione: -1 };
+    const ist = { id, fn, params, stato: {}, funzioni: new Map(), disegni: new Map(), giro: 0, coda: Promise.resolve(), attesa: null, esito, uscite: [], versione: -1 };
     ist.ctx = comune(ist);
     istanze.set(ist.id, ist);
     return ist;
@@ -88,8 +93,8 @@ export function creaNucleo({ repo, manda, rotte, versione }) {
     // `valore`: ciò che l'utente ha scritto o scelto; le pagine aperte si ridisegnano se i dati sono cambiati
     async tocca(id, f, valore) {
       const ist = istanze.get(id);
-      const fn = f.startsWith('g') ? globali.get(f) : ist?.funzioni.get(f) || ist?.prima.get(f);
-      if (!fn) return;
+      const fn = f.startsWith('g') ? globali.get(f) : ist?.disegni.get(Number.parseInt(f, 10))?.get(f);
+      if (!fn) { if (ist) disegna(ist); return; } // mai in silenzio: la schermata torna com'è davvero
       const prima = versione(); const coda = ist?.coda;
       try { await fn(valore); } catch (e) { errore(e); }
       // un comando cambia sempre qualcosa di visibile (una scelta, un interruttore): se la pagina non l'ha chiesto, si ridisegna qui

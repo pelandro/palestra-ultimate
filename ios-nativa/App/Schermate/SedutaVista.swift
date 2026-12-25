@@ -267,6 +267,8 @@ private struct ValoreSerie: View {
     let stretto: Bool
     let cambia: (Json) -> Void
     @State private var testo = ""
+    /// L'ultimo valore mandato: scrivendo in fretta quello della pagina è ancora il precedente.
+    @State private var mandato: Json?
     private var chiave: String { c["chiave"].testo ?? "" }
     private var n: Double? { c["numero"].numero }
     var body: some View {
@@ -281,12 +283,12 @@ private struct ValoreSerie: View {
             tasto("plus", "Più", 1)
         }
         .frame(maxWidth: .infinity, minHeight: 58).background(Color.riempi, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .onChange(of: c, initial: true) { if campo.wrappedValue != chiave { testo = n.map(Numeri.scrivi) ?? "" } }
-        .onChange(of: testo) { _, t in guard campo.wrappedValue == chiave else { return }; if t.isEmpty { cambia(.nullo) } else if let v = Numeri.leggi(t), v >= 0, v != n { cambia(.numero(v)) } }
+        .onChange(of: c, initial: true) { mandato = nil; if campo.wrappedValue != chiave { testo = n.map(Numeri.scrivi) ?? "" } }
+        .onChange(of: testo) { _, t in guard campo.wrappedValue == chiave else { return }; let v: Json; if t.isEmpty { v = .nullo } else if let x = Numeri.leggi(t), x >= 0 { v = .numero(x) } else { return }; if v != mandato ?? n.map(Json.numero) ?? .nullo { mandato = v; cambia(v) } }
         .onChange(of: campo.wrappedValue) { if campo.wrappedValue != chiave { testo = n.map(Numeri.scrivi) ?? "" } }
     }
     private func tasto(_ s: String, _ l: String, _ verso: Double) -> some View {
-        Button { let passo = c["passo"].numero ?? 1; let v = max(0, (n ?? c["segnaposto"].testo.flatMap(Numeri.leggi) ?? 0) + verso * passo); testo = Numeri.scrivi(v); cambia(.numero(v)) } label: { Image(systemName: s).font(.body.weight(.bold)).frame(width: stretto ? 36 : 46, height: 58).contentShape(Rectangle()) }
+        Button { let passo = c["passo"].numero ?? 1; let v = max(0, (mandato?.numero ?? n ?? c["segnaposto"].testo.flatMap(Numeri.leggi) ?? 0) + verso * passo); mandato = .numero(v); testo = Numeri.scrivi(v); cambia(.numero(v)) } label: { Image(systemName: s).font(.body.weight(.bold)).frame(width: stretto ? 36 : 46, height: 58).contentShape(Rectangle()) }
             .buttonStyle(.plain).buttonRepeatBehavior(.enabled).accessibilityLabel("\(l) \(c["nome"].testo ?? "")").sensoryFeedback(.selection, trigger: n)
     }
 }

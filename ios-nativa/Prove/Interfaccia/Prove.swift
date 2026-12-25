@@ -91,8 +91,11 @@ final class Flussi: Base {
     }
     /// Aggiungere, modificare ed eliminare un'attività, con «Annulla».
     func testAttivita() {
-        apri("demo"); vai("attivita/nuova"); foto("attivita-1")
+        apri("demo"); vai("attivita/nuova")
+        // i minuti scritti a mano arrivano anche toccando subito «Salva», con la tastiera ancora aperta
+        let minuti = app.textFields["Durata (min)"]; tocca(minuti, "Durata"); minuti.typeText("95"); foto("attivita-1")
         tocca(app.buttons["salva"], "Salva"); pausa(0.8); sano("attività salvata"); foto("attivita-2")
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '95'")).firstMatch.exists, "i minuti scritti si sono persi")
         XCTAssert(app.buttons["Modifica"].exists, "dopo Salva non si vede l'attività")
     }
     /// L'editor, arrivandoci con i tocchi: cambiare il nome, salvare, ritrovarlo; uscire senza salvare chiede conferma.
@@ -141,7 +144,7 @@ final class Flussi: Base {
         let molla = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIDevice.shared.press(.home); pausa(3); foto("isola")
         blocca(); pausa(2); blocca(); pausa(3) // spegne e riaccende
-        for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists { molla.buttons[n].tap(); pausa(1.5) }
+        for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists && molla.buttons[n].isHittable { molla.buttons[n].tap(); pausa(1.5) }
         foto("blocco")
         XCTAssert(molla.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Equilibrio' OR label CONTAINS 'Seduta A'")).firstMatch.waitForExistence(timeout: 8), "la seduta non è sulla schermata di blocco")
         let salta = molla.buttons["Salta il recupero"], fatta = molla.buttons["Segna la serie fatta"]

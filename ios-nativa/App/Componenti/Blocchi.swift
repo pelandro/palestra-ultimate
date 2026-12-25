@@ -289,12 +289,14 @@ struct Nota: View {
     let b: Json
     @Environment(\.tocca) private var tocca
     @State private var testo = ""
+    @State private var mandato: String?
     @FocusState private var scrive: Bool
     var body: some View {
         TextField(b["segnaposto"].testo ?? "Nota", text: $testo, axis: .vertical).lineLimit((b["righe"].intero ?? 1)...12).focused($scrive).font(.body).padding(14)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.superficie)).accessibilityLabel(b["nome"].testo ?? "Nota")
             .onChange(of: b["valore"], initial: true) { if !scrive { testo = b["valore"].testo ?? "" } }
-            .onChange(of: testo) { _, t in if let m = b["max"].intero, t.count > m { testo = String(t.prefix(m)) } else if scrive, t != b["valore"].testo { tocca(b["azione"], .testo(t)) } }
+            .onChange(of: testo) { _, t in if let m = b["max"].intero, t.count > m { testo = String(t.prefix(m)) } else if scrive, t != mandato ?? b["valore"].testo ?? "" { mandato = t; tocca(b["azione"], .testo(t)) } }
+            .onChange(of: scrive) { _, s in if s { mandato = nil } }
     }
 }
 

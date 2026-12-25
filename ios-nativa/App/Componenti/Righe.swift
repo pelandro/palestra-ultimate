@@ -218,6 +218,10 @@ struct Contatore: View {
     let nome: String
     let cambia: (Json) -> Void
     @State private var testo = ""
+    /// Il testo com'era quando si è cominciato a scrivere; nullo appena cambia.
+    @State private var partenza: String?
+    /// L'ultimo valore mandato con «−» e «+», finché la pagina non torna: i tocchi rapidi si sommano.
+    @State private var mandato: Double?
     @FocusState private var scrive: Bool
     private var n: Double? { c["numero"].numero }
     private var passo: Double { c["passo"].numero ?? 1 }
@@ -234,19 +238,19 @@ struct Contatore: View {
             tasto("plus", "Più", passo, spento: n.map { $0 >= (c["max"].numero ?? .infinity) } ?? false)
         }
         .background(Color.riempi, in: Capsule())
-        .onChange(of: c["numero"], initial: true) { if !scrive { testo = scritto(n) } }
-        .onChange(of: scrive) { _, s in if s { if tempo { testo = n.map { Numeri.scrivi($0) } ?? "" } } else { conferma() } }
+        .onChange(of: c["numero"], initial: true) { mandato = nil; if !scrive { testo = scritto(n) } }
+        .onChange(of: testo) { _, t in if scrive, t != partenza { partenza = nil; Scrittura.aspetta { manda(t) } } }
+        .onChange(of: scrive) { _, s in
+            if s { if tempo { testo = n.map { Numeri.scrivi($0) } ?? "" }; partenza = testo }
+            else { Scrittura.conferma(); let v = Numeri.leggi(testo); testo = scritto(partenza != nil ? n : testo.isEmpty ? nil : v.map(limite) ?? n) }
+        }
     }
     private var tempo: Bool { c["unita"] == "tempo" }
     private func scritto(_ v: Double?) -> String { guard let v else { return "" }; return tempo ? Numeri.tempo(v) : Numeri.scrivi(v) }
-    private func conferma() {
-        let v = Numeri.leggi(testo)
-        if testo.isEmpty { cambia(.nullo) } else if let v { cambia(.numero(limite(v))) }
-        testo = scritto(testo.isEmpty ? nil : v.map(limite) ?? n)
-    }
+    private func manda(_ t: String) { if t.isEmpty { cambia(.nullo) } else if let v = Numeri.leggi(t) { cambia(.numero(limite(v))) } }
     private func limite(_ v: Double) -> Double { min(max(v, c["min"].numero ?? 0), c["max"].numero ?? .infinity) }
     private func tasto(_ s: String, _ l: String, _ d: Double, spento: Bool) -> some View {
-        Button { let v = limite((n ?? (c["min"].numero ?? 0) - (d > 0 ? d : 0)) + d); testo = scritto(v); cambia(.numero(v)) } label: { Image(systemName: s).font(.body.weight(.bold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+        Button { let scritto_ = scrive && partenza == nil ? Numeri.leggi(testo) : nil; let v = limite((scritto_ ?? mandato ?? n ?? (c["min"].numero ?? 0) - (d > 0 ? d : 0)) + d); testo = scrive && tempo ? Numeri.scrivi(v) : scritto(v); partenza = testo; mandato = v; Scrittura.aspetta { cambia(.numero(v)) }; Scrittura.conferma() } label: { Image(systemName: s).font(.body.weight(.bold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain).buttonRepeatBehavior(.enabled).disabled(spento).foregroundStyle(spento ? Color.testo3 : .testo).accessibilityLabel("\(l) \(nome)").sensoryFeedback(.selection, trigger: n)
     }
 }
@@ -288,6 +292,8 @@ struct CampoTesto: View {
     var aFine = false
     let cambia: (String) -> Void
     @State private var testo = ""
+    /// L'ultimo testo mandato: il valore della pagina può essere indietro di qualche lettera.
+    @State private var mandato: String?
     @FocusState private var scrive: Bool
     var body: some View {
         let genere = c["genere"].testo ?? "testo"
@@ -299,9 +305,10 @@ struct CampoTesto: View {
             .onChange(of: testo) { _, t in
                 if let m = c["max"].intero, t.count > m { testo = String(t.prefix(m)); return }
                 if t.contains("\n") { testo = t.replacingOccurrences(of: "\n", with: ""); scrive = false; return }
-                if !aFine, scrive, t != c["testo"].testo { cambia(t) }
+                guard scrive, t != mandato ?? c["testo"].testo ?? "" else { return }
+                if aFine { Scrittura.aspetta { mandato = t; cambia(t) } } else { mandato = t; cambia(t) }
             }
-            .onChange(of: scrive) { _, s in if !s, aFine, testo != c["testo"].testo { cambia(testo) } }
+            .onChange(of: scrive) { _, s in if s { mandato = nil } else { Scrittura.conferma() } }
             .onSubmit { scrive = false }
     }
 }

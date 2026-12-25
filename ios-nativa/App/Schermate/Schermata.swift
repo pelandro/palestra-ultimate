@@ -47,7 +47,14 @@ struct Schermata: View {
     }
 }
 
-/// Chiude la tastiera: i campi confermano il valore quando perdono il fuoco.
+/// Un numero scritto e non ancora confermato. Prima di qualunque comando («Salva», «Avanti», «Fatta») si manda: se si aspettasse la chiusura
+/// della tastiera, arriverebbe dopo.
+@MainActor enum Scrittura {
+    private static var sospesa: (() -> Void)?
+    static func aspetta(_ fn: @escaping () -> Void) { sospesa = fn }
+    static func conferma() { let fn = sospesa; sospesa = nil; fn?() }
+}
+/// Chiude la tastiera.
 @MainActor func fineScrittura() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
 private struct SchermoAcceso: ViewModifier {

@@ -100,7 +100,7 @@ final class Regia {
 
     // MARK: Comandi delle schermate
 
-    func tocca(_ istanza: String, _ f: String, _ valore: Json?) { motore?.chiama("tocca", istanza, f, valore?.scritto ?? "null") }
+    func tocca(_ istanza: String, _ f: String, _ valore: Json?) { Scrittura.conferma(); motore?.chiama("tocca", istanza, f, valore?.scritto ?? "null") }
     func rispondi(_ id: String, _ valore: Json) { motore?.chiama("risposta", id, valore.scritto) }
     func scegli(_ s: Scheda) {
         if s == scheda { torna(s, a: 0) } // un tocco sulla scheda attiva riporta all'inizio
