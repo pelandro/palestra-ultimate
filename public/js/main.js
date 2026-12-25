@@ -27,7 +27,8 @@ import { disegnaBarra, trascinaBarra, riduciAlloScorrimento, luceAlTocco } from 
 import { indietroConGesto } from './ui/gesti.js';
 import { restMini } from './ui/restmini.js';
 import { avviaBarraNativa } from './ui/barraNativa.js';
-import { nativa, chiudiAttivitaRecupero } from './ui/piattaforma.js';
+import { nativa } from './ui/piattaforma.js';
+import { aggiornaSchermoBlocco } from './ui/schermoBlocco.js';
 
 const TABS = [
   { id: 'oggi', label: 'Oggi', href: '#/oggi', icon: 'oggi' },
@@ -222,6 +223,7 @@ export async function render() {
       view.focus({ preventScroll: true });
     }
     restMini.aggiorna(key);
+    if (parts[0] !== 'seduta') allineaSchermoBlocco(); // nella seduta ci pensa la seduta, a ogni serie
   } catch (e) {
     clearTimeout(attesa);
     console.error(e);
@@ -232,6 +234,13 @@ export async function render() {
         h('button', { class: 'btn sm primary', onClick: render }, 'Riprova'),
         h('a', { class: 'btn sm gray', href: '#/oggi' }, 'Vai a Oggi')))));
   }
+}
+
+// Solo app per iPhone: la schermata di blocco segue la seduta in corso anche fuori dalla sua schermata (dopo aver riaperto l'app, o se la
+// seduta è stata annullata da un'altra parte); senza seduta in corso si pulisce.
+function allineaSchermoBlocco(forza = false) {
+  if (!nativa() || !app.repo) return;
+  app.repo.inProgress().then((w) => aggiornaSchermoBlocco(w, { settings: app.settings, forza })).catch(() => {});
 }
 
 // Un aggiornamento dell'app si attiva solo quando l'utente lo chiede (mai a metà seduta).
@@ -279,8 +288,9 @@ async function boot() {
   app.settings = await app.repo.getSettings();
   applyTheme(app.settings.theme);
   copiaAutomatica(app.repo, app.settings);
-  // app nativa: un conto rimasto sulla schermata di blocco senza recupero in corso si toglie
-  if (nativa()) app.repo.inProgress().then((w) => { if (!(w?.rest && Date.parse(w.rest.endsAt) > Date.now())) chiudiAttivitaRecupero(); }).catch(() => {});
+  // app nativa: la schermata di blocco segue la seduta in corso (anche dopo aver chiuso e riaperto l'app); senza seduta si pulisce
+  allineaSchermoBlocco(true);
+  document.addEventListener('pu-impostazioni', () => allineaSchermoBlocco(true));
   avviaBarraNativa({ schede: TABS, vai: vaiAScheda, abilitata: () => app.settings?.barraNativa !== false });
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(app.settings.theme));
   try { app.persisted = (await navigator.storage?.persist?.()) ?? null; } catch { app.persisted = null; }

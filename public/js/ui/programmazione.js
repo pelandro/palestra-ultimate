@@ -70,7 +70,7 @@ export function spiegaProposta(entry, { nome } = {}) {
     corpo.push(section('Massimali e carichi', { info: NOTA_RIFERIMENTI }, blocchiRiferimento(c)));
     for (const n of c.riferimento?.note || []) corpo.push(notice('info', n));
     if (c.fase && !['lontano', 'senza-calendario'].includes(c.fase)) corpo.push(notice('warn', 'La fase del calendario può consigliare di non salire: è già considerata nella proposta.'));
-    return h('div', null, sheetBar(nome || entry.exerciseName, { onDone: close, doneLabel: 'Chiudi' }), ...corpo);
+    return h('div', null, sheetBar(nome || entry.exerciseName, { onClose: close }), ...corpo);
   }, { label: 'Perché questa proposta' });
 }
 

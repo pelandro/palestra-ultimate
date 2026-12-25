@@ -1,9 +1,9 @@
 // Attività sportive: creazione/modifica e dettaglio con registrazione del carico effettivo.
-import { h, icon, page, list, cell, navButton, badge, openSheet, sheetBar, askConfirm, chooseAction, toast, tile, empty, groupH, groupF, switchEl } from './kit.js';
+import { h, icon, page, list, cell, navButton, badge, openSheet, sheetBar, askConfirm, chooseAction, toast, empty, groupH, groupF, switchEl, misure, apribile } from './kit.js';
 import { replace } from './dom.js';
 import { TIPI_EVENTO, eventTitle, eventLoad, eventDays, eventDayRows, eventTotals, recordingMode, normalizeEvent, normalizzaGiornata, validateEvent } from '../core/eventi.js';
-import { dateStr, formatDate, monthKey, capitalize, daysBetween, addDays } from '../core/dates.js';
-import { kgFmt } from '../core/calc.js';
+import { dateStr, formatDate, formatRange, monthKey, capitalize, daysBetween, addDays } from '../core/dates.js';
+import { kgFmt, numeroIt } from '../core/calc.js';
 import { undoToast } from './comuni.js';
 import { passoSecKm, passoTesto, kmTesto, misureOrologio } from '../core/garmin.js';
 
@@ -74,8 +74,7 @@ export async function form(ctx, params) {
       groupF('Serve a pianificare il carico in vista delle gare più importanti.')) : null;
     // nei tornei nome, luogo e importanza contano per la fase della stagione: restano in vista; per il resto si apre «Altri dettagli»
     const dettagli = d.type === 'torneo' ? [nome, luogo, importanza, note] : [
-      h('button', { class: 'btn plain sm pl-0 mt-2', 'aria-expanded': String(altriAperti), onClick: () => { altriAperti = !altriAperti; draw(); } }, icon(altriAperti ? 'su' : 'giu'), 'Altri dettagli (nome, luogo, note)'),
-      altriAperti ? h('div', null, nome, d.type !== 'riposo' ? luogo : null, importanza, note) : null];
+      h('div', { class: 'mt-4' }, apribile('Altri dettagli', [nome, d.type !== 'riposo' ? luogo : null, importanza, note], { sub: d.type === 'riposo' ? 'Nome e note' : 'Nome, luogo e note', aperto: altriAperti, onCambio: (si) => { altriAperti = si; } }))];
     replace(body,
       groupH('Tipo'), types,
       groupH('Quando'),
@@ -87,13 +86,12 @@ export async function form(ctx, params) {
         d.type === 'torneo' ? field('Partite previste', numInput('gamesPlanned', 'es. 6')) : null) : null,
       d.type !== 'riposo' ? usaDurataOrologio(durataOrologio, () => { d.plannedMin = durataOrologio; fonteDurata = 'orologio'; draw(); }) : null,
       registra ? h('div', { class: 'mt-3' },
-        groupH('Com\'è andata'),
+        groupH('Com\'è andata', d.type !== 'riposo' ? 'Con durata e sforzo l\'app calcola il carico (RPE × minuti). Se non li sai, lasciali vuoti: non viene stimato nulla.' : null),
         list(h('div', { class: 'cell' }, h('span', { class: 't grow' }, stato), switchEl(svolta, (v) => { svolta = v; draw(); }, stato))),
         svolta && d.type !== 'riposo' ? h('div', null,
           h('div', { class: 'flabel mt-3' }, 'Sforzo percepito (RPE 1–10, facoltativo)'), rpeGrid(),
           ['torneo', 'partita', 'ultimate'].includes(d.type) ? intensitaCampo(a) : null,
-          ['partita', 'torneo'].includes(d.type) ? field('Partite giocate (facoltativo)', h('input', { type: 'text', inputmode: 'numeric', value: a.games ?? '', onInput: (e) => { const v = parseInt(e.target.value, 10); a.games = Number.isFinite(v) ? v : null; } })) : null,
-          groupF('Con durata e sforzo l\'app calcola il carico (RPE × minuti). Se non li sai, lasciali vuoti: non viene stimato nulla.')) : !svolta ? groupF('Potrai confermare dal dettaglio.') : null) : null,
+          ['partita', 'torneo'].includes(d.type) ? field('Partite giocate (facoltativo)', h('input', { type: 'text', inputmode: 'numeric', value: a.games ?? '', onInput: (e) => { const v = parseInt(e.target.value, 10); a.games = Number.isFinite(v) ? v : null; } })) : null) : !svolta ? groupF('Potrai confermare dal dettaglio.') : null) : null,
       ...dettagli,
       d.garminIds?.length ? groupF(`Ora e durata vengono dall'orologio (${d.garminIds.length === 1 ? 'un\'attività' : `${d.garminIds.length} attività`} di Garmin). Dopo il salvataggio scrivi quanto è stato faticoso.`) : null);
   }
@@ -218,7 +216,7 @@ function giornateSection(ctx, e, giorniGarmin) {
   const tot = eventTotals(e);
   const items = rows.map((r) => {
     const misurati = giorniGarmin.get(r.date);
-    const parts = r.registrata ? [r.games != null ? `${r.games} ${r.games === 1 ? 'partita' : 'partite'}` : null, r.durationMin ? `${r.durationMin} min` : null, r.rpe ? `RPE ${r.rpe}` : null, r.azioniIntense === true ? 'sprint o cambi intensi' : null, r.load ? `carico ${kgFmt(r.load)}` : 'carico non calcolabile (servono durata e RPE)'] : [];
+    const parts = r.registrata ? [r.games != null ? `${r.games} ${r.games === 1 ? 'partita' : 'partite'}` : null, r.durationMin ? `${r.durationMin} min` : null, r.rpe ? `RPE ${numeroIt(r.rpe)}` : null, r.azioniIntense === true ? 'sprint o cambi intensi' : null, r.load ? `carico ${kgFmt(r.load)}` : 'carico non calcolabile (servono durata e RPE)'] : [];
     const futura = r.date > today;
     return cell({
       icon: r.registrata ? 'spunta' : 'orologio', tint: r.registrata ? 't-gym' : 't-gray',
@@ -233,13 +231,12 @@ function giornateSection(ctx, e, giorniGarmin) {
     h('div', { class: 'sec-head' }, h('h2', null, 'Giornate')),
     list(...items),
     tot.mode === 'giornaliera'
-      ? h('div', { class: 'card mt-3' }, h('div', { class: 'foot' }, 'Carico del torneo (somma delle giornate)'),
-        h('div', { class: 'mid' }, tot.load != null ? kgFmt(tot.load) : '—', tot.load != null ? h('small', { class: 'muted fs-sub' }, ' RPE × min') : null),
-        h('p', { class: 'foot mt-2' }, [`${tot.registrate} ${tot.registrate === 1 ? 'giornata registrata' : 'giornate registrate'} su ${tot.giorni}`, tot.games != null ? `${tot.games} partite` : null, tot.durationMin ? `${tot.durationMin} min di gioco` : null, tot.conCarico + ' su ' + tot.giorni + ' con durata e sforzo'].filter(Boolean).join(' · '),
-          tot.load != null && tot.conCarico < tot.giorni ? ' Il totale conta solo le giornate con durata e sforzo.' : ''))
+      // il totale del torneo: somma delle giornate registrate, mai completata con valori stimati
+      ? h('div', { class: 'mt-3' }, misure(['Carico del torneo', tot.load != null ? kgFmt(tot.load) : null], tot.games != null ? ['Partite', String(tot.games)] : null, tot.durationMin ? ['Gioco', String(tot.durationMin), 'min'] : null),
+        tot.conCarico < tot.giorni ? h('p', { class: 'group-f' }, `${tot.registrate} ${tot.registrate === 1 ? 'giornata registrata' : 'giornate registrate'} su ${tot.giorni}. ${tot.load != null ? 'Il totale conta solo le giornate con durata e sforzo.' : 'Per il carico servono durata e sforzo.'}`) : null)
       : null,
     legacy ? h('div', { class: 'notice warn mt-3' }, icon('info'), h('div', { class: 'grow' }, h('b', null, 'Registrazione complessiva. '),
-      `${e.actual?.durationMin ? `${e.actual.durationMin} min` : 'durata non indicata'}${e.actual?.rpe ? `, RPE ${e.actual.rpe}` : ''}${e.actual?.games != null ? `, ${e.actual.games} partite` : ''}. Il carico è ripartito in parti uguali tra i giorni: è una stima, non un dato per giornata. Registra le giornate una per una per avere il carico reale.`,
+      `${e.actual?.durationMin ? `${e.actual.durationMin} min` : 'durata non indicata'}${e.actual?.rpe ? `, RPE ${numeroIt(e.actual.rpe)}` : ''}${e.actual?.games != null ? `, ${e.actual.games} partite` : ''}. Il carico è ripartito in parti uguali tra i giorni: è una stima, non un dato per giornata. Registra le giornate una per una per avere il carico reale.`,
       h('div', { class: 'mt-2' }, h('button', { class: 'btn sm gray', onClick: () => registerSheet(ctx, e) }, 'Modifica il blocco complessivo')))) : null);
 }
 
@@ -247,7 +244,7 @@ function giornateSection(ctx, e, giorniGarmin) {
 function sezioneOrologio(e) {
   const o = e.orologio;
   const passo = e.type === 'corsa' ? passoSecKm(o.distanzaM, o.durataMin) : null;
-  const box = (titolo, valore, unita) => h('div', { class: 'card' }, h('div', { class: 'foot' }, titolo), h('div', { class: 'mid' }, valore, unita ? h('small', { class: 'muted fs-sub' }, ` ${unita}`) : null));
+  const box = (...voce) => voce;
   const caselle = [
     o.distanzaM ? box('Distanza', kmTesto(o.distanzaM).replace(' km', ''), 'km') : null,
     passo ? box('Passo medio', passoTesto(passo).replace(' /km', ''), '/km') : null,
@@ -258,7 +255,7 @@ function sezioneOrologio(e) {
   const n = e.garminIds?.length || o.n || 1;
   const daSalute = e.origine === 'salute' && !e.garminIds?.length;
   return h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, daSalute ? 'Da Apple Salute' : 'Dall\'orologio')),
-    caselle.length ? h('div', { class: 'grid2' }, caselle) : null,
+    caselle.length ? misure(...caselle) : null,
     h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, daSalute ? `Misure di Apple Salute${passo ? '; il passo è calcolato da durata e distanza' : ''}.` : `${n === 1 ? 'Un\'attività' : `${n} attività`} di Garmin: misure dell'orologio${passo ? '; il passo è calcolato da durata e distanza' : ''}${n > 1 && o.fcMedia ? '; il battito medio è pesato sui minuti' : ''}.`));
 }
 
@@ -273,19 +270,19 @@ export async function detail(ctx, params) {
   const load = eventLoad(e);
   const dd = daysBetween(today, e.date);
   const quando = e.status === 'programmato' && dd > 0 ? ` · ${dd === 1 ? 'domani' : `tra ${dd} giorni`}` : e.status === 'programmato' && dd === 0 ? ' · oggi' : '';
-  const when = (days.length > 1 ? `${formatDate(e.date)} – ${formatDate(e.endDate)} · ${days.length} giorni` : capitalize(formatDate(e.date, { weekday: true }))) + quando;
+  const when = (days.length > 1 ? formatRange(e.date, e.endDate) : capitalize(formatDate(e.date, { weekday: true }))) + quando;
   const root = page({ title: eventTitle(e), sub: when, back: { href: `#/calendario/${monthKey(e.date)}?g=${e.date}`, label: 'Calendario' }, actions: [navButton('Modifica', { href: `#/attivita/${e.id}/modifica` }), navButton('menu', { onClick: () => menuAttivita(), label: 'Altre azioni' })] });
   if (e.deletedAt) root.append(h('div', { class: 'notice warn' }, icon('attenzione'), h('div', { class: 'grow' }, 'Questa attività è stata eliminata.'), h('button', { class: 'btn sm gray', onClick: async () => { await repo.restoreEvent(e.id); ctx.render(); } }, 'Ripristina')));
 
-  root.append(h('div', { class: 'card' },
-    h('div', { class: 'row' }, tile(t.icona, `t-${e.type}`, true), h('div', { class: 'grow' }, h('div', { class: 'fw-6' }, t.label), h('div', { class: 'mt-1' }, badge(e.status === 'programmato' && e.date < today ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < today ? 'Da registrare' : null)))),
-    list(
+  // un elenco solo: che cos'è e com'è andata nella prima riga, poi i dettagli (il tipo non si ripete se è già il titolo della pagina)
+  root.append(list(
+      cell({ icon: t.icona, tint: `t-${e.type}`, title: e.title ? t.label : 'Stato', right: badge(e.status === 'programmato' && e.date < today ? 'non_registrata' : e.status, e.status === 'programmato' && e.date < today ? 'Da registrare' : null) }),
       e.time ? cell({ icon: 'orologio', title: 'Ora', value: e.time }) : null,
       e.plannedMin && !(e.garminIds?.length && e.status === 'svolto') ? cell({ icon: 'cronometro', title: e.garminIds?.length ? 'Durata misurata' : 'Durata prevista', value: `${e.plannedMin} min` }) : null,
       e.garminIds?.length && !e.orologio ? cell({ icon: 'polso', title: 'Dall\'orologio', value: e.garminIds.length === 1 ? '1 attività Garmin' : `${e.garminIds.length} attività Garmin`, chevron: false }) : null,
       e.gamesPlanned != null ? cell({ icon: 'partita', title: 'Partite previste', value: String(e.gamesPlanned) }) : null,
       e.location ? cell({ icon: 'luogo', title: 'Luogo', value: e.location }) : null,
-      e.priority ? cell({ icon: 'stella', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null)));
+      e.priority ? cell({ icon: 'stella', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null));
   if (e.note) root.append(h('div', { class: 'card mt-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, e.note)));
 
   if (e.type === 'riposo' && !e.deletedAt && e.status === 'programmato' && e.date <= today) {
@@ -307,12 +304,9 @@ export async function detail(ctx, params) {
     if (e.status === 'programmato' && e.date <= today && !recordingMode(e)) root.append(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Tocca una giornata per registrare partite, durata e sforzo: puoi compilare solo ciò che sai.'));
   } else if (e.type !== 'riposo') {
     if (e.status === 'svolto') {
-      root.append(h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, 'Carico registrato'), h('button', { onClick: () => registerSheet(ctx, e) }, 'Modifica')),
-        h('div', { class: 'grid2' },
-          h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Durata'), h('div', { class: 'mid' }, e.actual?.durationMin ? `${e.actual.durationMin}` : '—', e.actual?.durationMin ? h('small', { class: 'muted fs-sub' }, ' min') : null)),
-          h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo (RPE)'), h('div', { class: 'mid' }, e.actual?.rpe ? `${e.actual.rpe}/10` : '—')),
-          e.actual?.games != null ? h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Partite giocate'), h('div', { class: 'mid' }, String(e.actual.games))) : null,
-          h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Carico (RPE × min)'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
+      root.append(h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', null, 'Com\'è andata'), h('button', { onClick: () => registerSheet(ctx, e) }, 'Modifica')),
+        misure(['Durata', e.actual?.durationMin || null, 'min'], ['Sforzo', e.actual?.rpe ? numeroIt(e.actual.rpe) : null, '/10'],
+          e.actual?.games != null ? ['Partite', String(e.actual.games)] : null, ['Carico', load ? kgFmt(load) : null]),
         !load && e.actual?.durationMin && !e.actual?.rpe ? h('button', { class: 'btn primary block mt-3', onClick: () => registerSheet(ctx, e) }, 'Scrivi quanto è stata faticosa') : null,
         !load ? h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, e.actual?.durationMin && !e.actual?.rpe ? 'Aggiungi lo sforzo percepito per calcolare il carico sui minuti registrati.' : 'Per calcolare il carico servono durata e sforzo.') : null,
         e.actual?.note ? h('div', { class: 'card mt-3' }, h('p', null, e.actual.note)) : null));

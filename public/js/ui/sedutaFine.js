@@ -1,9 +1,10 @@
 // Chiusura della seduta: il foglio dell'esito e il riepilogo a seduta chiusa (prima stavano in seduta.js).
-import { h, openSheet, askConfirm, toast, segmented, sheetBar, badge, cardHead } from './kit.js';
+import { h, openSheet, askConfirm, toast, segmented, sheetBar, cardHead, misure, icon } from './kit.js';
 import { finishWorkout, suggestStatus, visibleSets, elapsedMs, minutesOf } from '../core/workout.js';
-import { workoutSummary, kgFmt, isCounted } from '../core/calc.js';
+import { workoutSummary, kgFmt, isCounted, countedSets, numeroIt } from '../core/calc.js';
 import { workoutRecords } from '../core/tendenze.js';
-import { confrontoFineSeduta } from '../core/fineSeduta.js';
+import { confrontoEsercizio } from '../core/fineSeduta.js';
+import { serieRaggruppate } from './comuni.js';
 import { conteggioSerie, conteggioSeduta } from '../core/lati.js';
 import { formatDate } from '../core/dates.js';
 import { p as par } from '../core/parametri.js';
@@ -66,47 +67,57 @@ export function apriEsito({ w, live, persist, onSalvata }) {
   }, { label: 'Termina seduta', guard: true });
 }
 
-// A seduta chiusa: previsto e svolto di un esercizio, con la forma dello stato (non solo il colore). Sta nella testa della sua
-// card (prima era anche un elenco a parte sopra le card: gli stessi numeri due volte nella stessa schermata).
-export function esitoEsercizio({ w, live, e }) {
-  if (live() || !['completata', 'parziale'].includes(w.status)) return null;
-  if (!e.plan && !visibleSets(e).some((x) => x.done)) return null;
+// A seduta chiusa: quante serie sono state fatte di un esercizio, solo se ne manca qualcuna (altrimenti basta il risultato).
+function statoEsercizio(e) {
   // nei lavori unilaterali una serie comprende Dx e Sx (core/lati.js); le sedute con i lati scritti a mano contano le righe
   const c = conteggioSerie(e);
   const righeFatte = visibleSets(e).filter((x) => x.done && !x.warmup).length; // anche un solo lato di una serie conta come «in parte»
   const previste = c.previste || null;
   const stato = e.skipped || !righeFatte ? 'saltata' : previste && c.fatte < previste ? 'parziale' : 'completata';
-  const sub = e.skipped ? (e.skipReason === 'sostituito' ? 'sostituito' : 'saltato') : `${c.fatte}${previste ? ` di ${previste}` : ''} serie`;
-  return h('div', { class: 'row gap-2 mt-1 fs-foot' }, badge(stato, stato === 'completata' ? 'Fatto' : stato === 'parziale' ? 'In parte' : 'Non fatto'), h('span', { class: 'muted num' }, sub));
+  return { stato, testo: stato === 'saltata' ? (e.skipReason === 'sostituito' ? 'Sostituito' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo' : 'Non fatto') : stato === 'parziale' ? `${c.fatte} di ${previste} serie` : null };
+}
+// «RPE 8» o «RPE 7–8»: lo sforzo segnato nelle serie di lavoro.
+function sforzoEsercizio(serie) {
+  for (const k of ['rpe', 'rir']) {
+    const v = serie.map((x) => x[k]).filter((x) => x != null);
+    if (!v.length) continue;
+    const [a, b] = [Math.min(...v), Math.max(...v)];
+    return `${k.toUpperCase()} ${a === b ? numeroIt(a) : `${numeroIt(a)}–${numeroIt(b)}`}`;
+  }
+  return null;
 }
 
-export function riepilogoSeduta({ w, others, exMap }) {
+// Un esercizio nella seduta chiusa: nome, che cosa si è fatto, differenza dall'ultima volta. Si tocca per vedere e correggere le serie.
+export function rigaEsercizioChiuso({ w, others, ex, e, apri }) {
+  const svolta = ['completata', 'parziale'].includes(w.status);
+  const serie = countedSets(e);
+  const s = statoEsercizio(e);
+  const c = svolta && !e.skipped ? confrontoEsercizio({ ...e, workoutId: w.id }, others.filter((x) => isCounted(x) && x.date <= w.date), ex) : null;
+  const fatto = serie.length ? [serieRaggruppate(serie, e.measure), sforzoEsercizio(serie)].filter(Boolean).join(' · ') : null;
+  return h('section', { class: `card entry compatta chiusa ${s.stato}`, 'data-entry': e.id },
+    h('button', { class: 'compatta-main', 'aria-label': `Apri le serie di ${e.exerciseName}`, onClick: apri },
+      h('span', { class: `compatta-stato ${s.stato === 'completata' ? 'ok' : s.stato}`, 'aria-hidden': 'true' }, icon(s.stato === 'completata' ? 'spunta' : s.stato === 'parziale' ? 'meno' : 'chiudi')),
+      h('span', { class: 'grow', style: 'min-width:0' },
+        h('span', { class: 'compatta-nome' }, e.exerciseName),
+        fatto ? h('span', { class: 'compatta-sub num' }, fatto) : null,
+        s.testo ? h('span', { class: 'compatta-sub' }, s.testo) : null),
+      c ? h('span', { class: `delta num${c.verso > 0 ? ' su' : ''}`, 'aria-label': c.verso ? `${c.delta} rispetto all'ultima volta` : 'come l\'ultima volta' }, c.delta) : null));
+}
+
+// In testa alla seduta chiusa: i quattro numeri in una card sola, i record e le note. Il confronto con l'ultima volta sta accanto a ogni
+// esercizio (`rigaEsercizioChiuso`): prima era un elenco a parte con gli stessi nomi.
+export function riepilogoSeduta({ w, others }) {
   const sum = workoutSummary(w);
-  const recs = ['completata', 'parziale'].includes(w.status) ? workoutRecords(others.concat([w]), w) : [];
+  const svolta = ['completata', 'parziale'].includes(w.status);
+  const recs = svolta ? workoutRecords(others.concat([w]), w) : [];
   const cs = conteggioSeduta(w);
-  const confronti = ['completata', 'parziale'].includes(w.status) ? confrontoFineSeduta(w, others.filter(isCounted), exMap) : [];
   return [
-    h('div', { class: 'grid2 mb-3' },
-      h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Serie svolte'), h('div', { class: 'mid' }, String(cs.fatte), cs.previste ? h('small', { class: 'muted fs-sub' }, ` / ${cs.previste}`) : null)),
-      h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Volume'), h('div', { class: 'mid' }, sum.volume ? kgFmt(Math.round(sum.volume)) : '—', sum.volume ? h('small', { class: 'muted fs-sub' }, ' kg') : null)),
-      h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Durata'), h('div', { class: 'mid' }, w.durationMin ? String(w.durationMin) : '—', w.durationMin ? h('small', { class: 'muted fs-sub' }, ' min') : null)),
-      h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Sforzo della seduta'), h('div', { class: 'mid' }, w.sessionRpe ? `${w.sessionRpe}/10` : '—'))),
-    recs.length ? h('div', { class: 'card mb-3' }, cardHead('medaglia', 'Nuovi record misurati', { tint: 't-torneo' }),
+    svolta ? misure(['Serie svolte', String(cs.fatte), cs.previste ? `/ ${cs.previste}` : null], ['Volume', sum.volume ? kgFmt(Math.round(sum.volume)) : null, 'kg'],
+      ['Durata', w.durationMin ? String(w.durationMin) : null, 'min'], ['Sforzo', w.sessionRpe ? String(w.sessionRpe) : null, '/ 10']) : null,
+    recs.length ? h('div', { class: 'card' }, cardHead('medaglia', recs.length === 1 ? 'Nuovo record' : 'Nuovi record', { tint: 't-torneo' }),
       recs.map((r) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, r.name), h('b', { class: 'num' }, `${kgFmt(r.load)} kg`, h('span', { class: 'muted fw-5' }, ` (prima ${kgFmt(r.prev)})`))))) : null,
-    confronti.length ? confrontoCard(confronti) : null,
-    w.note ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, w.note)) : null,
-    w.skipReason ? h('div', { class: 'card mb-3' }, h('div', { class: 'foot mb-1' }, 'Motivo'), h('p', null, w.skipReason)) : null,
-    w.movedTo ? h('div', { class: 'card mb-3' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null].filter(Boolean);
-}
-
-// Solo ciò che è cambiato: gli esercizi uguali all'ultima volta si contano in una riga, senza ripetere i numeri.
-function confrontoCard(confronti) {
-  const diversi = confronti.filter((c) => c.verso !== 0);
-  const uguali = confronti.length - diversi.length;
-  const resto = [diversi.length > 6 ? `altri ${diversi.length - 6} con differenze` : null,
-    uguali && diversi.length ? `${uguali} come l'ultima volta` : null].filter(Boolean);
-  return h('div', { class: 'card mb-3' }, cardHead('tendenza', 'Rispetto all\'ultima volta', { tint: 't-gym' }),
-    diversi.slice(0, 6).map((c) => h('div', { class: 'row between', style: 'padding:var(--sp-1) 0' }, h('span', null, c.nome), h('b', { class: 'num' }, c.testo))),
-    diversi.length ? null : h('p', null, `Stessi numeri dell'ultima volta (${uguali} ${uguali === 1 ? 'esercizio' : 'esercizi'}).`),
-    resto.length ? h('p', { class: 'foot mt-1' }, resto.join(' · ')) : null);
+    w.note ? h('div', { class: 'card' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, w.note)) : null,
+    w.skipReason ? h('div', { class: 'card' }, h('div', { class: 'foot mb-1' }, 'Motivo'), h('p', null, w.skipReason)) : null,
+    w.movedTo ? h('div', { class: 'card' }, h('p', null, `Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`)) : null,
+    w.entries.length ? h('div', { class: 'group-h row between' }, h('span', null, 'Esercizi'), svolta ? h('span', { class: 'fw-5' }, 'dall\'ultima volta') : null) : null].filter(Boolean);
 }

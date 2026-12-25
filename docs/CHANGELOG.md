@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.58.0
+
+Schermate più semplici, e la seduta sempre sulla schermata di blocco.
+
+- **Schermata di blocco** (app per iPhone): dall'inizio alla fine della seduta vedi l'esercizio, la serie con peso e ripetizioni, quante serie hai fatto e da quanto ti alleni. Durante il recupero c'è il conto alla rovescia; quando finisce passa da solo a «Tocca a te». C'è anche nella Dynamic Island e si spegne in Impostazioni → «Schermata di blocco». iOS la toglie da solo dopo circa 8 ore. **Non ancora provata su un iPhone vero.**
+- **Oggi e Calendario**: prima la seduta, poi ciò che riguarda oggi, poi la settimana in una card sola. Da un giorno si passa al precedente e al successivo con le frecce, e sotto ci sono sensazioni e orologio di quel giorno.
+- **Seduta**: la barra dice in quale seduta sei, quanto tempo è passato e quante serie hai fatto; una seduta chiusa si legge come un riepilogo, una riga per esercizio, e si apre solo ciò che vuoi correggere.
+- **Schede ed esercizi**: «Come si esegue», errori e quando fermarsi stanno in una card sola; le alternative si aprono con un tocco; «Come proporlo» si chiama «Dose di partenza».
+- **Progressi**: prima gli allenamenti e il carico, poi recupero, tendenze e record; muscoli, volume e confronti si aprono solo se servono. In Recupero ogni misura dell'orologio è una riga con il suo grafico dentro. I test stanno in un elenco solo.
+- **Profilo**: Impostazioni è lunga circa la metà, una riga per scelta come nelle Impostazioni di iPhone. Backup dice per prima cosa quando hai fatto l'ultima esportazione. Garmin e Promemoria hanno meno testo e un solo pulsante principale.
+- **In tutta l'app**: numeri, righe che si aprono, spiegazioni («ⓘ») e chiusura dei pannelli (✕) sono uguali dappertutto; i numeri hanno la virgola e il punto delle migliaia.
+- Nessun dato cambia e nessuna funzione è stata tolta.
+
 ## 0.57.0
 
 Salti e tenute, secondo la situazione.

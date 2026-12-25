@@ -1,7 +1,7 @@
 // Durata e chiusura di una scheda (facoltative): settimane, ultima settimana più leggera, data in cui la scheda si chiude da sola.
 // La chiusura avviene solo se l'utente l'ha chiesta, e si può sempre spostare, togliere o annullare riprendendo la scheda.
 import { apriNuovoBlocco } from './nuovoBlocco.js';
-import { h, icon, openSheet, sheetBar, segmented, switchEl, toast, cardHead, cell } from './kit.js';
+import { h, openSheet, sheetBar, segmented, switchEl, toast, cardHead, cell } from './kit.js';
 import { BLOCCHI_SETTIMANE, statoBlocco, bloccoValido, dataChiusura, ultimoGiorno } from '../core/blocco.js';
 import { p } from '../core/parametri.js';
 import { dateStr, formatDate, addDays, daysBetween } from '../core/dates.js';
@@ -75,13 +75,15 @@ export async function apriBlocco(ctx, prog) {
   });
 }
 
-// Riga della durata nel dettaglio della scheda (0.42.0: una riga normale con valore e freccia, non un pulsante «Modifica»).
-export function rigaBlocco(ctx, prog) {
+// Lo stato della scheda attuale in una riga sola: da quando si usa, a che punto è, quando finisce. Si tocca per cambiare la durata.
+export function rigaBlocco(ctx, prog, { giorni = true } = {}) {
   const st = statoBlocco({ program: prog, today: dateStr() });
   const fine = dataChiusura(prog);
-  return cell({ icon: 'calendario', tint: 't-gray', title: 'Durata', value: st ? st.testo : fine ? `Fino al ${formatDate(fine)}` : prog.blocco ? 'Impostata' : 'Nessuna',
-    sub: st?.finito && !fine ? 'È il momento di rivederla' : [st?.scarico ? 'Settimana più leggera: riduci le serie se vuoi' : null,
-      fine ? (st ? `Si chiude da sola il ${formatDate(fine)}` : 'Poi si chiude da sola') : st ? `Fino al ${formatDate(addDays(st.fine, -1))}` : null].filter(Boolean).join(' · ') || 'Quando finisce questa scheda (facoltativo)',
+  const dal = (prog.planPeriods || []).find((x) => !x.end)?.start;
+  const quando = st?.finito && !fine ? 'è il momento di rivederla'
+    : fine ? `si chiude da sola il ${formatDate(fine)}` : st ? `fino al ${formatDate(addDays(st.fine, -1))}` : 'senza una durata';
+  return cell({ icon: 'spunta', tint: 't-gym', title: 'Scheda attuale',
+    sub: [!giorni ? 'Scegli i giorni delle sedute (Modifica) per vederle nel calendario' : st ? st.testo : dal ? `Dal ${formatDate(dal)}` : null, quando, st?.scarico ? 'settimana più leggera: riduci le serie se vuoi' : null].filter(Boolean).join(' · '),
     onClick: () => apriBlocco(ctx, prog) });
 }
 

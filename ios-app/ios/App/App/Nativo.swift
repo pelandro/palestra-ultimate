@@ -78,7 +78,7 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "avvisoRecupero", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "annullaAvviso", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "salvaBackup", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "attivitaRecupero", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "attivitaSeduta", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "chiudiAttivita", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saluteAutorizza", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saluteScrivi", returnType: CAPPluginReturnPromise),
@@ -184,25 +184,38 @@ public class NativoPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // MARK: Live Activity del recupero (iOS 16.2+)
+    // MARK: Live Activity della seduta (iOS 16.2+)
 
-    /// `fine` e `inizio` in millisecondi dal 1970; `prossima` e `dettaglio` sono il testo della serie che viene.
-    @objc func attivitaRecupero(_ call: CAPPluginCall) {
+    /// Lo stato arriva dalla pagina (core/schermoBlocco.js). Orari in millisecondi dal 1970; `fine` a 0 fuori dal recupero.
+    @objc func attivitaSeduta(_ call: CAPPluginCall) {
         guard #available(iOS 16.2, *) else { call.resolve(["mostrata": false]); return }
-        let inizio = Date(timeIntervalSince1970: (call.getDouble("inizio") ?? 0) / 1000)
-        let fine = Date(timeIntervalSince1970: (call.getDouble("fine") ?? 0) / 1000)
-        let prossima = call.getString("prossima") ?? "Tocca a te"
-        let dettaglio = call.getString("dettaglio") ?? ""
-        let seduta = call.getString("seduta") ?? ""
-        Task {
-            let mostrata = await AttivitaRecupero.mostra(inizio: inizio, fine: fine, prossima: prossima, dettaglio: dettaglio, seduta: seduta)
+        func data(_ chiave: String) -> Date? {
+            guard let ms = call.getDouble(chiave), ms > 0 else { return nil }
+            return Date(timeIntervalSince1970: ms / 1000)
+        }
+        var inizio = data("inizio")
+        var fine = data("fine")
+        // un intervallo rovesciato farebbe chiudere l'estensione: senza un recupero valido si mostra la serie
+        if let i = inizio, let f = fine, f > i { } else { inizio = nil; fine = nil }
+        let stato = RecuperoAttributes.ContentState(
+            iniziata: data("iniziata") ?? Date(),
+            inizio: inizio,
+            fine: fine,
+            esercizio: call.getString("esercizio") ?? "",
+            dettaglio: call.getString("dettaglio") ?? "",
+            fatte: call.getInt("fatte") ?? 0,
+            previste: call.getInt("previste") ?? 0
+        )
+        let seduta = call.getString("seduta") ?? "Seduta"
+        Task { @MainActor in
+            let mostrata = await AttivitaRecupero.mostra(stato, seduta: seduta)
             call.resolve(["mostrata": mostrata])
         }
     }
 
     @objc func chiudiAttivita(_ call: CAPPluginCall) {
         guard #available(iOS 16.2, *) else { call.resolve(); return }
-        Task {
+        Task { @MainActor in
             await AttivitaRecupero.chiudi()
             call.resolve()
         }

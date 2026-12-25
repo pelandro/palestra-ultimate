@@ -47,11 +47,6 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   // azioni rare della seduta: stanno nel menu «⋯» in alto (annullare, cambiare data o esito, riaprire)
   const dalMenuSeduta = async (voce) => { await page.getByRole('button', { name: 'Altre azioni della seduta' }).click(); await sheet().locator('button.cell', { hasText: voce }).click(); };
   const vai = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(250); };
-  // «Carico e recupero» di Progressi è aperta di default: si apre solo se è chiusa (il clic la chiuderebbe)
-  const apriCaricoERecupero = async () => {
-    const b = page.getByRole('button', { name: /Carico e recupero/ });
-    if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
-  };
 
   console.log('1. Primo avvio');
   await page.goto(base);
@@ -168,7 +163,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.locator('label.field', { hasText: 'Durata' }).locator('input').fill('90');
   await page.getByRole('group', { name: /Sforzo/ }).getByRole('button', { name: '7', exact: true }).click();
   await btn('Salva', { exact: true }).click();
-  await page.waitForSelector('text=Carico registrato');
+  await page.waitForSelector('text=Com\'è andata');
   assert.ok(await page.locator('.mid', { hasText: '630' }).count(), 'carico 90 × 7 = 630');
 
   console.log('6. Seduta prevista domani: saltata, poi annullato l\'esito');
@@ -308,6 +303,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.cell:has-text("Versione")');
   const ver = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8').match(/"version": "([^"]+)"/)[1];
   assert.ok(await page.locator(`.cell:has-text("Versione") .v:text-is("${ver}")`).count(), `Profilo mostra la versione ${ver}`);
+  await page.locator('button.cell', { hasText: 'Dettagli tecnici' }).click(); // chiusi finché non servono
   await page.waitForFunction(() => {
     const c = [...document.querySelectorAll('.cell')].find((x) => x.textContent.includes('Identificativo'));
     return /^[0-9a-f]{12}$|non disponibile/.test(c?.querySelector('.num')?.textContent || '');
@@ -474,7 +470,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.sheet >> text=Perché questo esercizio');
   await shot('35-dettaglio-esercizio');
   assert.ok(await page.locator('.sheet >> text=Base metodologica').count(), 'il dettaglio dell\'esercizio mostra la base');
-  await sheet().getByRole('button', { name: 'Fine' }).click();
+  await sheet().getByRole('button', { name: 'Chiudi' }).click();
   // fino all'approvazione la scheda non cambia
   assert.equal(await page.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const r = createRepo(await openBackend()); return (await r.listProgramsFull()).find((p) => p.isCurrent).versions.length; }), 1);
   await btn('Approva').click();
@@ -602,14 +598,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('.card:has-text("Carico del torneo"):has-text("760")');
   await shot('41-torneo-giornate');
   await vai('progressi');
-  await apriCaricoERecupero(); // il carico sta in una sezione da aprire
   await page.waitForSelector('.card:has-text("Carico registrato")');
   assert.equal(await page.locator('text=ripartito in parti uguali').count(), 0, 'con le giornate registrate nessun carico è stimato');
 
   // profilo: valori impossibili bloccati con il messaggio accanto al campo
   await vai('profilo/dati/0');
   await page.getByLabel('Età (anni)').fill('150');
-  await btn('Salva profilo').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForSelector('#err-eta:not([hidden])');
   assert.match(await page.locator('#err-eta').textContent(), /da 10 a 99/);
   assert.equal(await page.getByLabel('Età (anni)').getAttribute('aria-invalid'), 'true');
@@ -617,7 +612,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(page.url().endsWith('profilo/dati/0'), 'con un errore non si salva e non si esce');
   await page.getByLabel('Età (anni)').fill('19');
   await page.getByLabel('Peso corporeo (kg)').fill('76,5');
-  await btn('Salva profilo').click();
+  await btn('Salva', { exact: true }).click();
   await page.waitForFunction(() => location.hash === '#/profilo/dati');
 
   // sostituzione con serie già svolte: restano al loro esercizio, il nuovo ne prevede solo le rimaste
@@ -699,7 +694,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('.foot:text-matches("^\\\\d+ esercizi$")').count(), 'il numero di esercizi trovati');
   await shot('46-esercizi-schiena');
   await vai('esercizi/barbell_row');
-  await page.waitForSelector('text=Come proporlo');
+  await page.waitForSelector('text=Dose di partenza');
   assert.ok(await page.locator('.mappa-blocco').count() && await page.locator('.foot:has-text("In dettaglio:")').count(), 'i muscoli coinvolti: mappa e testo del catalogo');
   assert.ok(await page.locator('.card:has-text("3 × 6–10")').count(), 'la proposta di partenza: 3 × 6–10');
   await shot('47-esercizio-come-proporlo');
@@ -817,7 +812,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('span.fw-6:text-is("Periodo B")').count(), 'i due periodi sono nominati');
   assert.ok(await page.locator('.group-f:has-text("non le cause")').count(), 'nessuna conclusione sulle cause');
   await shot('54-confronto');
-  await page.getByRole('button', { name: '4 + 4' }).click();
+  await page.getByRole('button', { name: '4 sett.', exact: true }).click();
   await page.getByRole('button', { name: 'Date', exact: true }).click();
   assert.ok(await page.locator('input[type=date]').count() >= 4, 'date a scelta per i due periodi');
   await shot('55-confronto-date');
@@ -927,7 +922,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
       await repo.setCurrentProgram(program.id);
       return program.id;
     });
-    const apri = async () => { await pg.goto(`${base}#/schede/${idS}`); await pg.locator('.cell:has-text("Durata")').first().click(); await pg.waitForSelector('.sheet:has-text("Durata e chiusura")'); };
+    const apri = async () => { await pg.goto(`${base}#/schede/${idS}`); await pg.locator('.cell:has-text("Scheda attuale")').first().click(); await pg.waitForSelector('.sheet:has-text("Durata e chiusura")'); };
     const chiudiOk = () => pg.waitForSelector('.sheet', { state: 'detached' });
     await apri();
     assert.match(await pg.locator('.sheet [data-fine]').textContent(), /Si chiude domenica 15 novembre/, 'sei settimane da lunedì 5 ottobre');
@@ -962,7 +957,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await pg.getByLabel('Ultimo giorno').fill('2026-12-20');
     await scatto('49e-chiusura-data');
     await pg.locator('.sheet').getByRole('button', { name: 'Salva' }).click(); await chiudiOk();
-    await pg.waitForSelector('.cell:has-text("Fino al 20 dicembre")');
+    await pg.waitForSelector('.cell:has-text("Si chiude da sola il 20 dicembre")');
     await c2.close();
   }
 
@@ -1039,7 +1034,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49h-settimana-calendario.png') });
     await pg.locator('.cell:has-text("Settimana modificata")').click();
     await pg.locator('.sheet .cell:has-text("Torna alla scheda")').click();
-    await pg.waitForFunction(() => document.querySelectorAll('.week .cell').length === 3);
+    await pg.waitForFunction(() => document.querySelectorAll('.week .cell:not(.vuoto)').length === 3);
     await c4.close();
   }
 
@@ -1178,7 +1173,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai(`schede/${seme.id}`);
   // il dettaglio ha tre viste: Sedute (predefinita), Analisi, Storia
   assert.ok(await btn('Sedute').getAttribute('aria-pressed') === 'true', 'si apre sulle sedute');
-  assert.ok(await page.locator('.gg').count(), 'i giorni di ogni seduta come pallini');
+  assert.ok(await page.locator('.sec:has-text("esercizi")', { hasText: /(oggi|lun|mar|mer|gio|ven|sab|dom)[a-zì]* · /i }).count(), 'i giorni di ogni seduta, a parole');
   assert.ok(await page.locator('.sec:has-text("min")').count(), 'la durata stimata sta accanto a ogni seduta');
   await btn(/^Analisi/).click();
   await page.waitForSelector('text=Volume della settimana tipo');
@@ -1198,7 +1193,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click();
   await page.waitForSelector('.sheet', { state: 'detached' });
   assert.ok(await page.locator('.cell:has-text("Back squat") .tag:text("Sali")').count(), 'il back squat è pronto per salire');
-  assert.ok(await page.locator('.cell:has-text("Nordic hamstring curl") .tag:text("Pochi dati")').count(), 'senza sedute non si decide');
+  assert.ok(await page.locator('.sec:has-text("Dati insufficienti") .cell:has-text("Nordic hamstring curl")').count(), 'senza sedute non si decide');
   await shot('51-progressione');
   await page.locator('.cell:has-text("Back squat")').first().click();
   await page.waitForSelector('.sheet:has-text("102,5 kg")');
@@ -1347,7 +1342,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await shot('60-superset-interruttore');
   await sheet().getByRole('switch', { name: /Superset/ }).click();
   await sheet().getByRole('button', { name: 'Fine' }).click();
-  assert.ok(await page.locator('.cell:has-text("Rematore con appoggio") :text("superset")').count(), 'la coppia si vede nell\'elenco');
+  assert.ok(await page.locator('.cell.ss:has-text("Rematore con appoggio") .s:text("A2 ·")').count(), 'la coppia si vede nell\'elenco');
   await aggiungi('back squat', 'Back squat');
   assert.equal(await sheet().getByRole('switch', { name: /Superset/ }).count(), 0, 'due lavori impegnativi non si abbinano: niente interruttore');
   assert.ok(await sheet().locator('text=non consigliato').count(), 'si legge perché no');
@@ -1359,14 +1354,14 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await page.waitForSelector('text=Superset sciolto');
   await spostaEsercizio('Rematore con appoggio', 'Sposta giù');
   await spostaEsercizio('Back squat', 'Sposta giù');
-  assert.equal(await page.locator('.cell:has-text("Rematore con appoggio") :text("superset")').count(), 0, 'dopo lo scioglimento non resta nessun legame');
+  assert.equal(await page.locator('.cell.ss:has-text("Rematore con appoggio") .s:text("A2 ·")').count(), 0, 'dopo lo scioglimento non resta nessun legame');
   // si rimette (ora i due sono di nuovo vicini) e si salva
   await page.locator('.cell:has-text("Rematore con appoggio") button[aria-label^="Modifica"]').click();
   await sheet().getByRole('switch', { name: /Superset/ }).click();
   await sheet().getByRole('button', { name: 'Fine' }).click();
   await page.getByRole('button', { name: 'lunedì', exact: true }).click();
   await btn('Salva', { exact: true }).click();
-  await page.waitForSelector('.cell:has-text("Rematore con appoggio") :text("superset")');
+  await page.waitForSelector('.cell.ss:has-text("Rematore con appoggio") .s:text("A2 ·")');
   await shot('62-superset-scheda');
   const idSs = await page.evaluate(() => location.hash.split('/')[2]);
   const wss = await page.evaluate(async (id) => {
@@ -1559,7 +1554,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await page.waitForSelector('h2:text-is("Dall\'orologio")');
     assert.ok(await page.locator('.card:has-text("Distanza"):has-text("8,2")').count() && await page.locator('.card:has-text("Passo medio"):has-text("5:07")').count(), 'distanza e passo della corsa');
     assert.ok(await page.locator('.card:has-text("Battito medio"):has-text("152")').count(), 'battito medio');
-    assert.ok(await page.locator('.card:has-text("Carico (RPE × min)"):has-text("252")').count(), 'carico = fatica × minuti misurati');
+    assert.ok(await page.locator('.card:has-text("Carico"):has-text("252")').count(), 'carico = fatica × minuti misurati');
     await shot('56c-corsa-orologio');
     await vai('profilo/garmin');
     await page.waitForSelector('text=Nell\'app: 2 giorni di dati Garmin');
@@ -1567,21 +1562,24 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.ok(/garmin-\d{4}-\d{2}-\d{2}/.test(dopo), 'i giorni salvati sono nel backup');
     assert.equal(/token-di-prova|prova-worker/.test(dopo), false, 'token e indirizzo non sono nel backup');
     assert.equal(/BALANCED/.test(dopo), false, 'le interpretazioni di Garmin non si salvano');
-    // la card «Recupero» di Progressi mostra i dati dell'orologio senza giudizi e dice che servono più giorni
+    // Progressi riassume l'orologio in una riga (0.58.0) che porta alla schermata «Recupero», dove stanno i dati, i grafici e il giorno per giorno
     await vai('progressi');
-    await apriCaricoERecupero();
-    await page.waitForSelector('.card:has-text("Dall\'orologio (Garmin)")');
-    assert.ok(await page.locator('.card:has-text("Dall\'orologio (Garmin)"):has-text("ne servono almeno")').count(), 'con pochi giorni non si conclude');
-    assert.ok(await page.locator('.card:has-text("Non dicono se stai bene o male")').count(), 'nessun giudizio');
-    assert.equal(await page.locator('.card:has-text("Dall\'orologio (Garmin)"):has-text("Aggiorna da Garmin")').count(), 1, 'c\'è il pulsante per aggiornare');
-    await shot('57-recupero-garmin');
-    // schermata «Recupero»: giorno per giorno con sensazioni e orologio; il foglio del diario mostra i numeri dell'orologio di quel giorno
-    await page.getByRole('link', { name: /Grafici e giorno per giorno/ }).click();
+    await page.locator('a.cell[href="#/progressi/recupero"]:has-text("Dall\'orologio")').click();
     await page.waitForSelector('h1:text-is("Progressi")');
     await page.waitForSelector('a[aria-current="page"]:text-is("Recupero")'); // Recupero è una delle quattro viste di Progressi
-    await page.waitForSelector('.cell:has-text("Orologio HRV")');
-    assert.ok(await page.locator('.card:has-text("Servono almeno 3 giorni con il dato")').count(), 'con pochi giorni il grafico non si disegna e lo dice');
+    const orologio = page.locator('.sec', { has: page.locator('h2:text-is("Dall\'orologio")') });
+    await orologio.waitFor();
+    assert.ok(await orologio.locator('.cell:has-text("ne servono almeno")').count(), 'con pochi giorni non si conclude');
+    assert.equal(await orologio.getByRole('button', { name: 'Aggiorna da Garmin' }).count(), 1, 'c\'è il pulsante per aggiornare');
+    await page.getByRole('button', { name: 'Spiegazione: Dall\'orologio' }).click();
+    await sheet().locator('text=Non dicono se stai bene o male').waitFor();
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#layer .sh'));
+    await shot('57-recupero-garmin');
+    // il grafico di una misura sta sotto la sua riga; con pochi giorni non si disegna e lo dice
+    await orologio.locator('button.cell', { hasText: 'HRV' }).first().click();
+    await orologio.locator('text=Servono almeno 3 giorni con il dato').first().waitFor();
     await shot('58-recupero-schermata');
+    // giorno per giorno: sensazioni e orologio insieme; il foglio del diario mostra i numeri dell'orologio di quel giorno
     await page.locator('.cell:has-text("Orologio HRV")').first().click();
     await page.waitForSelector('.sheet .card:has-text("Dall\'orologio quel giorno")');
     assert.ok(await page.locator('.sheet .card:has-text("Dall\'orologio quel giorno")').first().textContent().then((t) => /HRV \d+/.test(t)), 'nel foglio del diario ci sono i numeri dell\'orologio');

@@ -1,5 +1,5 @@
 // Catalogo esercizi: elenco, scheda dettagliata con video, esercizi personali.
-import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, groupF, section, switchEl, segmented } from './kit.js';
+import { h, icon, page, list, cell, navButton, toast, askConfirm, empty, openSheet, sheetBar, groupH, section, switchEl, segmented, apribile } from './kit.js';
 import { replace } from './dom.js';
 import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, cleanVideoUrl, senzaCodiciFonte } from '../core/catalog.js';
 import { elencoEsercizi } from './elencoEsercizi.js';
@@ -22,7 +22,7 @@ export async function list_(ctx, params = {}) {
   const ammessi = new Set(voci.map((e) => e.id));
   ultimaLista = params.m ? { href: `#/esercizi/per/${params.m}`, label: 'Esercizi' } : { href: '#/esercizi', label: 'Schede' };
   const indice = () => h('div', null,
-    list(...indiceMovimenti(all).map((m) => cell({ title: m.nome, sub: m.esempi.join(', '), value: String(m.n), href: `#/esercizi/per/${m.id}`, label: `${m.nome}: ${m.n} esercizi` }))),
+    list(...indiceMovimenti(all).map((m) => cell({ title: m.nome, sub: m.esempi.join(', '), cls: 'una-riga', value: String(m.n), href: `#/esercizi/per/${m.id}`, label: `${m.nome}: ${m.n} esercizi` }))),
     h('div', { class: 'mt-3' }, list(cell({ title: 'Tutti gli esercizi', value: String(all.length), href: '#/esercizi/per/tutti' }))));
   const el = elencoEsercizi({
     all: voci, preferiti: preferitiValidi(settings.preferiti), recenti: esercizioRecenti(workouts).filter((id) => ammessi.has(id)), profilo: profile.attrezzatura || [],
@@ -64,10 +64,12 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   const mappa = mappaEsercizio(ex);
   if (mappa) come.append(h('div', { class: 'card mappa-alta mt-3' }, mappa, ex.muscoli ? h('p', { class: 'foot mt-3' }, `In dettaglio: ${ex.muscoli}`) : null));
   const videoSlot = h('div');
-  const sec = (title, text) => (text ? [groupH(title), h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, text))] : []);
-  come.append(...sec('Come si esegue', ex.instructions), ...sec('Errori comuni', ex.errors), ...sec('Quando fermarsi', ex.stop));
+  // una card sola per la tecnica: si legge di seguito, senza quattro riquadri con lo stesso peso
+  const parte = (title, text) => (text ? h('div', null, h('h3', null, title), h('p', null, text)) : null);
+  const tecnica = [parte('Come si esegue', ex.instructions), parte('Errori comuni', ex.errors), parte('Quando fermarsi', ex.stop)].filter(Boolean);
+  if (tecnica.length) come.append(h('div', { class: 'card tecnica mt-3' }, tecnica));
   if (!mappa && ex.muscoli) come.append(h('p', { class: 'foot', style: 'margin:var(--sp-3) var(--sp-1) 0' }, `Muscoli coinvolti: ${ex.muscoli}`));
-  if (ex.proposta) come.append(groupH('Come proporlo'), proposalBlock(ex));
+  if (ex.proposta) come.append(groupH('Dose di partenza', ex.proposta.fonte === 'documento' ? 'Valori dalla fascia del documento di partenza: adattali a livello, obiettivo e fase.' : 'Valori scelti dall\'app: adattali a livello, obiettivo e fase.'), proposalBlock(ex, { nota: false }));
   if (ex.caution) come.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))));
   come.append(videoSlot);
   // Alternative tipizzate (core/alternative.js): ogni gruppo dice perché quegli esercizi possono prenderne il posto
@@ -76,15 +78,11 @@ async function pagina(ctx, { id, query }, vistaIniziale) {
   // un solo gruppo chiuso: serve a chi cerca un'alternativa, non a chi vuole solo sapere come si fa
   if (gruppiAlt.length) {
     const totale = new Set(gruppiAlt.flatMap((g) => g.esercizi.map((e) => e.id))).size;
-    const corpoAlt = h('div', { class: 'alternative', hidden: true },
-      ...gruppiAlt.flatMap((g) => [h('div', { class: 'ctl-t mt-3' }, g.titolo), h('div', { class: 'chips', style: 'flex-wrap:wrap' }, g.esercizi.map((e) => h('a', { class: 'chip', href: `#/esercizi/${e.id}` }, e.name))), h('p', { class: 'group-f' }, g.perche)]));
-    const bottoneAlt = cell({ title: 'Alternative', sub: 'Più facili, più difficili, con altri attrezzi', value: `${totale}`, chevron: false, onClick: () => {
-      corpoAlt.hidden = !corpoAlt.hidden;
-      bottoneAlt.setAttribute('aria-expanded', String(!corpoAlt.hidden));
-      bottoneAlt.querySelector('.v').textContent = corpoAlt.hidden ? `${totale}` : 'Chiudi';
-    } });
-    bottoneAlt.setAttribute('aria-expanded', 'false');
-    come.append(h('div', { class: 'mt-4' }, list(bottoneAlt)), corpoAlt);
+    const alternative = () => h('div', { class: 'alternative' }, gruppiAlt.map((g) => [
+      h('div', { class: 'group-h' }, g.titolo),
+      list(...g.esercizi.map((e) => cell({ title: e.name, href: `#/esercizi/${e.id}` }))),
+      h('p', { class: 'group-f' }, g.perche)]));
+    come.append(h('div', { class: 'mt-3' }, apribile('Alternative', alternative, { sub: 'Più facili, più difficili, con altri attrezzi', valore: String(totale) })));
   }
 
   // ---- video
@@ -183,14 +181,15 @@ export async function form(ctx, { id }) {
   return page({ title: cur ? 'Modifica esercizio' : 'Nuovo esercizio', large: false, back: { href: cur ? `#/esercizi/${cur.id}` : '#/esercizi', label: 'Annulla' }, actions: [navButton('Salva', { onClick: save, strong: true })] },
     h('div', { style: 'height:8px' }),
     txt('Nome', 'name', 'Per esempio: Split squat con elastico'),
-    h('label', { class: 'field' }, h('span', null, 'Altri nomi (separati da virgola)'), h('input', { type: 'text', value: (d.aliases || []).join(', '), onInput: (e) => { d.aliases = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); } })),
     h('div', { class: 'grid2' }, sel('Categoria', 'categoria', CATEGORIE), sel('Movimento', 'pattern', PATTERN)),
     sel('Gruppo muscolare', 'gruppo', GRUPPI),
     sel('Cosa registri in ogni serie', 'measure', MISURE),
     h('div', { class: 'grid2' }, sel('Lavoro', 'laterality', { bilaterale: 'Bilaterale', unilaterale: 'Unilaterale (Dx/Sx)' }), sel('Livello tecnico', 'level', LIVELLI, true)),
     h('div', { class: 'field' }, h('span', null, 'Attrezzatura'), eq),
     h('div', { class: 'list' }, h('div', { class: 'cell' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Usa il peso corporeo'), h('div', { class: 's' }, 'Se non indichi un carico, vale il tuo peso corporeo (per trazioni, parallele…)')), switchEl(!!d.pesoCorporeo, (v) => { d.pesoCorporeo = v; }, 'Usa il peso corporeo'))),
-    txt('Capacità allenata', 'capacita'), txt('Come si esegue', 'instructions', '', true), txt('Errori comuni', 'errors', '', true), txt('Cautele', 'caution', '', true),
-    groupF('Le indicazioni sono tue: l\'app non le verifica.'),
-    h('button', { class: 'btn primary block mt-4', onClick: save }, 'Salva esercizio'));
+    // il resto è facoltativo e sta dietro un tocco: per usare un esercizio bastano i campi sopra
+    h('div', { class: 'mt-3' }, apribile('Descrizione', () => [
+      h('label', { class: 'field' }, h('span', null, 'Altri nomi (separati da virgola)'), h('input', { type: 'text', value: (d.aliases || []).join(', '), onInput: (e) => { d.aliases = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); } })),
+      txt('Capacità allenata', 'capacita'), txt('Come si esegue', 'instructions', '', true), txt('Errori comuni', 'errors', '', true), txt('Cautele', 'caution', '', true),
+      h('p', { class: 'group-f' }, 'Le indicazioni sono tue: l\'app non le verifica.')], { sub: 'Tecnica, errori, cautele, altri nomi (facoltativi)', aperto: !!(d.instructions || d.errors || d.caution || d.capacita || d.aliases?.length) })));
 }

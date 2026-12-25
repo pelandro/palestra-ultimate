@@ -167,3 +167,23 @@ test('sistema grafico: spaziature, testi e raggi solo dalla scala (niente valori
     }
   }
 });
+
+test('interfaccia: ogni icona usata esiste e ogni componente di kit.js usato è importato', () => {
+  const kit = read('js/ui/kit.js');
+  const icone = new Set([...kit.slice(kit.indexOf('const ICONE'), kit.indexOf('export function icon(')).matchAll(/^ {2}(\w+): '</gm)].map((m) => m[1]));
+  assert.ok(icone.size > 30, 'elenco delle icone letto');
+  const esportati = [...kit.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map((m) => m[1]);
+  for (const f of jsFiles) {
+    const src = read(f);
+    // un'icona che non esiste lascia un quadratino vuoto, senza nessun errore
+    for (const m of src.matchAll(/\b(?:icon|tile|navButton)\('([a-z][\w-]*)'|\bicona?: '([\w-]+)'/g)) assert.ok(icone.has(m[1] || m[2]), `${f}: icona «${m[1] || m[2]}» inesistente`);
+    if (!f.startsWith('js/ui/') || f.endsWith('kit.js')) continue;
+    // un componente usato ma non importato blocca la schermata solo quando si arriva a quella riga
+    const senzaCommenti = src.replace(/^\s*\/\/.*$/gm, '');
+    for (const nome of esportati) {
+      const usato = new RegExp(`(?<![\\w.'"\`-])${nome}\\(`).test(senzaCommenti);
+      const noto = new RegExp(`import \\{[^}]*\\b${nome}\\b[^}]*\\} from|(?:function|const|let) ${nome}\\b|[(,{] ?${nome}\\b[^)]*\\) ?(?:=>|\\{)`).test(senzaCommenti);
+      assert.ok(!usato || noto, `${f}: usa ${nome}() senza importarlo`);
+    }
+  }
+});

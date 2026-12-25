@@ -1,6 +1,6 @@
 // Test atletici: registrazione, storico e confronto (solo tra risultati omogenei).
 import { numeroIt } from '../core/calc.js';
-import { h, icon, page, section, list, cell, empty, openSheet, sheetBar, askConfirm, toast, groupF, navButton } from './kit.js';
+import { h, icon, page, section, list, cell, empty, openSheet, sheetBar, askConfirm, toast, navButton, misure, apribile, chooseAction } from './kit.js';
 import { replace } from './dom.js';
 import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue, STRUMENTI_TEST, metodoTest, nomeMetodo, stessoMetodo } from '../core/testAtletici.js';
 import { formatDate, formatShort, dateStr } from '../core/dates.js';
@@ -164,9 +164,7 @@ export async function elenco(ctx, params) {
   // un solo comando per registrare un risultato: il pulsante qui sotto (niente «+» in alto che fa la stessa cosa)
   const root = page({ title: 'Progressi' }, progressiTabs('t'));
   const groups = groupSeries(tests);
-  root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'),
-    // (0.42.0) un comando che si riconosce: riga con icona e freccia, non una scritta colorata sotto il pulsante
-    h('div', { class: 'list mt-3' }, cell({ icon: 'cronometro', tint: 't-test', title: 'Giornata dei test', sub: 'Più prove di seguito, con il recupero tra una e l\'altra', onClick: () => giornataTest(ctx) })));
+  root.append(h('button', { class: 'btn primary block', onClick: () => openTestForm(ctx, { onSaved: () => ctx.render() }) }, icon('piu'), 'Registra un risultato'));
   // in testa ai test: «Sto diventando un atleta migliore?», costruito proprio sui test, con il periodo da scegliere (0.36.0: una sola pagina, prima c'era anche «Atleta»)
   if (tests.length) root.append(h('div', { class: 'sec' }, h('div', { class: 'group-h' }, 'Sto diventando un atleta migliore?'), h('div', { class: 'mt-2' }, ...(await analisi(ctx, params?.query)))));
   // (0.42.0) qui sotto solo i test che l'analisi per capacità non mostra già (i test tuoi senza capacità): prima ogni test compariva due volte
@@ -188,15 +186,10 @@ export async function elenco(ctx, params) {
   const pesiPunti = pesi.filter((x, i) => pesi.findIndex((y) => y.date === x.date) === i).map((x) => ({ date: x.date, label: formatShort(x.date), y: x.kg }));
   const graficoPeso = pesiPunti.length >= 3 ? lineChart(pesiPunti, { unit: 'kg', color: 'var(--c-test)', summary: { k: 'Ultimo', v: String(pesiPunti[pesiPunti.length - 1].y).replace('.', ','), unit: 'kg', d: formatDate(pesiPunti[pesiPunti.length - 1].date) } }) : null;
   if (graficoPeso) root.append(section('Peso corporeo', { info: 'I valori che scrivi nel Profilo, con la data in cui li hai cambiati. Servono a leggere i test rispetto al peso.' }, h('div', { class: 'card' }, graficoPeso)));
-  // l'elenco dei test che si possono registrare sta chiuso: in cima c'è già «Registra un risultato»
-  const disponibili = h('div', { hidden: true }, list(...types.map((t) => cell({ icon: 'cronometro', tint: 't-test', title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))), groupF('Tocca un test per registrarne subito un risultato.'));
-  const freccia = h('span', { class: 'acc' }, icon('avanti', 'chev'));
-  const apri = h('button', { class: 'cell', 'aria-expanded': 'false', onClick: () => {
-    disponibili.hidden = !disponibili.hidden;
-    apri.setAttribute('aria-expanded', String(!disponibili.hidden));
-    freccia.replaceChildren(icon(disponibili.hidden ? 'avanti' : 'giu', 'chev'));
-  } }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Test disponibili'), h('div', { class: 's' }, `${types.length} test da registrare`)), freccia);
-  root.append(h('div', { class: 'sec' }, h('div', { class: 'list' }, apri), h('div', { class: 'mt-3' }, disponibili)));
+  // più prove di seguito, e l'elenco dei test che si possono registrare (chiuso: in cima c'è già «Registra un risultato»)
+  root.append(h('div', { class: 'stack mt-5' }, list(cell({ icon: 'cronometro', tint: 't-test', title: 'Giornata dei test', sub: 'Più prove di seguito, con il recupero', onClick: () => giornataTest(ctx) })),
+    apribile('Test disponibili', () => list(...types.map((t) => cell({ title: t.label, sub: `${t.unit} · ${t.better === 'lower' ? 'meno è meglio' : 'più è meglio'}${t.sided ? ' · per lato' : ''}${t.custom ? ' · tuo' : ''}`, onClick: () => openTestForm(ctx, { typeId: t.id, onSaved: () => ctx.render() }) }))),
+      { icon: 'lista', tint: 't-gray', sub: 'Tocca un test per registrarlo', valore: String(types.length) })));
   if (params?.query?.get('nuovo')) requestAnimationFrame(() => openTestForm(ctx, { date: params.query.get('data') || undefined, onSaved: () => { history.replaceState(null, '', '#/progressi/test'); ctx.render(); } }));
   return root;
 }
@@ -211,18 +204,15 @@ export async function serie(ctx, { chiave }) {
   const last = s.at(-1);
   const compatibili = s.filter((r) => stessoMetodo(r, last));
   const best = bestOf(compatibili, t?.better);
-  const ch = lastChange(compatibili, t?.better);
   const root = page({ title: seriesTitle(last, t, exMap), sub: t?.better === 'lower' ? 'Meno è meglio' : 'Più è meglio', back: { href: '#/progressi/test', label: 'Progressi' },
     actions: [navButton('piu', { label: 'Nuovo risultato', onClick: () => openTestForm(ctx, { typeId: last.typeId, side: last.side, exerciseId: last.exerciseId, reps: last.reps, onSaved: () => ctx.render() }) })] });
-  root.append(h('div', { class: 'grid2' },
-    best ? h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Migliore con questo metodo'), h('div', { class: 'mid' }, formatTestValue(best.value, t)), h('div', { class: 'foot' }, formatDate(best.date))) : null,
-    h('div', { class: 'card' }, h('div', { class: 'foot' }, 'Ultimo'), h('div', { class: 'mid' }, formatTestValue(last.value, t)), h('div', { class: 'foot' }, formatDate(last.date), ' ', deltaEl(ch, t)))));
+  const ultimo = [`Ultimo · ${formatShort(last.date)}`, formatTestValue(last.value, t)];
+  root.append(misure(best ? [`Migliore · ${formatShort(best.date)}`, formatTestValue(best.value, t)] : null, ultimo));
   if (compatibili.length !== s.length) root.append(h('div', { class: 'notice warn mt-3' }, icon('attenzione'), h('div', null, 'Il grafico e il record usano il metodo dell’ultimo test. Tutti i risultati sono nello storico qui sotto.')));
   const pts = compatibili.map((r) => ({ date: r.date, label: formatShort(r.date), y: r.value, detail: r.protocol || '' }));
   const chart = lineChart(pts, { unit: t?.unit || '', color: 'var(--c-test)', summary: sommarioVariazione(pts, { unit: t?.unit || '', fmt: (v) => formatTestValue(v, t).replace(` ${t?.unit}`, '') }) }); // l'ultimo è già nella card sopra
   root.append(section('Andamento', {}, h('div', { class: 'card' }, chart || h('p', { class: 'muted small' }, `Servono almeno 3 misure in giorni diversi per mostrare un andamento (finora ${new Set(compatibili.map((r) => r.date)).size}).`))));
   root.append(section('Risultati', {}, list(...[...s].reverse().map((r) => cell({ title: formatTestValue(r.value, t), sub: [formatDate(r.date), nomeMetodo(r), r.note].filter(Boolean).join(' · '), onClick: async () => {
-    const { chooseAction } = await import('./kit.js');
     const v = await chooseAction(`${formatTestValue(r.value, t)} · ${formatDate(r.date)}`, [{ label: 'Modifica', value: 'edit', icon: 'matita' }, { label: 'Elimina', value: 'del', icon: 'cestino', danger: true }]);
     if (v === 'edit') openTestForm(ctx, { edit: r, onSaved: () => ctx.render() });
     if (v === 'del' && (await askConfirm({ title: 'Eliminare il risultato?', text: 'Potrai annullare subito dopo.', ok: 'Elimina', danger: true }))) {

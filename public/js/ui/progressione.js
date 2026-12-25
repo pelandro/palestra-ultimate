@@ -1,7 +1,7 @@
 // Revisione della progressione di una scheda: per ogni esercizio che cosa dicono le sedute svolte, con il perché.
 // Si applicano solo variazioni motivate (sostituire un esercizio, cambiare serie o fascia di ripetizioni): nasce una versione nuova della scheda,
 // la precedente e le sedute già svolte non si toccano. Il carico da provare compare in seduta, non cambia la scheda.
-import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, info, chooseAction, askConfirm } from './kit.js';
+import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, chooseAction, askConfirm, apribile } from './kit.js';
 import { scegliSostituto } from './sostituisci.js';
 import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
@@ -66,9 +66,9 @@ export async function view(ctx, { id }) {
   }
   // per decisione, non per seduta: la domanda è «che cosa devo cambiare?». Prima ciò che chiede una scelta, poi «Va bene così» (chiuso).
   const trova = (d) => { const sess = v.sessions.find((x) => x.id === d.sessionId); return { sess, pe: sess?.exercises.find((x) => x.id === d.peId) }; };
-  const riga = (d) => {
+  const riga = (d, etichetta = true) => {
     const { sess, pe } = trova(d);
-    return cell({ title: d.nome, sub: sess?.name, right: h('span', { class: 'tag' }, AZIONI[d.azione][0]), onClick: () => dettaglio(d, pe, sess) });
+    return cell({ title: d.nome, sub: [sess?.name, etichetta ? null : describePlan({ ...pe, abbinato: false }, exMap.get(d.exerciseId)?.measure)].filter(Boolean).join(' · '), right: etichetta ? h('span', { class: 'tag' }, AZIONI[d.azione][0]) : null, onClick: () => dettaglio(d, pe, sess) });
   };
   const daCambiare = ['varia', 'rientro', 'riduci', 'aumenta', 'chiedi'].flatMap((a) => decisioni.filter((d) => d.azione === a));
   const vaBene = decisioni.filter((d) => d.azione === 'mantieni');
@@ -80,14 +80,12 @@ export async function view(ctx, { id }) {
       h('p', { class: 'foot mt-2' }, tenuta.sostegno)));
   }
   root.append(section('Da cambiare', { info: 'Si guarda solo il lavoro svolto: servono almeno 2 sedute allo stesso carico per proporre di salire, una sola se era molto facile. Gli esercizi principali, di potenza e di prevenzione restano gli stessi: si cambiano solo con un motivo concreto. I complementari possono variare di più.' },
-    daCambiare.length ? list(...daCambiare.map(riga)) : h('div', { class: 'card muted' }, 'Per ora nulla da cambiare.')));
+    daCambiare.length ? list(...daCambiare.map((d) => riga(d))) : h('div', { class: 'card muted' }, 'Per ora nulla da cambiare.')));
   if (vaBene.length) {
-    const etichetta = `Va bene così (${vaBene.length})`;
-    const box = h('div', { class: 'mt-2', hidden: true }, list(...vaBene.map(riga)));
-    root.append(h('div', { class: 'sec' }, h('button', { class: 'btn sm plain pl-1', 'aria-expanded': 'false', onClick: (ev) => { box.hidden = !box.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!box.hidden)); ev.currentTarget.textContent = box.hidden ? etichetta : 'Nascondi'; } }, etichetta), box));
+    root.append(h('div', { class: 'sec' }, apribile('Va bene così', list(...vaBene.map((d) => riga(d, false))), { valore: String(vaBene.length) })));
   }
 
-  if (senzaDati.length) root.append(section('Dati insufficienti', {}, list(...senzaDati.map(riga))));
+  if (senzaDati.length) root.append(section('Dati insufficienti', {}, list(...senzaDati.map((d) => riga(d, false)))));
 
   async function applica(variazione, titolo, opzioniMotivo) {
     const m = await chiediMotivo({ titolo, ...opzioniMotivo });
@@ -167,7 +165,7 @@ export async function view(ctx, { id }) {
       } }));
       if (pe.sets > 1 && !(pr?.tipo === 'serie' && pr.delta < 0)) azioni.push(cell({ title: 'Togli una serie', sub: `Da ${pe.sets} a ${pe.sets - 1}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: -1 }, 'Togli una serie', {}); } }));
       azioni.push(cell({ title: 'Altre modifiche', sub: 'Ripetizioni, recupero, posto, seduta', onClick: () => { close(); altreModifiche(d, pe, sessione); } }));
-      return h('div', null, sheetBar(`${d.nome} · ${sessione.name}`, { onDone: close, doneLabel: 'Chiudi' }), ...corpo, h('div', { class: 'group-h' }, 'Se vuoi cambiare la scheda'), list(...azioni));
+      return h('div', null, sheetBar(`${d.nome} · ${sessione.name}`, { onClose: close }), ...corpo, h('div', { class: 'group-h' }, 'Se vuoi cambiare la scheda'), list(...azioni));
     }, { label: d.nome });
   }
   return root;

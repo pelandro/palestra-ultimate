@@ -52,8 +52,8 @@ export function serieRaggruppate(righe, measure, { massimo = 3 } = {}) {
 }
 
 export function effortText(s) {
-  if (s.rpe) return `RPE ${s.rpe}`;
-  if (s.rir != null) return `RIR ${s.rir}`;
+  if (s.rpe) return `RPE ${numeroIt(s.rpe)}`;
+  if (s.rir != null) return `RIR ${numeroIt(s.rir)}`;
   return '';
 }
 
@@ -92,15 +92,15 @@ export function rigaEsercizio(ex) {
   return h('p', { class: 'riga-esercizio foot' }, h('span', null, testo), info('Caratteristiche', ...dettagli));
 }
 
-// «Come proporlo»: serie, ripetizioni o durata, sforzo e recupero di partenza, con la nota su dove metterlo (orientativo).
-export function proposalBlock(ex) {
+// «Dose di partenza»: serie, ripetizioni o durata, sforzo e recupero di partenza, con la nota su dove metterlo (orientativo).
+export function proposalBlock(ex, { nota = true } = {}) {
   if (!ex.proposta) return null;
   const p = ex.proposta;
   return h('div', { class: 'card' },
     h('div', { class: 'fw-6' }, describePlan({ sets: p.sets, repsMin: p.repsMin, repsMax: p.repsMax, durationMin: p.durationMin, durationMax: p.durationMax, rpe: p.rpe, restSec: p.restSec, perLato: ex.laterality === 'unilaterale' }, ex.measure)),
     p.nota ? h('p', { class: 'mt-2', style: 'line-height:1.45' }, senzaCodiciFonte(p.nota)) : null,
     // una riga sola: la provenienza (fascia del documento o scelta dell'app) e che i valori vanno adattati
-    h('p', { class: 'foot mt-2' }, p.fonte === 'documento'
+    !nota ? null : h('p', { class: 'foot mt-2' }, p.fonte === 'documento'
       ? 'Valori di partenza dalla fascia del documento di partenza: adattali a livello, obiettivo e fase.'
       : 'Valori di partenza scelti dall\'app: adattali a livello, obiettivo e fase.'));
 }
@@ -142,7 +142,7 @@ export function exerciseInfoBody(ex) {
     line('Errori comuni', ex.errors),
     line('Quando fermarsi', ex.stop),
     muscoliBlocco(ex),
-    ex.proposta ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Come proporlo'), proposalBlock(ex)) : null,
+    ex.proposta ? h('div', null, h('div', { class: 'group-h ml-0' }, 'Dose di partenza'), proposalBlock(ex)) : null,
     ex.caution ? h('div', { class: 'notice warn mt-4' }, icon('attenzione'), h('div', null, senzaCodiciFonte(ex.caution))) : null,
     ex.userNote ? line('La tua nota', ex.userNote) : null,
     h('div', { class: 'group-h ml-0' }, 'Video'),
@@ -151,7 +151,7 @@ export function exerciseInfoBody(ex) {
 
 export function showExercise(ex) {
   openSheet((close) => h('div', null,
-    sheetBar(ex.name, { onDone: () => close(), doneLabel: 'Fine' }),
+    sheetBar(ex.name, { onClose: close }),
     exerciseInfoBody(ex),
     h('div', { class: 'grid2 mt-4' },
       h('a', { class: 'btn block gray', href: `#/esercizi/${ex.id}`, onClick: () => close() }, 'Pagina completa'),

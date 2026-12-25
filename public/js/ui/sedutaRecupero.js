@@ -8,9 +8,9 @@ export function apriRecupero({ dati, clock, sposta, salta }) {
   let tick = null;
   let chiudi = null;
   let aggiorna = () => {};
+  let titolo = null;
   openSheet((close) => {
     chiudi = close;
-    const lab = h('p', { class: 'rec-lab' });
     const tempo = h('div', { class: 'rec-tempo num', role: 'timer', 'aria-label': 'Tempo di recupero' });
     const barra = h('i');
     const prossima = h('div', { class: 'rec-prossima' });
@@ -20,7 +20,7 @@ export function apriRecupero({ dati, clock, sposta, salta }) {
       if (!d) return;
       const p = d.prossima;
       prossima.replaceChildren(...[
-        p?.nome ? h('p', { class: 'foot' }, p.serie ? `Poi: ${p.nome}, ${p.serie}` : `Poi: ${p.nome}`) : null,
+        p?.nome ? h('p', { class: 'foot' }, p.serie ? `Poi ${p.nome}, ${p.serie}` : `Poi ${p.nome}`) : null,
         p?.valori ? h('p', { class: 'rec-valori num' }, p.valori) : null,
         p?.dischi ? h('p', { class: 'foot' }, p.dischi) : null,
       ].filter(Boolean));
@@ -37,16 +37,17 @@ export function apriRecupero({ dati, clock, sposta, salta }) {
       const resta = Date.parse(d.endsAt) - Date.now();
       const tot = (d.durationSec || 0) * 1000;
       barra.style.transform = `scaleX(${tot ? Math.max(0, Math.min(1, 1 - resta / tot)) : 1})`;
-      lab.textContent = resta > 0 ? 'Recupero' : 'Recupero finito';
+      if (titolo) titolo.textContent = resta > 0 ? 'Recupero' : 'Recupero finito';
       tempo.textContent = resta > 0 ? clock(resta) : `+${clock(-resta)}`;
       tempo.classList.toggle('finito', resta <= 0);
     };
+    const barraTitolo = sheetBar('Recupero', { onClose: close });
+    titolo = barraTitolo.querySelector('.ttl');
     disegnaTesto();
     aggiorna();
     tick = setInterval(aggiorna, 500);
     return h('div', { class: 'rec' },
-      sheetBar('Recupero', { onDone: () => close(), doneLabel: 'Chiudi' }),
-      lab, tempo, h('div', { class: 'restbar rec-barra', 'aria-hidden': 'true' }, barra), prossima, sforzo,
+      barraTitolo, tempo, h('div', { class: 'restbar rec-barra', 'aria-hidden': 'true' }, barra), prossima, sforzo,
       h('div', { class: 'row gap-2 rec-azioni' },
         h('button', { class: 'btn gray grow', 'aria-label': 'Togli 15 secondi', onClick: () => { sposta(-15); aggiorna(); } }, '−15'),
         h('button', { class: 'btn gray grow', 'aria-label': 'Aggiungi 15 secondi', onClick: () => { sposta(15); aggiorna(); } }, '+15'),

@@ -20,6 +20,7 @@ const ICONE = {
   pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   video: '<rect x="3" y="5.5" width="18" height="13" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z"/>',
   su: '<path d="M6 14.5l6-6 6 6"/>',
+  meno: '<path d="M6 12h12"/>',
   giu: '<path d="M6 9.5l6 6 6-6"/>',
   cestino: '<path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   matita: '<path d="M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/>',
@@ -125,6 +126,7 @@ export function openSheet(build, { onClose, label, guard = false, domanda = fals
   // `sh` porta l'aspetto; `sheet` dice che il pannello è aperto (alla chiusura si toglie subito, mentre scende)
   const sheet = h('div', { class: `sheet sh${classe ? ` ${classe}` : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null }, h('div', { class: 'grab', 'aria-hidden': 'true' }));
   const previous = document.activeElement;
+  const daTastiera = !!previous?.matches?.(':focus-visible'); // chi usa la tastiera ritrova l'anello del fuoco, chi tocca no
   // chiudi(): chiude solo se non ci sono modifiche da perdere. annulla(): come il «Annulla» dell'utente (chiede se serve);
   // entrambe dicono se il pannello è stato chiuso.
   // `domanda`: una conferma (askConfirm). Non si chiude mai da sola cambiando schermata: si aspetta la risposta (`chiusa`).
@@ -151,7 +153,7 @@ export function openSheet(build, { onClose, label, guard = false, domanda = fals
     const i = sheetStack.indexOf(entry);
     if (i >= 0) sheetStack.splice(i, 1);
     if (!sheetStack.length) document.getElementById('app')?.removeAttribute('inert');
-    previous?.focus?.({ preventScroll: true });
+    previous?.focus?.({ preventScroll: true, focusVisible: daTastiera });
     onClose?.(result);
     rispondi(result === true);
   };
@@ -274,11 +276,13 @@ function trascinabile(sheet, scrim, { chiudi, annulla }) {
 }
 
 // Intestazione dei pannelli-modulo: Annulla · titolo · Fine (come iOS).
-export function sheetBar(title, { onCancel, onDone, doneLabel = 'Fine', cancelLabel = 'Annulla' } = {}) {
+// `onClose`: il pannello si consulta e basta. La ✕ è neutra: il pulsante pieno si usa solo quando c'è qualcosa da confermare.
+export function sheetBar(title, { onCancel, onDone, onClose, doneLabel = 'Fine', cancelLabel = 'Annulla' } = {}) {
   return h('div', { class: 'sheet-bar' },
     onCancel ? h('button', { class: 'navbtn', style: 'justify-self:start', onClick: onCancel }, cancelLabel) : h('span'),
     h('div', { class: 'ttl' }, title),
-    onDone ? h('button', { class: 'navbtn strong r', onClick: onDone }, doneLabel) : h('span'));
+    onDone ? h('button', { class: 'navbtn strong r', onClick: onDone }, doneLabel)
+      : onClose ? h('button', { class: 'navbtn r tondo', 'aria-label': 'Chiudi', onClick: () => onClose() }, icon('chiudi')) : h('span'));
 }
 
 // ---- Conferma con pannello proprio (mai le finestre del browser). Restituisce una Promise<boolean>.
@@ -313,17 +317,21 @@ export function chooseAction(title, options, text = '') {
 
 let lastIO = null;
 // ---- Pagina: barra di navigazione traslucida + titolo grande che si compatta scorrendo.
+// (0.58.0) Le schermate principali (senza «indietro») hanno titolo grande e pulsanti sulla stessa riga: niente fascia vuota sopra il titolo.
 export function page({ title, sub, eyebrow, back, actions = [], large = true }, ...children) {
-  const nav = h('header', { class: `nav${large ? '' : ' solid'}` },
+  const radice = large && !back;
+  const nav = h('header', { class: `nav${large ? '' : ' solid'}${radice ? ' radice' : ''}` },
     h('div', { class: 'left' }, back ? backLink(back) : null),
     h('div', { class: 'ctitle', 'aria-hidden': large ? 'true' : null }, title),
     h('div', { class: 'right' }, actions));
-  const big = large ? h('div', { class: 'largetitle' }, eyebrow ? h('div', { class: 'eyebrow-date' }, eyebrow) : null, h('h1', null, title), sub ? h('div', { class: 'sub' }, sub) : null) : null;
+  const big = large ? h('div', { class: `largetitle${radice ? ` radice${[].concat(actions).filter(Boolean).length ? ' con-azioni' : ''}` : ''}` }, eyebrow ? h('div', { class: 'eyebrow-date' }, eyebrow) : null, h('h1', null, title), sub ? h('div', { class: 'sub' }, sub) : null) : null;
   const root = h('div', { class: 'page' }, nav, big, children);
   if (big && 'IntersectionObserver' in globalThis) {
     lastIO?.disconnect();
     requestAnimationFrame(() => {
-      const io = new IntersectionObserver(([e]) => nav.classList.toggle('compact', !e.isIntersecting), { root: document.getElementById('view'), rootMargin: '-60px 0px 0px 0px' });
+      // il titolo compatto compare quando quello grande è (quasi) uscito: sotto la barra, o sotto l'area sicura se stanno sulla stessa riga
+      const soglia = radice ? Math.round((parseFloat(getComputedStyle(nav).paddingTop) || 6) + 18) : 60;
+      const io = new IntersectionObserver(([e]) => nav.classList.toggle('compact', !e.isIntersecting), { root: document.getElementById('view'), rootMargin: `-${soglia}px 0px 0px 0px` });
       io.observe(big.querySelector('h1'));
       lastIO = io;
     });
@@ -387,6 +395,18 @@ export function cardHead(iconName, title, { tint = '', when = null, info: spiega
   return h('div', { class: `card-h${tint ? ` ${tint}` : ''}` }, icon(iconName), h('span', null, title), when != null && when !== '' ? h('span', { class: 'when' }, when) : null, spiegazione ? info(title, ...[].concat(spiegazione)) : null);
 }
 
+// Pochi numeri che si leggono insieme (durata, sforzo, carico…) in una scheda sola, uno accanto all'altro: mai una scheda per numero.
+// voci: [etichetta, valore, unità]; le voci nulle si saltano, un valore mancante si scrive «—».
+export function misure(...voci) {
+  return h('div', { class: 'card' }, numeri(...voci));
+}
+// Gli stessi numeri affiancati, da mettere dentro una card che ha già un'intestazione.
+export function numeri(...voci) {
+  const vere = voci.filter(Boolean);
+  return h('div', { class: `misure${vere.length === 4 ? ' quattro' : ''}` }, vere.map(([k, v, u]) => h('div', null, h('div', { class: 'foot' }, k),
+    h('div', { class: 'mid' }, v == null || v === '' ? '—' : v, u && v != null && v !== '' ? h('small', { class: 'muted fs-sub' }, ` ${u}`) : null))));
+}
+
 // Elenco lungo: le prime righe subito e, come ultima riga dello stesso elenco, «Tutte (n)» / «Mostra meno».
 export function elencoConResto(righe, voce, primi = 3) {
   if (righe.length <= primi) return list(...righe);
@@ -403,7 +423,37 @@ export function elencoConResto(righe, voce, primi = 3) {
   return list(...righe.slice(0, primi), ...resto, comando);
 }
 
-export const groupH = (t) => h('div', { class: 'group-h' }, t);
+// Parte che si apre con un tocco: una riga come le altre con la freccia, il contenuto compare sotto. Un solo modo in tutta l'app.
+// `contenuto`: nodi, oppure una funzione che li prepara alla prima apertura.
+export function apribile(titolo, contenuto, opzioni = {}) {
+  const [riga, corpo] = rigaApribile(titolo, contenuto, opzioni);
+  corpo.classList.add('apribile-corpo');
+  return h('div', { class: 'apribile' }, list(riga), corpo);
+}
+// Più righe che si aprono nello stesso elenco: il contenuto compare subito sotto la riga toccata. voci: [titolo, contenuto, opzioni].
+export const elencoApribile = (voci) => list(...voci.map(([titolo, contenuto, opzioni]) => {
+  const [riga, corpo] = rigaApribile(titolo, contenuto, opzioni);
+  corpo.classList.add('cell-corpo');
+  return [riga, corpo];
+}).flat());
+function rigaApribile(titolo, contenuto, { valore, sub, icon: ic, tint, aperto = false, onCambio } = {}) {
+  const corpo = h('div', { hidden: true });
+  const freccia = h('span', { class: 'acc' });
+  const riga = h('button', { type: 'button', class: `cell${sub ? '' : ' mono'}`, onClick: () => { mostra(corpo.hidden); onCambio?.(!corpo.hidden); } },
+    ic ? tile(ic, tint) : null, h('div', { class: 'grow' }, h('div', { class: 't' }, titolo), sub ? h('div', { class: 's' }, sub) : null),
+    valore != null ? h('span', { class: 'v' }, valore) : null, freccia);
+  const mostra = (si) => {
+    if (si && !corpo.firstChild) corpo.append(...[typeof contenuto === 'function' ? contenuto() : contenuto].flat(3).filter(Boolean));
+    corpo.hidden = !si;
+    riga.setAttribute('aria-expanded', String(si));
+    freccia.replaceChildren(icon(si ? 'su' : 'giu', 'chev'));
+  };
+  mostra(aperto);
+  return [riga, corpo];
+}
+
+// `spiegazione`: «ⓘ» accanto al nome del gruppo (testo, oppure [testo, testo…]), invece di una riga in più sotto l'elenco.
+export const groupH = (t, spiegazione = null) => h('div', { class: `group-h${spiegazione ? ' con-info' : ''}` }, spiegazione ? h('span', null, t) : t, spiegazione ? info(t, ...[].concat(spiegazione)) : null);
 // Nota sotto un gruppo: una riga breve resta scritta; una più lunga diventa «ⓘ Come si legge» che apre la spiegazione.
 // `visibile: true` la lascia sempre scritta (avvertenze che non si possono nascondere); `titolo` dà il nome al pannello.
 const SOGLIA_NOTA = 96;

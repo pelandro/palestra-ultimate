@@ -2,7 +2,7 @@
 // gare, riposo e test; per ogni seduta mostra se era prevista, svolta, parziale o saltata.
 import { h, icon, page, section, list, cell, navButton, segLinks, statoLabel, info, empty, badge } from './kit.js';
 import { replace } from './dom.js';
-import { dateStr, parseDate, nomeMese, formatDate, weekStart, addDays, monthKey, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
+import { dateStr, parseDate, nomeMese, formatDate, formatRange, weekStart, addDays, monthKey, capitalize, GIORNI_NOMI, isoWeekday } from '../core/dates.js';
 import { TIPI_EVENTO, eventTitle, eventLoad } from '../core/eventi.js';
 import { adherence } from '../core/pianificazione.js';
 import { isCounted, kgFmt, workoutSummary } from '../core/calc.js';
@@ -11,6 +11,7 @@ import { sommaCarico } from '../core/carico.js';
 import { loadData, planFor, dayAgenda, dotsFor, menuAggiungi } from './azioni.js';
 import { rigaSettimana } from './settimana.js';
 import { agendaCell, sezioneInArrivo } from './oggi.js';
+import { rigaRecuperoDi } from './recupero.js';
 
 function legend() {
   const item = (cls, label) => h('span', { class: 'status', style: 'color:var(--label-2)' }, h('span', { class: `dots`, style: 'height:auto' }, h('i', { class: cls })), label);
@@ -19,10 +20,10 @@ function legend() {
     h('div', { class: 'legend mt-2' }, item('', 'Svolto'), item('planned', 'In programma'), item('partial', 'Parziale'), item('skip', 'Saltato')));
 }
 
-export function dayBox(ctx, data, plan, date) {
+export function dayBox(ctx, data, plan, date, { titolo = true } = {}) {
   const items = dayAgenda(data, plan, date);
   return h('div', null,
-    h('div', { class: 'group-h ml-1' }, capitalize(formatDate(date, { weekday: true }))),
+    titolo ? h('div', { class: 'group-h ml-1' }, capitalize(formatDate(date, { weekday: true }))) : null,
     items.length ? list(...items.map((it) => agendaCell(ctx, it)))
       : h('div', { class: 'card row between' }, h('span', { class: 'muted' }, date > dateStr() ? 'Niente in programma.' : 'Nessuna attività registrata.'),
         h('button', { class: 'btn sm gray', onClick: () => menuAggiungi(ctx, date) }, icon('piu'), 'Aggiungi')));
@@ -102,12 +103,14 @@ export async function settimana(ctx, { data: d0 }) {
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);
     const items = dayAgenda(data, plan, d);
+    // (0.58.0) un elenco solo, come un'agenda: il giorno a sinistra, ciò che c'è a destra; un giorno vuoto si tocca per aggiungere qualcosa
     days.push(h('div', { class: `wday${d === today ? ' today' : ''}` },
-      h('div', { class: 'wd' }, h('b', null, GIORNI_NOMI[isoWeekday(d) - 1]), h('span', null, formatDate(d)),
-        h('span', { style: 'margin-left:auto' }, h('a', { class: 'btn sm plain', style: 'min-height:40px;margin:calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) 0', href: `#/calendario/giorno/${d}`, 'aria-label': `Apri ${formatDate(d, { weekday: true })}` }, 'Apri'))),
-      items.length ? items.map((it) => agendaCell(ctx, it)) : h('p', { class: 'foot' }, d > today ? 'Niente in programma' : 'Riposo o nessuna registrazione')));
+      h('a', { class: 'gg', href: `#/calendario/giorno/${d}`, 'aria-label': `Apri ${formatDate(d, { weekday: true })}${d === today ? ', oggi' : ''}` },
+        h('span', { class: 'dow' }, GIORNI_NOMI[isoWeekday(d) - 1].slice(0, 3)), h('span', { class: 'n' }, String(parseDate(d).getDate()))),
+      h('div', { class: 'cose' }, items.length ? items.map((it) => agendaCell(ctx, it))
+        : cell({ title: d >= today ? 'Libero' : 'Nessuna registrazione', cls: 'vuoto', chevron: false, right: icon('piu', 'chev'), label: `Aggiungi · ${formatDate(d, { weekday: true })}`, onClick: () => menuAggiungi(ctx, d) }))));
   }
-  const fmtRange = `${formatDate(ws).replace(/ \d{4}$/, '')} – ${formatDate(we)}`;
+  const fmtRange = formatRange(ws, we);
   const root = page({ title: 'Calendario', actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, today >= ws && today <= we ? today : ws), label: 'Aggiungi' })] },
     tabs('settimana', ws),
     h('div', { class: 'cal-head' },
@@ -119,7 +122,7 @@ export async function settimana(ctx, { data: d0 }) {
     h('div', { class: 'card mb-3' },
       h('div', { class: 'grid3' },
         h('div', null, h('div', { class: 'k t-gym' }, 'Palestra'), h('div', { class: 'mid' }, String(gym.length), previste ? h('small', { class: 'muted fs-sub' }, ` / ${previste}`) : null)),
-        h('div', null, h('div', { class: 'k t-ultimate' }, 'Attività'), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`))),
+        h('div', null, h('div', { class: 'k t-ultimate' }, 'Attività'), h('div', { class: 'mid' }, String(ev.filter((e) => e.status === 'svolto').length), ev.length ? h('small', { class: 'muted fs-sub' }, ` / ${ev.length}`) : null)),
         h('div', null, h('div', { class: 'k t-torneo' }, caricoSett.gymMancanti || caricoSett.sportMancanti ? 'Carico parziale' : 'Carico'), h('div', { class: 'mid' }, load ? kgFmt(load) : '—'))),
       h('div', { class: 'row between mt-2' },
         h('p', { class: 'foot' }, load && caricoSett.gym && caricoSett.sport ? `Palestra ${kgFmt(caricoSett.gym)} · fuori palestra ${kgFmt(caricoSett.sport)}${caricoSett.stimato ? ` (di cui stimato ${kgFmt(caricoSett.stimato)})` : ''}` : 'Carico = sforzo × minuti registrati'),
@@ -133,8 +136,16 @@ export async function giorno(ctx, { data: d }) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : dateStr();
   const data = await loadData(ctx.repo);
   const plan = planFor(data, addDays(date, -14), addDays(date, 14), dateStr());
-  return page({ title: capitalize(GIORNI_NOMI[isoWeekday(date) - 1]), sub: formatDate(date), actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, date), label: 'Aggiungi a questo giorno' })], back: { href: `#/calendario/${monthKey(date)}?g=${date}`, label: 'Calendario' } },
-    dayBox(ctx, data, plan, date));
+  // (0.58.0) si passa da un giorno all'altro con le frecce, come nel mese e nella settimana; sotto l'agenda ci sono le sensazioni e
+  // l'orologio di quel giorno, se è già arrivato
+  const carico = sommaCarico(data.workouts, data.events, date, date);
+  return page({ title: capitalize(GIORNI_NOMI[isoWeekday(date) - 1]), actions: [navButton('piu', { onClick: () => menuAggiungi(ctx, date), label: 'Aggiungi a questo giorno' })], back: { href: `#/calendario/${monthKey(date)}?g=${date}`, label: 'Calendario' } },
+    h('div', { class: 'cal-head' }, h('h2', { class: 'fs-title3' }, formatDate(date)),
+      h('a', { class: 'iconbtn sm', href: `#/calendario/giorno/${addDays(date, -1)}`, 'aria-label': 'Giorno precedente' }, icon('indietro')),
+      h('a', { class: 'iconbtn sm', href: `#/calendario/giorno/${addDays(date, 1)}`, 'aria-label': 'Giorno successivo' }, icon('avanti'))),
+    dayBox(ctx, data, plan, date, { titolo: false }),
+    carico.totale ? h('p', { class: 'group-f' }, `Carico del giorno (sforzo × minuti): ${kgFmt(carico.totale)}${carico.stimato ? ', in parte stimato' : ''}`) : null,
+    date <= dateStr() ? section('Recupero', {}, list(rigaRecuperoDi(ctx, date, data))) : null);
 }
 
 // «Elenco»: ciò che è successo, dal più recente, con gli stessi filtri e una ricerca per nome (il tempo sta nel Calendario).

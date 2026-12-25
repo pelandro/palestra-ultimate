@@ -4,12 +4,13 @@ import { h, icon, segmented, switchEl, tile, openSheet, sheetBar } from './kit.j
 import { replace } from './dom.js';
 import { CATEGORIE, PATTERN, GRUPPI, AMBITI } from '../core/catalog.js';
 import { applicaFiltri, filtriAttivi, attrezzaturaPresente, statoAttrezzatura, esercizioRecenti, preferitiValidi, FILTRI_VUOTI } from '../core/elenco.js';
-import { CAT_ICON } from './comuni.js';
+import { CAT_ICON, equipmentText } from './comuni.js';
 
 const ETICHETTE = { ambito: AMBITI, gruppo: GRUPPI, categoria: CATEGORIE };
 
 // `senzaGruppo`: sotto un'intestazione che dice già il gruppo (elenco completo a sezioni) resta solo il movimento
-export const sottoTitolo = (e, { senzaGruppo = false } = {}) => `${senzaGruppo ? '' : `${GRUPPI[e.gruppo] || CATEGORIE[e.categoria]} · `}${PATTERN[e.pattern]}${e.source === 'personale' ? ' · tuo' : ''}`;
+// (0.58) con l'attrezzatura, che è ciò che serve per scegliere: su una riga sola, il resto si legge aprendo l'esercizio
+export const sottoTitolo = (e, { senzaGruppo = false } = {}) => [senzaGruppo ? null : GRUPPI[e.gruppo] || CATEGORIE[e.categoria], PATTERN[e.pattern], equipmentText(e) || null, e.source === 'personale' ? 'tuo' : null].filter(Boolean).join(' · ');
 
 // Stella dei preferiti: un bottone vero (≥ 44 px di tocco), con stato letto anche da chi usa il lettore di schermo.
 function stella(e, attivo, onClick) {

@@ -1,9 +1,9 @@
 // «Oggi»: cosa fare oggi (seduta prevista o prossima della scheda), la settimana in una riga, il diario del recupero e i suggerimenti.
 // I prossimi giorni stanno nel Calendario («In arrivo»).
-import { chooseAction, h, icon, badge, empty, page, section, list, cell, navButton, notice, cardHead, tile } from './kit.js';
+import { chooseAction, h, icon, badge, empty, page, section, list, cell, navButton, notice, cardHead, tile, toast } from './kit.js';
 import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday, parseDate } from '../core/dates.js';
 import { nextSessionIndex, describePlan } from '../core/programs.js';
-import { nextPlanned, adherence, sedutaPrevista } from '../core/pianificazione.js';
+import { nextPlanned, sedutaPrevista } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
 import { faseDelGiorno } from '../core/fase.js';
 import { buildSuggestions, propostaScheda } from '../core/suggerimenti.js';
@@ -76,14 +76,20 @@ export function agendaCell(ctx, item, { showDate = false } = {}) {
 }
 
 function hintCard(ctx, s) {
+  // (0.58.0) compatto: titolo, due righe di testo e le azioni; «Perché?» apre il testo intero, il motivo e l'incertezza
   const why = h('p', { class: 'why', hidden: true }, s.why, h('br'), `Incertezza: ${s.uncertainty}.`);
-  return h('div', { class: 'card hint', role: 'note' },
-    h('div', { class: `card-h ${s.level === 'attenzione' ? 't-torneo' : 't-ultimate'}` }, icon(s.level === 'attenzione' ? 'attenzione' : 'lampadina'), h('span', null, s.level === 'attenzione' ? 'Da valutare' : 'Suggerimento')),
-    h('button', { class: 'iconbtn sm x', 'aria-label': 'Chiudi il suggerimento', onClick: async () => { await ctx.repo.dismissHint(s.id); ctx.render(); } }, icon('chiudi')),
-    h('h3', null, s.title), h('p', null, s.text), why,
-    h('div', { class: 'acts' },
-      h('button', { class: 'btn sm gray', 'aria-expanded': 'false', onClick: (ev) => { why.hidden = !why.hidden; ev.currentTarget.setAttribute('aria-expanded', String(!why.hidden)); } }, 'Perché?'),
-      s.actions.map((a) => h('button', { class: 'btn sm gray', onClick: () => runSuggestionAction(ctx, a) }, a.label))));
+  const testo = h('p', { class: 'testo breve' }, s.text);
+  const attenzione = s.level === 'attenzione';
+  return h('div', { class: 'card hint', role: 'note', 'aria-label': attenzione ? 'Da valutare' : 'Suggerimento' },
+    tile(attenzione ? 'attenzione' : 'lampadina', attenzione ? 't-torneo' : 't-ultimate'),
+    h('div', { class: 'grow' }, h('h3', null, s.title), testo, why,
+      h('div', { class: 'acts' },
+        s.actions.map((a) => h('button', { class: 'btn sm gray', onClick: () => runSuggestionAction(ctx, a) }, a.label)),
+        h('button', { class: 'btn sm plain', 'aria-expanded': 'false', onClick: (ev) => {
+          why.hidden = !why.hidden; testo.classList.toggle('breve', why.hidden);
+          ev.currentTarget.setAttribute('aria-expanded', String(!why.hidden));
+        } }, 'Perché?'))),
+    h('button', { class: 'iconbtn ghost neutro sm x', 'aria-label': 'Chiudi il suggerimento', onClick: async () => { await ctx.repo.dismissHint(s.id); ctx.render(); } }, icon('chiudi')));
 }
 
 
@@ -297,17 +303,20 @@ export async function view(ctx) {
   // la seduta in corso ha già la sua card in cima: non si ripete nell'agenda
   const giaInCima = (it) => (it.kind === 'plan' && (heroInfo.shown.includes(it.occ.key) || inCorso.some((r) => it.occ.workoutId === r.id))) || (it.kind === 'workout' && inCorso.some((r) => it.w.id === r.id));
   const agenda = dayAgenda(data, plan, today).filter((it) => !giaInCima(it));
-  const todayBox = section(heroInfo.node || running ? 'Anche oggi' : 'In programma oggi');
+  const vuota = !agenda.length && (heroInfo.node || running); // resta solo il diario: una riga senza titolo
+  const todayBox = section(vuota ? null : heroInfo.node || running ? 'Anche oggi' : 'In programma oggi');
   if (agenda.length) todayBox.append(list(...agenda.map((it) => agendaCell(ctx, it))));
   else if (!heroInfo.node && !running) {
     const next = nextPlanned(plan.items, addDays(today, 1));
     todayBox.append(h('div', { class: 'card' }, h('p', null, 'Niente in programma oggi.'),
       next ? h('p', { class: 'foot mt-1' }, `Prossima seduta: ${next.sessionName}, ${GIORNI_NOMI[isoWeekday(next.date) - 1]} ${formatDate(next.date)}.`) : null));
   }
-  if (agenda.length || todayBox.children.length > 1) root.append(todayBox);
+  // diario del recupero (facoltativo): riguarda oggi, sta con il resto di oggi e non in fondo alla pagina
+  const rec = recoveryToday(ctx, data);
+  if (rec) todayBox.append(rec.classList?.contains('cell') ? list(rec) : rec);
+  if (todayBox.children.length > (vuota ? 0 : 1)) root.append(todayBox);
 
   // ---- settimana: aderenza al programma solo quando c'è un obiettivo reale (giorni scelti o attività inserite)
-  const adh = adherence(plan.items, ws, we, today);
   const plannedWeek = plan.items.filter((o) => o.date >= ws && o.date <= we && o.status !== 'spostata').length;
   const doneWeek = plan.items.filter((o) => o.date >= ws && o.date <= we && ['completata', 'parziale'].includes(o.status)).length + plan.extra.filter((w) => isCounted(w) && w.date >= ws && w.date <= we).length;
   const freeWeek = data.workouts.filter((w) => w.date >= ws && w.date <= we && isCounted(w) && !w.source).length;
@@ -341,10 +350,6 @@ export async function view(ctx) {
 
   const modificata = rigaSettimana(ctx, data, today);
   if (modificata) root.append(h('div', { class: 'mt-3' }, list(modificata)));
-
-  // ---- diario del recupero (facoltativo)
-  const rec = hasData ? recoveryToday(ctx, data) : null;
-  if (rec) root.append(section(null, {}, rec.classList?.contains('cell') ? list(rec) : rec)); // dentro una sezione: stesso respiro delle altre
 
   // ---- suggerimenti: il primo si legge subito, l'altro sta dietro un tocco (la pagina non si allunga)
   // allenamenti di Ultimate registrati dall'orologio (Garmin, se collegato): minuti misurati, la fatica la scrive l'utente

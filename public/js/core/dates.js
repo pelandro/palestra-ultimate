@@ -41,6 +41,12 @@ export function formatDate(s, { weekday = false, year = 'auto' } = {}) {
   return weekday ? `${GIORNI[d.getDay()]} ${base}` : base;
 }
 
+// «21–22 novembre», «30 novembre – 2 dicembre»: il mese (e l'anno) non si ripete se è lo stesso.
+export function formatRange(a, b) {
+  if (!b || a === b) return formatDate(a);
+  return a.slice(0, 7) === b.slice(0, 7) ? `${parseDate(a).getDate()}–${formatDate(b)}` : `${a.slice(0, 4) === b.slice(0, 4) ? formatDate(a, { year: false }) : formatDate(a)} – ${formatDate(b)}`;
+}
+
 export function formatShort(s) {
   const d = parseDate(s);
   return `${d.getDate()} ${MESI[d.getMonth()].slice(0, 3)}`;
