@@ -395,7 +395,8 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 - **Il tempo**: superset tra complementari compatibili, meno serie complementari, meno complementari, poi meno serie principali (non
   sotto `volume.serieMinPrincipale` finché si può). Una seduta non dura mai più del solito per recuperare quella persa.
 - **Quanto lavoro**: «Più leggera» fa circa metà delle serie con gli stessi carichi; è già scelta prima di un torneo (MB36) e si può
-  togliere. Dopo una pausa di `rientro.giorni` giorni si propone una serie in meno.
+  togliere. Dopo una pausa di `rientro.giorni` giorni si propone circa `rientro.seriePct`% delle serie la prima settimana e
+  `rientro.serieDopoPct`% la seconda.
 - **I giorni**: gambe pesanti e salti fuori dalle `qualita.orePrimaGara` ore prima di una gara e, se si può, dalle
   `settimana.oreDopoTorneo` dopo un torneo; poi lontano dal campo e non in giorni consecutivi; poi il giorno della scheda.
 - Le serie perse **non si accumulano** e non si recuperano la settimana dopo.
@@ -424,6 +425,36 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 **Dove spostare una seduta** (`giorniPerSpostare`). I prossimi 14 giorni in ordine: lontano dalle gare, giorno libero, niente campo lo stesso giorno né gambe consecutive, niente campo il giorno dopo, stessa settimana, giorno disponibile, vicinanza. È un ordine, non un punteggio, e nessun giorno è vietato.
 
 Limiti: le 48 ore (MB25) sono la pratica dei tecnici, non una soglia sperimentale; le 72 ore dopo un torneo e il giorno libero prima sono scelte dell'app. L'app non prevede come starai.
+
+## La scheda nel tempo: stagione, esperienza, stalli (0.68)
+
+Revisione chiesta dall'utente: la scheda deve cambiare con senso, seguendo gli studi, anche dopo mesi. Metodo: un anno intero simulato in cui l'atleta accetta **ogni** proposta, confrontando la scheda con `docs/ricerca` ogni quattro settimane. Che cosa non andava e che cosa cambia:
+
+| Difetto trovato | Che cosa dicono gli studi (`docs/ricerca`) | Regola |
+|---|---|---|
+| Cambiando fase nel profilo la scheda restava uguale | in stagione si mantiene con poche serie e carico invariato (`stag-mantenere`), pochi salti | `core/adattaFase.js`, «Scheda da stagione» |
+| Una serie aggiunta contro uno stallo veniva tolta dal blocco seguente | uno stimolo va tenuto per settimane prima di giudicarlo (`prog-stallo`) | «Di solito ne fai 3 su 4» conta solo le sedute dopo l'aumento |
+| I lavori di forza scivolavano da 3–6 a 6–12 ripetizioni | la forza massima chiede carichi alti (`forza-carico`) | `altraFascia` torna da dove era partita; `ritornoAllaForza` dopo un blocco |
+| Serie in più oltre il tempo della seduta e oltre 20 a settimana per muscolo | rendimenti decrescenti (`massa-volume`) | `postoPer`: prima di aggiungere una serie si guarda se c'è posto |
+| Chi iniziava restava «principiante» per sempre | con dosi minime si cresce molto il primo anno, poi meno (`prog-stallo`) | «Non sei più all'inizio» |
+| Al rientro si toglieva solo una serie | 50–60% delle serie la prima settimana, 75% la seconda (`stag-rientro`) | `statoRientro` in `core/settimana.js` |
+
+**La stagione** (`cambioStagione`). Un solo cambio per tutta la scheda, dentro «Migliora questa scheda», in Oggi quando la fase cambia e in «Che cosa vuoi cambiare?». Mai da solo.
+
+- *In stagione*: `prescrizione.riduzioneSerieStagione` serie in meno ai lavori di forza (minimo `volume.serieMinPrincipale`), stessi carichi e ripetizioni; i salti cresciuti tornano verso `plio.contattiSettimanaMin` contatti; la prevenzione resta. I muscoli da far crescere scelti da te non calano.
+- *Fuori stagione e preparazione*: tornano le serie tolte e, se ci sta, la seconda seduta di prevenzione.
+- *Pausa*: sforzo fino a `stagione.rpeMaxPausa`.
+- Ogni ritocco è provato: resta fuori se allunga la seduta oltre il tempo, apre un problema o porta un muscolo sotto il riferimento.
+- **Per quale fase è fatta la scheda?** L'ultimo passaggio applicato, oppure la fase del profilo quando è nata (o quando l'hai riscritta a mano). Senza una fase, né scelta né ricavata dal calendario, non si propone nulla. Il registro della versione porta il campo facoltativo `stagione`.
+- In stagione e in pausa restare uguali è l'obiettivo: niente proposte contro lo stallo, salvo per i muscoli da far crescere. I cali si segnalano sempre. Nemmeno le schede nuove aggiungono serie di forza per le priorità in stagione: annullavano la riduzione.
+
+**L'esperienza** (`cambioLivello`). Con `esperienza.giorni` giorni dalla prima seduta e almeno `esperienza.settimane` settimane con una seduta svolta: sforzo fino a `scopo.forzaRpe`, una fascia al posto delle ripetizioni fisse, una serie in più dove il volume è basso e c'è tempo. Il profilo passa a «1–3 anni» solo applicando il cambio, e «Annulla» rimette anche quello.
+
+**Dopo una pausa**. Due settimane come foglio sopra la scheda: circa `rientro.seriePct`% delle serie (i principali ne tengono di più), poi `rientro.serieDopoPct`%, poi la scheda. Si propone, non si applica da sola.
+
+Limiti: tetti, percentuali e soglie di pratica sono scelte applicate ispirate agli studi, non limiti dimostrati. L'atleta della simulazione è inventato: serve a trovare incoerenze, non a prevedere quanto si migliora. Con poco tempo alcuni muscoli restano sotto il riferimento.
+
+**Prove**. `tests/adattaFase.test.js`, `tests/anno.test.js`, `tests/settimana.test.js`.
 
 ## Richieste a parole (0.67)
 
@@ -604,7 +635,7 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
   massimo −`taratura.giuMaxPct`%; se la volta prima lo stesso carico andava bene è una **giornata storta** e si ripete. Vale solo per i
   lavori di forza con un carico scritto e lo sforzo registrato. Lo stesso calcolo adegua il carico quando cambia la fascia della scheda.
 - **Rientro (0.54)**: dopo `rientro.giorni` giorni senza l'esercizio (contando tutte le sedute in cui compare) si riparte da circa
-  −`rientro.menoPct`% e con una serie in meno per una settimana; oltre `rientro.giorniLunga` giorni fino a −`taratura.giuMaxPct`% e
+  −`rientro.menoPct`% e con circa metà delle serie la prima settimana e tre quarti la seconda (0.68); oltre `rientro.giorniLunga` giorni fino a −`taratura.giuMaxPct`% e
   per due settimane. Nelle prime `rientro.sedute` sedute si risale di circa `rientro.risalitaPct`% per volta, mai oltre il carico di
   prima. Le sedute prima della pausa e quelle della ripresa non contano per lo stallo. Dopo un infortunio l'app non decide: chiedere
   a chi segue l'atleta.
@@ -919,6 +950,9 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `dose.secondarioPct` | 50 | scelta applicata | Un obiettivo secondario riceve metà del volume di riferimento del primario; per lo sport e la potenza la parte alta del corpo è trattata come secondaria. Le ricerche non dicono come combinare più obiettivi: è una scelta dell'app. |
 | `dose.serieMaxComplementare` | 4 | scelta applicata | Per avvicinarsi al volume di riferimento il motore aggiunge serie agli esercizi complementari e monoarticolari fino a 4 per seduta; oltre, conviene un secondo esercizio o un'altra seduta (rendimenti decrescenti, MB41). |
 | `dose.serieMaxMuscoloSeduta` | 10 | scelta applicata | Il motore non mette più di 10 serie (frazionarie) per lo stesso muscolo nella stessa seduta: il resto va in un'altra seduta. Le ricerche indicano rendimenti decrescenti (MB41) ma non un limite per seduta: è una scelta dell'app. |
+| `dose.serieMaxMuscoloSettimana` | 20 | scelta applicata | Contro uno stallo non si aggiunge una serie se il muscolo supera le 20 serie (frazionarie) a settimana: tra 11 e 18 si cresce ancora ma ogni serie rende meno, oltre 20 solo per periodi brevi (docs/ricerca, massa-volume). Non è un limite di sicurezza. |
+| `esperienza.giorni` | 365 | scelta applicata | Chi ha indicato un'esperienza breve non è più all'inizio dopo almeno 365 giorni dalla prima seduta registrata: con dosi minime la forza sale molto il primo anno e poi rallenta (docs/ricerca, prog-stallo). |
+| `esperienza.settimane` | 36 | scelta applicata | In quell'anno servono almeno 36 settimane con una seduta svolta: conta la pratica vera, non il calendario. |
 | `priorita.muscoliMax` | 3 | scelta applicata | Al massimo 3 muscoli da far crescere: con di più nessuno avrebbe davvero la precedenza. |
 | `priorita.crescitaConMassa` | 18 | scelta applicata | Se l'obiettivo principale è già la massa e c'è almeno un anno di esperienza, i muscoli scelti puntano a 18 serie e gli altri scendono al minimo per crescere (dose.ipertrofiaMin). In Pelland 2026 tra 11 e 18 serie si guadagna ancora, con una resa minore per ogni serie: il valore è una scelta dell'app. |
 | `priorita.serieGambeCariche` | 6 | scelta applicata | Una seduta con almeno 6 serie per le gambe da far crescere conta come carica: si tiene lontana dal campo, se i giorni lo permettono, e se non si può lo si dice. |
@@ -1012,7 +1046,9 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `richieste.scelteMax` | 6 | scelta applicata | Quanti esercizi simili si mostrano quando il nome scritto ne indica più di uno. |
 | `memoria.periodiMin` | 2 | scelta applicata | Un esercizio «funziona con te» solo se è salito in almeno 2 periodi distinti di 8 settimane: la risposta è personale e si ripete solo in parte, quindi un periodo solo non basta (docs/ANALISI_INTELLIGENZA.md, fonte 9). |
 | `rientro.giorni` | 21 | scelta applicata | Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era. |
-| `rientro.giorniLunga` | 56 | scelta applicata | Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione più ampia e una serie in meno per due settimane. |
+| `rientro.giorniLunga` | 56 | scelta applicata | Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione del carico più ampia. |
+| `rientro.seriePct` | 55 | scelta applicata | Nella prima settimana dopo una pausa si fa circa il 55% delle serie: forza e massa tornano in fretta, ma i muscoli non sono più abituati (docs/ricerca, stag-rientro: 50–60%, scelta prudente). |
+| `rientro.serieDopoPct` | 75 | scelta applicata | Nella seconda settimana dopo una pausa si fa circa il 75% delle serie, poi torna la scheda (docs/ricerca, stag-rientro: scelta prudente). |
 | `rientro.menoPct` | 10 | scelta applicata | Al rientro il carico proposto è circa il 10% in meno. Le ricerche non fissano un valore: è una partenza prudente che si corregge dopo la prima seduta. |
 | `rientro.risalitaPct` | 5 | scelta applicata | Nelle sedute di ripresa si risale di circa il 5% per volta (almeno un passo), mai oltre il carico di prima della pausa. |
 | `rientro.sedute` | 4 | scelta applicata | Le prime 4 sedute dopo una pausa sono di ripresa: si risale più in fretta e non contano per lo stallo. |
@@ -1026,6 +1062,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `suggerimenti.giorniSaltate` | 14 | scelta applicata | Le sedute saltate o senza esito si guardano su 2 settimane. |
 | `suggerimenti.saltateMin` | 3 | scelta applicata | Con 3 sedute non svolte in 2 settimane si chiede se i giorni previsti sono troppi. |
 | `suggerimenti.giorniRifiuto` | 14 | scelta applicata | Una proposta sulla scheda chiusa dall'utente non ricompare in Oggi per 14 giorni. |
+| `variazione.rpeMax` | 10 | regola del progetto | Lo sforzo obiettivo si scrive sulla scala RPE, che arriva a 10. |
 | `variazione.recuperoMaxSec` | 600 | regola del progetto | Un recupero tra le serie si può scrivere fino a 600 secondi (10 minuti). |
 | `chiusura.avvisoGiorni` | 7 | scelta applicata | Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo). |
 | `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |

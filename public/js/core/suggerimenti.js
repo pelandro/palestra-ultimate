@@ -9,6 +9,7 @@ import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { inPausa } from './campo.js';
 import { percheSettimana } from './orizzonte.js';
+import { statoRientro } from './settimana.js';
 import { chiaveDecisione } from './memoria.js';
 
 const VICINA = p('suggerimenti.giorniGara');
@@ -103,8 +104,20 @@ export function buildSuggestions({ today, plan, events, workouts, profileEmpty =
       id: `pausa:${ultimaSvolta}`,
       level: 'info',
       title: 'Riprendi con calma',
-      text: `L'ultima seduta è di ${pausa} giorni fa. Puoi fare una prima settimana con una serie in meno per esercizio; in seduta i carichi proposti ripartono più bassi.`,
+      text: `L'ultima seduta è di ${pausa} giorni fa. Puoi fare una prima settimana con circa metà delle serie e una seconda con tre quarti; in seduta i carichi proposti ripartono più bassi.`,
       why: 'Dopo una pausa forza e abitudine allo sforzo tornano in fretta, ma non subito. Le ricerche non fissano di quanto ridurre: è una partenza prudente. Se ti sei fermato per un infortunio, chiedi a chi ti segue.',
+      uncertainty: 'media',
+      actions: [{ label: 'Prepara la settimana', kind: 'settimana' }],
+    });
+  }
+  const ripresa = statoRientro(workouts, today);
+  if (ripresa.rientro > 1 && ripresa.dal && future.length && !future[0].settimana) {
+    out.push({
+      id: `ripresa:${ripresa.dal}`,
+      level: 'info',
+      title: 'Seconda settimana dopo la pausa',
+      text: 'Puoi fare circa tre quarti delle serie; dalla prossima torna la scheda intera.',
+      why: `Hai ripreso il ${formatDate(ripresa.dal)} dopo ${ripresa.pausa} giorni. I muscoli non sono ancora abituati a tutto il lavoro: le ricerche non fissano una dose, è una scelta prudente.`,
       uncertainty: 'media',
       actions: [{ label: 'Prepara la settimana', kind: 'settimana' }],
     });
@@ -268,7 +281,8 @@ export function suggerimentoChiuso(id, dismissed = [], today) {
 // esercizi sono fermi o in calo insieme il consiglio è uno solo e riguarda la settimana, non un esercizio. Chiusa una, per due settimane non ne arriva un'altra
 // al suo posto (le indicazioni restano tutte in «Progressione»). Porta alla revisione, non applica nulla.
 const ORDINE_RUOLI = ['principale', 'potenza', 'complementare'];
-export function propostaScheda({ decisioni, programId, dismissed = [], today, tenuta = null }) {
+// `momento`: il passaggio di stagione o di esperienza (core/adattaFase.js, momentoScheda). Chiuso una volta, non torna per quel passaggio.
+export function propostaScheda({ decisioni, programId, dismissed = [], today, tenuta = null, momento = null }) {
   if (dismissed.some((x) => x.startsWith('scheda:') && suggerimentoChiuso(x.split('@')[0], dismissed, today))) return null;
   const posto = (d) => { const i = ORDINE_RUOLI.indexOf(d.ruolo); return i === -1 ? ORDINE_RUOLI.length : i; };
   const ordinati = (azione) => decisioni.filter((x) => x.azione === azione && (x.stallo || x.calo)).sort((a, b) => posto(a) - posto(b));
@@ -277,6 +291,9 @@ export function propostaScheda({ decisioni, programId, dismissed = [], today, te
     return { id: 'scheda:insieme', level: 'info', title: 'Più esercizi fermi o in calo insieme', text: `${insieme.map((x) => x.nome).join(', ')}: valuta una settimana più leggera, senza cambiare esercizi.`,
       why: `${insieme[0].motivo} Quando si fermano in tanti insieme è più probabile la stanchezza che un problema dei singoli esercizi.`, uncertainty: 'media',
       actions: [{ label: 'Alleggerisci la settimana', kind: 'settimana', leggera: true }, { label: 'Guarda gli esercizi', kind: 'nav', href: `#/schede/${programId}/progressione` }] };
+  }
+  if (momento && !ordinati('cala').length && !dismissed.some((x) => x.split('@')[0] === `scheda:${momento.chiave}`)) {
+    return { id: `scheda:${momento.chiave}`, level: 'info', title: momento.titolo, text: momento.testo, why: momento.perche, uncertainty: 'media', actions: [{ label: 'Guarda i cambi', kind: 'momento', programId }] };
   }
   // prima un calo, poi uno stallo, poi un esercizio che resta sempre indietro, poi (se non ce ne sono) la crescita dei salti
   const indietro = [...decisioni].filter((x) => x.domanda).sort((a, b) => posto(a) - posto(b))[0];

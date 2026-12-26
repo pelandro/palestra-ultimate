@@ -14,12 +14,13 @@ export const misureScheda = ({ workouts, events, tempi, exMap, oggi }) => ({ rit
 // `patch`: che cosa cambia nel profilo insieme alla scheda; `solo`: si propone soltanto ciò che è stato chiesto (pagine/richieste.js).
 export async function migliora(ctx, id, { titolo = 'Migliora la scheda', patch = null, solo = null } = {}) {
   const { repo } = ctx;
-  const [prog, workouts, esercizi, originale, settings, events, tempi] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents(), repo.tempi()]);
+  const [prog, workouts, esercizi, originale, settings, events, tempi, modifiche] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents(), repo.tempi(), repo.profileHistory()]);
   const exMap = new Map(esercizi.map((e) => [e.id, e])); const oggi = dateStr();
   const profilo = patch ? unisciProfilo(originale, patch) : originale; const nelProfilo = patch ? cambiProfilo(originale, profilo, exMap) : [];
-  const scriviProfilo = (f) => (nelProfilo.length ? repo.saveProfile(Object.fromEntries(nelProfilo.map(({ campo }) => [campo, f[campo]]))) : null);
+  // `in piu`: ciò che un cambio scelto porta con sé nel profilo (per esempio l'esperienza)
+  const scriviProfilo = (f, inPiu = {}) => { const campi = [...new Set([...nelProfilo.map(({ campo }) => campo), ...Object.keys(inPiu)])]; return campi.length ? repo.saveProfile(Object.fromEntries(campi.map((k) => [k, { ...f, ...inPiu }[k]]))) : null; };
   const misure = misureScheda({ workouts, events, tempi, exMap, oggi });
-  const { cambi, altri, nota } = miglioraScheda({ program: prog, exMap, workouts, profilo, events, settings, oggi, misure, solo });
+  const { cambi, altri, nota } = miglioraScheda({ program: prog, exMap, workouts, profilo, events, settings, oggi, misure, solo, storico: { profilo: originale, modifiche } });
   const fatto = await ctx.foglio((c) => {
     const st = c.stato; st.on ??= cambi.map((x) => x.id);
     const salva = async () => {
@@ -31,10 +32,10 @@ export async function migliora(ctx, id, { titolo = 'Migliora la scheda', patch =
       const controlla = (sessions) => controlliProgramma({ version: { ...prog.active, sessions }, exMap, profile: profilo, ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, misure }).filter((k) => k.livello !== 'suggerimento');
       const prima = new Set(controlla(prog.active.sessions).map((k) => k.id)); const nuovo = scelti.length < cambi.length ? controlla(res.sessions).find((k) => !prima.has(k.id)) : null;
       if (nuovo && !(await ctx.chiedi({ titolo: 'Applicare comunque?', testo: `Dopo i cambi: ${nuovo.testo}`, ok: 'Applica' }))) return null;
-      await scriviProfilo(profilo);
+      const inPiu = Object.assign({}, ...scelti.map((x) => x.profilo || {})); await scriviProfilo(profilo, inPiu);
       const v = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Scheda migliorata', origin: 'progressione', changeLog: res.changeLog });
       const { nota: imparata, annulla } = await ricorda(ctx, { version: prog.active, variazioni: scelti.flatMap((x) => x.variazioni), rifiutate: cambi.filter((x) => !st.on.includes(x.id)).map((x) => x.rifiuto) });
-      ctx.avviso(`Versione ${v.number} creata${imparata ? `. ${imparata}` : ''}`, { fn: async () => { if (await repo.annullaVersione(prog.id, v.id, prog.active.id)) { await scriviProfilo(originale); await annulla(); } } });
+      ctx.avviso(`Versione ${v.number} creata${imparata ? `. ${imparata}` : ''}`, { fn: async () => { if (await repo.annullaVersione(prog.id, v.id, prog.active.id)) { await scriviProfilo(originale, Object.fromEntries(Object.keys(inPiu).map((k) => [k, originale[k]]))); await annulla(); } } });
       return c.chiudi(true);
     };
     return { ...B.barra(titolo, cambi.length || nelProfilo.length ? { etichetta: cambi.length ? 'Applica' : 'Salva', salva } : {}), blocchi: [

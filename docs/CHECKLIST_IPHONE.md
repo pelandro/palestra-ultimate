@@ -36,6 +36,7 @@ Provate solo nel browser simulato, mai su un iPhone vero.
 - [ ] **Confronta due schede** (0.66): con cinque voci nel selettore («4 sett.» … «Schede») le scritte stanno su una riga.
 - [ ] **Che cosa vuoi cambiare?** (0.67): in Oggi l'icona in alto accanto al «+» si tocca bene; scrivendo (anche con la dettatura) la tastiera non copre «Continua»; dopo la risposta si vede «Ho capito…» senza scorrere.
 - [ ] **Dalla frase alla proposta** (0.67): prova «ho 45 minuti», «più quadricipiti», «non mi piace» e il nome di un esercizio: il pannello si chiude e si apre quello giusto, senza lampeggiare; «Annulla» rimette tutto.
+- [ ] **Scheda da stagione** (0.68): cambia «Fase della stagione» nel Profilo; in Oggi compare la proposta, «Guarda i cambi» apre il pannello e «Annulla» rimette scheda e profilo.
 - [ ] **Migliora questa scheda** (0.64; ora dentro «Che cosa vuoi cambiare?» → «Rendila più efficace»): il pannello scorre bene con tre cambi e «Che cosa sposta» aperto; «Annulla» riporta la scheda a prima.
 
 ## 0000000000000. Novità della 0.60.0

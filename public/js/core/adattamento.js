@@ -50,7 +50,7 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
   }
 
   // 3) progressione: principali fermi o in calo, con le stesse decisioni di Oggi, Progressione e seduta
-  const rev = contestoScheda({ program, version: versione, exMap, workouts, events, settings, oggi: today, fase }).decisioni;
+  const rev = contestoScheda({ program, version: versione, exMap, workouts, events, settings, oggi: today, fase, profilo: profile }).decisioni;
   const principali = rev.filter((r) => r.ruolo === 'principale' && r.azione !== 'dati');
   const inStallo = principali.filter((r) => r.stallo || r.calo);
   const stalliDiffusi = principali.length > 0 && pct(inStallo.length, principali.length) >= p('adattamento.quotaStalliPct');

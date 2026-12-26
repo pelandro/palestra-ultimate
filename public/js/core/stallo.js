@@ -12,11 +12,15 @@ import { p } from './parametri.js';
 const media = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 // La fascia vicina a quella attuale: si cambia di un gradino, mai da un estremo all'altro.
-export function altraFascia(pe) {
+// `origine`: la fascia da cui era partito, se era già stata cambiata: dal mezzo si torna lì, così un esercizio di forza non scivola verso
+// le ripetizioni alte un cambio dopo l'altro (la forza massima chiede carichi alti: docs/ricerca, forza-carico).
+export const fasciaPesante = (testo) => { const [min, max] = String(testo || '').split('–').map(Number); return min > 0 && (max || min) <= p('scopo.forzaRepsMax') ? { repsMin: min, repsMax: max || min } : null; };
+export function altraFascia(pe, origine = null) {
   const fasce = ['forza', 'moderata', 'ipertrofia'].map((k) => [p(`scopo.${k}RepsMin`), p(`scopo.${k}RepsMax`)]);
   const centro = ((pe.repsMin || pe.repsMax) + (pe.repsMax || pe.repsMin)) / 2;
   const dist = fasce.map(([a, b]) => Math.abs((a + b) / 2 - centro));
   const i = dist.indexOf(Math.min(...dist));
+  if (i === 1 && fasciaPesante(origine)) return fasciaPesante(origine);
   const [repsMin, repsMax] = fasce[i === 1 ? 2 : 1];
   return { repsMin, repsMax };
 }
@@ -27,10 +31,10 @@ export function altraFascia(pe) {
 // `salta`: Map tipo → 'scelta' (l'utente non lo vuole) o 'provato' (già fatto senza risultati, core/memoria.js): si passa al passo dopo.
 const seriePiu = (x) => x.tipo === 'serie' && !(Number(x.a) < Number(x.da));
 const SALTATO = {
-  serie: { scelta: 'Hai scelto di non aggiungere serie.', provato: 'Una serie in più l\'hai già provata, senza risultati.' },
+  serie: { tempo: 'Una serie in più non sta nel tempo della seduta.', volume: 'Una serie in più porterebbe troppo lavoro sullo stesso muscolo.', scelta: 'Hai scelto di non aggiungere serie.', provato: 'Una serie in più l\'hai già provata, senza risultati.' },
   ripetizioni: { scelta: 'Hai scelto di non cambiare le ripetizioni.', provato: 'Un\'altra fascia di ripetizioni l\'hai già provata, senza risultati.' },
 };
-export function diagnosiStallo({ pe, finestra, interventi = [], faticaDiffusa = false, andamento = null, salta = new Map() }) {
+export function diagnosiStallo({ pe, finestra, origine = null, interventi = [], faticaDiffusa = false, andamento = null, salta = new Map() }) {
   const giorni = daysBetween(finestra[0].date, finestra[finestra.length - 1].date);
   const intervallo = giorni / Math.max(1, finestra.length - 1);
   const obiettivo = pe.rpe > 0 ? pe.rpe : null;
@@ -72,7 +76,7 @@ export function diagnosiStallo({ pe, finestra, interventi = [], faticaDiffusa = 
   }
   if (!fatti.has('ripetizioni') && !salta.has('ripetizioni') && (pe.repsMin > 0 || pe.repsMax > 0)) {
     perche = conPercorso('serie');
-    const f = altraFascia(pe);
+    const f = altraFascia(pe, origine);
     return { causa: 'stimolo-esaurito', sicurezza: 'bassa', perche, proposta: { tipo: 'ripetizioni', ...f, testo: `Tieni l'esercizio e cambia fascia: ${f.repsMin}–${f.repsMax} ripetizioni.` } };
   }
   perche = salta.has('serie') || salta.has('ripetizioni') ? conPercorso('serie', 'ripetizioni') : 'Serie e ripetizioni sono già state cambiate e l\'esercizio è ancora fermo.';
@@ -80,6 +84,16 @@ export function diagnosiStallo({ pe, finestra, interventi = [], faticaDiffusa = 
     return { causa: 'stimolo-esaurito', sicurezza: 'bassa', perche, proposta: { tipo: 'nessuna', scelto: true, testo: 'Hai scelto di tenere questo esercizio: resta com\'è. Puoi cambiare idea in Profilo, «Preferenze imparate».' } };
   }
   return { causa: 'stimolo-esaurito', sicurezza: 'bassa', perche, proposta: { tipo: 'sostituisci', testo: 'Prova una variante con lo stesso scopo.' } };
+}
+
+// Un esercizio di forza portato a ripetizioni più alte contro uno stallo: dopo un blocco torna alla sua fascia (0.68). Il cambio serve a
+// variare lo stimolo, non a cambiare obiettivo. Restituisce {repsMin, repsMax, settimane} o null.
+export function ritornoAllaForza({ pe, interventi, oggi }) {
+  const suoi = interventi.filter((c) => c.tipo === 'ripetizioni' && c.peId === pe.id && c.aId === pe.exerciseId);
+  const origine = fasciaPesante(suoi[0]?.da); const ultimo = suoi[suoi.length - 1];
+  if (!origine || ultimo.motivoId !== 'stallo' || pe.repsMax <= p('scopo.forzaRepsMax')) return null;
+  const giorni = daysBetween(ultimo.at.slice(0, 10), oggi);
+  return giorni >= p('blocco.settimanePredefinite') * 7 ? { ...origine, settimane: Math.round(giorni / 7) } : null;
 }
 
 // Perché un esercizio cala (0.62). Mai «aggiungi una serie»: a chi peggiora il lavoro in più può solo togliere recupero. Le cause si

@@ -71,6 +71,7 @@ export const PARAMETRI = {
   'suggerimenti.giorniSaltate': { v: 14, fonte: 'scelta', nota: "Le sedute saltate o senza esito si guardano su 2 settimane." },
   'suggerimenti.saltateMin': { v: 3, fonte: 'scelta', nota: "Con 3 sedute non svolte in 2 settimane si chiede se i giorni previsti sono troppi." },
   'suggerimenti.giorniRifiuto': { v: 14, fonte: 'scelta', nota: "Una proposta sulla scheda chiusa dall'utente non ricompare in Oggi per 14 giorni." },
+  'variazione.rpeMax': { v: 10, fonte: 'progetto', nota: "Lo sforzo obiettivo si scrive sulla scala RPE, che arriva a 10." },
   'variazione.recuperoMaxSec': { v: 600, fonte: 'progetto', nota: "Un recupero tra le serie si può scrivere fino a 600 secondi (10 minuti)." },
   'settimana.oreDopoTorneo': { v: 72, fonte: 'scelta', nota: "Nella settimana modificata, dopo un torneo le gambe pesanti e i salti aspettano circa 72 ore se i giorni lo permettono. Le ricerche mostrano un recupero lento dopo più partite, senza un numero valido per tutti." },
   'taratura.rpeMeno': { v: 2, fonte: 'scelta', nota: "Una seduta è «molto facile» se tutte le serie sono in cima alla fascia e lo sforzo medio è almeno 2 punti RPE sotto l'obiettivo: solo così basta una seduta per proporre di salire." },
@@ -95,7 +96,9 @@ export const PARAMETRI = {
   'memoria.periodiMin': { v: 2, fonte: 'scelta', nota: "Un esercizio «funziona con te» solo se è salito in almeno 2 periodi distinti di 8 settimane: la risposta è personale e si ripete solo in parte, quindi un periodo solo non basta (docs/ANALISI_INTELLIGENZA.md, fonte 9)." },
 
   'rientro.giorni': { v: 21, fonte: 'scelta', nota: "Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era." },
-  'rientro.giorniLunga': { v: 56, fonte: 'scelta', nota: "Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione più ampia e una serie in meno per due settimane." },
+  'rientro.giorniLunga': { v: 56, fonte: 'scelta', nota: "Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione del carico più ampia." },
+  'rientro.seriePct': { v: 55, fonte: 'scelta', nota: "Nella prima settimana dopo una pausa si fa circa il 55% delle serie: forza e massa tornano in fretta, ma i muscoli non sono più abituati (docs/ricerca, stag-rientro: 50–60%, scelta prudente)." },
+  'rientro.serieDopoPct': { v: 75, fonte: 'scelta', nota: "Nella seconda settimana dopo una pausa si fa circa il 75% delle serie, poi torna la scheda (docs/ricerca, stag-rientro: scelta prudente)." },
   'rientro.menoPct': { v: 10, fonte: 'scelta', nota: "Al rientro il carico proposto è circa il 10% in meno. Le ricerche non fissano un valore: è una partenza prudente che si corregge dopo la prima seduta." },
   'rientro.risalitaPct': { v: 5, fonte: 'scelta', nota: "Nelle sedute di ripresa si risale di circa il 5% per volta (almeno un passo), mai oltre il carico di prima della pausa." },
   'rientro.sedute': { v: 4, fonte: 'scelta', nota: "Le prime 4 sedute dopo una pausa sono di ripresa: si risale più in fretta e non contano per lo stallo." },
@@ -224,6 +227,10 @@ export const PARAMETRI = {
   'dose.secondarioPct': { v: 50, fonte: 'scelta', nota: "Un obiettivo secondario riceve metà del volume di riferimento del primario; per lo sport e la potenza la parte alta del corpo è trattata come secondaria. Le ricerche non dicono come combinare più obiettivi: è una scelta dell'app." },
   'dose.serieMaxComplementare': { v: 4, fonte: 'scelta', nota: "Per avvicinarsi al volume di riferimento il motore aggiunge serie agli esercizi complementari e monoarticolari fino a 4 per seduta; oltre, conviene un secondo esercizio o un'altra seduta (rendimenti decrescenti, MB41)." },
   'dose.serieMaxMuscoloSeduta': { v: 10, fonte: 'scelta', nota: "Il motore non mette più di 10 serie (frazionarie) per lo stesso muscolo nella stessa seduta: il resto va in un'altra seduta. Le ricerche indicano rendimenti decrescenti (MB41) ma non un limite per seduta: è una scelta dell'app." },
+  'dose.serieMaxMuscoloSettimana': { v: 20, fonte: 'scelta', nota: "Contro uno stallo non si aggiunge una serie se il muscolo supera le 20 serie (frazionarie) a settimana: tra 11 e 18 si cresce ancora ma ogni serie rende meno, oltre 20 solo per periodi brevi (docs/ricerca, massa-volume). Non è un limite di sicurezza." },
+  // ---- La scheda segue la stagione e l'esperienza (0.68: core/adattaFase.js)
+  'esperienza.giorni': { v: 365, fonte: 'scelta', nota: "Chi ha indicato un'esperienza breve non è più all'inizio dopo almeno 365 giorni dalla prima seduta registrata: con dosi minime la forza sale molto il primo anno e poi rallenta (docs/ricerca, prog-stallo)." },
+  'esperienza.settimane': { v: 36, fonte: 'scelta', nota: "In quell'anno servono almeno 36 settimane con una seduta svolta: conta la pratica vera, non il calendario." },
   // ---- Muscoli da far crescere e da mantenere (0.64: core/priorita.js, core/obiettivi.js)
   'priorita.muscoliMax': { v: 3, fonte: 'scelta', nota: "Al massimo 3 muscoli da far crescere: con di più nessuno avrebbe davvero la precedenza." },
   'priorita.crescitaConMassa': { v: 18, fonte: 'scelta', nota: "Se l'obiettivo principale è già la massa e c'è almeno un anno di esperienza, i muscoli scelti puntano a 18 serie e gli altri scendono al minimo per crescere (dose.ipertrofiaMin). In Pelland 2026 tra 11 e 18 serie si guadagna ancora, con una resa minore per ogni serie: il valore è una scelta dell'app." },

@@ -220,7 +220,7 @@ export function risolvi(x, stato) {
       return domanda('Che cosa ti serve?', [gara.azione === 'gara' ? scelta('Prepara la settimana della gara', 'Giorni e serie, solo per quella settimana', gara) : null,
         stato.giorniPartita?.length ? scelta('Allontana le gambe dalle partite', 'Stesse sedute, giorni diversi', azione('giorniScheda', { giorni: null, lontano: true })) : null,
         scelta('Una settimana più leggera', 'Circa metà delle serie, stessi carichi', azione('settimana', { leggera: true })),
-        scelta('Una scheda da stagione', 'Una bozza nuova: meno serie, carichi alti', azione('guidata', { patch: { faseStagione: 'In stagione' } }))]);
+        scelta('La scheda da stagione', 'Stessi esercizi e carichi, meno serie e salti', azione('migliora', { patch: { faseStagione: 'In stagione' }, solo: { momento: true } }))]);
     }
     case 'esercizio': {
       const dati = x.togli ? { togli: true } : { motivo: x.motivo };
@@ -264,7 +264,7 @@ export function risolvi(x, stato) {
     case 'via': return azione('settimana', { prossima: x.prossima });
     case 'saltate': return { tipo: 'nota', testo: 'Le sedute saltate non si recuperano: si riparte dalla prossima, senza serie in più. Se in quella seduta c\'era un lavoro importante, lo trovi proposto in Oggi al posto di uno meno importante.' };
     case 'rientro': return domanda('Dopo una pausa i carichi ripartono più bassi da soli, seduta per seduta. Vuoi altro?', [scelta('Anche meno serie, questa settimana', 'Circa metà delle serie', azione('settimana', { leggera: true })), scelta('Guarda le proposte sui carichi', null, azione('progressione'))]);
-    case 'fase': return domanda(`${inBreve(x)}: come procedo?`, [scelta('Prepara una bozza nuova', 'La scheda di adesso resta dov\'è', azione('guidata', { patch: { faseStagione: x.fase } })), scelta('Tieni questa scheda', 'Lo segno nel profilo: vale per le prossime proposte', azione('profilo', { patch: { faseStagione: x.fase } }))]);
+    case 'fase': return domanda(`${inBreve(x)}: come procedo?`, [attuale ? scelta('Adatta questa scheda', 'Stessi esercizi: cambiano serie, salti e prevenzione', azione('migliora', { patch: { faseStagione: x.fase }, solo: { momento: true } })) : null, scelta('Prepara una bozza nuova', 'La scheda di adesso resta dov\'è', azione('guidata', { patch: { faseStagione: x.fase } })), attuale ? null : scelta('Segnalo nel profilo', 'Vale per le prossime proposte', azione('profilo', { patch: { faseStagione: x.fase } }))]);
     case 'progressione': return azione('progressione');
     case 'migliora': return azione('migliora');
     case 'nuova': return Object.keys(x.patch).length ? azione('guidata', { patch: x.patch }) : domanda('Che cosa vuoi tenere?', [attuale ? scelta('Quasi tutto', 'Un nuovo blocco: resta ciò che progredisce', azione('blocco')) : null, scelta('Solo obiettivi e giorni', 'Una bozza nuova con la guida', azione('guidata', { patch: {} })), CLAUDE]);

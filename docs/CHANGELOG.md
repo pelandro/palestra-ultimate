@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.68.0
+
+La scheda che segue l'anno: controllo completo di come cambia con il passare dei mesi, confrontata con gli studi raccolti.
+
+- **Stagione**: quando inizia la stagione l'app propone «Scheda da stagione»: stessi esercizi e carichi, meno serie e meno salti. Quando finisce, le serie tornano. In pausa scende lo sforzo.
+- **In stagione restare uguali va bene**: niente più rimedi contro gli stalli mentre stai mantenendo, salvo per i muscoli che vuoi far crescere.
+- **La forza resta forza**: un esercizio pesante portato a ripetizioni più alte torna alla sua fascia dopo un blocco.
+- **Niente avanti e indietro**: una serie appena aggiunta non viene tolta al blocco dopo.
+- **Serie in più solo se c'è posto**: nel tempo della seduta e sotto 20 serie a settimana per muscolo; altrimenti si passa al rimedio seguente.
+- **Non sei più all'inizio**: dopo un anno di sedute vere l'app propone dosi da chi ha esperienza e aggiorna il profilo.
+- **Dopo una pausa**: circa metà delle serie la prima settimana, tre quarti la seconda (prima era solo una serie in meno).
+- Ogni cambio si vede prima, si può spegnere e si annulla. Solo nell'app nativa. Nessun cambio al formato dei dati.
+
 ## 0.67.0
 
 Chiedi a parole: scrivi che cosa vuoi e l'app apre la proposta giusta, che cambia solo quello.

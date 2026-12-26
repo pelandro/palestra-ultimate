@@ -124,11 +124,12 @@ const fermo = () => {
   const w = storia(plan, 14, 100, () => 7);
   return { plan, w, oggi: giorno(14.5), program: { id: 'P', name: 'S', activeVersionId: 'V', versions: [version(plan)] } };
 };
+const soloSquat = new Map([...CATALOGO_MAP].filter(([id]) => ['back_squat', 'front_squat', 'leg_press', 'goblet_squat'].includes(id))); // niente altro da aggiungere: resta solo lo stallo
 test('la preferenza cambia la proposta in Oggi, in «Migliora» e nel nuovo blocco, tutti allo stesso modo', () => {
   const { w, oggi, program } = fermo();
   const con = (preferenze) => { const settings = { preferenzeImparate: preferenze.map((k) => ({ k, dal: oggi, da: 'rifiuti' })) }; return {
     d: contestoScheda({ program, workouts: w, exMap: CATALOGO_MAP, settings, oggi }).decisioni[0],
-    m: miglioraScheda({ program, workouts: w, exMap: CATALOGO_MAP, settings, oggi, profilo: { faseStagione: 'Pausa o recupero' } }).cambi.filter((c) => c.id.startsWith('fermo:')),
+    m: miglioraScheda({ program, workouts: w, exMap: soloSquat, settings, oggi }).cambi.filter((c) => c.id.startsWith('fermo:')),
     b: preparaNuovoBlocco({ version: program.versions[0], programId: 'P', exMap: CATALOGO_MAP, workouts: w, today: oggi, settings }).proposte } };
   const senza = con([]);
   assert.equal(senza.d.proposta.tipo, 'serie'); assert.equal(senza.m[0].variazioni[0].tipo, 'serie'); assert.equal(senza.m[0].rifiuto, 'serie-piu:back_squat'); assert.equal(senza.b[0].variazione.tipo, 'sostituisci');

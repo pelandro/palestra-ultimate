@@ -6,6 +6,9 @@ import { nextPlanned, sedutaPrevista, settimanaDel } from '../../../public/js/co
 import { eventTitle, TIPI_EVENTO, isActive } from '../../../public/js/core/eventi.js';
 import { buildSuggestions, propostaScheda } from '../../../public/js/core/suggerimenti.js';
 import { contestoScheda } from '../../../public/js/core/contestoDecisione.js';
+import { miglioraScheda } from '../../../public/js/core/migliora.js';
+import { misureScheda } from '../pagine/migliora.js';
+import { momentoScheda } from '../../../public/js/core/adattaFase.js';
 import { isProfileEmpty } from '../../../public/js/core/profile.js';
 import { isCounted } from '../../../public/js/core/calc.js';
 import { conteggioSeduta } from '../../../public/js/core/lati.js';
@@ -163,9 +166,13 @@ export async function oggi(repo, dispositivo = {}) {
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
-    const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
+    const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today, profilo: data.profile, ritmo: data.tempi.ritmo }) : null;
+    const storico = { profilo: data.profile, modifiche: await repo.profileHistory() };
+    const momento = versione ? momentoScheda({ program: prog, version: versione, interventi: contesto.interventi, exMap, profilo: data.profile, storico, events: data.events, workouts: data.workouts, oggi: today }) : null;
+    // si mostra solo se c'è davvero qualcosa da cambiare: la stessa prova di «Migliora questa scheda»
+    const utile = momento && miglioraScheda({ program: prog, version: versione, exMap, workouts: data.workouts, profilo: data.profile, events: data.events, settings: data.settings, oggi: today, storico, solo: { momento: true }, misure: misureScheda({ workouts: data.workouts, events: data.events, tempi: data.tempi, exMap, oggi: today }) }).cambi.length > 0;
     const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo, rifiutati: nonProporre(data.settings) }) : null;
-    const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: chiusi, today, tenuta });
+    const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: chiusi, today, tenuta, momento: utile ? momento : null });
     if (proposta) hints.push(proposta);
   }
   hints.push(...await daSalute(repo, { data, dispositivo, today, events: conEliminati, chiusi }));

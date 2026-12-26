@@ -6,6 +6,7 @@
   "icons/icon-512.png",
   "icons/icon-maskable-512.png",
   "icons/icon.svg",
+  "js/core/adattaFase.js",
   "js/core/adattamento.js",
   "js/core/alternative.js",
   "js/core/andamento.js",

@@ -53,3 +53,32 @@ test('guida: un muscolo sta in un solo elenco e la bozza dice che cosa si sposta
   assert.deepEqual([scelti(/^Da far crescere/), scelti(/^Basta mantenerli/)], [['Quadricipiti'], []]);
   assert.deepEqual(o.errori, []);
 });
+
+// ---------------------------------------------------------------- la scheda segue la stagione (0.68)
+async function inStagione() {
+  const d = await datiDiProva({}); const profilo = d.kv.find((x) => x.id === 'profile'); const prog = d.programs.find((x) => x.isCurrent); const v = d.programVersions.find((x) => x.id === prog.activeVersionId);
+  profilo.fields = { ...profilo.fields, sport: 'Ultimate', faseStagione: 'Preparazione', minutiSeduta: 90, muscoliCrescere: [] };
+  for (const s of v.sessions) for (const pe of s.exercises) if (pe.sets < 4 && pe.sets > 1) pe.sets = 4; // piena: c'è qualcosa da togliere
+  return { d, p: prog.id };
+}
+test('cambia la stagione: «Adatta questa scheda» toglie serie, segna la fase nel profilo e «Annulla» rimette tutto', async () => {
+  const { d, p } = await inStagione(); const o = await ospite(d); const prima = attiva(o, p); const s = await o.apri(`#/schede/${p}`);
+  const fase = () => o.disco.kv.find((x) => x.id === 'profile').fields.faseStagione; const serie = () => attiva(o, p).sessions.flatMap((x) => x.exercises).reduce((n, x) => n + x.sets, 0); const n = serie();
+  await o.tocca(s, trova(o, s, /^Che cosa vuoi cambiare/)); const f = cima(o);
+  await o.tocca(f, trova(o, f, /^La tua richiesta/), 'inizia la stagione'); await o.tocca(f, trova(o, f, /^Continua/));
+  await o.tocca(f, trova(o, f, /^Adatta questa scheda/)); const g = cima(o);
+  assert.match(testo(o, g), /Scheda da stagione/); assert.match(testo(o, g), /Durante le gare la palestra serve a mantenere/);
+  await o.tocca(g, o.pagine.get(g).fatto.azione);
+  assert.deepEqual(o.errori, []); assert.ok(serie() < n); assert.equal(fase(), 'In stagione');
+  assert.ok(attiva(o, p).changeLog.every((c) => c.stagione === 'in' && c.motivoId === 'fase'));
+  await o.tocca(s, o.messaggi.filter((m) => m.tipo === 'avviso').at(-1).azione);
+  assert.equal(attiva(o, p).id, prima.id); assert.equal(fase(), 'Preparazione');
+});
+test('Oggi lo propone quando la fase cambia nel profilo, e apre gli stessi cambi', async () => {
+  const { d, p } = await inStagione(); d.kv.find((x) => x.id === 'profile').fields.faseStagione = 'In stagione';
+  d.profileHistory = [...(d.profileHistory || []), { id: 'ph', at: new Date().toISOString(), changes: [{ field: 'faseStagione', from: 'Preparazione', to: 'In stagione' }] }];
+  d.workouts = []; const prog = d.programs.find((x) => x.id === p); d.programVersions.find((x) => x.id === prog.activeVersionId).createdAt = '2026-01-10T08:00:00.000Z';
+  const o = await ospite(d); const s = await o.apri('#/oggi'); await o.tocca(s, trova(o, s, /^Altri suggerimenti/));
+  assert.match(testo(o, s), /Scheda da stagione/);
+  await o.tocca(s, trova(o, s, /^Guarda i cambi/)); assert.match(testo(o, cima(o)), /Aggiorna la scheda/); assert.deepEqual(o.errori, []);
+});

@@ -46,9 +46,9 @@ export function rigaDurata(ctx, prog, giorni) {
 
 export async function nuovoBlocco(ctx, id) {
   const { repo } = ctx;
-  const [prog, workouts, esercizi, profilo, settings, events] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents()]);
+  const [prog, workouts, esercizi, profilo, settings, events, tempi] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents(), repo.tempi()]);
   const exMap = new Map(esercizi.map((e) => [e.id, e])); const today = dateStr();
-  const { proposte, restano, nota } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: interventiDi(prog), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings });
+  const { proposte, restano, nota } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: interventiDi(prog), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings, profilo, ritmo: tempi.ritmo });
   const fatto = await ctx.foglio((c) => {
     const st = c.stato; st.on ??= proposte.map((x) => x.id); st.n ??= bloccoValido(prog.blocco) ? prog.blocco.settimane : p('blocco.settimanePredefinite');
     return { ...B.barra('Nuovo blocco', { etichetta: 'Inizia', salva: async () => {

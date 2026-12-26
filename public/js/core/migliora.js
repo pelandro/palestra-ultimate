@@ -10,11 +10,13 @@ import { contesto, volumeRiferimento, nomeMuscolo } from './obiettivi.js';
 import { confrontoVolume, eserciziPerMuscolo } from './generatore.js';
 import { durataSeduta } from './durata.js';
 import { alternativePerMotivo } from './sostituzione.js';
+import { ritornoAllaForza } from './stallo.js';
 import { volumeFrazionario, muscoliDi, monoarticolare } from './muscoli.js';
 import { qualitaDi } from './qualitaAtletiche.js';
 import { ruoloDi } from './catalog.js';
 import { elenca } from './priorita.js';
 import { daysBetween } from './dates.js';
+import { cambioStagione, cambioLivello } from './adattaFase.js';
 import { p } from './parametri.js';
 import { preferenzeAttive, nonProporre, chiaveCambio, chiaveDecisione, rispostaEsercizi, cheRispondono } from './memoria.js';
 
@@ -58,9 +60,10 @@ export function anteprimaCambi({ program, version = versioneAttiva(program), var
 // Restituisce {cambi: [{id, titolo, perche, dati, affidabilita, effetti, variazioni, rifiuto}], altri, nota}. `rifiuto`: la chiave da
 // ricordare se l'utente spegne quel cambio (core/memoria.js); assente per cali, tempo e attrezzi. `altri`: quanti cambi utili restano
 // fuori dal limite. `misure`: {ritmo, sostenuto, gare, oggi}, come per i controlli della scheda. `solo`: una richiesta precisa dell'utente
-// ({ cresce: [muscoli], cala: [muscoli] } oppure { durata: true }): si propone solo quello, il resto della scheda non si tocca (0.67).
-export function miglioraScheda({ program, version = versioneAttiva(program), exMap, workouts = [], profilo = {}, events = [], settings = {}, oggi, misure = {}, solo = null }) {
-  const stato = contestoScheda({ program, version, exMap, workouts, events, settings, oggi });
+// ({ cresce: [muscoli], cala: [muscoli] }, { durata: true } oppure { momento: true }, il passaggio di stagione o di esperienza): si propone solo quello, il resto della scheda non si tocca (0.67).
+// `storico`: { profilo, modifiche }, il profilo salvato e le sue modifiche: serve a sapere per quale fase è nata la scheda (core/adattaFase.js).
+export function miglioraScheda({ program, version = versioneAttiva(program), exMap, workouts = [], profilo = {}, events = [], settings = {}, oggi, misure = {}, solo = null, storico = null }) {
+  const stato = contestoScheda({ program, version, exMap, workouts, events, settings, oggi, profilo, ritmo: misure.ritmo || 1 });
   const ctx = contesto(profilo, {}, { oggi, ...misure });
   const riferimento = volumeRiferimento(ctx);
   const esercizi = [...exMap.values()];
@@ -107,6 +110,25 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   const presenti = () => sessioni.flatMap((s) => s.exercises.map((x) => x.exerciseId));
   const nomePe = (id) => exMap.get(voci().find((x) => x.pe.id === id)?.pe.exerciseId)?.name || '';
   const libera = (pe) => !toccate.has(pe.id);
+
+  // 0) la stagione è cambiata, o i primi mesi sono passati: un cambio solo per tutta la scheda. Ogni ritocco si prova e resta fuori se
+  //    allunga la seduta, apre un problema o (togliendo) porta un muscolo sotto il suo riferimento
+  const momento = (m) => {
+    if (!m) return;
+    const tenute = []; let esito = null; const v0 = volume(sessioni);
+    for (const g of m.gruppi) {
+      if (g[0].tipo === 'aggiungi' && tenute.some((x) => x.tipo === 'aggiungi' && x.aExerciseId === g[0].aExerciseId)) continue; // la seconda seduta di prevenzione è una
+      const togli = g.every((x) => x.tipo === 'serie' && x.delta < 0);
+      const e = prova([...tenute, ...g], (dopo) => { if (!togli) return true; const v = volume(dopo); return Object.keys(riferimento).every((k) => (v[k] || 0) >= riferimento[k].min || (v[k] || 0) >= (v0[k] || 0)); });
+      if (e) { tenute.push(...g); esito = e; }
+    }
+    if (esito) accetta({ id: m.id, titolo: m.titolo, perche: m.perche, dati: m.dati, affidabilita: m.affidabilita, variazioni: tenute, ...(m.profilo ? { profilo: m.profilo } : {}) }, esito);
+  };
+  if (!solo || solo.momento) {
+    const dati = { program, interventi: stato.interventi, exMap, profilo, storico, events, workouts, ctx, oggi, misure };
+    momento(cambioStagione({ ...dati, sessions: sessioni }));
+    momento(cambioLivello({ ...dati, sessions: sessioni }));
+  }
 
   // 1) ciò che non si può fare o che hai detto di evitare: un altro esercizio con lo stesso scopo
   const daCambiare = new Map(); // un esercizio che torna in più sedute si cambia ovunque con lo stesso
@@ -232,7 +254,7 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   const recente = (m) => stato.interventi.some((c) => c.at && daysBetween(c.at.slice(0, 10), oggi) < p('migliora.attesaGiorni') && c.motivoId === 'nuova-capacita' && c.motivo?.toLowerCase().includes(nomeMuscolo(m).toLowerCase()));
   let inAttesa = false;
   const pieni = []; // muscoli scelti per cui non entra altro
-  if (aumenti && ctx.stagione !== 'pausa' && !solo?.durata) {
+  if (aumenti && ctx.stagione !== 'pausa' && !solo?.durata && !solo?.momento) {
     const righe = confrontoVolume({ sessions: sessioni }, exMap, riferimento).filter((v) => v.mancano > 0 && (!solo || solo.cresce?.includes(v.muscolo)));
     const scoperto = (v) => !ctx.mantenere.includes(v.muscolo) && v.previsto < v.obiettivo * p('qualita.coperturaPct') / 100;
     for (const v of [...righe.filter((x) => x.crescere), ...righe.filter((x) => !x.crescere && scoperto(x))]) {
@@ -255,13 +277,19 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
       variazioni: [...meno].map(([peId, delta]) => ({ tipo: 'serie', peId, delta, motivoId: 'esigenze', motivo: `Basta mantenere ${nomeMuscolo(m).toLowerCase()}` })) }, (sess) => (volume(sess)[m] || 0) < ora);
   }
 
+  // 4b) un esercizio di forza portato a ripetizioni più alte contro uno stallo torna alla sua fascia dopo un blocco (core/stallo.js)
+  if (aumenti && !solo) for (const { pe, ex } of voci()) {
+    const torna = libera(pe) && decisione.get(pe.id)?.azione !== 'cala' ? ritornoAllaForza({ pe, interventi: stato.interventi, oggi }) : null;
+    if (torna) tentativo({ id: `forza:${pe.id}`, rifiuto: `fascia:${pe.exerciseId}`, titolo: `${ex.name}: di nuovo ${torna.repsMin}–${torna.repsMax} ripetizioni`, perche: `Da ${torna.settimane} settimane lavora a ripetizioni più alte per cambiare stimolo. La forza cresce soprattutto con carichi alti.`, dati: 'Modifiche della scheda', affidabilita: 'media', variazioni: [{ tipo: 'ripetizioni', peId: pe.id, repsMin: torna.repsMin, repsMax: torna.repsMax, motivoId: 'stallo', motivo: 'Torna alla fascia di forza' }] }, () => true);
+  }
+
   // 5) fermi da settimane: il passo proposto dalla diagnosi dello stallo (una serie, poi la fascia, poi una variante)
   if (aumenti && !solo) for (const { pe, ex, ruolo } of voci()) {
     const d = decisione.get(pe.id);
     if (d?.azione !== 'varia' || !d.stallo || !libera(pe)) continue;
     const base = { rifiuto: chiaveDecisione(d), id: `fermo:${pe.id}`, perche: d.motivo, dati: `Ultime ${d.sedute} sedute di ${ex.name}`, affidabilita: d.sicurezza || 'bassa' };
     const v = (x) => ({ peId: pe.id, motivoId: 'stallo', motivo: 'Fermo da settimane', ...x });
-    if (d.proposta?.tipo === 'serie') tentativo({ ...base, titolo: `${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`, variazioni: [v({ tipo: 'serie', delta: d.proposta.delta })] }, () => true);
+    if (d.proposta?.tipo === 'serie') tentativo({ ...base, titolo: `${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`, variazioni: [v({ tipo: 'serie', delta: d.proposta.delta })] }, () => !stato.postoPer(pe, sessioni));
     else if (d.proposta?.tipo === 'ripetizioni') tentativo({ ...base, titolo: `${ex.name}: ${d.proposta.repsMin}–${d.proposta.repsMax} ripetizioni`, variazioni: [v({ tipo: 'ripetizioni', repsMin: d.proposta.repsMin, repsMax: d.proposta.repsMax })] }, () => true);
     else if (d.proposta?.tipo === 'sostituisci' && ruolo === 'complementare') {
       alternativePerMotivo({ ex, esercizi, motivo: 'fermo', attrezzi: profilo.attrezzatura || [], evita: [...evita, ...stato.interventi.filter((c) => c.tipo === 'sostituisci').map((c) => c.daId)], presenti: presenti(), preferiti, rispondono })
@@ -295,7 +323,8 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
       pochi.length ? `Per ${nomi(pochi)} la scheda ha già poche serie: vale per le prossime proposte.` : null,
       sopra.length ? `Per ${nomi(sopra)} le serie arrivano da esercizi principali o già ridotti al minimo, che restano: vale per le prossime proposte.` : null].filter(Boolean).join(' ') || null;
   };
-  const nota = solo && !solo.durata ? risposta()
+  const nota = solo?.momento ? (cambi.length ? null : 'La scheda va già bene così per questa fase: resta com\'è.')
+    : solo && !solo.durata ? risposta()
     : cambi.length || oltre ? [oltre, stretto].filter(Boolean).join(' ') || null
       : solo?.durata ? `Le sedute stanno già in ${ctx.minuti} minuti: non c'è niente da togliere.`
         : !aumenti ? ferma

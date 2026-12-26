@@ -3,7 +3,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-EbVxEdVmNuknB58Pl3iAtKv/GYjxv1aSEM0FmGIInvY='; connect-src 'self' https://*.workers.dev; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-U20w9UHQRD+5JoJwuYvdgiwUtemJ0dfnAJ2cr4rJ3Uc='; connect-src 'self' https://*.workers.dev; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
 # La pagina e il service worker non devono restare in cache: così gli aggiornamenti arrivano sempre.
 /

@@ -8,6 +8,7 @@ import { durataScheda, nuovoBlocco } from './blocco.js';
 import { diario } from './recupero.js';
 import { ricorda } from './memoria.js';
 import { cheCosaCambiare } from './richieste.js';
+import { migliora } from './migliora.js';
 import { loadData } from '../../../public/js/ui/azioni.js';
 import { p } from '../../../public/js/core/parametri.js';
 import * as B from '../blocchi.js';
@@ -22,6 +23,7 @@ export function azione(ctx, a) {
     durata: async () => durataScheda(ctx, await ctx.repo.getProgram(a.programma)), 'settimana-modificata': async () => rigaSettimana(ctx, await loadData(ctx.repo), a.data)?.azione(),
     'peso-salute': async () => { await ctx.repo.saveProfile({ pesoKg: a.kg }); ctx.avviso('Peso aggiornato nel profilo'); },
     'evento-salute': async () => { const e = await ctx.repo.saveEvent(a.evento); ctx.avviso(`${a.evento.type === 'corsa' ? 'Corsa' : 'Ultimate'} aggiunta al calendario`); ctx.vai(`#/attivita/${e.id}`); },
+    momento: () => migliora(ctx, a.programId, { titolo: 'Aggiorna la scheda', solo: { momento: true } }), // la stagione o l'esperienza sono cambiate
     esegui: () => a.esegui?.(ctx),
   }[a.tipo];
   if (!f) throw new Error(`Azione sconosciuta: ${a.tipo}`);

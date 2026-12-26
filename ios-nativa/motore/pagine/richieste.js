@@ -48,7 +48,7 @@ function esegui(ctx, a, x) {
   const conPrevista = (fn) => { const o = prevista(); return o ? fn(ctx, o).then(() => ctx.render()) : ctx.avviso(a.data ? 'In quel giorno non c\'è una seduta prevista.' : 'Non ci sono sedute previste nei prossimi giorni.'); };
   const guida = (patch) => ctx.vai(`#/schede/guidata${Object.keys(patch).length ? `?da=${encodeURIComponent(JSON.stringify(patch))}` : ''}`);
   const fai = {
-    migliora: () => migliora(ctx, prog.id),
+    migliora: () => migliora(ctx, prog.id, { patch: a.patch || null, solo: a.solo || null, ...(a.solo?.momento ? { titolo: 'Adatta la scheda' } : {}) }),
     crescere: () => migliora(ctx, prog.id, { titolo: a.muscoli.length ? 'Far crescere' : 'Basta mantenere', patch: { ...(a.muscoli.length ? { muscoliCrescere: a.muscoli } : {}), ...(a.mantenere.length ? { muscoliMantenere: a.mantenere } : {}) }, solo: { cresce: a.muscoli, cala: a.mantenere } }),
     tempoSempre: () => migliora(ctx, prog.id, { titolo: `Sedute da ${a.minuti} minuti`, patch: { minutiSeduta: a.minuti }, solo: !Number(profilo.minutiSeduta) || a.minuti < Number(profilo.minutiSeduta) ? { durata: true } : null }),
     esercizio: () => cambiaEsercizio(ctx, a, x), aggiungi: () => anteprima(ctx, x, { titolo: 'Aggiungi un esercizio', variazioni: [{ tipo: 'aggiungi', aSessionId: a.sessionId, aExerciseId: a.exId, motivoId: 'esigenze', motivo: 'Richiesta tua' }] }),

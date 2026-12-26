@@ -106,7 +106,7 @@ const finoAllaPausa = (sedute, dal) => {
  * `interventi`: interventiDi(program). Solo lavori di forza: per salti, prevenzione, core e tenute restare uguali è normale.
  */
 export function esitiModifiche({ interventi = [], version, programId, workouts = [], exMap, oggi }) {
-  const utili = interventi.filter((c) => c.at && MISURABILI.includes(c.tipo) && giornoDi(c) <= oggi && andamentoSignificativo(exMap.get(c.aId)));
+  const utili = interventi.filter((c) => c.at && !c.stagione && MISURABILI.includes(c.tipo) && giornoDi(c) <= oggi && andamentoSignificativo(exMap.get(c.aId)));
   const storie = new Map();
   const sedute = (exId, sessionId) => {
     const k = `${exId}|${sessionId}`;

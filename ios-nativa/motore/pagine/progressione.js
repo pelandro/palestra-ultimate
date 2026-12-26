@@ -37,7 +37,7 @@ export async function vista(ctx, { id }) {
   if (!prog || prog.eliminata) return { titolo: 'Progressione', blocchi: [B.vuoto('info', 'Scheda non trovata', 'Forse è stata eliminata.')] };
   const [exList, workouts, events, settings, profilo, tempi] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings(), repo.getProfile(), repo.tempi()]);
   const exMap = new Map(exList.map((e) => [e.id, e])); const v = prog.active; const oggi = dateStr();
-  const { decisioni, fase, interventi, esiti, faticaDiffusa } = contestoScheda({ program: prog, version: v, exMap, workouts, events, settings, oggi });
+  const { decisioni, fase, interventi, esiti, faticaDiffusa } = contestoScheda({ program: prog, version: v, exMap, workouts, events, settings, oggi, profilo, ritmo: tempi.ritmo });
   const testa = { titolo: 'Progressione', sotto: prog.name, tono: 'gym' };
   const avvisoFase = { ...B.avviso('calendario', fase.etichetta), info: [fase.indicazione, ...fase.note] };
   if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) return { ...testa, blocchi: [avvisoFase, B.vuoto('progressi', 'Ancora nessuna seduta svolta', 'Dopo almeno due sedute con carichi e sforzo registrati qui compaiono le indicazioni, esercizio per esercizio.')] };
