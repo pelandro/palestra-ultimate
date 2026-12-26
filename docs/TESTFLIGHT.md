@@ -9,6 +9,12 @@ La stessa app web (`public/`) dentro un involucro iOS nativo (Capacitor), per in
 - `ios-app/scripts/asc.mjs`: due piccoli controlli sull'API di App Store Connect (la chiave funziona e l'app esiste; gruppo interno di TestFlight). Solo Node, nessuna dipendenza.
 - `public/js/ui/piattaforma.js`: le poche differenze quando l'app gira nell'involucro (condivisione dei file, «installata», aggiornamenti).
 
+## Due app, una scheda sola
+
+In «Run workflow» la voce **Quale app caricare** decide che cosa va su TestFlight: `involucro` (questa pagina) o `nativa` ([`NATIVA.md`](NATIVA.md)). Hanno lo stesso identificativo: la nativa **sostituisce** l'involucro sul telefono e al primo avvio ne copia i dati, senza cancellarli. Prima di provarla fai un backup.
+
+La nativa usa in più un **gruppo di app** (`group.it.palestraultimate.app`, per i widget). La firma automatica dovrebbe crearlo; se la build si ferma con «App Groups», in developer.apple.com → Identifiers crea il gruppo con quel nome e accendilo sui due identificativi (`it.palestraultimate.app` e `it.palestraultimate.app.widgets`).
+
 ## Una volta sola
 
 1. **Identificativo dell'app.** In `ios-app/capacitor.config.json` c'è `appId`: `it.palestraultimate.app` è un esempio. Se non lo hai già usato, puoi lasciarlo; altrimenti cambialo (lettere minuscole e punti) **prima** del passo 2. Il flusso lo usa da solo.

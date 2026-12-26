@@ -1,0 +1,84 @@
+# L'app nativa. Il progetto Xcode si genera con XcodeGen (`xcodegen generate`) e non sta nel repository: qui si legge tutto.
+# Prima serve il motore: `cd motore && npm ci && npm run costruisci` (scrive App/Risorse/motore.js e figure.json).
+name: Palestra
+options:
+  bundleIdPrefix: it.palestraultimate
+  deploymentTarget: { iOS: '17.0' }
+  developmentLanguage: it
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: 'YES'
+packages:
+  Nucleo: { path: Nucleo }
+targets:
+  Palestra:
+    type: application
+    platform: iOS
+    sources: [App, Condivisi]
+    dependencies:
+      - package: Nucleo
+      - target: PalestraWidget
+    info:
+      path: generati/App-Info.plist
+      properties:
+        CFBundleDisplayName: Palestra
+        CFBundleDevelopmentRegion: it
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes: [{ CFBundleURLName: it.palestraultimate.app, CFBundleURLSchemes: [palestra] }]
+        ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+        NSSupportsLiveActivities: true
+        NSHealthShareUsageDescription: Se lo accendi in Profilo, Palestra legge il peso corporeo e gli allenamenti di corsa e Ultimate, per proporli senza riscriverli. I dati restano sul telefono.
+        NSHealthUpdateUsageDescription: Se lo accendi in Profilo, Palestra scrive in Salute l'allenamento di forza con inizio e fine, senza calorie stimate.
+        UILaunchScreen: { UIColorName: Fondo }
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements:
+      path: generati/App.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.security.application-groups: [group.it.palestraultimate.app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.palestraultimate.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: '1,2'
+  PalestraWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Condivisi]
+    info:
+      path: generati/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: Palestra
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: generati/Widget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.it.palestraultimate.app]
+    settings:
+      base:
+        # lo stesso identificativo dell'estensione già in uso: i profili di firma esistono
+        PRODUCT_BUNDLE_IDENTIFIER: it.palestraultimate.app.widgets
+        TARGETED_DEVICE_FAMILY: '1,2'
+  ProveInterfaccia:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Prove/Interfaccia]
+    dependencies: [{ target: Palestra }]
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: 'YES', PRODUCT_BUNDLE_IDENTIFIER: it.palestraultimate.prove }
+schemes:
+  Palestra:
+    build:
+      targets: { Palestra: all, ProveInterfaccia: [test] }
+    test: { targets: [ProveInterfaccia] }

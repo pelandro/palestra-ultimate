@@ -1,0 +1,47 @@
+// Dati di prova: un atleta inventato, con undici settimane di storia fino a oggi. Nessun dato vero. Li usano le prove del motore e
+// le schermate nel simulatore (node prove/dati.mjs > file.json).
+import { generaBozza } from '../../../public/js/core/generatore.js';
+import { CATALOGO, CATALOGO_MAP as M } from '../../../public/js/core/catalog.js';
+import { memoryBackend } from '../../../public/js/data/backends.js';
+import { createRepo } from '../../../public/js/data/repo.js';
+import { startFromProgram } from '../../../public/js/data/sessione.js';
+import { finishWorkout } from '../../../public/js/core/workout.js';
+import { addDays, dateStr, weekStart, isoWeekday } from '../../../public/js/core/dates.js';
+
+export const PROFILO = { nome: 'Atleta Prova', annoNascita: '1998', altezzaCm: '180', pesoKg: '78', esperienzaPalestra: 'intermedio', sport: 'ultimate', obiettivoPrimario: 'Prestazione nello sport', priorita: ['forza', 'velocita'], giorniCampo: [2, 4], sedutePerSettimana: '3', minutiSeduta: '70', attrezzatura: ['bilanciere', 'manubri', 'rack', 'panca', 'cavi', 'macchina', 'corpo', 'trazioni', 'box', 'elastici', 'kettlebell'] };
+
+export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = false, collegato = false } = {}) {
+  let seme = 7; const caso = () => { seme = (Math.imul(seme, 1103515245) + 12345) & 0x7fffffff; return seme / 0x7fffffff; };
+  const back = memoryBackend(); const repo = createRepo(back); const { validaProfilo } = await import('../../../public/js/core/profile.js');
+  const pro = {}; for (const [k, v] of Object.entries(PROFILO)) if (validaProfilo({ ...pro, [k]: v }).ok) pro[k] = v;
+  await repo.saveProfile(pro); const profilo = await repo.getProfile();
+  const bozza = generaBozza({ profilo, esercizi: CATALOGO }); const inizio = addDays(weekStart(oggi), -7 * settimane);
+  const g = [1, 3, 5]; const sessions = bozza.draft.sessions.map((s, i) => ({ ...s, weekdays: [g[i % 3]] }));
+  const vecchia = await repo.createProgram({ name: 'Scheda di prova', sessions: sessions.slice(0, 2) });
+  const { program } = await repo.createProgram({ name: 'Forza e campo', goal: 'Più forza senza perdere velocità', sessions });
+  await repo.setCurrentProgram(program.id, inizio); await repo.archiveProgram?.(vecchia.program.id);
+  const forza = new Map(); const prog = await repo.getProgram(program.id);
+  for (let i = 0; i <= settimane; i++) {
+    const lun = addDays(inizio, i * 7);
+    for (const s of prog.active.sessions) {
+      const date = addDays(lun, s.weekdays[0] - 1); if (date >= oggi || caso() < 0.1) continue;
+      const w = await startFromProgram(repo, prog.id, prog.active.id, s.id, { date, plannedDate: date, now: `${date}T17:00:00.000Z` });
+      const entries = w.entries.map((e) => { const ex = M.get(e.exerciseId); const kg = Math.round((forza.get(e.exerciseId) ?? 20 + caso() * 50) / 2.5) * 2.5; forza.set(e.exerciseId, kg * (1 + 0.012 * caso()));
+        return { ...e, sets: e.sets.map((x) => ({ ...x, ...(ex.measure.startsWith('kg') ? { load: kg, autoLoad: false, autoBodyweight: false } : {}), ...(ex.measure.endsWith('time') ? { durationSec: e.plan?.durationMax ?? 30 } : { reps: (e.plan?.repsMax ?? 10) - (caso() < 0.3 ? 1 : 0) }), ...(ex.categoria === 'mobilita' ? {} : { rpe: 7 + Math.round(caso() * 3) / 2 }), done: true, doneAt: `${date}T17:30:00.000Z` })) }; });
+      await repo.saveWorkout({ ...finishWorkout({ ...w, entries }, caso() < 0.12 ? 'parziale' : 'completata', `${date}T18:05:00.000Z`), sessionRpe: 6 + Math.round(caso() * 3) });
+    }
+    for (const wd of [2, 4]) { const date = addDays(lun, wd - 1); if (date < oggi && caso() > 0.2) await repo.saveEvent({ type: 'ultimate', date, status: 'svolto', plannedMin: 100, actual: { durationMin: 95 + Math.round(caso() * 25), rpe: 6 + Math.round(caso() * 2), note: '' } }); }
+  }
+  await repo.saveEvent({ type: 'torneo', title: 'Torneo di prova', date: addDays(oggi, -23), endDate: addDays(oggi, -22), status: 'svolto', dailyActual: { [addDays(oggi, -23)]: { games: 4, durationMin: 160, rpe: 8, note: '' } }, priority: 'B' });
+  await repo.saveEvent({ type: 'torneo', title: 'Campionato', date: addDays(oggi, 19), endDate: addDays(oggi, 20), status: 'programmato', priority: 'A', gamesPlanned: 6, location: 'Rimini' });
+  await repo.saveEvent({ type: 'corsa', date: addDays(oggi, -3), status: 'svolto', orologio: { durataMin: 41, distanzaM: 7850, fcMedia: 151, fcMax: 176, n: 1 }, origine: 'orologio', garminIds: ['900001'], actual: { durationMin: 41, rpe: null, note: '' } });
+  await repo.saveEvent({ type: 'ultimate', date: addDays(oggi, 1), status: 'programmato', plannedMin: 110, time: '19:30' });
+  for (const [k, vals] of [['sprint_20', [3.21, 3.17, 3.12]], ['cmj', [41, 42.5, 44]]]) for (const [i, v] of vals.entries()) await repo.saveTest({ typeId: k, date: addDays(oggi, -70 + i * 30), value: v });
+  for (let i = 1; i < 24; i += 2) await repo.saveRecovery({ date: addDays(oggi, -i), sonno: 3 + (i % 3 ? 1 : 0), stanchezza: 2 + (i % 4 ? 0 : 1), indolenzimento: 2, recupero: 4, note: '' });
+  const giorni = []; for (let i = 50; i >= 1; i--) { const date = addDays(oggi, -i); giorni.push({ id: `garmin-${date}`, tipo: 'garmin-giorno', date, restingHr: 50 + Math.round(caso() * 4), hrvNotte: 60 + Math.round(caso() * 12), sonnoSec: 24000 + Math.round(caso() * 5000), stress: 25 + Math.round(caso() * 10), aggiornatoAl: `${oggi}T06:00:00.000Z`, ...(i === 3 ? { attivita: [{ id: '900001', tipo: 'running', inizio: `${date}T07:00:00`, durataMin: 41, distanzaM: 7850, fcMedia: 151, fcMax: 176 }] } : {}) }); }
+  await repo.saveGarminGiorni(giorni);
+  if (inCorso) { const s = prog.active.sessions[(isoWeekday(oggi) - 1) % prog.active.sessions.length]; await startFromProgram(repo, prog.id, prog.active.id, s.id, { date: oggi, plannedDate: oggi }); }
+  void collegato;
+  return back.dump();
+}
+if (process.argv[1]?.endsWith('dati.mjs')) process.stdout.write(JSON.stringify(await datiDiProva({ inCorso: process.argv.includes('--in-corso') })));
