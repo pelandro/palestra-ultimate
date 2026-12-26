@@ -26,6 +26,8 @@ import { p } from '../core/parametri.js';
 import { statoBlocco, dataChiusura } from '../core/blocco.js';
 import { cardFineBlocco, cardSchedaConclusa, avvisoChiusura } from './blocco.js';
 import { suggerimentiSalute } from './salute.js';
+import { ricorda } from './memoria.js';
+import { nonProporre } from '../core/memoria.js';
 import { miniMappa } from './mappaMuscoli.js';
 import { volumeFrazionario } from '../core/muscoli.js';
 import { anello } from './anelli.js';
@@ -90,7 +92,7 @@ function hintCard(ctx, s) {
           why.hidden = !why.hidden; testo.classList.toggle('breve', why.hidden);
           ev.currentTarget.setAttribute('aria-expanded', String(!why.hidden));
         } }, 'Perché?'))),
-    h('button', { class: 'iconbtn ghost neutro sm x', 'aria-label': 'Chiudi il suggerimento', onClick: async () => { await ctx.repo.dismissHint(s.id); ctx.render(); } }, icon('chiudi')));
+    h('button', { class: 'iconbtn ghost neutro sm x', 'aria-label': 'Chiudi il suggerimento', onClick: async () => { await ctx.repo.dismissHint(s.id); ctx.render(); if (s.rifiuto) ricorda(ctx, { rifiutate: [s.rifiuto] }); } }, icon('chiudi')));
 }
 
 
@@ -368,7 +370,7 @@ export async function view(ctx) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
     const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo }) : null;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo, rifiutati: nonProporre(data.settings) }) : null;
     const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: data.settings.dismissedHints || [], today, tenuta });
     if (proposta) hints.push(proposta);
   }

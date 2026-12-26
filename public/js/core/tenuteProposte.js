@@ -55,14 +55,14 @@ export function tenutaGara({ session, exMap, events = [], today, profile = {} })
 
 // La proposta che cambia la scheda (al massimo una), o null. `interventi`: le voci di changeLog della scheda: un esercizio
 // già aggiunto o tolto non si ripropone. `novita`: falso vicino a una gara o dopo un torneo.
-export function tenutaScheda({ version, programId, exMap, profile = {}, workouts = [], interventi = [], novita = true, ritmo = 1 }) {
+export function tenutaScheda({ version, programId, exMap, profile = {}, workouts = [], interventi = [], novita = true, ritmo = 1, rifiutati = [] }) {
   if (!novita || !version?.sessions?.length) return null;
   const svolte = workouts.filter((w) => isCounted(w) && w.source?.programId === programId).length;
   if (svolte < p('progressione.sedute')) return null; // prima si prova la scheda com'è
   const tutti = version.sessions.flatMap((s) => s.exercises.map((pe) => ({ s, pe, ex: exMap.get(pe.exerciseId) }))).filter((x) => x.ex);
   const nuovo = (id) => {
     const ex = exMap.get(id);
-    return usabile(ex, profile) && !presente(version, id) && !interventi.some((c) => c.aId === id || c.daId === id) ? ex : null;
+    return usabile(ex, profile) && !rifiutati.includes(id) && !presente(version, id) && !interventi.some((c) => c.aId === id || c.daId === id) ? ex : null;
   };
   const minuti = Number(profile.minutiSeduta) || 0;
   const durata = (exercises) => durataSeduta({ exercises }, exMap, { ritmo }).secondi / 60;

@@ -1,6 +1,8 @@
 // «Nuovo blocco»: la stessa scheda riparte. Si legge che cosa resta, si accendono o spengono i pochi cambi proposti (ognuno con il
 // perché) e si sceglie la durata. Nasce una versione nuova solo se qualcosa cambia; carichi e storia seguono gli esercizi.
 import { h } from './dom.js';
+import { ricorda } from './memoria.js';
+import { chiaviAccettate, AVVISO_PREFERENZA } from '../core/memoria.js';
 import { openSheet, sheetBar, section, list, cell, segmented, switchEl, toast } from './kit.js';
 import { interventiDi } from '../core/contestoDecisione.js';
 import { preparaNuovoBlocco } from '../core/nuovoBlocco.js';
@@ -31,7 +33,8 @@ export async function apriNuovoBlocco(ctx, id) {
         testo = `Nuovo blocco iniziato con la versione ${v.number}. La precedente resta.`;
       }
       await repo.impostaBlocco(prog.id, { settimane, scarico: !!prog.blocco?.scarico, inizio: today }, prog.chiusura?.tipo === 'blocco' ? { chiusura: { tipo: 'blocco' } } : {});
-      close(); toast(testo); ctx.render();
+      const { nuove } = await ricorda(ctx, { accettate: chiaviAccettate(scelte.map((x) => x.variazione), (peId) => prog.active.sessions.flatMap((s) => s.exercises).find((x) => x.id === peId)?.exerciseId), rifiutate: proposte.filter((x) => !accese.has(x.id)).map((x) => x.rifiuto) }, { avvisa: false });
+      close(); toast(nuove.length ? `${testo} ${AVVISO_PREFERENZA}` : testo); ctx.render();
     };
     return h('div', null, sheetBar('Nuovo blocco', { onCancel: cancel, onDone: salva, doneLabel: 'Inizia' }),
       section('Quanto dura?', {}, segmented(BLOCCHI_SETTIMANE.map((n) => [n, `${n} sett.`]), settimane, (v) => { settimane = v; }, 'Durata del blocco')),

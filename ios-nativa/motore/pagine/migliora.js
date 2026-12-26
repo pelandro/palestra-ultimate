@@ -5,6 +5,7 @@ import { controlliProgramma } from '../../../public/js/core/qualitaProgramma.js'
 import { volumeSostenuto } from '../../../public/js/core/sostenuto.js';
 import { gareVicine } from '../../../public/js/core/fase.js';
 import { dateStr } from '../../../public/js/core/dates.js';
+import { ricorda } from './memoria.js';
 import * as B from '../blocchi.js';
 
 export async function migliora(ctx, id) {
@@ -24,7 +25,8 @@ export async function migliora(ctx, id) {
       const prima = new Set(controlla(prog.active.sessions).map((k) => k.id)); const nuovo = scelti.length < cambi.length ? controlla(res.sessions).find((k) => !prima.has(k.id)) : null;
       if (nuovo && !(await ctx.chiedi({ titolo: 'Applicare comunque?', testo: `Dopo i cambi: ${nuovo.testo}`, ok: 'Applica' }))) return null;
       const v = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Scheda migliorata', origin: 'progressione', changeLog: res.changeLog });
-      ctx.avviso(`Versione ${v.number} creata`, { fn: () => repo.annullaVersione(prog.id, v.id, prog.active.id) });
+      const { nota: imparata, annulla } = await ricorda(ctx, { version: prog.active, variazioni: scelti.flatMap((x) => x.variazioni), rifiutate: cambi.filter((x) => !st.on.includes(x.id)).map((x) => x.rifiuto) });
+      ctx.avviso(`Versione ${v.number} creata${imparata ? `. ${imparata}` : ''}`, { fn: async () => { if (await repo.annullaVersione(prog.id, v.id, prog.active.id)) await annulla(); } });
       return c.chiudi(true);
     };
     return { ...B.barra('Migliora la scheda', cambi.length ? { etichetta: 'Applica', salva } : {}), blocchi: [

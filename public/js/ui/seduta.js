@@ -26,6 +26,7 @@ import { correzioneOggi, annullaCorrezione } from '../core/correzioneSerie.js';
 import { setText, serieRaggruppate, effortText, showExercise, undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
+import { nonProporre } from '../core/memoria.js';
 import { usaDischi, dischiPerLato, testoDischi, normalizzaDischi, BARRA_PREDEFINITA, DISCHI_PREDEFINITI } from '../core/dischi.js';
 import { rampaRiscaldamento } from '../core/rampa.js';
 import { p as par } from '../core/parametri.js';
@@ -1279,7 +1280,7 @@ export async function view(ctx, { id }) {
     const ex = exMap.get(e.exerciseId);
     // prima le alternative scritte nella scheda, poi quelle tipizzate del catalogo (simili, stesso movimento, più facili…)
     const prefer = preferitiPerSostituzione(ex, [...exMap.values()], { alternativeScheda: e.plan?.alternatives || [], attrezzi: profiloSeduta.attrezzatura || [], evita: profiloSeduta.eserciziEvitati || [] });
-    const scelta = await scegliSostituto(repo, { ex, esercizi: [...exMap.values()], profilo: profiloSeduta, preferiti: settings.preferiti || [], prefer, presenti: w.entries.filter((x) => !(x.skipped && x.skipReason === 'sostituito')).map((x) => x.exerciseId) });
+    const scelta = await scegliSostituto(repo, { ex, esercizi: [...exMap.values()], profilo: profiloSeduta, preferiti: settings.preferiti || [], nonProposti: nonProporre(settings), prefer, presenti: w.entries.filter((x) => !(x.skipped && x.skipReason === 'sostituito')).map((x) => x.exerciseId) });
     if (!scelta) return;
     const pick = scelta.ex;
     exMap.set(pick.id, pick);

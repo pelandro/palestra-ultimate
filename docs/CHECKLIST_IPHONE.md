@@ -31,6 +31,9 @@ Provate solo nel browser simulato, mai su un iPhone vero.
 - [ ] **Muscoli da far crescere** (0.64): nella guida, passo «Obiettivo», i muscoli si scelgono con il pollice; scegliendo lo stesso muscolo nell'altro elenco, esce dal primo.
 - [ ] **Le prossime settimane** (0.65): con un torneo in calendario le tre righe si leggono per intero nel Calendario; «Applica» e «Annulla» funzionano; la stessa proposta sta nella pagina del torneo.
 - [ ] **Sposta e Salta** (0.65): i tre giorni consigliati vanno a capo bene e la nota cambia con il giorno; dopo «Salta» il messaggio lungo si legge tutto prima di sparire.
+- [ ] **Dopo i cambi** (0.66): in Progressione le frasi si leggono per intero e la parola a destra («↑ Salito», «? Non si capisce») non le schiaccia.
+- [ ] **Preferenze imparate** (0.66): Profilo → Impostazioni, «Togli» si tocca bene; chiudendo in Oggi una proposta già rifiutata due volte compare il messaggio con «Annulla».
+- [ ] **Confronta due schede** (0.66): con cinque voci nel selettore («4 sett.» … «Schede») le scritte stanno su una riga.
 - [ ] **Migliora questa scheda** (0.64): il pannello scorre bene con tre cambi e «Che cosa sposta» aperto; «Annulla» riporta la scheda a prima.
 
 ## 0000000000000. Novità della 0.60.0

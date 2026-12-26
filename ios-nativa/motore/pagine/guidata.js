@@ -5,6 +5,7 @@ import { generaBozza, alternativePosto, sostituisciInBozza } from '../../../publ
 import { NOMI_CONTRASTI } from '../../../public/js/core/priorita.js';
 import { livelloAtleta } from '../../../public/js/core/prescrizione.js';
 import { volumeSostenuto } from '../../../public/js/core/sostenuto.js';
+import { opzioniMemoria } from '../../../public/js/core/memoria.js';
 import { conflittiCalendario, gareVicine } from '../../../public/js/core/fase.js';
 import { occurrences } from '../../../public/js/core/pianificazione.js';
 import { durataSeduta, NOTA_DURATA } from '../../../public/js/core/durata.js';
@@ -36,7 +37,7 @@ export async function guidata(ctx) {
     const r = {}; for (const k of CHIAVI) r[k] = Array.isArray(profilo[k]) ? [...profilo[k]] : (profilo[k] ?? '');
     r.giorniSettimana = vicino(Number(profilo.giorniSettimana) || 2, SEDUTE); r.minutiSeduta = profilo.minutiSeduta ? vicino(Number(profilo.minutiSeduta), MINUTI) : 60;
     const completo = ['obiettivoPrimario', 'sport', 'giorniSettimana', 'minutiSeduta', 'esperienzaPalestra'].every((k) => profilo[k]);
-    Object.assign(st, { r, profilo, esercizi, imp, eventi, exMap, misure, tempi, sostenuto, completo, passo: completo ? RIEPILOGO : 0, daRiep: false, toccate: [], variante: 0, struttura: null, manuali: [], ris: null, continuita: [...new Set((va?.sessions || []).flatMap((x) => x.exercises.map((e) => e.exerciseId)))] });
+    Object.assign(st, { r, profilo, esercizi, imp, memoria: opzioniMemoria({ settings: imp, workouts, exMap, oggi }), eventi, exMap, misure, tempi, sostenuto, completo, passo: completo ? RIEPILOGO : 0, daRiep: false, toccate: [], variante: 0, struttura: null, manuali: [], ris: null, continuita: [...new Set((va?.sessions || []).flatMap((x) => x.exercises.map((e) => e.exerciseId)))] });
   }
   const { r, profilo, esercizi, exMap } = st;
   const campo = sportDiCampo(SPORT_DA_TESTO[r.sport] || 'ultimate'); const stagione = r.sport !== 'Nessuno sport'; const rpe = !!r.esperienzaPalestra && r.esperienzaPalestra !== 'Nessuna o quasi';
@@ -50,7 +51,7 @@ export async function guidata(ctx) {
     st.ris = null; st.struttura = null; return ctx.render();
   };
   const genera = () => {
-    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: st.imp.preferiti || [], variante: st.variante, predefiniti: ['giorniSettimana', 'minutiSeduta'].filter((k) => !st.toccate.includes(k) && !profilo[k]), continuita: st.continuita, struttura: st.struttura }, misure: st.misure });
+    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: st.imp.preferiti || [], ...st.memoria, variante: st.variante, predefiniti: ['giorniSettimana', 'minutiSeduta'].filter((k) => !st.toccate.includes(k) && !profilo[k]), continuita: st.continuita, struttura: st.struttura }, misure: st.misure });
     const nonRimesse = [];
     for (const m of st.manuali) {
       const pe = ris.draft.sessions[m.seduta]?.exercises.find((x) => ris.meta.posti[x.id] === m.posto); const ex = exMap.get(m.exerciseId);

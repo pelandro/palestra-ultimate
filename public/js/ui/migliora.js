@@ -3,6 +3,8 @@
 import { h } from './dom.js';
 import { openSheet, sheetBar, section, list, cell, switchEl, toast, apribile, askConfirm } from './kit.js';
 import { undoToast } from './comuni.js';
+import { ricorda } from './memoria.js';
+import { chiaviAccettate, AVVISO_PREFERENZA } from '../core/memoria.js';
 import { miglioraScheda } from '../core/migliora.js';
 import { applicaVariazioni } from '../core/progressione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
@@ -30,8 +32,9 @@ export async function apriMigliora(ctx, id) {
       const nuovo = scelti.length < cambi.length ? controlla(res.sessions).find((c) => !prima.has(c.id)) : null;
       if (nuovo && !(await askConfirm({ title: 'Applicare comunque?', text: `Dopo i cambi: ${nuovo.testo}`, ok: 'Applica' }))) return;
       const v = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Scheda migliorata', origin: 'progressione', changeLog: res.changeLog });
+      const { nuove, annulla } = await ricorda(ctx, { accettate: chiaviAccettate(scelti.flatMap((x) => x.variazioni), (peId) => prog.active.sessions.flatMap((s) => s.exercises).find((x) => x.id === peId)?.exerciseId), rifiutate: cambi.filter((x) => !accesi.has(x.id)).map((x) => x.rifiuto) }, { avvisa: false });
       close();
-      undoToast(`Versione ${v.number} creata`, async () => { const ok = await repo.annullaVersione(prog.id, v.id, prog.active.id); toast(ok ? 'La scheda è quella di prima' : 'È già stata usata: torna indietro da Storia'); ctx.render(); });
+      undoToast(`Versione ${v.number} creata${nuove.length ? `. ${AVVISO_PREFERENZA}` : ''}`, async () => { const ok = await repo.annullaVersione(prog.id, v.id, prog.active.id); if (ok) await annulla(); toast(ok ? 'La scheda è quella di prima' : 'È già stata usata: torna indietro da Storia'); ctx.render(); });
       ctx.render();
     };
     return h('div', null, cambi.length ? sheetBar('Migliora la scheda', { onCancel: cancel, onDone: salva, doneLabel: 'Applica' }) : sheetBar('Migliora la scheda', { onClose: close }),

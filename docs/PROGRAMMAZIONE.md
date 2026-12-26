@@ -425,6 +425,31 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 
 Limiti: le 48 ore (MB25) sono la pratica dei tecnici, non una soglia sperimentale; le 72 ore dopo un torneo e il giorno libero prima sono scelte dell'app. L'app non prevede come starai.
 
+## Memoria: che cosa è successo e che cosa preferisci (0.66)
+
+`core/memoria.js`, approvato dall'utente. L'app usa ciò che è già registrato: niente di nuovo da scrivere. Ogni cosa imparata si vede e si toglie.
+
+**Com'è andata dopo un cambio** (`esitiModifiche`, in Progressione → «Dopo i cambi»). Per i cambi di serie, ripetizioni, recupero ed esercizio nei lavori di forza si confronta il periodo prima con quello dopo, con lo stesso andamento e lo stesso margine usati ovunque.
+
+- Se ne parla dopo `memoria.giorniEsito` giorni, con almeno `memoria.sedute` sedute. Il periodo dopo finisce al cambio seguente, a una pausa lunga o dopo `memoria.giorniDopo` giorni.
+- Risposte possibili: salito, uguale, sceso, «non si capisce», presto, pochi dati. Dopo 4 settimane «non si capisce» è la risposta più comune ed è giusta: con atleti inventati che non cambiano, l'app dice «salito» o «sceso» per sbaglio nel 3–9% dei casi.
+- Dice che cosa è successo, **mai** che è merito o colpa del cambio.
+- Se dopo è sceso si può rimettere com'era, solo quando tornare indietro **non aggiunge lavoro**. Se un esercizio cala subito dopo un cambio, è la prima proposta.
+- Una serie in più o una fascia diversa già provate senza risultati non sono di nuovo la prima proposta: si passa al passo seguente.
+
+**Preferenze imparate** (Profilo → Impostazioni). Lo stesso cambio rifiutato `memoria.rifiuti` volte in giorni diversi, nell'ultimo anno, non torna. «Non mi piace», scelto sostituendo un esercizio nella scheda, vale subito. È un rifiuto chiudere la proposta in Oggi, oppure spegnere un cambio in «Migliora» e nel «Nuovo blocco» mentre si applica il resto.
+
+- Valgono allo stesso modo in Oggi, Progressione, «Migliora», nuovo blocco, sostituzioni, creazione guidata e richiesta a Claude.
+- Valgono solo per le proposte: l'utente può sempre scegliere quell'esercizio. Una scelta aperta (preferito, esercizio obiettivo, esercizio già nella scheda) vince su una imparata.
+- **Non si spengono**: calo, troppa fatica, fastidi, gare, consigli senza una modifica (`chiaveDecisione` non dà una chiave).
+- Accettare un cambio cancella i suoi rifiuti; «Annulla» rimette tutto com'era.
+
+**Esercizi che con te salgono** (`rispostaEsercizi`). L'ultimo anno a periodi separati: «bene» se è salito in almeno `memoria.periodiMin`, «poco» se in almeno altrettanti non è mai salito. Nella creazione guidata è un criterio dopo i preferiti, a parità di funzione, e il «Perché così» lo dice. Un periodo solo non basta: la risposta si ripete solo in parte (Räntilä 2025, `docs/ANALISI_INTELLIGENZA.md`, fonte 9). **Senza storico la bozza non cambia.**
+
+**Confronto tra due schede** (Progressi → Confronta → Schede). Ognuna con le sue sedute, anche se le date si toccano. Descrive differenze, mai quale scheda è «migliore».
+
+Nei dati: `rifiuti` e `preferenzeImparate` nelle impostazioni, facoltativi e nel backup. Tutti i numeri sono scelte del progetto.
+
 ## Salti nella settimana (0.57)
 
 Fonti: `docs/kit/08` (MB56–MB57) e `docs/kit/09` (MB62). Nessuno studio stabilisce una dose ideale: fascia, passi e tetti sono **scelte applicate**.
@@ -943,6 +968,12 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `orizzonte.scambiMax` | 2 | scelta applicata | Dopo una seduta saltata si possono spostare al massimo 2 esercizi importanti, sempre al posto di altri: niente arretrati da recuperare. |
 | `orizzonte.giorniSposta` | 14 | scelta applicata | Spostando una seduta si confrontano i prossimi 14 giorni. |
 | `orizzonte.giorniProposti` | 3 | scelta applicata | Spostando una seduta si propongono i 3 giorni migliori; il calendario resta per tutti gli altri. |
+| `memoria.giorniEsito` | 28 | scelta applicata | Dopo una modifica si aspettano almeno 28 giorni (4 settimane) prima di dire com'è andata: in meno tempo un miglioramento normale non si distingue dalla differenza tra due giornate. |
+| `memoria.giorniDopo` | 84 | scelta applicata | Gli effetti di una modifica si guardano per 84 giorni (12 settimane) al massimo, o fino alla modifica successiva dello stesso esercizio. |
+| `memoria.sedute` | 4 | scelta applicata | Servono almeno 4 sedute dell'esercizio dopo la modifica. |
+| `memoria.rifiuti` | 3 | regola del progetto | Lo stesso cambio rifiutato 3 volte, in giorni diversi, diventa una preferenza visibile e cancellabile (deciso dall'utente). Gli avvisi su calo, disagio, stanchezza e gare non si spengono così. |
+| `memoria.giorniStorico` | 365 | scelta applicata | Rifiuti, modifiche già provate e risposta agli esercizi si guardano sull'ultimo anno. |
+| `memoria.periodiMin` | 2 | scelta applicata | Un esercizio «funziona con te» solo se è salito in almeno 2 periodi distinti di 8 settimane: la risposta è personale e si ripete solo in parte, quindi un periodo solo non basta (docs/ANALISI_INTELLIGENZA.md, fonte 9). |
 | `rientro.giorni` | 21 | scelta applicata | Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era. |
 | `rientro.giorniLunga` | 56 | scelta applicata | Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione più ampia e una serie in meno per due settimane. |
 | `rientro.menoPct` | 10 | scelta applicata | Al rientro il carico proposto è circa il 10% in meno. Le ricerche non fissano un valore: è una partenza prudente che si corregge dopo la prima seduta. |

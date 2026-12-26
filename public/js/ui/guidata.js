@@ -13,6 +13,7 @@ import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo, seduteConsentite } fro
 import { NOMI_CONTRASTI } from '../core/priorita.js';
 import { livelloAtleta } from '../core/prescrizione.js';
 import { volumeSostenuto } from '../core/sostenuto.js';
+import { opzioniMemoria } from '../core/memoria.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { PRIORITA, PRIORITA_MAX, ESERCIZI_OBIETTIVO_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, MUSCOLI_CRESCITA, MUSCOLI_MAX, PROFILE_FIELDS } from '../core/profile.js';
 import { GIORNI_BREVI, GIORNI_NOMI, dateStr, nomeMese, addDays, formatDate } from '../core/dates.js';
@@ -51,7 +52,9 @@ export async function view(ctx) {
   const continuita = [...new Set((versioneAttuale?.sessions || []).flatMap((x) => x.exercises.map((pe) => pe.exerciseId)))];
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   // che cosa si riesce a fare di solito: limita il salto di volume e apre a 5–6 sedute (core/sostenuto.js); mai salvato
-  const sostenuto = volumeSostenuto(await repo.listWorkouts().catch(() => []), exMap, dateStr());
+  const workouts = await repo.listWorkouts().catch(() => []);
+  const memoria = opzioniMemoria({ settings: impostazioni, workouts, exMap, oggi: dateStr() });
+  const sostenuto = volumeSostenuto(workouts, exMap, dateStr());
   if (sostenuto) misure.sostenuto = sostenuto;
   const tempi = await repo.tempi();
   misure.ritmo = tempi.ritmo;
@@ -310,7 +313,7 @@ export async function view(ctx) {
   const genera = () => {
     const pb = profiloBozza();
     const predefiniti = ['giorniSettimana', 'minutiSeduta'].filter((k) => !toccate.has(k) && !profilo[k]);
-    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: impostazioni.preferiti || [], variante, predefiniti, continuita, struttura }, misure });
+    let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: impostazioni.preferiti || [], ...memoria, variante, predefiniti, continuita, struttura }, misure });
     const nonRimesse = [];
     for (const m of manuali) {
       const s = ris.draft.sessions[m.seduta];

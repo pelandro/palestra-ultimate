@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.66.0
+
+La memoria: l'app guarda che cosa è successo dopo i cambi e impara da ciò che accetti e rifiuti. Tutto si vede e si toglie.
+
+- **Dopo i cambi** (in Progressione): per ogni modifica, che cosa è successo nelle settimane seguenti. «Dopo la modifica è salito di circa il 2%. Prima era fermo. Non è detto che dipenda dalla modifica». Con pochi dati lo dice.
+- **Rimetti com'era**: se dopo un cambio un esercizio scende, la prima proposta è tornare indietro, mai con più lavoro.
+- **Mai due volte lo stesso rimedio**: una serie in più già provata senza risultati lascia il posto al passo seguente.
+- **Preferenze imparate** (Profilo → Impostazioni): lo stesso cambio rifiutato tre volte non torna; «Non mi piace» vale subito. Ogni preferenza si toglie con un tocco. Gli avvisi su cali, stanchezza, fastidi e gare restano.
+- **Creazione guidata**: a parità di scopo vengono prima gli esercizi che con te sono già saliti in più periodi, e la bozza lo dice. Senza storico le schede nuove sono uguali a prima.
+- **Confronta due schede** (in Progressi e in «Com'è andata»): ognuna con le sue sedute.
+- **App nativa**: da questa versione è l'app principale; le schermate della PWA non ricevono più novità.
+- Nessun cambio al formato dei dati: schede, sedute e backup restano come sono.
+
 ## 0.65.0
 
 Il calendario guarda avanti: gare, campo e palestra visti insieme per tre settimane. L'app propone, tu decidi.

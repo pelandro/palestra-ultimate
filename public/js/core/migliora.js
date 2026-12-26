@@ -16,6 +16,7 @@ import { ruoloDi } from './catalog.js';
 import { elenca } from './priorita.js';
 import { daysBetween } from './dates.js';
 import { p } from './parametri.js';
+import { preferenzeAttive, nonProporre, chiaveCambio, chiaveDecisione, rispostaEsercizi, cheRispondono } from './memoria.js';
 
 const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 const serie = (n) => `${num(n)} serie`;
@@ -29,15 +30,18 @@ function problemiNuovi(prima, dopo) {
   return dopo.filter((c) => CONTA.includes(c.livello) && chiave(c.id).some((k) => !noti.has(k)));
 }
 
-// Restituisce {cambi: [{id, titolo, perche, dati, affidabilita, effetti, variazioni}], altri, nota}. `altri`: quanti cambi utili restano
+// Restituisce {cambi: [{id, titolo, perche, dati, affidabilita, effetti, variazioni, rifiuto}], altri, nota}. `rifiuto`: la chiave da
+// ricordare se l'utente spegne quel cambio (core/memoria.js); assente per cali, tempo e attrezzi. `altri`: quanti cambi utili restano
 // fuori dal limite. `misure`: {ritmo, sostenuto, gare, oggi}, come per i controlli della scheda.
 export function miglioraScheda({ program, version = versioneAttiva(program), exMap, workouts = [], profilo = {}, events = [], settings = {}, oggi, misure = {} }) {
   const stato = contestoScheda({ program, version, exMap, workouts, events, settings, oggi });
   const ctx = contesto(profilo, {}, { oggi, ...misure });
   const riferimento = volumeRiferimento(ctx);
   const esercizi = [...exMap.values()];
-  const evita = [...new Set([...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)])];
+  const evita = [...new Set([...(profilo.eserciziEvitati || []), ...nonProporre(settings), ...esercizi.filter((e) => e.archived).map((e) => e.id)])];
   const preferiti = settings.preferiti || [];
+  const no = preferenzeAttive(settings); // cambi già rifiutati più volte (core/memoria.js)
+  const rispondono = cheRispondono(rispostaEsercizi({ workouts, exMap, oggi }), 'bene');
   const decisione = new Map(stato.decisioni.map((d) => [d.peId, d]));
   const recuperoPredefinito = settings.restDefaultSec;
   const durata = (s) => durataSeduta(s, exMap, { recuperoPredefinito, ritmo: misure.ritmo || 1 }).secondi;
@@ -83,7 +87,7 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
     }
     return out;
   };
-  const tentativo = (c, riesce) => { const esito = prova(c.variazioni, riesce); return esito ? accetta(c, esito) : false; };
+  const tentativo = (c, riesce) => { if (c.rifiuto && no.has(c.rifiuto)) return false; const esito = prova(c.variazioni, riesce); return esito ? accetta(c, esito) : false; };
   const voci = () => sessioni.flatMap((s) => s.exercises.map((pe) => ({ s, pe, ex: exMap.get(pe.exerciseId), ruolo: pe.ruolo || ruoloDi(exMap.get(pe.exerciseId)) }))).filter((x) => x.ex);
   const presenti = () => sessioni.flatMap((s) => s.exercises.map((x) => x.exerciseId));
   const nomePe = (id) => exMap.get(voci().find((x) => x.pe.id === id)?.pe.exerciseId)?.name || '';
@@ -108,8 +112,11 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   // 2) in calo da settimane: meno lavoro, mai di più
   for (const { pe, ex } of voci()) {
     const d = decisione.get(pe.id);
-    if (d?.azione !== 'cala' || d.proposta?.tipo !== 'serie' || !libera(pe) || pe.sets + d.proposta.delta < 1) continue;
-    tentativo({ id: `cala:${pe.id}`, titolo: `${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`, perche: d.motivo, dati: `Ultime ${d.sedute} sedute di ${ex.name}`, affidabilita: d.sicurezza || 'media',
+    if (d?.azione !== 'cala' || !libera(pe)) continue;
+    const comune = { id: `cala:${pe.id}`, perche: d.motivo, dati: `Ultime ${d.sedute} sedute di ${ex.name}`, affidabilita: d.sicurezza || 'media' };
+    if (d.proposta?.tipo === 'indietro') { tentativo({ ...comune, titolo: `${ex.name}: com'era prima`, variazioni: [{ ...d.proposta.variazione, motivoId: 'stallo', motivo: 'In calo dopo la modifica' }] }, () => true); continue; }
+    if (d.proposta?.tipo !== 'serie' || pe.sets + d.proposta.delta < 1) continue;
+    tentativo({ ...comune, titolo: `${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`,
       variazioni: [{ tipo: 'serie', peId: pe.id, delta: d.proposta.delta, motivoId: 'stallo', motivo: 'In calo da settimane' }] }, () => true);
   }
 
@@ -184,10 +191,12 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
       }
       return null;
     };
+    const chiaveDi = (v) => chiaveCambio(v, voci().find((x) => x.pe.id === v.peId)?.pe.exerciseId);
     const proponi = (titolo, aggiunte, sid, scambio) => {
+      if (no.has(chiaveDi(aggiunte[0]))) return false;
       const r = conSpazio(aggiunte, sid, scambio);
       if (!r) return false;
-      return tentativo({ id: `cresce:${m}`, titolo, perche: `${scelto ? 'Lo hai scelto tra i muscoli da far crescere' : 'È un muscolo del tuo obiettivo quasi scoperto'}: ora ha ${serie(vol[m] || 0)} a settimana, il riferimento è ${num(obiettivo)}.${r.via.length ? ` Il tempo resta lo stesso: in cambio ${r.via.join(', ')}.` : ''}`,
+      return tentativo({ id: `cresce:${m}`, titolo, rifiuto: chiaveDi(aggiunte[0]), perche: `${scelto ? 'Lo hai scelto tra i muscoli da far crescere' : 'È un muscolo del tuo obiettivo quasi scoperto'}: ora ha ${serie(vol[m] || 0)} a settimana, il riferimento è ${num(obiettivo)}.${r.via.length ? ` Il tempo resta lo stesso: in cambio ${r.via.join(', ')}.` : ''}`,
         dati: `Serie previste nella scheda${misure.sostenuto ? ' e volume delle tue ultime settimane' : ''}`, affidabilita: 'media', variazioni: r.variazioni }, riesce);
     };
     // prima le serie in più dove l'esercizio c'è già e non è in calo, partendo dai complementari con meno serie
@@ -221,12 +230,12 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   if (aumenti) for (const { pe, ex, ruolo } of voci()) {
     const d = decisione.get(pe.id);
     if (d?.azione !== 'varia' || !d.stallo || !libera(pe)) continue;
-    const base = { id: `fermo:${pe.id}`, perche: d.motivo, dati: `Ultime ${d.sedute} sedute di ${ex.name}`, affidabilita: d.sicurezza || 'bassa' };
+    const base = { rifiuto: chiaveDecisione(d), id: `fermo:${pe.id}`, perche: d.motivo, dati: `Ultime ${d.sedute} sedute di ${ex.name}`, affidabilita: d.sicurezza || 'bassa' };
     const v = (x) => ({ peId: pe.id, motivoId: 'stallo', motivo: 'Fermo da settimane', ...x });
     if (d.proposta?.tipo === 'serie') tentativo({ ...base, titolo: `${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`, variazioni: [v({ tipo: 'serie', delta: d.proposta.delta })] }, () => true);
     else if (d.proposta?.tipo === 'ripetizioni') tentativo({ ...base, titolo: `${ex.name}: ${d.proposta.repsMin}–${d.proposta.repsMax} ripetizioni`, variazioni: [v({ tipo: 'ripetizioni', repsMin: d.proposta.repsMin, repsMax: d.proposta.repsMax })] }, () => true);
     else if (d.proposta?.tipo === 'sostituisci' && ruolo === 'complementare') {
-      alternativePerMotivo({ ex, esercizi, motivo: 'fermo', attrezzi: profilo.attrezzatura || [], evita: [...evita, ...stato.interventi.filter((c) => c.tipo === 'sostituisci').map((c) => c.daId)], presenti: presenti(), preferiti })
+      alternativePerMotivo({ ex, esercizi, motivo: 'fermo', attrezzi: profilo.attrezzatura || [], evita: [...evita, ...stato.interventi.filter((c) => c.tipo === 'sostituisci').map((c) => c.daId)], presenti: presenti(), preferiti, rispondono })
         .some((n) => tentativo({ ...base, titolo: `${ex.name} → ${n.ex.name}`, perche: `${d.motivo} ${n.confronto}.`, variazioni: [v({ tipo: 'sostituisci', aExerciseId: n.ex.id })] }, () => true));
     }
   }
@@ -236,8 +245,8 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
     const d = decisione.get(pe.id)?.domanda;
     if (!d || !libera(pe)) continue;
     const comune = { id: `domanda:${pe.id}`, perche: decisione.get(pe.id).motivo, dati: 'Sedute svolte di recente', affidabilita: 'media' };
-    if (d.tipo === 'non-finito' && d.solite >= 1 && d.solite < pe.sets) tentativo({ ...comune, titolo: `${ex.name}: da ${pe.sets} a ${d.solite} serie`, variazioni: [{ tipo: 'serie', peId: pe.id, delta: d.solite - pe.sets, motivoId: 'esigenze', motivo: 'Di solito non le finisco' }] }, () => true);
-    else if (d.tipo === 'sostituito' && exMap.has(d.con) && !evita.includes(d.con)) tentativo({ ...comune, titolo: `${ex.name} → ${exMap.get(d.con).name}`, variazioni: [{ tipo: 'sostituisci', peId: pe.id, aExerciseId: d.con, motivoId: 'esigenze', motivo: 'È quello che faccio di solito' }] }, () => true);
+    if (d.tipo === 'non-finito' && d.solite >= 1 && d.solite < pe.sets) tentativo({ ...comune, rifiuto: `serie-meno:${pe.exerciseId}`, titolo: `${ex.name}: da ${pe.sets} a ${d.solite} serie`, variazioni: [{ tipo: 'serie', peId: pe.id, delta: d.solite - pe.sets, motivoId: 'esigenze', motivo: 'Di solito non le finisco' }] }, () => true);
+    else if (d.tipo === 'sostituito' && exMap.has(d.con) && !evita.includes(d.con)) tentativo({ ...comune, rifiuto: `cambia:${pe.exerciseId}`, titolo: `${ex.name} → ${exMap.get(d.con).name}`, variazioni: [{ tipo: 'sostituisci', peId: pe.id, aExerciseId: d.con, motivoId: 'esigenze', motivo: 'È quello che faccio di solito' }] }, () => true);
   }
 
   const stretto = pieni.length ? `Per ${elenca(pieni)} non entra altro lavoro${ctx.minuti ? ` in ${ctx.sedute} ${ctx.sedute === 1 ? 'seduta' : 'sedute'} da ${ctx.minuti} minuti` : ' senza troppe serie nella stessa seduta'}: servirebbe ${ctx.minuti ? 'più tempo o una seduta in più' : 'una seduta in più'}.` : null;

@@ -12,6 +12,7 @@ import { indicazioneFase, FASI, faseDelGiorno, FASI_SENZA_AUMENTI } from '../../
 import { sequenzaSerie, compagno, normalizzaRighe } from '../../../public/js/core/superset.js';
 import { serieDaFare } from '../../../public/js/core/schermoBlocco.js';
 import { preferitiPerSostituzione } from '../../../public/js/core/alternative.js';
+import { nonProporre } from '../../../public/js/core/memoria.js';
 import { usaDischi, dischiPerLato, testoDischi } from '../../../public/js/core/dischi.js';
 import { rampaRiscaldamento } from '../../../public/js/core/rampa.js';
 import { p as par } from '../../../public/js/core/parametri.js';
@@ -224,7 +225,7 @@ function schermata(ctx, S) {
     const fatte = doneSetsOf(e).length; const totale = righePreviste(e.plan, e.laterality) || visibleSets(e).filter((x) => !x.warmup).length;
     if (fatte && fatte >= totale) return ctx.avviso('Tutte le serie di questo esercizio sono già svolte: se vuoi continuare, aggiungi un altro esercizio.');
     const ex = exMap.get(e.exerciseId); const tutti = [...exMap.values()]; const P = S.profilo;
-    const r = await scegliSostituto(ctx, { ex, esercizi: tutti, profilo: P, preferiti: settings.preferiti || [], prefer: preferitiPerSostituzione(ex, tutti, { alternativeScheda: e.plan?.alternatives || [], attrezzi: P.attrezzatura || [], evita: P.eserciziEvitati || [] }), presenti: S.w.entries.filter((x) => !(x.skipped && x.skipReason === 'sostituito')).map((x) => x.exerciseId) });
+    const r = await scegliSostituto(ctx, { ex, esercizi: tutti, profilo: P, preferiti: settings.preferiti || [], nonProposti: nonProporre(settings), prefer: preferitiPerSostituzione(ex, tutti, { alternativeScheda: e.plan?.alternatives || [], attrezzi: P.attrezzatura || [], evita: P.eserciziEvitati || [] }), presenti: S.w.entries.filter((x) => !(x.skipped && x.skipReason === 'sostituito')).map((x) => x.exerciseId) });
     if (!r) return null;
     const nuovo = r.ex; exMap.set(nuovo.id, nuovo); const misura = e.plan && e.measure !== nuovo.measure; const ora = esercizio(S, e.id); const { keep, fresh, remaining, bloccata } = replaceEntry(ora, nuovo, adesso(), misura ? newPrescription(nuovo) : e.plan); if (bloccata) return null;
     if ((misura || e.laterality !== nuovo.laterality) && !(await ctx.chiedi({ titolo: `Sostituire con ${nuovo.name}?`, testo: fresh.plan ? `${describePlan(fresh.plan, nuovo.measure)}. Puoi modificare i valori in seduta.` : 'Le serie svolte rimangono nello storico.', ok: 'Sostituisci' }))) return null;

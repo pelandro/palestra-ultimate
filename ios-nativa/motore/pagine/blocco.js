@@ -5,6 +5,7 @@ import { preparaNuovoBlocco } from '../../../public/js/core/nuovoBlocco.js';
 import { applicaVariazioni } from '../../../public/js/core/progressione.js';
 import { p } from '../../../public/js/core/parametri.js';
 import { dateStr, formatDate, addDays } from '../../../public/js/core/dates.js';
+import { ricorda } from './memoria.js';
 import { unisci } from '../vista/base.js';
 import * as B from '../blocchi.js';
 
@@ -59,7 +60,8 @@ export async function nuovoBlocco(ctx, id) {
         t = `Nuovo blocco iniziato con la versione ${v.number}. La precedente resta.`;
       }
       await repo.impostaBlocco(prog.id, { settimane: st.n, scarico: !!prog.blocco?.scarico, inizio: today }, prog.chiusura?.tipo === 'blocco' ? { chiusura: { tipo: 'blocco' } } : {});
-      ctx.avviso(t); return c.chiudi(true);
+      const { nota: imparata } = await ricorda(ctx, { version: prog.active, variazioni: scelte.map((x) => x.variazione), rifiutate: proposte.filter((x) => !st.on.includes(x.id)).map((x) => x.rifiuto) });
+      ctx.avviso(imparata ? `${t} ${imparata}` : t); return c.chiudi(true);
     } }), blocchi: [B.sezione('Quanto dura?', {}, B.segmenti(BLOCCHI_SETTIMANE.map((n) => [n, `${n} sett.`]), st.n, (v) => { st.n = v; c.render(); }, 'Durata del blocco')),
       B.sezione('Che cosa cambia', { info: 'Si cambia poco e con un motivo: un esercizio che progredisce resta, anche per mesi. Spegni ciò che non ti convince.' }, proposte.length ? B.lista(proposte.map((x) => ({ id: x.id, ...B.interruttore(x.titolo, st.on.includes(x.id), (v) => { st.on = v ? [...st.on, x.id] : st.on.filter((y) => y !== x.id); }, { spiega: `${x.seduta} · ${x.perche}` }) }))) : B.testo(nota || 'Niente: non ci sono esercizi fermi da cambiare. Riparte la stessa scheda.', 'secondario')),
       restano.length ? B.sezione('Che cosa resta', {}, B.scheda(B.testo(restano.join(', '), 'corpo'), B.testo('Carichi, note e storia continuano da dove sei.'))) : null] };

@@ -1,8 +1,8 @@
 // Confronto tra due periodi di allenamento (per esempio le ultime 8 settimane e le 8 precedenti).
 // Descrive che cosa è cambiato, non perché. La logica è in core/confrontoBlocchi.js.
-import { h, page, section, cell, segmented, info, notice, empty, elencoConResto } from './kit.js';
+import { h, page, section, list, cell, segmented, info, notice, empty, elencoConResto, riga } from './kit.js';
 import { replace } from './dom.js';
-import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, SETTIMANE_PREDEFINITE } from '../core/confrontoBlocchi.js';
+import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, schedeConfrontabili, SETTIMANE_PREDEFINITE } from '../core/confrontoBlocchi.js';
 import { adherence } from '../core/pianificazione.js';
 import { formatTestValue } from '../core/testAtletici.js';
 import { formatShort, dateStr } from '../core/dates.js';
@@ -45,8 +45,14 @@ export async function view(ctx, { query }) {
     return root;
   }
 
+  // due schede (0.66): ognuna con le sue sedute; di partenza la più recente contro quella prima, o quella da cui si arriva
+  const schede = schedeConfrontabili(data.programs, data.workouts, today);
+  const conSchede = schede.length > 1;
+  const una = schede.find((x) => x.programId === query?.get('s')) || schede[0];
+  const scelte = conSchede ? { b: una, a: schede.find((x) => x !== una) } : null;
+
   // scelta dei periodi: ultime N settimane contro le N precedenti, oppure date a scelta
-  let modo = query?.get('a1') ? 'custom' : SETTIMANE_PREDEFINITE.includes(Number(query?.get('n'))) ? String(Number(query.get('n'))) : '8';
+  let modo = conSchede && query?.has('s') ? 'schede' : query?.get('a1') ? 'custom' : SETTIMANE_PREDEFINITE.includes(Number(query?.get('n'))) ? String(Number(query.get('n'))) : '8';
   const custom = { a: { from: query?.get('a1') || '', to: query?.get('a2') || '' }, b: { from: query?.get('b1') || '', to: query?.get('b2') || '' } };
   const pre = periodiPredefiniti(today, 8);
   if (!custom.a.from) { custom.a = { ...pre.a }; custom.b = { ...pre.b }; }
@@ -60,12 +66,16 @@ export async function view(ctx, { query }) {
     h('div', { class: 'flabel ml-0' }, 'Periodo B (più recente)'), h('div', { class: 'grid2' }, campo('Dal', custom.b, 'from'), campo('Al', custom.b, 'to')),
     errore, h('button', { class: 'btn primary block', onClick: () => { const e = validaPeriodi(custom.a, custom.b); errore.textContent = e || ''; if (!e) { history.replaceState(null, '', `#/progressi/confronto?a1=${custom.a.from}&a2=${custom.a.to}&b1=${custom.b.from}&b2=${custom.b.to}`); disegna(); } } }, 'Confronta'));
 
-  root.append(    segmented([...PREDEFINITI, ['custom', 'Date']], modo, (v) => {
+  const menu = (nome, k) => riga(nome, h('select', { class: 'scelta', 'aria-label': nome, onChange: (e) => { scelte[k] = schede.find((x) => x.programId === e.target.value); disegna(); } }, schede.map((x) => h('option', { value: x.programId, selected: x === scelte[k] }, x.nome))));
+  const pannelloSchede = conSchede ? h('div', { class: 'mb-3', hidden: modo !== 'schede' }, list(menu('Scheda A (di partenza)', 'a'), menu('Scheda B', 'b'))) : null;
+
+  root.append(    segmented([...PREDEFINITI, ['custom', 'Date'], ...(conSchede ? [['schede', 'Schede']] : [])], modo, (v) => {
       modo = v;
       pannelloDate.hidden = v !== 'custom';
-      if (v !== 'custom') { history.replaceState(null, '', `#/progressi/confronto?n=${v}`); disegna(); } else { disegna(); }
+      if (pannelloSchede) pannelloSchede.hidden = v !== 'schede';
+      if (v === 'schede') { history.replaceState(null, '', '#/progressi/confronto?s='); disegna(); } else if (v !== 'custom') { history.replaceState(null, '', `#/progressi/confronto?n=${v}`); disegna(); } else { disegna(); }
     }, 'Periodi da confrontare (settimane del periodo A e del periodo B)', { piccolo: true }),
-    pannelloDate, corpo);
+    pannelloDate, pannelloSchede, corpo);
 
   function disegna() {
     let a; let b;
@@ -73,11 +83,14 @@ export async function view(ctx, { query }) {
       const e = validaPeriodi(custom.a, custom.b);
       if (e) { replace(corpo, notice('info', 'Scegli le date dei due periodi e premi «Confronta».')); return; }
       ({ a, b } = custom);
+    } else if (modo === 'schede') {
+      ({ a, b } = scelte);
+      if (a === b) { replace(corpo, notice('info', 'Scegli due schede diverse.')); return; }
     } else ({ a, b } = periodiPredefiniti(today, Number(modo)));
-    const costanzaDi = (r) => { const piano = planFor(data, r.from, r.to, today); const x = adherence(piano.items, r.from, r.to, today); return { previste: x.planned, svolte: x.completed + x.partial }; };
+    const costanzaDi = (r) => { const piano = planFor(data, r.from, r.to, today); const x = adherence(piano.items.filter((o) => !r.programId || o.programId === r.programId), r.from, r.to, today); return { previste: x.planned, svolte: x.completed + x.partial }; };
     const res = confrontaBlocchi({ workouts: data.workouts, events: data.events, exercises, tests, testTypes: tipiTest, a, b, costanza: { a: costanzaDi(a), b: costanzaDi(b) } });
     const colonna = (nome, r, g, n) => h('div', null, h('span', { class: 'fw-6' }, nome), h('div', { class: 'foot' }, `${formatShort(r.from)} – ${formatShort(r.to)}`), h('div', { class: 'foot' }, `${g} giorni · ${n} ${n === 1 ? 'seduta' : 'sedute'}`));
-    const cardPeriodi = h('div', { class: 'card' }, h('div', { class: 'grid2' }, colonna('Periodo A', a, res.giorniA, res.nA), colonna('Periodo B', b, res.giorniB, res.nB)));
+    const cardPeriodi = h('div', { class: 'card' }, h('div', { class: 'grid2' }, colonna(a.nome ? `A · ${a.nome}` : 'Periodo A', a, res.giorniA, res.nA), colonna(b.nome ? `B · ${b.nome}` : 'Periodo B', b, res.giorniB, res.nB)));
     // un periodo senza sedute non si confronta: un messaggio solo, e si propone un periodo che ha dati in tutti e due
     if (!res.nA || !res.nB) {
       const validi = SETTIMANE_PREDEFINITE.filter((n) => {

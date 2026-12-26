@@ -16,6 +16,7 @@ import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '..
 import { compattaScheda } from '../core/programs.js';
 import { bloccoValido, chiusuraValida, dataChiusura, schedaConclusa, schedaRipresa } from '../core/blocco.js';
 import { segnaChiuso } from '../core/suggerimenti.js';
+import { segnaRifiuti, segnaDetto, dimentica } from '../core/memoria.js';
 import { p as par } from '../core/parametri.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
@@ -42,6 +43,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   comandiFissi: true, // in seduta i comandi della serie in corso stanno fissi in basso (predefinito dalla 0.47.0; prima `comandiInBasso`, spento)
   chiusuraAutomatica: null, // settimane di durata da dare da sole a ogni scheda che diventa attuale (null = spento), con chiusura alla fine
   dismissedHints: [], // suggerimenti chiusi dall'utente
+  // rifiuti e preferenzeImparate (0.66, core/memoria.js): facoltativi, compaiono solo dal primo rifiuto
   preferiti: [], // ID degli esercizi con la stella (catalogo e selettore); i «recenti» si ricavano dalle sedute
   recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)
 };
@@ -457,6 +459,26 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       const s = await this.getSettings();
       const list = [...new Set([...(s.dismissedHints || []), segnaChiuso(id, dateStr())])].slice(-200);
       return this.saveSettings({ dismissedHints: list });
+    },
+
+    // ---- Preferenze imparate (core/memoria.js). In una scrittura sola: i cambi accettati cancellano i rifiuti di prima, quelli rifiutati si
+    // contano, «Non mi piace» vale subito. Restituisce { nuove, annulla }: le preferenze nate adesso e come tornare a prima.
+    async registraScelte({ accettate = [], rifiutate = [], nonPiace = null }) {
+      return exclusive(async () => {
+        const prima = await this.getSettings();
+        const oggi = dateStr();
+        const noti = new Set([...(prima.rifiuti || []), ...(prima.preferenzeImparate || [])].map((x) => x.k));
+        let patch = accettate.some((k) => noti.has(k)) ? dimentica(prima, accettate) : {};
+        const no = rifiutate.filter((k) => k && !accettate.includes(k));
+        let nuove = [];
+        if (no.length) { const r = segnaRifiuti({ ...prima, ...patch }, no, oggi); patch = { ...patch, ...r.patch }; nuove = r.nuove; }
+        if (nonPiace) patch = { ...patch, ...(segnaDetto({ ...prima, ...patch }, nonPiace, oggi) || {}) };
+        if (Object.keys(patch).length) await this.saveSettings(patch);
+        return { nuove, annulla: () => this.saveSettings({ rifiuti: prima.rifiuti || [], preferenzeImparate: prima.preferenzeImparate || [] }) };
+      });
+    },
+    async dimenticaPreferenze(chiavi) {
+      return exclusive(async () => this.saveSettings(dimentica(await this.getSettings(), chiavi)));
     },
 
     // ---- Proposte di schede (Claude): archivio con stato, mai applicate da sole

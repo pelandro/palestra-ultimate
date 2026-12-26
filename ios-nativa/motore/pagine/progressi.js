@@ -109,7 +109,7 @@ export async function riepilogo(ctx, { q = {} }) {
       mappa ? B.apribile('Muscoli allenati', { icona: 'profilo', sotto: 'Serie di lavoro svolte per muscolo' }, B.scheda(mappa)) : null,
       sumVol > 0 ? B.apribile('Volume', { icona: 'progressi', sotto: `${migliaia(Math.round(sumVol))} kg sollevati` }, B.scheda(G.barre(bs.map((b) => { const v = Math.round(svolti.filter((w) => in_(b, w.date)).reduce((a, w) => a + workoutSummary(w).volume, 0)); return { etichetta: b.label, sotto: b.sub, palestra: v, fuori: 0, dettaglio: `${migliaia(v)} kg` }; }), { unita: 'kg', media: MEDIA[per], sommario: { nome: 'Totale', valore: migliaia(Math.round(sumVol)), unita: 'kg', sotto: 'Carico × ripetizioni, incluso il peso corporeo automatico' }, nome: 'Volume' }))) : null,
       B.lista(attuale && data.workouts.some((w) => w.source?.programId === attuale.id && w.status !== 'annullata') ? { icona: 'tendenza', titolo: 'Scheda attuale: com\'è andata', sotto: attuale.name, azione: () => ctx.vai(`#/schede/${attuale.id}/resoconto`) } : null,
-        { icona: 'regola', titolo: 'Confronta due periodi', sotto: 'Le ultime settimane con le precedenti', azione: () => ctx.vai('#/progressi/confronto') }))] };
+        { icona: 'regola', titolo: 'Confronta', sotto: 'Due periodi o due schede', azione: () => ctx.vai('#/progressi/confronto') }))] };
 }
 
 export async function elencoSvolti(ctx) {

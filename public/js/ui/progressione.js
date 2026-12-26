@@ -2,18 +2,20 @@
 // Si applicano solo variazioni motivate (sostituire un esercizio, cambiare serie o fascia di ripetizioni): nasce una versione nuova della scheda,
 // la precedente e le sedute già svolte non si toccano. Il carico da provare compare in seduta, non cambia la scheda.
 import { risposteDomanda, segnoTieni, DOMANDE } from '../core/restaIndietro.js';
-import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, chooseAction, askConfirm, apribile } from './kit.js';
+import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, chooseAction, askConfirm, apribile, elencoConResto } from './kit.js';
+import { ricorda } from './memoria.js';
+import { ESITI, chiaviAccettate, nonProporre } from '../core/memoria.js';
 import { undoToast } from './comuni.js';
 import { scegliSostituto } from './sostituisci.js';
 import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { p } from '../core/parametri.js';
 import { describePlan } from '../core/programs.js';
-import { applicaVariazioni, MOTIVI_VARIAZIONE } from '../core/progressione.js';
+import { applicaVariazioni, testoVariazione, MOTIVI_VARIAZIONE } from '../core/progressione.js';
 import { CAUSE, motivoProposta, AVVISO_DIFFUSO } from '../core/stallo.js';
 import { contestoScheda } from '../core/contestoDecisione.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
-import { dateStr } from '../core/dates.js';
+import { dateStr, formatDate, formatShort } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
 import { apriSettimana } from './settimana.js';
 import { tenutaScheda, spintaPerStallo, DOVE } from '../core/tenuteProposte.js';
@@ -57,7 +59,7 @@ export async function view(ctx, { id, query }) {
   const exMap = new Map(exList.map((e) => [e.id, e]));
   const v = prog.active;
   const oggi = dateStr();
-  const { decisioni, fase, interventi, faticaDiffusa } = contestoScheda({ program: prog, version: v, exMap, workouts, events, settings, oggi });
+  const { decisioni, fase, interventi, esiti, faticaDiffusa } = contestoScheda({ program: prog, version: v, exMap, workouts, events, settings, oggi });
   const root = page({ title: 'Progressione', sub: prog.name, back: { href: `#/schede/${prog.id}`, label: 'Scheda' } });
   root.append(avvisoFase(fase.etichetta, fase.indicazione + (fase.note.length ? ` ${fase.note.join(' ')}` : '')));
   if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) {
@@ -75,7 +77,7 @@ export async function view(ctx, { id, query }) {
   const vaBene = decisioni.filter((d) => d.azione === 'mantieni');
   const senzaDati = decisioni.filter((d) => d.azione === 'dati');
   // la tenuta adatta alla situazione, al massimo una (core/tenuteProposte.js): si applica solo con un tocco e un motivo
-  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi, novita: fase.consentiAumenti !== false, ritmo: tempi.ritmo });
+  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi, novita: fase.consentiAumenti !== false, ritmo: tempi.ritmo, rifiutati: nonProporre(settings) });
   if (tenuta) {
     root.append(section('Una tenuta da aggiungere', {}, list(cell({ title: tenuta.titolo, sub: tenuta.testo, onClick: () => applica(tenuta.variazione, tenuta.titolo, { suggerito: tenuta.sostegno, preselezionato: 'nuova-capacita' }) })),
       h('p', { class: 'foot mt-2' }, tenuta.sostegno)));
@@ -86,9 +88,16 @@ export async function view(ctx, { id, query }) {
     root.append(h('div', { class: 'sec' }, apribile('Va bene così', list(...vaBene.map((d) => riga(d, false))), { valore: String(vaBene.length) })));
   }
 
+  // com'è andata dopo le modifiche già fatte (core/memoria.js): una descrizione, mai il merito o la colpa
+  if (esiti.length) {
+    root.append(section('Dopo i cambi', { info: ESITI.spiega }, elencoConResto(esiti.map((e) => cell({ title: testoVariazione(e.c, exMap), sub: e.kind === 'presto' ? `${formatDate(e.data)} · se ne parla dal ${formatShort(e.riguarda)}` : `${formatDate(e.data)} · ${e.testo}`,
+      right: h('span', { class: 'tag' }, ESITI[e.kind]), onClick: e.indietro ? () => applica(e.indietro, 'Rimetti com\'era', { suggerito: 'Dopo la modifica è sceso', preselezionato: 'stallo' }) : null, label: e.indietro ? `${testoVariazione(e.c, exMap)}: ${e.testo} Tocca per rimettere com'era` : null })), 'Tutti i cambi')));
+  }
+
   if (senzaDati.length) root.append(section('Dati insufficienti', {}, list(...senzaDati.map((d) => riga(d, false)))));
 
-  async function applica(variazione, titolo, opzioniMotivo) {
+  // `nonPiace`: l'esercizio che l'utente ha detto di non gradire
+  async function applica(variazione, titolo, { nonPiace = null, ...opzioniMotivo } = {}) {
     const m = await chiediMotivo({ titolo, ...opzioniMotivo });
     if (!m) return;
     const res = applicaVariazioni(v, [{ ...variazione, ...m }], exMap, new Date().toISOString());
@@ -99,7 +108,8 @@ export async function view(ctx, { id, query }) {
     const nuovo = controlla(res.sessions).find((c) => !primaIds.has(c.id));
     if (nuovo && !(await askConfirm({ title: 'Applicare comunque?', text: `Dopo il cambio: ${nuovo.testo}`, ok: 'Applica' }))) return;
     const nuova = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Variazione motivata dalla revisione della progressione', origin: 'progressione', changeLog: res.changeLog });
-    undoToast(`Versione ${nuova.number} creata.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`, async () => { await repo.annullaVersione(prog.id, nuova.id, v.id); ctx.render(); });
+    const { annulla } = await ricorda(ctx, { accettate: chiaviAccettate([variazione], (peId) => v.sessions.flatMap((s) => s.exercises).find((x) => x.id === peId)?.exerciseId), nonPiace: nonPiace ? `nuovo:${nonPiace}` : null });
+    undoToast(`Versione ${nuova.number} creata.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`, async () => { if (await repo.annullaVersione(prog.id, nuova.id, v.id)) await annulla(); ctx.render(); });
     ctx.render();
   }
 
@@ -158,6 +168,7 @@ export async function view(ctx, { id, query }) {
       const pr = d.proposta;
       const daStallo = { suggerito: motivoProposta(d), preselezionato: 'stallo' };
       if (pr?.tipo === 'serie') azioni.push(cell({ title: pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', sub: `Proposta · da ${pe.sets} a ${pe.sets + pr.delta}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: pr.delta }, pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', daStallo); } }));
+      if (pr?.tipo === 'indietro') azioni.push(cell({ title: 'Rimetti com\'era', sub: `Proposta · ${pr.testo.replace(/^Rimetti com'era: |\.$/g, '')}`, onClick: async () => { close(); await applica(pr.variazione, 'Rimetti com\'era', daStallo); } }));
       if (pr?.tipo === 'leggera' && prog.isCurrent) azioni.push(cell({ title: 'Prepara una settimana più leggera', sub: 'Proposta · la scheda resta com\'è', onClick: () => { close(); apriSettimana(ctx, { leggera: true }); } }));
       if (pr?.tipo === 'ripetizioni') azioni.push(cell({ title: `Passa a ${pr.repsMin === pr.repsMax ? pr.repsMax : `${pr.repsMin}–${pr.repsMax}`} ripetizioni`, sub: d.contatti ? 'Proposta · qualche salto in più' : 'Proposta · stesso esercizio, altra fascia', onClick: async () => { close(); await applica({ tipo: 'ripetizioni', peId: pe.id, repsMin: pr.repsMin, repsMax: pr.repsMax }, d.contatti ? 'Più salti' : 'Cambia fascia di ripetizioni', d.contatti ? { suggerito: 'Qualità mantenuta: qualche salto in più', preselezionato: 'nuova-capacita' } : daStallo); } }));
       // fermo sempre nello stesso punto: la spinta contro i fermi a quell'altezza, che sceglie l'utente
@@ -174,12 +185,12 @@ export async function view(ctx, { id, query }) {
       }
       azioni.push(cell({ title: 'Sostituisci con un\'alternativa', sub: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : undefined, onClick: async () => {
         close();
-        const scelta = await scegliSostituto(repo, { ex: exMap.get(d.exerciseId), esercizi: exList, profilo, preferiti: settings.preferiti || [], prefer: d.alternative, presenti: sessione.exercises.map((x) => x.exerciseId), motivo: d.stallo ? 'fermo' : 'non-piace', conOccupato: false });
+        const scelta = await scegliSostituto(repo, { ex: exMap.get(d.exerciseId), esercizi: exList, profilo, preferiti: settings.preferiti || [], nonProposti: nonProporre(settings), prefer: d.alternative, presenti: sessione.exercises.map((x) => x.exerciseId), motivo: d.stallo ? 'fermo' : 'non-piace', conOccupato: false });
         if (!scelta) return;
         const pick = scelta.ex;
         const m = MOTIVI_SOSTITUZIONE.find((x) => x.id === scelta.motivo);
         exMap.set(pick.id, pick);
-        await applica({ tipo: 'sostituisci', peId: pe.id, aExerciseId: pick.id }, `Sostituisci con ${pick.name}`, { suggerito: d.stallo && m.id === 'fermo' ? d.motivo.split('. ')[0] : m.label, preselezionato: m.motivoId, avviso: continuo && !d.stallo ? `«${d.nome}» è un esercizio ${RUOLI[d.ruolo].toLowerCase()}: si cambia solo per un motivo concreto.` : null });
+        await applica({ tipo: 'sostituisci', peId: pe.id, aExerciseId: pick.id }, `Sostituisci con ${pick.name}`, { suggerito: d.stallo && m.id === 'fermo' ? d.motivo.split('. ')[0] : m.label, preselezionato: m.motivoId, nonPiace: scelta.motivo === 'non-piace' ? d.exerciseId : null, avviso: continuo && !d.stallo ? `«${d.nome}» è un esercizio ${RUOLI[d.ruolo].toLowerCase()}: si cambia solo per un motivo concreto.` : null });
       } }));
       if (pe.sets > 1 && !(pr?.tipo === 'serie' && pr.delta < 0) && d.domanda?.tipo !== 'non-finito') azioni.push(cell({ title: 'Togli una serie', sub: `Da ${pe.sets} a ${pe.sets - 1}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: -1 }, 'Togli una serie', {}); } }));
       azioni.push(cell({ title: 'Altre modifiche', sub: 'Ripetizioni, recupero, posto, seduta', onClick: () => { close(); altreModifiche(d, pe, sessione); } }));

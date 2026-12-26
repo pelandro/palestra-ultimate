@@ -10,6 +10,7 @@ import { loadData, planFor } from '../../../public/js/ui/azioni.js';
 import { gruppo } from './campi.js';
 import { collegamento } from './garmin.js';
 import { emergenza } from './sedutaMosse.js';
+import { rigaPreferenze } from './memoria.js';
 import * as B from '../blocchi.js';
 
 const pieno = (f, k) => (Array.isArray(f[k]) ? f[k].length > 0 : f[k] !== '' && f[k] != null);
@@ -57,7 +58,7 @@ export async function impostazioni(ctx) {
       sc('Ricorda il backup', 'backupReminderDays', [[7, 'ogni 7 giorni'], [14, 'ogni 14 giorni'], [30, 'ogni 30 giorni']], s.backupReminderDays), sw('Copia automatica dei dati', 'backupAutomatico', null, 'Una volta al giorno salva una copia dei dati nella cartella «File» dell\'app (ultime 7 copie). È sullo stesso telefono: non sostituisce il backup salvato altrove.'))),
     B.sezione('Apple Salute', { info: 'Se non vedi niente, controlla i permessi nell\'app Salute → Condivisione → App → Palestra. I dati restano sul telefono.' }, B.lista(sw('Scrivi gli allenamenti', 'saluteScrivi', 'Forza, con inizio e fine', 'A seduta chiusa scrive in Salute l\'allenamento di forza con inizio e fine, senza calorie (l\'app non le misura). Se un\'altra app, per esempio l\'orologio, ha già lo stesso allenamento, non lo scrive due volte. Le sedute di prima non si aggiungono.', salute({ scrivi: true })), sw('Proponi il peso di Salute', 'salutePeso', 'Lo confermi tu in Oggi', null, salute({ peso: true })),
       sw('Proponi corse e Ultimate', 'saluteAttivita', 'Registrati da altre app', 'In Oggi compaiono le corse e gli allenamenti di frisbee degli ultimi giorni registrati in Salute da altre app: li aggiungi con un tocco, poi scrivi la fatica. Con Garmin collegato le attività di Garmin non si ripropongono.', salute({ attivita: true })))),
-    B.lista({ icona: 'ripristina', titolo: 'Mostra di nuovo i suggerimenti chiusi', freccia: false, azione: async () => { await set({ dismissedHints: [] }); ctx.avviso('Suggerimenti ripristinati'); } })] };
+    B.lista(rigaPreferenze(ctx, s), { icona: 'ripristina', titolo: 'Mostra di nuovo i suggerimenti chiusi', freccia: false, azione: async () => { await set({ dismissedHints: [] }); ctx.avviso('Suggerimenti ripristinati'); } })] };
 }
 
 // ---- backup: il file esce con il foglio di condivisione; si segna come fatto solo se è davvero uscito

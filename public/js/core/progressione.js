@@ -176,8 +176,9 @@ function caricoTarato(ultima, pe, passo) {
 //   `soloTop`: il carico proposto vale solo per le serie più pesanti; `lato`: solo per un lato; `andamento`: vedi andamento.js.
 // `oggi`: giorno della decisione (serve a riconoscere una pausa); `tutti`: tutte le sedute, se `workouts` è filtrato su una sola
 // seduta della scheda; `interventi`: changeLog delle versioni; `faticaDiffusa`: vedi stallo.js; `tieni`: l'utente ha già risposto «Tienilo
-// così» alla domanda sugli esercizi che restano indietro (core/restaIndietro.js).
-export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('carico.passoKg'), oggi = null, tutti = workouts, interventi = [], faticaDiffusa = false, salti = null, lato = null, tieni = false }) {
+// così» alla domanda sugli esercizi che restano indietro (core/restaIndietro.js); `salta`: i passi contro lo stallo da non proporre
+// (rifiutati dall'utente o già provati senza risultati: core/memoria.js).
+export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('carico.passoKg'), oggi = null, tutti = workouts, interventi = [], faticaDiffusa = false, salti = null, lato = null, tieni = false, exMap = null, salta = new Map() }) {
   const ruolo = pe.ruolo || ruoloDi(ex);
   const tutte = seduteEsercizio(workouts, pe.exerciseId, pe, { lato });
   const fatte = tutte.filter((s) => !s.saltato && s.righe > 0);
@@ -202,7 +203,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
   // 1b) taratura e rientro: solo lavori di forza con un carico scritto
   const ultimaFatta = fatte[fatte.length - 1];
   const aumentiOk = !fase || fase.consentiAumenti !== false;
-  if (ultimaFatta?.lati && !lato) return valutaLati({ pe, ex, workouts, fase, passo, oggi, tutti, interventi, faticaDiffusa, salti }, ultimaFatta.lati);
+  if (ultimaFatta?.lati && !lato) return valutaLati({ pe, ex, workouts, fase, passo, oggi, tutti, interventi, faticaDiffusa, salti, exMap, salta }, ultimaFatta.lati);
   const conPeso = !!ultimaFatta && ultimaFatta.caricoTop != null && ex?.measure === 'kg_reps' && andamentoSignificativo(ex);
   // carichi diversi tra le serie: si cambia solo quella più pesante, le altre restano come l'utente le ha scelte
   const soloTop = !!ultimaFatta?.caricoMisto;
@@ -286,7 +287,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     const recenti = fatte.slice(-k);
     if (recenti.some((s) => s.qualita === 'in-calo')) return fin('mantieni', 'Hai segnalato un calo di qualità. Mantieni o riduci il lavoro e fermati quando il movimento perde precisione.', { dettagli: dettQ });
     // più salti, poco per volta: una ripetizione per serie, mai insieme a un salto più difficile
-    const piu = ex.categoria === 'pliometria' && salti ? crescitaSalti({ pe, ex, fatte, salti, aumentiOk }) : null;
+    const piu = ex.categoria === 'pliometria' && salti && !salta.has('ripetizioni') ? crescitaSalti({ pe, ex, fatte, salti, aumentiOk }) : null;
     if (piu?.aspetta) return fin('mantieni', 'Hai appena aggiunto dei salti: aspetta qualche seduta prima di cambiare ancora.', { dettagli: dettQ });
     if (piu) return fin('aumenta', piu.motivo, { dettagli: dettQ, proposta: piu.proposta, contatti: piu.extra });
     const complete = recenti.filter((s) => s.tutteFatte && !s.disagio && s.qualita === 'mantenuta');
@@ -302,13 +303,14 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
   const aTempo = ex?.measure === 'time' || ex?.measure === 'kg_time';
   const suoi = interventi.filter((x) => (x.peId === pe.id || x.aId === pe.exerciseId) && (!oggi || x.at.slice(0, 10) >= addDays(oggi, -p('stallo.interventiGiorni'))));
   const miei = suoi.filter((x) => x.motivoId === 'stallo');
+  const ultimoCambio = suoi.filter((x) => CAMBI_DOSE.includes(x.tipo) && x.peId === pe.id).sort((a, b) => a.at.localeCompare(b.at)).pop() || null;
   const dal = suoi.filter((x) => CAMBI_DOSE.includes(x.tipo)).map((x) => x.at.slice(0, 10)).sort().pop() || '';
   const valide = fatte.slice(ripresa ? ripresa + p('rientro.sedute') : 0).filter((s) => s.date >= dal);
   const andamento = andamentoSignificativo(ex) && ruolo !== 'prevenzione' && !aTempo ? andamentoEsercizio(valide) : null;
   if (andamento) base.andamento = andamento;
   const finestra = andamento?.dal ? valide.filter((s) => s.date >= andamento.dal) : [];
   const dettAndamento = finestra.slice(-p('stallo.sedute')).map((s) => `${dett(s)}, ${fmt(s.perSerie)} ripetizioni per serie`);
-  const calo = andamento?.kind === 'cala' ? diagnosiCalo({ pe, finestra, faticaDiffusa, fase }) : null;
+  const calo = andamento?.kind === 'cala' ? diagnosiCalo({ pe, finestra, faticaDiffusa, fase, modifica: ultimoCambio, exMap }) : null;
 
   // 4) troppo difficile: sforzo oltre l'obiettivo o ripetizioni sotto la fascia, per 2 sedute di fila
   if (ultime.length >= N) {
@@ -366,7 +368,8 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     if (!aumentiOk) {
       return fin('mantieni', `${quanto} Non è il momento di introdurre novità: ${fase.motivi.join(' ') || fase.indicazione} Riprendi la valutazione quando la fase lo consente.`, { stallo: true, dettagli: dettAndamento });
     }
-    const dia = diagnosiStallo({ pe, finestra, interventi: miei, faticaDiffusa, andamento });
+    const dia = diagnosiStallo({ pe, finestra, interventi: miei, faticaDiffusa, andamento, salta });
+    if (dia.proposta.scelto) return fin('mantieni', `${quanto} ${dia.perche} ${dia.proposta.testo}`, { stallo: true, ...dia, dettagli: dettAndamento });
     const continuo = RUOLI_CONTINUI.includes(ruolo) ? ' È un esercizio da mantenere con continuità: cambialo solo se lo ritieni giusto, e scrivine il motivo.' : '';
     return fin('varia', `${quanto} ${dia.perche} ${dia.proposta.testo}${continuo}`, { stallo: true, ...dia, dettagli: dettAndamento, alternative });
   }
@@ -444,7 +447,7 @@ function unSaltoAllaVolta(decisioni) {
     ? { ...d, azione: 'mantieni', motivo: 'I salti crescono un esercizio alla volta: intanto resta così.', proposta: undefined, contatti: undefined } : d));
 }
 
-function valutaTutti({ version, exMap, workouts, programId = version?.programId, fase = null, passo = (ex) => p('carico.passoKg'), oggi = null, interventi = [], faticaDiffusa = false, tenuti = null }) {
+function valutaTutti({ version, exMap, workouts, programId = version?.programId, fase = null, passo = (ex) => p('carico.passoKg'), oggi = null, interventi = [], faticaDiffusa = false, tenuti = null, daSaltare = () => new Map() }) {
   const out = [];
   // i salti si guardano sulla settimana: quanti contatti, e da quanto è passato l'ultimo aumento
   const contatti = contattiSettimana(version, exMap);
@@ -457,7 +460,7 @@ function valutaTutti({ version, exMap, workouts, programId = version?.programId,
       const salti = ex.categoria === 'pliometria' ? { contatti, volte: Math.max(1, s.weekdays?.length || 0), ultimo, aspetta } : null;
       const separa = version.sessions.some((altra) => altra.id !== s.id && altra.exercises?.some((x) => x.exerciseId === pe.exerciseId));
       const storico = storicoPerSeduta(workouts, { programId, sessionId: s.id, separa });
-      out.push({ sessionId: s.id, sessionName: s.name, ...valutaEsercizio({ pe, ex, workouts: storico, tutti: workouts, oggi, interventi, faticaDiffusa, salti, fase, tieni: !!tenuti?.has(pe.id), passo: typeof passo === 'function' ? passo(ex) : passo }) });
+      out.push({ sessionId: s.id, sessionName: s.name, ...valutaEsercizio({ pe, ex, workouts: storico, tutti: workouts, oggi, interventi, faticaDiffusa, salti, fase, tieni: !!tenuti?.has(pe.id), exMap, salta: daSaltare(pe.exerciseId), passo: typeof passo === 'function' ? passo(ex) : passo }) });
     }
   }
   return out;

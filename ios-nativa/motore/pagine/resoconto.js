@@ -5,7 +5,7 @@ import { formatDate, formatShort, dateStr, addDays, weekStart, capitalize } from
 import { isCounted, kgFmt } from '../../../public/js/core/calc.js';
 import { volumeSvolto } from '../../../public/js/core/volume.js';
 import { datiResoconto, calcolaResoconto } from '../../../public/js/ui/resoconto.js';
-import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, SETTIMANE_PREDEFINITE } from '../../../public/js/core/confrontoBlocchi.js';
+import { confrontaBlocchi, periodiPredefiniti, validaPeriodi, schedeConfrontabili, SETTIMANE_PREDEFINITE } from '../../../public/js/core/confrontoBlocchi.js';
 import { adherence } from '../../../public/js/core/pianificazione.js';
 import { formatTestValue } from '../../../public/js/core/testAtletici.js';
 import { loadData, planFor } from '../../../public/js/ui/azioni.js';
@@ -53,6 +53,7 @@ export async function comEAndata(ctx, { id, q = {} }) {
       rec.orologio.length ? B.testo(unisci(uguali ? `Orologio: media di ${rec.orologio[0].giorni} giorni con il dato` : 'Orologio: media dei giorni con il dato', senza ? (senza === rec.orologio.length ? 'prima del periodo non ci sono abbastanza giorni per un confronto' : 'dove non c\'è il confronto, prima del periodo mancano abbastanza giorni') : null)) : null) : null,
     r.variazioni.length ? B.sezione('Variazioni alla scheda', {}, B.lista(r.variazioni.map((v) => ({ titolo: testoVariazione(v, exMap), sotto: `${formatDate(v.data)} · ${v.motivo}` })))) : null,
     ...r.note.map((x) => B.avviso('info', x)),
+    schedeConfrontabili(dati.programs, dati.workouts, dateStr()).length > 1 ? B.bottone('Confronta con un\'altra scheda', () => ctx.vai(`#/progressi/confronto?s=${id}`), { icona: 'regola' }) : null,
     B.bottone('Chiedi una nuova scheda a Claude', () => ctx.vai('#/schede/claude'), { icona: 'lampadina' })] };
 }
 
@@ -85,17 +86,24 @@ export async function confronto(ctx, { q = {} }) {
   const { repo, stato: st } = ctx; const today = dateStr();
   const [data, exercises, tests, tipi] = await Promise.all([loadData(repo), repo.listExercises({ withArchived: true }), repo.listTests(), repo.testTypes()]);
   if (!(data.workouts.some(isCounted) || data.events.some((e) => e.status === 'svolto'))) return { titolo: 'Confronto', blocchi: [B.vuoto('progressi', 'Ancora nessun dato', 'Per confrontare due periodi servono sedute o attività svolte in tutti e due. Dopo qualche settimana di allenamento potrai vedere che cosa è cambiato.', B.principale('Vai a Oggi', () => ctx.vai('#/oggi')))] };
-  if (!st.modo) { st.modo = SETTIMANE_PREDEFINITE.includes(Number(q.n)) ? Number(q.n) : 8; const x = periodiPredefiniti(today, 8); st.a = { ...x.a }; st.b = { ...x.b }; }
-  const calcola = (a, b) => { const co = (r) => { const x = adherence(planFor(data, r.from, r.to, today).items, r.from, r.to, today); return { previste: x.planned, svolte: x.completed + x.partial }; }; return confrontaBlocchi({ workouts: data.workouts, events: data.events, exercises, tests, testTypes: tipi, a, b, costanza: { a: co(a), b: co(b) } }); };
+  // due schede (0.66): ognuna con le sue sedute; si parte da quella da cui si arriva, o dall'attuale, contro la più recente delle altre
+  const schede = schedeConfrontabili(data.programs, data.workouts, today); const conSchede = schede.length > 1;
+  if (!st.modo) {
+    const una = schede.find((x) => x.programId === q.s) || schede[0]; if (conSchede) { st.sb = una.programId; st.sa = schede.find((x) => x !== una).programId; }
+    st.modo = conSchede && q.s ? 'schede' : SETTIMANE_PREDEFINITE.includes(Number(q.n)) ? Number(q.n) : 8; const x = periodiPredefiniti(today, 8); st.a = { ...x.a }; st.b = { ...x.b }; }
+  const calcola = (a, b) => { const co = (r) => { const x = adherence(planFor(data, r.from, r.to, today).items.filter((o) => !r.programId || o.programId === r.programId), r.from, r.to, today); return { previste: x.planned, svolte: x.completed + x.partial }; }; return confrontaBlocchi({ workouts: data.workouts, events: data.events, exercises, tests, testTypes: tipi, a, b, costanza: { a: co(a), b: co(b) } }); };
   const err = st.modo === 'date' ? validaPeriodi(st.a, st.b) : null;
-  const { a, b } = st.modo === 'date' ? st : periodiPredefiniti(today, st.modo);
+  const quale = (x) => schede.find((s) => s.programId === x);
+  const { a, b } = st.modo === 'date' ? st : st.modo === 'schede' ? { a: quale(st.sa), b: quale(st.sb) } : periodiPredefiniti(today, st.modo);
+  const menu = (t, k) => B.scelta(t, schede.map((s) => [s.programId, s.nome]), st[k], (v) => { st[k] = v; ctx.render(); });
   const d = (r, k, t) => B.data(t, r[k], (v) => { r[k] = v; ctx.render(); }, { max: today });
-  const testa = [B.segmenti([...SETTIMANE_PREDEFINITE.map((n) => [n, `${n} sett.`]), ['date', 'Date']], st.modo, (v) => { st.modo = v; ctx.render(); }, 'Periodi da confrontare'),
-    st.modo === 'date' ? [B.sezione('Periodo A (di partenza)', {}, B.lista(d(st.a, 'from', 'Dal'), d(st.a, 'to', 'Al'))), B.sezione('Periodo B (più recente)', {}, B.lista(d(st.b, 'from', 'Dal'), d(st.b, 'to', 'Al'))), B.errore(err)] : null];
-  if (err) return { titolo: 'Confronto', blocchi: testa };
+  const testa = [B.segmenti([...SETTIMANE_PREDEFINITE.map((n) => [n, `${n} sett.`]), ['date', 'Date'], ...(conSchede ? [['schede', 'Schede']] : [])], st.modo, (v) => { st.modo = v; ctx.render(); }, 'Periodi da confrontare'),
+    st.modo === 'date' ? [B.sezione('Periodo A (di partenza)', {}, B.lista(d(st.a, 'from', 'Dal'), d(st.a, 'to', 'Al'))), B.sezione('Periodo B (più recente)', {}, B.lista(d(st.b, 'from', 'Dal'), d(st.b, 'to', 'Al'))), B.errore(err)] : null,
+    st.modo === 'schede' ? [B.lista(menu('Scheda A (di partenza)', 'sa'), menu('Scheda B', 'sb')), a === b ? B.avviso('info', 'Scegli due schede diverse.') : null] : null];
+  if (err || a === b) return { titolo: 'Confronto', blocchi: testa };
   const res = calcola(a, b);
   const per = (nome, r, g, n) => ({ titolo: nome, sotto: `${formatShort(r.from)} – ${formatShort(r.to)}`, valore: `${g} giorni · ${n} ${n === 1 ? 'seduta' : 'sedute'}` });
-  testa.push(B.lista(per('Periodo A', a, res.giorniA, res.nA), per('Periodo B', b, res.giorniB, res.nB)));
+  testa.push(B.lista(per(a.nome ? `A · ${a.nome}` : 'Periodo A', a, res.giorniA, res.nA), per(b.nome ? `B · ${b.nome}` : 'Periodo B', b, res.giorniB, res.nB)));
   if (!res.nA || !res.nB) {
     const validi = SETTIMANE_PREDEFINITE.filter((n) => { const x = periodiPredefiniti(today, n); const r = calcola(x.a, x.b); return r.nA > 0 && r.nB > 0; });
     return { titolo: 'Confronto', blocchi: [...testa, B.scheda(B.testo(!res.nA && !res.nB ? 'In questi due periodi non c\'è nessuna seduta svolta.' : `Nel periodo ${res.nA ? 'B' : 'A'} non c'è nessuna seduta svolta: non c'è nulla da confrontare.`, 'corpo'),

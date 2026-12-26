@@ -7,6 +7,7 @@ import { contestoScheda } from './contestoDecisione.js';
 import { alternativePerMotivo } from './sostituzione.js';
 import { ruoloDi } from './catalog.js';
 import { p } from './parametri.js';
+import { preferenzeAttive, nonProporre, chiaveCambio, rispostaEsercizi, cheRispondono } from './memoria.js';
 import { mediana } from './sostenuto.js';
 
 export function preparaNuovoBlocco({ version, programId, exMap, workouts, interventi = [], today, attrezzi = [], evita = [], preferiti = [], events = [], settings = {} }) {
@@ -15,6 +16,8 @@ export function preparaNuovoBlocco({ version, programId, exMap, workouts, interv
   const decisioni = new Map(contesto.decisioni.map((d) => [d.peId, d]));
   const esercizi = [...exMap.values()];
   const proposte = [];
+  const no = preferenzeAttive(settings);
+  const rispondono = cheRispondono(rispostaEsercizi({ workouts, exMap, oggi: today }), 'bene');
   const restano = [];
   let sostituiti = 0;
   // un esercizio già lasciato non si ripropone: si andrebbe avanti e indietro
@@ -24,9 +27,10 @@ export function preparaNuovoBlocco({ version, programId, exMap, workouts, interv
     if (!ex) continue;
     const d = decisioni.get(pe.id);
     const ruolo = pe.ruolo || ruoloDi(ex);
-    const dato = (titolo, perche, variazione, motivoId = 'stallo') => proposte.push({ id: `${pe.id}-${variazione.tipo}`, peId: pe.id, seduta: s.name, titolo, perche, variazione: { ...variazione, peId: pe.id, motivoId, motivo: perche } });
+    const dato = (titolo, perche, variazione, motivoId = 'stallo') => proposte.push({ rifiuto: d?.calo ? null : chiaveCambio(variazione, pe.exerciseId), id: `${pe.id}-${variazione.tipo}`, peId: pe.id, seduta: s.name, titolo, perche, variazione: { ...variazione, peId: pe.id, motivoId, motivo: perche } });
     const sostituisci = (motivo, perche, preferito = null) => {
-      const elenco = alternativePerMotivo({ ex, esercizi, motivo, attrezzi, evita: [...evita, ...lasciati], preferiti, presenti: version.sessions.flatMap((x) => x.exercises.map((y) => y.exerciseId)) });
+      if (no.has(`cambia:${pe.exerciseId}`)) return false;
+      const elenco = alternativePerMotivo({ ex, esercizi, motivo, attrezzi, evita: [...evita, ...nonProporre(settings), ...lasciati], preferiti, rispondono, presenti: version.sessions.flatMap((x) => x.exercises.map((y) => y.exerciseId)) });
       const nuovo = elenco.find((x) => x.ex.id === preferito) || elenco[0];
       if (!nuovo || sostituiti >= p('blocco.sostituzioniMax')) return false;
       sostituiti++;
@@ -44,10 +48,13 @@ export function preparaNuovoBlocco({ version, programId, exMap, workouts, interv
       if (!cambiato && d.proposta.tipo === 'serie') { cambiato = true; dato(`${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`, 'È fermo da settimane, con continuità e sforzo a posto.', { tipo: 'serie', delta: d.proposta.delta }); }
       if (!cambiato && d.proposta.tipo === 'ripetizioni') { cambiato = true; dato(`${ex.name}: ${d.proposta.repsMin}–${d.proposta.repsMax} ripetizioni`, 'È fermo anche con più serie: stesso esercizio, altra fascia.', { tipo: 'ripetizioni', repsMin: d.proposta.repsMin, repsMax: d.proposta.repsMax }); }
       if (!cambiato && d.proposta.tipo === 'sostituisci') cambiato = sostituisci('fermo', 'Serie e ripetizioni sono già state cambiate ed è ancora fermo.');
+    } else if (d?.azione === 'cala' && d.proposta?.tipo === 'indietro') {
+      cambiato = true;
+      dato(`${ex.name}: com'era prima`, `È in calo da dopo l'ultima modifica. ${d.proposta.testo}`, d.proposta.variazione);
     } else if (d?.azione === 'cala' && d.proposta?.tipo === 'serie') {
       cambiato = true;
       dato(`${ex.name}: da ${pe.sets} a ${pe.sets + d.proposta.delta} serie`, 'È in calo da settimane: si riparte con meno lavoro.', { tipo: 'serie', delta: d.proposta.delta });
-    } else if (solite >= 1 && solite < pe.sets && ruolo !== 'prevenzione') {
+    } else if (solite >= 1 && solite < pe.sets && ruolo !== 'prevenzione' && !no.has(`serie-meno:${pe.exerciseId}`)) {
       cambiato = true;
       dato(`${ex.name}: da ${pe.sets} a ${solite} serie`, `Di solito ne fai ${solite} su ${pe.sets}: si riparte da ciò che riesci a fare.`, { tipo: 'serie', delta: solite - pe.sets }, 'esigenze');
     } else if (d?.azione === 'chiedi' && ruolo === 'complementare') {

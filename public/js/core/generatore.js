@@ -114,11 +114,11 @@ const esplosiva = (s) => s.esercizi.some((x) => x.ex.categoria === 'pliometria' 
 // scheda; non carica una zona delicata; allena direttamente un muscolo ancora sotto il volume di riferimento; nella direzione
 // del posto; del nucleo per l'Ultimate se lo sport è di campo; movimento dinamico prima della tenuta isometrica (MB50); già
 // nella scheda attuale e non fermo (continuità); adatto alla funzione del posto (principale, sviluppo, rifinitura); non
-// ripete un secondo lavoro molto faticoso se l'obiettivo è la massa; preferito; livello più vicino a quello adatto
+// ripete un secondo lavoro molto faticoso se l'obiettivo è la massa; preferito; già salito con te in più periodi; livello più vicino a quello adatto
 // all'esperienza; stabilità non troppo alta per chi inizia; muscolo caricato in allungamento negli accessori per la massa;
 // del catalogo prima dei personali; infine l'ordine curato a mano (core/identita.js). Il nome non decide mai.
 const tenuta = (e) => e.measure === 'kg_time' && e.categoria !== 'condizionamento';
-function criteriScelta({ usati, ctx, preferiti, mancanti = new Set(), posto = null, continuita = new Set(), faticosi = false, daRipetere = new Set() }) {
+function criteriScelta({ usati, ctx, preferiti, mancanti = new Set(), posto = null, continuita = new Set(), faticosi = false, daRipetere = new Set(), risposta = {} }) {
   const ideale = LIVELLO_IDEALE[ctx.livello] || 1;
   const campo = sportDiCampo(ctx.sport);
   const serve = POSTI[posto] || {};
@@ -143,6 +143,8 @@ function criteriScelta({ usati, ctx, preferiti, mancanti = new Set(), posto = nu
     // chi inizia e chi ha dai 60 anni in su: prima gli esercizi stabili
     (e) => ((ctx.livello === 'principiante' || ctx.anziano) && stabilitaRichiesta(e) === 'alta' ? 1 : 0),
     (e) => (preferiti.has(e.id) ? 0 : 1),
+    // con te sono già saliti in più periodi prima, mai saliti dopo (core/memoria.js); senza storico questo criterio tace
+    (e) => (risposta.bene?.includes(e.id) ? 0 : risposta.poco?.includes(e.id) ? 2 : 1),
     (e) => Math.abs((e.level || 1) - ideale),
     // a pari distanza: il più semplice, salvo la forza principale di chi ha già esperienza (serve un esercizio caricabile)
     (e) => (POSTI_PRINCIPALI.has(posto) && ctx.livello && ctx.livello !== 'principiante' ? -(e.level || 1) : (e.level || 1)),
@@ -272,10 +274,13 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const campo = sportDiCampo(ctx.sport);
   const metodo = metodoProgressione(ctx);
   const riferimento = volumeRiferimento(ctx);
-  const evitati = new Set(ctx.evitati);
   const preferiti = new Set(opzioni.preferiti || []);
+  const risposta = opzioni.risposta || {};
   // esercizi della scheda attuale (facoltativo): a parità di scopo si tengono, così carichi e progressi restano confrontabili
   const continuita = new Set(opzioni.continuita || []);
+  // imparati dalle scelte (core/memoria.js): cedono a ciò che l'utente ha scelto apertamente
+  const rifiutati = new Set((opzioni.nonProporre || []).filter((id) => !preferiti.has(id) && !continuita.has(id) && !ctx.bersagli.includes(id)));
+  const evitati = new Set([...ctx.evitati, ...rifiutati]);
   const variante = Math.max(0, Number(opzioni.variante) || 0);
   const livelloMax = LIVELLO_MAX[ctx.livello] || 2;
   // lavori che l'atleta fa già altrove (sprint in campo, mobilità e riscaldamento): mai nella bozza, nemmeno come variante di un altro posto
@@ -310,7 +315,8 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
     const servite = [...prioritaAltrove({ fattoAltrove: altrove })].filter((k) => ctx.priorita.includes(k));
     spiegazione.push(`Non inclusi perché li fai già altrove: ${altrove.map((k) => FATTO_ALTROVE[k].replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}, e non contano nel tempo della seduta.${servite.length ? ` ${servite.map((k) => `«${PRIORITA[k]}»`).join(', ')}: ${servite.length === 1 ? 'resta affidata' : 'restano affidate'} a ciò che fai fuori dalla palestra; qui non si aggiunge nulla.` : ''}`);
   }
-  if (evitati.size) spiegazione.push(`Esclusi ${evitati.size} esercizi che hai scelto di evitare.`);
+  if (ctx.evitati.length) spiegazione.push(`Esclusi ${ctx.evitati.length} esercizi che hai scelto di evitare.`);
+  if (rifiutati.size) spiegazione.push(`Non proposti, per le tue scelte di prima: ${[...rifiutati].map((id) => exMap.get(id)?.name).filter(Boolean).join(', ')}. Si cambia in Profilo, «Preferenze imparate».`);
   if (continuita.size) spiegazione.push('A parità di scopo si tengono gli esercizi della scheda attuale: carichi e progressi restano confrontabili. Per cambiarli usa «Altri esercizi» o sostituiscili.');
   if (variante) spiegazione.push('Altri esercizi: a parità di scopo sono stati scelti esercizi diversi, dove ce ne sono.');
 
@@ -391,7 +397,7 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const segnaUso = (posto, id) => { usati.add(id); const m = usatiPosto[posto] ||= new Map(); m.set(id, (m.get(id) || 0) + 1); };
   // chi inizia ripete sempre; la forza ripete lo stesso gesto in 2 sedute, una pesante e una moderata, non di più
   const daRipetere = (posto) => new Set(ripeti(posto) ? [...(usatiPosto[posto] || [])].filter(([, volte]) => ctx.livello === 'principiante' || volte < p('dose.forzaEsposizioni')).map(([id]) => id) : []);
-  const criteriPosto = (posto) => ({ usati, ctx: { ...ctx, bersagli: [] }, preferiti, mancanti: mancanti(riferimentoBase), posto, continuita, daRipetere: daRipetere(posto), faticosi: sessions.some((s) => s.esercizi.some((x) => x.posto === posto && faticaGenerale(x.ex) === 'alta')) });
+  const criteriPosto = (posto) => ({ usati, ctx: { ...ctx, bersagli: [] }, preferiti, mancanti: mancanti(riferimentoBase), posto, continuita, risposta, daRipetere: daRipetere(posto), faticosi: sessions.some((s) => s.esercizi.some((x) => x.posto === posto && faticaGenerale(x.ex) === 'alta')) });
   // gli esercizi dei posti si scelgono come se nessun muscolo avesse la precedenza: la crescita aggiunge serie ed esercizi, non
   // cambia il resto della scheda (altrimenti, per i quadricipiti, lo stacco rumeno diventerebbe un altro squat)
   const riferimentoBase = ctx.crescere.length ? volumeRiferimento({ ...ctx, crescere: [] }) : riferimento;
@@ -815,6 +821,8 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
     if (z.length) avvisiZone.push({ seduta: s.name, esercizio: x.ex.name, peId: x.pe.id, zone: z.map((k) => ZONE_DELICATE[k].toLowerCase()), piuFacili: (x.ex.regress || []).map((id) => exMap.get(id)?.name).filter(Boolean) });
   }
   const sedute = sessions.map((s) => ({ id: s.id, name: s.name, focus: [...new Set(s.esercizi.filter((x) => !['core', 'mobilita'].includes(x.posto)).map((x) => POSTI[x.posto].breve))].slice(0, p('dose.forzaSerieEsposizione')).join(', ') }));
+  const conosciuti = [...new Set(sessions.flatMap((s) => s.esercizi.map((x) => x.ex)))].filter((e) => risposta.bene?.includes(e.id)).map((e) => e.name);
+  if (conosciuti.length) spiegazione.push(`Con te sono già saliti in più periodi dell'ultimo anno: ${elenca(conosciuti)}. A parità di scopo vengono prima, ma non è una garanzia: la risposta si ripete solo in parte.`);
   if (vuoti.length) spiegazione.push(`Posti non riempiti (nessun esercizio adatto con i filtri attuali): ${[...new Set(vuoti)].join(', ')}.`);
 
   const draft = {
@@ -932,12 +940,12 @@ export function alternativePosto(risultato, peId, { profilo = {}, esercizi = [] 
   const posto = risultato?.meta?.posti?.[peId];
   if (!posto) return [];
   const ctx = contesto(profilo, risultato.meta.opzioni);
-  const evitati = new Set(ctx.evitati);
+  const evitati = new Set([...ctx.evitati, ...(risultato.meta.opzioni.nonProporre || [])]);
   const s = risultato.draft.sessions.find((x) => x.exercises.some((pe) => pe.id === peId));
   const presenti = new Set(s.exercises.map((pe) => pe.exerciseId));
   const usati = new Set(risultato.draft.sessions.flatMap((x) => x.exercises.map((pe) => pe.exerciseId)));
   const candidati = esercizi.filter((e) => !e.archived && !e.soloSuProposta && !evitati.has(e.id) && !presenti.has(e.id) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
-  return ordinaCandidati(candidatiPosto(posto, candidati, risultato.meta.livelloMax, ctx.bersagli), { usati, ctx, preferiti: new Set(risultato.meta.opzioni.preferiti || []), posto })
+  return ordinaCandidati(candidatiPosto(posto, candidati, risultato.meta.livelloMax, ctx.bersagli), { usati, ctx, preferiti: new Set(risultato.meta.opzioni.preferiti || []), risposta: risultato.meta.opzioni.risposta || {}, posto })
     .slice(0, p('motore.alternativePosto'));
 }
 

@@ -11,6 +11,7 @@ import { isCounted } from '../../../public/js/core/calc.js';
 import { conteggioSeduta } from '../../../public/js/core/lati.js';
 import { anteprimaObiettivi } from '../../../public/js/data/sessione.js';
 import { tenutaScheda } from '../../../public/js/core/tenuteProposte.js';
+import { nonProporre } from '../../../public/js/core/memoria.js';
 import { durataSeduta } from '../../../public/js/core/durata.js';
 import { pianoRegistrazione, kmTesto } from '../../../public/js/core/garmin.js';
 import { pesoDaProporre, attivitaDaProporre, eventoDaSalute } from '../../../public/js/core/salute.js';
@@ -162,12 +163,12 @@ export async function oggi(repo, dispositivo = {}) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
     const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo }) : null;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo, rifiutati: nonProporre(data.settings) }) : null;
     const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: chiusi, today, tenuta });
     if (proposta) hints.push(proposta);
   }
   hints.push(...await daSalute(repo, { data, dispositivo, today, events: conEliminati, chiusi }));
-  out.suggerimenti = hints.map((s) => ({ id: s.id, attenzione: s.level === 'attenzione', titolo: s.title, testo: s.text, perche: s.why, incertezza: s.uncertainty, azioni: s.actions.map((a) => ({ etichetta: a.label, azione: azioneSuggerimento(a) })) }));
+  out.suggerimenti = hints.map((s) => ({ id: s.id, rifiuto: s.rifiuto || null, attenzione: s.level === 'attenzione', titolo: s.title, testo: s.text, perche: s.why, incertezza: s.uncertainty, azioni: s.actions.map((a) => ({ etichetta: a.label, azione: azioneSuggerimento(a) })) }));
   return out;
 }
 

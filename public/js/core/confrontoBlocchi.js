@@ -13,6 +13,20 @@ import { groupSeries, bestOf, nomeMetodo, stessoMetodo } from './testAtletici.js
 import { sogliaCambio, variazioneTest } from './prestazione.js';
 import { MUSCOLI } from './muscoli.js';
 import { stimaSensata } from './stimabile.js';
+import { periodoScheda } from './resoconto.js';
+
+// Un periodo può valere per una sola scheda (`programId`, confronto tra schede, 0.66): contano le sedute fatte con quella.
+const dentro = (r) => (w) => w.date >= r.from && w.date <= r.to && (!r.programId || w.source?.programId === r.programId);
+const soloDi = (workouts, r) => (r.programId ? workouts.filter(dentro(r)) : workouts);
+
+// Le schede che si possono confrontare: quelle con almeno una seduta svolta, dalla più recente. [{programId, nome, from, to, sedute, attuale}]
+export function schedeConfrontabili(programs, workouts, oggi) {
+  return (programs || []).filter((x) => !x.eliminata).map((x) => {
+    const r = periodoScheda(x, workouts.filter((w) => w.date <= oggi), oggi);
+    const sedute = r ? workouts.filter((w) => isCounted(w) && dentro({ ...r, programId: x.id })(w)).length : 0;
+    return sedute ? { programId: x.id, nome: x.name, from: r.from, to: r.to, sedute, attuale: !!x.isCurrent } : null;
+  }).filter(Boolean).sort((a, b) => b.to.localeCompare(a.to) || b.from.localeCompare(a.from));
+}
 
 export const SETTIMANE_PREDEFINITE = [4, 8, 12];
 
@@ -49,9 +63,8 @@ function riga({ id, label, unit = '', a, b, dec = 1, percentuale = true, nota = 
 const perSettimana = (n, giorni) => (giorni > 0 ? round1((n / giorni) * 7) : 0);
 
 function righeAllenamenti({ workouts, events, a, b, costanza, giorniA, giorniB }) {
-  const inR = (r) => (w) => w.date >= r.from && w.date <= r.to;
-  const nA = workouts.filter(isCounted).filter(inR(a)).length;
-  const nB = workouts.filter(isCounted).filter(inR(b)).length;
+  const nA = workouts.filter(isCounted).filter(dentro(a)).length;
+  const nB = workouts.filter(isCounted).filter(dentro(b)).length;
   const out = [riga({ id: 'sedute', label: 'Sedute di palestra svolte', unit: 'sedute', a: nA, b: nB, percentuale: false, dec: 0 })];
   if (giorniA !== giorniB) out.push(riga({ id: 'frequenza', label: 'Sedute di palestra a settimana', unit: 'a settimana', a: perSettimana(nA, giorniA), b: perSettimana(nB, giorniB) }));
   if (costanza) {
@@ -78,8 +91,8 @@ function righeAllenamenti({ workouts, events, a, b, costanza, giorniA, giorniB }
 }
 
 function righeCarico({ workouts, events, a, b, giorniA, giorniB }) {
-  const ca = sommaCarico(workouts, events, a.from, a.to);
-  const cb = sommaCarico(workouts, events, b.from, b.to);
+  const ca = sommaCarico(soloDi(workouts, a), events, a.from, a.to);
+  const cb = sommaCarico(soloDi(workouts, b), events, b.from, b.to);
   const norma = giorniA !== giorniB;
   const f = (x, g) => (norma ? perSettimana(x, g) : Math.round(x));
   const unit = norma ? 'RPE×min a sett.' : 'RPE×min';
@@ -94,13 +107,13 @@ function righeCarico({ workouts, events, a, b, giorniA, giorniB }) {
 }
 
 function righeVolume({ workouts, exMap, a, b, giorniA, giorniB }) {
-  const va = volumeSvolto(workouts, exMap, a.from, a.to);
-  const vb = volumeSvolto(workouts, exMap, b.from, b.to);
+  const va = volumeSvolto(soloDi(workouts, a), exMap, a.from, a.to);
+  const vb = volumeSvolto(soloDi(workouts, b), exMap, b.from, b.to);
   const norma = giorniA !== giorniB;
   const f = (x, g) => (norma ? perSettimana(x, g) : round1(x));
   const suf = norma ? ' a sett.' : '';
-  const kgA = workouts.filter(isCounted).filter((w) => w.date >= a.from && w.date <= a.to).reduce((t, w) => t + workoutSummary(w).volume, 0);
-  const kgB = workouts.filter(isCounted).filter((w) => w.date >= b.from && w.date <= b.to).reduce((t, w) => t + workoutSummary(w).volume, 0);
+  const kgA = workouts.filter(isCounted).filter(dentro(a)).reduce((t, w) => t + workoutSummary(w).volume, 0);
+  const kgB = workouts.filter(isCounted).filter(dentro(b)).reduce((t, w) => t + workoutSummary(w).volume, 0);
   const out = [
     riga({ id: 'serie', label: 'Serie di lavoro', unit: `serie${suf}`, a: f(va.serie, giorniA), b: f(vb.serie, giorniB) }),
     riga({ id: 'volume-kg', label: 'Volume sollevato', unit: `kg${suf}`, a: norma ? perSettimana(kgA, giorniA) : Math.round(kgA), b: norma ? perSettimana(kgB, giorniB) : Math.round(kgB), dec: 0 }),
@@ -119,15 +132,15 @@ function righeEsercizi({ workouts, exercises, a, b }) {
   for (const w of workouts) if (isCounted(w)) for (const e of w.entries || []) if (!e.skipped) ids.add(e.exerciseId);
   for (const ex of exercises) {
     if (!ids.has(ex.id)) continue;
-    const punti = exerciseHistory(workouts, ex.id, { stima: stimaSensata(ex) });
-    const pa = punti.filter((p) => p.date >= a.from && p.date <= a.to);
-    const pb = punti.filter((p) => p.date >= b.from && p.date <= b.to);
+    const punti = (r) => exerciseHistory(soloDi(workouts, r), ex.id, { stima: stimaSensata(ex) }).filter((p) => p.date >= r.from && p.date <= r.to);
+    const pa = punti(a); const pb = punti(b);
     if (!pa.length && !pb.length) continue;
     if (!pa.length || !pb.length) { soloUno += 1; continue; }
     const sm = seriesMetric([...pa, ...pb], ex.measure);
     if (!sm) continue;
-    const vals = (r) => sm.values.filter((v) => v.date >= r.from && v.date <= r.to).map((v) => v.v);
-    const va = vals(a); const vb = vals(b);
+    // la stessa misura per tutti e due; ogni valore resta nel suo periodo, anche se le date si sovrappongono (due schede alternate)
+    const vals = (punti) => { const sue = new Set(punti.map((x) => x.workoutId)); return sm.values.filter((v) => sue.has(v.workoutId)).map((v) => v.v); };
+    const va = vals(pa); const vb = vals(pb);
     if (!va.length || !vb.length) { soloUno += 1; continue; }
     const r = riga({ id: `es-${ex.id}`, label: ex.name, unit: sm.unit, a: Math.max(...va), b: Math.max(...vb), sub: sm.key === 'e1rm' ? 'stimato' : null, dec: sm.unit === 'kg' ? 1 : 0 });
     r.metrica = sm.key;
@@ -185,11 +198,12 @@ export function confrontaBlocchi({ workouts, events = [], exercises = [], tests 
   const es = righeEsercizi({ workouts, exercises, a, b });
   const test = righeTest({ tests, types: testTypes, a, b, exMap });
   const avvisi = [];
-  const nA = workouts.filter(isCounted).filter((w) => w.date >= a.from && w.date <= a.to).length;
-  const nB = workouts.filter(isCounted).filter((w) => w.date >= b.from && w.date <= b.to).length;
+  const nA = workouts.filter(isCounted).filter(dentro(a)).length;
+  const nB = workouts.filter(isCounted).filter(dentro(b)).length;
   if (!nA && !nB) avvisi.push('In nessuno dei due periodi ci sono sedute di palestra svolte: non c\'è nulla da confrontare.');
   else if (!nA) avvisi.push('Nel periodo A non ci sono sedute svolte: le differenze con B non dicono nulla sull\'andamento.');
   else if (!nB) avvisi.push('Nel periodo B non ci sono sedute svolte.');
+  if (a.programId && b.programId && a.from <= b.to && b.from <= a.to) avvisi.push('Le due schede si sono alternate negli stessi giorni: le sedute sono separate, le attività fuori palestra no.');
   if (giorniA !== giorniB) avvisi.push(`I due periodi hanno lunghezze diverse (${giorniA} e ${giorniB} giorni): i totali sono riportati a settimana.`);
   if (carico.mancanti.a || carico.mancanti.b) avvisi.push(`Allenamenti senza sforzo o durata: ${carico.mancanti.a} nel periodo A e ${carico.mancanti.b} nel B. Non sono conteggiati nel carico (nessuna stima).`);
   const gruppi = [

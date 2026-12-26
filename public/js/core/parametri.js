@@ -84,6 +84,14 @@ export const PARAMETRI = {
   'orizzonte.scambiMax': { v: 2, fonte: 'scelta', nota: "Dopo una seduta saltata si possono spostare al massimo 2 esercizi importanti, sempre al posto di altri: niente arretrati da recuperare." },
   'orizzonte.giorniSposta': { v: 14, fonte: 'scelta', nota: "Spostando una seduta si confrontano i prossimi 14 giorni." },
   'orizzonte.giorniProposti': { v: 3, fonte: 'scelta', nota: "Spostando una seduta si propongono i 3 giorni migliori; il calendario resta per tutti gli altri." },
+  // ---- Memoria (0.66, core/memoria.js): esiti delle modifiche, preferenze imparate, risposta agli esercizi
+  'memoria.giorniEsito': { v: 28, fonte: 'scelta', nota: "Dopo una modifica si aspettano almeno 28 giorni (4 settimane) prima di dire com'è andata: in meno tempo un miglioramento normale non si distingue dalla differenza tra due giornate." },
+  'memoria.giorniDopo': { v: 84, fonte: 'scelta', nota: "Gli effetti di una modifica si guardano per 84 giorni (12 settimane) al massimo, o fino alla modifica successiva dello stesso esercizio." },
+  'memoria.sedute': { v: 4, fonte: 'scelta', nota: "Servono almeno 4 sedute dell'esercizio dopo la modifica." },
+  'memoria.rifiuti': { v: 3, fonte: 'progetto', nota: "Lo stesso cambio rifiutato 3 volte, in giorni diversi, diventa una preferenza visibile e cancellabile (deciso dall'utente). Gli avvisi su calo, disagio, stanchezza e gare non si spengono così." },
+  'memoria.giorniStorico': { v: 365, fonte: 'scelta', nota: "Rifiuti, modifiche già provate e risposta agli esercizi si guardano sull'ultimo anno." },
+  'memoria.periodiMin': { v: 2, fonte: 'scelta', nota: "Un esercizio «funziona con te» solo se è salito in almeno 2 periodi distinti di 8 settimane: la risposta è personale e si ripete solo in parte, quindi un periodo solo non basta (docs/ANALISI_INTELLIGENZA.md, fonte 9)." },
+
   'rientro.giorni': { v: 21, fonte: 'scelta', nota: "Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era." },
   'rientro.giorniLunga': { v: 56, fonte: 'scelta', nota: "Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione più ampia e una serie in meno per due settimane." },
   'rientro.menoPct': { v: 10, fonte: 'scelta', nota: "Al rientro il carico proposto è circa il 10% in meno. Le ricerche non fissano un valore: è una partenza prudente che si corregge dopo la prima seduta." },

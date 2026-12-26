@@ -44,8 +44,9 @@ export function confrontoEsercizi(a, b) {
   return testo[0].toUpperCase() + testo.slice(1);
 }
 
-// `presenti`: ID già nella seduta (non si ripetono); `evita`: esercizi che l'utente non vuole. Restituisce [{ex, confronto}].
-export function alternativePerMotivo({ ex, esercizi, motivo, attrezzi = [], evita = [], presenti = [], preferiti = [] }) {
+// `presenti`: ID già nella seduta (non si ripetono); `evita`: esercizi che l'utente non vuole; `rispondono`: esercizi saliti con lui in
+// più periodi (core/memoria.js), prima degli altri a parità di scopo. Restituisce [{ex, confronto}].
+export function alternativePerMotivo({ ex, esercizi, motivo, attrezzi = [], evita = [], presenti = [], preferiti = [], rispondono = [] }) {
   if (!ex) return [];
   const usabili = esercizi.filter((e) => e.id !== ex.id && !e.archived && !e.soloSuProposta && !evita.includes(e.id) && !presenti.includes(e.id) && statoAttrezzatura(e, attrezzi) !== 'manca');
   const famiglia = (e) => e.categoria === ex.categoria && famigliaDi(e) === famigliaDi(ex) && (e.plane || 'sagittale') === (ex.plane || 'sagittale');
@@ -55,7 +56,7 @@ export function alternativePerMotivo({ ex, esercizi, motivo, attrezzi = [], evit
   const misura = (e) => si(e.measure === ex.measure);
   const funzione = (e) => si(funzioneDi(e) === funzioneDi(ex));
   const vicino = (e) => Math.abs(livello(e) - livello(ex));
-  const comune = [(e) => si(!diRipiego(e)), funzione, (e) => si(curata(ex, e)), (e) => si(preferiti.includes(e.id)), vicino, (e) => Math.abs(STABILE[stabilitaRichiesta(e)] - STABILE[stabilitaRichiesta(ex)])];
+  const comune = [(e) => si(!diRipiego(e)), funzione, (e) => si(curata(ex, e)), (e) => si(preferiti.includes(e.id)), (e) => si(rispondono.includes(e.id)), vicino, (e) => Math.abs(STABILE[stabilitaRichiesta(e)] - STABILE[stabilitaRichiesta(ex)])];
   // «meno impegnativo»: meno zone in comune, meno fatica generale o un livello più basso; mai un salto
   const piuLeggero = (e) => e.categoria !== 'pliometria' && (comuni(e) < zone.length || FATICA[faticaGenerale(e)] < FATICA[faticaGenerale(ex)] || livello(e) < livello(ex));
   const regole = {
@@ -75,5 +76,5 @@ export function alternativePerMotivo({ ex, esercizi, motivo, attrezzi = [], evit
     gruppo.sort((a, b) => { for (const c of regole.criteri) { const n = c(a) - c(b); if (n) return n; } return a.name.localeCompare(b.name, 'it'); });
     scelti.push(...gruppo);
   }
-  return scelti.slice(0, QUANTI).map((e) => ({ ex: e, confronto: confrontoEsercizi(ex, e) }));
+  return scelti.slice(0, QUANTI).map((e) => ({ ex: e, confronto: `${confrontoEsercizi(ex, e)}${rispondono.includes(e.id) ? ', con te è già cresciuto' : ''}` }));
 }

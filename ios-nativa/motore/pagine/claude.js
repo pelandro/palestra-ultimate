@@ -5,6 +5,7 @@ import { BASE, baseById, EVIDENZE } from '../../../public/js/core/baseMetodologi
 import { LIVELLI_CONTROLLO } from '../../../public/js/core/qualitaProgramma.js';
 import { describePlan } from '../../../public/js/core/programs.js';
 import { formatDate, dateStr } from '../../../public/js/core/dates.js';
+import { nonProporre } from '../../../public/js/core/memoria.js';
 import { VERSIONE_APP } from '../../../public/js/core/versione.js';
 import { giorniTesto as gt } from './schede.js';
 import { unisci, miniatura } from '../vista/base.js';
@@ -21,7 +22,7 @@ export async function hub(ctx) {
   const settings = await repo.getSettings(); const opz = (st.opz ??= { ...OPZIONI_PREDEFINITE, ...(settings.assistente || {}) });
   if (st.visto === undefined) { st.visto = !!settings.claudeComeVisto; if (!st.visto) await repo.saveSettings({ claudeComeVisto: true }).catch(() => {}); }
   const [profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, tempi, proposte] = await Promise.all([repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(), repo.listRecovery(), repo.listGarminGiorni(), repo.tempi(), repo.listProposals()]);
-  const input = { today: dateStr(), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, versioneApp: VERSIONE_APP };
+  const input = { today: dateStr(), nonProporre: nonProporre(settings), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, versioneApp: VERSIONE_APP };
   const summary = buildSummary(input, opz); const { testo } = prov.preparaRichiesta(summary, { base: opz.base }); const ri = riassuntoContenuto(summary, testo, { base: opz.base });
   const salva = async () => { await repo.saveSettings({ assistente: { ...opz } }); return ctx.render(); };
   const TUTTE = [...VOCI, ...METODO];

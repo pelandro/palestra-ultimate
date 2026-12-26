@@ -816,7 +816,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('progressi');
   await page.waitForSelector('a.cell[href="#/progressi/test"]:has-text("Sto diventando un atleta migliore?")');
   await shot('53-progressi-in-cima');
-  await page.getByRole('link', { name: /Confronta due periodi/ }).click();
+  await page.getByRole('link', { name: /Due periodi o due schede/ }).click();
   await page.waitForSelector('span.fw-6:text-is("Periodo A")');
   assert.ok(await page.locator('span.fw-6:text-is("Periodo B")').count(), 'i due periodi sono nominati');
   assert.ok(await page.locator('.group-f:has-text("non le cause")').count(), 'nessuna conclusione sulle cause');

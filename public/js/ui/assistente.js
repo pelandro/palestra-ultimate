@@ -9,6 +9,7 @@ import { BASE, baseById, EVIDENZE } from '../core/baseMetodologica.js';
 import { LIVELLI_CONTROLLO as LIVELLI_TESTO } from '../core/qualitaProgramma.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr, GIORNI_NOMI } from '../core/dates.js';
+import { nonProporre } from '../core/memoria.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { undoToast } from './comuni.js';
 
@@ -32,7 +33,7 @@ async function dati(repo) {
   const [profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, tempi] = await Promise.all([
     repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(), repo.listRecovery(), repo.listGarminGiorni(), repo.tempi(),
   ]);
-  return { today: dateStr(), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, tempi, versioneApp: VERSIONE_APP };
+  return { today: dateStr(), nonProporre: nonProporre(await repo.getSettings()), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, tempi, versioneApp: VERSIONE_APP };
 }
 
 // ================================================================== schermata principale

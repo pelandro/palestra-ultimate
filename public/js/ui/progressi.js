@@ -195,7 +195,7 @@ export async function riepilogo(ctx, params) {
         volume ? approfondimento('volume', 'Volume', { icon: 'progressi', tint: 't-gray', sub: `${migliaia(Math.round(sumVol))} kg sollevati` }, volume) : null,
         list(
           attualeSvolta ? cell({ icon: 'tendenza', tint: 't-gray', title: 'Scheda attuale: com\'è andata', sub: attuale.name, href: `#/schede/${attuale.id}/resoconto` }) : null,
-          cell({ icon: 'regola', tint: 't-gray', title: 'Confronta due periodi', sub: 'Le ultime settimane con le precedenti', href: '#/progressi/confronto' })))));
+          cell({ icon: 'regola', tint: 't-gray', title: 'Confronta', sub: 'Due periodi o due schede', href: '#/progressi/confronto' })))));
   }
   draw();
   return root;

@@ -9,6 +9,7 @@ import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { inPausa } from './campo.js';
 import { percheSettimana } from './orizzonte.js';
+import { chiaveDecisione } from './memoria.js';
 
 const VICINA = p('suggerimenti.giorniGara');
 const RIENTRO = p('suggerimenti.giorniRientro');
@@ -286,11 +287,12 @@ export function propostaScheda({ decisioni, programId, dismissed = [], today, te
   const d = ordinati('cala')[0] || ordinati('varia')[0] || decisioni.find((x) => x.contatti);
   // per ultima, la tenuta adatta alla situazione (core/tenuteProposte.js)
   if (!d && tenuta) {
-    return { id: `scheda:tenuta-${tenuta.situazione}`, level: 'info', title: `Una tenuta da aggiungere: ${tenuta.titolo.toLowerCase()}`, text: tenuta.testo, why: tenuta.sostegno, uncertainty: 'alta',
+    return { rifiuto: `nuovo:${tenuta.exerciseId}`, id: `scheda:tenuta-${tenuta.situazione}`, level: 'info', title: `Una tenuta da aggiungere: ${tenuta.titolo.toLowerCase()}`, text: tenuta.testo, why: tenuta.sostegno, uncertainty: 'alta',
       actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }] };
   }
   if (!d) return null;
   return {
+    rifiuto: chiaveDecisione(d),
     id: `scheda:${d.peId}`, level: 'info', title: d.contatti ? `${d.nome}: puoi fare qualche salto in più` : `${d.nome}: ${d.calo ? 'in calo' : 'fermo'} da ${Math.round((d.andamento?.giorni || 0) / 7) || 'qualche'} settimane`, text: d.proposta?.testo || d.motivo,
     why: d.motivo, uncertainty: d.sicurezza === 'media' ? 'media' : 'alta',
     actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }],

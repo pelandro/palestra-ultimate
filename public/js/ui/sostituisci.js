@@ -5,8 +5,9 @@ import { openSheet, sheetBar, list, cell, notice, section } from './kit.js';
 import { MOTIVI_SOSTITUZIONE, alternativePerMotivo } from '../core/sostituzione.js';
 import { pickExercise } from './elencoEsercizi.js';
 
-// Restituisce {ex, motivo} oppure null. `presenti`: ID già nella seduta; `prefer`: ID messi in cima nel catalogo completo.
-export function scegliSostituto(repo, { ex, esercizi, profilo = {}, presenti = [], preferiti = [], prefer = [], motivo = 'occupato', conOccupato = true }) {
+// Restituisce {ex, motivo} oppure null. `presenti`: ID già nella seduta; `prefer`: ID messi in cima nel catalogo completo;
+// `nonProposti`: rifiutati più volte (core/memoria.js), restano solo nel catalogo.
+export function scegliSostituto(repo, { ex, esercizi, profilo = {}, presenti = [], preferiti = [], nonProposti = [], prefer = [], motivo = 'occupato', conOccupato = true }) {
   return new Promise((resolve) => {
     let scelto = null;
     let catalogo = false;
@@ -18,7 +19,7 @@ export function scegliSostituto(repo, { ex, esercizi, profilo = {}, presenti = [
       const scegli = (e) => { scelto = { ex: e, motivo: m }; close(); };
       const disegna = () => {
         replace(chips, ...motivi.map((x) => h('button', { class: 'chip', 'aria-pressed': String(x.id === m), onClick: () => { m = x.id; disegna(); } }, x.label)));
-        const alternative = alternativePerMotivo({ ex, esercizi, motivo: m, attrezzi: profilo.attrezzatura || [], evita: profilo.eserciziEvitati || [], presenti, preferiti });
+        const alternative = alternativePerMotivo({ ex, esercizi, motivo: m, attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...nonProposti], presenti, preferiti });
         replace(corpo,
           h('p', { class: 'foot mt-2' }, MOTIVI_SOSTITUZIONE.find((x) => x.id === m).conserva),
           (profilo.eserciziObiettivo || []).includes(ex.id) && m !== 'occupato' ? notice('info', 'È un tuo esercizio obiettivo: la forza cresce soprattutto nel gesto che alleni.') : null,

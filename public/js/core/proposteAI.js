@@ -121,7 +121,7 @@ export function jsonCompatto(x, livello = 0) {
 
 export function buildSummary(input, optIn = {}) {
   const o = { ...OPZIONI_PREDEFINITE, ...optIn };
-  const { today, profile = {}, programs = [], workouts = [], events = [], tests = [], testTypes = [], exercises = [], recovery = [], garmin = [], versioneApp = '' } = input;
+  const { today, profile = {}, programs = [], workouts = [], events = [], tests = [], testTypes = [], exercises = [], recovery = [], garmin = [], nonProporre = [], versioneApp = '' } = input;
   // periodo analizzato: gli ultimi N giorni oppure, a scelta, da quando si segue la scheda attuale (almeno 4 settimane, al massimo un anno)
   const schedaAtt = programs.find((p) => p.isCurrent && !p.archived) || null;
   const perScheda = o.periodoScheda && schedaAtt ? periodoScheda(schedaAtt, workouts, today) : null;
@@ -287,12 +287,13 @@ export function buildSummary(input, optIn = {}) {
 
   // Di default alla richiesta vanno solo gli esercizi del nucleo per l'Ultimate (gli esercizi personali dell'utente sì): quelli
   // generali si includono solo se lo chiede (`generali`), così le schede restano specifiche per l'Ultimate.
+  const inScheda = new Set((cur?.versions.find((v) => v.id === cur.activeVersionId)?.sessions || []).flatMap((x) => x.exercises.map((pe) => pe.exerciseId)));
   // gli esercizi che l'utente ha scelto di evitare (profilo) non si offrono a Claude
-  const evitati = new Set(o.profilo ? profile.eserciziEvitati || [] : []);
+  // (né quelli che ha rifiutato più volte: core/memoria.js), salvo quelli che ha già nella scheda
+  const evitati = new Set(o.profilo ? [...(profile.eserciziEvitati || []), ...nonProporre.filter((id) => !inScheda.has(id))] : []);
   // e quelli che l'atleta fa già altrove (sprint in campo, mobilità e riscaldamento per conto suo): non servono nella scheda
   const altrove = o.profilo && Array.isArray(profile.fattoAltrove) ? profile.fattoAltrove : [];
   // le tenute d'integrazione (0.57) non si offrono come novità: vanno alla richiesta solo se sono già nella scheda attuale
-  const inScheda = new Set((cur?.versions.find((v) => v.id === cur.activeVersionId)?.sessions || []).flatMap((x) => x.exercises.map((pe) => pe.exerciseId)));
   const allowedExercises = exercises.filter((e) => !e.archived && (!e.soloSuProposta || inScheda.has(e.id)) && !evitati.has(e.id) && !giaFattoAltrove(e, altrove) && (o.generali || e.ambito !== 'generale')).map((e) => senzaVuoti({
     id: e.id, name: e.name, category: e.categoria, group: e.gruppo, pattern: e.pattern, measure: e.measure, laterality: e.laterality, level: e.level, equipment: e.equipment,
     role: e.ruolo, start: e.proposta ? `${describePlan(e.proposta, e.measure)}${e.laterality === 'unilaterale' ? ' (serie per lato)' : ''}` : undefined,
