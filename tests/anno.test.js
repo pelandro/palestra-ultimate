@@ -60,10 +60,12 @@ async function anno(profilo, seme) {
         const ex = M.get(e.exerciseId); const dec = e.caricoProposto?.decisione; const plan = e.plan || {};
         if (!forza.has(e.exerciseId)) forza.set(e.exerciseId, 60 + 60 * rnd());
         const S = forza.get(e.exerciseId);
-        const prima = carico.get(e.exerciseId) ?? null;
+        // lo stesso esercizio pesante in una seduta e moderato nell'altra ha due carichi diversi, come nell'app
+        const chiave = `${e.exerciseId}:${plan.repsMax ?? ''}`;
+        const prima = carico.get(chiave) ?? null;
         const L = dec?.kg && ['aumenta', 'riduci', 'rientro'].includes(dec.azione) ? dec.kg : prima ?? Math.round(S * 0.62 / 2.5) * 2.5;
         if (prima && dec?.kg && dec.azione === 'aumenta') esito.salti.push({ ex: e.exerciseId, prima, dopo: dec.kg, caso: dec.caso || null });
-        carico.set(e.exerciseId, L);
+        carico.set(chiave, L);
         forza.set(e.exerciseId, S * (1 + 0.004 * Math.max(0, 1 - i / 60)));
         return { ...e, sets: e.sets.map((x, k) => {
           const poss = 30 * (S / L - 1) - 0.4 * k;

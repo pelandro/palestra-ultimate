@@ -5,7 +5,8 @@
 // applicate o ipotesi dell'app, non risultati di ricerca, e vanno dette tali.
 //
 // `ambiente`: 'campo' (sport con corsa, salti e cambi di direzione) o 'palestra'. `giorni`: i posti di ogni seduta (POSTI in
-// core/generatore.js). `giorniMassa`: versione per chi ha la massa muscolare come obiettivo principale. `spec`: indice della
+// core/generatore.js). `giorniMassa`: versione per chi ha la massa muscolare come obiettivo principale. `giorniInizio`: versione per chi inizia, con la
+// terza seduta uguale alla prima (pochi esercizi ripetuti: scelta di buon senso). `spec`: indice della
 // seduta di specializzazione (riceve prima gli esercizi obiettivo). Dati puri.
 import { p } from './parametri.js';
 
@@ -25,6 +26,10 @@ export const STRUTTURE = [
     ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'tirataVerticale', 'core', 'adduttori'],
     ['frenata', 'forzaAnca', 'unilaterale', 'spintaOrizzontale', 'ischio', 'polpaccio'],
     ['saltoOrizzontale', 'potenzaAnca', 'laterale', 'spintaVerticale', 'tirataOrizzontale', 'core', 'spalla'],
+  ], giorniInizio: [
+    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'spintaOrizzontale', 'tirataVerticale', 'core', 'adduttori'],
+    ['frenata', 'forzaAnca', 'unilaterale', 'spintaOrizzontale', 'tirataOrizzontale', 'ischio'],
+    ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'spintaOrizzontale', 'tirataVerticale', 'core', 'adduttori'],
   ] },
   { id: 'campo-3-misto', ambiente: 'campo', nome: 'Gambe, parte alta, corpo intero', giorni: [
     ['caviglia', 'saltoVerticale', 'forzaGinocchio', 'unilaterale', 'ischio', 'core'],
@@ -64,6 +69,10 @@ export const STRUTTURE = [
     ['forzaGinocchio', 'spintaOrizzontale', 'tirataVerticale', 'core'],
     ['forzaAnca', 'unilaterale', 'spintaVerticale', 'tirataOrizzontale'],
     ['forzaGinocchio', 'laterale', 'spintaInclinata', 'tirataVerticale', 'core'],
+  ], giorniInizio: [
+    ['forzaGinocchio', 'spintaOrizzontale', 'tirataVerticale', 'core'],
+    ['forzaAnca', 'unilaterale', 'spintaVerticale', 'tirataOrizzontale', 'core'],
+    ['forzaGinocchio', 'spintaOrizzontale', 'tirataVerticale', 'core'],
   ], giorniMassa: [
     ['forzaGinocchio', 'spintaOrizzontale', 'tirataOrizzontale', 'ischio', 'tricipiti'],
     ['forzaAnca', 'spintaInclinata', 'tirataVerticale', 'unilaterale', 'curl', 'alzate'],

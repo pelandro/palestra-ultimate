@@ -216,7 +216,7 @@ facoltativo): primo lavoro di forza della seduta, in due sedute, con ruolo princ
 l'esercizio è tra quelli da evitare, il «Perché così» lo dice.
 
 **Selezione senza punteggi.** Per ogni posto i candidati (attrezzatura, esercizi da evitare, livello massimo per esperienza) si
-ordinano con criteri in ordine, dove il primo che distingue decide: esercizio obiettivo; non già nella scheda né di ripiego; non carica
+ordinano con criteri in ordine, dove il primo che distingue decide: esercizio obiettivo; per chi inizia e per la forza principale lo stesso esercizio già scelto in un'altra seduta (0.61.0); non già nella scheda né di ripiego; non carica
 una zona delicata; allena direttamente un muscolo ancora sotto il riferimento; nella direzione del posto; del nucleo per l'Ultimate se
 lo sport è di campo; movimento dinamico prima della tenuta isometrica (MB50); già nella **scheda attuale** (continuità); adatto
 alla funzione del posto; per la massa, non un secondo lavoro molto faticoso dello stesso tipo; per chi gioca, nel posto
@@ -233,6 +233,29 @@ a `scopo.forzaRpe` con `scopo.forzaRecuperoSec`; massa `scopo.ipertrofiaRepsMin`
 (`scopo.ipertrofiaRpeIsolamento` per i monoarticolari) con `scopo.ipertrofiaRecuperoSec` o `scopo.isolamentoRecuperoSec`. Mai il
 cedimento come regola (MB7, MB33). Con obiettivo principale forza le spinte e le tirate con carico che non sono il lavoro
 principale vanno nella fascia moderata (scelta dell'app). In pausa lo sforzo non supera `stagione.rpeMaxPausa`.
+
+**Revisione del motore (0.61.0, `docs/kit/09`, confronto in `docs/CONFRONTO_SCHEDE.md`).** Dieci cambi, misurati sulle stesse 242
+schede prima e dopo:
+
+- **Salti**: una scheda nuova parte con salti fino al livello `plio.livelloPartenza`, anche per chi ha anni di palestra; i più difficili
+  entrano solo se sono nella scheda attuale, tra i preferiti o tra gli esercizi obiettivo (MB62).
+- **Prevenzione secondo la fase**: fuori stagione e in preparazione (e se la fase non è indicata) adduttori, ischiocrurali ed equilibrio
+  o atterraggi in `motore.prevenzioneSedute` sedute, da `motore.prevenzioneSerieBreve` serie; in stagione e in pausa una volta (MB63).
+  La seconda volta entra solo nel tempo che resta, togliendo al massimo la terza serie ai lavori di contorno; se non ci sta, il «Perché
+  così» propone di farla nel riscaldamento in campo.
+- **Forza**: 2–3 serie per seduta sui lavori principali, fino a `motore.forzaSerieUnica` se il movimento compare in una seduta sola. Chi
+  chiede forza ripete **lo stesso** squat e lo stesso stacco in due sedute, una pesante e una moderata; con obiettivo principale forza
+  anche la panca con il bilanciere, che diventa un lavoro principale (MB64).
+- **Chi inizia**: stessi esercizi ripetuti nella settimana (con 3 sedute la terza è uguale alla prima, `giorniInizio`), `motore.serieInizio`
+  serie nei lavori complementari, niente trazioni alla sbarra se c'è un'altra tirata, RPE al massimo quello dei principianti anche in
+  prevenzione e core (MB65). Ripetere gli esercizi è una scelta di buon senso.
+- **Massa insieme allo sport**: niente posti fissi per braccia e spalle. Gli esercizi si aggiungono dove il volume manca, prima petto,
+  dorsali e gambe, poi le braccia, finché c'è tempo. Se restano minuti, polpacci in piedi (MB68) e core.
+- **Petto e dorsali di chi gioca**: riferimento di almeno `dose.minimoMuscolo` serie (MB64).
+- **Età** (dal profilo, facoltativa): sotto `eta.adulto` anni la scheda ricorda l'adulto competente e chi inizia fa 6–8 ripetizioni
+  (MB66); da `eta.anziano` anni equilibrio in 2 sedute, squat con salita veloce a RPE `eta.salitaVeloceRpe`, esercizi stabili, salti solo
+  facili e solo per chi gioca (MB67).
+- **Ciò che manca si dice**: sprint in campo, attività aerobica per chi cerca salute (MB69), supervisione, parere del medico.
 
 **Metodo di progressione** (`metodoProgressione`): mantenimento in stagione o in pausa (MB43); lineare per chi inizia o non ha
 indicato l'esperienza, con ripetizioni fisse `metodo.repsLineareForza` o `metodo.repsLineareIpertrofia` (MB44); ondulata con almeno un
@@ -282,11 +305,14 @@ nella seconda seduta (posto facoltativo: tendine d'Achille e corsa, MB51).
 **Superset per il volume (0.53).** Con obiettivo massa e almeno un anno di esperienza, se un muscolo resta sotto il riferimento perché
 manca il tempo, i superset compatibili si usano prima di rinunciare alle serie (MB55), solo nelle sedute che lavorano quel muscolo.
 
-**Tempo.** Per stare nei minuti si tolgono prima i posti facoltativi che non servono a priorità od obiettivi, poi gli altri
-facoltativi (tenendone uno), poi serie dei complementari e dei principali sopra il minimo, infine un complementare intero (mai
-principale, di prevenzione o legato a una priorità). La prevenzione non scende mai sotto le serie proposte
-**senza la serie in più della priorità** (0.43.0: prima la teneva, e il Nordic restava a 4 serie mentre squat e salti scendevano
-a 2; la serie in più della priorità è una scelta dell'app e non vale più delle serie dei lavori principali). Se non basta lo dice.
+**Tempo** (ordine rivisto nella 0.61.0; è una scelta applicata). Per stare nei minuti, nell'ordine: superset compatibili; posti
+facoltativi che non servono a priorità od obiettivi, poi gli altri tenendone uno; meno serie a core, spalla e monoarticolari; quarta e
+quinta serie dei principali; meno serie agli altri; salti fino a `plio.serieMinTempo` serie; prevenzione fino a
+`motore.prevenzioneSerieBreve`; principali fino al minimo. Solo dopo esercizi interi: il core che c'è anche in un'altra seduta, i muscoli già
+coperti, l'unico core, il resto. **Mai l'ultima spinta né l'ultima tirata della settimana** (`motore.minimoSpintaTirata`), mai la
+prevenzione, mai una priorità o un esercizio obiettivo. Solo nelle sedute brevissime (sotto la mezz'ora circa) può uscire uno dei due
+lavori pesanti per le gambe. La serie in più della priorità alla prevenzione non vale più delle serie dei lavori principali (0.43.0). Se
+non basta lo dice. Alla fine i minuti rimasti si usano di nuovo per prevenzione, salti e volume.
 Nel «Perché così» i tagli sono sommati per esercizio («con 2 serie in meno») e i nomi delle sedute sono quelli finali, dopo il
 riordino per giorno.
 
@@ -341,10 +367,10 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 
 ## Salti nella settimana (0.57)
 
-Fonti: `docs/kit/08` (MB56–MB57). Nessuno studio stabilisce una dose ideale: fascia, passi e tetti sono **scelte applicate**.
+Fonti: `docs/kit/08` (MB56–MB57) e `docs/kit/09` (MB62). Nessuno studio stabilisce una dose ideale: fascia, passi e tetti sono **scelte applicate**.
 
 - **Contatti**: serie × ripetizioni dei lavori pliometrici (`contattiSettimana`); i salti fatti in campo non si contano.
-- **Partenza**: la creazione guidata porta i salti tra `plio.contattiSettimanaMin` e `plio.contattiSettimanaMax` a settimana muovendo solo le serie dei salti, nei limiti di seduta e di tempo, e lo dice nel «Perché così» (anche quando il tempo non basta).
+- **Partenza**: la creazione guidata porta i salti tra `plio.contattiSettimanaMin` e `plio.contattiSettimanaMax` a settimana muovendo prima le ripetizioni dei salti facili (fino a `plio.ripetizioniPartenza`) e poi le serie, nei limiti di seduta e di tempo, e lo dice nel «Perché così» (anche quando il tempo non basta).
 - **Crescita**: una ripetizione per serie, **un salto per volta**, solo se le ultime `plio.sedutePerCrescita` sedute sono complete, senza disagio e con qualità «mantenuta»; al massimo `plio.passoMassimoPct`% per volta e non prima di `plio.giorniTraCrescite` giorni; fino a `plio.contattiObiettivo` contatti o `plio.ripetizioniMaxSerie` per serie. Mai salti in più e più difficili insieme. Solo proposta.
 - **Controlli**: oltre `plio.contattiTettoSettimana` a settimana si segnala; si segnala anche una salita netta rispetto al massimo già registrato.
 - **Prima di una gara**: salti e gambe pesanti fuori dalle `qualita.orePrimaGara` ore, `gara.orePrimaNonAbituato` per chi ha poca esperienza. Con una gara in settimana Oggi permette di dimezzare i salti solo per quella seduta.
@@ -575,6 +601,9 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 |---|---|---|---|
 | `plio.contattiSettimanaMin` | 40 | scelta applicata | Partenza dei salti: almeno 40 contatti a settimana (MB56). |
 | `plio.contattiSettimanaMax` | 60 | scelta applicata | Partenza dei salti: non più di 60 contatti a settimana. |
+| `plio.livelloPartenza` | 2 | documento di partenza (MB62) | Una scheda nuova parte con salti fino al livello 2, qualunque sia l'esperienza in palestra: gli anni di pesi non sono esperienza di salti. I più difficili (salti in basso, balzi) entrano se li fai già o li scegli tu. |
+| `plio.ripetizioniPartenza` | 5 | scelta applicata | Per arrivare ai contatti di partenza i salti semplici salgono prima fino a 5 ripetizioni per serie (costa pochi secondi), poi di serie. |
+| `plio.serieMinTempo` | 3 | scelta applicata | Quando manca il tempo i salti di chi gioca non scendono sotto 3 serie finché si può ridurre altro: sono pochi minuti e il lavoro più specifico della seduta. |
 | `plio.contattiObiettivo` | 80 | scelta applicata | La crescita proposta si ferma intorno a 80 contatti. |
 | `plio.contattiTettoSettimana` | 120 | scelta applicata | Oltre 120 contatti a settimana la scheda lo segnala; non è un limite di sicurezza dimostrato. |
 | `plio.passoMassimoPct` | 15 | scelta applicata | Ogni aumento di salti è al massimo il 15% (la revisione sul calcio indica circa il 10% a settimana). |
@@ -706,6 +735,15 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `motore.stagioneFuturaGiorni` | 42 | scelta applicata | Fase della stagione non indicata: si stima dal calendario se ci sono tornei o partite nei prossimi 42 giorni. Stima dichiarata, la risposta dell'utente la sostituisce. |
 | `motore.stagionePassataGiorni` | 28 | scelta applicata | Con gare anche negli ultimi 28 giorni la stagione stimata è «in corso», con gare solo in arrivo «preparazione». |
 | `motore.cavigliaSedute` | 1 | scelta applicata (MB53) | Sport di campo: equilibrio su una gamba in almeno 1 seduta a settimana (prove dal calcio, docs/kit/07). |
+| `motore.prevenzioneSedute` | 2 | documento di partenza (MB63) | Fuori stagione e in preparazione adduttori, ischiocrurali ed equilibrio (o atterraggi) compaiono in 2 sedute a settimana, se ci stanno; in stagione in 1. I programmi studiati fanno 2–3 volte a settimana prima della stagione e 1 durante. |
+| `motore.prevenzioneSerieBreve` | 2 | scelta applicata (MB54) | Con due sedute di prevenzione a settimana bastano 2 serie per volta: per il Nordic poche serie hanno dato aumenti di forza simili a molte (MB54). |
+| `motore.forzaSerieUnica` | 4 | scelta applicata | Se un movimento principale compare in una sola seduta a settimana può arrivare a 4 serie; con due sedute restano 3 per seduta (MB20, MB32). |
+| `motore.serieInizio` | 2 | documento di partenza (MB65) | Chi inizia parte da 2 serie nei lavori complementari, nel core e nella prevenzione: nei primi mesi bastano poche serie. |
+| `motore.minimoSpintaTirata` | 1 | scelta applicata | Quando manca il tempo resta sempre almeno 1 esercizio di spinta e 1 di tirata nella settimana: si toglie prima il core. |
+| `dose.minimoMuscolo` | 4 | documento di partenza (MB64) | Per chi gioca petto e dorsali hanno un riferimento di almeno 4 serie a settimana: è il volume più basso con un effetto misurabile sulla massa nella meta-regressione di Pelland 2026. |
+| `eta.adulto` | 18 | scelta applicata (MB66) | Sotto i 18 anni la scheda ricorda che serve un adulto competente a seguire la tecnica e, per chi inizia, usa 6–8 ripetizioni al posto di quelle basse. |
+| `eta.anziano` | 60 | scelta applicata (MB67) | Dai 60 anni la creazione guidata aggiunge equilibrio in 2 sedute e una salita veloce con carico moderato, evita gli esercizi più instabili e, senza sport di campo, non propone salti. |
+| `eta.salitaVeloceRpe` | 6 | scelta applicata (MB67) | Dai 60 anni l'esercizio con la salita veloce si fa con un carico moderato (RPE 6): serve la velocità, non lo sforzo massimo. |
 | `prestazione.cvYoyo` | 4,9 | documento di partenza (MB40) | Yo-Yo intermittent recovery test livello 1: coefficiente di variazione test-retest 4,9%. Sotto questa variazione un risultato non si distingue dalla variabilità della misura. |
 | `riscaldamento.percentuale1` | 40 | scelta applicata | Rampa di riscaldamento, serie 1: carico al 40% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro. |
 | `riscaldamento.percentuale2` | 60 | scelta applicata | Rampa di riscaldamento, serie 2: carico al 60% del carico di lavoro. Scelta pratica dell'app, non una prescrizione delle ricerche; il riscaldamento non conta mai come lavoro. |
@@ -773,6 +811,10 @@ al tipo di contrazione (MB51); sprint normali efficaci quanto quelli con slittin
 per la caviglia, con prove dal calcio e una sola prova diretta, piccola, nell'Ultimate (MB53); Nordic a volume basso sufficiente per
 la forza eccentrica, con risultati discordanti sull'architettura del muscolo (MB54); superset efficienti a parità di volume, con
 più fatica percepita, meglio tra muscoli opposti (MB55).
+
+Il documento `docs/kit/09_revisione_motore_fonti.md` (MB62–MB69, dicembre 2026) aggiunge: pochi salti e facili all'inizio, prevenzione
+secondo la fase, serie e frequenza per forza e massa, chi inizia, ragazzi, persone anziane, polpacci e attività aerobica. Accanto a ogni
+fonte è scritto se è stato letto il testo intero o il riassunto.
 
 **Pratica dei preparatori** (non una fonte scientifica). Alcune schede reali di preparazione per l'Ultimate, viste come esempi e non
 come regola, hanno confermato scelte già presenti (potenza e salti per primi, prevenzione per ischiocrurali, adduttori e core in ogni
