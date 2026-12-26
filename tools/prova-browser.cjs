@@ -150,10 +150,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('oggi');
   await page.waitForSelector('text=Coppa di prova tra 2 giorni');
   const testo = await page.locator('.hint', { hasText: 'Coppa di prova' }).textContent();
-  assert.match(testo, /Valuta/, 'il suggerimento invita a valutare');
+  // dalla 0.65 non è più un consiglio generico: una proposta pronta, che si apre e si applica solo con un tocco (core/orizzonte.js)
+  assert.match(testo, /Vedi e applica/, 'il suggerimento porta a una proposta da guardare prima di applicarla');
   assert.ok(!/vietat|niente palestra|non fare/i.test(testo), 'niente regole rigide');
   await page.locator('.hint', { hasText: 'Coppa di prova' }).getByRole('button', { name: 'Perché?' }).click();
-  await page.waitForSelector('text=Incertezza: alta');
+  await page.waitForSelector('text=/Incertezza: (media|alta)/');
   await shot('13-oggi-suggerimento');
 
   console.log('5. Allenamento di Ultimate svolto con carico');

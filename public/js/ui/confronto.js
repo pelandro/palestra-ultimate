@@ -75,7 +75,7 @@ export async function view(ctx, { query }) {
       if (pannelloSchede) pannelloSchede.hidden = v !== 'schede';
       if (v === 'schede') { history.replaceState(null, '', '#/progressi/confronto?s='); disegna(); } else if (v !== 'custom') { history.replaceState(null, '', `#/progressi/confronto?n=${v}`); disegna(); } else { disegna(); }
     }, 'Periodi da confrontare (settimane del periodo A e del periodo B)', { piccolo: true }),
-    pannelloDate, pannelloSchede, corpo);
+    pannelloDate, ...(pannelloSchede ? [pannelloSchede] : []), corpo);
 
   function disegna() {
     let a; let b;
