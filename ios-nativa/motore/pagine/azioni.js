@@ -83,7 +83,7 @@ async function foglioPrevista(ctx, { occ }) {
   // il pannello si chiude e l'azione continua dalla schermata sotto
   const poi = (f) => () => ctx.chiudi(f);
   return { ...B.barra(occ.sessionName), blocchi: [
-    B.testo(unisci(capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap).minuti}\u00a0min` : null), 'secondario'),
+    B.testo(unisci(capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap, dati.tempi).minuti}\u00a0min` : null), 'secondario'),
     B.testo(nota),
     B.principale(futura ? 'Falla oggi' : occ.date < oggi ? 'Registra la seduta svolta' : 'Inizia la seduta', poi((c) => (futura ? faiOggi(c, occ) : apriPrevista(c, occ))), { icona: 'play' }),
     B.lista(varianti.map((x) => ({ icona: x.icona, titolo: x.titolo, sotto: x.testo, azione: poi((c) => inizia(c, occ, oggi, { alleggerita: x.alleggerita })) }))),
@@ -207,7 +207,7 @@ export async function settimanaDiversa(ctx, { leggera = false } = {}) {
     st.date ||= [...b.proposti];
     const contesto = contestoSettimana({ date: st.date.length ? st.date : b.giorni, eventi: dati.events, workouts: dati.workouts });
     st.leggera ??= leggera || contesto.leggera;
-    const piano = pianificaSettimana({ version, exMap, date: st.date, escluse: b.escluse, minuti: st.minuti ?? null, leggera: st.leggera, eventi: dati.events, workouts: dati.workouts, principiante: livelloAtleta(dati.profile) === 'principiante', gioca: sportDiCampo(SPORT_DA_TESTO[dati.profile.sport]), campo: dati.profile.giorniCampo || [] });
+    const piano = pianificaSettimana({ version, exMap, date: st.date, escluse: b.escluse, minuti: st.minuti ?? null, leggera: st.leggera, eventi: dati.events, workouts: dati.workouts, principiante: livelloAtleta(dati.profile) === 'principiante', gioca: sportDiCampo(SPORT_DA_TESTO[dati.profile.sport]), campo: dati.profile.giorniCampo || [], ritmo: dati.tempi.ritmo });
     const metti = (o) => { Object.assign(st, o); c.render(); };
     return { ...B.barra('Settimana diversa', { etichetta: 'Applica', salva: async () => {
       if (!st.date.length) return c.avviso('Scegli almeno un giorno, oppure segna le sedute come saltate.');
@@ -221,7 +221,7 @@ export async function settimanaDiversa(ctx, { leggera = false } = {}) {
         b.perse.length ? B.testo(`Senza esito: ${b.perse.join(', ')}. Rientra solo ciò che serve, non si recupera tutto.`) : null)),
       B.sezione('Quanto tempo hai per seduta?', {}, B.segmenti([[null, 'Come sempre'], [60, '60 min'], [45, '45 min'], [30, '30 min']], st.minuti ?? null, (v) => metti({ minuti: v }), 'Minuti per seduta')),
       B.sezione('Quanto lavoro?', { info: 'Più leggera: circa metà delle serie, con gli stessi carichi. È utile prima di un torneo o quando più segnali dicono che sei stanco. Non è un obbligo.' }, B.segmenti([[false, 'Come sempre'], [true, 'Più leggera']], st.leggera, (v) => metti({ leggera: v }), 'Quanto lavoro'), B.testo(contesto.perche)),
-      st.date.length ? B.sezione('La tua settimana', {}, B.lista(piano.sessions.map((s) => ({ titolo: `${capitalize(GIORNI_NOMI[s.weekdays[0] - 1])} · ${s.name}`, sotto: s.exercises.map((pe) => `${pe.abbinato ? '+ ' : ''}${exMap.get(pe.exerciseId)?.name || 'Esercizio'} ${pe.sets}×`).join(' · '), valore: `${durataSeduta(s, exMap).minuti} min` })))) : B.avviso('info', 'Scegli almeno un giorno.'),
+      st.date.length ? B.sezione('La tua settimana', {}, B.lista(piano.sessions.map((s) => ({ titolo: `${capitalize(GIORNI_NOMI[s.weekdays[0] - 1])} · ${s.name}`, sotto: s.exercises.map((pe) => `${pe.abbinato ? '+ ' : ''}${exMap.get(pe.exerciseId)?.name || 'Esercizio'} ${pe.sets}×`).join(' · '), valore: `${durataSeduta(s, exMap, dati.tempi).minuti} min` })))) : B.avviso('info', 'Scegli almeno un giorno.'),
       st.date.length ? B.sezione('Che cosa cambia', {}, B.scheda(piano.uguale ? B.testo('Niente: è la tua scheda.', 'secondario') : B.punti(piano.cambi))) : null,
       B.testo('Vale solo per questi giorni: lunedì torna la scheda. Le sedute già fatte non cambiano.')] };
   });

@@ -342,7 +342,8 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   for (const k of capacitaObiettivi) if (!ctx.priorita.includes(k) && (k !== 'forza' || !forzaInCoppia)) aggiungiPosti(k, `Obiettivo «${OBIETTIVI[OBIETTIVO_DI_CAPACITA[k]]}»`);
 
   // ---- scelta degli esercizi e prescrizione
-  const durata = (s) => durataSeduta({ exercises: s.esercizi.map((x) => x.pe) }, exMap).secondi / 60; // esatta, come nei controlli
+  const ritmo = misure.ritmo || 1; // i tempi della persona (core/ritmo.js)
+  const durata = (s) => durataSeduta({ exercises: s.esercizi.map((x) => x.pe) }, exMap, { ritmo }).secondi / 60; // esatta, come nei controlli
   const usati = new Set();
   const vuoti = [];
   const perche = {};
@@ -682,6 +683,8 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
     }
     const lunghe = sessions.filter((s) => durata(s) > ctx.minuti);
     spiegazione.push(lunghe.length ? `${lunghe.map((s) => s.name).join(', ')}: ancora oltre i ${ctx.minuti} minuti senza togliere lavoro principale o di prevenzione; scegli tu che cosa accorciare (vedi i controlli).` : `Ogni seduta è stimata entro i ${ctx.minuti} minuti disponibili.`);
+    const inPiu = Math.round((ritmo - 1) * 100);
+    if (inPiu) spiegazione.push(`Le durate tengono conto dei tuoi tempi: nelle ultime sedute ci hai messo circa il ${Math.abs(inPiu)}% ${inPiu > 0 ? 'in più' : 'in meno'} della stima.`);
   }
 
   // ---- con la seduta definitiva: prevenzione, salti e volume usano i minuti rimasti
@@ -774,10 +777,10 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
     sessions: sessions.map(({ esercizi: es, ...s }) => ({ ...s, exercises: es.map((x) => x.pe) })),
   };
   const profiloControlli = { ...profilo, minutiSeduta: ctx.minuti ?? profilo.minutiSeduta, priorita: ctx.priorita };
-  const controlli = controlliProgramma({ version: draft, exMap, profile: profiloControlli, riferimento, sostenuto: ctx.sostenuto });
+  const controlli = controlliProgramma({ version: draft, exMap, profile: profiloControlli, riferimento, sostenuto: ctx.sostenuto, misure: { ritmo } });
   return {
     draft, spiegazione, vuoti: [...new Set(vuoti)], controlli, perche, correzioni, contesto: ctx.dati, volume, metodo, avvisiZone, sedute,
-    meta: { motore: MOTORE, posti, opzioni: { ...opzioni }, livelloMax, equivalenti, struttura: struttura.id, riferimento, misure: { sostenuto: ctx.sostenuto } },
+    meta: { motore: MOTORE, posti, opzioni: { ...opzioni }, livelloMax, equivalenti, struttura: struttura.id, riferimento, misure: { sostenuto: ctx.sostenuto, ritmo } },
   };
 }
 
@@ -785,7 +788,7 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
 // Misure pratiche di una bozza, per confrontarla con le altre (core/strutture.js dice in che ordine contano).
 function misureBozza(r, ctx, exMap, continuita) {
   const sessions = r.draft.sessions;
-  const oltre = ctx.minuti ? sessions.filter((s) => durataSeduta(s, exMap).secondi > ctx.minuti * 60).length : 0;
+  const oltre = ctx.minuti ? sessions.filter((s) => durataSeduta(s, exMap, { ritmo: r.meta.misure.ritmo }).secondi > ctx.minuti * 60).length : 0;
   const quote = r.volume.map((v) => (v.obiettivo ? Math.max(0, v.obiettivo - v.previsto) / v.obiettivo : 0));
   const media = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const presenti = new Set(sessions.flatMap((s) => s.exercises.map((pe) => pe.exerciseId)));
@@ -903,7 +906,7 @@ export function sostituisciInBozza(risultato, peId, nuovo, { profilo = {}, eserc
   delete perche[peId];
   const riferimento = risultato.meta.riferimento || volumeRiferimento(ctx);
   const volume = confrontoVolume(draft, exMap, riferimento);
-  const controlli = controlliProgramma({ version: draft, exMap, profile: { ...profilo, minutiSeduta: ctx.minuti ?? profilo.minutiSeduta, priorita: ctx.priorita }, riferimento, sostenuto: risultato.meta.misure?.sostenuto || null });
+  const controlli = controlliProgramma({ version: draft, exMap, profile: { ...profilo, minutiSeduta: ctx.minuti ?? profilo.minutiSeduta, priorita: ctx.priorita }, riferimento, sostenuto: risultato.meta.misure?.sostenuto || null, misure: { ritmo: risultato.meta.misure?.ritmo || 1 } });
   const avvisiZone = (risultato.avvisiZone || []).filter((a) => a.peId !== peId);
   const z = zoneCaricate(nuovo).filter((k) => ctx.zone.includes(k));
   if (z.length) avvisiZone.push({ seduta: s.name, esercizio: nuovo.name, peId: pe.id, zone: z.map((k) => ZONE_DELICATE[k].toLowerCase()), piuFacili: (nuovo.regress || []).map((id) => exMap.get(id)?.name).filter(Boolean) });

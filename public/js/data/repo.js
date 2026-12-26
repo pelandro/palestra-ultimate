@@ -1,5 +1,6 @@
 // Repository: l'unico punto che legge e scrive i dati. Ogni record ha ID stabile e timestamp.
 // Lo storico non si cancella: schede e sedute si archiviano o si versionano.
+import { ritmoPersonale, notaRitmo } from '../core/ritmo.js';
 import { uid, nowIso } from '../core/ids.js';
 import { CATALOGO, mergeExercises } from '../core/catalog.js';
 import { emptyProfile, diffProfile, PROFILE_KEYS, validaProfilo } from '../core/profile.js';
@@ -298,6 +299,13 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     // ---- Sedute
     async listWorkouts() {
       return (await backend.getAll('workouts')).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt));
+    },
+    // quanto ci mette davvero la persona rispetto alla stima (core/ritmo.js): si ricalcola ogni volta, non si salva
+    // `tempi` sono le opzioni di durataSeduta: con le stesse, la durata di una seduta è uguale in tutte le schermate.
+    async tempi() {
+      const [ws, es, s] = await Promise.all([this.listWorkouts(), this.listExercises({ withArchived: true }), this.getSettings()]);
+      const personale = ritmoPersonale(ws, new Map(es.map((e) => [e.id, e])), { recuperoPredefinito: s.restDefaultSec });
+      return { recuperoPredefinito: s.restDefaultSec, ritmo: personale.fattore, nota: notaRitmo(personale) };
     },
     async getWorkout(id) { return backend.get('workouts', id); },
     async saveWorkout(w) {

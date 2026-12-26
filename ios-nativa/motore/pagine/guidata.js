@@ -30,12 +30,12 @@ export async function guidata(ctx) {
     const [profilo, esercizi, imp, test, eventi, programmi, workouts] = await Promise.all([repo.getProfile(), repo.listExercises(), repo.getSettings(), repo.listTests().catch(() => []), repo.listEvents().catch(() => []), repo.listProgramsFull().catch(() => []), repo.listWorkouts().catch(() => [])]);
     const oggi = dateStr(); const exMap = new Map(esercizi.map((e) => [e.id, e])); const misure = { oggi, ...(test.length ? { test: String(test.length) } : {}) };
     const gare = gareVicine(eventi, oggi); if (gare.future) misure.gare = gare;
-    const sostenuto = volumeSostenuto(workouts, exMap, oggi); if (sostenuto) misure.sostenuto = sostenuto;
+    const sostenuto = volumeSostenuto(workouts, exMap, oggi); if (sostenuto) misure.sostenuto = sostenuto; const tempi = await repo.tempi(); misure.ritmo = tempi.ritmo;
     const att = programmi.find((x) => x.isCurrent); const va = att?.versions.find((v) => v.id === att.activeVersionId);
     const r = {}; for (const k of CHIAVI) r[k] = Array.isArray(profilo[k]) ? [...profilo[k]] : (profilo[k] ?? '');
     r.giorniSettimana = vicino(Number(profilo.giorniSettimana) || 2, SEDUTE); r.minutiSeduta = profilo.minutiSeduta ? vicino(Number(profilo.minutiSeduta), MINUTI) : 60;
     const completo = ['obiettivoPrimario', 'sport', 'giorniSettimana', 'minutiSeduta', 'esperienzaPalestra'].every((k) => profilo[k]);
-    Object.assign(st, { r, profilo, esercizi, imp, eventi, exMap, misure, sostenuto, completo, passo: completo ? RIEPILOGO : 0, daRiep: false, toccate: [], variante: 0, struttura: null, manuali: [], ris: null, continuita: [...new Set((va?.sessions || []).flatMap((x) => x.exercises.map((e) => e.exerciseId)))] });
+    Object.assign(st, { r, profilo, esercizi, imp, eventi, exMap, misure, tempi, sostenuto, completo, passo: completo ? RIEPILOGO : 0, daRiep: false, toccate: [], variante: 0, struttura: null, manuali: [], ris: null, continuita: [...new Set((va?.sessions || []).flatMap((x) => x.exercises.map((e) => e.exerciseId)))] });
   }
   const { r, profilo, esercizi, exMap } = st;
   const campo = sportDiCampo(SPORT_DA_TESTO[r.sport] || 'ultimate'); const stagione = r.sport !== 'Nessuno sport'; const rpe = !!r.esperienzaPalestra && r.esperienzaPalestra !== 'Nessuna o quasi';
@@ -111,9 +111,9 @@ export async function guidata(ctx) {
   return { ...base, titolo: 'La tua bozza', blocchi: [B.bottone('Modifica le risposte', () => vai(RIEPILOGO), { stile: 'testo', icona: 'indietro' }), B.scheda(sintesi.map((t) => B.testo(t, 'corpo'))),
     conflitti.length ? B.avviso('attenzione', `Da verificare nella prima settimana. ${conflitti.slice(0, 3).map((c) => c.testo).join(' ')}`, { tono: 'attenzione' }) : null,
     B.principale('Apri nell\'editor', () => { apriBozza(st.ris); ctx.vai('#/schede/nuova'); }, { icona: 'matita' }), B.testo('Nell\'editor la bozza non è ancora salvata: puoi cambiare esercizi, serie, giorni e nome prima di salvarla.'),
-    draft.sessions.map((s, si) => { const occ = cal.find((o) => o.sessionId === s.id); return B.sezione(s.name, {}, B.testo(unisci(s.weekdays?.length ? formatDate(occ?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap).minuti}\u00a0min`, focus.get(s.id)), 'secondario'),
+    draft.sessions.map((s, si) => { const occ = cal.find((o) => o.sessionId === s.id); return B.sezione(s.name, {}, B.testo(unisci(s.weekdays?.length ? formatDate(occ?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap, st.tempi).minuti}\u00a0min`, focus.get(s.id)), 'secondario'),
       B.lista(s.exercises.map((pe) => { const ex = exMap.get(pe.exerciseId); const si2 = alternativePosto(st.ris, pe.id, { profilo: pb, esercizi }).length > 0; const mia = st.manuali.some((m) => m.seduta === si && m.exerciseId === pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(describePlan(pe, ex?.measure), mia ? 'scelto da te' : null), ...(si2 ? { valore: 'Cambia', azione: () => cambiaEs(pe, si) } : {}) }; }))); }),
-    { ...B.testo('Durata stimata'), titolo: 'Durata stimata', info: [NOTA_DURATA] },
+    { ...B.testo('Durata stimata'), titolo: 'Durata stimata', info: [st.tempi.nota, NOTA_DURATA].filter(Boolean) },
     st.manuali.length ? B.testo(`Le tue sostituzioni (${st.manuali.length}) restano anche se chiedi altri esercizi o cambi una risposta.${nonRimesse?.length ? ` Non più applicabili: ${nonRimesse.join(', ')}.` : ''}`) : null,
     B.bottoni(B.bottone('Altri esercizi', () => { st.variante += 1; genera(); ctx.avviso('Altri esercizi, stessa struttura'); ctx.render(); }, { icona: 'ripristina' }), st.manuali.length ? B.bottone('Togli le mie scelte', () => { st.manuali = []; genera(); ctx.render(); }) : null),
     alternative.length ? B.sezione('Altre strutture', { info: 'A parità di serie una distribuzione vale l\'altra per i muscoli: si confrontano tempo, copertura, partite, continuità e che cosa perdi se salti una seduta. L\'ordine è una scelta dell\'app.' }, B.lista(alternative.map((a) => ({ id: a.id, titolo: a.nome, sotto: a.differenza, valore: 'Usa', nome: `Usa questa struttura: ${a.nome}`, azione: () => { st.struttura = a.id; ctx.avviso(`Struttura: ${a.nome}`); return vai(BOZZA); } })))) : null,

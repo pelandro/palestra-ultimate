@@ -149,7 +149,7 @@ export function lastWorkingLoad(workouts, exerciseId, excludeWorkoutId = null, s
   for (const w of recenti) {
     const pesi = (w.entries || []).filter((e) => e.exerciseId === exerciseId)
       .flatMap(countedSets).filter((s) => isWrittenLoad(s) && !s.leggera && !sospette.has(s.id) && (!side || s.side === side));
-    if (pesi.length) return pesi[pesi.length - 1].load;
+    if (pesi.length) { const u = pesi[pesi.length - 1]; return u.corretta?.da || u.load; } // corretta solo per quel giorno: si riparte dal carico di prima
   }
   return null;
 }

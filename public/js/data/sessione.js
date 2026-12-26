@@ -44,10 +44,11 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
   const out = {
     ...istantanea(rif),
     obiettivo,
-    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.stallo ? { stallo: true, causa: dec.causa || null } : {}), ...(dec.calo ? { calo: true } : {}), ...(dec.soloTop ? { soloTop: true } : {}), ...(dec.lato ? { lato: dec.lato } : {}), ...(dec.lati ? { lati: dec.lati } : {}), ...(dec.ripetizioniExtra ? { ripetizioniExtra: dec.ripetizioniExtra } : {}), ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
+    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.stallo ? { stallo: true, causa: dec.causa || null } : {}), ...(dec.calo ? { calo: true } : {}), ...(dec.domanda ? { domanda: dec.domanda } : {}), ...(dec.soloTop ? { soloTop: true } : {}), ...(dec.lato ? { lato: dec.lato } : {}), ...(dec.lati ? { lati: dec.lati } : {}), ...(dec.ripetizioniExtra ? { ripetizioniExtra: dec.ripetizioniExtra } : {}), ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
     formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
     formulaNota: formula && !formula.kg ? formula.ragione : null,
     fase: ctx.fase.fase,
+    ...(ctx.fase.consentiAumenti === false || dec?.azione === 'rientro' ? { fermaAumenti: true } : {}),
     passo,
   };
   return out.ultimo || out.decisione || out.formula || out.riferimento || out.obiettivo ? out : null;

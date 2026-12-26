@@ -1,6 +1,7 @@
 // Suggerimenti sulla programmazione: SOLO proposte, con il perché e il grado di incertezza.
 // Nessuna modifica automatica: ogni azione richiede un tocco e una conferma dell'utente.
 // Non si usano regole rigide («niente palestra X giorni prima»): si invita a valutare.
+import { DOMANDE } from './restaIndietro.js';
 import { addDays, daysBetween, formatDate, isoWeekday, GIORNI_NOMI } from './dates.js';
 import { p } from './parametri.js';
 import { eventTitle, isActive, TIPI_EVENTO } from './eventi.js';
@@ -229,7 +230,7 @@ export function buildSuggestions({ today, plan, events, workouts, profileEmpty =
 
 // I suggerimenti chiusi restano chiusi; le proposte sulla scheda (`scheda:…`) si segnano con la data (`@AAAA-MM-GG`) e possono
 // tornare dopo due settimane, se il motivo c'è ancora.
-export const segnaChiuso = (id, today) => (id.startsWith('scheda:') ? `${id}@${today}` : id);
+export const segnaChiuso = (id, today) => (id.startsWith('scheda:') || id.startsWith('tieni:') ? `${id}@${today}` : id);
 export function suggerimentoChiuso(id, dismissed = [], today) {
   if (!id.startsWith('scheda:')) return dismissed.includes(id);
   return dismissed.some((x) => { const [base, data] = x.split('@'); return base === id && !!data && daysBetween(data, today) < p('suggerimenti.giorniRifiuto'); });
@@ -249,7 +250,12 @@ export function propostaScheda({ decisioni, programId, dismissed = [], today, te
       why: `${insieme[0].motivo} Quando si fermano in tanti insieme è più probabile la stanchezza che un problema dei singoli esercizi.`, uncertainty: 'media',
       actions: [{ label: 'Alleggerisci la settimana', kind: 'settimana', leggera: true }, { label: 'Guarda gli esercizi', kind: 'nav', href: `#/schede/${programId}/progressione` }] };
   }
-  // prima un calo, poi uno stallo, poi (se non ce ne sono) la crescita dei salti
+  // prima un calo, poi uno stallo, poi un esercizio che resta sempre indietro, poi (se non ce ne sono) la crescita dei salti
+  const indietro = [...decisioni].filter((x) => x.domanda).sort((a, b) => posto(a) - posto(b))[0];
+  if (indietro && !ordinati('cala').length && !ordinati('varia').length) {
+    return { id: `scheda:${indietro.peId}`, level: 'info', title: indietro.nome, text: DOMANDE[indietro.domanda.tipo], why: indietro.motivo, uncertainty: 'media',
+      actions: [{ label: 'Rispondi', kind: 'nav', href: `#/schede/${programId}/progressione?p=${indietro.peId}` }] };
+  }
   const d = ordinati('cala')[0] || ordinati('varia')[0] || decisioni.find((x) => x.contatti);
   // per ultima, la tenuta adatta alla situazione (core/tenuteProposte.js)
   if (!d && tenuta) {

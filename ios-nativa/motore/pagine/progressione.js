@@ -1,4 +1,5 @@
 // Revisione della progressione: per ogni esercizio che cosa dicono le sedute svolte. Si propone, mai si applica da soli.
+import { risposteDomanda, segnoTieni, DOMANDE } from '../../../public/js/core/restaIndietro.js';
 import { MOTIVI_SOSTITUZIONE } from '../../../public/js/core/sostituzione.js';
 import { controlliProgramma } from '../../../public/js/core/qualitaProgramma.js';
 import { p } from '../../../public/js/core/parametri.js';
@@ -31,14 +32,14 @@ export async function vista(ctx, { id }) {
   const { repo, stato: st } = ctx;
   const prog = await repo.getProgram(id);
   if (!prog || prog.eliminata) return { titolo: 'Progressione', blocchi: [B.vuoto('info', 'Scheda non trovata', 'Forse è stata eliminata.')] };
-  const [exList, workouts, events, settings, profilo] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings(), repo.getProfile()]);
+  const [exList, workouts, events, settings, profilo, tempi] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings(), repo.getProfile(), repo.tempi()]);
   const exMap = new Map(exList.map((e) => [e.id, e])); const v = prog.active; const oggi = dateStr();
   const { decisioni, fase, interventi, faticaDiffusa } = contestoScheda({ program: prog, version: v, exMap, workouts, events, settings, oggi });
   const testa = { titolo: 'Progressione', sotto: prog.name, tono: 'gym' };
   const avvisoFase = { ...B.avviso('calendario', fase.etichetta), info: [fase.indicazione, ...fase.note] };
   if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) return { ...testa, blocchi: [avvisoFase, B.vuoto('progressi', 'Ancora nessuna seduta svolta', 'Dopo almeno due sedute con carichi e sforzo registrati qui compaiono le indicazioni, esercizio per esercizio.')] };
 
-  const controlla = (sessions) => controlliProgramma({ version: { ...v, sessions }, exMap, profile: profilo, ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec }).filter((c) => c.livello !== 'suggerimento');
+  const controlla = (sessions) => controlliProgramma({ version: { ...v, sessions }, exMap, profile: profilo, ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, misure: { ritmo: tempi.ritmo } }).filter((c) => c.livello !== 'suggerimento');
   async function applica(variazione, titolo, opzioni = {}) {
     const m = await chiediMotivo(ctx, { titolo, ...opzioni }); if (!m) return null;
     const res = applicaVariazioni(v, [{ ...variazione, ...m }], exMap, new Date().toISOString());
@@ -63,6 +64,10 @@ export async function vista(ctx, { id }) {
       i > 0 ? { etichetta: 'Fallo prima nella seduta', icona: 'su', fn: ordine(-1) } : null, i < sed.exercises.length - 1 ? { etichetta: 'Fallo dopo nella seduta', icona: 'giu', fn: ordine(1) } : null,
       altreS.length ? { etichetta: 'Spostalo in un\'altra seduta', icona: 'sposta', fn: async () => { const s = altreS.length === 1 ? altreS[0] : await ctx.scegli('In quale seduta?', altreS.map((x) => ({ etichetta: x.name, valore: x }))); return s && applica({ tipo: 'sposta', peId: pe.id, aSessionId: s.id }, `Sposta in ${s.name}`, perche); } } : null].filter(Boolean));
   }
+  const tieni = async (pe) => {
+    const prima = settings.dismissedHints || []; await repo.dismissHint(segnoTieni(pe.id));
+    ctx.avviso('Resta com\'è', { fn: () => repo.saveSettings({ dismissedHints: prima }).then(ctx.render) }); return ctx.render();
+  };
   const dettaglio = async (d, pe, sed) => {
     const ex = exMap.get(d.exerciseId); const continuo = RUOLI_CONTINUI.includes(d.ruolo); const pr = d.proposta;
     const stallo = { suggerito: motivoProposta(d), preselezionato: 'stallo' };
@@ -73,23 +78,24 @@ export async function vista(ctx, { id }) {
       pr?.tipo === 'leggera' && prog.isCurrent ? { titolo: 'Prepara una settimana più leggera', sotto: 'Proposta · la scheda resta com\'è', fn: () => settimanaDiversa(ctx, { leggera: true }) } : null,
       pr?.tipo === 'ripetizioni' ? { titolo: `Passa a ${pr.repsMin === pr.repsMax ? pr.repsMax : `${pr.repsMin}–${pr.repsMax}`} ripetizioni`, sotto: d.contatti ? 'Proposta · qualche salto in più' : 'Proposta · stesso esercizio, altra fascia', fn: () => applica({ tipo: 'ripetizioni', peId: pe.id, repsMin: pr.repsMin, repsMax: pr.repsMax }, d.contatti ? 'Più salti' : 'Cambia fascia di ripetizioni', d.contatti ? { suggerito: 'Qualità mantenuta: qualche salto in più', preselezionato: 'nuova-capacita' } : stallo) } : null,
       spinta ? { titolo: 'Ti blocchi sempre nello stesso punto?', sotto: `Aggiungi ${spinta.name.toLowerCase()} a quell'altezza · l'esercizio resta`, fn: async () => { const pos = await ctx.scegli('Dove ti blocchi?', DOVE.map(([valore, etichetta]) => ({ etichetta, valore })), 'La forza cresce soprattutto vicino all\'altezza che alleni: quanto passi al sollevamento intero è incerto.'); return pos && applica({ tipo: 'aggiungi', aSessionId: sed.id, aExerciseId: spinta.id, dopoPeId: pe.id, posizione: pos }, spinta.name, { suggerito: `Mi blocco ${pos.toLowerCase()}`, preselezionato: 'stallo' }); } } : null,
+      ...(d.domanda ? [...risposteDomanda(d, { pe, sessione: sed, exMap }).map((r) => ({ titolo: r.titolo, sotto: r.sub, fn: () => applica(r.variazione, r.titolo, r.motivo) })), { titolo: 'Tienilo così', sotto: 'Resta com\'è: per qualche mese non te lo chiedo più', fn: () => tieni(pe) }] : []),
       { titolo: 'Sostituisci con un\'alternativa', sotto: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : null, fn: async () => {
         const s = await scegliSostituto(ctx, { ex, esercizi: exList, profilo, preferiti: settings.preferiti || [], prefer: d.alternative, presenti: sed.exercises.map((x) => x.exerciseId), motivo: d.stallo ? 'fermo' : 'non-piace', conOccupato: false }); if (!s) return null;
         const m = MOTIVI_SOSTITUZIONE.find((x) => x.id === s.motivo); exMap.set(s.ex.id, s.ex);
         return applica({ tipo: 'sostituisci', peId: pe.id, aExerciseId: s.ex.id }, `Sostituisci con ${s.ex.name}`, { suggerito: d.stallo && m.id === 'fermo' ? d.motivo.split('. ')[0] : m.label, preselezionato: m.motivoId, avviso: continuo && !d.stallo ? `«${d.nome}» è un esercizio ${RUOLI[d.ruolo].toLowerCase()}: si cambia solo per un motivo concreto.` : null });
       } },
-      pe.sets > 1 && !(pr?.tipo === 'serie' && pr.delta < 0) ? { titolo: 'Togli una serie', sotto: `Da ${pe.sets} a ${pe.sets - 1}`, fn: () => serie(-1) } : null,
+      pe.sets > 1 && !(pr?.tipo === 'serie' && pr.delta < 0) && d.domanda?.tipo !== 'non-finito' ? { titolo: 'Togli una serie', sotto: `Da ${pe.sets} a ${pe.sets - 1}`, fn: () => serie(-1) } : null,
       { titolo: 'Altre modifiche', sotto: 'Ripetizioni, recupero, posto, seduta', fn: () => altre(d, pe, sed) }].filter(Boolean);
     const f = await ctx.foglio((c) => ({ ...B.barra(d.nome), sotto: sed.name, blocchi: [B.scheda(B.testo(AZIONI[d.azione][0], 'forte'), B.testo(`${describePlan(pe, ex?.measure)} · ${RUOLI[d.ruolo]}${continuo ? ' (stabile)' : ''}`, 'secondario'), B.testo(d.motivo, 'corpo'),
       d.causa ? B.testo(`Causa più probabile: ${CAUSE[d.causa].toLowerCase()} · sicurezza ${d.sicurezza}. È un ragionamento sui dati registrati, non una certezza.`) : null, d.dettagli.length ? B.punti(d.dettagli) : null),
     d.carico ? B.testo(`In seduta troverai la proposta ${kgFmt(d.carico.a)} kg da applicare con un tocco: la scheda non cambia.`) : null,
-    B.sezione('Se vuoi cambiare la scheda', {}, B.lista(righe.map(({ fn, ...r }) => ({ ...r, azione: () => c.chiudi(fn) }))))] }));
+    B.sezione(d.domanda ? DOMANDE[d.domanda.tipo] : 'Se vuoi cambiare la scheda', {}, B.lista(righe.map(({ fn, ...r }) => ({ ...r, azione: () => c.chiudi(fn) }))))] }));
     return f?.();
   };
   const riga = (d, etichetta) => { const sed = v.sessions.find((x) => x.id === d.sessionId); const pe = sed?.exercises.find((x) => x.id === d.peId); if (!pe) return null; const ex = exMap.get(d.exerciseId);
     return { id: d.peId, mini: miniatura(ex), titolo: d.nome, sotto: unisci(sed.name, etichetta ? null : describePlan({ ...pe, abbinato: false }, ex?.measure)), etichetta: etichetta ? AZIONI[d.azione][0] : null, icona2: etichetta ? AZIONI[d.azione][1] : null, azione: () => dettaglio(d, pe, sed) }; };
   const cambia = ['cala', 'varia', 'rientro', 'riduci', 'aumenta', 'chiedi'].flatMap((a) => decisioni.filter((d) => d.azione === a)); const bene = decisioni.filter((d) => d.azione === 'mantieni'); const pochi = decisioni.filter((d) => d.azione === 'dati');
-  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi, novita: fase.consentiAumenti !== false });
+  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi, novita: fase.consentiAumenti !== false, ritmo: tempi.ritmo });
   return { ...testa, blocchi: [avvisoFase, faticaDiffusa ? B.avviso('attenzione', AVVISO_DIFFUSO, { tono: 'attenzione' }) : null,
     tenuta ? B.sezione('Una tenuta da aggiungere', { info: tenuta.sostegno }, B.lista({ icona: 'tenuta', tinta: 'gym', titolo: tenuta.titolo, sotto: tenuta.testo, azione: () => applica(tenuta.variazione, tenuta.titolo, { suggerito: tenuta.sostegno, preselezionato: 'nuova-capacita' }) })) : null,
     B.sezione('Da cambiare', { info: 'Si guarda solo il lavoro svolto: servono almeno 2 sedute allo stesso carico per proporre di salire, una sola se era molto facile. Gli esercizi principali, di potenza e di prevenzione restano gli stessi: si cambiano solo con un motivo concreto. I complementari possono variare di più.' }, cambia.length ? B.lista(cambia.map((d) => riga(d, true))) : B.scheda(B.testo('Per ora nulla da cambiare.', 'secondario'))),

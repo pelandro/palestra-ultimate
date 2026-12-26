@@ -94,7 +94,7 @@ const nomiGiorni = (ds) => ds.map((d) => GIORNI_NOMI[d - 1]).join(', ');
 // `version`: {sessions}. `profile`: profilo (anche vuoto). `settimane`: volumeSettimane per il confronto con lo storico.
 // `ignorati`: [{id, motivo, at}] della scheda: i controlli ignorati restano nell'elenco con `ignorato` (la schermata li
 // mostra a parte, con il motivo e la possibilità di ripristinarli).
-// `sostenuto`: volume abituale (core/sostenuto.js, facoltativo). `misure`: come in obiettivi.js (oggi, gare), per la fase.
+// `sostenuto`: volume abituale (core/sostenuto.js, facoltativo). `misure`: come in obiettivi.js (oggi, gare), per la fase; `misure.ritmo` corregge le durate.
 // `riferimento`: volume di riferimento già calcolato (creazione guidata); altrimenti si ricava dal profilo, se l'obiettivo c'è.
 // `sportInSalita`: il carico fuori palestra è più alto del solito (core/fase.js).
 export function controlliProgramma({ version, exMap, profile = {}, settimane = [], ignorati = [], recuperoPredefinito, sostenuto = null, misure = {}, riferimento = null, sportInSalita = false } = {}) {
@@ -105,6 +105,7 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
   const giorni = new Set(sessions.flatMap((s) => s.weekdays || []));
   const disponibili = profile.giorniSettimana === '' ? null : Number(profile.giorniSettimana ?? NaN);
   const minuti = Number(profile.minutiSeduta);
+  const ritmo = misure.ritmo || 1; // i tempi della persona (core/ritmo.js)
   const priorita = (profile.priorita || []).filter((k) => k in PRIORITA);
   const evitati = new Set(profile.eserciziEvitati || []);
   const altrove = Array.isArray(profile.fattoAltrove) ? profile.fattoAltrove : []; // sprint in campo, mobilità e riscaldamento: già fatti
@@ -158,9 +159,9 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
     if (prima.length) add({ id: `ordine-core:${s.id}`, livello: 'suggerimento', area: 'ordine', testo: `«${s.name}»: ${prima.map(({ ex }) => ex.name).join(', ')} prima della forza principale.`, perche: 'La sequenza del documento di partenza mette core e condizionamento dopo potenza e forza: un tronco già stanco sostiene peggio i carichi alti.', affidabilita: 'documento di partenza (MB16)', soluzione: 'Sposta core e condizionamento dopo la forza principale.' });
     // durata stimata
     if (minuti > 0 && voci.some((v) => v.ex)) {
-      const d = durataSeduta(s, exMap, { recuperoPredefinito });
+      const d = durataSeduta(s, exMap, { recuperoPredefinito, ritmo });
       if (d.secondi > minuti * 60) {
-        const rid = proposteRiduzione(s, exMap, { minuti, priorita, recuperoPredefinito });
+        const rid = proposteRiduzione(s, exMap, { minuti, priorita, recuperoPredefinito, ritmo });
         const soluzione = rid.proposte.slice(0, 3).map(({ testo, risparmioSec }) => {
           if (!risparmioSec) return testo;
           const min = Math.round(risparmioSec / 60);
@@ -249,7 +250,7 @@ export function controlliProgramma({ version, exMap, profile = {}, settimane = [
       soluzione: 'Aggiungi un esercizio che li alleni direttamente, oppure togli serie a un muscolo già coperto.', voluto: 'Se hai scelto di dare la precedenza ad altro, ignoralo con il motivo.' });
     const manca = righe.reduce((t, x) => t + Math.max(0, x.vuole - x.ha), 0);
     if (minuti > 0 && manca > 0) {
-      const liberi = sessions.reduce((t, s) => t + Math.max(0, minuti * 60 - durataSeduta(s, exMap, { recuperoPredefinito }).secondi), 0);
+      const liberi = sessions.reduce((t, s) => t + Math.max(0, minuti * 60 - durataSeduta(s, exMap, { recuperoPredefinito, ritmo }).secondi), 0);
       if (manca * p('qualita.secondiSerie') > liberi) add({ id: 'obiettivo-tempo', livello: 'suggerimento', area: 'tempo',
         testo: `Con ${sessions.length} ${sessions.length === 1 ? 'seduta' : 'sedute'} da ${minuti} minuti il volume di riferimento non ci sta per tutti i muscoli.`,
         perche: `Mancano circa ${num(manca)} serie a settimana e il tempo libero nelle sedute non basta: ${righe.filter((x) => x.ha < x.vuole).map((x) => `${x.nome} ${num(x.ha)} su ${num(x.vuole)}`).join(', ')}.`, affidabilita: provenienza('qualita.secondiSerie'),

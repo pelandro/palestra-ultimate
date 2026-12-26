@@ -1,6 +1,7 @@
 // Revisione della progressione di una scheda: per ogni esercizio che cosa dicono le sedute svolte, con il perché.
 // Si applicano solo variazioni motivate (sostituire un esercizio, cambiare serie o fascia di ripetizioni): nasce una versione nuova della scheda,
 // la precedente e le sedute già svolte non si toccano. Il carico da provare compare in seduta, non cambia la scheda.
+import { risposteDomanda, segnoTieni, DOMANDE } from '../core/restaIndietro.js';
 import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, chooseAction, askConfirm, apribile } from './kit.js';
 import { scegliSostituto } from './sostituisci.js';
 import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
@@ -47,11 +48,11 @@ function chiediMotivo({ titolo, suggerito = '', preselezionato = null, avviso = 
   });
 }
 
-export async function view(ctx, { id }) {
+export async function view(ctx, { id, query }) {
   const { repo } = ctx;
   const prog = await repo.getProgram(id);
   if (!prog) return page({ title: 'Progressione', back: { href: '#/schede', label: 'Schede' } }, empty('info', 'Scheda non trovata', 'Forse è stata eliminata.'));
-  const [exList, workouts, events, settings, profilo] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings(), repo.getProfile()]);
+  const [exList, workouts, events, settings, profilo, tempi] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.listEvents(), repo.getSettings(), repo.getProfile(), repo.tempi()]);
   const exMap = new Map(exList.map((e) => [e.id, e]));
   const v = prog.active;
   const oggi = dateStr();
@@ -73,7 +74,7 @@ export async function view(ctx, { id }) {
   const vaBene = decisioni.filter((d) => d.azione === 'mantieni');
   const senzaDati = decisioni.filter((d) => d.azione === 'dati');
   // la tenuta adatta alla situazione, al massimo una (core/tenuteProposte.js): si applica solo con un tocco e un motivo
-  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi, novita: fase.consentiAumenti !== false });
+  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi, novita: fase.consentiAumenti !== false, ritmo: tempi.ritmo });
   if (tenuta) {
     root.append(section('Una tenuta da aggiungere', {}, list(cell({ title: tenuta.titolo, sub: tenuta.testo, onClick: () => applica(tenuta.variazione, tenuta.titolo, { suggerito: tenuta.sostegno, preselezionato: 'nuova-capacita' }) })),
       h('p', { class: 'foot mt-2' }, tenuta.sostegno)));
@@ -92,12 +93,24 @@ export async function view(ctx, { id }) {
     const res = applicaVariazioni(v, [{ ...variazione, ...m }], exMap, new Date().toISOString());
     if (!res.ok) { toast(res.errors[0]); return; }
     // la settimana si ricontrolla dopo il cambio: si dice solo ciò che prima non c'era
-    const controlla = (sessions) => controlliProgramma({ version: { ...v, sessions }, exMap, profile: profilo, ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec }).filter((c) => c.livello !== 'suggerimento');
+    const controlla = (sessions) => controlliProgramma({ version: { ...v, sessions }, exMap, profile: profilo, ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, misure: { ritmo: tempi.ritmo } }).filter((c) => c.livello !== 'suggerimento');
     const primaIds = new Set(controlla(v.sessions).map((c) => c.id));
     const nuovo = controlla(res.sessions).find((c) => !primaIds.has(c.id));
     if (nuovo && !(await askConfirm({ title: 'Applicare comunque?', text: `Dopo il cambio: ${nuovo.testo}`, ok: 'Applica' }))) return;
     const nuova = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Variazione motivata dalla revisione della progressione', origin: 'progressione', changeLog: res.changeLog });
     toast(`Versione ${nuova.number} creata: la precedente resta.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`, { duration: res.supersetSciolti?.length ? 5200 : undefined });
+    ctx.render();
+  }
+
+  // da «Rispondi» in Oggi si arriva già sull'esercizio; una volta aperto, l'indirizzo torna quello della pagina
+  const chiesto = decisioni.find((d) => d.domanda && d.peId === query?.get('p'));
+  if (query?.get('p')) history.replaceState(history.state, '', `#/schede/${prog.id}/progressione`);
+  if (chiesto) { const { sess, pe } = trova(chiesto); if (pe) setTimeout(() => { if (root.isConnected) dettaglio(chiesto, pe, sess); }, 0); }
+
+  async function tieni(pe) {
+    const prima = (await repo.getSettings()).dismissedHints || [];
+    await repo.dismissHint(segnoTieni(pe.id));
+    toast('Resta com\'è', { action: { label: 'Annulla', fn: async () => { await repo.saveSettings({ dismissedHints: prima }); ctx.render(); } } });
     ctx.render();
   }
 
@@ -153,6 +166,11 @@ export async function view(ctx, { id }) {
         const posizione = await chooseAction('Dove ti blocchi?', DOVE.map(([value, label]) => ({ label, value })), 'La forza cresce soprattutto vicino all\'altezza che alleni: quanto passi al sollevamento intero è incerto.');
         if (posizione) await applica({ tipo: 'aggiungi', aSessionId: sessione.id, aExerciseId: spinta.id, dopoPeId: pe.id, posizione }, spinta.name, { suggerito: `Mi blocco ${posizione.toLowerCase()}`, preselezionato: 'stallo' });
       } }));
+      // saltato, sostituito o mai finito: le risposte pronte (core/restaIndietro.js)
+      if (d.domanda) {
+        for (const r of risposteDomanda(d, { pe, sessione, exMap })) azioni.push(cell({ title: r.titolo, sub: r.sub, onClick: async () => { close(); await applica(r.variazione, r.titolo, r.motivo); } }));
+        azioni.push(cell({ title: 'Tienilo così', sub: 'Resta com\'è: per qualche mese non te lo chiedo più', onClick: async () => { close(); await tieni(pe); } }));
+      }
       azioni.push(cell({ title: 'Sostituisci con un\'alternativa', sub: continuo && !d.stallo ? 'È un esercizio da mantenere: serve un motivo concreto' : undefined, onClick: async () => {
         close();
         const scelta = await scegliSostituto(repo, { ex: exMap.get(d.exerciseId), esercizi: exList, profilo, preferiti: settings.preferiti || [], prefer: d.alternative, presenti: sessione.exercises.map((x) => x.exerciseId), motivo: d.stallo ? 'fermo' : 'non-piace', conOccupato: false });
@@ -162,9 +180,9 @@ export async function view(ctx, { id }) {
         exMap.set(pick.id, pick);
         await applica({ tipo: 'sostituisci', peId: pe.id, aExerciseId: pick.id }, `Sostituisci con ${pick.name}`, { suggerito: d.stallo && m.id === 'fermo' ? d.motivo.split('. ')[0] : m.label, preselezionato: m.motivoId, avviso: continuo && !d.stallo ? `«${d.nome}» è un esercizio ${RUOLI[d.ruolo].toLowerCase()}: si cambia solo per un motivo concreto.` : null });
       } }));
-      if (pe.sets > 1 && !(pr?.tipo === 'serie' && pr.delta < 0)) azioni.push(cell({ title: 'Togli una serie', sub: `Da ${pe.sets} a ${pe.sets - 1}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: -1 }, 'Togli una serie', {}); } }));
+      if (pe.sets > 1 && !(pr?.tipo === 'serie' && pr.delta < 0) && d.domanda?.tipo !== 'non-finito') azioni.push(cell({ title: 'Togli una serie', sub: `Da ${pe.sets} a ${pe.sets - 1}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: -1 }, 'Togli una serie', {}); } }));
       azioni.push(cell({ title: 'Altre modifiche', sub: 'Ripetizioni, recupero, posto, seduta', onClick: () => { close(); altreModifiche(d, pe, sessione); } }));
-      return h('div', null, sheetBar(`${d.nome} · ${sessione.name}`, { onClose: close }), ...corpo, h('div', { class: 'group-h' }, 'Se vuoi cambiare la scheda'), list(...azioni));
+      return h('div', null, sheetBar(`${d.nome} · ${sessione.name}`, { onClose: close }), ...corpo, h('div', { class: 'group-h' }, d.domanda ? DOMANDE[d.domanda.tipo] : 'Se vuoi cambiare la scheda'), list(...azioni));
     }, { label: d.nome });
   }
   return root;

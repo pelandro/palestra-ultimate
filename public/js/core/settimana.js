@@ -26,7 +26,7 @@ function famiglia(ex) {
   return ex.pattern === 'push' ? 'spinta' : ex.pattern === 'pull' ? 'tirata' : null;
 }
 const chiave = (ex) => direzioneDi(ex) || (gambeForza(ex) ? `gambe-${ex.pattern}` : ex.pattern || ex.id);
-const minutiDi = (exercises, exMap) => durataSeduta({ exercises }, exMap).secondi / 60;
+const minutiDi = (exercises, exMap, ritmo = 1) => durataSeduta({ exercises }, exMap, { ritmo }).secondi / 60;
 
 export function impegnoGambe(exercises, exMap) {
   const xs = exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex);
@@ -97,12 +97,12 @@ function assegnaDate(sedute, date, { eventi, campo, exMap, principiante }) {
 
 // Fa stare la seduta nei minuti: superset tra complementari, meno serie complementari, meno complementari, poi meno serie principali.
 // Prevenzione e un esercizio per ogni famiglia restano. Restituisce che cosa ha fatto, da raccontare.
-function accorcia(exercises, exMap, minuti) {
+function accorcia(exercises, exMap, minuti, ritmo) {
   let xs = exercises;
   const fatto = { superset: 0, serie: 0, tolti: [] };
-  const lunga = () => minutiDi(xs, exMap) > minuti;
+  const lunga = () => minutiDi(xs, exMap, ritmo) > minuti;
   const r = (pe) => pe.ruolo || ruoloDi(exMap.get(pe.exerciseId));
-  const prova = (nuovi) => { if (minutiDi(nuovi, exMap) >= minutiDi(xs, exMap)) return false; xs = nuovi; return true; };
+  const prova = (nuovi) => { if (minutiDi(nuovi, exMap, ritmo) >= minutiDi(xs, exMap, ritmo)) return false; xs = nuovi; return true; };
   const minime = p('volume.serieMinPrincipale');
   for (let i = 1; lunga() && i < xs.length; i++) {
     const [a, b] = [xs[i - 1], xs[i]];
@@ -139,14 +139,14 @@ const elenco = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join('
 
 // `date`: i giorni in cui ci si può allenare (ordinati); `escluse`: sedute già svolte o saltate questa settimana; `minuti`: null = come
 // sempre; `leggera`: circa metà delle serie. Restituisce {sessions, cambi: [frasi], uguale, giorni}.
-export function pianificaSettimana({ version, exMap, date, escluse = [], minuti = null, leggera = false, eventi = [], workouts = [], gioca = false, campo = [], principiante = false }) {
+export function pianificaSettimana({ version, exMap, date, escluse = [], minuti = null, leggera = false, eventi = [], workouts = [], gioca = false, campo = [], principiante = false, ritmo = 1 }) {
   const sedute = version.sessions.filter((s) => !escluse.includes(s.id) && (s.exercises || []).length)
     .map((s) => ({ ...s, voci: s.exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex) }));
   const giorniUtili = [...new Set(date)].sort();
   if (!sedute.length || !giorniUtili.length) return { sessions: [], cambi: [], uguale: true };
   const cambi = [];
   const k = Math.min(sedute.length, giorniUtili.length);
-  const tetto = minuti || Math.max(...sedute.map((s) => minutiDi(s.exercises, exMap)));
+  const tetto = minuti || Math.max(...sedute.map((s) => minutiDi(s.exercises, exMap, ritmo)));
   const nome = (pe) => exMap.get(pe.exerciseId).name;
 
   // 1) quali sedute restano e che cosa si porta dalle altre
@@ -158,7 +158,7 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
     const presenti = () => lista.flatMap((s) => s.exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex));
     const porta = (x, daSeduta) => {
       if (presenti().some((y) => y.ex.id === x.ex.id)) return;
-      const dove = lista.reduce((a, b) => (minutiDi(b.exercises, exMap) < minutiDi(a.exercises, exMap) ? b : a));
+      const dove = lista.reduce((a, b) => (minutiDi(b.exercises, exMap, ritmo) < minutiDi(a.exercises, exMap, ritmo) ? b : a));
       const { abbinato, ...pe } = x.pe;
       const ultimoPrincipale = dove.exercises.findLastIndex((y) => ['principale', 'potenza'].includes(ruolo({ pe: y, ex: exMap.get(y.exerciseId) })));
       const id = dove.exercises.some((y) => y.id === pe.id) ? `${daSeduta}-${pe.id}` : pe.id;
@@ -190,7 +190,7 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
   const somma = { superset: 0, serie: 0, tolti: [] };
   const oltre = [];
   const strette = ridotte.map((s) => {
-    const r = accorcia(s.exercises, exMap, tetto);
+    const r = accorcia(s.exercises, exMap, tetto, ritmo);
     somma.superset += r.fatto.superset; somma.serie += r.fatto.serie; somma.tolti.push(...r.fatto.tolti);
     if (r.oltre) oltre.push(s.name);
     return { ...s, exercises: r.exercises, ...(r.oltre ? { oltre: true } : {}) };

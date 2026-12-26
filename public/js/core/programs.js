@@ -187,7 +187,8 @@ export function prefillSets(plan, measure, last, { perLato = false } = {}) {
     const misura = (valore, min, max) => valore != null && valore >= (min ?? 0) && valore <= (max ?? Infinity) ? valore : min ?? max ?? null;
     out.push({
       // un peso corporeo automatico non si copia: diventerebbe un vecchio peso scritto come carico (si ricalcola dal profilo)
-      load: ref && ref.load != null && !ref.autoBodyweight ? ref.load : null,
+      // una serie corretta «solo per oggi» riparte dal carico di prima (core/correzioneSerie.js)
+      load: ref && ref.load != null && !ref.autoBodyweight ? ref.corretta?.da ?? ref.load : null,
       reps: time ? null : misura(ref?.reps, plan?.repsMin, plan?.repsMax),
       durationSec: time ? misura(ref?.durationSec, plan?.durationMin, plan?.durationMax) : null,
       side: null,

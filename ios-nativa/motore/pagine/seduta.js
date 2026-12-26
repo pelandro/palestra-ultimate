@@ -28,7 +28,8 @@ import { setText, serieRaggruppate, effortText } from '../../../public/js/ui/com
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
 import { stato, gradini } from '../vista/base.js';
 import { scegliEsercizio, scegliSostituto, infoEsercizio } from './esercizi.js';
-import { spiegaProposta } from './programmazione.js';
+import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
+import { correzioneOggi, annullaCorrezione } from '../../../public/js/core/correzioneSerie.js';
 import { allineaSalute } from './salute.js';
 import { adesso, carica, viva, salva, muta, esercizio, conEsercizio, avviaRecupero, spostaRecupero, fermaRecupero, prossima, fuoriDallApp, segnaFatta, elapsed } from './sedutaMosse.js';
 import * as B from '../blocchi.js';
@@ -125,7 +126,20 @@ function schermata(ctx, S) {
   }
   // l'obiettivo di oggi: si applica con un tocco, mai da solo
   function obiettivo(e) {
-    const c = e.caricoProposto; const righe = visibleSets(e).filter((x) => !x.warmup && !x.done && !x.leggera); if (!c || !righe.length || e.stopped) return null;
+    const c = e.caricoProposto; const righe = visibleSets(e).filter((x) => !x.warmup && !x.done && !x.leggera); if (!righe.length || e.stopped) return null;
+    const leggeroDa = (kg) => (kg && e.plan?.leggere ? caricoLeggero(kg, e.plan.leggere.pct, passoPer(exMap.get(e.exerciseId), settings)) : null);
+    // la prima serie dice che oggi il carico è sbagliato: un passo solo, solo per oggi, con un tocco (core/correzioneSerie.js)
+    if (e.correzione) return { titolo: 'Solo per oggi', valore: `${kgFmt(e.correzione.a)} kg` };
+    const cor = correzioneOggi(e, exMap.get(e.exerciseId), passoPer(exMap.get(e.exerciseId), settings));
+    const daCambiare = cor ? applicaObiettivo(cor, righe).modificabili : [];
+    if (daCambiare.length) {
+      const scritto = testoSerie(cor.kg, cor.reps); const prima = e.sets;
+      return { titolo: 'Prossime serie', valore: scritto, gia: null, perche: () => spiegaCorrezione(ctx, cor, e.exerciseName), applica: () => {
+        cambia(e.id, (x) => scriviObiettivo(x, cor, daCambiare, { now: adesso(), leggero: leggeroDa(cor.kg) }));
+        ctx.avviso(`${scritto} per le serie rimaste, solo oggi`, { fn: () => { if (viva(S)) cambia(e.id, (x) => annullaCorrezione(x, prima, adesso())); } });
+      } };
+    }
+    if (!c) return null;
     const perche = () => spiegaProposta(ctx, esercizio(S, e.id), e.exerciseName); const m = c.decisione?.margine;
     if (m && !c.margineRisposta) return { testo: `A ${kgFmt(m.da)} kg: quante ripetizioni avevi ancora?`, perche, opzioni: ['0', '1', '2', '3 o più'].map((etichetta) => ({ etichetta })), rispondi: (v) => cambia(e.id, (x) => ({ ...x, caricoProposto: { ...x.caricoProposto, margineRisposta: { v, at: adesso() } } })) };
     const o = obiettivoAttuale(c); if (!o) return null;
@@ -133,8 +147,7 @@ function schermata(ctx, S) {
     const base = testoSerie(o.kg, o.reps); if (!base) return null; const testo = base + suffissoObiettivo(o);
     const { modificabili, gia } = applicaObiettivo(o, righe);
     const applica = () => {
-      const leggero = o.kg && e.plan?.leggere ? caricoLeggero(o.kg, e.plan.leggere.pct, passoPer(exMap.get(e.exerciseId), settings)) : null;
-      cambia(e.id, (x) => scriviObiettivo(x, o, modificabili, { now: adesso(), leggero }));
+      cambia(e.id, (x) => scriviObiettivo(x, o, modificabili, { now: adesso(), leggero: leggeroDa(o.kg) }));
       ctx.avviso(`${testo} su ${unitaSerie(esercizio(S, e.id)).filter((u) => u.righe.some((r) => modificabili.includes(r.id))).length} serie da fare`);
     };
     return { titolo: 'Obiettivo', valore: prefissoObiettivo(o) + testo, gia: gia && !modificabili.length ? true : null, applica: modificabili.length ? applica : null, perche };
@@ -183,7 +196,7 @@ function schermata(ctx, S) {
       const s = u.righe[0]; const ok = unitaFatta(u); const lasciata = !u.warmup && unitaLasciata(u); const attiva = u.righe.some((z) => z.id === S.attiva); const testo = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(s, e.measure); const nome = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i}`;
       return { id: s.id, segno: u.warmup ? 'R' : lasciata ? '–' : String(i), fatta: ok, riscaldamento: !!u.warmup, attiva, lasciata, testo, dettagli: [effortText(s), s.leggera ? 'leggera' : s.libera ? 'libera' : null, lasciata ? 'non svolta' : null, u.righe.some((r) => r.flag) ? 'disagio' : null].filter(Boolean).join(' · ') || null, nome: `${nome}, ${attiva ? 'in corso' : ok ? 'svolta' : lasciata ? 'non svolta' : 'da fare'}: ${testo}`, azione: () => vai(s.id) };
     });
-    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieRaggruppate(last.sets, e.measure), quando: formatDate(last.date) } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' ? { testo: 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
+    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieRaggruppate(last.sets, e.measure), quando: formatDate(last.date) } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' && e.caricoProposto.decisione.domanda?.tipo !== 'non-finito' ? { testo: e.caricoProposto.decisione.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
       riprendi: in_corso && e.stopped ? () => { muta(S, e.id, (x) => ({ ...x, stopped: false })); prossimaDaFare(); ridisegna(); } : null, nuova: in_corso && !e.stopped ? () => nuovaSerie(e) : null, riscalda: in_corso && !e.stopped && !unita.some((u) => !u.warmup && unitaFatta(u)) && riscaldamentoPossibile(e, ex) ? () => riscaldamento(e) : null };
   }
   function chiuso(e) {
@@ -287,7 +300,7 @@ const esitoSeduta = (ctx, S) => ctx.foglio((c) => {
 
 // ---- «Ho poco tempo»: propone che cosa lasciare, non applica nulla da sola
 const pocoTempo = (ctx, S) => ctx.foglio((c) => {
-  const st = c.stato; const piano = st.min ? pianoTempo(S.w.entries, S.exMap, { minuti: st.min, recuperoPredefinito: S.settings.restDefaultSec }) : null;
+  const st = c.stato; const piano = st.min ? pianoTempo(S.w.entries, S.exMap, { minuti: st.min, ...S.tempi }) : null;
   const passo = (x) => (x.tipo === 'superset' ? `${x.nomi[0]} e ${x.nomi[1]} in superset` : x.tipo === 'esercizio' ? `${x.nome}: si lascia` : `${x.nome}: ${x.quante} serie in meno (ne ${x.restano === 1 ? 'resta 1' : `restano ${x.restano}`})`);
   const applica = () => {
     const prima = new Map(S.w.entries.map((e) => [e.id, e])); S.w = { ...S.w, entries: normalizzaRighe(applicaTempo(S.w.entries, piano), S.exMap).entries }; salva(S); c.chiudi(true);

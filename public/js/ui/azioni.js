@@ -29,8 +29,8 @@ export function segniDi(items) {
 }
 
 export async function loadData(repo) {
-  const [workouts, events, programs, settings, recovery, garmin, profile] = await Promise.all([repo.listWorkouts(), repo.listEvents(), repo.listProgramsFull(), repo.getSettings(), repo.listRecovery(), repo.listGarminGiorni(), repo.getProfile()]);
-  return { workouts, events, programs, settings, recovery, garmin, profile };
+  const [workouts, events, programs, settings, recovery, garmin, profile, tempi] = await Promise.all([repo.listWorkouts(), repo.listEvents(), repo.listProgramsFull(), repo.getSettings(), repo.listRecovery(), repo.listGarminGiorni(), repo.getProfile(), repo.tempi()]);
+  return { workouts, events, programs, settings, recovery, garmin, profile, tempi };
 }
 
 export function planFor(data, from, to, today = dateStr()) {

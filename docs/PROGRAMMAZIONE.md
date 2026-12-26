@@ -98,6 +98,14 @@ minuti del profilo, `proposteRiduzione` dice che cosa togliere per primo: eserci
 serie dai complementari prioritari, poi una serie dai principali sopra il minimo (`volume.serieMinPrincipale`). **Mai la prevenzione.**
 Sono proposte: le applica l'utente.
 
+**I tuoi tempi (0.63, `ritmo.js`).** La stima usa tempi medi, ma c'è chi ci mette un quarto in più e chi un quinto in meno. Per ogni
+seduta svolta si divide il tempo vero (con la seduta aperta) per la stima delle serie **fatte**. Dopo `durata.minSedute` sedute utili la
+**mediana** delle ultime `durata.sedutePersonali` corregge ogni durata prevista: schede, Oggi, creazione guidata, settimana diversa,
+«Ho poco tempo», controlli e richiesta a Claude (tutti con `repo.tempi()`, quindi lo stesso numero ovunque). Non si usano le sedute
+inserite in un altro giorno, quelle con meno del `durata.quotaSerie`% delle serie e quelle con una durata poco credibile (sotto il
+`durata.rapportoMinPct`% o oltre il `durata.rapportoMaxPct`% della stima: di solito dimenticate aperte). Il numero si ricalcola ogni
+volta, non si salva, e la spiegazione della durata dice di quanto è stata corretta e su quante sedute. Limiti: scelte applicate.
+
 ## Prescrizione per scopo e contesto
 
 Quando si aggiunge un esercizio a una scheda, `prescrizioneConsigliata` (`prescrizione.js`) parte dalla proposta del catalogo e la adatta:
@@ -519,7 +527,20 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
   sforzo, in seduta si chiede «quante ripetizioni avevi ancora?». Con un RPE obiettivo servono le ripetizioni di riserva
   corrispondenti (RPE 8 → 2), senza obiettivo almeno `progressione.margineMinimo`; solo allora compare la proposta, da toccare. La
   risposta si conserva nella seduta di oggi (`caricoProposto.margineRisposta`): lo storico delle sedute precedenti non si tocca.
-- **Chiedi**: esercizio saltato in 2 delle ultime 3 sedute: l'app chiede il perché e offre alternative, non lo presume.
+- **Chiedi** (`restaIndietro.js`, 0.63): un esercizio che resta sempre indietro. Tre casi: **saltato** in `saltato.sedute` delle ultime
+  `saltato.finestra` sedute, **sostituito** altrettanto spesso, **mai finito** nelle ultime `saltato.nonFinite` volte (serie fatte contro
+  serie previste *quel* giorno). L'app chiede se ha ancora senso tenerlo e prepara le risposte: metti nella scheda quello che fai
+  davvero, porta le serie a quelle che finisci, fallo prima (dopo i lavori principali), toglilo, sostituiscilo, **«Tienilo così»** (la
+  domanda tace per `saltato.tieniGiorni` giorni). In Oggi compare solo se non c'è un calo o uno stallo, sempre una proposta per volta.
+  Togliere un esercizio crea una versione nuova con il motivo; sedute e dati restano.
+- **Correzione dopo la prima serie** (`correzioneSerie.js`, 0.63; eccezione alla regola delle due sedute decisa dall'utente): se la
+  **prima** serie pesante finisce sotto la fascia, o è così dura che le altre ci finirebbero (`correzione.scartoReps`), l'app propone **un
+  passo in meno** per le serie rimaste; se arriva in cima alla fascia con almeno `taratura.rpeMeno` punti di sforzo sotto l'obiettivo, **un
+  passo in più**. Mai aumenti vicino a una gara, al rientro o se il passo è più di `progressione.passoGrandePct`%; mai con disagio, mai su
+  salti e potenza, mai sopra carichi scritti a mano o piramidi. Vale **solo per oggi**, con un tocco e «Annulla»: le righe portano
+  `corretta: { da }` e la seduta `correzione`, scheda e carico della volta dopo restano quelli di partenza e la progressione guarda le
+  serie non corrette. Quanto correggere non è studiato: in simulazione le serie lontane dallo sforzo previsto scendono da circa il 45%
+  al 39%, un vantaggio modesto. Per questo l'app la dichiara «affidabilità bassa».
 - Le sedute saltate non si recuperano; quelle parziali contano solo per le serie fatte.
 
 ### Andamento (0.62)
@@ -702,6 +723,8 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `andamento.margineStabilePct` | 0,8 | scelta applicata | Nei grafici «stabile» si dice solo se il margine resta entro lo 0,8% a settimana per parte; altrimenti «non si capisce ancora». |
 | `stallo.sedute` | 4 | scelta applicata | Quante sedute recenti si mostrano nella spiegazione di un esercizio fermo o in calo, e si guardano per dire quante serie si finiscono di solito. Se un esercizio è fermo lo dice l'andamento delle settimane, non il numero di sedute. |
 | `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
+| `saltato.nonFinite` | 5 | scelta applicata | Esercizio mai finito nelle ultime 5 volte: si chiede se tutte quelle serie servono ancora. |
+| `saltato.tieniGiorni` | 84 | scelta applicata | Dopo «Tienilo così» la domanda su quell'esercizio non torna per 84 giorni (12 settimane). |
 | `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
 | `volume.contattiPlioSeduta` | 80 | scelta applicata | Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21). |
 | `volume.serieMinPrincipale` | 2 | documento di partenza (MB20) | Riferimento orientativo per i lavori principali. Lo stimolo sotto le 2 serie dipende dallo scopo, dal volume totale e dal periodo. |
@@ -710,6 +733,11 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie per quel muscolo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
+| `durata.minSedute` | 5 | scelta applicata | Dopo almeno 5 sedute con un tempo attendibile la durata prevista si corregge sui tempi reali della persona. |
+| `durata.sedutePersonali` | 12 | scelta applicata | Si usa la mediana delle ultime 12 sedute: una giornata lenta o veloce non sposta la stima. |
+| `durata.quotaSerie` | 50 | scelta applicata | Una seduta con meno del 50% delle serie previste non dice quanto ci si mette di solito. |
+| `durata.rapportoMinPct` | 50 | scelta applicata | Una durata sotto il 50% della stima non è credibile (serie scritte tutte alla fine): non si usa. |
+| `durata.rapportoMaxPct` | 200 | scelta applicata | Una durata oltre il 200% della stima di solito è una seduta dimenticata aperta: non si usa. |
 | `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell'app. |
 | `durata.pausaFinaleMin` | 20 | scelta applicata | Se dall'ultima serie fatta sono passati più di 20 minuti, alla chiusura si propone la durata fino all'ultima serie (correggibile). |
 | `fase.giorniAvvicinamento` | 14 | scelta applicata | Una gara A o B nei prossimi 14 giorni sposta l'attenzione sull'avvicinamento. |
@@ -839,6 +867,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `qualita.serieDistretto` | 5 | scelta applicata | Stesso muscolo con almeno 5 serie in due giorni consecutivi: si segnala. Le ricerche non danno una soglia; è un invito a distribuire. |
 | `dose.eserciziObiettivo` | 2 | scelta applicata | Al massimo 2 esercizi obiettivo (per esempio «voglio alzare la panca»): con di più nessuno avrebbe davvero la precedenza. |
 | `stallo.giorniTraSedute` | 10 | scelta applicata | Se tra una seduta e l'altra dello stesso esercizio passano in media più di 10 giorni, la causa più semplice dello stallo è la poca continuità. |
+| `correzione.scartoReps` | 1 | scelta applicata | Correzione dopo la prima serie: con la fatica segnata si propone un passo in meno se le serie dopo, allo stesso carico e con lo sforzo previsto, finirebbero almeno 1 ripetizione sotto la fascia. Un passo solo, solo per oggi: quanto correggere non è studiato. |
 | `stallo.caloDubbioPct` | 0,3 | scelta applicata | Un esercizio fermo la cui stima punta in giù di almeno questa percentuale a settimana può essere all'inizio di un calo: per ora non si propone lavoro in più. Provato su atleti simulati che perdono l'1% a settimana: senza questa cautela circa 2 su 100 ricevevano come prima risposta «aggiungi una serie». |
 | `stallo.sforzoBasso` | 1 | scelta applicata | Stallo con uno sforzo medio sotto l'obiettivo di almeno 1 punto RPE: si propone di lavorare più vicino all'obiettivo, non di cambiare esercizio. |
 | `stallo.sforzoAlto` | 0,5 | scelta applicata | Stallo con uno sforzo medio sopra l'obiettivo di almeno mezzo punto RPE: si propone una serie in meno per una o due settimane. |

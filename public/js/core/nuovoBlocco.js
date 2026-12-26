@@ -25,8 +25,9 @@ export function preparaNuovoBlocco({ version, programId, exMap, workouts, interv
     const d = decisioni.get(pe.id);
     const ruolo = pe.ruolo || ruoloDi(ex);
     const dato = (titolo, perche, variazione, motivoId = 'stallo') => proposte.push({ id: `${pe.id}-${variazione.tipo}`, peId: pe.id, seduta: s.name, titolo, perche, variazione: { ...variazione, peId: pe.id, motivoId, motivo: perche } });
-    const sostituisci = (motivo, perche) => {
-      const nuovo = alternativePerMotivo({ ex, esercizi, motivo, attrezzi, evita: [...evita, ...lasciati], preferiti, presenti: version.sessions.flatMap((x) => x.exercises.map((y) => y.exerciseId)) })[0];
+    const sostituisci = (motivo, perche, preferito = null) => {
+      const elenco = alternativePerMotivo({ ex, esercizi, motivo, attrezzi, evita: [...evita, ...lasciati], preferiti, presenti: version.sessions.flatMap((x) => x.exercises.map((y) => y.exerciseId)) });
+      const nuovo = elenco.find((x) => x.ex.id === preferito) || elenco[0];
       if (!nuovo || sostituiti >= p('blocco.sostituzioniMax')) return false;
       sostituiti++;
       dato(`${ex.name} → ${nuovo.ex.name}`, `${perche} ${nuovo.confronto}.`, { tipo: 'sostituisci', aExerciseId: nuovo.ex.id }, motivo === 'fermo' ? 'stallo' : 'esigenze');
@@ -50,7 +51,7 @@ export function preparaNuovoBlocco({ version, programId, exMap, workouts, interv
       cambiato = true;
       dato(`${ex.name}: da ${pe.sets} a ${solite} serie`, `Di solito ne fai ${solite} su ${pe.sets}: si riparte da ciò che riesci a fare.`, { tipo: 'serie', delta: solite - pe.sets }, 'esigenze');
     } else if (d?.azione === 'chiedi' && ruolo === 'complementare') {
-      cambiato = sostituisci('non-piace', 'Lo hai saltato spesso.');
+      cambiato = sostituisci('non-piace', d.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro.' : 'Lo hai saltato spesso.', d.domanda?.con);
     }
     if (!cambiato && !restano.includes(ex.name)) restano.push(ex.name);
   }

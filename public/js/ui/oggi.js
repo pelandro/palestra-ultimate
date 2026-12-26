@@ -108,8 +108,8 @@ async function righeObiettivo(ctx, { programId, versionId, sessionId, settimana 
 }
 
 // In testa alla card della seduta: nome grande, di che cosa parla, quanto dura e la figura dei muscoli che allena.
-function testaSeduta(nome, exs, exMap, seduta) {
-  const minuti = seduta && exs.length ? durataSeduta(seduta, exMap).minuti : null;
+function testaSeduta(nome, exs, exMap, seduta, tempi) {
+  const minuti = seduta && exs.length ? durataSeduta(seduta, exMap, tempi).minuti : null;
   const scopo = scopoSeduta(exs, exMap);
   return h('div', { class: 'testa-seduta' },
     h('div', { class: 'grow' }, h('h3', null, nome),
@@ -135,7 +135,7 @@ async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const apri = () => menuOccorrenza(ctx, pending);
     return { shown, node: h('div', { class: 'card hero evidenza' },
       cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: [pending.programName, blocco && !blocco.finito ? blocco.testo : null].filter(Boolean).join(' · ') }),
-      testaSeduta(pending.sessionName, exs, exMap, seduta),
+      testaSeduta(pending.sessionName, exs, exMap, seduta, data.tempi),
       righe,
       // gli altri esercizi si leggono con un tocco: il pannello è lo stesso di «⋯» e del Calendario
       altri ? h('button', { class: 'btn plain sm pl-0 altri-esercizi', onClick: apri }, `e altri ${altri}`, icon('avanti')) : null,
@@ -263,7 +263,7 @@ export async function view(ctx) {
       const obiettivi = await righeObiettivo(ctx, { programId: prog.id, versionId: v.id, sessionId: nx.id }, nx.exercises.length);
       rotazione = h('div', { class: 'card hero evidenza' },
         cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: prog.name }),
-        testaSeduta(nx.name, nx.exercises, exMap, nx),
+        testaSeduta(nx.name, nx.exercises, exMap, nx, data.tempi),
         obiettivi.righe,
         obiettivi.altri ? h('a', { class: 'btn plain sm pl-0 altri-esercizi', href: `#/schede/${prog.id}?s=${nx.id}` }, `e altri ${obiettivi.altri}`, icon('avanti')) : null,
         h('button', { class: 'btn primary block mt-4', style: 'min-height:54px', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, nx.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia la seduta'));
@@ -367,7 +367,7 @@ export async function view(ctx) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
     const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false }) : null;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo }) : null;
     const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: data.settings.dismissedHints || [], today, tenuta });
     if (proposta) hints.push(proposta);
   }

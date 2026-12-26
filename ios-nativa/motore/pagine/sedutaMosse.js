@@ -26,9 +26,9 @@ export async function carica(repo, id) {
   const daCopia = !!(w && copia && copia.seduta.id === id && !(w.updatedAt >= copia.salvataIl));
   if (daCopia) w = copia.seduta;
   if (!w) return null;
-  const [esercizi, tutte, settings, profilo] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.getSettings(), repo.getProfile()]);
+  const [esercizi, tutte, settings, profilo, tempi] = await Promise.all([repo.listExercises({ withArchived: true }), repo.listWorkouts(), repo.getSettings(), repo.getProfile(), repo.tempi()]);
   const dischi = normalizzaDischi(settings.dischiKg);
-  const S = { repo, w, daCopia, exMap: new Map(esercizi.map((e) => [e.id, e])), altre: tutte.filter((x) => x.id !== id), settings, profilo, corpoKg: Number(profilo.pesoKg) || null,
+  const S = { repo, w, daCopia, exMap: new Map(esercizi.map((e) => [e.id, e])), altre: tutte.filter((x) => x.id !== id), settings, profilo, tempi, corpoKg: Number(profilo.pesoKg) || null,
     barraKg: Number(settings.barraKg) > 0 ? Number(settings.barraKg) : BARRA_PREDEFINITA, dischiKg: dischi.length ? dischi : DISCHI_PREDEFINITI, scala: settings.effort === 'rir' ? 'rir' : 'rpe', record: new Set(), coda: Promise.resolve(), errore: null };
   S.attiva = w.status === 'in_corso' ? serieDaFare(w) : null;
   return S;

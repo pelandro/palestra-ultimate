@@ -10,7 +10,8 @@ export function obiettivoSerie({ plan, sedute = [], decisione = null, formula = 
   if (!plan || !(plan.repsMin > 0 || plan.repsMax > 0)) return null;
   const min = plan.repsMin || plan.repsMax;
   const max = plan.repsMax || plan.repsMin;
-  if (decisione?.azione === 'chiedi') return null;
+  // saltato o sostituito spesso: prima la domanda. Mai finito: l'obiettivo resta, è proprio finire le serie
+  if (decisione?.azione === 'chiedi' && decisione.domanda?.tipo !== 'non-finito') return null;
   // a quali serie si riferisce il carico: solo le più pesanti, solo un lato, o tutte
   const dove = { ...(decisione?.soloTop ? { soloTop: true } : {}), ...(decisione?.lato ? { lato: decisione.lato } : {}), ...(decisione?.lati ? { lati: decisione.lati } : {}) };
   if (decisione?.azione === 'aumenta' && decisione.kg) return { tipo: 'aumenta', kg: decisione.kg, reps: min, motivo: decisione.motivo, ...dove };
@@ -85,14 +86,15 @@ export function scriviObiettivo(entry, o, ids, { now, leggero = null }) {
     sets: entry.sets.map((s) => {
       if (ids.includes(s.id)) {
         const kg = bersaglio(o, s)?.kg;
-        return { ...s, ...(kg ? { load: kg, autoLoad: false, autoBodyweight: false } : {}), ...(o.reps ? { reps: o.reps } : {}), updatedAt: now };
+        return { ...s, ...(kg ? { load: kg, autoLoad: false, autoBodyweight: false } : {}), ...(o.reps ? { reps: o.reps } : {}), ...(o.correzione ? { corretta: { da: o.da } } : {}), updatedAt: now };
       }
       return leggero && s.leggera && !s.done && !s.deletedAt && !s.caricoManuale ? { ...s, load: leggero, autoLoad: true, autoBodyweight: false, updatedAt: now } : s;
     }),
-    caricoProposto: { ...entry.caricoProposto, applicato: o.kg, applicatoAt: now },
+    // la correzione di oggi resta scritta nella seduta, separata da ciò che era stato proposto all'inizio
+    ...(o.correzione ? { correzione: { da: o.da, a: o.kg, motivo: o.motivo, at: now } } : { caricoProposto: { ...entry.caricoProposto, applicato: o.kg, applicatoAt: now } }),
   };
 }
 
 // «Prova», «Scendi a», «Riparti da»: come si legge l'obiettivo in Oggi e in seduta. `suffissoObiettivo` dice a quali serie si riferisce.
-export const prefissoObiettivo = (o) => (o?.tipo === 'aumenta' ? 'Prova ' : o?.rientro ? 'Riparti da ' : o?.tipo === 'riduci' ? 'Scendi a ' : '');
+export const prefissoObiettivo = (o) => (o?.correzione ? '' : o?.tipo === 'aumenta' ? 'Prova ' : o?.rientro ? 'Riparti da ' : o?.tipo === 'riduci' ? 'Scendi a ' : '');
 export const suffissoObiettivo = (o) => (o?.soloTop ? ', serie più pesante' : o?.lato ? `, ${o.lato === 'dx' ? 'destra' : 'sinistra'}` : '');

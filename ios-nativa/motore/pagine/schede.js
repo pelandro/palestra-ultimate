@@ -22,8 +22,8 @@ async function prossima(repo, prog, v) {
   const occ = nextPlanned(planFor(data, oggi, addDays(oggi, 14), oggi).items.filter((o) => o.programId === prog.id), oggi);
   return { occ, id: occ ? occ.sessionId : v.sessions[nextSessionIndex(v, data.workouts, prog.id)]?.id, quando: !occ ? 'Prossima' : occ.date === oggi ? 'Oggi' : capitalize(GIORNI_NOMI[isoWeekday(occ.date) - 1]) };
 }
-function testoSeduta(s, pr, exMap, rec) {
-  const d = s.exercises.length ? durataSeduta(s, exMap, { recuperoPredefinito: rec }) : null; const n = s.exercises.length;
+function testoSeduta(s, pr, exMap, tempi) {
+  const d = s.exercises.length ? durataSeduta(s, exMap, tempi) : null; const n = s.exercises.length;
   return { d, t: unisci(pr?.id === s.id ? pr.quando : null, s.weekdays?.length && !(pr?.id === s.id && pr.occ && s.weekdays.length === 1) ? giorniTesto(s.weekdays) : null, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`, d ? `≈\u00a0${d.minuti}\u00a0min` : null) };
 }
 const inizia = (ctx, prog, v, s, pr) => (!s.exercises.length ? null : { etichetta: 'Inizia', icona: 'play', pieno: pr?.id === s.id || null, nome: `Inizia ${s.name}`, azione: () => (pr?.id === s.id && pr.occ ? apriPrevista(ctx, pr.occ) : avviaDaScheda(ctx, prog.id, v.id, s.id)) });
@@ -41,9 +41,9 @@ export async function elenco(ctx) {
   if (daRivedere) blocchi.push(B.lista({ icona: 'lampadina', tinta: 'ultimate', titolo: `${daRivedere} ${daRivedere === 1 ? 'proposta' : 'proposte'} di Claude da rivedere`, azione: () => ctx.vai('#/schede/claude') }));
   if (cur) {
     const v = versione(cur); const pr = await prossima(repo, cur, v);
-    const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])); const rec = (await repo.getSettings()).restDefaultSec;
+    const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])); const tempi = await repo.tempi();
     blocchi.push(B.sezione('Scheda attuale', {}, { ...B.lista({ icona: 'schede', tinta: 'gym', grande: true, titolo: cur.name, sotto: unisci(nSedute(v), giorni(v)), azione: () => ctx.vai(`#/schede/${cur.id}`) },
-      v.sessions.map((s) => ({ id: s.id, titolo: s.name, sotto: testoSeduta(s, pr, exMap, rec).t, evidenza: pr.id === s.id || null, comando2: inizia(ctx, cur, v, s, pr), freccia: false, azione: () => ctx.vai(`#/schede/${cur.id}?s=${s.id}`) }))), evidenza: true }));
+      v.sessions.map((s) => ({ id: s.id, titolo: s.name, sotto: testoSeduta(s, pr, exMap, tempi).t, evidenza: pr.id === s.id || null, comando2: inizia(ctx, cur, v, s, pr), freccia: false, azione: () => ctx.vai(`#/schede/${cur.id}?s=${s.id}`) }))), evidenza: true }));
   }
   const altre = vive.filter((p) => p.id !== cur?.id);
   if (altre.length) blocchi.push(B.sezione(cur ? 'Altre schede' : 'Le tue schede', {}, B.lista(altre.map((p) => { const v = versione(p); return { id: p.id, icona: 'schede', tinta: 'gym', grande: true, titolo: p.name, sotto: unisci(nSedute(v), p.conclusa ? `conclusa il ${formatDate(p.conclusa)}` : giorni(v)), azione: () => ctx.vai(`#/schede/${p.id}`) }; }))));
@@ -59,7 +59,7 @@ export async function dettaglio(ctx, { id, q = {} }) {
   const prog = await repo.getProgram(id);
   if (!prog || prog.eliminata) return { titolo: 'Scheda', blocchi: [B.vuoto('info', 'Scheda non trovata', 'Forse è stata eliminata.')] };
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])); const v = prog.active;
-  const [settings, profilo, workouts] = await Promise.all([repo.getSettings(), repo.getProfile(), repo.listWorkouts()]);
+  const [tempi, profilo, workouts] = await Promise.all([repo.tempi(), repo.getProfile(), repo.listWorkouts()]);
   const pr = prog.isCurrent && !prog.archived ? await prossima(repo, prog, v) : null;
   st.v ??= 'sedute'; st.aperte ??= [v.sessions.find((x) => x.id === q.s)?.id || pr?.id || v.sessions[0]?.id];
   const sue = workouts.filter((w) => w.source?.programId === prog.id && w.status !== 'annullata');
@@ -70,11 +70,11 @@ export async function dettaglio(ctx, { id, q = {} }) {
     await repo.setCurrentProgram(prog.id); ctx.avviso('Impostata come scheda attuale'); ctx.render();
   };
   const seduta = (s) => {
-    const { d, t } = testoSeduta(s, pr, exMap, settings.restDefaultSec); const sup = etichetteSuperset(s.exercises); const min = Number(profilo.minutiSeduta) || null;
+    const { d, t } = testoSeduta(s, pr, exMap, tempi); const sup = etichetteSuperset(s.exercises); const min = Number(profilo.minutiSeduta) || null;
     const recenti = sue.filter((w) => w.status === 'completata' && w.source?.versionId === v.id && w.source?.sessionId === s.id && w.durationMin > 0 && !w.adattamento).slice(0, 3);
     return B.apribile(s.name, { sotto: t, aperto: st.aperte.includes(s.id), onCambio: (si) => { st.aperte = si ? [...st.aperte, s.id] : st.aperte.filter((x) => x !== s.id); } },
       B.lista(s.exercises.map((pe, i) => { const ex = exMap.get(pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(sup[i]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure), pe.intent), posto: sup[i]?.posto, azione: ex ? () => infoEsercizio(ctx, ex) : null }; })) || B.testo('Nessun esercizio', 'secondario'),
-      d ? { ...B.testo(min && d.secondi > min * 60 ? `Durata stimata oltre i tuoi ${min} minuti` : 'Come si arriva alla durata'), titolo: 'Durata stimata', info: [`Riscaldamento: ${d.riscaldamentoMin} min`, ...d.blocchi.map((b) => `${b.nomi.join(' + ')}: ${b.secondi < 60 ? `${Math.round(b.secondi)} s` : `≈ ${Math.round(b.secondi / 60)} min`}`), d.cambiMin ? `Cambi di esercizio: ≈ ${d.cambiMin} min` : null, recenti.length ? `Durate registrate di recente: ${recenti.map((w) => w.durationMin).join(' · ')} min` : null, NOTA_DURATA].filter(Boolean) } : null,
+      d ? { ...B.testo(min && d.secondi > min * 60 ? `Durata stimata oltre i tuoi ${min} minuti` : 'Come si arriva alla durata'), titolo: 'Durata stimata', info: [`Riscaldamento: ${d.riscaldamentoMin} min`, ...d.blocchi.map((b) => `${b.nomi.join(' + ')}: ${b.secondi < 60 ? `${Math.round(b.secondi)} s` : `≈ ${Math.round(b.secondi / 60)} min`}`), d.cambiMin ? `Cambi di esercizio: ≈ ${d.cambiMin} min` : null, recenti.length ? `Durate registrate di recente: ${recenti.map((w) => w.durationMin).join(' · ')} min` : null, tempi.nota, NOTA_DURATA].filter(Boolean) } : null,
       prog.archived || !s.exercises.length ? null : (() => { const c = inizia(ctx, prog, v, s, pr); return B.bottone('Inizia', c.azione, { icona: 'play', nome: c.nome, stile: c.pieno ? 'principale' : 'secondario' }); })());
   };
   const viste = {

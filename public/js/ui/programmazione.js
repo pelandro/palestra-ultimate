@@ -1,3 +1,4 @@
+import { NOTA_CORREZIONE } from '../core/correzioneSerie.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { elencoControlli } from './controlli.js';
 // Pezzi di interfaccia della programmazione: massimali (provato, stimato, ultimo usato), motivazione di una proposta,
@@ -77,6 +78,13 @@ export function spiegaProposta(entry, { nome } = {}) {
   }, { label: 'Perché questa proposta' });
 }
 
+// Perché cambiare le serie rimaste di oggi: che cosa ha detto la prima serie e quanto ci si può fidare.
+export function spiegaCorrezione(o, nome) {
+  openSheet((close) => h('div', null, sheetBar(nome, { onClose: close }),
+    section('Dopo la prima serie', {}, h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, o.motivo), h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, o.dati.map((d) => h('li', null, d))))),
+    notice('info', NOTA_CORREZIONE)), { label: 'Perché questa correzione' });
+}
+
 // ---------------------------------------------------------------- scheda: volume della settimana tipo e controlli
 
 // Settimana scorsa muscolo per muscolo: serie svolte e, se la scheda ha dei giorni, previste a confronto.
@@ -120,7 +128,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
   const workouts = await repo.listWorkouts();
   const settings = await repo.getSettings();
   const profilo = await repo.getProfile();
-  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, dateStr()), misure: { oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) } });
+  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, dateStr()), misure: { ritmo: (await repo.tempi()).ritmo, oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) } });
   // coincidenze con il calendario nelle prossime due settimane (solo per la scheda attuale): forza pesante e campo nello stesso giorno
   if (prog.isCurrent) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);

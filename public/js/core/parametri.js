@@ -57,6 +57,7 @@ export const PARAMETRI = {
   'andamento.margineStabilePct': { v: 0.8, fonte: 'scelta', nota: "Nei grafici «stabile» si dice solo se il margine resta entro lo 0,8% a settimana per parte; altrimenti «non si capisce ancora»." },
   'stallo.sedute': { v: 4, fonte: 'scelta', nota: "Quante sedute recenti si mostrano nella spiegazione di un esercizio fermo o in calo, e si guardano per dire quante serie si finiscono di solito. Se un esercizio è fermo lo dice l'andamento delle settimane, non il numero di sedute." },
   'stallo.giorniTraSedute': { v: 10, fonte: 'scelta', nota: "Se tra una seduta e l'altra dello stesso esercizio passano in media più di 10 giorni, la causa più semplice dello stallo è la poca continuità." },
+  'correzione.scartoReps': { v: 1, fonte: 'scelta', nota: 'Correzione dopo la prima serie: con la fatica segnata si propone un passo in meno se le serie dopo, allo stesso carico e con lo sforzo previsto, finirebbero almeno 1 ripetizione sotto la fascia. Un passo solo, solo per oggi: quanto correggere non è studiato.' },
   'stallo.caloDubbioPct': { v: 0.3, fonte: 'scelta', nota: 'Un esercizio fermo la cui stima punta in giù di almeno questa percentuale a settimana può essere all\'inizio di un calo: per ora non si propone lavoro in più. Provato su atleti simulati che perdono l\'1% a settimana: senza questa cautela circa 2 su 100 ricevevano come prima risposta «aggiungi una serie».' },
   'stallo.sforzoBasso': { v: 1, fonte: 'scelta', nota: "Stallo con uno sforzo medio sotto l'obiettivo di almeno 1 punto RPE: si propone di lavorare più vicino all'obiettivo, non di cambiare esercizio." },
   'stallo.sforzoAlto': { v: 0.5, fonte: 'scelta', nota: "Stallo con uno sforzo medio sopra l'obiettivo di almeno mezzo punto RPE: si propone una serie in meno per una o due settimane." },
@@ -84,6 +85,8 @@ export const PARAMETRI = {
   'progressione.passoGrandePct': { v: 10, fonte: 'scelta', nota: "Se il passo di carico è più del 10% del carico attuale, prima si aggiungono ripetizioni oltre la fascia." },
   'progressione.repsExtraPassoGrande': { v: 2, fonte: 'scelta', nota: "Quante ripetizioni oltre la cima della fascia servono prima di un salto di peso grande." },
   'saltato.finestra': { v: 3, fonte: 'scelta', nota: 'Finestra delle ultime 3 sedute in cui era previsto l\'esercizio, per contare quante volte è stato saltato.' },
+  'saltato.nonFinite': { v: 5, fonte: 'scelta', nota: 'Esercizio mai finito nelle ultime 5 volte: si chiede se tutte quelle serie servono ancora.' },
+  'saltato.tieniGiorni': { v: 84, fonte: 'scelta', nota: 'Dopo «Tienilo così» la domanda su quell\'esercizio non torna per 84 giorni (12 settimane).' },
   'saltato.sedute': { v: 2, fonte: 'scelta', nota: 'Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché.' },
 
   // ---- Superset (nessuna ricerca li riguarda: sono tutte scelte applicate, prudenti)
@@ -113,6 +116,11 @@ export const PARAMETRI = {
   'volume.similiSeduta': { v: 4, fonte: 'scelta', nota: 'Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile.' },
 
   // ---- Calendario
+  'durata.minSedute': { v: 5, fonte: 'scelta', nota: 'Dopo almeno 5 sedute con un tempo attendibile la durata prevista si corregge sui tempi reali della persona.' },
+  'durata.sedutePersonali': { v: 12, fonte: 'scelta', nota: 'Si usa la mediana delle ultime 12 sedute: una giornata lenta o veloce non sposta la stima.' },
+  'durata.quotaSerie': { v: 50, fonte: 'scelta', nota: 'Una seduta con meno del 50% delle serie previste non dice quanto ci si mette di solito.' },
+  'durata.rapportoMinPct': { v: 50, fonte: 'scelta', nota: 'Una durata sotto il 50% della stima non è credibile (serie scritte tutte alla fine): non si usa.' },
+  'durata.rapportoMaxPct': { v: 200, fonte: 'scelta', nota: 'Una durata oltre il 200% della stima di solito è una seduta dimenticata aperta: non si usa.' },
   'durata.pausaFinaleMin': { v: 20, fonte: 'scelta', nota: 'Se dall\'ultima serie fatta sono passati più di 20 minuti, alla chiusura si propone la durata fino all\'ultima serie (correggibile).' },
   'fase.giorniAvvicinamento': { v: 14, fonte: 'scelta', nota: 'Una gara A o B nei prossimi 14 giorni sposta l\'attenzione sull\'avvicinamento.' },
   'fase.giorniSettimanaGara': { v: 4, fonte: 'scelta', nota: 'Con la gara entro 4 giorni è la «settimana di gara».' },

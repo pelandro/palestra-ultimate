@@ -3,6 +3,7 @@
 // soltanto) e potevano dare consigli opposti sullo stesso esercizio. Qui si preparano una volta i dati che servono:
 //   sedute fino a oggi, fase del calendario, modifiche già fatte alla scheda, salto dell'attrezzo, fatica che riguarda più esercizi.
 // Dati puri.
+import { tenutiCosi } from './restaIndietro.js';
 import { faseDelGiorno } from './fase.js';
 import { passoPer } from './carichi.js';
 import { revisioneConContesto, valutaEsercizio, storicoPerSeduta } from './progressione.js';
@@ -22,12 +23,13 @@ export function contestoScheda({ program, version = versioneAttiva(program), wor
   const interventi = interventiDi(program);
   const passo = (ex) => passoPer(ex, settings);
   const programId = program?.id || version?.programId;
-  const { decisioni, faticaDiffusa } = version ? revisioneConContesto({ version, programId, exMap, workouts: fino, fase: f, oggi, interventi, passo }) : { decisioni: [], faticaDiffusa: false };
+  const tenuti = tenutiCosi(settings.dismissedHints, oggi); // «Tienilo così»: per un po' non si richiede
+  const { decisioni, faticaDiffusa } = version ? revisioneConContesto({ tenuti, version, programId, exMap, workouts: fino, fase: f, oggi, interventi, passo }) : { decisioni: [], faticaDiffusa: false };
   const decidi = (pe, sessionId, ex = exMap.get(pe.exerciseId)) => {
     const originale = version?.sessions.find((s) => s.id === sessionId)?.exercises.find((x) => x.id === pe.id);
     if (stessaDose(originale, pe)) return decisioni.find((d) => d.peId === pe.id && d.sessionId === sessionId) || null;
     const separa = !!version?.sessions.some((altra) => altra.id !== sessionId && altra.exercises?.some((x) => x.exerciseId === pe.exerciseId));
-    return valutaEsercizio({ pe, ex, workouts: storicoPerSeduta(fino, { programId, sessionId, separa }), tutti: fino, oggi, interventi, faticaDiffusa, fase: f, passo: passo(ex) });
+    return valutaEsercizio({ pe, ex, workouts: storicoPerSeduta(fino, { programId, sessionId, separa }), tutti: fino, oggi, interventi, faticaDiffusa, fase: f, tieni: tenuti.has(pe.id), passo: passo(ex) });
   };
   return { version, decisioni, fase: f, interventi, faticaDiffusa, decidi };
 }

@@ -6,9 +6,18 @@ import { obiettivoAttuale, applicaObiettivo, prefissoObiettivo, suffissoObiettiv
 
 export const testoSerie = (kg, reps) => [reps ? `${reps} rip` : null, kg ? `${kgFmt(kg)} kg` : null].filter(Boolean).join(' · ');
 
-// `righe`: le righe di lavoro non ancora fatte dell'esercizio. Restituisce null se non c'è niente da dire.
-export function rigaObiettivo({ entry, righe, applica, rispondi, spiega }) {
+// `righe`: le righe di lavoro non ancora fatte dell'esercizio. `correzione`: ciò che dice la prima serie di oggi (core/correzioneSerie.js),
+// prende il posto dell'obiettivo. Restituisce null se non c'è niente da dire.
+export function rigaObiettivo({ entry, righe, applica, rispondi, spiega, correzione = null, spiegaCorrezione = null }) {
   const c = entry.caricoProposto;
+  if (entry.correzione) return h('div', { class: 'obiettivo row gap-2' }, h('span', { class: 'k' }, 'Solo per oggi'), h('span', { class: 'v num' }, `${kgFmt(entry.correzione.a)} kg`));
+  const modifica = correzione ? applicaObiettivo(correzione, righe).modificabili : [];
+  if (modifica.length) {
+    const testo = testoSerie(correzione.kg, correzione.reps);
+    return h('div', { class: 'obiettivo row gap-2' }, h('span', { class: 'k' }, 'Prossime serie'),
+      h('button', { class: 'chip proposta-obiettivo', 'aria-label': `Prossime serie di oggi: ${testo}. Applica alle serie da fare`, onClick: () => applica(correzione, modifica) }, testo),
+      h('div', { class: 'grow' }), h('button', { class: 'btn sm plain pr-0 perche', onClick: () => spiegaCorrezione(correzione) }, 'Perché?'));
+  }
   if (!c) return null;
   const perche = h('button', { class: 'btn sm plain pr-0 perche', onClick: () => spiega(entry) }, 'Perché?');
   const margine = c.decisione?.margine;

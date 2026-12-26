@@ -17,6 +17,7 @@ import { RUOLI } from './catalogoNucleo.js';
 import { volumeSvolto, volumePrevisto } from './volume.js';
 import { controlliProgramma } from './qualitaProgramma.js';
 import { durataSeduta } from './durata.js';
+import { ritmoPersonale } from './ritmo.js';
 import { riferimentoCarico } from './carichi.js';
 import { faseDelGiorno } from './fase.js';
 import { continuita } from './progressione.js';
@@ -128,6 +129,7 @@ export function buildSummary(input, optIn = {}) {
   const daGiorno = addDays(today, 1 - giorniPeriodo);
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const tipiTest = new Map(testTypes.map((t) => [t.id, t]));
+  const ritmo = ritmoPersonale(workouts, exMap).fattore; // le durate stimate seguono i tempi della persona
 
   // ---- atleta (mai il nome)
   const esclusi = new Set(['nome', ...(o.limitazioni ? [] : ['limitazioni', 'zoneDelicate']), ...(o.note ? [] : ['note'])]);
@@ -146,8 +148,8 @@ export function buildSummary(input, optIn = {}) {
       name: cur.name, goal: cur.goal || undefined, version: v?.number,
       versions: cur.versions.map((x) => ({ number: x.number, createdAt: x.createdAt?.slice(0, 10), origin: x.origin, sessions: x.sessions.length })),
       // durata stimata dall'app (tempi medi dichiarati in durata.js) e controlli di qualità non ignorati: solo il testo, mai i motivi scritti dall'utente
-      sessions: (v?.sessions || []).map((x) => ({ ...sedutaPerAI(x, exMap), estimatedMin: x.exercises?.length ? durataSeduta(x, exMap).minuti : undefined })),
-      qualityChecks: v ? controlliProgramma({ version: v, exMap, profile: athlete || {}, ignorati: cur.controlliIgnorati || [] }).filter((c) => !c.ignorato).slice(0, 12).map((c) => ({ level: c.livello, text: c.testo })) : undefined,
+      sessions: (v?.sessions || []).map((x) => ({ ...sedutaPerAI(x, exMap), estimatedMin: x.exercises?.length ? durataSeduta(x, exMap, { ritmo }).minuti : undefined })),
+      qualityChecks: v ? controlliProgramma({ version: v, exMap, profile: athlete || {}, ignorati: cur.controlliIgnorati || [], misure: { ritmo } }).filter((c) => !c.ignorato).slice(0, 12).map((c) => ({ level: c.livello, text: c.testo })) : undefined,
     };
     currentProgram = senzaVuoti(currentProgram);
   }
@@ -607,7 +609,7 @@ export function controlliApp(proposta, ctx = {}) {
   const out = [];
   const { profile = {}, esercizi = new Map() } = ctx;
   // lo stesso controllo di qualità delle schede scritte a mano: le proposte di Claude non hanno sconti
-  for (const c of controlliProgramma({ version: proposta, exMap: esercizi, profile, settimane: ctx.settimane || [] })) out.push({ livello: c.livello, area: c.area, testo: `${c.testo} ${c.perche}`, soluzione: c.soluzione, affidabilita: c.affidabilita });
+  for (const c of controlliProgramma({ version: proposta, exMap: esercizi, profile, settimane: ctx.settimane || [], misure: { ritmo: ctx.ritmo || 1 } })) out.push({ livello: c.livello, area: c.area, testo: `${c.testo} ${c.perche}`, soluzione: c.soluzione, affidabilita: c.affidabilita });
   for (const x of proposta.supersetScartati || []) out.push({ livello: 'avviso', testo: `«${x.seduta}»: il superset proposto per ${x.esercizio} non è stato applicato (si farà un esercizio alla volta). ${x.motivo}` });
   // continuità: un esercizio principale, di potenza o di prevenzione tolto o sostituito deve essere spiegato nei cambiamenti
   if (ctx.attuale?.sessions?.length) {

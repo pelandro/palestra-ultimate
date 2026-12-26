@@ -1,5 +1,16 @@
 # Cronologia delle modifiche
 
+## 0.63.0
+
+L'app ti segue durante la seduta e impara i tuoi tempi. Tutto resta una proposta: nulla si applica da solo.
+
+- **Dopo la prima serie**: se era molto più dura o molto più facile del previsto, l'app propone un passo in meno o in più per le serie rimaste. Vale solo per oggi: scheda e carico della prossima volta non cambiano. C'è «Annulla».
+- **Durata sui tuoi tempi**: dopo 5 sedute i minuti previsti si correggono su quanto ci metti davvero, in tutte le schermate, nella creazione guidata e in «Ho poco tempo». La spiegazione dice di quanto.
+- **Esercizi che restano sempre indietro**: saltati, sostituiti o mai finiti. L'app chiede se hanno ancora senso e prepara le risposte («Porta a 2 serie», «Fallo prima», «Toglilo», «Tienilo così»). Una domanda per volta.
+- Si può **togliere un esercizio** dalla Progressione: nasce una versione nuova con il motivo, i dati restano.
+- **Corretto**: le tenute proposte secondo la situazione (0.57.0) non comparivano mai con sedute vere, perché le sedute della scheda non venivano contate.
+- Nessun cambio al formato dei dati.
+
 ## 0.62.0
 
 Calcoli e giudizi più giusti, uguali in tutte le schermate. Schede, sedute e backup restano come sono: cambia solo come vengono letti.

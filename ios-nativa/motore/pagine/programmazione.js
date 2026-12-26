@@ -1,4 +1,5 @@
 // Analisi di una scheda, massimali, controlli, e il perché di un carico proposto.
+import { NOTA_CORREZIONE } from '../../../public/js/core/correzioneSerie.js';
 import { controlliProgramma, LIVELLI_CONTROLLO, AREE, riassuntoControlli } from '../../../public/js/core/qualitaProgramma.js';
 import { formatDate, dateStr, addDays, weekStart } from '../../../public/js/core/dates.js';
 import { kgFmt } from '../../../public/js/core/calc.js';
@@ -40,6 +41,10 @@ export function spiegaProposta(ctx, entry, nome) {
     ...(c.riferimento?.note || []).map((n) => B.avviso('info', n)),
     c.fase && !['lontano', 'senza-calendario'].includes(c.fase) ? B.avviso('attenzione', 'La fase del calendario può consigliare di non salire: è già considerata nella proposta.', { tono: 'attenzione' }) : null] }));
 }
+
+// Perché cambiare le serie rimaste di oggi: che cosa ha detto la prima serie e quanto ci si può fidare.
+export const spiegaCorrezione = (ctx, o, nome) => ctx.foglio(() => ({ ...B.barra(nome), blocchi: [
+  B.sezione('Dopo la prima serie', {}, B.scheda(B.testo(o.motivo, 'corpo'), B.punti(o.dati))), B.avviso('info', NOTA_CORREZIONE)] }));
 
 // ---- controlli: livello con icona ed etichetta, perché, fonte, soluzione; si ignorano solo con un motivo
 const ICONA = { importante: ['attenzione', 'pericolo'], avviso: ['attenzione', 'attenzione'], suggerimento: ['info', 'info'] };
@@ -86,7 +91,7 @@ export async function analisiScheda(ctx, prog, v, exMap) {
       }
     }
   }
-  const c = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, oggi, 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, oggi), misure: { oggi, gare: gareVicine(events, oggi) } });
+  const c = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, oggi, 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, oggi), misure: { ritmo: (await repo.tempi()).ritmo, oggi, gare: gareVicine(events, oggi) } });
   const pf = full.find((x) => x.id === prog.id);
   if (prog.isCurrent && pf) {
     const occs = planInRange([pf], workouts, oggi, addDays(oggi, 14), oggi).items.filter((o) => ['programmata', 'in_corso'].includes(o.status));

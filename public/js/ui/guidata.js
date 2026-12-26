@@ -52,6 +52,8 @@ export async function view(ctx) {
   // che cosa si riesce a fare di solito: limita il salto di volume e apre a 5–6 sedute (core/sostenuto.js); mai salvato
   const sostenuto = volumeSostenuto(await repo.listWorkouts().catch(() => []), exMap, dateStr());
   if (sostenuto) misure.sostenuto = sostenuto;
+  const tempi = await repo.tempi();
+  misure.ritmo = tempi.ritmo;
   const vicino = (v, lista) => lista.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 
   // risposte con le stesse chiavi e gli stessi formati del profilo
@@ -330,7 +332,7 @@ export async function view(ctx) {
           h('b', null, 'Da verificare nella prima settimana'),
           ...conflitti.slice(0, 3).map((c) => h('p', { class: 'foot mt-1' }, c.testo)))) : null,
         ...draft.sessions.map((s, si) => h('div', { class: 'card' },
-          cardHead('schede', s.name, { when: [s.weekdays?.length ? formatDate(calendario.find((o) => o.sessionId === s.id)?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap).minuti}\u00a0min`].join(' · ') }),
+          cardHead('schede', s.name, { when: [s.weekdays?.length ? formatDate(calendario.find((o) => o.sessionId === s.id)?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap, tempi).minuti}\u00a0min`].join(' · ') }),
           focus.get(s.id) ? h('p', { class: 'foot muted mt-1' }, focus.get(s.id)) : null,
           h('div', { class: 'list mt-2' }, s.exercises.map((pe) => {
             const ex = exMap.get(pe.exerciseId);
@@ -339,7 +341,7 @@ export async function view(ctx) {
             const cambiabile = alternativePosto(risultato, pe.id, { profilo: profiloBozza(), esercizi }).length > 0;
             return cell({ icon: miniatura(ex), title: ex?.name || pe.exerciseId, sub: `${describePlan(pe, ex?.measure)}${manuale ? ' · scelto da te' : ''}`, ...(cambiabile ? { value: 'Cambia', onClick: () => sostituisci(pe, si), chevron: true } : { chevron: false }) });
           })))),
-        groupF(NOTA_DURATA),
+        groupF([tempi.nota, NOTA_DURATA].filter(Boolean).join(' ')),
         manuali.length ? groupF(`Le tue sostituzioni (${manuali.length}) restano anche se chiedi altri esercizi o cambi una risposta.${nonRimesse?.length ? ` Non più applicabili: ${nonRimesse.join(', ')}.` : ''}`) : null,
         h('div', { class: 'row wrap mt-3' },
           h('button', { class: 'btn sm gray grow', onClick: () => { variante += 1; risultato = genera(); disegnaAnteprima(); toast('Altri esercizi, stessa struttura'); } }, icon('ripristina'), 'Altri esercizi'),

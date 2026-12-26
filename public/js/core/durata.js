@@ -31,7 +31,8 @@ function blocco(pe, ex, recuperoPredefinito) {
 
 // `recuperoPredefinito`: secondi da usare se la
 // prescrizione non dice il recupero (di solito quello delle impostazioni).
-export function durataSeduta(seduta, exMap, { recuperoPredefinito = p('durata.recuperoPredefinitoSec'), riscaldamento = true } = {}) {
+// `ritmo`: quanto ci mette davvero la persona rispetto a questa stima (core/ritmo.js; 1 = la stima così com'è).
+export function durataSeduta(seduta, exMap, { recuperoPredefinito = p('durata.recuperoPredefinitoSec'), riscaldamento = true, ritmo = 1 } = {}) {
   const { exercises } = normalizza(seduta?.exercises || [], exMap);
   const voci = exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex);
   const dati = voci.map(({ pe, ex }) => blocco(pe, ex, recuperoPredefinito));
@@ -58,7 +59,8 @@ export function durataSeduta(seduta, exMap, { recuperoPredefinito = p('durata.re
   secondi += cambi;
   const risc = riscaldamento && voci.length ? p('durata.minutiRiscaldamento') * 60 : 0;
   secondi += risc;
-  return { secondi: Math.round(secondi), minuti: Math.round(secondi / 60), perEsercizio, blocchi, riscaldamentoMin: risc / 60, cambiMin: Math.round(cambi / 60) };
+  if (ritmo !== 1) for (const x of [...perEsercizio, ...blocchi]) x.secondi *= ritmo;
+  return { secondi: Math.round(secondi * ritmo), minuti: Math.round((secondi * ritmo) / 60), perEsercizio, blocchi, riscaldamentoMin: Math.round((risc * ritmo) / 60), cambiMin: Math.round((cambi * ritmo) / 60) };
 }
 
 // Testo breve che dice come si è stimata la durata (per la schermata e per la richiesta a Claude).
@@ -67,8 +69,8 @@ export const NOTA_DURATA = `Stima: riscaldamento ${p('durata.minutiRiscaldamento
 // Se la seduta supera i minuti disponibili, che cosa togliere per prima: esercizi complementari che non allenano una
 // priorità (dagli ultimi), poi una serie dai complementari, poi una serie dai principali sopra il minimo. Mai la
 // prevenzione e mai la potenza prima del resto. Proposte, non modifiche: le applica l'utente.
-export function proposteRiduzione(seduta, exMap, { minuti, priorita = [], recuperoPredefinito } = {}) {
-  const stima = (exercises) => durataSeduta({ ...seduta, exercises }, exMap, { recuperoPredefinito }).secondi;
+export function proposteRiduzione(seduta, exMap, { minuti, priorita = [], recuperoPredefinito, ritmo = 1 } = {}) {
+  const stima = (exercises) => durataSeduta({ ...seduta, exercises }, exMap, { recuperoPredefinito, ritmo }).secondi;
   let { exercises } = normalizza(seduta.exercises || [], exMap);
   let secondi = stima(exercises);
   const eccesso = secondi - minuti * 60;

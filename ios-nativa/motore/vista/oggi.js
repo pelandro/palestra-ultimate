@@ -33,9 +33,9 @@ function scopo(exs, exMap) {
   return g.slice(0, 3).join(', ') || null;
 }
 
-export function testaSeduta(nome, seduta, exMap) {
+export function testaSeduta(nome, seduta, exMap, tempi) {
   const exs = seduta?.exercises || [];
-  return { nome, scopo: scopo(exs, exMap), esercizi: exs.length, minuti: exs.length ? durataSeduta(seduta, exMap).minuti : null,
+  return { nome, scopo: scopo(exs, exMap), esercizi: exs.length, minuti: exs.length ? durataSeduta(seduta, exMap, tempi).minuti : null,
     muscoli: exs.length ? gradini(volumeFrazionario({ sessions: [seduta] }, exMap, { perSeduta: true }).muscoli) : null };
 }
 
@@ -54,7 +54,7 @@ async function cardPrincipale(repo, { today, plan, data, exMap, rotazione }) {
     const blocco = prog ? statoBlocco({ program: prog, today }) : null;
     const { varianti, nota } = variantiDiOggi({ occ: daFare, seduta, data, exMap, today });
     const apri = { tipo: 'seduta-prevista', occ: daFare };
-    return { mostrate: [daFare.key], card: { tipo: 'seduta', titolo: 'Seduta di oggi', quando: unisci(daFare.programName, blocco && !blocco.finito ? blocco.testo : null), ...testaSeduta(daFare.sessionName, seduta, exMap),
+    return { mostrate: [daFare.key], card: { tipo: 'seduta', titolo: 'Seduta di oggi', quando: unisci(daFare.programName, blocco && !blocco.finito ? blocco.testo : null), ...testaSeduta(daFare.sessionName, seduta, exMap, data.tempi),
       ...await obiettivi(repo, daFare, seduta?.exercises?.length || 0), nota, comando: varianti.length ? 'Rivedi seduta' : 'Inizia la seduta', azione: varianti.length ? apri : { tipo: 'inizia-prevista', occ: daFare }, altro: apri } };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
@@ -112,7 +112,7 @@ export async function oggi(repo, dispositivo = {}) {
     const nx = v.sessions[nextSessionIndex(v, data.workouts, prog.id)];
     if (nx) {
       const dove = { programId: prog.id, versionId: v.id, sessionId: nx.id };
-      rotazione = { tipo: 'seduta', titolo: 'Seduta di oggi', quando: prog.name, ...testaSeduta(nx.name, nx, exMap), ...await obiettivi(repo, dove, nx.exercises.length), comando: 'Inizia la seduta', azione: { tipo: 'inizia-seduta', ...dove }, altro: vai(`#/schede/${prog.id}?s=${nx.id}`) };
+      rotazione = { tipo: 'seduta', titolo: 'Seduta di oggi', quando: prog.name, ...testaSeduta(nx.name, nx, exMap, data.tempi), ...await obiettivi(repo, dove, nx.exercises.length), comando: 'Inizia la seduta', azione: { tipo: 'inizia-seduta', ...dove }, altro: vai(`#/schede/${prog.id}?s=${nx.id}`) };
     }
   }
   const { card, mostrate } = running ? { card: null, mostrate: [] } : await cardPrincipale(repo, { today, plan, data, exMap, rotazione });
@@ -161,7 +161,7 @@ export async function oggi(repo, dispositivo = {}) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
     const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false }) : null;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo }) : null;
     const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: chiusi, today, tenuta });
     if (proposta) hints.push(proposta);
   }
@@ -212,7 +212,7 @@ export async function pannelloPrevista(repo, occ) {
   const per = new Map(ob.map((x) => [x.plan.id, testoObiettivo(x)]));
   const { varianti, nota } = variantiDiOggi({ occ, seduta, data, exMap, today });
   const futura = occ.date > today;
-  return { occ, titolo: occ.sessionName, sotto: unisci(capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap).minuti}\u00a0min` : null),
+  return { occ, titolo: occ.sessionName, sotto: unisci(capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap, data.tempi).minuti}\u00a0min` : null),
     nota, futura, comando: futura ? 'Falla oggi' : occ.date < today ? 'Registra la seduta svolta' : 'Inizia la seduta', azione: { tipo: futura ? 'fai-oggi' : 'apri-prevista', occ },
     // le spinte brevi al posto di metà squat sono una funzione: al motore si chiede con un nome (`spinte`)
     varianti: varianti.map((x) => ({ titolo: x.titolo, testo: x.testo, icona: x.icona, azione: { tipo: 'inizia-prevista', occ, alleggerita: typeof x.alleggerita === 'function' ? 'spinte' : x.alleggerita === true ? 'serie' : 'salti' } })),

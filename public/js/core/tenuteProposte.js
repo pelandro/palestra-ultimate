@@ -55,9 +55,9 @@ export function tenutaGara({ session, exMap, events = [], today, profile = {} })
 
 // La proposta che cambia la scheda (al massimo una), o null. `interventi`: le voci di changeLog della scheda: un esercizio
 // già aggiunto o tolto non si ripropone. `novita`: falso vicino a una gara o dopo un torneo.
-export function tenutaScheda({ version, programId, exMap, profile = {}, workouts = [], interventi = [], novita = true }) {
+export function tenutaScheda({ version, programId, exMap, profile = {}, workouts = [], interventi = [], novita = true, ritmo = 1 }) {
   if (!novita || !version?.sessions?.length) return null;
-  const svolte = workouts.filter((w) => isCounted(w) && w.programId === programId).length;
+  const svolte = workouts.filter((w) => isCounted(w) && w.source?.programId === programId).length;
   if (svolte < p('progressione.sedute')) return null; // prima si prova la scheda com'è
   const tutti = version.sessions.flatMap((s) => s.exercises.map((pe) => ({ s, pe, ex: exMap.get(pe.exerciseId) }))).filter((x) => x.ex);
   const nuovo = (id) => {
@@ -65,7 +65,7 @@ export function tenutaScheda({ version, programId, exMap, profile = {}, workouts
     return usabile(ex, profile) && !presente(version, id) && !interventi.some((c) => c.aId === id || c.daId === id) ? ex : null;
   };
   const minuti = Number(profile.minutiSeduta) || 0;
-  const durata = (exercises) => durataSeduta({ exercises }, exMap).secondi / 60;
+  const durata = (exercises) => durataSeduta({ exercises }, exMap, { ritmo }).secondi / 60;
   const entra = (s, exercises) => !minuti || durata(exercises) <= Math.max(minuti, durata(s.exercises));
   // la seduta con più tempo libero tra quelle indicate, se l'esercizio ci sta
   const dove = (ex, sedute) => [...sedute].sort((a, b) => durata(a.exercises) - durata(b.exercises)).find((s) => entra(s, [...s.exercises, newPrescription(ex)]));

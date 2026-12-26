@@ -21,7 +21,8 @@ import { serieDaFare, postoSerie } from '../core/schermoBlocco.js';
 import { allineaSalute } from './salute.js';
 import { restMini } from './restmini.js';
 import { schermoAcceso } from './schermo.js';
-import { spiegaProposta } from './programmazione.js';
+import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
+import { correzioneOggi, annullaCorrezione } from '../core/correzioneSerie.js';
 import { setText, serieRaggruppate, effortText, showExercise, undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
@@ -98,6 +99,7 @@ export async function view(ctx, { id }) {
   const others = (await repo.listWorkouts()).filter((x) => x.id !== w.id);
   const settings = await repo.getSettings();
   app.settings = settings;
+  const tempi = await repo.tempi(); // recupero predefinito e ritmo personale, per le durate stimate
   const profiloSeduta = await repo.getProfile();
   const bodyKg = Number(profiloSeduta.pesoKg) || null; // peso corporeo del profilo
   const rpeMode = settings.effort === 'rir' ? 'rir' : 'rpe';
@@ -667,7 +669,9 @@ export async function view(ctx, { id }) {
   // Nella testa dell'esercizio resta solo ciò che chiede una scelta: l'obiettivo di oggi sta sopra i campi della serie.
   function propostaBox(e) {
     if (e.caricoProposto?.decisione?.azione !== 'chiedi') return null;
-    return h('div', { class: 'proposta row between gap-2' }, h('p', null, 'Lo hai saltato spesso: vuoi cambiarlo?'),
+    const { domanda } = e.caricoProposto.decisione;
+    if (domanda?.tipo === 'non-finito') return null; // qui c'è già l'obiettivo di oggi: la domanda sta in Oggi e nella Progressione
+    return h('div', { class: 'proposta row between gap-2' }, h('p', null, domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?'),
       h('button', { class: 'btn sm plain pr-0', onClick: () => spiegaProposta(e) }, 'Perché?'));
   }
   // Obiettivo di oggi: si applica con un tocco alle serie ancora da fare, mai da solo (core/obiettivoSerie.js).
@@ -676,11 +680,17 @@ export async function view(ctx, { id }) {
     if (!righe.length || e.stopped) return null;
     return rigaObiettivo({
       entry: e, righe, spiega: spiegaProposta,
+      correzione: live() ? correzioneOggi(e, exMap.get(e.exerciseId), passoPer(exMap.get(e.exerciseId), settings)) : null, spiegaCorrezione: (o) => spiegaCorrezione(o, e.exerciseName),
       rispondi: (v) => { mutateEntry(e.id, (x) => ({ ...x, caricoProposto: { ...x.caricoProposto, margineRisposta: { v, at: nowIso() } } })); redrawEntry(e.id); drawBar(); },
       applica: (o, ids) => {
         const kgLeggero = o.kg && e.plan?.leggere ? caricoLeggero(o.kg, e.plan.leggere.pct, passoPer(exMap.get(e.exerciseId), settings)) : null;
+        const prima = w.entries.find((x) => x.id === e.id).sets;
         mutateEntry(e.id, (x) => scriviObiettivo(x, o, ids, { now: nowIso(), leggero: kgLeggero }));
         redrawEntry(e.id); drawBar();
+        if (o.correzione) {
+          toast(`${testoSerie(o.kg, o.reps)} per le serie rimaste, solo oggi`, { action: { label: 'Annulla', fn: () => { if (live()) { mutateEntry(e.id, (x) => annullaCorrezione(x, prima, nowIso())); redrawEntry(e.id); drawBar(); } } } });
+          return;
+        }
         const n = unitaSerie(w.entries.find((x) => x.id === e.id)).filter((u) => u.righe.some((r) => ids.includes(r.id))).length;
         toast(`${testoSerie(o.kg, o.reps)} su ${n} ${n === 1 ? 'serie' : 'serie'} da fare`);
       },
@@ -1397,7 +1407,7 @@ export async function view(ctx, { id }) {
       const testoPasso = (x) => (x.tipo === 'superset' ? `${x.nomi[0]} e ${x.nomi[1]} in superset`
         : x.tipo === 'esercizio' ? `${x.nome}: si lascia` : `${x.nome}: ${x.quante} serie in meno (ne ${x.restano === 1 ? 'resta 1' : `restano ${x.restano}`})`);
       const mostra = (minuti) => {
-        const piano = pianoTempo(w.entries, exMap, { minuti, recuperoPredefinito: settings.restDefaultSec });
+        const piano = pianoTempo(w.entries, exMap, { minuti, ...tempi });
         const stima = piano.minutiOra ? `Con quello che resta servono circa ${piano.minutiOra} minuti.` : 'Non restano serie da fare.';
         replace(esito,
           h('p', { class: 'fw-6' }, stima),

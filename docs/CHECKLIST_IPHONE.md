@@ -21,7 +21,15 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
-## 0000000000000. Novità della 0.60.0 (da provare per prime)
+## Novità dalla 0.62.0 in poi (da provare per prime)
+Provate solo nel browser simulato, mai su un iPhone vero.
+
+- [ ] **Valore scritto male** (0.62): scrivi 1000 al posto di 100 e tocca «Fatta»: arriva la domanda, «Correggo» lascia la serie da fare e la tastiera si riapre senza coprire il campo.
+- [ ] **Dopo la prima serie** (0.63): con una prima serie sotto la fascia compare «Prossime serie» sopra i campi; un tocco cambia le serie rimaste, «Annulla» si raggiunge con il pollice e non copre «Fatta».
+- [ ] **Durata sui tuoi tempi** (0.63): dopo 5 sedute vere i minuti previsti somigliano a quelli che ci metti davvero? Se no, guarda «ⓘ» accanto alla durata e segnala il numero.
+- [ ] **Esercizi che restano indietro** (0.63): da Oggi «Rispondi» apre già le risposte dell'esercizio.
+
+## 0000000000000. Novità della 0.60.0
 La schermata di blocco è stata fotografata nel simulatore di iPhone, mai su un telefono vero.
 
 - [ ] **Schermata di blocco** (app da TestFlight): durante il recupero l'anello si svuota da solo e il tempo scende; finito il recupero dovrebbe passare da solo a «Tocca a te». **Nel simulatore non lo fa**: resta «0:00» finché non riapri l'app. Da guardare sul telefono: se resta «0:00» anche lì, è iOS che non ridisegna la vista. Nomi lunghi e pesi si leggono per intero.
