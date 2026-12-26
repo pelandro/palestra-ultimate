@@ -1,0 +1,65 @@
+name: App nativa
+# L'app iOS nativa (ios-nativa, SwiftUI): prove del motore e dell'archivio, compilazione, prove di interfaccia nel simulatore con foto.
+# Nessuna firma e nessun segreto: il caricamento su TestFlight è nel flusso «App iOS (TestFlight)».
+on:
+  push:
+    branches: ['claude/**', 'agg/**']
+    paths: ['ios-nativa/**', 'public/js/core/**', 'public/js/data/**', '.github/workflows/nativa.yml']
+  pull_request:
+    paths: ['ios-nativa/**', 'public/js/core/**', 'public/js/data/**', '.github/workflows/nativa.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: nativa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  motore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Prove del motore (ogni schermata, ogni comando)
+        working-directory: ios-nativa/motore
+        run: npm ci && npm test
+
+  app:
+    runs-on: ${{ vars.MACCHINA || 'macos-26' }} # macos-15 resta spesso in coda
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Motore, dati di prova, progetto
+        working-directory: ios-nativa
+        run: |
+          (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json")
+          bash progetto.sh
+      - name: Archivio, passaggio dei dati e motore in JavaScriptCore
+        working-directory: ios-nativa/Nucleo
+        run: MOTORE="$PWD/../App/Risorse/motore.js" DATI="$RUNNER_TEMP/dati.json" swift test
+      - name: Compilazione
+        id: compila
+        if: "!cancelled()"
+        working-directory: ios-nativa
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
+          grep -E "warning:" "$RUNNER_TEMP/compila.log" | grep ios-nativa | sort -u | head -30 || true
+      # A ogni push bastano regole, archivio e compilazione. Il simulatore gira con «[prove]» nel messaggio del commit (percorsi e schermate
+      # in scuro), e per intero in una pull request, a richiesta o con «[prove complete]».
+      - name: Prove nel simulatore
+        id: simulatore
+        if: "!cancelled() && steps.compila.outcome == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[prove'))"
+        run: bash ios-nativa/Prove/simulatore.sh ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[prove complete]')) && 'flussi scuro chiaro grande' || 'flussi scuro' }}
+      - name: Foto
+        if: "!cancelled() && steps.simulatore.outcome != 'skipped'"
+        uses: actions/upload-artifact@v4
+        with: { name: foto, path: '${{ runner.temp }}/foto' }

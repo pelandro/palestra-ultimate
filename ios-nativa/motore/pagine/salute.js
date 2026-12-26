@@ -1,0 +1,11 @@
+// Apple Salute: tiene allineata la seduta scritta in Salute. Spento finché l'utente non lo accende.
+import { allenamentoDaScrivere } from '../../../public/js/core/salute.js';
+
+export async function allineaSalute(ctx, id) {
+  const [s, w] = await Promise.all([ctx.repo.getSettings(), ctx.repo.getWorkout(id)]);
+  if (!s.saluteScrivi || !w || w.status === 'in_corso') return;
+  const dati = allenamentoDaScrivere(w);
+  if (!dati) { ctx.segnala('salute-elimina', { id }); return; }
+  const r = await ctx.nativo('salute-scrivi', dati);
+  if (r?.doppione) ctx.avviso(`In Salute c'è già l'allenamento di ${r.doppione}: non l'ho scritto due volte`);
+}

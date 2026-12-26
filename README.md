@@ -41,7 +41,7 @@ npm run test:browser:ci   # la prova completa con i caratteri di GitHub (più la
 npm run test:browser:chromium  # le stesse prove su Chromium, secondario: per i cambiamenti maggiori (anche test:iphone:chromium)
 ```
 
-Pubblicazione su Cloudflare e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md`](docs/DISTRIBUZIONE.md). App per iPhone da TestFlight (involucro nativo in `ios-app/`, costruito da GitHub Actions): [`docs/TESTFLIGHT.md`](docs/TESTFLIGHT.md). Prove nel browser con WebKit e Chromium, e che cosa non dimostrano: [`docs/PROVE_BROWSER.md`](docs/PROVE_BROWSER.md); che cosa provare a mano su un iPhone vero: [`docs/CHECKLIST_IPHONE.md`](docs/CHECKLIST_IPHONE.md).
+Pubblicazione su Cloudflare e installazione sull'iPhone: [`docs/DISTRIBUZIONE.md`](docs/DISTRIBUZIONE.md). App per iPhone da TestFlight (involucro nativo in `ios-app/`, costruito da GitHub Actions): [`docs/TESTFLIGHT.md`](docs/TESTFLIGHT.md). App **nativa** in SwiftUI (`ios-nativa/`), con le stesse regole e gli stessi dati: [`docs/NATIVA.md`](docs/NATIVA.md). Prove nel browser con WebKit e Chromium, e che cosa non dimostrano: [`docs/PROVE_BROWSER.md`](docs/PROVE_BROWSER.md); che cosa provare a mano su un iPhone vero: [`docs/CHECKLIST_IPHONE.md`](docs/CHECKLIST_IPHONE.md).
 
 ## Privacy e backup
 

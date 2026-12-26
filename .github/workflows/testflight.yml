@@ -20,6 +20,11 @@ on:
         description: 'Solo foto della schermata di blocco e della Dynamic Island nel simulatore'
         type: boolean
         default: false
+      app:
+        description: 'Quale app caricare'
+        type: choice
+        options: [involucro, nativa]
+        default: involucro
       macchina:
         description: 'Computer macOS (Intel se quello predefinito resta in coda)'
         type: choice
@@ -66,7 +71,7 @@ jobs:
           path: ${{ runner.temp }}/foto
 
   compila:
-    if: ${{ !inputs.anteprima }}
+    if: ${{ !inputs.anteprima && inputs.app != 'nativa' }}
     runs-on: ${{ inputs.macchina || 'macos-15' }}
     timeout-minutes: 40
     steps:
@@ -99,7 +104,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
   testflight:
-    if: github.event_name == 'workflow_dispatch' && inputs.carica
+    # per la nativa la verifica è il flusso «App nativa»: qui deve solo essere verde sullo stesso commit
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.carica && (needs.compila.result == 'success' || inputs.app == 'nativa')
     needs: compila
     runs-on: ${{ inputs.macchina || 'macos-15' }}
     timeout-minutes: 60
@@ -108,6 +114,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APP: ${{ inputs.app || 'involucro' }}
     steps:
       - name: Controllo dei segreti
         run: |
@@ -122,13 +129,23 @@ jobs:
         with:
           xcode-version: latest-stable
       - name: Dipendenze e copia dell'app web
+        if: env.APP == 'involucro'
         working-directory: ios-app
         run: |
           npm ci
           npx cap sync ios
-      - name: Numero di versione e identificativo
+          echo "VERSIONE=$(node -p "require('../package.json').version")" >> "$GITHUB_ENV"
+          echo "PROGETTO=$PWD/ios/App/App.xcodeproj" >> "$GITHUB_ENV"; echo "SCHEMA=App" >> "$GITHUB_ENV"
+      - name: Motore e progetto dell'app nativa
+        if: env.APP == 'nativa'
+        working-directory: ios-nativa
         run: |
-          echo "VERSIONE=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          (cd motore && npm ci && npm test)
+          bash progetto.sh
+          echo "VERSIONE=$(sed -n "s/.*MARKETING_VERSION: '\(.*\)'/\1/p" project.yml)" >> "$GITHUB_ENV"
+          echo "PROGETTO=$PWD/Palestra.xcodeproj" >> "$GITHUB_ENV"; echo "SCHEMA=Palestra" >> "$GITHUB_ENV"
+      - name: Identificativo
+        run: |
           echo "BUNDLE_ID=$(node -p "require('./ios-app/capacitor.config.json').appId")" >> "$GITHUB_ENV"
       - name: Controllo di App Store Connect (la chiave funziona e l'app esiste)
         run: node ios-app/scripts/asc.mjs verifica
@@ -138,10 +155,9 @@ jobs:
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
       - name: Archivio firmato
         id: archivio
-        working-directory: ios-app/ios/App
         run: |
           xcodebuild archive \
-            -project App.xcodeproj -scheme App -configuration Release \
+            -project "$PROGETTO" -scheme "$SCHEMA" -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -allowProvisioningUpdates \
