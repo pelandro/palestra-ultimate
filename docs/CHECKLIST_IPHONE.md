@@ -29,6 +29,8 @@ Provate solo nel browser simulato, mai su un iPhone vero.
 - [ ] **Durata sui tuoi tempi** (0.63): dopo 5 sedute vere i minuti previsti somigliano a quelli che ci metti davvero? Se no, guarda «ⓘ» accanto alla durata e segnala il numero.
 - [ ] **Esercizi che restano indietro** (0.63): da Oggi «Rispondi» apre già le risposte dell'esercizio.
 - [ ] **Muscoli da far crescere** (0.64): nella guida, passo «Obiettivo», i muscoli si scelgono con il pollice; scegliendo lo stesso muscolo nell'altro elenco, esce dal primo.
+- [ ] **Le prossime settimane** (0.65): con un torneo in calendario le tre righe si leggono per intero nel Calendario; «Applica» e «Annulla» funzionano; la stessa proposta sta nella pagina del torneo.
+- [ ] **Sposta e Salta** (0.65): i tre giorni consigliati vanno a capo bene e la nota cambia con il giorno; dopo «Salta» il messaggio lungo si legge tutto prima di sparire.
 - [ ] **Migliora questa scheda** (0.64): il pannello scorre bene con tre cambi e «Che cosa sposta» aperto; «Annulla» riporta la scheda a prima.
 
 ## 0000000000000. Novità della 0.60.0

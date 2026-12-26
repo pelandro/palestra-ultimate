@@ -1,4 +1,5 @@
 // «Oggi»: cosa fare oggi, un suggerimento, il resto della giornata, la settimana in breve.
+import { orizzonte, argomenti } from '../../../public/js/core/orizzonte.js';
 import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday } from '../../../public/js/core/dates.js';
 import { nextSessionIndex, describePlan } from '../../../public/js/core/programs.js';
 import { nextPlanned, sedutaPrevista, settimanaDel } from '../../../public/js/core/pianificazione.js';
@@ -156,7 +157,7 @@ export async function oggi(repo, dispositivo = {}) {
   const ultimateOrologio = data.settings.garminRegistraAuto === false ? piano.filter((a) => a.azione === 'crea').map(({ evento: e }) => ({ tipo: e.type, date: e.date, ids: e.garminIds, minuti: e.orologio.durataMin, ora: e.time, n: e.garminIds.length, distanzaM: e.orologio.distanzaM })) : [];
   out.daAbbinare = piano.filter((a) => a.azione === 'da-abbinare').map((a) => ({ id: a.ids.join(','), data: a.date, ids: a.ids, titolo: 'Ultimate da Garmin', sotto: unisci(formatDate(a.date), a.ora, a.minuti ? `${a.minuti} min` : null), candidati: a.candidati.map((id) => ({ id, titolo: eventTitle(data.events.find((e) => e.id === id)) })) }));
 
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause, settimane: orizzonte(argomenti(data, exMap, today)) });
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
@@ -170,7 +171,7 @@ export async function oggi(repo, dispositivo = {}) {
   return out;
 }
 
-const TIPI = { 'occ-open': 'apri-prevista', 'occ-move': 'sposta', 'occ-skip': 'salta', campo: 'campo', settimana: 'settimana', 'attiva-campo': 'attiva-campo' };
+const TIPI = { 'occ-open': 'apri-prevista', 'occ-move': 'sposta', 'occ-skip': 'salta', campo: 'campo', settimana: 'settimana', piano: 'piano', 'attiva-campo': 'attiva-campo' };
 function azioneSuggerimento(a) {
   if (a.kind === 'nav') return vai(a.href);
   const { kind, label, date, ...resto } = a;

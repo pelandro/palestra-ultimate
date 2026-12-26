@@ -13,6 +13,7 @@ import { conteggioSeduta } from '../core/lati.js';
 import { anteprimaObiettivi, startFromProgram, startFree } from '../data/sessione.js';
 import { tenutaScheda } from '../core/tenuteProposte.js';
 import { durataSeduta } from '../core/durata.js';
+import { settimaneDavanti } from './orizzonte.js';
 import { rigaSettimana } from './settimana.js';
 import { strisciaSettimana } from './calendario.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, menuCampo, campoDelGiorno, runSuggestionAction } from './azioni.js';
@@ -361,7 +362,7 @@ export async function view(ctx) {
     },
   })))));
   const daSalute = await suggerimentiSalute(ctx, { settings: data.settings, events: await repo.listEvents({ withDeleted: true }), profile, today, garminAttivo: garminGiorni.length > 0 }).catch(() => []);
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause, settimane: settimaneDavanti(data, exMap, today) });
   // al massimo una proposta sulla scheda, dopo ciò che riguarda oggi; chiusa, non torna per due settimane
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);

@@ -1,5 +1,8 @@
 // Dati e azioni condivise da Oggi, Calendario e suggerimenti: sedute previste e svolte, attività.
 import { apriSettimana } from './settimana.js';
+import { apriPiano, dopoSalto } from './orizzonte.js';
+import { giorniPerSpostare, MOTIVI_SALTO as MOTIVI, argomenti } from '../core/orizzonte.js';
+import { p } from '../core/parametri.js';
 import { apriSedutaPrevista } from './sedutaPrevista.js';
 import { h, openSheet, sheetBar, chooseAction, toast, list, rigaNumero, scalaSforzo } from './kit.js';
 import { planInRange, hasSchedule } from '../core/pianificazione.js';
@@ -244,8 +247,6 @@ export function startAt(ctx, occ, date, { alleggerita = false } = {}) {
   });
 }
 
-const MOTIVI = ['Impegni', 'Stanchezza', 'Dolore o disagio', 'Partita o torneo', 'Altro'];
-
 export function skipOccurrence(ctx, occ) {
   return new Promise((resolve) => {
     let motivo = '';
@@ -258,36 +259,51 @@ export function skipOccurrence(ctx, occ) {
         const reason = [motivo, note.value.trim()].filter(Boolean).join(' — ');
         const rec = await ctx.repo.skipOccurrence(occ, reason);
         close();
-        undoToast('Seduta segnata come saltata', async () => { await ctx.repo.cancelWorkout(rec.id); ctx.render(); });
         resolve(rec);
         ctx.render();
+        await dopoSalto(ctx, occ, rec, motivo);
       };
       return h('div', null, sheetBar('Segna come saltata', { onCancel: () => { close(); resolve(null); }, onDone: save, doneLabel: 'Salva' }),
         h('p', { class: 'muted mb-3' }, `${occ.sessionName} · ${formatDate(occ.date, { weekday: true })}`),
         h('div', { class: 'flabel' }, 'Motivo (facoltativo)'), chips, note,
-        h('p', { class: 'foot mt-3' }, 'Non verrà recuperata in automatico: l\'app propone semplicemente la prossima seduta. Se segnali dolore, l\'app non fa diagnosi: se persiste, rivolgiti a un professionista.'));
+        h('p', { class: 'foot mt-3' }, 'Non si recupera lavoro in più. Se nella settimana resta scoperto qualcosa di importante, l\'app può proporti uno scambio. Se segnali dolore, l\'app non fa diagnosi: se persiste, rivolgiti a un professionista.'));
     }, { onClose: () => resolve(null), label: 'Segna come saltata' });
   });
 }
 
-export function moveOccurrence(ctx, occ) {
+// I giorni migliori sono già scelti (core/orizzonte.js), con ciò che c'è intorno; qualunque altra data resta possibile.
+export async function moveOccurrence(ctx, occ) {
+  const today = dateStr();
+  const [data, esercizi] = await Promise.all([loadData(ctx.repo), ctx.repo.listExercises({ withArchived: true })]);
+  const giorni = giorniPerSpostare({ ...argomenti(data, new Map(esercizi.map((e) => [e.id, e])), today), occ });
+  const proposti = giorni.slice(0, p('orizzonte.giorniProposti'));
   return new Promise((resolve) => {
     openSheet((close) => {
-      const today = dateStr();
-      const input = h('input', { type: 'date', value: addDays(occ.date < today ? today : occ.date, 1), min: today, 'aria-label': 'Nuova data' });
+      let scelto = proposti[0]?.date || addDays(occ.date < today ? today : occ.date, 1);
+      const chips = h('div', { class: 'chips wrap' });
+      const nota = h('p', { class: 'foot mt-2', 'aria-live': 'polite' });
+      const input = h('input', { type: 'date', min: today, 'aria-label': 'Nuova data', onChange: () => { scelto = input.value; draw(); } });
       const err = h('p', { class: 'foot', style: 'color:var(--danger);min-height:18px' });
+      const draw = () => {
+        chips.replaceChildren(...proposti.map((g) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(g.date === scelto), onClick: () => { scelto = g.date; draw(); } }, formatDate(g.date, { weekday: true }))));
+        input.value = scelto;
+        const g = giorni.find((x) => x.date === scelto);
+        nota.textContent = !g ? '' : g.nota ? `${g.nota}.` : 'Niente intorno che dia fastidio.';
+      };
+      draw();
       const save = async () => {
-        if (!input.value || input.value === occ.date) { err.textContent = 'Scegli un giorno diverso.'; return; }
+        if (!scelto || scelto === occ.date) { err.textContent = 'Scegli un giorno diverso.'; return; }
         // Conserva lo spostamento precedente: annullare questo riporta a quello.
-        const rec = await ctx.repo.moveOccurrence(occ, input.value);
+        const rec = await ctx.repo.moveOccurrence(occ, scelto);
         close();
-        undoToast(`Spostata a ${formatDate(input.value)}`, async () => { await ctx.repo.cancelWorkout(rec.id); ctx.render(); });
+        undoToast(`Spostata a ${formatDate(scelto)}`, async () => { await ctx.repo.cancelWorkout(rec.id); ctx.render(); });
         resolve(rec);
         ctx.render();
       };
       return h('div', null, sheetBar('Sposta seduta', { onCancel: () => { close(); resolve(null); }, onDone: save, doneLabel: 'Sposta' }),
         h('p', { class: 'muted mb-3' }, `${occ.sessionName}, prevista ${formatDate(occ.date, { weekday: true })}`),
-        h('label', { class: 'field' }, h('span', null, 'Nuovo giorno'), input), err);
+        proposti.length ? [h('div', { class: 'flabel' }, 'Giorni consigliati'), chips, nota] : null,
+        h('label', { class: 'field mt-3' }, h('span', null, 'Oppure un altro giorno'), input), err);
     }, { onClose: () => resolve(null), label: 'Sposta seduta' });
   });
 }
@@ -298,6 +314,7 @@ export async function runSuggestionAction(ctx, a) {
   if (a.kind === 'occ-move') return moveOccurrence(ctx, a.occ);
   if (a.kind === 'occ-skip') return skipOccurrence(ctx, a.occ);
   if (a.kind === 'campo') return menuCampo(ctx, a.date);
+  if (a.kind === 'piano') return apriPiano(ctx, a.piano);
   if (a.kind === 'settimana') return apriSettimana(ctx, { leggera: !!a.leggera });
   if (a.kind === 'attiva-campo') return attivaCampo(ctx);
   if (a.kind === 'esegui') return a.esegui();

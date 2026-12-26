@@ -4,6 +4,7 @@ import { dateStr, formatDate, formatRange, capitalize, daysBetween, addDays } fr
 import { kgFmt, numeroIt } from '../../../public/js/core/calc.js';
 import { passoSecKm, passoTesto, kmTesto, misureOrologio } from '../../../public/js/core/garmin.js';
 import { stato, unisci } from '../vista/base.js';
+import { sezioneGara } from './orizzonte.js';
 import * as B from '../blocchi.js';
 
 const PRIORITA = [['A', 'Principale'], ['B', 'Importante'], ['C', 'Secondaria']]; const GARE = ['torneo', 'partita'];
@@ -82,6 +83,8 @@ export async function dettaglio(ctx, { id, q = {} }) {
   const minuti = new Map(); if (days.length > 1 && e.garminIds?.length) for (const g of await repo.listGarminGiorni()) { const m = misureOrologio((g.attivita || []).filter((x) => e.garminIds.includes(x.id))); if (m) minuti.set(g.date, m.durataMin); }
   if (q.registra === '1' && !st.aperto) { st.aperto = true; if ((e.status === 'programmato' || (e.status === 'svolto' && !a?.rpe)) && e.type !== 'riposo' && days.length === 1 && !e.deletedAt && e.date <= oggi) Promise.resolve().then(() => registra(ctx, e)); }
   const uno = e.type !== 'riposo' && days.length === 1;
+  // una gara nelle prossime settimane: come sistemare la palestra, se serve
+  const palestra = GARE.includes(e.type) && !e.deletedAt ? await sezioneGara(ctx, e) : null;
   return { titolo: eventTitle(e), sotto: unisci(days.length > 1 ? formatRange(e.date, e.endDate) : capitalize(formatDate(e.date, { weekday: true })), e.status === 'programmato' && dd >= 0 ? (dd === 0 ? 'oggi' : dd === 1 ? 'domani' : `tra ${dd} giorni`) : null), tono: e.type, azioni: [{ testo: 'Modifica', azione: () => ctx.vai(`#/attivita/${e.id}/modifica`) }, { icona: 'menu', nome: 'Altre azioni', azione: menu }], blocchi: [
     e.deletedAt ? B.avviso('attenzione', 'Questa attività è stata eliminata.', { tono: 'attenzione', bottoni: [B.bottone('Ripristina', async () => { await repo.restoreEvent(e.id); ctx.render(); }, { piccolo: true })] }) : null,
     B.lista({ icona: t.icona, tinta: e.type, titolo: e.title ? t.label : 'Stato', stato: stato(daReg ? 'non_registrata' : e.status, daReg ? 'Da registrare' : null) }, e.time ? { icona: 'orologio', tinta: 'tempo', titolo: 'Ora', valore: e.time } : null, e.plannedMin && !(e.garminIds?.length && e.status === 'svolto') ? { icona: 'cronometro', titolo: e.garminIds?.length ? 'Durata misurata' : 'Durata prevista', valore: `${e.plannedMin} min` } : null,
@@ -91,5 +94,5 @@ export async function dettaglio(ctx, { id, q = {} }) {
     uno && ['programmato', 'saltato'].includes(e.status) && !e.deletedAt && e.date <= oggi ? [B.principale('Registra com\'è andata', () => registra(ctx, e), { icona: 'matita' }), e.status === 'programmato' ? B.bottone('Non l\'ho fatta', () => salva({ status: 'saltato' }, 'Segnata come saltata', () => repo.saveEvent({ id: e.id, status: 'programmato' }))) : null] : null,
     e.type !== 'riposo' && days.length > 1 ? giornate(ctx, e, minuti) : null,
     uno && e.status === 'svolto' ? B.sezione('Com\'è andata', { azione: { etichetta: 'Correggi', azione: () => registra(ctx, e) } }, B.misure(B.misura('Durata', a?.durationMin || null, 'min', 'tempo'), B.misura('Sforzo', a?.rpe ? numeroIt(a.rpe) : null, '/10', 'sforzo'), a?.games != null ? B.misura('Partite', a.games) : null, B.misura('Carico', load ? kgFmt(load) : null, null, e.type)), !load ? B.testo('Per il carico servono durata e sforzo: non viene stimato.') : null, a?.azioniIntense === true ? B.testo('Con sprint o cambi di direzione intensi.') : null, B.testo(a?.note, 'corpo'), a?.rpe ? null : B.principale('Scrivi la fatica', () => registra(ctx, e))) : null,
-    e.orologio ? orologio(e) : null, e.note ? B.sezione('Note', {}, B.scheda(B.testo(e.note, 'corpo'))) : null] };
+    e.orologio ? orologio(e) : null, e.note ? B.sezione('Note', {}, B.scheda(B.testo(e.note, 'corpo'))) : null, palestra] };
 }

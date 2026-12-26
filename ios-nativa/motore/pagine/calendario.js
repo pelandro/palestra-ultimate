@@ -3,6 +3,7 @@ import * as V from '../vista/calendario.js';
 import { dateStr, monthKey } from '../../../public/js/core/dates.js';
 import { menuAggiungi, settimanaDiversa } from './azioni.js';
 import { riga } from './oggi.js';
+import { sezioneSettimane } from './orizzonte.js';
 import * as B from '../blocchi.js';
 
 const viste = (ctx, attiva, g) => ({ attiva, voci: [['mese', 'Mese', '#/calendario'], ['settimana', 'Settimana', `#/calendario/settimana/${g || dateStr()}`], ['elenco', 'Elenco', '#/calendario/elenco']].map(([id, etichetta, href]) => ({ id, etichetta, href })) });
@@ -15,7 +16,7 @@ export async function mese(ctx, { mese: m, q = {} }) {
   const g = d.giorni.find((x) => x.data === st.g).dettaglio; const vai = (x) => () => { st.m = x; st.g = null; ctx.render(); };
   return { titolo: 'Calendario', tono: 'ultimate', schede: viste(ctx, 'mese', st.g), azioni: [piu(ctx, st.g)], blocchi: [
     { tipo: 'mese', titolo: d.titolo, prima: vai(d.precedente), dopo: vai(d.successivo), oggi: d.attuale && st.g === dateStr() ? null : () => { st.m = null; st.g = dateStr(); ctx.render(); }, giorni: d.giorni.map(({ dettaglio, ...x }) => ({ ...x, scelto: x.data === st.g, azione: () => { st.g = x.data; if (!x.nelMese) st.m = monthKey(x.data); ctx.render(); } })) },
-    B.sezione(g.titolo, {}, ...giorno(ctx, g)), d.inArrivo.length ? B.sezione('In arrivo', {}, B.lista(d.inArrivo.map((r) => riga(ctx, r)))) : null,
+    B.sezione(g.titolo, {}, ...giorno(ctx, g)), sezioneSettimane(ctx, d.settimane), d.inArrivo.length ? B.sezione('In arrivo', {}, B.lista(d.inArrivo.map((r) => riga(ctx, r)))) : null,
     B.misure(B.misura('Sedute', d.sedute), B.misura('Attività', d.attivita, null, 'ultimate'), d.costanza == null ? null : B.misura('Presenza', d.costanza, '%', 'gym')), B.lista({ icona: 'info', titolo: 'Che cosa vogliono dire i segni', freccia: false, azione: () => ctx.foglio(() => ({ ...B.barra('I segni del calendario'), blocchi: [{ tipo: 'legenda', genere: 'segni' }] }), {}, { misura: 'media' }) })] };
 }
 export async function settimana(ctx, { data }) {

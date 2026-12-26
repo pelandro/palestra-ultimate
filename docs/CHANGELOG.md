@@ -1,5 +1,19 @@
 # Cronologia delle modifiche
 
+## 0.65.0
+
+Il calendario guarda avanti: gare, campo e palestra visti insieme per tre settimane. L'app propone, tu decidi.
+
+- **Le prossime settimane** (nel Calendario, solo se c'è una gara o una settimana già modificata): tre righe. Dove cambiare ha senso, un tocco mostra giorni, che cosa cambia, perché e quanto fidarsi, e si applica solo a quella settimana.
+- **Torneo o gara principale**: al posto di «valuta se alleggerire», un piano pronto. «Oggi Seduta A, giovedì Seduta B, venerdì riposo. Circa metà delle serie, stessi carichi». In Oggi compare negli ultimi 7 giorni.
+- **Aggiungi un torneo o una partita**: la sua pagina dice subito che cosa cambierebbe in palestra.
+- **Partita o rientro**: si sposta al massimo la seduta che capita male, e solo se il giorno nuovo è davvero migliore.
+- **Seduta saltata**: l'app dice per quali muscoli resta poco lavoro. Se ha senso propone uno o due scambi, sempre al posto di esercizi meno importanti. Mai serie in più. Se eri stanco, avevi un fastidio o hai giocato, non propone lavoro.
+- **Sposta seduta**: tre giorni consigliati, con ciò che c'è intorno («il giorno dopo sei in campo»). Ogni altra data resta possibile.
+- **Molte sedute saltate**: la proposta segue il motivo che hai scritto (impegni, stanchezza, fastidio).
+- **Corretto**: «Annulla» dopo aver ritoccato una settimana già modificata riporta a quella, non alla scheda.
+- Nessun cambio al formato dei dati: schede, sedute e backup restano come sono.
+
 ## 0.64.0
 
 Obiettivi veri: dici che cosa vuoi far crescere e la scheda sposta le serie, spiegando che cosa cede.

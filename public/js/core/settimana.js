@@ -35,6 +35,14 @@ export function impegnoGambe(exercises, exMap) {
 
 const gare = (eventi) => eventi.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && !['saltato', 'annullato'].includes(e.status));
 
+// Un giorno troppo vicino a una gara per gambe pesanti e salti: durante, nelle ore prima (di più per chi è meno abituato) e, dopo un torneo, prima
+// che siano passate circa 72 ore.
+export function vicinoAGara(eventi, d, principiante = false) {
+  const prima = Math.ceil(orePrimaGara(principiante) / 24);
+  const dopo = Math.ceil(p('settimana.oreDopoTorneo') / 24);
+  return gare(eventi).find((e) => { const fine = e.endDate || e.date; return (d >= e.date && d <= fine) || (d < e.date && daysBetween(d, e.date) < prima) || (e.type === 'torneo' && d > fine && daysBetween(fine, d) < dopo); }) || null;
+}
+
 // Che cosa c'è intorno a quei giorni: serve a proporre la settimana leggera e a spiegare i giorni. `pausa`: giorni dall'ultima seduta.
 export function contestoSettimana({ date, eventi = [], workouts = [] }) {
   const g = gare(eventi);
@@ -68,10 +76,8 @@ function sceltaSedute(sedute, k) {
 // Date: gambe pesanti e salti lontani dalle gare (48 ore prima, 72 dopo un torneo) e dal campo, non in giorni consecutivi; poi il
 // giorno previsto dalla scheda, l'ordine della scheda e sedute distanziate. `conflitto`: con quei giorni non si poteva fare meglio.
 function assegnaDate(sedute, date, { eventi, campo, exMap, principiante }) {
-  const g = gare(eventi);
-  const prima = Math.ceil(orePrimaGara(principiante) / 24);
-  const dopo = Math.ceil(p('settimana.oreDopoTorneo') / 24);
-  const vicinoGara = (d) => g.some((e) => { const fine = e.endDate || e.date; return (d >= e.date && d <= fine) || (d < e.date && daysBetween(d, e.date) < prima) || (e.type === 'torneo' && d > fine && daysBetween(fine, d) < dopo); });
+  const vicini = new Set(date.filter((d) => vicinoAGara(eventi, d, principiante)));
+  const vicinoGara = (d) => vicini.has(d);
   const campoIl = (d) => campo.includes(isoWeekday(d));
   const imp = sedute.map((s) => impegnoGambe(s.exercises, exMap));
   let migliore = null;

@@ -1,4 +1,5 @@
 // «Oggi»: i dati vengono da vista/oggi.js; qui ci sono i comandi.
+import { apriPiano } from './orizzonte.js';
 import { oggi as datiOggi } from '../vista/oggi.js';
 import { dateStr, addDays, parseDate } from '../../../public/js/core/dates.js';
 import { startFree, startFromProgram } from '../../../public/js/data/sessione.js';
@@ -15,7 +16,7 @@ export function azione(ctx, a) {
   const f = {
     vai: () => ctx.vai(a.href), 'seduta-prevista': () => menuPrevista(ctx, a.occ), 'apri-prevista': () => apriPrevista(ctx, a.occ), 'inizia-prevista': () => inizia(ctx, a.occ, dateStr()), anticipa: () => faiOggi(ctx, a.occ),
     'inizia-seduta': () => conControllo(ctx, async () => { const w = await startFromProgram(ctx.repo, a.programId, a.versionId, a.sessionId); ctx.vai(`#/seduta/${w.id}`); }),
-    diario: () => diario(ctx, a.data), campo: () => menuCampo(ctx, a.data), sposta: () => sposta(ctx, a.occ), salta: () => salta(ctx, a.occ), settimana: () => settimanaDiversa(ctx, { leggera: !!a.leggera }), 'attiva-campo': () => attivaCampo(ctx),
+    diario: () => diario(ctx, a.data), campo: () => menuCampo(ctx, a.data), sposta: () => sposta(ctx, a.occ), salta: () => salta(ctx, a.occ), settimana: () => settimanaDiversa(ctx, { leggera: !!a.leggera }), piano: () => apriPiano(ctx, a.piano), 'attiva-campo': () => attivaCampo(ctx),
     durata: async () => durataScheda(ctx, await ctx.repo.getProgram(a.programma)), 'settimana-modificata': async () => rigaSettimana(ctx, await loadData(ctx.repo), a.data)?.azione(),
     'peso-salute': async () => { await ctx.repo.saveProfile({ pesoKg: a.kg }); ctx.avviso('Peso aggiornato nel profilo'); },
     'evento-salute': async () => { const e = await ctx.repo.saveEvent(a.evento); ctx.avviso(`${a.evento.type === 'corsa' ? 'Corsa' : 'Ultimate'} aggiunta al calendario`); ctx.vai(`#/attivita/${e.id}`); },

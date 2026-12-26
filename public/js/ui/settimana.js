@@ -39,9 +39,9 @@ export async function apriSettimana(ctx, { leggera: chiestaLeggera = false } = {
       const b = dati();
       if (!st.date.length) { toast('Scegli almeno un giorno, oppure segna le sedute come saltate.'); return; }
       if (piano.uguale) { toast('Così è uguale alla scheda: non c\'è niente da cambiare.'); return; }
-      const rec = await repo.salvaSettimana({ programId: prog.id, versionId: version.id, weekStart: b.weekStart, dal: b.dal, sostituite: b.sostituite, sessions: piano.sessions, cambi: piano.cambi, scelte: { minuti: st.minuti, leggera: st.leggera } });
+      const { annulla } = await repo.applicaFoglio({ programId: prog.id, versionId: version.id, weekStart: b.weekStart, dal: b.dal, sostituite: b.sostituite, sessions: piano.sessions, cambi: piano.cambi, scelte: { minuti: st.minuti, leggera: st.leggera } });
       close();
-      toast(st.quale === 'questa' ? 'Settimana modificata. La scheda resta com\'è.' : 'Prossima settimana modificata. La scheda resta com\'è.', { action: { label: 'Annulla', fn: async () => { await repo.annullaSettimana(rec.id); ctx.render(); } } });
+      toast(st.quale === 'questa' ? 'Settimana modificata. La scheda resta com\'è.' : 'Prossima settimana modificata. La scheda resta com\'è.', { action: { label: 'Annulla', fn: async () => { await annulla(); ctx.render(); } } });
       ctx.render();
     };
     const disegna = () => {

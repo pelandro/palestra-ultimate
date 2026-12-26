@@ -8,18 +8,43 @@ import { eventTitle, isActive, TIPI_EVENTO } from './eventi.js';
 import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { inPausa } from './campo.js';
+import { percheSettimana } from './orizzonte.js';
 
 const VICINA = p('suggerimenti.giorniGara');
 const RIENTRO = p('suggerimenti.giorniRientro');
+const MOTIVI = [
+  { nome: 'Impegni', testo: 'Quasi sempre erano impegni: meno giorni, ma sicuri, valgono più di tanti giorni saltati. Puoi sistemare la settimana o cambiare i giorni nella scheda.', azioni: [{ label: 'Sistema la settimana', kind: 'settimana' }] },
+  { nome: 'Stanchezza', testo: 'Quasi sempre era stanchezza: una settimana con meno serie può servire più di altre sedute.', azioni: [{ label: 'Settimana più leggera', kind: 'settimana', leggera: true }] },
+  { nome: 'Dolore', testo: 'Quasi sempre era un fastidio. L\'app non fa diagnosi: se continua, parlane con un professionista prima di riprendere quei lavori.', azioni: [] },
+];
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [], settimane = [] }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
 
-  // 1. Sedute di palestra a ridosso di una gara: un solo suggerimento per gara
+  // 0. Come sistemare i giorni attorno a una gara (core/orizzonte.js): una proposta pronta al posto dei consigli generici
+  const sistemate = new Set();
+  for (const s of settimane) {
+    if (!s.piano || !s.gara) continue;
+    const dg = daysBetween(today, s.gara.date);
+    if (s.tipo === 'gara' ? dg > p('orizzonte.giorniAvviso') : s.tipo === 'rientro' ? s.inizio > today : dg > VICINA) continue;
+    sistemate.add(s.gara.id);
+    out.push({
+      id: `piano:${s.gara.id}:${s.gara.date}:${[s.piano.date].flat().join(',')}`,
+      level: s.conflitto ? 'attenzione' : 'info',
+      title: s.tipo === 'rientro' ? `Rientro dopo «${s.gara.nome}»` : dg < 0 ? s.gara.nome : `${s.gara.nome} ${giorni(dg)}`,
+      text: s.piano.testo,
+      why: percheSettimana(s).testo,
+      uncertainty: s.tipo === 'rientro' ? 'alta' : 'media',
+      actions: [{ label: 'Vedi e applica', kind: 'piano', piano: s }],
+    });
+  }
+
+  // 1. Sedute di palestra a ridosso di una gara senza una proposta pronta: un solo suggerimento per gara
   for (const g of gare) {
+    if (sistemate.has(g.id)) continue;
     const dg = daysBetween(today, g.date);
     if (dg < 0 || dg > VICINA) continue;
     const vicine = future.filter((o) => o.date >= addDays(g.date, -p('suggerimenti.giorniPrimaGara')) && o.date <= (g.endDate || g.date));
@@ -55,7 +80,7 @@ export function buildSuggestions({ today, plan, events, workouts, profileEmpty =
         actions: [{ label: 'Apri il torneo', kind: 'nav', href: '#/attivita/' + t.id }],
       });
     }
-    if (t.status !== 'svolto') continue;
+    if (t.status !== 'svolto' || sistemate.has(t.id)) continue;
     const prossima = future.find((o) => o.date > fine && daysBetween(fine, o.date) <= RIENTRO);
     if (!prossima) continue;
     out.push({
@@ -101,15 +126,17 @@ export function buildSuggestions({ today, plan, events, workouts, profileEmpty =
       actions: [{ label: 'Apri il calendario', kind: 'nav', href: `#/calendario/giorno/${senzaEsito[0].date}` }],
     });
   }
+  // il motivo che hai scritto più spesso decide che cosa ha senso proporre
+  const motivo = MOTIVI.find((m) => { const n = saltate.filter((o) => (o.reason || '').startsWith(m.nome)).length; return n > saltate.length - n; });
   if (saltate.length >= 1 && saltate.length + senzaEsito.length >= p('suggerimenti.saltateMin')) {
     out.push({
       id: `saltate:${today.slice(0, 7)}:${saltate.length + senzaEsito.length}`,
       level: 'info',
       title: 'Diverse sedute non svolte nelle ultime 2 settimane',
-      text: 'Non serve recuperarle tutte. Se capita spesso, valuta di ridurre i giorni previsti o di cambiarli: quali sono i motivi? Puoi annotarli quando segni una seduta come saltata.',
-      why: 'Accumulare le sedute arretrate aumenta il carico senza criterio. Il motivo (impegni, stanchezza, dolore, altro) cambia la scelta giusta, e l\'app non lo presume.',
+      text: `Non serve recuperarle. ${motivo?.testo || 'Se capita spesso, valuta di ridurre i giorni previsti o di cambiarli: quali sono i motivi? Puoi annotarli quando segni una seduta come saltata.'}`,
+      why: 'Accumulare le sedute arretrate aumenta il carico senza criterio. Il motivo (impegni, stanchezza, dolore, altro) cambia la scelta giusta, e l\'app non lo presume: usa quello che hai scritto tu.',
       uncertainty: 'media',
-      actions: [],
+      actions: motivo?.azioni || [],
     });
   }
 

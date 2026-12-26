@@ -16,6 +16,9 @@ import { etichetteSuperset } from '../../../public/js/ui/comuni.js';
 import { miniatura, unisci } from '../vista/base.js';
 import { allineaSalute } from './salute.js';
 import { infoEsercizio } from './esercizi.js';
+import { apriPiano, dopoSalto } from './orizzonte.js';
+import { giorniPerSpostare, MOTIVI_SALTO as MOTIVI, argomenti } from '../../../public/js/core/orizzonte.js';
+import { p } from '../../../public/js/core/parametri.js';
 import * as B from '../blocchi.js';
 
 const ESITO = { completata: 'completata', parziale: 'parziale', saltata: 'non svolta' };
@@ -94,30 +97,38 @@ async function foglioPrevista(ctx, { occ }) {
 }
 
 // ---- sposta e salta
-export const sposta = (ctx, occ) => ctx.foglio((c) => {
+// I giorni migliori sono già scelti (core/orizzonte.js), con ciò che c'è intorno; qualunque altra data resta possibile.
+export async function sposta(ctx, occ) {
   const oggi = dateStr();
-  const st = c.stato;
-  st.d ??= addDays(occ.date < oggi ? oggi : occ.date, 1);
-  return { ...B.barra('Sposta seduta', { etichetta: 'Sposta', salva: async () => {
-    if (!st.d || st.d === occ.date) { st.err = 'Scegli un giorno diverso.'; return c.render(); }
-    const rec = await c.repo.moveOccurrence(occ, st.d);
-    c.chiudi(rec);
-    ctx.avviso(`Spostata a ${formatDate(st.d)}`, { fn: () => ctx.repo.cancelWorkout(rec.id) });
-    return null;
-  } }), blocchi: [B.testo(`${occ.sessionName}, prevista ${formatDate(occ.date, { weekday: true })}`, 'secondario'), B.lista(B.data('Nuovo giorno', st.d, (v) => { st.d = v; }, { min: oggi })), B.errore(st.err)] };
-}, {}, { misura: 'media' });
+  const [dati, esercizi] = await Promise.all([loadData(ctx.repo), ctx.repo.listExercises({ withArchived: true })]);
+  const giorni = giorniPerSpostare({ ...argomenti(dati, new Map(esercizi.map((e) => [e.id, e])), oggi), occ });
+  const proposti = giorni.slice(0, p('orizzonte.giorniProposti'));
+  return ctx.foglio((c) => {
+    const st = c.stato;
+    st.d ??= proposti[0]?.date || addDays(occ.date < oggi ? oggi : occ.date, 1);
+    const scelto = giorni.find((x) => x.date === st.d);
+    return { ...B.barra('Sposta seduta', { etichetta: 'Sposta', salva: async () => {
+      if (!st.d || st.d === occ.date) { st.err = 'Scegli un giorno diverso.'; return c.render(); }
+      const rec = await c.repo.moveOccurrence(occ, st.d);
+      c.chiudi(rec);
+      ctx.avviso(`Spostata a ${formatDate(st.d)}`, { fn: () => ctx.repo.cancelWorkout(rec.id) });
+      return null;
+    } }), blocchi: [B.testo(`${occ.sessionName}, prevista ${formatDate(occ.date, { weekday: true })}`, 'secondario'),
+      proposti.length ? B.sezione('Giorni consigliati', {}, B.chips(proposti.map((x) => [x.date, formatDate(x.date, { weekday: true })]), st.d, (d) => { st.d = d; c.render(); }, 'Giorni consigliati'), scelto ? B.testo(scelto.nota ? `${scelto.nota}.` : 'Niente intorno che dia fastidio.') : null) : null,
+      B.lista(B.data('Oppure un altro giorno', st.d, (v) => { st.d = v; c.render(); }, { min: oggi })), B.errore(st.err)] };
+  }, {}, { misura: 'media' });
+}
 
-const MOTIVI = ['Impegni', 'Stanchezza', 'Dolore o disagio', 'Partita o torneo', 'Altro'];
 export const salta = (ctx, occ) => ctx.foglio((c) => {
   const st = c.stato;
   return { ...B.barra('Segna come saltata', { salva: async () => {
     const rec = await c.repo.skipOccurrence(occ, [st.motivo, (st.nota || '').trim()].filter(Boolean).join(' — '));
     c.chiudi(rec);
-    ctx.avviso('Seduta segnata come saltata', { fn: () => ctx.repo.cancelWorkout(rec.id) });
+    return dopoSalto(ctx, occ, rec, st.motivo);
   } }), blocchi: [B.testo(`${occ.sessionName} · ${formatDate(occ.date, { weekday: true })}`, 'secondario'),
     B.sezione('Motivo (facoltativo)', {}, B.chips(MOTIVI.map((m) => [m, m]), st.motivo, (m) => { st.motivo = st.motivo === m ? '' : m; c.render(); }, 'Motivo')),
     B.nota(st.nota, (v) => { st.nota = v; }, { segnaposto: 'Nota (facoltativa)', nome: 'Nota sul motivo' }),
-    B.testo('Non verrà recuperata in automatico: l\'app propone semplicemente la prossima seduta. Se segnali dolore, l\'app non fa diagnosi: se persiste, rivolgiti a un professionista.')] };
+    B.testo('Non si recupera lavoro in più. Se nella settimana resta scoperto qualcosa di importante, l\'app può proporti uno scambio. Se segnali dolore, l\'app non fa diagnosi: se persiste, rivolgiti a un professionista.')] };
 }, {}, { misura: 'media' });
 
 // ---- allenamenti di campo previsti (dai giorni del profilo)
@@ -212,9 +223,9 @@ export async function settimanaDiversa(ctx, { leggera = false } = {}) {
     return { ...B.barra('Settimana diversa', { etichetta: 'Applica', salva: async () => {
       if (!st.date.length) return c.avviso('Scegli almeno un giorno, oppure segna le sedute come saltate.');
       if (piano.uguale) return c.avviso('Così è uguale alla scheda: non c\'è niente da cambiare.');
-      const rec = await c.repo.salvaSettimana({ programId: prog.id, versionId: version.id, weekStart: b.weekStart, dal: b.dal, sostituite: b.sostituite, sessions: piano.sessions, cambi: piano.cambi, scelte: { minuti: st.minuti ?? null, leggera: st.leggera } });
+      const { rec, annulla } = await c.repo.applicaFoglio({ programId: prog.id, versionId: version.id, weekStart: b.weekStart, dal: b.dal, sostituite: b.sostituite, sessions: piano.sessions, cambi: piano.cambi, scelte: { minuti: st.minuti ?? null, leggera: st.leggera } });
       c.chiudi(rec);
-      return ctx.avviso(st.quale === 'questa' ? 'Settimana modificata. La scheda resta com\'è.' : 'Prossima settimana modificata. La scheda resta com\'è.', { fn: () => ctx.repo.annullaSettimana(rec.id) });
+      return ctx.avviso(st.quale === 'questa' ? 'Settimana modificata. La scheda resta com\'è.' : 'Prossima settimana modificata. La scheda resta com\'è.', { fn: annulla });
     } }), blocchi: [
       restaQualcosa ? B.segmenti([['questa', 'Questa settimana'], ['prossima', 'La prossima']], st.quale, (v) => metti({ quale: v, date: null, leggera: null }), 'Quale settimana') : B.testo('Per questa settimana non resta niente da cambiare: vale per la prossima.', 'secondario'),
       B.sezione('In quali giorni riesci?', {}, B.scheda(B.giorni(b.giorni.map((d) => [d, GIORNI_BREVI[isoWeekday(d) - 1], null, formatDate(d, { weekday: true })]), st.date, (d) => metti({ date: st.date.includes(d) ? st.date.filter((x) => x !== d) : [...st.date, d].sort() }), 'Giorni in cui puoi allenarti'),
@@ -243,6 +254,7 @@ export function azioneSuggerimento(ctx, a) {
   if (a.kind === 'occ-move') return sposta(ctx, a.occ);
   if (a.kind === 'occ-skip') return salta(ctx, a.occ);
   if (a.kind === 'campo') return menuCampo(ctx, a.date);
+  if (a.kind === 'piano') return apriPiano(ctx, a.piano);
   if (a.kind === 'settimana') return settimanaDiversa(ctx, { leggera: !!a.leggera });
   if (a.kind === 'attiva-campo') return attivaCampo(ctx);
   if (a.kind === 'esegui') return a.esegui(ctx);

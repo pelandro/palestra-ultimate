@@ -401,6 +401,30 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 - Le serie perse **non si accumulano** e non si recuperano la settimana dopo.
 - Con una partita o un torneo nei giorni scelti o poco dopo (`fase.giorniSettimanaGara`), anche di campionato, i **salti si dimezzano** (stessa intensità) e il resto resta com'è.
 
+## Le prossime settimane (0.65)
+
+`core/orizzonte.js`, approvato dall'utente. Tre domande, sempre con una proposta e mai con una modifica automatica. La scheda non si tocca: al massimo nasce una «settimana diversa» o si sposta una seduta.
+
+**Come sistemare i giorni attorno a una gara** (`orizzonte`). Questa settimana e le due dopo. Il tipo si decide in ordine: gara (torneo o priorità «Principale»), rientro da un torneo, partita, avvicinamento, normale. Una gara «Secondaria» non cambia nulla.
+
+- *Gara*: circa metà delle serie con gli stessi carichi (come nella «settimana diversa»), giorno prima libero, gambe e salti lontani dalla gara. Prima i giorni in cui puoi; un altro giorno solo se così si salva una seduta, e si dice «se riesci».
+- *Partita e rientro*: si sposta al massimo una seduta, nella stessa settimana. Se il giorno nuovo ha un altro problema (campo lo stesso giorno, gambe due giorni di fila) non si sposta: «tienila leggera».
+- *Avvicinamento*: solo un'indicazione. *Normale*: niente.
+- Una settimana già modificata non si ripropone, salvo che resti una seduta troppo vicina alla gara.
+- Si vede nel Calendario (solo se c'è qualcosa di diverso dal solito), nella pagina della gara e, negli ultimi giorni, in Oggi al posto del consiglio generico.
+
+**Che cosa resta scoperto saltando una seduta** (`conseguenzeSalto`). Si sommano le serie già fatte e quelle delle sedute rimaste. Un muscolo è scoperto se gli resta meno di metà di ciò che era previsto e meno del mantenimento.
+
+- Se il resto copre, l'app dice che non c'è niente da recuperare.
+- Altrimenti può proporre uno o due scambi: un esercizio importante al posto di uno o due complementari. Le serie non superano quelle che escono, il tempo resta nei minuti del profilo, i muscoli già coperti restano coperti, prevenzione, potenza e principali non escono.
+- Con «Stanchezza», «Dolore o disagio» o «Partita o torneo» non si propone lavoro. Vicino a un torneo nemmeno.
+- Se poi togli l'esito «saltata», lo scambio si annulla da solo (`scelte.salto`).
+- «Va bene così» è sempre una risposta giusta: con una seduta a settimana la forza si mantiene (MB43).
+
+**Dove spostare una seduta** (`giorniPerSpostare`). I prossimi 14 giorni in ordine: lontano dalle gare, giorno libero, niente campo lo stesso giorno né gambe consecutive, niente campo il giorno dopo, stessa settimana, giorno disponibile, vicinanza. È un ordine, non un punteggio, e nessun giorno è vietato.
+
+Limiti: le 48 ore (MB25) sono la pratica dei tecnici, non una soglia sperimentale; le 72 ore dopo un torneo e il giorno libero prima sono scelte dell'app. L'app non prevede come starai.
+
 ## Salti nella settimana (0.57)
 
 Fonti: `docs/kit/08` (MB56–MB57) e `docs/kit/09` (MB62). Nessuno studio stabilisce una dose ideale: fascia, passi e tetti sono **scelte applicate**.
@@ -912,6 +936,13 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `taratura.suMaxPct` | 10 | scelta applicata | Dopo una seduta molto facile il carico proposto sale al massimo del 10% (almeno un passo). |
 | `taratura.sottoReps` | 2 | scelta applicata | Una seduta è «molto pesante» se la prima serie finisce più di 2 ripetizioni sotto il minimo della fascia. |
 | `taratura.giuMaxPct` | 15 | scelta applicata | Dopo una seduta molto pesante, o una pausa molto lunga, il carico proposto scende al massimo del 15%. |
+| `orizzonte.settimane` | 3 | scelta applicata | Il calendario guarda insieme questa settimana e le 2 dopo: abbastanza per preparare una gara, non tanto da fare finta di sapere come andrà. |
+| `orizzonte.giorniAvviso` | 7 | scelta applicata | Oggi propone come sistemare i giorni prima di un torneo (o di una gara segnata come principale) negli ultimi 7 giorni; prima lo si vede nel Calendario. |
+| `orizzonte.riposoPrima` | 1 | scelta applicata | Il giorno prima di un torneo la proposta lascia riposo dalla palestra. Le 48 ore di MB25 valgono per gambe pesanti e salti; il giorno libero è una scelta dell'app. |
+| `orizzonte.quotaScoperto` | 0,5 | scelta applicata | Dopo una seduta saltata un muscolo è «scoperto» se nella settimana gli resta meno della metà delle serie previste, e meno del mantenimento. |
+| `orizzonte.scambiMax` | 2 | scelta applicata | Dopo una seduta saltata si possono spostare al massimo 2 esercizi importanti, sempre al posto di altri: niente arretrati da recuperare. |
+| `orizzonte.giorniSposta` | 14 | scelta applicata | Spostando una seduta si confrontano i prossimi 14 giorni. |
+| `orizzonte.giorniProposti` | 3 | scelta applicata | Spostando una seduta si propongono i 3 giorni migliori; il calendario resta per tutti gli altri. |
 | `rientro.giorni` | 21 | scelta applicata | Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era. |
 | `rientro.giorniLunga` | 56 | scelta applicata | Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione più ampia e una serie in meno per due settimane. |
 | `rientro.menoPct` | 10 | scelta applicata | Al rientro il carico proposto è circa il 10% in meno. Le ricerche non fissano un valore: è una partenza prudente che si corregge dopo la prima seduta. |

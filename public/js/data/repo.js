@@ -248,6 +248,12 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       await backend.put('kv', rec);
       return rec;
     },
+    // Applica un foglio della settimana e restituisce come tornare esattamente a prima, anche a una settimana già modificata.
+    async applicaFoglio({ now: at, ...foglio }) {
+      const prima = await this.getSettimana(`settimana-${foglio.programId}-${foglio.weekStart}`);
+      const rec = await this.salvaSettimana({ ...foglio, ...(at ? { now: at } : {}) });
+      return { rec, annulla: () => (prima && !prima.annullata ? backend.put('kv', prima) : this.annullaSettimana(rec.id)) };
+    },
     // Torna la scheda normale. Le sedute già svolte restano: hanno la propria prescrizione. `annullata` false = ripristina.
     async annullaSettimana(id, annullata = true) {
       const x = await this.getSettimana(id);
@@ -358,6 +364,10 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     async cancelWorkout(id) {
       const w = await backend.get('workouts', id);
       if (!w || w.status === 'annullata') return w;
+      // la seduta non era saltata: gli scambi fatti per quel salto (core/orizzonte.js) non servono più
+      const salto = w.status === 'saltata' && w.source ? `${w.source.programId}|${w.source.sessionId}|${w.plannedDate || w.date}` : null;
+      const foglio = salto ? (await this.listSettimane()).find((x) => !x.annullata && x.scelte?.salto === salto) : null;
+      if (foglio) await backend.put('kv', foglio.scelte.precedente ? { ...foglio, ...foglio.scelte.precedente, updatedAt: now() } : { ...foglio, annullata: true, updatedAt: now() });
       return this.saveWorkout({ ...w, prevStatus: w.status, status: 'annullata', endedAt: w.endedAt || now() });
     },
     async restoreWorkout(id) {
