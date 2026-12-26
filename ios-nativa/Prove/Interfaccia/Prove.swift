@@ -147,7 +147,8 @@ final class Flussi: Base {
         blocca(); pausa(2); blocca(); pausa(3) // spegne e riaccende
         for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists && molla.buttons[n].isHittable { molla.buttons[n].tap(); pausa(1.5) }
         foto("blocco")
-        XCTAssert(molla.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Equilibrio' OR label CONTAINS 'Seduta A'")).firstMatch.waitForExistence(timeout: 8), "la seduta non è sulla schermata di blocco")
+        // il conteggio, non il nome dell'esercizio: quale seduta è in corso nei dati di prova dipende dal giorno
+        XCTAssert(molla.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*1 di [0-9]+ serie.*'")).firstMatch.waitForExistence(timeout: 20), "la seduta non è sulla schermata di blocco")
         let salta = molla.buttons["Salta il recupero"], fatta = molla.buttons["Segna la serie fatta"]
         if salta.exists { salta.tap() }
         let comparsa = fatta.waitForExistence(timeout: 30); foto("blocco-fatta"); XCTAssert(comparsa, "dopo «Salta» non compare «Fatta»"); fatta.tap(); pausa(3); foto("blocco-dopo")
