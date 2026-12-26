@@ -2,6 +2,8 @@
 
 *Dicembre 2026. Solo ricerca e proposte: nessuna modifica al codice né alla logica delle schede.*
 
+> **Aggiornamento.** La ricerca è stata allargata, solo con fonti gratuite, a sport simili, atleti in genere e salute: vedi la guida [Che cosa dice la ricerca per costruire una scheda](RICERCA_SCHEDE.md) e la [banca dati](ricerca/README.md). Qui sono stati corretti i punti che la nuova ricerca ha cambiato.
+
 ## Come leggere questo documento
 
 **In breve**
@@ -9,7 +11,7 @@
 1. **La base dell'app regge.** Le scelte principali (carichi alti e poche serie per la forza, niente cedimento obbligatorio, serie frazionarie per i muscoli, volume ridotto prima delle gare, nessuno scarico imposto, nessuna previsione di infortuni) sono in linea con la letteratura più recente.
 2. **Cinque punti vanno corretti o affinati**: troppe serie nella stessa seduta per gli esercizi principali di forza; distribuzione del volume quando si vogliono insieme Ultimate e muscoli; prevenzione ferma a una volta a settimana; Nordic presentato con troppa sicurezza; alcune frasi dei documenti che studi recenti smentiscono.
 3. **Le tecniche avanzate servono soprattutto a risparmiare tempo**, non a ottenere di più. È la conclusione più coerente tra le revisioni 2023–2026.
-4. **Sull'Ultimate gli studi diretti sono pochi, piccoli e quasi tutti osservazionali.** Non ho trovato alcuno studio randomizzato che misuri se un programma di palestra migliora la prestazione nell'Ultimate. Quasi tutto è trasferito da calcio, pallamano, rugby e basket, e l'app deve continuare a dirlo.
+4. **Sull'Ultimate gli studi diretti sono pochi, piccoli e quasi tutti osservazionali.** Esistono pochi studi di allenamento (salti, fartlek, un riscaldamento preventivo), con 17–26 persone e quasi sempre senza gruppo di confronto. Non ho trovato alcuno studio randomizzato che misuri se un programma di palestra migliora la prestazione in partita. Quasi tutto è trasferito da calcio, pallamano, rugby e basket, e l'app deve continuare a dirlo.
 
 **Solidità delle prove**
 
@@ -22,7 +24,7 @@
 
 **Regola generale o scelta contestuale.** «Regola» = vale per quasi tutti. «Contesto» = dipende da livello, obiettivo, stagione, tempo e preferenze.
 
-**Che cosa ho letto davvero.** Di quasi tutti gli studi ho letto l'**abstract**, non il testo intero. Ho consultato il **testo completo** di due fonti decisive (la position stand ACSM 2026 e la revisione sugli infortuni nell'Ultimate). La bibliografia lo indica voce per voce. Quando un numero viene solo dall'abstract, i dettagli del metodo restano da verificare.
+**Che cosa ho letto davvero.** Di quasi tutti gli studi ho letto l'**abstract**, non il testo intero. Ho consultato il **testo completo** di due fonti decisive (la position stand ACSM 2026 e la revisione sugli infortuni nell'Ultimate) e, in parte, le versioni gratuite di Pelland 2026 e Remmert 2026 (preprint, che possono differire dall'articolo finale). La bibliografia lo indica voce per voce. Quando un numero viene solo dall'abstract, i dettagli del metodo restano da verificare.
 
 ---
 
@@ -36,10 +38,11 @@
 | Richieste di gara, donne | 9 atlete U24, 12 partite: circa 12:44 in campo, turni di 2 minuti, 57 corse veloci e 45 accelerazioni intense a partita; le ultime 4 partite del torneo più brevi e intense ([Palmer 2022](https://doi.org/10.1519/JSC.0000000000003527)) | ●○○ |
 | Cambi di direzione | 12 atlete, 422 tagli: angolo medio 94° ([Slaughter 2020](https://doi.org/10.3390/s20226508)) | ●○○ |
 | Che cosa distingue i selezionati | 43 uomini di circa 21 anni: più veloci sui 10 m e salti più alti, soprattutto **su una gamba con rincorsa** ([Connor 2023](https://doi.org/10.1123/ijspp.2022-0309)) | ●○○ |
-| Ruoli | 40 uomini: i cutter saltano di più degli handler; nessuna differenza nello Yo-Yo IR1 (circa 940–980 m) ([Hernández 2026](https://doi.org/10.3390/jfmk11010128)) | ●○○ |
+| Ruoli | 40 uomini: i cutter sono migliori degli handler in salto, agilità e 20 m; nessuna differenza nello Yo-Yo IR1 (circa 940–980 m) ([Hernández 2026](https://doi.org/10.3390/jfmk11010128)). In un altro studio su 16 giocatori nessuna differenza in 505 e 30 m ([Abu Talip 2019](https://doi.org/10.33736/jbk.1498.2019)) | ●○○ |
 | Giochi ridotti | Intensità alta; campo e numero di giocatori cambiano lo stimolo ([Kajiki 2021](https://doi.org/10.3390/sports9080104); [Morri 2026](https://doi.org/10.1038/s41598-026-53897-3)) | ●○○ |
 | Infortuni | Prevalgono gli arti inferiori. Non da contatto nel 40–69% dei casi, secondo lo studio ([Fajardo Pulido 2020](https://doi.org/10.3390/sports8120168)). Nei professionisti i più comuni sono stiramenti della coscia (12,7%) e distorsioni di caviglia (11,4%) ([Hess 2020](https://doi.org/10.4085/1062-6050-269-18)) | ●●○ |
 | Prevenzione | **26 giocatori della nazionale iraniana con caviglia instabile**: 8 settimane di FIFA 11+ adattato migliorano equilibrio, percezione della caviglia e salto. Non misura gli infortuni ([Sharifi 2025](https://doi.org/10.1002/jeo2.70494)) | ●○○ |
+| Allenamento dei salti | 21 giocatori colombiani, 8 settimane: miglioramenti **non significativi** ([Becerra Patiño 2023](https://doi.org/10.47197/retos.v48.96093)). Una tesi del 2022 riporta un aumento enorme, da 27,1 a 37 cm, poco credibile. Nessuno dei due ha un gruppo di controllo | ●○○ |
 | Fatica dopo la palestra | 9 giocatori: dopo salti e pesi, sprint più lento del 4,5% a 24 ore e del 7,2% a 48 ore ([Doma 2021](https://doi.org/10.23736/S0022-4707.20.11603-7)) | ●○○ |
 | Spalla | 15 nazionali: rotazione interna ridotta di circa il 21% dal lato dominante ([Koeble 2021](https://doi.org/10.1055/a-1023-4983)) | ●○○ |
 
@@ -51,7 +54,7 @@
 |---|---|---|---|
 | Carico per la forza | Carichi alti (da circa 80% del massimale) danno più forza ([Currier 2026](https://doi.org/10.1249/MSS.0000000000003897); [Carvalho 2022](https://doi.org/10.1139/apnm-2021-0515)) | ●●● | Regola |
 | Carico per la massa | Crescita simile con carichi molto diversi, se lo sforzo è sufficiente ([Carvalho 2022](https://doi.org/10.1139/apnm-2021-0515); [Lopez 2021](https://doi.org/10.1249/MSS.0000000000002585)) | ●●● | Regola |
-| Volume settimanale, massa | Più serie, più crescita, ma con guadagni sempre minori ([Pelland 2026](https://doi.org/10.1007/s40279-025-02344-w)). L'ACSM indica almeno 10 serie a settimana per muscolo ([Currier 2026](https://doi.org/10.1249/MSS.0000000000003897)) | ●●● per la direzione, ●●○ per il numero | Contesto |
+| Volume settimanale, massa | Più serie, più crescita, ma con guadagni sempre minori ([Pelland 2026](https://doi.org/10.1007/s40279-025-02344-w)). Nel preprint: 4 serie frazionarie a settimana bastano per un effetto misurabile, resa migliore tra 5 e 10, ancora buona tra 11 e 18, bassa oltre. L'ACSM indica almeno 10 serie a settimana per muscolo ([Currier 2026](https://doi.org/10.1249/MSS.0000000000003897)) | ●●● per la direzione, ●●○ per il numero | Contesto |
 | Volume **per seduta** | Oltre circa **2 serie dirette per la forza** e circa **11 serie frazionarie per la massa** il guadagno in più non è più distinguibile ([Remmert 2026](https://doi.org/10.1007/s40279-026-02590-6)) | ●●○ | Contesto |
 | Frequenza | Per la massa conta poco a parità di serie; per la forza aiuta un po' ([Pelland 2026](https://doi.org/10.1007/s40279-025-02344-w); [Schoenfeld 2019](https://doi.org/10.1080/02640414.2018.1555906)) | ●●○ | Contesto |
 | Cedimento | Non serve per la forza. Per la massa avvicinarsi aiuta, ma arrivarci del tutto non è dimostrato superiore ([Robinson 2024](https://doi.org/10.1007/s40279-024-02069-2); [Refalo 2023](https://doi.org/10.1007/s40279-022-01784-y)) | ●●○ | Regola: 1–3 ripetizioni di margine |
@@ -146,7 +149,7 @@ Ho fatto generare al motore attuale **540 schede di prova** (giocatore di Ultima
 
 ### 2.5 Principi troppo semplicistici
 
-- **«Un muscolo indiretto vale 0,5».** È una convenzione utile, non una misura: gli stessi autori avvertono che non deriva da dati ([Remmert 2026](https://doi.org/10.1007/s40279-026-02590-6)). Va usata per orientarsi, non per giudicare differenze di 1–2 serie.
+- **«Un muscolo indiretto vale 0,5».** È una convenzione utile, non una misura: gli stessi autori avvertono che non deriva da dati ([Remmert 2026](https://doi.org/10.1007/s40279-026-02590-6)). Va usata per orientarsi, non per giudicare differenze di 1–2 serie. Una loro stima esplorativa dà un peso più basso: circa un terzo per la massa e ancora meno per la forza.
 - **«10 serie, 14 se allenato».** Sono riferimenti. Le differenze tra persone sono reali e in parte si ripetono nel tempo ([Räntilä 2025](https://doi.org/10.1002/ejsc.70095)). Il volume che una persona sostiene davvero, già calcolato dall'app, è un punto di partenza migliore di un numero uguale per tutti.
 - **«Fermo = aggiungi una serie».** Per la massa è ragionevole; per la forza è più debole di un'esposizione in più o di un cambio di fascia.
 - **«48 ore bastano».** Per chi è abituato, spesso sì; nei 9 giocatori di Ultimate studiati no ([Doma 2021](https://doi.org/10.23736/S0022-4707.20.11603-7)). Conta l'abitudine: la seconda volta lo stesso lavoro lascia meno danni ([Doma 2023](https://doi.org/10.1519/JSC.0000000000004628)).
@@ -415,37 +418,24 @@ Ogni proposta indica **prove**, **rilevanza** e **beneficio**. Sono proposte: ne
 
 ### 7.1 Che cosa non ho potuto consultare
 
-- **Elicit:** l'accesso richiede un piano a pagamento. Non l'ho usato.
-- **Consensus:** piano gratuito, senza dettagli su disegno e risultati estratti.
-- **Wiley** (rivista *Scandinavian Journal of Medicine & Science in Sports*, tra le altre): il collegamento va autorizzato.
-- **Scopus, Web of Science, SPORTDiscus:** nessun accesso. SPORTDiscus è il più importante, perché contiene tesi e riviste sportive minori.
-- **Google Scholar:** nessun accesso diretto. Ho usato PubMed, Europe PMC, Crossref, OpenAlex e Consensus.
-- **Studi in cinese e giapponese:** possono esserci lavori sull'Ultimate mai tradotti, che non ho cercato nelle banche dati di quei Paesi.
+La ricerca usa **solo fonti gratuite**: PubMed, Europe PMC, Crossref, OpenAlex, J-STAGE, SportRxiv e archivi universitari. Restano fuori:
 
-### 7.2 Ricerche in cui puoi aiutarmi, in ordine di utilità
+- **Scopus, Web of Science, SPORTDiscus ed Elicit:** a pagamento. SPORTDiscus sarebbe il più utile, perché contiene tesi e riviste sportive minori.
+- **Archivi cinesi:** possono contenere lavori sull'Ultimate mai tradotti. Per il Giappone ho cercato in J-STAGE.
+- **Alcuni testi non scaricabili**, tra cui uno studio sui carichi di partita (Tatakasem 2024) e tesi di altre università.
+- **[Vachon 2021](https://doi.org/10.1080/17461391.2020.1736183):** solo il riassunto; il testo è a pagamento.
 
-| # | Argomento | Che cosa non riesco a verificare | Che cosa cercare e dove | A che cosa serve |
-|---|---|---|---|---|
-| 1 | **Fonti originali del documento 04** | Ribeiro 2024, García-Ramos 2019, Rocha Nóbrega 2022, Martikainen 2025, Yoon 2020, Ramos-Cano 2022, Jenner 2025, González-García 2024, Washif 2024, Owoeye 2020 | Le tue ricerche originali su Consensus e Perplexity: bastano i **link o i titoli completi** | Chiudere la verifica; la stima del massimale dipende in parte da questi studi |
-| 2 | **Volume per seduta** | Metodo e intervalli dello studio Remmert 2026 | PDF completo, DOI 10.1007/s40279-026-02590-6 (Springer, accesso universitario) | Decidere M1 con più sicurezza |
-| 3 | **Volume settimanale** | Curve per muscolo e livello, Pelland 2026 | PDF, DOI 10.1007/s40279-025-02344-w | Riferimenti di volume per M2 |
-| 4 | **Ultimate e ruoli** | Studi di Raya-González e Tatakasem su ruoli e carichi | PDF, DOI 10.1016/j.scispo.2020.02.014 e 10.7752/jpes.2024.05149 | Schede diverse per handler e cutter |
-| 5 | **Ultimate, programmi di allenamento** | Se esistono studi di intervento non indicizzati | SPORTDiscus, Scholar, ProQuest: `("ultimate frisbee" OR "flying disc") AND (training OR intervention OR strength OR plyometric) AND (thesis OR randomized)`; in cinese `极限飞盘 训练 干预`, in giapponese `アルティメット トレーニング 効果` | Unica via per avere prove dirette |
-| 6 | **Tornei di più partite** | Riduzione e recupero con 3–4 partite al giorno | Elicit o Consensus: *“How should team-sport athletes taper and recover for multi-match tournaments with several games per day?”* | M12 e avvisi in settimana di torneo |
-| 7 | **Forza e massa in atleti che giocano** | Volume tollerato con 2–3 allenamenti in campo | *“What resistance training volume can in-season team-sport athletes tolerate without impairing sprint or jump performance?”* | Limite superiore del volume |
-| 8 | **Prevenzione sui layout** | Spalla, costole, commozioni da tuffo | *“diving OR layout injury mechanism ultimate volleyball goalkeeper shoulder prevention programme”* | M10, parte alta |
-| 9 | **Riduzione prima della gara** | Protocolli dei 14 studi di Vachon 2021 | PDF, DOI 10.1080/17461391.2020.1736183 | Percentuali e giorni più precisi |
+### 7.2 In che cosa puoi aiutarmi
 
-### 7.3 Accessi e informazioni che farebbero la differenza
-
-1. **Un accesso universitario o bibliotecario** a Springer, Wiley, Taylor & Francis e Wolters Kluwer: è l'aiuto con il miglior rapporto tra sforzo e risultato. Puoi scaricare i PDF e caricarli qui.
-2. **Elicit con piano adatto**, se già lo hai: utile per estrarre in tabella i protocolli di decine di studi.
-3. **Il collegamento Wiley** da autorizzare nelle impostazioni dei connettori.
-4. **Una tua preferenza**, che nessuno studio può decidere: a parità di tempo, quanto deve pesare la massa muscolare rispetto alla prestazione, e in quali mesi?
+| # | Argomento | Che cosa manca | A che cosa serve |
+|---|---|---|---|
+| 1 | **Fonti originali del documento 04** | Ribeiro 2024, García-Ramos 2019, Rocha Nóbrega 2022, Martikainen 2025, Yoon 2020, Ramos-Cano 2022, Jenner 2025, González-García 2024, Washif 2024, Owoeye 2020: bastano i **link o i titoli completi** delle tue ricerche originali | Chiudere la verifica; la stima del massimale dipende in parte da questi studi |
+| 2 | **Una tua preferenza** | A parità di tempo, quanto deve pesare la massa muscolare rispetto alla prestazione, e in quali mesi? Nessuno studio può deciderlo | Decidere M2 |
+| 3 | **Contatti nell'Ultimate** | Preparatori o federazioni con programmi o dati non pubblicati | Prove dirette, oggi quasi assenti |
 
 I PDF protetti da copyright si leggono e si riassumono, ma **non vanno salvati nel repository**.
 
-### 7.4 Prossimo giro di ricerca possibile anche senza aiuti
+### 7.3 Prossimo giro di ricerca possibile anche senza aiuti
 
 - Lettura completa dei 54 studi ad accesso aperto già individuati, a partire da Cowley 2026, Thurlow 2024, Havers 2026, Naderi 2024 e Van Hooren 2024.
 - Tabella dei protocolli di riscaldamento preventivo (esercizi, minuti, frequenza) per progettare M10.
@@ -455,10 +445,12 @@ I PDF protetti da copyright si leggono e si riassumono, ma **non vanno salvati n
 
 ## 8. Bibliografia verificabile
 
-Ogni voce è stata controllata nei registri ufficiali (PubMed o Crossref): titolo, autori, anno, rivista e DOI vengono da lì. Nessuna risulta ritirata al 26 dicembre 2026 (Crossref e OpenAlex). **T** = testo completo consultato, in tutto o nelle parti rilevanti; **A** = letto solo l'abstract. «Correzione» = esiste una rettifica pubblicata.
+Ogni voce è stata controllata nei registri ufficiali (PubMed o Crossref): titolo, autori, anno, rivista e DOI vengono da lì. Nessuna risulta ritirata al 26 dicembre 2026 (Crossref e OpenAlex). **T** = testo completo consultato, in tutto o nelle parti rilevanti; **A** = letto solo l'abstract. «Correzione» = esiste una rettifica pubblicata. Gli studi aggiunti dopo stanno nella [banca dati](ricerca/STUDI.md).
 
 ### Ultimate: studi diretti
 
+- Abu Talip e altri. *Borneo Ultimate Frisbee Team: Agility and Speed in Relation with Playing Position.* Journal of Borneo-Kalimantan, 2019. [10.33736/jbk.1498.2019](https://doi.org/10.33736/jbk.1498.2019) · accesso aperto · **T**
+- Becerra Patiño e altri. *Efecto de un programa de entrenamiento pliométrico sobre la capacidad de salto en una muestra de juga-dores colombianos de ultimate Frisbee (18-35 años) (Effect of a plyometric training program on jumping ability in a sample of Colombian ultimate Frisbee play-ers (18-35 years old)).* Retos, 2023. [10.47197/retos.v48.96093](https://doi.org/10.47197/retos.v48.96093) · accesso aperto · **A**
 - Connor, Berkelmans, Doma. *Examining the Talent Selection Determinants of Ultimate Frisbee Players Selected Into a National Youth Team.* International Journal of Sports Physiology and Performance, 2023; 18(11):1263-1268. [10.1123/ijspp.2022-0309](https://doi.org/10.1123/ijspp.2022-0309) · PMID 37611912 · **A**
 - Doma, Burt, Connor. *The acute effect of a multi-modal plyometric training session on field-specific performance measures.* The Journal of Sports Medicine and Physical Fitness, 2021; 61(7). [10.23736/S0022-4707.20.11603-7](https://doi.org/10.23736/S0022-4707.20.11603-7) · PMID 34296839 · **A**
 - Fajardo Pulido, Lystad. *Epidemiology of Injuries in Ultimate (Frisbee): A Systematic Review.* Sports, 2020; 8(12):168. [10.3390/sports8120168](https://doi.org/10.3390/sports8120168) · PMID 33371441 · accesso aperto · **T**
@@ -485,10 +477,10 @@ Ogni voce è stata controllata nei registri ufficiali (PubMed o Crossref): titol
 - Hermann, Mohan, Enes e altri. *Without Fail: Muscular Adaptations in Single-Set Resistance Training Performed to Failure or with Repetitions-in-Reserve.* Medicine & Science in Sports & Exercise, 2025; 57(9):2021-2031. [10.1249/MSS.0000000000003728](https://doi.org/10.1249/MSS.0000000000003728) · PMID 40249908 · **A**
 - Lopez, Radaelli, Taaffe e altri. *Resistance Training Load Effects on Muscle Hypertrophy and Strength Gain: Systematic Review and Network Meta-analysis.* Medicine & Science in Sports & Exercise, 2021; 53(6):1206-1216. [10.1249/MSS.0000000000002585](https://doi.org/10.1249/MSS.0000000000002585) · PMID 33433148 · accesso aperto · **A** · Correzione
 - Pareja-Blanco, Rodríguez-Rosell, Sánchez-Medina e altri. *Effect of Movement Velocity during Resistance Training on Neuromuscular Performance.* International Journal of Sports Medicine, 2014; 35(11):916-924. [10.1055/s-0033-1363985](https://doi.org/10.1055/s-0033-1363985) · PMID 24886926 · **A**
-- Pelland, Remmert, Robinson e altri. *The Resistance Training Dose Response: Meta-Regressions Exploring the Effects of Weekly Volume and Frequency on Muscle Hypertrophy and Strength Gains.* Sports Medicine, 2026; 56(2):481-505. [10.1007/s40279-025-02344-w](https://doi.org/10.1007/s40279-025-02344-w) · PMID 41343037 · **A**
+- Pelland, Remmert, Robinson e altri. *The Resistance Training Dose Response: Meta-Regressions Exploring the Effects of Weekly Volume and Frequency on Muscle Hypertrophy and Strength Gains.* Sports Medicine, 2026; 56(2):481-505. [10.1007/s40279-025-02344-w](https://doi.org/10.1007/s40279-025-02344-w) · PMID 41343037 · **A**, e preprint gratuito in parte
 - Plotkin, Coleman, Van Every e altri. *Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations.* PeerJ, 2022; 10:e14142. [10.7717/peerj.14142](https://doi.org/10.7717/peerj.14142) · PMID 36199287 · accesso aperto · **A**
 - Refalo, Helms, Trexler e altri. *Influence of Resistance Training Proximity-to-Failure on Skeletal Muscle Hypertrophy: A Systematic Review with Meta-analysis.* Sports Medicine, 2023; 53(3):649-665. [10.1007/s40279-022-01784-y](https://doi.org/10.1007/s40279-022-01784-y) · PMID 36334240 · accesso aperto · **A**
-- Remmert, Pelland, Robinson e altri. *Is There Too Much of a Good Thing? Meta-regressions of the Effect of Per-Session Volume on Hypertrophy and Strength: A Systematic Review.* Sports Medicine, 2026. [10.1007/s40279-026-02590-6](https://doi.org/10.1007/s40279-026-02590-6) · PMID 43155272 · **A**
+- Remmert, Pelland, Robinson e altri. *Is There Too Much of a Good Thing? Meta-regressions of the Effect of Per-Session Volume on Hypertrophy and Strength: A Systematic Review.* Sports Medicine, 2026. [10.1007/s40279-026-02590-6](https://doi.org/10.1007/s40279-026-02590-6) · PMID 43155272 · **A**, e preprint gratuito in parte
 - Roberts, Nuckols, Krieger. *Sex Differences in Resistance Training: A Systematic Review and Meta-Analysis.* Journal of Strength and Conditioning Research, 2020; 34(5):1448-1460. [10.1519/JSC.0000000000003521](https://doi.org/10.1519/JSC.0000000000003521) · PMID 32218059 · **A**
 - Robinson, Pelland, Remmert e altri. *Exploring the Dose–Response Relationship Between Estimated Resistance Training Proximity to Failure, Strength Gain, and Muscle Hypertrophy: A Series of Meta-Regressions.* Sports Medicine, 2024; 54(9):2209-2231. [10.1007/s40279-024-02069-2](https://doi.org/10.1007/s40279-024-02069-2) · PMID 38970765 · **A**
 - Räntilä, Halonen, Tiainen e altri. *Repeated Resistance Training Reveals the Reproducibility of Muscle Strength and Size Responses Within Individuals.* European Journal of Sport Science, 2025; 25(12):e70095. [10.1002/ejsc.70095](https://doi.org/10.1002/ejsc.70095) · PMID 41307987 · accesso aperto · **A**

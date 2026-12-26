@@ -1,0 +1,1443 @@
+[
+ {
+  "id": "ultimate",
+  "nome": "Ultimate",
+  "per": "Chi gioca a Ultimate, handler o cutter",
+  "provaDiretta": "poche. Ci sono studi diretti su richieste, infortuni e pochi interventi; nessuno prova che la palestra migliori la prestazione in partita",
+  "esigenze": [
+   "Scatti brevi ripetuti con recuperi incompleti: circa 17 sprint a partita e 82% del battito massimo",
+   "Tagli ampi, in media di circa 94 gradi: serve frenare e ripartire",
+   "Salto in corsa su una gamba, spesso conteso",
+   "Tornei con più partite in 2-3 giorni",
+   "Infortuni soprattutto a coscia, caviglia e ginocchio; spalla in chi lancia e si tuffa"
+  ],
+  "priorita": [
+   "Forza delle gambe",
+   "Salto e accelerazione",
+   "Frenata e cambio di direzione",
+   "Prevenzione di coscia, inguine, ginocchio, caviglia",
+   "Trazioni, spinte e spalla",
+   "Resistenza, di solito in campo"
+  ],
+  "settimana": {
+   "sedute": "2-3 (1-2 in stagione)",
+   "forza": "2 giorni di gambe, 3-6 serie pesanti per movimento a settimana",
+   "salti": "60-120 contatti a settimana",
+   "sprint": "1-2 volte, in campo quando si può",
+   "massa": "3-6 serie per i gruppi della parte alta, 5-9 per le gambe: mantiene o fa crescere piano"
+  },
+  "principi": [
+   "forza-carico",
+   "forza-volume",
+   "esplosivo-combina",
+   "salti-dose",
+   "sprint",
+   "cambio-direzione",
+   "frenata",
+   "una-gamba",
+   "lancio",
+   "resistenza-mezzi",
+   "prev-riscaldamento",
+   "prev-forza",
+   "prev-ischiocrurali",
+   "prev-adduttori",
+   "prev-ginocchio",
+   "prev-caviglia",
+   "prev-spalla",
+   "stag-mantenere",
+   "stag-gara",
+   "stag-torneo",
+   "stag-dopo",
+   "stag-caldo"
+  ],
+  "prevenzione": [
+   "Riscaldamento neuromuscolare 10-20 minuti prima di ogni allenamento di campo",
+   "Ischiocrurali 1-2 volte a settimana",
+   "Adduttori 2-3 volte in preparazione, 1 in stagione",
+   "Equilibrio e atterraggi 2 o più volte a settimana",
+   "Spalla e scapola 2 volte a settimana"
+  ],
+  "stagione": {
+   "fuori stagione": "2-4 sedute per costruire forza e, se interessa, massa; pochi salti, tecnica",
+   "preparazione": "2-3 sedute con forza pesante più salti e sprint; adduttori 2-3 volte; resistenza specifica",
+   "stagione": "1-2 sedute brevi, carico alto, 1-3 serie, pochi salti",
+   "gara": "Volume dimezzato negli ultimi 3-14 giorni, ultima seduta pesante di gambe almeno 48-72 ore prima",
+   "torneo": "Niente pesi; riscaldarsi di nuovo dopo ogni pausa lunga; prima seduta dopo 2-3 giorni, leggera"
+  },
+  "attenzioni": [
+   "Handler e cutter: i cutter saltano e scattano di più in uno studio su 40 uomini, un altro su 16 non trova differenze. Una scheda diversa per ruolo è una scelta, non un obbligo",
+   "I salti a una gamba in corsa si aggiungono solo dopo una buona base"
+  ],
+  "lacune": [
+   "Nessuno studio randomizzato su palestra e prestazione",
+   "Nessuno studio sulla palestra e la distanza del lancio",
+   "Poche prove sulle donne e sui tornei di più giorni"
+  ],
+  "fonti": [
+   "krustrup",
+   "palmer",
+   "slaughter",
+   "connor",
+   "hernandez",
+   "borneo",
+   "fajardo",
+   "hess",
+   "spiaggia",
+   "malesia",
+   "giapponeortopedia",
+   "sharifi",
+   "doma21",
+   "koeble",
+   "kajiki",
+   "morri",
+   "giapponessg",
+   "becerra",
+   "kalipso",
+   "fartlek",
+   "sasakawa"
+  ],
+  "esempio": [
+   {
+    "nome": "Gambe e salti",
+    "esercizi": [
+     {"esercizio": "cmj", "serie": 3, "ripetizioni": [3, 3]},
+     {"esercizio": "pogo_jump", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "back_squat", "serie": 3, "ripetizioni": [3, 6], "rpe": 8},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [5, 8], "rpe": 8},
+     {"esercizio": "copenhagen_plank", "serie": 2, "secondi": [20, 30], "perLato": true},
+     {"esercizio": "single_leg_balance", "serie": 2, "secondi": [30, 30], "perLato": true},
+     {"esercizio": "pallof_press", "serie": 2, "ripetizioni": [8, 12], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Alta e tronco",
+    "esercizi": [
+     {"esercizio": "medball_rotational_throw", "serie": 3, "ripetizioni": [4, 4], "perLato": true},
+     {"esercizio": "pull_up", "serie": 3, "ripetizioni": [4, 8], "rpe": 8},
+     {"esercizio": "db_bench_press", "serie": 3, "ripetizioni": [6, 10], "rpe": 8},
+     {"esercizio": "chest_supported_row", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "band_external_rotation", "serie": 2, "ripetizioni": [12, 20], "perLato": true},
+     {"esercizio": "suitcase_carry", "serie": 2, "secondi": [20, 30], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Una gamba e frenata",
+    "esercizi": [
+     {"esercizio": "lateral_bound", "serie": 4, "ripetizioni": [3, 3], "perLato": true},
+     {"esercizio": "decel_stick", "serie": 3, "ripetizioni": [3, 3]},
+     {"esercizio": "bulgarian_split_squat", "serie": 3, "ripetizioni": [5, 8], "perLato": true, "rpe": 8},
+     {"esercizio": "nordic_curl", "serie": 2, "ripetizioni": [3, 6]},
+     {"esercizio": "copenhagen_adduction", "serie": 2, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "single_leg_calf_raise", "serie": 3, "ripetizioni": [8, 15], "perLato": true}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    3
+   ],
+   "serieGruppiGrandi": [
+    3,
+    10
+   ],
+   "contatti": [
+    60,
+    120
+   ]
+  }
+ },
+ {
+  "id": "ultimate-massa",
+  "nome": "Ultimate più massa muscolare",
+  "per": "Chi gioca e vuole anche crescere",
+  "provaDiretta": "nessuna. Nessuno studio dice come dividere il volume tra i due obiettivi",
+  "esigenze": [
+   "Le stesse esigenze dell'Ultimate",
+   "Più serie per petto, schiena, spalle, braccia e gambe senza arrivare stanchi in campo"
+  ],
+  "priorita": [
+   "Forza e salti delle gambe (non si tagliano)",
+   "Volume della parte alta",
+   "Prevenzione",
+   "Volume extra delle gambe solo fuori stagione"
+  ],
+  "settimana": {
+   "sedute": "3-4",
+   "forza": "come l'Ultimate",
+   "salti": "40-100 contatti a settimana",
+   "massa": "10-12 serie per petto, schiena e braccia, 8 o più per le gambe, contando a metà le indirette",
+   "sprint": "1-2 volte in campo"
+  },
+  "principi": [
+   "massa-volume",
+   "massa-seduta",
+   "massa-carico",
+   "massa-sforzo",
+   "massa-esercizi",
+   "forza-carico",
+   "esplosivo-combina",
+   "salti-dose",
+   "resistenza-e-pesi",
+   "tempo-superset",
+   "prev-ischiocrurali",
+   "prev-adduttori",
+   "rec-proteine",
+   "stag-mantenere",
+   "stag-gara"
+  ],
+  "prevenzione": [
+   "Riscaldamento neuromuscolare 10-20 minuti prima di ogni allenamento di campo",
+   "Ischiocrurali 1-2 volte a settimana",
+   "Adduttori 2-3 volte in preparazione, 1 in stagione",
+   "Equilibrio e atterraggi 2 o più volte a settimana",
+   "Spalla e scapola 2 volte a settimana"
+  ],
+  "stagione": {
+   "fuori stagione": "Il momento per la massa: 3-4 sedute, volume in crescita",
+   "preparazione": "2-3 sedute con forza pesante più salti e sprint; adduttori 2-3 volte; resistenza specifica",
+   "stagione": "Volume di mantenimento; la massa si conserva con poche serie se il carico resta alto",
+   "gara": "Volume dimezzato negli ultimi 3-14 giorni, ultima seduta pesante di gambe almeno 48-72 ore prima"
+  },
+  "attenzioni": [
+   "Con sedute da 60 minuti la parte alta resta facilmente sotto le 10 serie: servono superset tra muscoli opposti o una seduta in più",
+   "Una crescita molto marcata potrebbe rallentare lo sprint: è un ragionamento di esperti, non una prova"
+  ],
+  "lacune": [
+   "Volume massimo sostenibile con 2-3 allenamenti di campo: sconosciuto"
+  ],
+  "fonti": [
+   "vanhooren",
+   "schumann",
+   "superset",
+   "minimodose",
+   "pelland"
+  ],
+  "esempio": [
+   {
+    "nome": "Gambe pesanti e salti",
+    "esercizi": [
+     {"esercizio": "cmj", "serie": 3, "ripetizioni": [3, 3]},
+     {"esercizio": "pogo_jump", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "back_squat", "serie": 4, "ripetizioni": [4, 6], "rpe": 8},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [6, 8], "rpe": 8},
+     {"esercizio": "leg_curl", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "standing_calf_raise", "serie": 3, "ripetizioni": [8, 15]},
+     {"esercizio": "copenhagen_plank", "serie": 2, "secondi": [20, 30], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Alta A",
+    "esercizi": [
+     {"esercizio": "barbell_bench_press", "serie": 4, "ripetizioni": [5, 8], "rpe": 8},
+     {"esercizio": "pull_up", "serie": 3, "ripetizioni": [5, 8], "rpe": 8},
+     {"esercizio": "incline_db_press", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "seated_cable_row", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "lateral_raise", "serie": 3, "ripetizioni": [12, 15]},
+     {"esercizio": "overhead_triceps_ext", "serie": 3, "ripetizioni": [10, 12]},
+     {"esercizio": "barbell_curl", "serie": 3, "ripetizioni": [8, 12]}
+    ]
+   },
+   {
+    "nome": "Gambe a una gamba e frenata",
+    "esercizi": [
+     {"esercizio": "lateral_bound", "serie": 3, "ripetizioni": [3, 3], "perLato": true},
+     {"esercizio": "decel_stick", "serie": 3, "ripetizioni": [3, 3]},
+     {"esercizio": "bulgarian_split_squat", "serie": 4, "ripetizioni": [6, 8], "perLato": true},
+     {"esercizio": "hip_thrust", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "nordic_curl", "serie": 2, "ripetizioni": [3, 6]},
+     {"esercizio": "single_leg_balance", "serie": 2, "secondi": [30, 30], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Alta B",
+    "esercizi": [
+     {"esercizio": "db_shoulder_press", "serie": 3, "ripetizioni": [6, 10], "rpe": 8},
+     {"esercizio": "chest_supported_row", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "db_bench_press", "serie": 3, "ripetizioni": [8, 10]},
+     {"esercizio": "lat_pulldown", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "hammer_curl", "serie": 3, "ripetizioni": [8, 12], "perLato": true},
+     {"esercizio": "triceps_pushdown", "serie": 3, "ripetizioni": [10, 15]},
+     {"esercizio": "band_external_rotation", "serie": 2, "ripetizioni": [12, 20], "perLato": true}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    3,
+    4
+   ],
+   "serieGruppiGrandi": [
+    8,
+    14
+   ],
+   "contatti": [
+    40,
+    100
+   ]
+  }
+ },
+ {
+  "id": "campo",
+  "nome": "Sport di campo: calcio, hockey, rugby a 7, calcio a 5",
+  "per": "Chi corre molto, frena e cambia direzione",
+  "provaDiretta": "sì, è la famiglia più studiata, soprattutto il calcio",
+  "esigenze": [
+   "Molte corse veloci e, quasi sempre, più frenate intense che accelerazioni",
+   "Da 7-10 km a partita nel calcio a circa 1,5 km molto intensi nel rugby a 7",
+   "Coscia, inguine, ginocchio e caviglia a rischio"
+  ],
+  "priorita": [
+   "Forza delle gambe",
+   "Sprint e velocità massima",
+   "Ischiocrurali e adduttori",
+   "Frenata e tagli",
+   "Resistenza intermittente"
+  ],
+  "settimana": {
+   "sedute": "2 (1 in stagione piena)",
+   "forza": "3-6 serie pesanti per movimento a settimana",
+   "salti": "40-100 contatti a settimana",
+   "sprint": "1-2 volte",
+   "massa": "3-12 serie per muscolo: mantenimento, o crescita lenta"
+  },
+  "principi": [
+   "forza-carico",
+   "forza-volume",
+   "esplosivo-combina",
+   "sprint",
+   "frenata",
+   "cambio-direzione",
+   "resistenza-mezzi",
+   "resistenza-e-pesi",
+   "prev-riscaldamento",
+   "prev-ischiocrurali",
+   "prev-adduttori",
+   "prev-ginocchio",
+   "prev-caviglia",
+   "stag-mantenere",
+   "stag-gara",
+   "stag-dopo"
+  ],
+  "prevenzione": [
+   "Riscaldamento neuromuscolare 10-20 minuti prima di ogni allenamento di campo",
+   "Ischiocrurali 1-2 volte a settimana",
+   "Adduttori 2-3 volte in preparazione, 1 in stagione",
+   "Equilibrio e atterraggi 2 o più volte a settimana"
+  ],
+  "stagione": {
+   "fuori stagione": "2-4 sedute per costruire forza e, se interessa, massa; pochi salti, tecnica",
+   "preparazione": "2-3 sedute con forza pesante più salti e sprint; adduttori 2-3 volte; resistenza specifica",
+   "stagione": "1-2 sedute brevi, carico alto, 1-3 serie, pochi salti",
+   "gara": "Volume dimezzato negli ultimi 3-14 giorni, ultima seduta pesante di gambe almeno 48-72 ore prima"
+  },
+  "attenzioni": [
+   "Nel rugby servono anche forza della parte alta e preparazione al contatto"
+  ],
+  "lacune": [
+   "Meno studi sulle donne e sull'hockey"
+  ],
+  "fonti": [
+   "giochidemerito",
+   "donnerichieste",
+   "oliver",
+   "calciodose",
+   "multicalcio",
+   "fifa",
+   "haroy",
+   "calciodonne",
+   "stagionecalcio",
+   "congestione",
+   "recuperopartita",
+   "ordinecalcio",
+   "ssg",
+   "hiitsquadra",
+   "frenata"
+  ],
+  "esempio": [
+   {
+    "nome": "Seduta A",
+    "esercizi": [
+     {"esercizio": "pogo_jump", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "acceleration_sprint", "serie": 4, "ripetizioni": [1, 1], "nota": "tratti da 10-20 m"},
+     {"esercizio": "trap_bar_deadlift", "serie": 3, "ripetizioni": [3, 5], "rpe": 8},
+     {"esercizio": "bulgarian_split_squat", "serie": 3, "ripetizioni": [5, 8], "perLato": true},
+     {"esercizio": "nordic_curl", "serie": 2, "ripetizioni": [3, 6]},
+     {"esercizio": "copenhagen_plank", "serie": 2, "secondi": [20, 30], "perLato": true},
+     {"esercizio": "pull_up", "serie": 3, "ripetizioni": [5, 8]}
+    ]
+   },
+   {
+    "nome": "Seduta B",
+    "esercizi": [
+     {"esercizio": "box_jump", "serie": 3, "ripetizioni": [4, 4]},
+     {"esercizio": "front_squat", "serie": 3, "ripetizioni": [4, 6], "rpe": 8},
+     {"esercizio": "single_leg_rdl", "serie": 3, "ripetizioni": [6, 10], "perLato": true},
+     {"esercizio": "decel_stick", "serie": 3, "ripetizioni": [3, 3]},
+     {"esercizio": "push_up", "serie": 3, "ripetizioni": [8, 15]},
+     {"esercizio": "side_plank", "serie": 2, "secondi": [20, 40], "perLato": true},
+     {"esercizio": "single_leg_calf_raise", "serie": 2, "ripetizioni": [8, 15], "perLato": true}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    1,
+    2
+   ],
+   "serieGruppiGrandi": [
+    3,
+    12
+   ],
+   "contatti": [
+    40,
+    100
+   ]
+  }
+ },
+ {
+  "id": "palazzetto",
+  "nome": "Sport con molti salti: basket, pallamano, pallavolo",
+  "per": "Chi salta, atterra e si sposta in poco spazio",
+  "provaDiretta": "sì per basket e pallamano; meno per la pallavolo",
+  "esigenze": [
+   "Molti salti e atterraggi, spesso su una gamba",
+   "Spostamenti laterali e frenate in pochi metri",
+   "Ginocchio e caviglia i più colpiti; spalla nella pallamano"
+  ],
+  "priorita": [
+   "Forza delle gambe",
+   "Salto e forza reattiva",
+   "Atterraggio e spostamento laterale",
+   "Caviglia e ginocchio",
+   "Spalla per chi tira o schiaccia"
+  ],
+  "settimana": {
+   "sedute": "2-3 (1-2 in stagione)",
+   "forza": "3-6 serie pesanti per movimento a settimana",
+   "salti": "40-100 contatti a settimana: molti salti arrivano già dallo sport",
+   "sprint": "1 volta, tratti di 5-20 m",
+   "massa": "3-8 serie per muscolo: mantenimento o crescita lenta"
+  },
+  "principi": [
+   "forza-carico",
+   "esplosivo-combina",
+   "salti-dose",
+   "potenza-carichi",
+   "una-gamba",
+   "frenata",
+   "cambio-direzione",
+   "lancio",
+   "prev-riscaldamento",
+   "prev-ginocchio",
+   "prev-caviglia",
+   "prev-spalla",
+   "stag-mantenere",
+   "stag-gara"
+  ],
+  "prevenzione": [
+   "Riscaldamento neuromuscolare 10-20 minuti",
+   "Equilibrio e atterraggi 2 o più volte a settimana",
+   "Spalla 2 volte a settimana per tiro e schiacciata",
+   "Tenute e calf raise pesanti per abituare i tendini"
+  ],
+  "stagione": {
+   "fuori stagione": "2-4 sedute per costruire forza e, se interessa, massa; pochi salti, tecnica",
+   "preparazione": "2-3 sedute con forza pesante più salti e sprint; adduttori 2-3 volte; resistenza specifica",
+   "stagione": "1-2 sedute brevi, carico alto, 1-3 serie, pochi salti",
+   "gara": "Volume dimezzato negli ultimi 3-14 giorni, ultima seduta pesante di gambe almeno 48-72 ore prima"
+  },
+  "attenzioni": [
+   "Prima di aggiungere salti si contano quelli già fatti in allenamento"
+  ],
+  "lacune": [
+   "Pochi protocolli specifici per la pallavolo",
+   "Il lavoro per i tendini è una scelta pratica, non studiata qui"
+  ],
+  "fonti": [
+   "pliobasket",
+   "pallamanorichieste",
+   "pallamano",
+   "spalla",
+   "lancio",
+   "pallavolosalti",
+   "pallavolostabilita",
+   "palazzetto",
+   "basketinfortuni",
+   "wuplio",
+   "basket3",
+   "frenata",
+   "pliodonne"
+  ],
+  "esempio": [
+   {
+    "nome": "Seduta A",
+    "esercizi": [
+     {"esercizio": "cmj", "serie": 3, "ripetizioni": [4, 4]},
+     {"esercizio": "back_squat", "serie": 3, "ripetizioni": [3, 6], "rpe": 8},
+     {"esercizio": "pull_up", "serie": 3, "ripetizioni": [5, 8]},
+     {"esercizio": "single_leg_hop_hold", "serie": 2, "ripetizioni": [3, 3], "perLato": true},
+     {"esercizio": "band_external_rotation", "serie": 2, "ripetizioni": [12, 20], "perLato": true},
+     {"esercizio": "standing_calf_raise", "serie": 3, "ripetizioni": [8, 12]}
+    ]
+   },
+   {
+    "nome": "Seduta B",
+    "esercizi": [
+     {"esercizio": "lateral_bound", "serie": 3, "ripetizioni": [3, 3], "perLato": true},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [5, 8], "rpe": 8},
+     {"esercizio": "db_bench_press", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "lateral_lunge", "serie": 2, "ripetizioni": [6, 10], "perLato": true},
+     {"esercizio": "single_leg_balance", "serie": 2, "secondi": [30, 30], "perLato": true},
+     {"esercizio": "ab_rollout", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "prone_ytw", "serie": 2, "ripetizioni": [10, 15]}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    3
+   ],
+   "serieGruppiGrandi": [
+    3,
+    8
+   ],
+   "contatti": [
+    40,
+    100
+   ]
+  }
+ },
+ {
+  "id": "racchetta",
+  "nome": "Sport di racchetta: tennis, padel, badminton, squash",
+  "per": "Chi alterna scatti brevi e colpi ripetuti da un lato",
+  "provaDiretta": "poche, su salti, richieste e servizio nel tennis",
+  "esigenze": [
+   "Scatti e frenate di pochi metri in ogni direzione",
+   "Colpi ripetuti dallo stesso lato",
+   "Le richieste di fiato cambiano molto da sport a sport"
+  ],
+  "priorita": [
+   "Forza delle gambe e spostamento laterale",
+   "Rotazione veloce",
+   "Spalla e avambraccio",
+   "Salti brevi"
+  ],
+  "settimana": {
+   "sedute": "2",
+   "forza": "3-6 serie pesanti per movimento a settimana",
+   "salti": "40-100 contatti a settimana",
+   "sprint": "tratti di 3-10 m, 1 volta",
+   "massa": "3-9 serie per muscolo: mantenimento o crescita lenta"
+  },
+  "principi": [
+   "forza-carico",
+   "esplosivo-combina",
+   "salti-dose",
+   "lancio",
+   "core",
+   "una-gamba",
+   "cambio-direzione",
+   "prev-spalla",
+   "prev-caviglia",
+   "stag-mantenere"
+  ],
+  "prevenzione": [
+   "Spalla e scapola 2 volte a settimana",
+   "Equilibrio e atterraggi",
+   "Adduttori 1-2 volte"
+  ],
+  "stagione": {
+   "fuori stagione": "2-4 sedute per costruire forza e, se interessa, massa; pochi salti, tecnica",
+   "preparazione": "2-3 sedute con forza pesante più salti e sprint; adduttori 2-3 volte; resistenza specifica",
+   "stagione": "1-2 sedute brevi, carico alto, 1-3 serie, pochi salti",
+   "gara": "Volume dimezzato negli ultimi 3-14 giorni, ultima seduta pesante di gambe almeno 48-72 ore prima"
+  },
+  "attenzioni": [
+   "Il solo core non aumenta in modo certo la velocità del servizio"
+  ],
+  "lacune": [
+   "Quasi nessuno studio sul padel",
+   "Prevenzione poco studiata"
+  ],
+  "fonti": [
+   "racchetta",
+   "serviziotennis",
+   "plioalta",
+   "sportsalute"
+  ],
+  "esempio": [
+   {
+    "nome": "Seduta A",
+    "esercizi": [
+     {"esercizio": "skater_jump", "serie": 3, "ripetizioni": [4, 4], "perLato": true},
+     {"esercizio": "goblet_squat", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "one_arm_db_row", "serie": 3, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "medball_rotational_throw", "serie": 3, "ripetizioni": [4, 4], "perLato": true},
+     {"esercizio": "band_external_rotation", "serie": 2, "ripetizioni": [12, 20], "perLato": true},
+     {"esercizio": "copenhagen_plank", "serie": 2, "secondi": [20, 20], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Seduta B",
+    "esercizi": [
+     {"esercizio": "pogo_jump", "serie": 3, "ripetizioni": [8, 10]},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [6, 8]},
+     {"esercizio": "db_bench_press", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "lateral_lunge", "serie": 3, "ripetizioni": [6, 10], "perLato": true},
+     {"esercizio": "cable_chop", "serie": 2, "ripetizioni": [8, 12], "perLato": true},
+     {"esercizio": "wrist_curl", "serie": 2, "ripetizioni": [12, 20], "perLato": true}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    2
+   ],
+   "serieGruppiGrandi": [
+    3,
+    9
+   ],
+   "contatti": [
+    40,
+    100
+   ]
+  }
+ },
+ {
+  "id": "atleta",
+  "nome": "Atleta in generale",
+  "per": "Chi fa sport e vuole una base fisica completa",
+  "provaDiretta": "sì, come insieme di sport diversi",
+  "esigenze": [
+   "Forza, potenza, velocità e resistenza in proporzioni diverse",
+   "Tempo ed energie già usati dallo sport"
+  ],
+  "priorita": [
+   "Forza di base",
+   "Potenza",
+   "La qualità che manca di più",
+   "Prevenzione della zona più colpita nel proprio sport"
+  ],
+  "settimana": {
+   "sedute": "2-3",
+   "forza": "3-6 serie pesanti per movimento a settimana",
+   "salti": "40-100 contatti a settimana",
+   "massa": "3-9 serie per muscolo: mantenimento o crescita lenta"
+  },
+  "principi": [
+   "forza-carico",
+   "forza-volume",
+   "forza-ordine",
+   "esplosivo-combina",
+   "potenza-carichi",
+   "una-gamba",
+   "core",
+   "resistenza-e-pesi",
+   "prev-forza",
+   "prev-riscaldamento",
+   "stag-mantenere",
+   "stag-gara",
+   "costanza",
+   "differenze"
+  ],
+  "prevenzione": [
+   "Riscaldamento neuromuscolare",
+   "La zona più colpita nel proprio sport"
+  ],
+  "stagione": {
+   "fuori stagione": "2-4 sedute per costruire forza e, se interessa, massa; pochi salti, tecnica",
+   "preparazione": "2-3 sedute con forza pesante più salti e sprint; adduttori 2-3 volte; resistenza specifica",
+   "stagione": "1-2 sedute brevi, carico alto, 1-3 serie, pochi salti",
+   "gara": "Volume dimezzato negli ultimi 3-14 giorni, ultima seduta pesante di gambe almeno 48-72 ore prima"
+  },
+  "attenzioni": [
+   "Prima si guarda che cosa chiede lo sport e che cosa si fa già"
+  ],
+  "lacune": [
+   "Le proporzioni tra le qualità sono una scelta"
+  ],
+  "fonti": [
+   "swinton",
+   "confrontomezzi",
+   "forzacontatto",
+   "intatleti",
+   "pratichecoach",
+   "volumebasso"
+  ],
+  "esempio": [
+   {
+    "nome": "Seduta A",
+    "esercizi": [
+     {"esercizio": "pogo_jump", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "box_jump", "serie": 3, "ripetizioni": [4, 4]},
+     {"esercizio": "back_squat", "serie": 3, "ripetizioni": [3, 6], "rpe": 8},
+     {"esercizio": "db_bench_press", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "one_arm_db_row", "serie": 3, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "pallof_press", "serie": 2, "ripetizioni": [8, 12], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Seduta B",
+    "esercizi": [
+     {"esercizio": "lateral_bound", "serie": 2, "ripetizioni": [3, 3], "perLato": true},
+     {"esercizio": "medball_scoop_toss", "serie": 3, "ripetizioni": [4, 4], "perLato": true},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [5, 8], "rpe": 8},
+     {"esercizio": "pull_up", "serie": 3, "ripetizioni": [5, 8]},
+     {"esercizio": "reverse_lunge", "serie": 3, "ripetizioni": [6, 10], "perLato": true},
+     {"esercizio": "farmer_carry", "serie": 2, "secondi": [30, 30]}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    3
+   ],
+   "serieGruppiGrandi": [
+    3,
+    9
+   ],
+   "contatti": [
+    40,
+    100
+   ]
+  }
+ },
+ {
+  "id": "forza",
+  "nome": "Forza",
+  "per": "Chi vuole alzare di più negli esercizi principali",
+  "provaDiretta": "sì",
+  "esigenze": [
+   "Ripetere spesso gli esercizi scelti con carichi alti",
+   "Recuperare bene"
+  ],
+  "priorita": [
+   "Esercizi principali",
+   "Complementari per i punti deboli",
+   "Massa come base"
+  ],
+  "settimana": {
+   "sedute": "3-4",
+   "forza": "4-8 serie pesanti a settimana per squat e panca, divise in 2-3 giorni; per lo stacco bastano 2-4",
+   "massa": "5-10 serie per muscolo"
+  },
+  "principi": [
+   "forza-carico",
+   "forza-volume",
+   "forza-frequenza",
+   "forza-sforzo",
+   "forza-ordine",
+   "forza-specifica",
+   "forza-periodi",
+   "prog-doppia",
+   "prog-autoregola",
+   "prog-stallo",
+   "prog-scarico"
+  ],
+  "prevenzione": [
+   "Tirate quanto spinte",
+   "Rotatori della spalla 1-2 volte"
+  ],
+  "stagione": {
+   "sempre": "Blocchi di 4-8 settimane: prima più ripetizioni, poi più carico",
+   "prova del massimale": "Solo se serve e con tecnica stabile: è affidabile ma non necessaria"
+  },
+  "attenzioni": [
+   "Oltre poche serie pesanti per seduta la resa cala molto"
+  ],
+  "lacune": [
+   "Gli atleti di forza esperti sono poco studiati: a loro può servire di più"
+  ],
+  "fonti": [
+   "minimaforza",
+   "enes",
+   "swinton",
+   "massimale"
+  ],
+  "esempio": [
+   {
+    "nome": "Squat e panca",
+    "esercizi": [
+     {"esercizio": "back_squat", "serie": 3, "ripetizioni": [3, 5], "rpe": 8},
+     {"esercizio": "barbell_bench_press", "serie": 3, "ripetizioni": [3, 5], "rpe": 8},
+     {"esercizio": "barbell_row", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "ab_rollout", "serie": 3, "ripetizioni": [6, 10]}
+    ]
+   },
+   {
+    "nome": "Stacco e spinta",
+    "esercizi": [
+     {"esercizio": "deadlift", "serie": 3, "ripetizioni": [3, 5], "rpe": 8},
+     {"esercizio": "overhead_press", "serie": 3, "ripetizioni": [4, 6], "rpe": 8},
+     {"esercizio": "pull_up", "serie": 3, "ripetizioni": [5, 8]},
+     {"esercizio": "leg_curl", "serie": 2, "ripetizioni": [8, 12]}
+    ]
+   },
+   {
+    "nome": "Squat e panca, meno pesante",
+    "esercizi": [
+     {"esercizio": "barbell_bench_press", "serie": 3, "ripetizioni": [5, 8], "rpe": 7},
+     {"esercizio": "back_squat", "serie": 3, "ripetizioni": [5, 8], "rpe": 7},
+     {"esercizio": "one_arm_db_row", "serie": 3, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "face_pull", "serie": 2, "ripetizioni": [12, 20]}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    3,
+    4
+   ],
+   "serieGruppiGrandi": [
+    5,
+    10
+   ]
+  }
+ },
+ {
+  "id": "massa",
+  "nome": "Massa muscolare",
+  "per": "Chi vuole aumentare i muscoli",
+  "provaDiretta": "sì",
+  "esigenze": [
+   "Abbastanza serie impegnative per ogni muscolo",
+   "Proteine ed energia sufficienti",
+   "Costanza per mesi"
+  ],
+  "priorita": [
+   "Volume per ogni gruppo",
+   "Sforzo vicino al limite",
+   "Progressione",
+   "Esercizi mirati"
+  ],
+  "settimana": {
+   "sedute": "3-5",
+   "massa": "10-18 serie per muscolo a settimana, contando a metà le indirette; principianti 6-10",
+   "forza": "un esercizio pesante per seduta aiuta a usare più carico"
+  },
+  "principi": [
+   "massa-volume",
+   "massa-seduta",
+   "massa-carico",
+   "massa-frequenza",
+   "massa-sforzo",
+   "massa-recuperi",
+   "massa-esercizi",
+   "settimana-divisione",
+   "prog-doppia",
+   "tempo-superset",
+   "tempo-dropset",
+   "rec-proteine",
+   "rec-freddo"
+  ],
+  "prevenzione": [
+   "Tirate quanto spinte",
+   "Ampiezza completa"
+  ],
+  "stagione": {
+   "sempre": "Partire dalla parte bassa della fascia e aggiungere 1-2 serie solo se si recupera e i progressi si fermano"
+  },
+  "attenzioni": [
+   "Più serie non è sempre meglio: oltre 18-20 la resa è bassa"
+  ],
+  "lacune": [
+   "Differenze per singolo muscolo poco conosciute",
+   "Oltre 40 serie settimanali non si sa"
+  ],
+  "fonti": [
+   "pelland",
+   "remmert",
+   "morton",
+   "murphy",
+   "refalosesso"
+  ],
+  "esempio": [
+   {
+    "nome": "Alta A",
+    "esercizi": [
+     {"esercizio": "barbell_bench_press", "serie": 4, "ripetizioni": [6, 10]},
+     {"esercizio": "lat_pulldown", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "incline_db_press", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "seated_cable_row", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "lateral_raise", "serie": 2, "ripetizioni": [12, 15]},
+     {"esercizio": "overhead_triceps_ext", "serie": 3, "ripetizioni": [10, 12]},
+     {"esercizio": "incline_db_curl", "serie": 3, "ripetizioni": [10, 12]}
+    ]
+   },
+   {
+    "nome": "Bassa A",
+    "esercizi": [
+     {"esercizio": "back_squat", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [8, 10]},
+     {"esercizio": "leg_press", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "leg_curl", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "standing_calf_raise", "serie": 5, "ripetizioni": [8, 15]}
+    ]
+   },
+   {
+    "nome": "Alta B",
+    "esercizi": [
+     {"esercizio": "db_shoulder_press", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "chest_supported_row", "serie": 3, "ripetizioni": [8, 10]},
+     {"esercizio": "cable_fly", "serie": 3, "ripetizioni": [10, 15]},
+     {"esercizio": "pull_up", "serie": 3, "ripetizioni": [6, 10]},
+     {"esercizio": "reverse_fly", "serie": 2, "ripetizioni": [12, 15]},
+     {"esercizio": "triceps_pushdown", "serie": 3, "ripetizioni": [10, 15]},
+     {"esercizio": "barbell_curl", "serie": 3, "ripetizioni": [8, 12]}
+    ]
+   },
+   {
+    "nome": "Bassa B",
+    "esercizi": [
+     {"esercizio": "hip_thrust", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "bulgarian_split_squat", "serie": 3, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "leg_extension", "serie": 3, "ripetizioni": [10, 15]},
+     {"esercizio": "leg_curl", "serie": 3, "ripetizioni": [10, 12]},
+     {"esercizio": "standing_calf_raise", "serie": 5, "ripetizioni": [10, 15]}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    3,
+    5
+   ],
+   "serieGruppiGrandi": [
+    10,
+    18
+   ]
+  }
+ },
+ {
+  "id": "dimagrimento",
+  "nome": "Perdere grasso conservando muscolo",
+  "per": "Chi vuole migliorare la composizione corporea",
+  "provaDiretta": "sì",
+  "esigenze": [
+   "Un piccolo deficit di energia: lo decide soprattutto il cibo",
+   "Conservare la massa magra",
+   "Muoversi di più ogni giorno"
+  ],
+  "priorita": [
+   "Forza a tutto il corpo",
+   "Attività aerobica",
+   "Passi quotidiani",
+   "Proteine e sonno"
+  ],
+  "settimana": {
+   "sedute": "2-3 di forza più 2-3 aerobiche",
+   "massa": "6-12 serie per muscolo a settimana",
+   "resistenza": "150-300 minuti moderati a settimana, o metà vigorosi"
+  },
+  "principi": [
+   "grasso",
+   "salute-base",
+   "salute-cuore",
+   "salute-passi",
+   "massa-carico",
+   "tempo-circuito",
+   "tempo-superset",
+   "rec-proteine",
+   "rec-sonno",
+   "costanza"
+  ],
+  "prevenzione": [
+   "Aumentare corsa e salti con gradualità"
+  ],
+  "stagione": {
+   "sempre": "Tenere i carichi della forza anche in deficit; se si cala troppo in fretta o si perde forza, rallentare"
+  },
+  "attenzioni": [
+   "L'app non prescrive diete e non promette chili persi",
+   "Con disturbi alimentari, gravidanza o malattie serve un professionista"
+  ],
+  "lacune": [
+   "Le differenze tra i metodi sono piccole rispetto alla dieta"
+  ],
+  "fonti": [
+   "grassoconfronto",
+   "grassopesi",
+   "circuito",
+   "murphy",
+   "cuorerct",
+   "hiitadesione"
+  ],
+  "esempio": [
+   {
+    "nome": "Corpo intero A",
+    "esercizi": [
+     {"esercizio": "goblet_squat", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "push_up", "serie": 3, "ripetizioni": [8, 15]},
+     {"esercizio": "seated_cable_row", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [8, 10]},
+     {"esercizio": "plank", "serie": 2, "secondi": [30, 45]}
+    ]
+   },
+   {
+    "nome": "Corpo intero B",
+    "esercizi": [
+     {"esercizio": "leg_press", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "lat_pulldown", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "db_bench_press", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "leg_curl", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "farmer_carry", "serie": 3, "secondi": [30, 40]}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    3
+   ],
+   "serieGruppiGrandi": [
+    6,
+    12
+   ]
+  }
+ },
+ {
+  "id": "salute",
+  "nome": "Salute e forma generale",
+  "per": "Chi vuole stare bene e restare allenato",
+  "provaDiretta": "sì, in gran parte associazioni",
+  "esigenze": [
+   "Forza per tutti i gruppi muscolari",
+   "Fiato",
+   "Mobilità ed equilibrio",
+   "Un impegno che si riesce a mantenere"
+  ],
+  "priorita": [
+   "Costanza",
+   "Forza 2 volte a settimana",
+   "Attività aerobica",
+   "Meno tempo seduti"
+  ],
+  "settimana": {
+   "sedute": "2 da 30-60 minuti",
+   "massa": "4-10 serie per muscolo a settimana",
+   "resistenza": "150-300 minuti moderati o 75-150 vigorosi"
+  },
+  "principi": [
+   "salute-base",
+   "salute-pesi",
+   "salute-cuore",
+   "salute-passi",
+   "schiena",
+   "principianti",
+   "costanza",
+   "mobilita",
+   "tempo-minimo",
+   "rec-sonno"
+  ],
+  "prevenzione": [
+   "Tirate quanto spinte",
+   "Core e mobilità"
+  ],
+  "stagione": {
+   "sempre": "Ogni 6-8 settimane si aumenta un po' il carico o si cambia un esercizio che annoia"
+  },
+  "attenzioni": [
+   "Chi ha sintomi o malattie sente il medico prima di iniziare"
+  ],
+  "lacune": [
+   "Gli studi sulla mortalità non provano la causa"
+  ],
+  "fonti": [
+   "oms",
+   "momma",
+   "shailendra",
+   "trentanni",
+   "saeidifard",
+   "coleman22",
+   "passi",
+   "pressione",
+   "cuorerct",
+   "schiena",
+   "sonnoesercizio",
+   "sportsalute"
+  ],
+  "esempio": [
+   {
+    "nome": "Corpo intero A",
+    "esercizi": [
+     {"esercizio": "goblet_squat", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "db_bench_press", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "lat_pulldown", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "rdl", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "side_plank", "serie": 2, "secondi": [20, 30], "perLato": true},
+     {"esercizio": "worlds_greatest_stretch", "serie": 1, "ripetizioni": [5, 5], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Corpo intero B",
+    "esercizi": [
+     {"esercizio": "split_squat", "serie": 2, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "seated_cable_row", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "incline_db_press", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "leg_curl", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "suitcase_carry", "serie": 2, "secondi": [30, 30], "perLato": true},
+     {"esercizio": "open_book", "serie": 1, "ripetizioni": [8, 8], "perLato": true}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    2
+   ],
+   "serieGruppiGrandi": [
+    4,
+    10
+   ]
+  }
+ },
+ {
+  "id": "principianti",
+  "nome": "Principianti",
+  "per": "Chi inizia o riprende dopo molto tempo",
+  "provaDiretta": "sì",
+  "esigenze": [
+   "Imparare i gesti",
+   "Prendere l'abitudine",
+   "Aumentare con calma"
+  ],
+  "priorita": [
+   "Tecnica",
+   "Costanza",
+   "Pochi esercizi, ripetuti"
+  ],
+  "settimana": {
+   "sedute": "2-3 a corpo intero",
+   "massa": "3-8 serie per muscolo a settimana"
+  },
+  "principi": [
+   "principianti",
+   "costanza",
+   "massa-carico",
+   "forza-sforzo",
+   "prog-doppia",
+   "tempo-minimo",
+   "mobilita",
+   "stag-rientro"
+  ],
+  "prevenzione": [
+   "Riscaldamento con serie leggere dello stesso esercizio"
+  ],
+  "stagione": {
+   "prime 2-4 settimane": "1-2 serie, 3-4 ripetizioni di margine",
+   "poi": "2-3 serie, 2-3 ripetizioni di margine, stessa scheda per 8-12 settimane"
+  },
+  "attenzioni": [
+   "Un po' di indolenzimento è normale, il dolore articolare no: ci si ferma"
+  ],
+  "lacune": [
+   "Quanto a lungo basta la dose minima cambia da persona a persona"
+  ],
+  "fonti": [
+   "currier23",
+   "acsm",
+   "minimalista",
+   "iversen",
+   "steele",
+   "abitudine",
+   "rbe"
+  ],
+  "esempio": [
+   {
+    "nome": "Corpo intero A",
+    "esercizi": [
+     {"esercizio": "goblet_squat", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "incline_push_up", "serie": 2, "ripetizioni": [8, 15]},
+     {"esercizio": "seated_cable_row", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "glute_bridge", "serie": 2, "ripetizioni": [12, 15]},
+     {"esercizio": "dead_bug", "serie": 2, "ripetizioni": [6, 10], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Corpo intero B",
+    "esercizi": [
+     {"esercizio": "leg_press", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "lat_pulldown", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "chest_press_machine", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "rdl", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "plank", "serie": 2, "secondi": [20, 30]}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    3
+   ],
+   "serieGruppiGrandi": [
+    3,
+    8
+   ]
+  }
+ },
+ {
+  "id": "poco-tempo",
+  "nome": "Poco tempo",
+  "per": "Chi ha 1-2 sedute da 25-40 minuti",
+  "provaDiretta": "sì, ma con pochi studi su chi è già allenato",
+  "esigenze": [
+   "Il massimo risultato per minuto"
+  ],
+  "priorita": [
+   "Una spinta di gambe, una tirata, una spinta di braccia",
+   "Superset tra muscoli opposti",
+   "Serie impegnative"
+  ],
+  "settimana": {
+   "sedute": "2 da 25-40 minuti, o 1 all'inizio",
+   "massa": "almeno 4 serie a settimana per gambe, petto e schiena; braccia di riflesso"
+  },
+  "principi": [
+   "tempo-minimo",
+   "tempo-superset",
+   "tempo-dropset",
+   "tempo-circuito",
+   "stag-mantenere",
+   "costanza",
+   "massa-sforzo"
+  ],
+  "prevenzione": [
+   "Il riscaldamento si accorcia, non si toglie"
+  ],
+  "stagione": {
+   "sempre": "Meglio due sedute corte fatte che tre lunghe saltate"
+  },
+  "attenzioni": [
+   "I risultati ci sono ma sono minori di quelli con più volume"
+  ],
+  "lacune": [
+   "Dose minima per atleti: sconosciuta"
+  ],
+  "fonti": [
+   "iversen",
+   "minimaforza",
+   "hermann",
+   "superset",
+   "havers",
+   "snack",
+   "volumebasso"
+  ],
+  "esempio": [
+   {
+    "nome": "Seduta A",
+    "esercizi": [
+     {"esercizio": "back_squat", "serie": 2, "ripetizioni": [6, 10], "rpe": 8},
+     {"esercizio": "db_bench_press", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "one_arm_db_row", "serie": 2, "ripetizioni": [8, 12], "perLato": true},
+     {"esercizio": "leg_curl", "serie": 2, "ripetizioni": [10, 12]}
+    ]
+   },
+   {
+    "nome": "Seduta B",
+    "esercizi": [
+     {"esercizio": "rdl", "serie": 2, "ripetizioni": [6, 10]},
+     {"esercizio": "lat_pulldown", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "incline_db_press", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "split_squat", "serie": 2, "ripetizioni": [8, 10], "perLato": true}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    1,
+    2
+   ],
+   "serieGruppiGrandi": [
+    4,
+    8
+   ]
+  }
+ },
+ {
+  "id": "over60",
+  "nome": "Dai 60 anni in su",
+  "per": "Chi vuole restare forte e autonomo",
+  "provaDiretta": "sì",
+  "esigenze": [
+   "Forza delle gambe e della presa",
+   "Rapidità nei gesti",
+   "Equilibrio",
+   "Ossa e muscoli"
+  ],
+  "priorita": [
+   "Forza a tutto il corpo",
+   "Movimenti veloci con carico leggero",
+   "Equilibrio",
+   "Cammino o altra attività aerobica"
+  ],
+  "settimana": {
+   "sedute": "2-3",
+   "massa": "3-8 serie per muscolo a settimana",
+   "resistenza": "150-300 minuti moderati, secondo le possibilità"
+  },
+  "principi": [
+   "over",
+   "ossa",
+   "salute-base",
+   "salute-cuore",
+   "salute-passi",
+   "forza-sforzo",
+   "prog-doppia",
+   "mobilita",
+   "costanza"
+  ],
+  "prevenzione": [
+   "Equilibrio 2-3 volte a settimana, vicino a un appoggio"
+  ],
+  "stagione": {
+   "prime 4 settimane": "Tecnica, 1-2 serie da 10-15",
+   "poi": "2-3 serie da 6-12, una parte veloce e leggera"
+  },
+  "attenzioni": [
+   "Sentire il medico prima di iniziare, soprattutto con cuore, pressione o osteoporosi",
+   "Salti e carichi alti solo con guida"
+  ],
+  "lacune": [
+   "Il vantaggio del lavoro veloce ha certezza bassa"
+  ],
+  "fonti": [
+   "nscaover",
+   "borde",
+   "volumeover",
+   "potenzaover",
+   "adultocombinato",
+   "ossa",
+   "liftmor",
+   "minimodose",
+   "passi"
+  ],
+  "esempio": [
+   {
+    "nome": "Corpo intero A",
+    "esercizi": [
+     {"esercizio": "leg_press", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "chest_press_machine", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "seated_cable_row", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "step_up", "serie": 2, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "single_leg_balance", "serie": 2, "secondi": [20, 30], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Corpo intero B",
+    "esercizi": [
+     {"esercizio": "hip_thrust", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "lat_pulldown", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "leg_curl", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "incline_push_up", "serie": 2, "ripetizioni": [8, 12]},
+     {"esercizio": "farmer_carry", "serie": 2, "secondi": [20, 30]},
+     {"esercizio": "standing_calf_raise", "serie": 2, "ripetizioni": [10, 15]}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    3
+   ],
+   "serieGruppiGrandi": [
+    3,
+    8
+   ]
+  }
+ },
+ {
+  "id": "giovani",
+  "nome": "Ragazzi che fanno sport",
+  "per": "Atleti in crescita, con un adulto competente",
+  "provaDiretta": "sì",
+  "esigenze": [
+   "Imparare i movimenti",
+   "Forza relativa al proprio corpo",
+   "Varietà"
+  ],
+  "priorita": [
+   "Tecnica",
+   "Salti e atterraggi",
+   "Forza progressiva",
+   "Divertimento"
+  ],
+  "settimana": {
+   "sedute": "2-3",
+   "forza": "1-3 serie per esercizio, carichi alti solo con tecnica stabile",
+   "salti": "40-80 contatti a settimana"
+  },
+  "principi": [
+   "giovani",
+   "esplosivo-combina",
+   "salti-dose",
+   "prev-riscaldamento",
+   "prev-ginocchio",
+   "costanza"
+  ],
+  "prevenzione": [
+   "Riscaldamento neuromuscolare 10-20 minuti, 2 o più volte a settimana"
+  ],
+  "stagione": {
+   "sempre": "Si guarda lo sviluppo, non solo l'età; le più mature rispondono meglio alla forza"
+  },
+  "attenzioni": [
+   "Serve supervisione",
+   "Nessun obiettivo di peso o dimagrimento"
+  ],
+  "lacune": [
+   "Dosi ricavate da confronti indiretti",
+   "Le ragazze sono meno studiate"
+  ],
+  "fonti": [
+   "giovaniconsenso",
+   "giovaniforza",
+   "adolescenti",
+   "adolescentidonne",
+   "oliver",
+   "confrontomezzi",
+   "codtecnica"
+  ],
+  "esempio": [
+   {
+    "nome": "Seduta A",
+    "esercizi": [
+     {"esercizio": "pogo_jump", "serie": 2, "ripetizioni": [8, 10]},
+     {"esercizio": "drop_landing", "serie": 2, "ripetizioni": [3, 5]},
+     {"esercizio": "goblet_squat", "serie": 3, "ripetizioni": [8, 10]},
+     {"esercizio": "push_up", "serie": 3, "ripetizioni": [6, 12]},
+     {"esercizio": "inverted_row", "serie": 3, "ripetizioni": [8, 12]},
+     {"esercizio": "side_plank", "serie": 2, "secondi": [20, 30], "perLato": true}
+    ]
+   },
+   {
+    "nome": "Seduta B",
+    "esercizi": [
+     {"esercizio": "broad_jump", "serie": 3, "ripetizioni": [4, 4]},
+     {"esercizio": "rdl", "serie": 3, "ripetizioni": [8, 10]},
+     {"esercizio": "reverse_lunge", "serie": 2, "ripetizioni": [8, 8], "perLato": true},
+     {"esercizio": "landmine_press", "serie": 2, "ripetizioni": [8, 10], "perLato": true},
+     {"esercizio": "bird_dog", "serie": 2, "ripetizioni": [6, 10], "perLato": true}
+    ]
+   }
+  ],
+  "numeri": {
+   "sedute": [
+    2,
+    3
+   ],
+   "serieGruppiGrandi": [
+    3,
+    8
+   ],
+   "contatti": [
+    40,
+    80
+   ]
+  }
+ }
+]
