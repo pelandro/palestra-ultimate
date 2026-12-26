@@ -1,5 +1,18 @@
 # Cronologia delle modifiche
 
+## 0.67.0
+
+Chiedi a parole: scrivi che cosa vuoi e l'app apre la proposta giusta, che cambia solo quello.
+
+- **«Che cosa vuoi cambiare?»** (in Oggi, in alto, e nella scheda): una frase tua o una richiesta già pronta. Muscoli, tempo, giorni, gare, esercizi da cambiare o togliere, stanchezza, obiettivi.
+- **Una domanda sola, se serve**: «Ho 45 minuti» può valere oggi, questa settimana o sempre.
+- **Prima vedi, poi decidi**: ogni proposta mostra che cosa cambia e si annulla. Il resto della scheda resta identico.
+- **Giorni della scheda**: indichi quando puoi e l'app dispone le sedute lontano da partite e campo, spostandone il meno possibile.
+- **Meno lavoro dove basta mantenere**: «meno petto» toglie serie dagli esercizi complementari, mai dai principali.
+- **Troppo complesso?** La richiesta per Claude è già scritta con le tue parole.
+- **Scheda più ordinata**: «Migliora» e «Nuovo blocco» stanno dentro «Che cosa vuoi cambiare?».
+- Solo nell'app nativa. Nessun cambio al formato dei dati.
+
 ## 0.66.0
 
 La memoria: l'app guarda che cosa è successo dopo i cambi e impara da ciò che accetti e rifiuti. Tutto si vede e si toglie.

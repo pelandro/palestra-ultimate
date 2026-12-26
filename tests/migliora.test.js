@@ -122,3 +122,15 @@ test('«Annulla» toglie la versione appena creata; se è già stata usata resta
   assert.deepEqual(prog.active.sessions, version.sessions);
   assert.equal(await repo.ripristinaVersione(program.id, v4.id), null);
 });
+
+test('una richiesta precisa cambia solo quello, e ogni muscolo nominato ha una risposta', () => {
+  const program = schedaDi({ ...PROFILO, giorniSettimana: 3, giorniDisponibili: [1, 3, 5] }); const nomeDi = (m) => MUSCOLI_CRESCITA[m].toLowerCase();
+  for (const cresce of [[], ['quadricipiti'], ['spalle'], ['petto', 'dorsali']]) for (const cala of [[], ['petto'], ['glutei', 'bicipiti']]) {
+    const si = cresce.filter((m) => !cala.includes(m)); if (!si.length && !cala.length) continue;
+    const r = migliora(program, { ...PROFILO, giorniSettimana: 3, muscoliCrescere: si, muscoliMantenere: cala }, { solo: { cresce: si, cala } });
+    const attesi = [...si.map((m) => [`cresce:${m}`, m]), ...cala.map((m) => [`mantiene:${m}`, m])];
+    assert.ok(r.cambi.every((c) => attesi.some(([id]) => id === c.id)), r.cambi.map((c) => c.id).join());
+    for (const [id, m] of attesi) assert.ok(r.cambi.some((c) => c.id === id) || r.altri || r.nota?.toLowerCase().includes(nomeDi(m)), `${id}: ${r.nota}`);
+    for (const c of r.cambi.filter((x) => x.id.startsWith('mantiene'))) assert.ok(c.variazioni.every((v) => v.tipo === 'serie' && v.delta < 0));
+  }
+});

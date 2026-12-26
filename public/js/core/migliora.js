@@ -30,10 +30,36 @@ function problemiNuovi(prima, dopo) {
   return dopo.filter((c) => CONTA.includes(c.livello) && chiave(c.id).some((k) => !noti.has(k)));
 }
 
+// Che cosa si sposta davvero tra due versioni: serie per muscolo e minuti, solo dove cambiano. Chi perde serie si dice sempre, anche se non
+// ha un riferimento.
+function effettiDi(prima, dopo, { exMap, riferimento, durata }) {
+  const volume = (sessions) => volumeFrazionario({ sessions: sessions.map((s) => ({ ...s, weekdays: [] })) }, exMap).muscoli;
+  const a = volume(prima); const b = volume(dopo); const sposta = (m) => (b[m] || 0) - (a[m] || 0); // prima chi riceve, poi chi cede
+  const muscoli = Object.keys({ ...a, ...b }).filter((m) => (m in riferimento || (b[m] || 0) < (a[m] || 0)) && (a[m] || 0) !== (b[m] || 0)).sort((x, y) => (sposta(y) > 0) - (sposta(x) > 0) || Math.abs(sposta(y)) - Math.abs(sposta(x)));
+  const out = muscoli.slice(0, p('migliora.cambiMax')).map((m) => `${nomeMuscolo(m)}: da ${num(a[m] || 0)} a ${serie(b[m] || 0)} a settimana`);
+  for (const s of dopo) {
+    const [x, y] = [minuti(durata(prima.find((k) => k.id === s.id))), minuti(durata(s))];
+    if (x !== y) out.push(`${s.name}: da ${x} a ${y} minuti`);
+  }
+  return out;
+}
+
+// Anteprima di un cambio deciso dall'utente (togliere, aggiungere, sostituire): che cosa si sposta e quali problemi nascono, prima di
+// applicarlo. Qui non si blocca nulla: decide l'utente.
+export function anteprimaCambi({ program, version = versioneAttiva(program), variazioni, exMap, profilo = {}, settings = {}, oggi, misure = {} }) {
+  const res = applicaVariazioni(version, variazioni, exMap, new Date(`${oggi}T12:00:00`).toISOString());
+  if (!res.ok) return res;
+  const recuperoPredefinito = settings.restDefaultSec;
+  const durata = (s) => durataSeduta(s, exMap, { recuperoPredefinito, ritmo: misure.ritmo || 1 }).secondi;
+  const controlla = (sessions) => controlliProgramma({ version: { ...version, sessions }, exMap, profile: profilo, ignorati: program?.controlliIgnorati || [], recuperoPredefinito, sostenuto: misure.sostenuto || null, misure }).filter((c) => !c.ignorato);
+  return { ...res, effetti: effettiDi(version.sessions, res.sessions, { exMap, riferimento: volumeRiferimento(contesto(profilo, {}, { oggi, ...misure })), durata }), nuovi: problemiNuovi(controlla(version.sessions), controlla(res.sessions)) };
+}
+
 // Restituisce {cambi: [{id, titolo, perche, dati, affidabilita, effetti, variazioni, rifiuto}], altri, nota}. `rifiuto`: la chiave da
 // ricordare se l'utente spegne quel cambio (core/memoria.js); assente per cali, tempo e attrezzi. `altri`: quanti cambi utili restano
-// fuori dal limite. `misure`: {ritmo, sostenuto, gare, oggi}, come per i controlli della scheda.
-export function miglioraScheda({ program, version = versioneAttiva(program), exMap, workouts = [], profilo = {}, events = [], settings = {}, oggi, misure = {} }) {
+// fuori dal limite. `misure`: {ritmo, sostenuto, gare, oggi}, come per i controlli della scheda. `solo`: una richiesta precisa dell'utente
+// ({ cresce: [muscoli], cala: [muscoli] } oppure { durata: true }): si propone solo quello, il resto della scheda non si tocca (0.67).
+export function miglioraScheda({ program, version = versioneAttiva(program), exMap, workouts = [], profilo = {}, events = [], settings = {}, oggi, misure = {}, solo = null }) {
   const stato = contestoScheda({ program, version, exMap, workouts, events, settings, oggi });
   const ctx = contesto(profilo, {}, { oggi, ...misure });
   const riferimento = volumeRiferimento(ctx);
@@ -69,23 +95,12 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   };
   const accetta = (c, esito) => {
     if (cambi.length >= p('migliora.cambiMax')) { altri++; return true; }
-    const effetti = effettiDi(sessioni, esito.sessions);
+    const effetti = effettiDi(sessioni, esito.sessions, { exMap, riferimento, durata });
     accettate = [...accettate, ...c.variazioni];
     for (const v of c.variazioni) if (v.peId) toccate.add(v.peId);
     sessioni = esito.sessions; problemi = esito.problemi;
     cambi.push({ ...c, effetti });
     return true;
-  };
-  // Che cosa si sposta davvero: serie per muscolo e minuti, solo dove cambiano. Chi perde serie si dice sempre, anche se non ha un riferimento.
-  const effettiDi = (prima, dopo) => {
-    const a = volume(prima); const b = volume(dopo); const sposta = (m) => (b[m] || 0) - (a[m] || 0); // prima chi riceve, poi chi cede
-    const muscoli = Object.keys({ ...a, ...b }).filter((m) => (m in riferimento || (b[m] || 0) < (a[m] || 0)) && (a[m] || 0) !== (b[m] || 0)).sort((x, y) => (sposta(y) > 0) - (sposta(x) > 0) || Math.abs(sposta(y)) - Math.abs(sposta(x)));
-    const out = muscoli.slice(0, p('migliora.cambiMax')).map((m) => `${nomeMuscolo(m)}: da ${num(a[m] || 0)} a ${serie(b[m] || 0)} a settimana`);
-    for (const s of dopo) {
-      const [x, y] = [minuti(durata(prima.find((k) => k.id === s.id))), minuti(durata(s))];
-      if (x !== y) out.push(`${s.name}: da ${x} a ${y} minuti`);
-    }
-    return out;
   };
   const tentativo = (c, riesce) => { if (c.rifiuto && no.has(c.rifiuto)) return false; const esito = prova(c.variazioni, riesce); return esito ? accetta(c, esito) : false; };
   const voci = () => sessioni.flatMap((s) => s.exercises.map((pe) => ({ s, pe, ex: exMap.get(pe.exerciseId), ruolo: pe.ruolo || ruoloDi(exMap.get(pe.exerciseId)) }))).filter((x) => x.ex);
@@ -95,7 +110,7 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
 
   // 1) ciò che non si può fare o che hai detto di evitare: un altro esercizio con lo stesso scopo
   const daCambiare = new Map(); // un esercizio che torna in più sedute si cambia ovunque con lo stesso
-  for (const c of problemi.filter((x) => /^(attrezzi|evitato):/.test(x.id))) { const [tipo, , exId] = c.id.split(':'); if (daCambiare.get(exId) !== 'attrezzi') daCambiare.set(exId, tipo); }
+  for (const c of solo ? [] : problemi.filter((x) => /^(attrezzi|evitato):/.test(x.id))) { const [tipo, , exId] = c.id.split(':'); if (daCambiare.get(exId) !== 'attrezzi') daCambiare.set(exId, tipo); }
   for (const [exId, tipo] of daCambiare) {
     const dove = voci().filter((x) => x.pe.exerciseId === exId && libera(x.pe));
     if (!dove.length) continue;
@@ -110,7 +125,7 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   }
 
   // 2) in calo da settimane: meno lavoro, mai di più
-  for (const { pe, ex } of voci()) {
+  for (const { pe, ex } of solo ? [] : voci()) {
     const d = decisione.get(pe.id);
     if (d?.azione !== 'cala' || !libera(pe)) continue;
     const comune = { id: `cala:${pe.id}`, perche: d.motivo, dati: `Ultime ${d.sedute} sedute di ${ex.name}`, affidabilita: d.sicurezza || 'media' };
@@ -126,7 +141,7 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   const intoccabile = (x) => !libera(x.pe) || ctx.bersagli.includes(x.ex.id) || ctx.priorita.some((k) => qualitaDi(x.ex).has(k)) || muscoliDi(x.ex).diretti.some((m) => ctx.crescere.includes(m));
   const vociDi = (s) => s.exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId), ruolo: pe.ruolo || ruoloDi(exMap.get(pe.exerciseId)) })).filter((x) => x.ex);
   const unico = (x, sess) => ['push', 'pull'].includes(x.ex.pattern) && sess.flatMap((s) => vociDi(s)).filter((y) => y.ex.pattern === x.ex.pattern && y.ex.categoria === 'forza').length === 1;
-  for (const s of sessioni.filter((x) => ctx.minuti && durata(x) > ctx.minuti * 60)) {
+  for (const s of solo && !solo.durata ? [] : sessioni.filter((x) => ctx.minuti && durata(x) > ctx.minuti * 60)) {
     const motivo = { motivoId: 'esigenze', motivo: `«${s.name}» supera il tempo disponibile` };
     const meno = new Map(); const via = new Set();
     let ora = sessioni;
@@ -217,8 +232,8 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   const recente = (m) => stato.interventi.some((c) => c.at && daysBetween(c.at.slice(0, 10), oggi) < p('migliora.attesaGiorni') && c.motivoId === 'nuova-capacita' && c.motivo?.toLowerCase().includes(nomeMuscolo(m).toLowerCase()));
   let inAttesa = false;
   const pieni = []; // muscoli scelti per cui non entra altro
-  if (aumenti && ctx.stagione !== 'pausa') {
-    const righe = confrontoVolume({ sessions: sessioni }, exMap, riferimento).filter((v) => v.mancano > 0);
+  if (aumenti && ctx.stagione !== 'pausa' && !solo?.durata) {
+    const righe = confrontoVolume({ sessions: sessioni }, exMap, riferimento).filter((v) => v.mancano > 0 && (!solo || solo.cresce?.includes(v.muscolo)));
     const scoperto = (v) => !ctx.mantenere.includes(v.muscolo) && v.previsto < v.obiettivo * p('qualita.coperturaPct') / 100;
     for (const v of [...righe.filter((x) => x.crescere), ...righe.filter((x) => !x.crescere && scoperto(x))]) {
       if (recente(v.muscolo)) { inAttesa = true; continue; }
@@ -226,8 +241,22 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
     }
   }
 
+  // chiesto dall'utente: a chi basta mantenere si toglie qualche serie dei complementari, senza scendere sotto il mantenimento
+  for (const m of solo?.cala || []) {
+    const ora = volume(sessioni)[m] || 0; const minimo = riferimento[m]?.min || 0; const meno = new Map();
+    const conMeno = () => { const res = applicaVariazioni(version, [...accettate, ...[...meno].map(([peId, delta]) => ({ tipo: 'serie', peId, delta, motivoId: 'esigenze', motivo: `Basta mantenere ${nomeMuscolo(m).toLowerCase()}` }))], exMap, oggi); return res.ok ? res.sessions : sessioni; };
+    for (;;) {
+      const qui = conMeno();
+      const x = qui.flatMap(vociDi).filter((y) => y.ruolo === 'complementare' && libera(y.pe) && !ctx.bersagli.includes(y.ex.id) && muscoliDi(y.ex).diretti.includes(m) && !muscoliDi(y.ex).diretti.some((k) => ctx.crescere.includes(k)) && y.pe.sets > p('volume.serieMinPrincipale')).sort((a, b) => b.pe.sets - a.pe.sets)[0];
+      if (!x || (volume(qui)[m] || 0) - 1 < minimo) break;
+      meno.set(x.pe.id, (meno.get(x.pe.id) || 0) - 1);
+    }
+    if (meno.size) tentativo({ id: `mantiene:${m}`, titolo: `Meno serie per ${nomeMuscolo(m).toLowerCase()}`, perche: `Hai detto che basta mantenerlo: ora ha ${serie(ora)} a settimana. ${maiuscola(inMeno([...meno].map(([id, d]) => [nomePe(id), d])).join(', '))}.`, dati: 'Serie previste nella scheda', affidabilita: 'media',
+      variazioni: [...meno].map(([peId, delta]) => ({ tipo: 'serie', peId, delta, motivoId: 'esigenze', motivo: `Basta mantenere ${nomeMuscolo(m).toLowerCase()}` })) }, (sess) => (volume(sess)[m] || 0) < ora);
+  }
+
   // 5) fermi da settimane: il passo proposto dalla diagnosi dello stallo (una serie, poi la fascia, poi una variante)
-  if (aumenti) for (const { pe, ex, ruolo } of voci()) {
+  if (aumenti && !solo) for (const { pe, ex, ruolo } of voci()) {
     const d = decisione.get(pe.id);
     if (d?.azione !== 'varia' || !d.stallo || !libera(pe)) continue;
     const base = { rifiuto: chiaveDecisione(d), id: `fermo:${pe.id}`, perche: d.motivo, dati: `Ultime ${d.sedute} sedute di ${ex.name}`, affidabilita: d.sicurezza || 'bassa' };
@@ -241,7 +270,7 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   }
 
   // 6) previsto ma quasi mai fatto così: la scheda segue ciò che fai davvero
-  for (const { pe, ex } of voci()) {
+  for (const { pe, ex } of solo ? [] : voci()) {
     const d = decisione.get(pe.id)?.domanda;
     if (!d || !libera(pe)) continue;
     const comune = { id: `domanda:${pe.id}`, perche: decisione.get(pe.id).motivo, dati: 'Sedute svolte di recente', affidabilita: 'media' };
@@ -252,10 +281,25 @@ export function miglioraScheda({ program, version = versioneAttiva(program), exM
   const stretto = pieni.length ? `Per ${elenca(pieni)} non entra altro lavoro${ctx.minuti ? ` in ${ctx.sedute} ${ctx.sedute === 1 ? 'seduta' : 'sedute'} da ${ctx.minuti} minuti` : ' senza troppe serie nella stessa seduta'}: servirebbe ${ctx.minuti ? 'più tempo o una seduta in più' : 'una seduta in più'}.` : null;
   const lunghe = ctx.minuti ? sessioni.filter((s) => durata(s) > ctx.minuti * 60).map((s) => `«${s.name}»`) : [];
   const oltre = lunghe.length ? `${elenca(lunghe)} ${lunghe.length === 1 ? 'resta' : 'restano'} oltre i ${ctx.minuti} minuti: accorciarla${lunghe.length === 1 ? '' : 'e'} di più toglierebbe lavoro che serve. Se il tempo è quello, conviene una scheda nuova pensata per ${ctx.minuti} minuti.`.replace('accorciarlae', 'accorciarle') : null;
-  const nota = cambi.length || oltre ? [oltre, stretto].filter(Boolean).join(' ') || null
-    : !aumenti ? `${stato.fase.etichetta || 'In questo periodo'}: non è il momento di aggiungere lavoro. La scheda può restare com'è.`
-      : stretto || (inAttesa ? 'L\'ultima modifica è recente: lasciala lavorare qualche settimana prima di cambiare ancora.'
-        : 'Nessun cambio la migliorerebbe con i dati di oggi: tienila così.');
+  const ferma = `${stato.fase.etichetta || 'In questo periodo'}: non è il momento di aggiungere lavoro. La scheda può restare com'è.`;
+  const recenteTesto = 'L\'ultima modifica è recente: lasciala lavorare qualche settimana prima di cambiare ancora.';
+  // una richiesta precisa: ogni muscolo nominato ha la sua risposta, anche quando non cambia nulla
+  const risposta = () => {
+    const nomi = (l) => elenca(l.map((m) => nomeMuscolo(m).toLowerCase()));
+    const ora = volume(sessioni); const senza = (l, k) => (l || []).filter((m) => !cambi.some((c) => c.id === `${k}:${m}`));
+    const cresce = senza(solo.cresce, 'cresce'); const cala = senza(solo.cala, 'mantiene');
+    const inPari = cresce.filter((m) => !riferimento[m] || (ora[m] || 0) >= riferimento[m].min);
+    const sopra = cala.filter((m) => (ora[m] || 0) - 1 >= (riferimento[m]?.min || 0)); const pochi = cala.filter((m) => !sopra.includes(m));
+    return [cresce.length && ctx.stagione === 'pausa' ? 'Durante una pausa o un recupero non si aggiunge lavoro.' : cresce.length > inPari.length ? (!aumenti ? ferma : stretto || (inAttesa ? recenteTesto : null)) : null,
+      inPari.length && ctx.stagione !== 'pausa' ? `Per ${nomi(inPari)} la scheda ha già le serie di riferimento per crescere: ora contano di più lo sforzo, i carichi che salgono e la costanza.` : null,
+      pochi.length ? `Per ${nomi(pochi)} la scheda ha già poche serie: vale per le prossime proposte.` : null,
+      sopra.length ? `Per ${nomi(sopra)} le serie arrivano da esercizi principali o già ridotti al minimo, che restano: vale per le prossime proposte.` : null].filter(Boolean).join(' ') || null;
+  };
+  const nota = solo && !solo.durata ? risposta()
+    : cambi.length || oltre ? [oltre, stretto].filter(Boolean).join(' ') || null
+      : solo?.durata ? `Le sedute stanno già in ${ctx.minuti} minuti: non c'è niente da togliere.`
+        : !aumenti ? ferma
+          : stretto || (inAttesa ? recenteTesto : 'Nessun cambio la migliorerebbe con i dati di oggi: tienila così.');
   return { cambi, altri, nota };
 }
 

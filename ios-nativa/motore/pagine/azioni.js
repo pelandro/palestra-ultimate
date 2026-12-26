@@ -39,9 +39,9 @@ export async function conControllo(ctx, avvia) {
   ], `«${w.name}» del ${formatDate(w.date)} non è ancora chiusa.`);
 }
 
-export const inizia = (ctx, occ, date, { alleggerita = false } = {}) => conControllo(ctx, async () => {
+export const inizia = (ctx, occ, date, { alleggerita = false, minuti = null } = {}) => conControllo(ctx, async () => {
   const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date, alleggerita, settimana: occ.settimana });
-  ctx.vai(`#/seduta/${w.id}`);
+  ctx.vai(`#/seduta/${w.id}${minuti == null ? '' : `?minuti=${minuti}`}`);
 });
 
 export async function faiOggi(ctx, occ) {
@@ -198,7 +198,7 @@ export async function avviaDaScheda(ctx, programId, versionId, sessionId) {
 const attiva = (prog) => prog.versions.find((v) => v.id === prog.activeVersionId) || prog.versions[prog.versions.length - 1];
 export const schedaAttuale = (d) => d.programs.find((x) => x.isCurrent && !x.archived) || null;
 
-export async function settimanaDiversa(ctx, { leggera = false } = {}) {
+export async function settimanaDiversa(ctx, { leggera = false, minuti = null, giorni = [], prossima: poi7 = false } = {}) {
   const oggi = dateStr();
   const [dati, esercizi] = await Promise.all([loadData(ctx.repo), ctx.repo.listExercises({ withArchived: true })]);
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
@@ -213,9 +213,9 @@ export async function settimanaDiversa(ctx, { leggera = false } = {}) {
   const restaQualcosa = questa.giorni.length && questa.rimaste;
   return ctx.foglio((c) => {
     const st = c.stato;
-    st.quale ??= restaQualcosa ? 'questa' : 'prossima';
+    st.quale ??= restaQualcosa && !poi7 ? 'questa' : 'prossima'; if (st.minuti === undefined) st.minuti = minuti;
     const b = st.quale === 'questa' ? questa : prossima;
-    st.date ||= [...b.proposti];
+    const chiesti = b.giorni.filter((d) => giorni.includes(isoWeekday(d))); st.date ||= chiesti.length ? chiesti : [...b.proposti];
     const contesto = contestoSettimana({ date: st.date.length ? st.date : b.giorni, eventi: dati.events, workouts: dati.workouts });
     st.leggera ??= leggera || contesto.leggera;
     const piano = pianificaSettimana({ version, exMap, date: st.date, escluse: b.escluse, minuti: st.minuti ?? null, leggera: st.leggera, eventi: dati.events, workouts: dati.workouts, principiante: livelloAtleta(dati.profile) === 'principiante', gioca: sportDiCampo(SPORT_DA_TESTO[dati.profile.sport]), campo: dati.profile.giorniCampo || [], ritmo: dati.tempi.ritmo });
@@ -230,7 +230,7 @@ export async function settimanaDiversa(ctx, { leggera = false } = {}) {
       restaQualcosa ? B.segmenti([['questa', 'Questa settimana'], ['prossima', 'La prossima']], st.quale, (v) => metti({ quale: v, date: null, leggera: null }), 'Quale settimana') : B.testo('Per questa settimana non resta niente da cambiare: vale per la prossima.', 'secondario'),
       B.sezione('In quali giorni riesci?', {}, B.scheda(B.giorni(b.giorni.map((d) => [d, GIORNI_BREVI[isoWeekday(d) - 1], null, formatDate(d, { weekday: true })]), st.date, (d) => metti({ date: st.date.includes(d) ? st.date.filter((x) => x !== d) : [...st.date, d].sort() }), 'Giorni in cui puoi allenarti'),
         b.perse.length ? B.testo(`Senza esito: ${b.perse.join(', ')}. Rientra solo ciò che serve, non si recupera tutto.`) : null)),
-      B.sezione('Quanto tempo hai per seduta?', {}, B.segmenti([[null, 'Come sempre'], [60, '60 min'], [45, '45 min'], [30, '30 min']], st.minuti ?? null, (v) => metti({ minuti: v }), 'Minuti per seduta')),
+      B.sezione('Quanto tempo hai per seduta?', {}, B.segmenti([[null, 'Come sempre'], ...[...new Set([60, 45, 30, minuti])].filter(Boolean).sort((x, y) => y - x).map((m) => [m, `${m} min`])], st.minuti ?? null, (v) => metti({ minuti: v }), 'Minuti per seduta')),
       B.sezione('Quanto lavoro?', { info: 'Più leggera: circa metà delle serie, con gli stessi carichi. È utile prima di un torneo o quando più segnali dicono che sei stanco. Non è un obbligo.' }, B.segmenti([[false, 'Come sempre'], [true, 'Più leggera']], st.leggera, (v) => metti({ leggera: v }), 'Quanto lavoro'), B.testo(contesto.perche)),
       st.date.length ? B.sezione('La tua settimana', {}, B.lista(piano.sessions.map((s) => ({ titolo: `${capitalize(GIORNI_NOMI[s.weekdays[0] - 1])} · ${s.name}`, sotto: s.exercises.map((pe) => `${pe.abbinato ? '+ ' : ''}${exMap.get(pe.exerciseId)?.name || 'Esercizio'} ${pe.sets}×`).join(' · '), valore: `${durataSeduta(s, exMap, dati.tempi).minuti} min` })))) : B.avviso('info', 'Scegli almeno un giorno.'),
       st.date.length ? B.sezione('Che cosa cambia', {}, B.scheda(piano.uguale ? B.testo('Niente: è la tua scheda.', 'secondario') : B.punti(piano.cambi))) : null,

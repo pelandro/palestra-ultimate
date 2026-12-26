@@ -7,6 +7,7 @@ import { apriPrevista, menuPrevista, inizia, faiOggi, sposta, salta, menuCampo, 
 import { durataScheda, nuovoBlocco } from './blocco.js';
 import { diario } from './recupero.js';
 import { ricorda } from './memoria.js';
+import { cheCosaCambiare } from './richieste.js';
 import { loadData } from '../../../public/js/ui/azioni.js';
 import { p } from '../../../public/js/core/parametri.js';
 import * as B from '../blocchi.js';
@@ -40,7 +41,7 @@ const primoAvvio = (ctx) => [B.vuoto('oggi', 'Benvenuto', 'Parti dalla scheda: i
 export async function oggi(ctx) {
   const { repo, stato: st } = ctx; const settings = await repo.getSettings();
   const d = await datiOggi(repo, await dispositivo(ctx, settings)); const az = (a) => azione(ctx, a);
-  const testa = { titolo: 'Oggi', occhiello: d.occhiello, tono: 'gym', azioni: [{ icona: 'piu', nome: 'Aggiungi: seduta o attività', azione: () => menuAggiungi(ctx, d.data) }] };
+  const testa = { titolo: 'Oggi', occhiello: d.occhiello, tono: 'gym', azioni: [d.haScheda ? { icona: 'regola', nome: 'Che cosa vuoi cambiare?', azione: () => cheCosaCambiare(ctx) } : null, { icona: 'piu', nome: 'Aggiungi: seduta o attività', azione: () => menuAggiungi(ctx, d.data) }].filter(Boolean) };
   if (d.vuoto) return { ...testa, blocchi: primoAvvio(ctx) };
   const chiudi = (id, rifiuto = null) => async () => {
     await repo.dismissHint(id);

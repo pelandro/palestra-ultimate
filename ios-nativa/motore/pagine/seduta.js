@@ -38,7 +38,7 @@ import * as B from '../blocchi.js';
 const LATI = { dx: 'Dx', sx: 'Sx' };
 const scale = (S) => (S.scala === 'rpe' ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4]);
 
-export async function vista(ctx, { id }) {
+export async function vista(ctx, { id, q = {} }) {
   const st = ctx.stato;
   if (!st.S) { st.S = await carica(ctx.repo, id); if (st.S) { Object.assign(st, { aperte: new Set(), extra: new Set(), lati: new Set(), fatica: new Set() }); if (st.S.daCopia) salva(st.S); ctx.ascolta(() => { st.S.uscita = true; }); } }
   const S = st.S;
@@ -46,6 +46,7 @@ export async function vista(ctx, { id }) {
   // la seduta può essere cambiata altrove (schermata di blocco, ripristino): si riparte da ciò che è salvato
   await S.coda;
   if (!S.errore) { const x = await ctx.repo.getWorkout(id); if (x && x.updatedAt !== S.w.updatedAt) { S.w = x; S.annulla = null; S.attiva = viva(S) ? serieDaFare(x) : null; S.settings = await ctx.repo.getSettings(); } }
+  if (q.minuti != null && !st.tempoChiesto && S.w.status === 'in_corso') { st.tempoChiesto = true; Promise.resolve().then(() => pocoTempo(ctx, S, Number(q.minuti) || null)).then(() => { S.attiva = viva(S) ? serieDaFare(S.w) : null; ctx.render(); }); }
   const P = schermata(ctx, S); const d = fuoriDallApp(S); const chiave = JSON.stringify({ ...d, blocco: { ...d.blocco, iniziata: 0, inizio: 0 } });
   if (chiave !== st.fuori) { st.fuori = chiave; ctx.segnala('seduta', d); }
   return P;
@@ -300,15 +301,15 @@ const esitoSeduta = (ctx, S) => ctx.foglio((c) => {
 });
 
 // ---- «Ho poco tempo»: propone che cosa lasciare, non applica nulla da sola
-const pocoTempo = (ctx, S) => ctx.foglio((c) => {
-  const st = c.stato; const piano = st.min ? pianoTempo(S.w.entries, S.exMap, { minuti: st.min, ...S.tempi }) : null;
+const pocoTempo = (ctx, S, minuti = null) => ctx.foglio((c) => {
+  const st = c.stato; if (st.min === undefined) st.min = minuti; const piano = st.min ? pianoTempo(S.w.entries, S.exMap, { minuti: st.min, ...S.tempi }) : null;
   const passo = (x) => (x.tipo === 'superset' ? `${x.nomi[0]} e ${x.nomi[1]} in superset` : x.tipo === 'esercizio' ? `${x.nome}: si lascia` : `${x.nome}: ${x.quante} serie in meno (ne ${x.restano === 1 ? 'resta 1' : `restano ${x.restano}`})`);
   const applica = () => {
     const prima = new Map(S.w.entries.map((e) => [e.id, e])); S.w = { ...S.w, entries: normalizzaRighe(applicaTempo(S.w.entries, piano), S.exMap).entries }; salva(S); c.chiudi(true);
     // «Annulla» toglie solo ciò che ha messo la proposta: le serie fatte nel frattempo restano fatte
     ctx.avviso('Seduta accorciata', { fn: () => { S.w = { ...S.w, entries: S.w.entries.map((e) => { const p0 = prima.get(e.id); if (!p0) return e; const gia = new Set(p0.sets.filter((s) => s.lasciata).map((s) => s.id)); const x = { ...e, plan: p0.plan, sets: e.sets.map((s) => { if (!s.lasciata || gia.has(s.id)) return s; const { lasciata, ...resto } = s; return resto; }) }; return e.skipped && e.skipReason === 'tempo' && !p0.skipped ? { ...x, skipped: false, skipReason: p0.skipReason || '' } : x; }) }; salva(S); S.attiva = serieDaFare(S.w); ctx.render(); } });
   };
-  return { ...B.barra('Ho poco tempo'), blocchi: [B.sezione('Quanti minuti hai ancora?', {}, B.segmenti([10, 15, 20, 30, 45].map((m) => [m, String(m)]), st.min ?? null, (v) => { st.min = v; c.render(); }, 'Minuti disponibili')), piano ? [B.testo(piano.minutiOra ? `Con quello che resta servono circa ${piano.minutiOra} minuti.` : 'Non restano serie da fare.', 'forte'), B.lista(piano.passi.map((x) => ({ titolo: passo(x) }))), piano.passi.length ? B.testo(`Così circa ${piano.minutiDopo} minuti.`) : null,
+  return { ...B.barra('Ho poco tempo'), blocchi: [B.sezione('Quanti minuti hai ancora?', {}, B.segmenti([...new Set([10, 15, 20, 30, 45, minuti])].filter(Boolean).sort((x, y) => x - y).map((m) => [m, String(m)]), st.min ?? null, (v) => { st.min = v; c.render(); }, 'Minuti disponibili')), piano ? [B.testo(piano.minutiOra ? `Con quello che resta servono circa ${piano.minutiOra} minuti.` : 'Non restano serie da fare.', 'forte'), B.lista(piano.passi.map((x) => ({ titolo: passo(x) }))), piano.passi.length ? B.testo(`Così circa ${piano.minutiDopo} minuti.`) : null,
     !piano.ci ? B.testo('Principali, potenza e prevenzione restano. Puoi fermarti quando vuoi: quello che non fai risulta non svolto.') : !piano.passi.length && piano.minutiOra ? B.testo('Ci stai senza togliere nulla.') : null, piano.passi.length ? B.principale('Applica', applica) : null, B.testo('Stima con tempi medi: le serie lasciate non si cancellano, restano come non svolte.')] : null] };
 }, {}, { misura: 'media' });
 

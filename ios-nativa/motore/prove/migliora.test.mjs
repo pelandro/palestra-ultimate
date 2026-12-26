@@ -9,6 +9,8 @@ const trova = (o, id, cerca) => { const c = comandi(o.pagine.get(id)).find((x) =
 const testo = (o, id) => JSON.stringify(o.pagine.get(id));
 const cima = (o) => o.fogli[o.fogli.length - 1];
 const attiva = (o, p) => { const g = o.disco.programs.find((x) => x.id === p); return o.disco.programVersions.find((v) => v.id === g.activeVersionId); };
+// la proposta si apre da «Che cosa vuoi cambiare?», prima voce dell'elenco
+const apriMigliora = async (o, s) => { await o.tocca(s, trova(o, s, /^Che cosa vuoi cambiare/)); await o.tocca(cima(o), trova(o, cima(o), /^Rendila più efficace/)); };
 const quante = (o, p) => o.disco.programVersions.filter((v) => v.programId === p).length;
 
 async function conScheda() {
@@ -20,7 +22,7 @@ async function conScheda() {
 test('Migliora: ogni cambio con il perché, si applica, «Annulla» riporta la versione di prima', async () => {
   const { o, p } = await conScheda(); const prima = attiva(o, p); const n = quante(o, p);
   const s = await o.apri(`#/schede/${p}`);
-  await o.tocca(s, trova(o, s, /^Migliora questa scheda/)); const f = cima(o);
+  await apriMigliora(o, s); const f = cima(o);
   assert.match(testo(o, f), /Che cosa sposta/); assert.match(testo(o, f), /Affidabilità/);
   await o.tocca(f, o.pagine.get(f).fatto.azione);
   assert.deepEqual(o.errori, []);
@@ -32,7 +34,7 @@ test('Migliora: ogni cambio con il perché, si applica, «Annulla» riporta la v
 
 test('da Storia si torna a una versione vecchia: nasce una versione nuova uguale, le altre restano', async () => {
   const { o, p } = await conScheda(); const s = await o.apri(`#/schede/${p}`); const vecchia = attiva(o, p);
-  await o.tocca(s, trova(o, s, /^Migliora questa scheda/)); await o.tocca(cima(o), o.pagine.get(cima(o)).fatto.azione);
+  await apriMigliora(o, s); await o.tocca(cima(o), o.pagine.get(cima(o)).fatto.azione);
   const n = quante(o, p);
   await o.tocca(s, trova(o, s, /^Vista della scheda/), 2);
   await o.tocca(s, trova(o, s, /^Versione #$/)); // il robot scrive # al posto dei numeri: l'altra è «Versione # · attiva»

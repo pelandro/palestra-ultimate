@@ -90,6 +90,8 @@ export const PARAMETRI = {
   'memoria.sedute': { v: 4, fonte: 'scelta', nota: "Servono almeno 4 sedute dell'esercizio dopo la modifica." },
   'memoria.rifiuti': { v: 3, fonte: 'progetto', nota: "Lo stesso cambio rifiutato 3 volte, in giorni diversi, diventa una preferenza visibile e cancellabile (deciso dall'utente). Gli avvisi su calo, disagio, stanchezza e gare non si spengono così." },
   'memoria.giorniStorico': { v: 365, fonte: 'scelta', nota: "Rifiuti, modifiche già provate e risposta agli esercizi si guardano sull'ultimo anno." },
+  'richieste.insiemeMax': { v: 2, fonte: 'scelta', nota: "Fino a 2 cose diverse nella stessa richiesta l'app chiede da quale partire; oltre propone per prima la richiesta per Claude." },
+  'richieste.scelteMax': { v: 6, fonte: 'scelta', nota: "Quanti esercizi simili si mostrano quando il nome scritto ne indica più di uno." },
   'memoria.periodiMin': { v: 2, fonte: 'scelta', nota: "Un esercizio «funziona con te» solo se è salito in almeno 2 periodi distinti di 8 settimane: la risposta è personale e si ripete solo in parte, quindi un periodo solo non basta (docs/ANALISI_INTELLIGENZA.md, fonte 9)." },
 
   'rientro.giorni': { v: 21, fonte: 'scelta', nota: "Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era." },

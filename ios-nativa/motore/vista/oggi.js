@@ -107,6 +107,7 @@ export async function oggi(repo, dispositivo = {}) {
   const running = inCorso.length > 0;
 
   const current = programs.find((x) => x.isCurrent) || null;
+  out.haScheda = !!current;
   let rotazione = null;
   if (current && !running && !plan.items.some((o) => o.programId === current.id)) {
     const prog = await repo.getProgram(current.id);

@@ -34,7 +34,9 @@ Provate solo nel browser simulato, mai su un iPhone vero.
 - [ ] **Dopo i cambi** (0.66): in Progressione le frasi si leggono per intero e la parola a destra («↑ Salito», «? Non si capisce») non le schiaccia.
 - [ ] **Preferenze imparate** (0.66): Profilo → Impostazioni, «Togli» si tocca bene; chiudendo in Oggi una proposta già rifiutata due volte compare il messaggio con «Annulla».
 - [ ] **Confronta due schede** (0.66): con cinque voci nel selettore («4 sett.» … «Schede») le scritte stanno su una riga.
-- [ ] **Migliora questa scheda** (0.64): il pannello scorre bene con tre cambi e «Che cosa sposta» aperto; «Annulla» riporta la scheda a prima.
+- [ ] **Che cosa vuoi cambiare?** (0.67): in Oggi l'icona in alto accanto al «+» si tocca bene; scrivendo (anche con la dettatura) la tastiera non copre «Continua»; dopo la risposta si vede «Ho capito…» senza scorrere.
+- [ ] **Dalla frase alla proposta** (0.67): prova «ho 45 minuti», «più quadricipiti», «non mi piace» e il nome di un esercizio: il pannello si chiude e si apre quello giusto, senza lampeggiare; «Annulla» rimette tutto.
+- [ ] **Migliora questa scheda** (0.64; ora dentro «Che cosa vuoi cambiare?» → «Rendila più efficace»): il pannello scorre bene con tre cambi e «Che cosa sposta» aperto; «Annulla» riporta la scheda a prima.
 
 ## 0000000000000. Novità della 0.60.0
 La schermata di blocco è stata fotografata nel simulatore di iPhone, mai su un telefono vero.

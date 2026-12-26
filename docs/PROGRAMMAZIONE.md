@@ -425,6 +425,41 @@ disponibili e i minuti; l'app mostra la settimana adattata e **che cosa cambia**
 
 Limiti: le 48 ore (MB25) sono la pratica dei tecnici, non una soglia sperimentale; le 72 ore dopo un torneo e il giorno libero prima sono scelte dell'app. L'app non prevede come starai.
 
+## Richieste a parole (0.67)
+
+«Che cosa vuoi cambiare?» (da Oggi e dalla scheda, solo nell'app nativa). `core/richieste.js`, approvato dall'utente. Dalle parole a **una delle azioni che l'app sa già fare**: nessuna intelligenza artificiale, nessuna rete, il testo non si salva (salvo se scegli di metterlo nella richiesta per Claude).
+
+**Tre esiti possibili**
+
+- **Un'azione**: si apre la sua proposta, con che cosa cambia prima di applicarla e «Annulla» dopo.
+- **Una domanda**, solo quando la frase è ambigua e le risposte portano a scelte diverse. «Ho 45 minuti» vale per oggi, per questa settimana o sempre?
+- **La richiesta per Claude** con le tue parole, quando non si capisce o si chiedono più di `richieste.insiemeMax` cose insieme. Fino a quel numero l'app chiede da quale partire.
+
+| Che cosa si dice | Che cosa si apre |
+|---|---|
+| «Voglio far crescere i quadricipiti», «meno petto» | `miglioraScheda` con `solo`: soltanto quei muscoli, e la scelta nel profilo |
+| «Ho un torneo» | la settimana della gara (`orizzonte`); se la gara non è in calendario, la pagina per aggiungerla |
+| «Ho soltanto 45 minuti» | «Ho poco tempo» in seduta, la settimana diversa, oppure la scheda più corta |
+| «Mantenere la forza senza arrivare stanco alle partite» | domanda: la settimana della gara, giorni lontani dalle partite, settimana più leggera o scheda da stagione |
+| «Questo esercizio non mi piace», «togli il curl» | sostituzione per motivo o esercizio tolto, ovunque compaia, con l'anteprima |
+| «Renderla più efficace» | «Migliora questa scheda» |
+| «Posso solo martedì e giovedì» | settimana diversa oppure giorni della scheda |
+| «Sono fermo in panca», «è troppo facile» | Progressione |
+| «Mi fa male il ginocchio» | gli esercizi che caricano di più quella zona, per cambiarne uno: nessuna diagnosi, e si parla solo di quello |
+| «Più forza», «inizia la preparazione», «nuova scheda» | domanda: una bozza nuova con la guida già compilata, o tenere questa scheda |
+
+**Regole**
+
+- **Una modifica locale resta locale.** `solo` propone solo ciò che è stato chiesto. Misura: 432 richieste su 24 schede inventate, nessuna ha toccato altro o aperto un problema nuovo.
+- Le negazioni si leggono per intero: «non mi alleno il venerdì» libera il venerdì, «troppo volume di gambe» lo riduce.
+- «Meno petto»: una serie alla volta dai complementari, mai dai principali e mai sotto il mantenimento. Se non c'è altro da togliere lo si dice.
+- Le sedute saltate non si recuperano: è scritto nella risposta.
+- Un esercizio che torna in più sedute si cambia ovunque con lo stesso.
+
+**Giorni della scheda** (`core/giorniScheda.js`). Cambiano solo i giorni. Criteri in ordine, gli stessi del controllo della scheda: partite, campo e gambe pesanti di fila, meno sedute spostate, più distanza. Con meno giorni delle sedute non si inventa: si propone una scheda pensata per quei giorni.
+
+**Prove**. `tests/richieste.test.js` (frasi comuni, negazioni, richieste doppie) e `tests/quattordici.test.js`: i 14 scenari chiesti dall'utente e la modifica locale che resta locale.
+
 ## Memoria: che cosa è successo e che cosa preferisci (0.66)
 
 `core/memoria.js`, approvato dall'utente. L'app usa ciò che è già registrato: niente di nuovo da scrivere. Ogni cosa imparata si vede e si toglie.
@@ -973,6 +1008,8 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `memoria.sedute` | 4 | scelta applicata | Servono almeno 4 sedute dell'esercizio dopo la modifica. |
 | `memoria.rifiuti` | 3 | regola del progetto | Lo stesso cambio rifiutato 3 volte, in giorni diversi, diventa una preferenza visibile e cancellabile (deciso dall'utente). Gli avvisi su calo, disagio, stanchezza e gare non si spengono così. |
 | `memoria.giorniStorico` | 365 | scelta applicata | Rifiuti, modifiche già provate e risposta agli esercizi si guardano sull'ultimo anno. |
+| `richieste.insiemeMax` | 2 | scelta applicata | Fino a 2 cose diverse nella stessa richiesta l'app chiede da quale partire; oltre propone per prima la richiesta per Claude. |
+| `richieste.scelteMax` | 6 | scelta applicata | Quanti esercizi simili si mostrano quando il nome scritto ne indica più di uno. |
 | `memoria.periodiMin` | 2 | scelta applicata | Un esercizio «funziona con te» solo se è salito in almeno 2 periodi distinti di 8 settimane: la risposta è personale e si ripete solo in parte, quindi un periodo solo non basta (docs/ANALISI_INTELLIGENZA.md, fonte 9). |
 | `rientro.giorni` | 21 | scelta applicata | Dopo 21 giorni senza un esercizio si parla di rientro: prima si riprende da dove si era. |
 | `rientro.giorniLunga` | 56 | scelta applicata | Oltre 56 giorni (8 settimane) la pausa è lunga: riduzione più ampia e una serie in meno per due settimane. |

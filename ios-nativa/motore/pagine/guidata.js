@@ -5,6 +5,7 @@ import { generaBozza, alternativePosto, sostituisciInBozza } from '../../../publ
 import { NOMI_CONTRASTI } from '../../../public/js/core/priorita.js';
 import { livelloAtleta } from '../../../public/js/core/prescrizione.js';
 import { volumeSostenuto } from '../../../public/js/core/sostenuto.js';
+import { unisciProfilo } from '../../../public/js/core/richieste.js';
 import { opzioniMemoria } from '../../../public/js/core/memoria.js';
 import { conflittiCalendario, gareVicine } from '../../../public/js/core/fase.js';
 import { occurrences } from '../../../public/js/core/pianificazione.js';
@@ -26,7 +27,10 @@ const RIEPILOGO = PASSI.length; const BOZZA = RIEPILOGO + 1;
 const vicino = (v, l) => l.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 const tre = (l) => l.map((g) => GIORNI_NOMI[g - 1].slice(0, 3)).join(', ');
 
-export async function guidata(ctx) {
+// Risposte già date altrove («Che cosa vuoi cambiare?»): solo chiavi conosciute, e un testo rovinato non blocca la guida.
+const giaDette = (t) => { try { const x = JSON.parse(t || '{}'); return Object.fromEntries(Object.entries(x).filter(([k]) => CHIAVI.includes(k))); } catch { return {}; } };
+
+export async function guidata(ctx, { q = {} } = {}) {
   const { repo, stato: st } = ctx;
   if (!st.r) {
     const [profilo, esercizi, imp, test, eventi, programmi, workouts] = await Promise.all([repo.getProfile(), repo.listExercises(), repo.getSettings(), repo.listTests().catch(() => []), repo.listEvents().catch(() => []), repo.listProgramsFull().catch(() => []), repo.listWorkouts().catch(() => [])]);
@@ -36,8 +40,9 @@ export async function guidata(ctx) {
     const att = programmi.find((x) => x.isCurrent); const va = att?.versions.find((v) => v.id === att.activeVersionId);
     const r = {}; for (const k of CHIAVI) r[k] = Array.isArray(profilo[k]) ? [...profilo[k]] : (profilo[k] ?? '');
     r.giorniSettimana = vicino(Number(profilo.giorniSettimana) || 2, SEDUTE); r.minutiSeduta = profilo.minutiSeduta ? vicino(Number(profilo.minutiSeduta), MINUTI) : 60;
+    const dette = giaDette(q.da); Object.assign(r, Object.fromEntries(Object.entries(unisciProfilo(r, dette)).filter(([k]) => CHIAVI.includes(k)))); if (dette.giorniSettimana) r.giorniSettimana = vicino(Number(dette.giorniSettimana), SEDUTE); if (dette.minutiSeduta) r.minutiSeduta = vicino(Number(dette.minutiSeduta), MINUTI); if (dette.giorniDisponibili) r.giorniDisponibili = dette.giorniDisponibili;
     const completo = ['obiettivoPrimario', 'sport', 'giorniSettimana', 'minutiSeduta', 'esperienzaPalestra'].every((k) => profilo[k]);
-    Object.assign(st, { r, profilo, esercizi, imp, memoria: opzioniMemoria({ settings: imp, workouts, exMap, oggi }), eventi, exMap, misure, tempi, sostenuto, completo, passo: completo ? RIEPILOGO : 0, daRiep: false, toccate: [], variante: 0, struttura: null, manuali: [], ris: null, continuita: [...new Set((va?.sessions || []).flatMap((x) => x.exercises.map((e) => e.exerciseId)))] });
+    Object.assign(st, { r, profilo, esercizi, imp, memoria: opzioniMemoria({ settings: imp, workouts, exMap, oggi }), eventi, exMap, misure, tempi, sostenuto, completo, passo: completo ? RIEPILOGO : 0, daRiep: false, toccate: Object.keys(dette), variante: 0, struttura: null, manuali: [], ris: null, continuita: [...new Set((va?.sessions || []).flatMap((x) => x.exercises.map((e) => e.exerciseId)))] });
   }
   const { r, profilo, esercizi, exMap } = st;
   const campo = sportDiCampo(SPORT_DA_TESTO[r.sport] || 'ultimate'); const stagione = r.sport !== 'Nessuno sport'; const rpe = !!r.esperienzaPalestra && r.esperienzaPalestra !== 'Nessuna o quasi';
