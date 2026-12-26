@@ -1,5 +1,19 @@
 # Cronologia delle modifiche
 
+## 0.61.0
+
+Schede nuove più vicine a ciò che dice la ricerca. Le schede già salvate e lo storico **non cambiano**: vale per quelle create da ora con la guida.
+
+- **Con poco tempo** si tagliano prima core, spalla e braccia: da 30 minuti in su resta sempre almeno una spinta e una tirata, e i salti di chi gioca sono tra gli ultimi a ridursi.
+- **Salti**: si parte più spesso da almeno 40 contatti a settimana (prima quasi 6 schede di campo su 10 erano sotto, ora 2 su 10) e sempre da salti facili o intermedi, anche con anni di palestra. I più difficili restano se li fai già.
+- **Prevenzione secondo la stagione**: adduttori, ischiocrurali ed equilibrio o atterraggi due volte a settimana prima della stagione, una durante. Se non ci stanno, la scheda propone di farli nel riscaldamento in campo.
+- **Ultimate e muscoli insieme**: prima petto, dorsali e gambe, poi le braccia. Niente più due curl mentre il petto resta indietro.
+- **Forza**: poche serie pesanti e lo stesso esercizio in due sedute, una pesante e una moderata; la panca con il bilanciere diventa un lavoro principale.
+- **Chi inizia**: meno esercizi, ripetuti nella settimana, 2 serie nei lavori di contorno, lat machine al posto della sbarra.
+- **Età** (se è nel profilo): dai 60 anni equilibrio in due sedute e gambe con salita veloce; sotto i 18 ripetizioni medie e un adulto che segue.
+- **La scheda dice ciò che non contiene**: sprint in campo, attività aerobica per la salute.
+- Fonti nuove in `docs/kit/09_revisione_motore_fonti.md` (MB62–MB69), risultati prima e dopo in `docs/CONFRONTO_SCHEDE.md`. Quasi tutte le prove vengono da altri sport; ordine dei tagli e soglie sono scelte dell'app. Nessun cambio ai dati salvati.
+
 ## 0.60.0
 
 Nuovo aspetto per tutta l'app, sulla linea di Fitness, Salute e Timer di iPhone. Nessun dato e nessuna funzione cambia.

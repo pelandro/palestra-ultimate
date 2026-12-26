@@ -69,6 +69,10 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
 
   const livello = livelloAtleta(profilo);
   dato('esperienzaPalestra', 'Esperienza in palestra', profilo.esperienzaPalestra || 'non indicata', livello ? 'dichiarato' : 'mancante', 'livello degli esercizi, volume e metodo di progressione');
+  const eta = Number(opzioni.eta ?? profilo.eta) || null;
+  const ragazzo = !!eta && eta < p('eta.adulto');
+  const anziano = !!eta && eta >= p('eta.anziano');
+  if (ragazzo || anziano) dato('eta', 'Età', `${eta} anni`, 'dichiarato', anziano ? 'equilibrio, salita veloce con carichi moderati, esercizi stabili' : 'ripetizioni non troppo basse e un adulto competente che segue');
   const rpeTesto = opzioni.familiaritaRpe ?? profilo.familiaritaRpe;
   const usaRpe = rpeTesto === 'Sì, abitualmente' || rpeTesto === 'Un po\'';
   dato('familiaritaRpe', 'RPE e ripetizioni in riserva', rpeTesto || 'non indicato', rpeTesto ? 'dichiarato' : 'mancante', 'sforzo indicato come obiettivo o solo come guida');
@@ -108,7 +112,7 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
 
   return {
     dati, sport: sportFinale, sportDichiarato: !!sport, primario, secondari, stagione, stagioneStimata, stagioneDiversa, stagioneStimataDa: stagioneStimata ? (daGare ? 'gare' : 'mesi') : null, livello, usaRpe,
-    sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati, altrove, bersagli, chieste, sostenuto: misure.sostenuto || null,
+    sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati, altrove, bersagli, chieste, ragazzo, anziano, sostenuto: misure.sostenuto || null,
   };
 }
 
@@ -137,7 +141,7 @@ export function volumeRiferimento(ctx) {
   const perObiettivo = (k, fattore, etichetta) => {
     if (k === 'massa') metti(MUSCOLI_MASSA, massa * fattore, `${etichetta} massa muscolare`, fonteMassa);
     if (k === 'forza' || k === 'forma') { metti(MUSCOLI_GAMBE, forza * fattore, `${etichetta} ${OBIETTIVI[k].toLowerCase()}`, 'dose.forzaSerieEsposizione'); metti(MUSCOLI_ALTO, forza * fattore, `${etichetta} ${OBIETTIVI[k].toLowerCase()}`, 'dose.forzaSerieEsposizione'); }
-    if (k === 'sport' || k === 'atletismo') { metti(MUSCOLI_GAMBE, forza * fattore, `${etichetta} ${OBIETTIVI[k].toLowerCase()} (gambe)`, 'dose.forzaSerieEsposizione'); metti(MUSCOLI_ALTO, forza * fattore * quota, `${etichetta} ${OBIETTIVI[k].toLowerCase()} (parte alta come secondaria)`, 'dose.secondarioPct'); }
+    if (k === 'sport' || k === 'atletismo') { metti(MUSCOLI_GAMBE, forza * fattore, `${etichetta} ${OBIETTIVI[k].toLowerCase()} (gambe)`, 'dose.forzaSerieEsposizione'); metti(MUSCOLI_ALTO, Math.max(p('dose.minimoMuscolo'), forza * fattore * quota), `${etichetta} ${OBIETTIVI[k].toLowerCase()} (parte alta come secondaria)`, 'dose.secondarioPct'); }
   };
   perObiettivo(ctx.primario, 1, 'obiettivo principale:');
   for (const k of ctx.secondari) perObiettivo(k, quota, 'obiettivo secondario:');
@@ -166,6 +170,8 @@ export function scopoEsercizio(ex, ctx, { secondaVolta = false, metodo = null, r
   if (monoarticolare(ex)) return 'ipertrofia';
   if (r === 'principale') {
     if (ctx.primario === 'massa' || ctx.primario === 'forma') return 'ipertrofia';
+    // un ragazzo che inizia: ripetizioni medie finché la tecnica non è sicura (MB66)
+    if (ctx.ragazzo && (!ctx.livello || ctx.livello === 'principiante')) return 'moderata';
     return metodo === 'ondulata' && secondaVolta ? 'moderata' : 'forza';
   }
   // obiettivo principale forza: i multiarticolari con carico che non sono il lavoro principale (spinte e tirate) vanno nella

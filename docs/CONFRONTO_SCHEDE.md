@@ -1,6 +1,36 @@
 # Le schede dell'app a confronto con la ricerca
 
-> Dicembre 2026. Solo confronto e proposte: **l'app non è stata modificata**. Le prove stanno in [Che cosa dice la ricerca](RICERCA_SCHEDE.md); qui si guarda che cosa crea oggi la creazione guidata (versione 0.60.0).
+> Dicembre 2026. Le prove stanno in [Che cosa dice la ricerca](RICERCA_SCHEDE.md). Il confronto (sezioni 1–8) riguarda la creazione guidata della versione 0.60.0. **Le dieci proposte sono state applicate nella 0.61.0**: i risultati sono qui sotto.
+
+## 0. Prima e dopo (0.60.0 → 0.61.0)
+
+Le stesse 242 schede, 132 delle quali per chi gioca uno sport di campo (120 fuori stagione o in preparazione con almeno 2 sedute).
+
+| Che cosa | Prima | Dopo |
+|---|---|---|
+| Schede senza una spinta | 10 | **0** |
+| Schede senza una tirata | 8 | **0** |
+| Sport di campo sotto i 40 contatti a settimana | 78 su 132 | **26 su 132** |
+| Salti di livello avanzato in una scheda nuova | 67 | **0** |
+| Adduttori 2 volte prima della stagione | 0 su 120 | **95 su 120** |
+| Ischiocrurali 2 volte prima della stagione | 14 su 120 | **86 su 120** |
+| Equilibrio o frenate in 2 sedute prima della stagione | 71 su 120 | **97 su 120** |
+| Bicipiti oltre petto o dorsali di più di una serie | 44 | **12** |
+| Petto sotto le 4 serie | 164 | **91** |
+| Obiettivo massa senza polpacci | 32 | **17** |
+| Trazioni alla sbarra a chi inizia | 4 | **0** |
+| Esercizi diversi per chi inizia, in media | 11,6 | **9,6** |
+| Schede oltre il tempo | 4 | **1** |
+| Schede senza core | 24 | 30 |
+
+**Che cosa resta indietro**
+- **Senza core sono 6 in più:** è il prezzo di tenere spinta e tirata. Sono quasi tutte schede da 25–40 minuti o per la massa di chi inizia.
+- **I 26 casi sotto i 40 contatti** sono soprattutto 2 sedute da 45 minuti o una seduta sola; 9 hanno sedute da un'ora. Il «Perché così» lo dice.
+- **Con 2 sedute da 45 minuti la seconda dose di prevenzione non entra:** la scheda propone il riscaldamento in campo.
+- **Petto sotto le 4 serie** resta soprattutto con poco tempo.
+- L'unica scheda oltre il tempo è forza in una seduta da 25 minuti (di un minuto).
+
+Sono numeri delle schede, non risultati di persone: dicono che ora assomigliano di più a ciò che gli studi hanno provato, non che renderanno di più.
 
 ## 1. In breve
 
@@ -128,7 +158,7 @@ Cambiano scelte dell'app: servono la tua decisione e parametri nuovi in `paramet
 - **Inventare differenze tra Ultimate e sport simili**, o tra uomini e donne: non ci sono prove sufficienti.
 - **Rincorrere i glutei oltre le 8 serie a seduta** in Ultimate con forza: il massimo trovato è 11, dove il guadagno in più smette di distinguersi. B2 lo riduce da sé.
 
-## 7. Ordine di lavoro
+## 7. Ordine di lavoro (fatto nella 0.61.0, gruppi A e B insieme)
 
 1. **Gruppo A** in una versione, con le stesse 242 schede prima e dopo.
 2. **Gruppo B** in una seconda versione, partendo da B1, con la simulazione di un anno già presente nei test.

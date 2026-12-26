@@ -212,6 +212,30 @@ export const BASE = [
   { id: 'MB61', doc: '08', tema: 'Tenute vicino alle partite', ev: 'indiretta', fonte: 'Maia 2026, Lum 2023 (abstract)',
     testo: 'In un solo piccolo studio su giovani calciatori, tenute brevi e massimali hanno lasciato meno fatica a 24 ore rispetto a squat e stacco in movimento.',
     riscontri: ['**tenute brevi e massimali hanno lasciato meno fatica**'] },
+  { id: 'MB62', doc: '09', tema: 'Salti: dose bassa e inizio graduale', ev: 'indiretta', fonte: 'Clemente 2025, Ramirez-Campillo 2023 (testo intero)',
+    testo: 'Negli sport di squadra 40–70 contatti a settimana hanno reso come 80–140 (certezza molto bassa, nessuna dose minima dimostrata). Gli autori di una revisione consigliano pochi salti all\'inizio e gli atterraggi prima dei salti in basso.',
+    riscontri: ['**simili a quelli con 80–140**', '**prima gli atterraggi e poi i salti in basso**'] },
+  { id: 'MB63', doc: '09', tema: 'Prevenzione secondo la fase', ev: 'indiretta', fonte: 'Harøy 2019 (riassunto), Eser 2025, Chen 2025 (testo intero)',
+    testo: 'Nel calcio il lavoro per gli adduttori 3 volte a settimana prima della stagione e 1 durante ha ridotto i problemi all\'inguine; per la caviglia i programmi si fanno almeno 2 volte a settimana, con un effetto meno certo. Studi soprattutto su uomini, nessuno sull\'Ultimate: non promettere protezione.',
+    riscontri: ['**3 volte a settimana prima della stagione e 1 durante**', '**almeno 2 volte a settimana**'] },
+  { id: 'MB64', doc: '09', tema: 'Forza e massa: serie e frequenza', ev: 'ricerca', fonte: 'Pelland 2026, Grgic 2018, ACSM 2026 (testo intero)',
+    testo: 'Per la forza rendono le prime serie, poi conviene ripetere il gesto in due sedute (guadagno stimato da circa 13% a 17%); a volume uguale un\'altra meta-analisi non trova differenze significative. Per la massa 4 serie a settimana per muscolo danno già un effetto misurabile, tra 5 e 10 la resa è la migliore.',
+    riscontri: ['**da una a due sedute a settimana il guadagno stimato passa da circa 13% a 17%**', '**4 serie a settimana per muscolo bastano per un effetto misurabile**'] },
+  { id: 'MB65', doc: '09', tema: 'Chi inizia e chi ha poco tempo', ev: 'indiretta', fonte: 'Behm 2024, Iversen 2021 (revisioni narrative, testo intero)',
+    testo: 'Nelle prime 8–12 settimane possono bastare poche serie, poi si aumenta. Con poco tempo contano una spinta di gambe, una tirata e una spinta di braccia. Ripetere gli stessi esercizi è una scelta di buon senso.',
+    riscontri: ['**nelle prime 8–12 settimane può bastare pochissimo**', '**una spinta di gambe, una tirata e una spinta di braccia**'] },
+  { id: 'MB66', doc: '09', tema: 'Ragazzi', ev: 'indiretta', fonte: 'Lloyd 2014 (consenso, riassunto)',
+    testo: 'I pesi sono indicati anche per i giovani se c\'è supervisione competente e la tecnica è corretta: è un consenso di esperti, non uno studio.',
+    riscontri: ['**con supervisione e tecnica corretta**'] },
+  { id: 'MB67', doc: '09', tema: 'Persone anziane', ev: 'ricerca', fonte: 'Bull 2020 (linee guida OMS), Balachandran 2022 (testo intero)',
+    testo: 'L\'OMS raccomanda alle persone anziane equilibrio e forza in 3 o più giorni a settimana. Sollevare in fretta carichi moderati può migliorare un po\' la funzione rispetto alla forza tradizionale, con certezza bassa.',
+    riscontri: ['**equilibrio e forza in 3 o più giorni a settimana**', 'con i soli studi migliori la differenza non è significativa'] },
+  { id: 'MB68', doc: '09', tema: 'Polpacci', ev: 'indiretta', fonte: 'Kinoshita 2023 (testo intero)',
+    testo: 'In un solo studio su 14 persone i polpacci allenati in piedi sono cresciuti più che da seduti.',
+    riscontri: ['**polpacci allenati in piedi**'] },
+  { id: 'MB69', doc: '09', tema: 'Attività aerobica per la salute', ev: 'ricerca', fonte: 'Bull 2020 (linee guida OMS)',
+    testo: 'Per la salute gli adulti dovrebbero sommare ai pesi 150–300 minuti a settimana di attività moderata o 75–150 di attività intensa.',
+    riscontri: ['**150–300 minuti a settimana di attività moderata**'] },
 ];
 
 export const BASE_IDS = new Set(BASE.map((b) => b.id));
@@ -221,7 +245,7 @@ export const baseById = (id) => BASE.find((b) => b.id === id) || null;
 export function testoBase() {
   const righe = BASE.map((b) => `${b.id} [${b.ev}] ${b.tema} (${b.fonte}): ${b.testo}`);
   return `BASE METODOLOGICA (sintesi delle ricerche fornite dall'utente, Consensus e Perplexity, più fonti verificate su PubMed)
-Non è una verifica indipendente degli studi, tranne i punti dei documenti 05, 06 e 07 (MB32 in poi), controllati sugli abstract con titolo, autori e DOI, non sul testo completo. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
+Non è una verifica indipendente degli studi, tranne i punti da MB32 in poi (documenti 05–09), controllati con titolo, autori e DOI sugli abstract o, dove è scritto, sul testo intero. Usala come ipotesi di partenza da adattare ai dati dell'utente, non come prescrizione. Rispetta il livello di evidenza di ogni punto e non presentare come dimostrato ciò che è un'indicazione di coach o un'evidenza indiretta. Livelli: [coach] ${EVIDENZE.coach}; [ricerca] ${EVIDENZE.ricerca}; [indiretta] ${EVIDENZE.indiretta}; [applicativa] ${EVIDENZE.applicativa}. Se ti discosti dai dosaggi indicati, spiega perché; se una scelta non è coperta dalla base, dichiaralo in "uncertainties".
 
 ${righe.join('\n\n')}
 `;

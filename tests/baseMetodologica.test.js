@@ -10,7 +10,7 @@ import { CATALOGO, mergeExercises } from '../public/js/core/catalog.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const leggi = (f) => fs.readFileSync(path.join(here, '..', 'docs', 'kit', f), 'utf8').replace(/\s+/g, ' ').toLowerCase();
-const docs = { 1: leggi('01_base_scientifica_metodologica.md'), 4: leggi('04_ricerche_integrative.md'), 5: leggi('05_verifica_fonti.md'), 6: leggi('06_motore_schede_fonti.md'), 7: leggi('07_isometrie_sprint_caviglia.md'), 8: leggi('08_pliometria_isometrie.md') };
+const docs = { 1: leggi('01_base_scientifica_metodologica.md'), 4: leggi('04_ricerche_integrative.md'), 5: leggi('05_verifica_fonti.md'), 6: leggi('06_motore_schede_fonti.md'), 7: leggi('07_isometrie_sprint_caviglia.md'), 8: leggi('08_pliometria_isometrie.md'), 9: leggi('09_revisione_motore_fonti.md') };
 const esercizi = mergeExercises(CATALOGO, []);
 const known = new Set(esercizi.map((e) => e.id));
 

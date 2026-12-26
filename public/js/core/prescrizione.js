@@ -72,6 +72,8 @@ export function prescrizioneConsigliata(ex, { profilo = {}, fase = null, ruolo =
     }
     if (ex.measure === 'kg_reps') pe.rpe = p(sc.rpe(ex));
     pe.restSec = p(sc.rec(ex));
+    // forza: 2–3 serie per esercizio e per seduta; il resto del guadagno viene dal ripetere il gesto in un'altra seduta (MB64)
+    if (scopo === 'forza' && r === 'principale') pe.sets = Math.min(pe.sets, p('dose.forzaSerieEsposizione'));
     motivi.push(conFonte(`${sc.perche} ${pe.repsMin === pe.repsMax ? pe.repsMax : `${pe.repsMin}–${pe.repsMax}`} ripetizioni${pe.rpe ? `, RPE ${pe.rpe}` : ''}, recupero ${Math.round(pe.restSec / 60 * 10) / 10} min.`, sc.reps[0]));
   }
 
@@ -79,13 +81,18 @@ export function prescrizioneConsigliata(ex, { profilo = {}, fase = null, ruolo =
   const liv = livelloAtleta(profilo);
   if (!liv) motivi.push(conFonte('Esperienza in palestra non indicata nel profilo: nessun adattamento all\'esperienza.'));
   if (liv === 'principiante') {
-    if (conRpe && pe.rpe > p('prescrizione.rpeMaxPrincipiante') && ['forza', 'potenza'].includes(ex.categoria)) {
+    if (conRpe && pe.rpe > p('prescrizione.rpeMaxPrincipiante') && ['forza', 'potenza', 'prevenzione', 'core'].includes(ex.categoria)) {
       pe.rpe = p('prescrizione.rpeMaxPrincipiante');
       motivi.push(conFonte(`Esperienza breve: sforzo obiettivo RPE ${pe.rpe}, più lontano dal cedimento. I guadagni di forza risultano simili con riserve diverse, e la priorità è la tecnica.`, 'prescrizione.rpeMaxPrincipiante'));
     }
     if (r === 'principale' && pe.sets > p('prescrizione.serieMaxPrincipiante')) {
       pe.sets = p('prescrizione.serieMaxPrincipiante');
       motivi.push(conFonte(`Esperienza breve: ${pe.sets} serie per i lavori principali bastano per la forza.`, 'prescrizione.serieMaxPrincipiante'));
+    }
+    // solo dal motore di creazione (metodo indicato): poche serie per cominciare, poi si sale
+    if (metodo && r !== 'principale' && ['forza', 'core', 'prevenzione'].includes(ex.categoria) && pe.sets > p('motore.serieInizio')) {
+      pe.sets = p('motore.serieInizio');
+      motivi.push(conFonte(`Esperienza breve: si parte da ${pe.sets} serie. Nei primi mesi poche serie bastano a migliorare; si aggiunge dopo.`, 'motore.serieInizio'));
     }
     if ((ex.level || 1) >= p('prescrizione.livelloAvanzato')) {
       avvisi.push({ testo: `${ex.name} è un esercizio avanzato e l'esperienza indicata è breve: valuta una versione più facile${ex.regress?.length ? ' (vedi «Più facili» nel catalogo)' : ''} finché la tecnica è sicura.` });
