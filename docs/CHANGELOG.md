@@ -1,5 +1,17 @@
 # Cronologia delle modifiche
 
+## 0.64.0
+
+Obiettivi veri: dici che cosa vuoi far crescere e la scheda sposta le serie, spiegando che cosa cede.
+
+- **Muscoli da far crescere o da mantenere** (facoltativo, nel profilo e nella creazione guidata): fino a tre ricevono più serie nello stesso tempo. La bozza dice quanto: «Quadricipiti da 9 a 12 serie a settimana. In cambio…». Senza una scelta le schede nuove sono uguali a prima.
+- **Massa in stagione, se la vuoi**: i muscoli scelti possono ancora crescere, gli altri restano al mantenimento.
+- **Obiettivi che si toccano**: gambe e campo, crescita e velocità, tempo che non basta. Un tocco e l'app dice come li ha tenuti insieme.
+- **«Migliora questa scheda»** (nel dettaglio della scheda): stesse sedute e stessi giorni, al massimo tre cambi con motivo, dati usati, affidabilità e che cosa spostano. Ogni cambio è già stato provato e si può spegnere. Se la scheda va bene, lo dice.
+- **Ogni modifica si annulla**: «Annulla» subito dopo, oppure Storia → «Torna a questa versione».
+- La richiesta a Claude comprende i muscoli scelti.
+- Nessun cambio al formato dei dati: schede, sedute e backup restano come sono.
+
 ## 0.63.0
 
 L'app ti segue durante la seduta e impara i tuoi tempi. Tutto resta una proposta: nulla si applica da solo.

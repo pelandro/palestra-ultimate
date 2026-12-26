@@ -3,6 +3,7 @@ import { testoVariazione } from '../core/progressione.js';
 import { scopiPer, applicaScopo, ritmoDi, durataRitmo } from '../core/isometrie.js';
 import { rigaBlocco } from './blocco.js';
 import { apriNuovoBlocco } from './nuovoBlocco.js';
+import { apriMigliora } from './migliora.js';
 import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, groupH, info, apribile, elencoApribile, riga, rigaInterruttore, rigaNumero, tempoBreve, leggiTempo } from './kit.js';
 import { maniglia } from './riordina.js';
 import { replace } from './dom.js';
@@ -115,13 +116,22 @@ export async function list_(ctx) {
 }
 export { list_ as list };
 
-const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata' };
+const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata', ripristino: 'versione ripristinata' };
 
 // Il registro del perché di ogni variazione applicata a una versione (che cosa, da cosa a cosa, quando e per quale motivo).
-function mostraVariazioni(ver, exMap) {
+// Una versione della scheda: le variazioni con il motivo e, se non è quella attiva, come tornarci.
+function mostraVersione(ctx, prog, ver, exMap) {
+  const attiva = ver.id === prog.active.id;
   openSheet((close) => h('div', null, sheetBar(`Versione ${ver.number}`, { onClose: close }),
-    list(...ver.changeLog.map((c) => cell({ title: testoVariazione(c, exMap), sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))),
-    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'La versione precedente e le sedute già svolte non sono state toccate.')), { label: 'Variazioni della versione' });
+    ver.changeLog?.length ? list(...ver.changeLog.map((c) => cell({ title: testoVariazione(c, exMap), sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))) : null,
+    list(...ver.sessions.map((s) => cell({ title: s.name, sub: s.exercises.map((pe) => `${exMap.get(pe.exerciseId)?.name || pe.exerciseId} ${pe.sets}×`).join(' · '), chevron: false }))),
+    attiva || prog.archived ? null : h('button', { class: 'btn gray block mt-4', onClick: async () => {
+      const nuova = await ctx.repo.ripristinaVersione(prog.id, ver.id);
+      close();
+      if (nuova) undoToast(`Sei tornato alla versione ${ver.number}`, async () => { await ctx.repo.annullaVersione(prog.id, nuova.id, prog.active.id); ctx.render(); });
+      ctx.render();
+    } }, icon('ripristina'), 'Torna a questa versione'),
+    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Le altre versioni e le sedute già svolte non si toccano.')), { label: `Versione ${ver.number}` });
 }
 
 // La vista scelta (Sedute · Analisi · Storia) resta la stessa se la pagina si ridisegna (per esempio dopo aver ignorato un controllo)
@@ -198,6 +208,7 @@ export async function detail(ctx, params) {
     const guarda = [
       haSedute ? cell({ icon: 'tendenza', tint: 't-gym', title: 'Com\'è andata', sub: 'Sedute, volume, carichi e test', href: `#/schede/${prog.id}/resoconto` }) : null,
       !prog.archived ? cell({ icon: 'regola', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa cambiare e perché', href: `#/schede/${prog.id}/progressione` }) : null,
+      !prog.archived ? cell({ icon: 'stella', tint: 't-gym', title: 'Migliora questa scheda', sub: 'Pochi cambi, ognuno con il perché', onClick: () => apriMigliora(ctx, prog.id) }) : null,
       isCurrent && !prog.archived ? cell({ icon: 'ripristina', tint: 't-gym', title: 'Nuovo blocco', sub: 'Riparti cambiando poco', onClick: () => apriNuovoBlocco(ctx, prog.id) }) : null,
     ].filter(Boolean);
     if (guarda.length) out.push(h('div', { class: 'sec' }, list(...guarda)));
@@ -211,7 +222,7 @@ export async function detail(ctx, params) {
   const vistaStoria = () => {
     const out = [];
     if (prog.versions.length > 1) {
-      out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver, exMap) : undefined, chevron: !!ver.changeLog?.length }))),
+      out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: () => mostraVersione(ctx, prog, ver, exMap) }))),
         groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
     } else out.push(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1)' }, `Versione ${v.number}, creata il ${formatDate(v.createdAt.slice(0, 10))} (${ORIGINI[v.origin] || v.origin}). Quando modifichi una scheda già usata, nasce una versione nuova.`));
     out.push(h('div', { class: 'sec' }, list(cell({ title: 'Duplica scheda', chevron: false, onClick: async () => {

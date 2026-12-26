@@ -1,5 +1,6 @@
 // Durata e chiusura di una scheda, «Nuovo blocco». Nulla cambia da solo se non l'ha chiesto l'utente.
 import { BLOCCHI_SETTIMANE, statoBlocco, bloccoValido, dataChiusura, ultimoGiorno } from '../../../public/js/core/blocco.js';
+import { interventiDi } from '../../../public/js/core/contestoDecisione.js';
 import { preparaNuovoBlocco } from '../../../public/js/core/nuovoBlocco.js';
 import { applicaVariazioni } from '../../../public/js/core/progressione.js';
 import { p } from '../../../public/js/core/parametri.js';
@@ -46,7 +47,7 @@ export async function nuovoBlocco(ctx, id) {
   const { repo } = ctx;
   const [prog, workouts, esercizi, profilo, settings, events] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents()]);
   const exMap = new Map(esercizi.map((e) => [e.id, e])); const today = dateStr();
-  const { proposte, restano, nota } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: prog.versions.flatMap((v) => v.changeLog || []), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings });
+  const { proposte, restano, nota } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: interventiDi(prog), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings });
   const fatto = await ctx.foglio((c) => {
     const st = c.stato; st.on ??= proposte.map((x) => x.id); st.n ??= bloccoValido(prog.blocco) ? prog.blocco.settimane : p('blocco.settimanePredefinite');
     return { ...B.barra('Nuovo blocco', { etichetta: 'Inizia', salva: async () => {

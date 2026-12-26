@@ -1218,6 +1218,51 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await c6.close();
   }
 
+  console.log('10c9. Obiettivi e «Migliora questa scheda» (0.64.0): muscoli da far crescere nella guida, cambi provati, annulla e ritorno a una versione');
+  {
+    const c7 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT', serviceWorkers: 'block' });
+    const pg = await c7.newPage();
+    pg.on('pageerror', (e) => errori.push(`pagina [10c9]: ${e.message}`));
+    const foto = async (n) => { await pg.waitForTimeout(400); await pg.screenshot({ path: path.join(SHOTS, `${n}.png`) }); assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${n}: niente scorrimento orizzontale`); };
+    await pg.goto(base); await pg.waitForSelector('text=Benvenuto');
+    const idP = await pg.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { generaBozza } = await import('/js/core/generatore.js'); const { dateStr } = await import('/js/core/dates.js');
+      const repo = createRepo(await openBackend());
+      const profilo = { sport: 'Ultimate', obiettivoPrimario: 'Prestazione nello sport', giorniSettimana: 2, minutiSeduta: 60, esperienzaPalestra: '1–3 anni', familiaritaRpe: 'Un po\'', giorniDisponibili: [1, 5], giorniCampo: [2, 4] };
+      await repo.saveProfile(profilo);
+      const b = generaBozza({ profilo, esercizi: await repo.listExercises(), misure: { oggi: dateStr() } });
+      const { program } = await repo.createProgram({ name: 'Due sedute', sessions: b.draft.sessions }); await repo.setCurrentProgram(program.id); return program.id;
+    });
+    const versioni = () => pg.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const g = await createRepo(await openBackend()).getProgram(id); return [g.versions.length, g.active.number, g.active.ripristina || 0]; }, idP);
+    // nulla da migliorare: lo dice, senza inventare cambi
+    const riga = pg.locator('.cell:has-text("Migliora questa scheda")');
+    await pg.goto(`${base}#/schede/${idP}`); await riga.click(); await pg.waitForSelector('.sheet:has-text("tienila così")'); await foto('49s-migliora-niente');
+    await pg.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click(); await pg.waitForSelector('.sheet', { state: 'detached' });
+    // guida: i muscoli dietro un tocco, un muscolo in un solo elenco, la bozza dice che cosa si sposta
+    await pg.goto(`${base}#/schede/guidata`); await pg.locator('.cell:has-text("Obiettivo")').first().click();
+    await pg.locator('.cell:has-text("Muscoli da far crescere")').click();
+    await pg.getByRole('button', { name: 'Quadricipiti: basta mantenerli' }).click();
+    await pg.getByRole('button', { name: 'Quadricipiti: da far crescere' }).click();
+    assert.equal(await pg.getByRole('button', { name: 'Quadricipiti: basta mantenerli' }).getAttribute('aria-pressed'), 'false', 'un muscolo sta in un solo elenco');
+    await pg.getByRole('button', { name: 'Quadricipiti: da far crescere' }).scrollIntoViewIfNeeded(); await foto('49t-guida-muscoli');
+    await pg.getByRole('button', { name: 'Torna alle risposte' }).click(); await pg.waitForSelector('text=far crescere quadricipiti');
+    await pg.getByRole('button', { name: 'Mostra la bozza' }).click(); await pg.waitForSelector('text=/Quadricipiti da 9 a \\d+ serie a settimana/');
+    await pg.locator('.cell:has-text("Obiettivi che si toccano")').click(); await pg.waitForSelector('text=Più gambe e campo da freschi'); await foto('49u-bozza-contrasti');
+    // «Migliora questa scheda» con il muscolo nel profilo: cambio, che cosa sposta, applica, annulla
+    await pg.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ muscoliCrescere: ['quadricipiti'] }); });
+    await pg.goto(`${base}#/schede/${idP}`); await riga.click(); await pg.waitForSelector('.sheet:has-text("Il tempo resta lo stesso")');
+    await pg.locator('.sheet .cell:has-text("Che cosa sposta")').first().click(); await pg.waitForSelector('.sheet:has-text("da 9 a 11 serie a settimana")'); await foto('49v-migliora');
+    await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click(); await pg.waitForSelector('.toast:has-text("Versione 2 creata")'); assert.deepEqual(await versioni(), [2, 2, 0]);
+    await pg.locator('.toast').getByRole('button', { name: 'Annulla' }).click(); await pg.waitForSelector('text=La scheda è quella di prima'); assert.deepEqual(await versioni(), [1, 1, 0], '«Annulla» toglie la versione nuova');
+    // applicata di nuovo: da Storia si torna alla prima
+    await riga.click(); await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click(); await pg.waitForSelector('.toast:has-text("Versione 2 creata")');
+    await pg.getByRole('button', { name: 'Storia', exact: true }).click(); await pg.locator('.cell:has-text("Versione 1")').click(); await pg.waitForSelector('.sheet:has-text("Torna a questa versione")'); await foto('49w-versione');
+    await pg.locator('.sheet').getByRole('button', { name: 'Torna a questa versione' }).click(); await pg.waitForSelector('text=Sei tornato alla versione 1'); assert.deepEqual(await versioni(), [3, 3, 1]);
+    // profilo: i due elenchi si aprono e si salvano
+    await pg.goto(`${base}#/profilo/dati`); await foto('49x-profilo');
+    await c7.close();
+  }
+
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
   await vai('oggi');
   const seme = await page.evaluate(async () => {

@@ -2,6 +2,7 @@
 // perché) e si sceglie la durata. Nasce una versione nuova solo se qualcosa cambia; carichi e storia seguono gli esercizi.
 import { h } from './dom.js';
 import { openSheet, sheetBar, section, list, cell, segmented, switchEl, toast } from './kit.js';
+import { interventiDi } from '../core/contestoDecisione.js';
 import { preparaNuovoBlocco } from '../core/nuovoBlocco.js';
 import { applicaVariazioni } from '../core/progressione.js';
 import { BLOCCHI_SETTIMANE, bloccoValido } from '../core/blocco.js';
@@ -14,7 +15,7 @@ export async function apriNuovoBlocco(ctx, id) {
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const today = dateStr();
   const { proposte, restano, nota } = preparaNuovoBlocco({
-    version: prog.active, programId: prog.id, exMap, workouts, today, interventi: prog.versions.flatMap((v) => v.changeLog || []),
+    version: prog.active, programId: prog.id, exMap, workouts, today, interventi: interventiDi(prog),
     attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings,
   });
   const accese = new Set(proposte.map((x) => x.id));

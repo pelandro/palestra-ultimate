@@ -1,7 +1,8 @@
 // Creazione guidata: domande a passi (partono dal profilo), una bozza, poi l'editor. Le regole stanno in core/generatore.js.
-import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, ESERCIZI_OBIETTIVO_MAX } from '../../../public/js/core/profile.js';
+import { PROFILE_FIELDS, PRIORITA, PRIORITA_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, ESERCIZI_OBIETTIVO_MAX, MUSCOLI_CRESCITA, MUSCOLI_MAX } from '../../../public/js/core/profile.js';
 import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo, seduteConsentite } from '../../../public/js/core/obiettivi.js';
 import { generaBozza, alternativePosto, sostituisciInBozza } from '../../../public/js/core/generatore.js';
+import { NOMI_CONTRASTI } from '../../../public/js/core/priorita.js';
 import { livelloAtleta } from '../../../public/js/core/prescrizione.js';
 import { volumeSostenuto } from '../../../public/js/core/sostenuto.js';
 import { conflittiCalendario, gareVicine } from '../../../public/js/core/fase.js';
@@ -17,7 +18,7 @@ import * as B from '../blocchi.js';
 
 const MINUTI = [45, 60, 75, 90]; const SEDUTE = [1, 2, 3, 4, 5, 6];
 const CAMPI = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items).map((f) => [f.key, f]));
-const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita', 'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove'];
+const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'muscoliCrescere', 'muscoliMantenere', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita', 'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove'];
 const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
 const PASSI = [['Obiettivo', 'stella'], ['Sport e stagione', 'disco'], ['Tempo', 'orologio'], ['Esperienza', 'medaglia'], ['Attenzioni', 'scudo']];
 const RIEPILOGO = PASSI.length; const BOZZA = RIEPILOGO + 1;
@@ -61,10 +62,15 @@ export async function guidata(ctx) {
   const vai = (n, daRiep = false) => { st.passo = n; st.daRiep = daRiep; if (n === BOZZA) genera(); st.cima = (st.cima || 0) + 1; return ctx.render(); };
   const sel = (k, t) => B.scelta(t, CAMPI[k].options.map((o) => [o, o || 'Non indicato']), r[k] || '', cambia(k));
   const senzaPrim = Object.fromEntries(Object.entries(OBIETTIVI_SECONDARI).filter(([k]) => k !== PRIMARIO_DA_TESTO[r.obiettivoPrimario]));
+  // un muscolo sta in un solo elenco: chi si sceglie qui esce dall'altro
+  const muscoli = (k, altro) => (v) => { const nuovo = v.find((m) => (r[altro] || []).includes(m)); if (nuovo) { r[altro] = r[altro].filter((m) => m !== nuovo); if (!st.toccate.includes(altro)) st.toccate.push(altro); } return cambia(k)(v); };
+  const quantiMuscoli = [r.muscoliCrescere.length && `${r.muscoliCrescere.length} da far crescere`, r.muscoliMantenere.length && `${r.muscoliMantenere.length} da mantenere`].filter(Boolean).join(', ');
   const passi = [
     () => [B.lista(sel('obiettivoPrimario', 'Obiettivo principale')), multi(ctx, `Obiettivi secondari (fino a ${SECONDARI_MAX})`, senzaPrim, r.obiettiviSecondari, SECONDARI_MAX, cambia('obiettiviSecondari')),
       eserciziScelti(ctx, `Esercizi in cui vuoi migliorare (fino a ${ESERCIZI_OBIETTIVO_MAX})`, { ids: r.eserciziObiettivo, max: ESERCIZI_OBIETTIVO_MAX, scelta: 'Esercizio obiettivo', nomi: exMap }, cambia('eserciziObiettivo')),
       multi(ctx, `Capacità su cui insistere (fino a ${PRIORITA_MAX})`, PRIORITA, r.priorita, PRIORITA_MAX, cambia('priorita')), multi(ctx, 'Che cosa fai già altrove', FATTO_ALTROVE, r.fattoAltrove, 0, cambia('fattoAltrove')),
+      B.apribile('Muscoli da far crescere', { sotto: quantiMuscoli || 'Facoltativo: dove mettere più serie', aperto: !!st.muscoli, onCambio: (si) => { st.muscoli = si; } }, multi(ctx, `Da far crescere (fino a ${MUSCOLI_MAX})`, MUSCOLI_CRESCITA, r.muscoliCrescere, MUSCOLI_MAX, muscoli('muscoliCrescere', 'muscoliMantenere')), multi(ctx, 'Basta mantenerli', MUSCOLI_CRESCITA, r.muscoliMantenere, 0, muscoli('muscoliMantenere', 'muscoliCrescere')),
+        B.testo('Chi cresce riceve più serie, anche in stagione se tempo e partite lo permettono. Il tempo viene dagli altri muscoli: la bozza dice quanto.')),
       ['Come si usano queste risposte', `L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${PRIMARIO_DA_TESTO[r.obiettivoPrimario] ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Un esercizio in cui vuoi migliorare va per primo, in due sedute. Le capacità aggiungono un esercizio e una serie dove servono. Ciò che fai già altrove non viene inserito né contato nel tempo.`]],
     () => [B.lista(sel('sport', 'Sport praticato'), stagione ? sel('faseStagione', 'Fase della stagione') : null), campo ? [mesi('Mesi in cui giochi le gare', r.mesiStagione, cambia('mesiStagione')), settimana('Giorni di allenamento in campo', r.giorniCampo, cambia('giorniCampo')), settimana('Giorni di partita abituali', r.giorniPartita, cambia('giorniPartita'))] : null,
       ['Come si usano queste risposte', campo ? `Con uno sport di campo${r.sport ? '' : ' (se non lo indichi, l\'Ultimate)'} la bozza comprende salti, frenate e prevenzione per chi corre e tiene gambe pesanti e salti lontano dalle partite. In stagione il volume scende al mantenimento. Se non indichi la fase, l'app la stima dalle gare in calendario o dai mesi della stagione, e lo dice.` : 'Senza corsa né salti la bozza non comprende lavoro di salto e frenata.']],
@@ -76,7 +82,7 @@ export async function guidata(ctx) {
     () => [multi(ctx, 'Zone delicate', ZONE_DELICATE, r.zoneDelicate, 0, cambia('zoneDelicate')), B.lista({ icona: 'chiudi', titolo: 'Esercizi da evitare', sotto: evitati ? `${evitati} nel profilo: esclusi dalla bozza` : 'Nessuno indicato: si scelgono nel profilo', azione: () => ctx.vai('#/profilo/dati') }),
       B.testo('Facoltativo e senza diagnosi: la bozza preferisce esercizi che caricano meno quelle zone e segnala quelli che le caricano molto, così decidi tu (anche con chi ti segue). Con dolore, rivolgiti a un professionista sanitario.')]];
   const risposte = [
-    [r.obiettivoPrimario || 'Obiettivo non indicato', r.obiettiviSecondari.length && `anche ${r.obiettiviSecondari.map((v) => OBIETTIVI_SECONDARI[v] || v).join(', ')}`, r.eserciziObiettivo.length && `migliorare in ${r.eserciziObiettivo.map((id) => exMap.get(id)?.name || id).join(' e ')}`, r.priorita.length && `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}`, r.fattoAltrove.length && `già fatti altrove: ${r.fattoAltrove.map((v) => (FATTO_ALTROVE[v] || v).replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}`],
+    [r.obiettivoPrimario || 'Obiettivo non indicato', r.obiettiviSecondari.length && `anche ${r.obiettiviSecondari.map((v) => OBIETTIVI_SECONDARI[v] || v).join(', ')}`, r.muscoliCrescere.length && `far crescere ${r.muscoliCrescere.map((m) => MUSCOLI_CRESCITA[m].toLowerCase()).join(', ')}`, r.muscoliMantenere.length && `mantenere ${r.muscoliMantenere.map((m) => MUSCOLI_CRESCITA[m].toLowerCase()).join(', ')}`, r.eserciziObiettivo.length && `migliorare in ${r.eserciziObiettivo.map((id) => exMap.get(id)?.name || id).join(' e ')}`, r.priorita.length && `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}`, r.fattoAltrove.length && `già fatti altrove: ${r.fattoAltrove.map((v) => (FATTO_ALTROVE[v] || v).replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}`],
     [r.sport || 'Sport non indicato (Ultimate)', stagione && r.faseStagione, campo && r.mesiStagione.length && `gare in ${r.mesiStagione.map((m) => nomeMese(m - 1).slice(0, 3)).join(', ')}`, campo && r.giorniCampo.length && `campo ${tre(r.giorniCampo)}`, campo && r.giorniPartita.length && `partita ${tre(r.giorniPartita)}`],
     [`${r.giorniSettimana} ${Number(r.giorniSettimana) === 1 ? 'seduta' : 'sedute'} a settimana`, `${r.minutiSeduta} minuti`, r.giorniDisponibili.length && `palestra ${tre(r.giorniDisponibili)}`],
     [r.esperienzaPalestra || 'Esperienza non indicata', rpe && r.familiaritaRpe && `RPE: ${r.familiaritaRpe}`],
@@ -96,7 +102,7 @@ export async function guidata(ctx) {
       B.sezione('Le tue risposte', {}, B.lista(PASSI.map(([t, icona], i) => ({ icona, tinta: 'gym', titolo: t, sotto: unisci(...risposte[i]), nome: `Modifica: ${t}`, azione: () => vai(i, true) })))), B.principale('Mostra la bozza', () => vai(BOZZA))] };
   }
 
-  const { draft, spiegazione, correzioni, controlli: ctrl, contesto, volume, avvisiZone, sedute, nonRimesse, sintesi, alternative } = st.ris;
+  const { draft, spiegazione, correzioni, controlli: ctrl, contesto, volume, avvisiZone, sedute, nonRimesse, sintesi, alternative, contrasti = [] } = st.ris;
   const focus = new Map(sedute.map((s) => [s.id, s.focus])); const oggi = dateStr(); const versione = { id: 'bozza', number: 1, createdAt: oggi, sessions: draft.sessions };
   const cal = occurrences([{ id: 'bozza', name: draft.name, versions: [versione], planPeriods: [{ start: oggi }] }], oggi, addDays(oggi, 6));
   const conflitti = conflittiCalendario({ occs: cal, events: st.eventi, exMap, versioni: new Map([['bozza', versione]]) });
@@ -109,6 +115,7 @@ export async function guidata(ctx) {
     st.ris = { ...sostituisciInBozza(st.ris, pe.id, ex, { profilo: pb, esercizi }), nonRimesse: [] }; return ctx.render();
   };
   return { ...base, titolo: 'La tua bozza', blocchi: [B.bottone('Modifica le risposte', () => vai(RIEPILOGO), { stile: 'testo', icona: 'indietro' }), B.scheda(sintesi.map((t) => B.testo(t, 'corpo'))),
+    contrasti.length ? B.apribile('Obiettivi che si toccano', { sotto: contrasti.map((c) => NOMI_CONTRASTI[c.id]).join(', ') }, B.punti(contrasti.map((c) => c.testo))) : null,
     conflitti.length ? B.avviso('attenzione', `Da verificare nella prima settimana. ${conflitti.slice(0, 3).map((c) => c.testo).join(' ')}`, { tono: 'attenzione' }) : null,
     B.principale('Apri nell\'editor', () => { apriBozza(st.ris); ctx.vai('#/schede/nuova'); }, { icona: 'matita' }), B.testo('Nell\'editor la bozza non è ancora salvata: puoi cambiare esercizi, serie, giorni e nome prima di salvarla.'),
     draft.sessions.map((s, si) => { const occ = cal.find((o) => o.sessionId === s.id); return B.sezione(s.name, {}, B.testo(unisci(s.weekdays?.length ? formatDate(occ?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap, st.tempi).minuti}\u00a0min`, focus.get(s.id)), 'secondario'),

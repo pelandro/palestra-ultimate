@@ -53,6 +53,12 @@ export const ZONE_DELICATE = {
   spalla: 'Spalla', gomito: 'Gomito o polso', schiena: 'Schiena bassa', anca: 'Anca o inguine', ginocchio: 'Ginocchio', caviglia: 'Caviglia o piede',
 };
 
+// 0.64: muscoli da far crescere (più serie) e da mantenere (meno, a parità di carico). Solo quelli che il motore sa allenare a parte.
+export const MUSCOLI_CRESCITA = {
+  quadricipiti: 'Quadricipiti', glutei: 'Glutei', ischiocrurali: 'Ischiocrurali', polpacci: 'Polpacci', petto: 'Petto', dorsali: 'Dorsali', spalle: 'Spalle', bicipiti: 'Bicipiti', tricipiti: 'Tricipiti',
+};
+export const MUSCOLI_MAX = p('priorita.muscoliMax');
+
 export const PROFILE_FIELDS = [
   { group: 'Dati di base', items: [
     { key: 'nome', label: 'Nome o soprannome', type: 'text' },
@@ -77,6 +83,8 @@ export const PROFILE_FIELDS = [
     { key: 'obiettivoPrimario', label: 'Obiettivo principale', type: 'select', options: ['', 'Forza', 'Massa muscolare', 'Potenza e velocità', 'Prestazione nello sport', 'Forma fisica generale'], hint: 'Decide volume, ripetizioni, sforzo e recuperi della scheda.' },
     { key: 'obiettiviSecondari', label: 'Obiettivi secondari (fino a 2)', type: 'multi', options: OBIETTIVI_SECONDARI, max: SECONDARI_MAX },
     { key: 'priorita', label: 'Priorità (fino a 3)', type: 'priorities', hint: 'Dove mettere più lavoro. Le altre capacità restano, con meno serie.' },
+    { key: 'muscoliCrescere', label: `Muscoli da far crescere (fino a ${MUSCOLI_MAX})`, type: 'multi', options: MUSCOLI_CRESCITA, max: MUSCOLI_MAX, hint: 'Facoltativo: ricevono più serie, anche in stagione se ci stanno. Il tempo viene dagli altri muscoli: la bozza dice quanto.' },
+    { key: 'muscoliMantenere', label: 'Muscoli che basta mantenere', type: 'multi', options: MUSCOLI_CRESCITA, hint: 'Facoltativo: poche serie, con carichi che restano alti. Sono i primi a cedere tempo.' },
     { key: 'eserciziObiettivo', label: 'Esercizi obiettivo (fino a 2)', type: 'exercises', max: ESERCIZI_OBIETTIVO_MAX, togliDa: 'dagli esercizi obiettivo', titoloScelta: 'Esercizio obiettivo', hint: 'Facoltativo: gli esercizi in cui vuoi migliorare di più (per esempio la panca). La creazione guidata li mette per primi e in due sedute.' },
     { key: 'obiettivi', label: 'Obiettivi in parole', type: 'textarea' },
     { key: 'giorniSettimana', label: 'Giorni di palestra a settimana', type: 'number', min: 0, max: 7, int: true },
@@ -202,6 +210,8 @@ export function validaProfilo(fields) {
       }
     }
   }
+  // lo stesso muscolo non può crescere e restare com'è: vince la crescita
+  if (Array.isArray(out.muscoliMantenere)) out.muscoliMantenere = out.muscoliMantenere.filter((m) => !(out.muscoliCrescere || []).includes(m));
   const ok = Object.keys(errors).length === 0;
   return { ok, errors, fields: ok ? out : null };
 }

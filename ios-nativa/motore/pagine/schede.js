@@ -11,6 +11,7 @@ import { infoEsercizio } from './esercizi.js';
 import { analisiScheda } from './programmazione.js';
 import { primaDelCambio } from './resoconto.js';
 import { rigaDurata, nuovoBlocco } from './blocco.js';
+import { migliora } from './migliora.js';
 import { unisci, miniatura } from '../vista/base.js';
 import * as B from '../blocchi.js';
 
@@ -53,7 +54,7 @@ export async function elenco(ctx) {
   return { titolo: 'Schede', tono: 'gym', azioni: [{ icona: 'piu', nome: 'Nuova scheda', azione: nuova }], blocchi };
 }
 
-const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata' };
+const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata', ripristino: 'versione ripristinata' };
 export async function dettaglio(ctx, { id, q = {} }) {
   const { repo, stato: st } = ctx;
   const prog = await repo.getProgram(id);
@@ -80,10 +81,13 @@ export async function dettaglio(ctx, { id, q = {} }) {
   const viste = {
     sedute: () => [prog.archived ? null : prog.isCurrent ? B.lista(rigaDurata(ctx, prog, v.sessions.some((x) => x.weekdays?.length))) : B.scheda(B.testo(`${prog.conclusa ? `Conclusa il ${formatDate(prog.conclusa)}. ` : ''}Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.`, 'corpo'), B.principale('Imposta come attuale', impostaAttuale)),
       v.note ? B.avviso('info', v.note) : null, B.sezione('Sedute', {}, v.sessions.map(seduta)),
-      B.lista(sue.length ? { icona: 'tendenza', tinta: 'gym', titolo: 'Com\'è andata', sotto: 'Sedute, volume, carichi e test', azione: () => ctx.vai(`#/schede/${prog.id}/resoconto`) } : null, !prog.archived ? { icona: 'regola', tinta: 'gym', titolo: 'Rivedi la progressione', sotto: 'Che cosa cambiare e perché', azione: () => ctx.vai(`#/schede/${prog.id}/progressione`) } : null, prog.isCurrent && !prog.archived ? { icona: 'ripristina', tinta: 'gym', titolo: 'Nuovo blocco', sotto: 'Riparti cambiando poco', azione: () => nuovoBlocco(ctx, prog.id) } : null)],
+      B.lista(sue.length ? { icona: 'tendenza', tinta: 'gym', titolo: 'Com\'è andata', sotto: 'Sedute, volume, carichi e test', azione: () => ctx.vai(`#/schede/${prog.id}/resoconto`) } : null, !prog.archived ? { icona: 'regola', tinta: 'gym', titolo: 'Rivedi la progressione', sotto: 'Che cosa cambiare e perché', azione: () => ctx.vai(`#/schede/${prog.id}/progressione`) } : null, !prog.archived ? { icona: 'stella', tinta: 'gym', titolo: 'Migliora questa scheda', sotto: 'Pochi cambi, ognuno con il perché', azione: () => migliora(ctx, prog.id) } : null, prog.isCurrent && !prog.archived ? { icona: 'ripristina', tinta: 'gym', titolo: 'Nuovo blocco', sotto: 'Riparti cambiando poco', azione: () => nuovoBlocco(ctx, prog.id) } : null)],
     analisi: () => an?.blocchi || [],
     storia: () => [prog.versions.length > 1 ? B.sezione('Versioni', { info: 'Le sedute già registrate restano legate alla versione con cui sono state svolte.' }, B.lista([...prog.versions].reverse().map((x) => ({ id: x.id, titolo: `Versione ${x.number}${x.id === v.id ? ' · attiva' : ''}`, sotto: unisci(formatDate(x.createdAt.slice(0, 10)), nSedute(x), ORIGINI[x.origin] || x.origin, x.changeLog?.length ? (x.changeLog.length === 1 ? '1 variazione motivata' : `${x.changeLog.length} variazioni motivate`) : null),
-        azione: x.changeLog?.length ? () => ctx.foglio(() => ({ ...B.barra(`Versione ${x.number}`), blocchi: [B.lista(x.changeLog.map((c) => ({ titolo: testoVariazione(c, exMap), sotto: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}` }))), B.testo('La versione precedente e le sedute già svolte non sono state toccate.')] })) : null }))))
+        azione: () => ctx.foglio((c) => ({ ...B.barra(`Versione ${x.number}`), blocchi: [x.changeLog?.length ? B.lista(x.changeLog.map((k) => ({ titolo: testoVariazione(k, exMap), sotto: `${formatDate(k.at.slice(0, 10))} · ${k.motivo}` }))) : null,
+          B.lista(x.sessions.map((s) => ({ id: s.id, titolo: s.name, sotto: s.exercises.map((pe) => `${exMap.get(pe.exerciseId)?.name || pe.exerciseId} ${pe.sets}×`).join(' · ') }))),
+          x.id === v.id || prog.archived ? null : B.bottone('Torna a questa versione', async () => { const n = await repo.ripristinaVersione(prog.id, x.id); await c.chiudi(true); if (n) ctx.avviso(`Sei tornato alla versione ${x.number}`, { fn: () => repo.annullaVersione(prog.id, n.id, v.id) }); return ctx.render(); }, { icona: 'ripristina' }),
+          B.testo('Le altre versioni e le sedute già svolte non si toccano.')] })) }))))
       : B.testo(`Versione ${v.number}, creata il ${formatDate(v.createdAt.slice(0, 10))} (${ORIGINI[v.origin] || v.origin}). Quando modifichi una scheda già usata, nasce una versione nuova.`),
       B.lista({ icona: 'copia', titolo: 'Duplica scheda', freccia: false, azione: async () => { const nomi = (await repo.listPrograms({ withArchived: true })).map((x) => x.name); const { program } = await repo.createProgram({ name: nomeCopia(prog.name, nomi), goal: prog.goal, sessions: v.sessions.map((s) => duplicaSeduta(s, s.name, { giorni: true })) }); ctx.avviso('Copia creata: non è la scheda attuale'); ctx.vai(`#/schede/${program.id}`); } }),
       B.lista(prog.archived ? { icona: 'cestino', titolo: 'Elimina scheda', pericolo: true, freccia: false, azione: async () => {

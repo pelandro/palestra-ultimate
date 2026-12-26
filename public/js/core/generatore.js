@@ -35,6 +35,7 @@ import { GIORNI_NOMI } from './dates.js';
 import { contesto, volumeRiferimento, scopoEsercizio, metodoProgressione, testoAutoregolazione, sportDiCampo, nomeMuscolo, OBIETTIVI, STAGIONI } from './obiettivi.js';
 import { muscoliDi, volumeFrazionario, zoneCaricate, monoarticolare } from './muscoli.js';
 import { direzioneDi, funzioneDi, allungato, stabilitaRichiesta, faticaGenerale, diRipiego, confrontoCurato } from './identita.js';
+import { scambioVolume, contrasti } from './priorita.js';
 import { struttureAdatte, STRUTTURE, CRITERI, NOMI_CRITERI, confrontaStrutture, valoriConfronto } from './strutture.js';
 
 // Posti: che cosa serve in quel punto della seduta. `ordine` segue MB16; `facoltativo` si toglie per primo se manca il tempo.
@@ -82,8 +83,9 @@ const POSTI_ALTROVE = { sprint: ['accelerazione', 'sprint'], mobilita: ['mobilit
 const CAPACITA_OBIETTIVO = { forza: ['forza'], massa: ['massa'], atletismo: ['potenza', 'velocita'], sport: [], forma: [] };
 const OBIETTIVO_DI_CAPACITA = { forza: 'forza', massa: 'massa', potenza: 'atletismo', velocita: 'atletismo' };
 // Per la massa, se un muscolo resta sotto il riferimento, si prova ad aggiungere questo posto.
-const POSTO_MUSCOLO = { bicipiti: 'curl', tricipiti: 'tricipiti', spalle: 'alzate', petto: 'spintaOrizzontale', dorsali: 'tirataOrizzontale', quadricipiti: 'gambeIsolamento', ischiocrurali: 'ischio', glutei: 'unilaterale' };
+const POSTO_MUSCOLO = { bicipiti: 'curl', tricipiti: 'tricipiti', spalle: 'alzate', petto: 'spintaOrizzontale', dorsali: 'tirataOrizzontale', quadricipiti: 'gambeIsolamento', ischiocrurali: 'ischio', glutei: 'unilaterale', polpacci: 'polpaccio' };
 const POSTO_RISERVA = { petto: 'petto' }; // più breve, se il primo non entra nel tempo
+const POSTO_IN_PIU = { ischiocrurali: 'gambeIsolamento', glutei: 'forzaAnca', dorsali: 'tirataVerticale', spalle: 'spintaVerticale' }; // per un muscolo da far crescere, se il primo posto è già occupato
 const MUSCOLI_GRANDI = new Set(['petto', 'dorsali', 'quadricipiti', 'glutei', 'ischiocrurali']);
 const STAGIONE_TESTO = { off: 'Fuori stagione', pre: 'Preparazione', in: 'In stagione', pausa: 'Pausa o recupero' };
 
@@ -97,7 +99,7 @@ const ORDINE_BERSAGLIO = POSTI.forzaGinocchio.ordine - 0.5; // tra la potenza e 
 const NON_ABBINARE = new Set(['caviglia', 'mobilita', 'accelerazione', 'sprint']);
 const LETTERE = ['A', 'B', 'C', 'D', 'E', 'F'];
 // Versione del motore: resta scritta nella bozza (meta), così si sa con quali regole è nata una proposta.
-export const MOTORE = '0.61';
+export const MOTORE = '0.64';
 
 // Ruolo di un esercizio nel suo posto: i posti di forza principale; con obiettivo forza anche la panca con il bilanciere, che si
 // fa pesante in una seduta e moderata nell'altra come squat e stacco (MB64).
@@ -184,21 +186,24 @@ function assegnaGiorni(sessions, ctx) {
   const giorniDistanza = Math.ceil(orePrimaGara(ctx.livello === 'principiante') / 24);
   const pesanti = sessions.map(gambePesanti);
   const espl = sessions.map(esplosiva);
+  // serie per le gambe da far crescere: a parità di tutto il resto le sedute più cariche stanno lontane dal campo (0.64)
+  const serieGambe = sessions.map((s) => s.esercizi.reduce((t, x) => t + (x.ex.gruppo === 'gambe' && muscoliDi(x.ex).diretti.some((m) => ctx.crescere.includes(m)) ? x.pe.sets : 0), 0));
   let migliore = null;
   for (const combo of combinazioni(disponibili, k)) {
     for (const ordine of permutazioni([...Array(k).keys()])) {
       const giorno = new Map(ordine.map((si, i) => [si, combo[i]]));
-      let c1 = 0; let c2 = 0; let c3 = 0;
+      let c1 = 0; let c2 = 0; let c3 = 0; let c4 = 0;
       for (const [si, d] of giorno) {
         if ((pesanti[si] || espl[si]) && partite.has(d)) c1++;
         else if ((pesanti[si] || espl[si]) && [...Array(giorniDistanza - 1)].some((_, i) => partite.has(giornoDopo(d, i + 1)))) c1++;
         if (pesanti[si] && campo.has(giornoDopo(d)) && !partite.has(giornoDopo(d))) c2++;
         if ((pesanti[si] || espl[si]) && campo.has(d)) c2++;
+        if ([d, giornoDopo(d)].some((x) => campo.has(x) || partite.has(x))) c4 += serieGambe[si];
       }
       const pes = [...giorno].filter(([si]) => pesanti[si]).map(([, d]) => d);
       for (const d of pes) if (pes.includes(giornoDopo(d))) c3++;
       const gap = combo.length > 1 ? Math.min(...combo.map((d, i) => ((combo[(i + 1) % combo.length] - d + SETTE - 1) % SETTE) + 1)) : SETTE;
-      const costo = [c1, c2, c3, -gap];
+      const costo = [c1, c2, c3, c4, -gap];
       if (!migliore || minore(costo, migliore.costo)) migliore = { costo, giorno };
     }
   }
@@ -216,12 +221,13 @@ const comeVersione = (sessions) => ({ sessions: sessions.map((s) => ({ ...s, wee
 
 export function confrontoVolume(version, exMap, riferimento) {
   const vf = volumeFrazionario({ sessions: (version.sessions || []).map((s) => ({ ...s, weekdays: [] })) }, exMap).muscoli;
-  return Object.entries(riferimento).map(([m, r]) => ({ muscolo: m, nome: nomeMuscolo(m), previsto: vf[m] || 0, obiettivo: r.min, perche: r.perche, fonte: r.fonte, mancano: Math.max(0, Math.round((r.min - (vf[m] || 0)) * 10) / 10) }))
-    .sort((a, b) => b.mancano - a.mancano || a.nome.localeCompare(b.nome, 'it'));
+  return Object.entries(riferimento).map(([m, r]) => ({ muscolo: m, nome: nomeMuscolo(m), previsto: vf[m] || 0, obiettivo: r.min, perche: r.perche, fonte: r.fonte, ...(r.crescere ? { crescere: true } : {}), mancano: Math.max(0, Math.round((r.min - (vf[m] || 0)) * 10) / 10) }))
+    .sort((a, b) => (b.crescere && b.mancano > 0 ? 1 : 0) - (a.crescere && a.mancano > 0 ? 1 : 0) || b.mancano - a.mancano || a.nome.localeCompare(b.nome, 'it'));
 }
 
 function capSerie(x, ctx) {
   if (principale(x) && ctx.livello === 'principiante') return p('prescrizione.serieMaxPrincipiante');
+  if (ctx.livello && ctx.stagione !== 'pausa' && muscoliDi(x.ex).diretti.some((m) => ctx.crescere.includes(m))) return Math.max(p('dose.serieMaxComplementare'), principale(x) && x.scopo !== 'forza' ? p('volume.serieMaxPrincipale') : 0);
   if (principale(x) && x.scopo === 'forza') return x.sole ? p('motore.forzaSerieUnica') : p('dose.forzaSerieEsposizione');
   return principale(x) ? p('volume.serieMaxPrincipale') : p('dose.serieMaxComplementare');
 }
@@ -284,6 +290,8 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const altreTirate = fattibili.some((e) => tirata(e) && !trazione(e) && funzioneDi(e) !== 'rifinitura');
   const candidati = ctx.livello === 'principiante' && altreTirate ? fattibili.filter((e) => !trazione(e) || tuoi.has(e.id)) : fattibili;
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
+  const cresce = new Set(ctx.stagione === 'pausa' ? [] : ctx.crescere); // muscoli da far crescere (0.64)
+  const perCrescita = (x) => muscoliDi(x.ex).diretti.some((m) => cresce.has(m));
   const capacitaObiettivi = [...new Set([ctx.primario, ...ctx.secondari].flatMap((k) => CAPACITA_OBIETTIVO[k] || []))];
   const protette = [...new Set([...ctx.priorita, ...capacitaObiettivi])];
   const profiloPrescrizione = { ...profilo, priorita: ctx.priorita, faseStagione: STAGIONE_TESTO[ctx.stagione] || '' };
@@ -383,8 +391,11 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const segnaUso = (posto, id) => { usati.add(id); const m = usatiPosto[posto] ||= new Map(); m.set(id, (m.get(id) || 0) + 1); };
   // chi inizia ripete sempre; la forza ripete lo stesso gesto in 2 sedute, una pesante e una moderata, non di più
   const daRipetere = (posto) => new Set(ripeti(posto) ? [...(usatiPosto[posto] || [])].filter(([, volte]) => ctx.livello === 'principiante' || volte < p('dose.forzaEsposizioni')).map(([id]) => id) : []);
-  const criteriPosto = (posto) => ({ usati, ctx: { ...ctx, bersagli: [] }, preferiti, mancanti: mancanti(), posto, continuita, daRipetere: daRipetere(posto), faticosi: sessions.some((s) => s.esercizi.some((x) => x.posto === posto && faticaGenerale(x.ex) === 'alta')) });
-  const mancanti = () => new Set(confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((v) => v.mancano > 0).map((v) => v.muscolo));
+  const criteriPosto = (posto) => ({ usati, ctx: { ...ctx, bersagli: [] }, preferiti, mancanti: mancanti(riferimentoBase), posto, continuita, daRipetere: daRipetere(posto), faticosi: sessions.some((s) => s.esercizi.some((x) => x.posto === posto && faticaGenerale(x.ex) === 'alta')) });
+  // gli esercizi dei posti si scelgono come se nessun muscolo avesse la precedenza: la crescita aggiunge serie ed esercizi, non
+  // cambia il resto della scheda (altrimenti, per i quadricipiti, lo stacco rumeno diventerebbe un altro squat)
+  const riferimentoBase = ctx.crescere.length ? volumeRiferimento({ ...ctx, crescere: [] }) : riferimento;
+  const mancanti = (rif = riferimento) => new Set(confrontoVolume(comeVersione(sessions), exMap, rif).filter((v) => v.mancano > 0).map((v) => v.muscolo));
   piano.forEach((lista, i) => {
     const ordinati = [...lista].sort((a, b) => POSTI[a].ordine - POSTI[b].ordine);
     const voci = [];
@@ -443,14 +454,24 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const contorno = (x) => !principale(x) && (['core', 'spalla', 'polpaccio'].includes(x.posto) || (x.ex.categoria === 'forza' && monoarticolare(x.ex)));
   const tolti = [];
   const menoSerie = (s, x) => { x.pe.sets -= 1; const v = tolti.find((y) => y.s === s && y.x === x && !y.via); if (v) v.n += 1; else tolti.push({ s, x, nome: x.ex.name, n: 1 }); };
-  const faiPosto = (s, salvo = null) => {
-    const x = s.esercizi.filter((y) => y !== salvo && contorno(y) && y.pe.sets > p('volume.serieMinPrincipale')).sort((a, b) => b.pe.sets - a.pe.sets)[0];
+  // dove basta mantenere (0.64): chi allena solo muscoli che anche con una serie in meno restano al loro riferimento. La prevenzione
+  // scende al massimo alla dose breve; mai salti, priorità ed esercizi obiettivo; un lavoro principale solo se l'utente ha detto che quei muscoli basta mantenerli
+  const daMantenere = (x) => { const m = muscoliDi(x.ex).diretti; return m.length > 0 && m.every((k) => ctx.mantenere.includes(k)); };
+  const restaCoperto = (x, serie = 1) => { const vol = volumeFrazionario(comeVersione(sessions), exMap).muscoli; return muscoliDi(x.ex).diretti.every((m) => !riferimento[m] || vol[m] - serie >= riferimento[m].min); };
+  const cedibile = (x) => {
+    if (x.bersaglio || !['forza', 'prevenzione'].includes(x.ex.categoria) || ctx.priorita.some((k) => qualitaDi(x.ex).has(k)) || (principale(x) && !daMantenere(x))) return false;
+    return restaCoperto(x);
+  };
+  const faiPosto = (s, salvo = null, perMuscolo = false) => {
+    const x = s.esercizi.filter((y) => y !== salvo && !perCrescita(y) && (contorno(y) || (perMuscolo && cedibile(y))) && y.pe.sets > p('volume.serieMinPrincipale'))
+      .sort((a, b) => (perMuscolo ? daMantenere(b) - daMantenere(a) : 0) || b.pe.sets - a.pe.sets)[0];
     if (!x) return null;
     menoSerie(s, x);
     return () => { x.pe.sets += 1; const v = tolti.find((y) => y.x === x && !y.via); v.n -= 1; if (!v.n) tolti.splice(tolti.indexOf(v), 1); };
   };
-  const aggiungiInSeduta = (posto, s, { entroTempo = false, serie = null, cede = false } = {}) => {
-    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), criteriPosto(posto)).filter((e) => !s.esercizi.some((x) => x.ex.id === e.id));
+  const aggiungiInSeduta = (posto, s, { entroTempo = false, serie = null, cede = false, muscolo = null } = {}) => {
+    // con `muscolo` l'esercizio deve allenarlo davvero (il posto «gambe» comprende anche il leg curl)
+    const lista = ordinaCandidati(candidatiPosto(posto, candidati, livelloMax), criteriPosto(posto)).filter((e) => (!muscolo || muscoliDi(e).diretti.includes(muscolo)) && !s.esercizi.some((x) => x.ex.id === e.id));
     if (!lista.length) return null;
     const voce = prescrivi(lista[0], posto);
     if (serie) { voce.pe.sets = Math.min(voce.pe.sets, serie); voce.base = voce.pe.sets; }
@@ -461,7 +482,18 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
       const nuovo = !supersetSempre && opzioni.superset !== false && !supersetPerTempo.has(s);
       if (nuovo) { supersetPerTempo.add(s); sistema(s); }
       const annulla = [];
-      for (let u; cede && durata(s) > ctx.minuti && (u = faiPosto(s));) annulla.push(u);
+      for (let u; cede && durata(s) > ctx.minuti && (u = faiPosto(s, voce, cede === 'muscolo'));) annulla.push(u);
+      // un muscolo da far crescere può prendere il posto di UN esercizio di contorno (accessorio, spalla, o il core che c'è anche altrove)
+      if (cede === 'muscolo' && durata(s) > ctx.minuti) {
+        const scambiabile = (x) => x !== voce && !perCrescita(x) && !x.bersaglio && !principale(x) && x.ex.categoria !== 'pliometria' && (x.ex.categoria !== 'prevenzione' || x.posto === 'polpaccio') && !ctx.priorita.some((k) => qualitaDi(x.ex).has(k))
+          && (POSTI[x.posto].facoltativo || (x.posto === 'core' && volteIn(['core']) > p('qualita.prevenzioneSettimana'))) && restaCoperto(x, x.pe.sets);
+        // si rinuncia a meno serie possibili: prima ciò che l'utente vuole solo mantenere, poi l'esercizio più breve che basta
+        for (const x of s.esercizi.filter(scambiabile).sort((a, b) => daMantenere(b) - daMantenere(a) || a.pe.sets - b.pe.sets)) {
+          s.esercizi.splice(s.esercizi.indexOf(x), 1); sistema(s);
+          if (durata(s) <= ctx.minuti) { voce.alPosto = x.ex.name; break; }
+          s.esercizi.push(x); sistema(s);
+        }
+      }
       if (durata(s) > ctx.minuti) {
         for (const u of annulla.reverse()) u();
         s.esercizi.splice(s.esercizi.indexOf(voce), 1);
@@ -570,32 +602,35 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   const segnaSole = () => { for (const s of sessions) for (const x of s.esercizi) x.sole = !sessions.some((z) => z !== s && z.esercizi.some((y) => principale(y) && y.ex.pattern === x.ex.pattern)); };
   segnaSole();
   aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata);
-  // massa: se il volume manca perché manca il tempo, i superset compatibili servono proprio a far entrare le serie (MB55). Solo
-  // con esperienza e solo nelle sedute che lavorano un muscolo ancora indietro
-  const massaChiesta = ctx.primario === 'massa' || ctx.secondari.includes('massa') || ctx.priorita.includes('massa');
-  if (massaChiesta && ctx.minuti && ctx.livello && ctx.livello !== 'principiante' && opzioni.superset !== false && mancanti().size) {
-    for (const s of sessions) if (s.esercizi.some((x) => muscoliDi(x.ex).diretti.some((m) => mancanti().has(m)))) { supersetPerTempo.add(s); sistema(s); }
-    aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata);
-  }
-  if (massaChiesta) {
+  const esercizioInPiu = (quali) => {
     // un esercizio in più per il muscolo più indietro: prima i muscoli grandi, poi braccia e spalle; mai due volte lo stesso posto
     // se un altro manca ancora. Si ripete finché c'è tempo
     const provati = new Set();
-    for (let v; (v = confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((x) => x.mancano > 0 && POSTO_MUSCOLO[x.muscolo] && !provati.has(x.muscolo))
-      .sort((a, b) => MUSCOLI_GRANDI.has(b.muscolo) - MUSCOLI_GRANDI.has(a.muscolo) || b.mancano - a.mancano)[0]);) {
+    for (let v; (v = confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((x) => x.mancano > 0 && POSTO_MUSCOLO[x.muscolo] && !provati.has(x.muscolo) && quali(x))
+      .sort((a, b) => cresce.has(b.muscolo) - cresce.has(a.muscolo) || MUSCOLI_GRANDI.has(b.muscolo) - MUSCOLI_GRANDI.has(a.muscolo) || b.mancano - a.mancano)[0]);) {
       let voce = null;
-      for (const posto of [POSTO_MUSCOLO[v.muscolo], POSTO_RISERVA[v.muscolo]].filter(Boolean)) {
+      for (const posto of [POSTO_MUSCOLO[v.muscolo], POSTO_RISERVA[v.muscolo], cresce.has(v.muscolo) && POSTO_IN_PIU[v.muscolo]].filter(Boolean)) {
         for (const s of sessions.filter((x) => !x.esercizi.some((y) => y.posto === posto)).sort((a, b) => durata(a) - durata(b))) {
-          voce = aggiungiInSeduta(posto, s, { entroTempo: true });
-          if (voce) { correzioni.push(`${s.name}: aggiunto ${voce.ex.name} perché il volume di «${v.nome}» era sotto il riferimento.`); break; }
+          voce = aggiungiInSeduta(posto, s, { entroTempo: true, cede: cresce.has(v.muscolo) && 'muscolo', muscolo: v.muscolo });
+          if (voce) { correzioni.push(`${s.name}: aggiunto ${voce.ex.name} ${cresce.has(v.muscolo) ? `per far crescere ${nomeMuscolo(v.muscolo).toLowerCase()}${voce.alPosto ? `, al posto di ${voce.alPosto}` : ''}` : `perché il volume di «${v.nome}» era sotto il riferimento`}.`); break; }
         }
         if (voce) break;
       }
       if (!voce) provati.add(v.muscolo);
       aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata);
     }
+  };
+  // massa: se il volume manca perché manca il tempo, i superset compatibili servono proprio a far entrare le serie (MB55). Solo
+  // con esperienza e solo nelle sedute che lavorano un muscolo ancora indietro
+  const massaChiesta = ctx.primario === 'massa' || ctx.secondari.includes('massa') || ctx.priorita.includes('massa');
+  if ((massaChiesta || cresce.size) && ctx.minuti && ctx.livello && ctx.livello !== 'principiante' && opzioni.superset !== false && mancanti().size) {
+    for (const s of sessions) if (s.esercizi.some((x) => muscoliDi(x.ex).diretti.some((m) => mancanti().has(m)))) { supersetPerTempo.add(s); sistema(s); }
+    aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata);
+  }
+  if (massaChiesta || cresce.size) {
+    esercizioInPiu((v) => massaChiesta || cresce.has(v.muscolo));
     // minuti liberi: polpacci in piedi e core, che il riferimento per muscolo non chiede
-    for (const [posto, testo] of [['polpaccio', 'in piedi i polpacci sono cresciuti più che da seduti, in un piccolo studio (MB68)'], ['core', 'un lavoro per il tronco nella settimana']]) {
+    if (massaChiesta) for (const [posto, testo] of [['polpaccio', 'in piedi i polpacci sono cresciuti più che da seduti, in un piccolo studio (MB68)'], ['core', 'un lavoro per il tronco nella settimana']]) {
       if (volteIn([posto])) continue;
       for (const s of [...sessions].sort((a, b) => durata(a) - durata(b))) {
         const voce = aggiungiInSeduta(posto, s, { entroTempo: true });
@@ -645,17 +680,19 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
       const oltre = () => durata(s) > ctx.minuti;
       const dueSerie = p('volume.serieMinPrincipale');
       const facoltativo = (x) => POSTI[x.posto].facoltativo;
-      const protetto = (x) => protette.some((k) => qualitaDi(x.ex).has(k));
+      const protetto = (x) => perCrescita(x) || protette.some((k) => qualitaDi(x.ex).has(k));
       const salto = (x) => campo && x.ex.categoria === 'pliometria';
       const primiTagli = (x) => !principale(x) && !salto(x) && (x.ex.categoria === 'core' || x.ex.pattern === 'shoulder' || monoarticolare(x.ex)) && x.ex.categoria !== 'prevenzione';
       // un muscolo resta coperto se lo allena un altro esercizio della settimana
       const ripetuto = (x) => { const m = muscoliDi(x.ex).diretti; return m.length > 0 && m.every((k) => sessions.some((z) => z.esercizi.some((y) => y !== x && muscoliDi(y.ex).diretti.includes(k)))); };
       const ultima = (x, quante = p('motore.minimoSpintaTirata')) => ['push', 'pull'].includes(x.ex.pattern) && x.ex.categoria === 'forza'
         && sessions.flatMap((z) => z.esercizi).filter((y) => y.ex.categoria === 'forza' && y.ex.pattern === x.ex.pattern).length <= quante;
-      const intero = (x) => !x.bersaglio && !ultima(x) && !POSTI_PRINCIPALI.has(x.posto) && (!principale(x) || ripetuto(x)) && x.ex.categoria !== 'prevenzione' && !salto(x) && !ctx.priorita.some((k) => qualitaDi(x.ex).has(k));
+      const interoBase = (x) => !x.bersaglio && !ultima(x) && !POSTI_PRINCIPALI.has(x.posto) && (!principale(x) || ripetuto(x)) && x.ex.categoria !== 'prevenzione' && !salto(x) && !ctx.priorita.some((k) => qualitaDi(x.ex).has(k));
+      const intero = (x) => !perCrescita(x) && interoBase(x);
       const conAltri = (x) => s.esercizi.some((y) => y !== x && y.ex.categoria === x.ex.categoria);
       // una serie in meno agli esercizi che passano il filtro, dal più lungo
-      const accorcia = (filtro, minimo) => { for (let xs; oltre() && (xs = s.esercizi.filter((x) => filtro(x) && x.pe.sets > (typeof minimo === 'function' ? minimo(x) : minimo))).length;) menoSerie(s, xs.sort((a, b) => b.pe.sets - a.pe.sets)[0]); };
+      // (i muscoli da far crescere cedono per ultimi)
+      const accorcia = (filtro, minimo, ultimi = false) => { for (let xs; oltre() && (xs = s.esercizi.filter((x) => (ultimi || !perCrescita(x)) && filtro(x) && x.pe.sets > (typeof minimo === 'function' ? minimo(x) : minimo))).length;) menoSerie(s, xs.sort((a, b) => b.pe.sets - a.pe.sets)[0]); };
       const via = (filtro, tieni = 0) => { for (let xs; oltre() && (xs = s.esercizi.filter(filtro)).length > tieni;) togli(xs.pop()); };
       via((x) => facoltativo(x) && !protetto(x));
       via(facoltativo, 1);
@@ -674,6 +711,9 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
       via(core);
       accorcia(salto, dueSerie);
       via((x) => intero(x) && conAltri(x));
+      accorcia(perCrescita, dueSerie, true);
+      via((x) => perCrescita(x) && facoltativo(x));
+      via((x) => interoBase(x) && conAltri(x));
       // sedute brevissime: una spinta di gambe, una tirata e una spinta valgono più di un secondo lavoro pesante per le gambe
       via((x) => x.posto === 'forzaAnca' && !x.bersaglio && s.esercizi.some((y) => y.posto === 'forzaGinocchio'));
     }
@@ -696,14 +736,17 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
   aumentaVolume(sessions, exMap, riferimento, ctx, aggiunte, durata, (x) => { const v = tolti.find((y) => y.x === x && !y.via && y.n > 0); if (v) v.n -= 1; return !!v; });
   // un muscolo grande sotto il minimo (dose.minimoMuscolo): una serie in più a chi lo allena vale più della terza serie di un
   // lavoro di contorno nella stessa seduta
-  for (const v of confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((x) => MUSCOLI_GRANDI.has(x.muscolo) && x.mancano > 0)) {
+  // (per un muscolo da far crescere si arriva fino al riferimento, prendendo le serie anche dove basta mantenere)
+  const alzaSerie = () => { for (const v of confrontoVolume(comeVersione(sessions), exMap, riferimento).filter((x) => (MUSCOLI_GRANDI.has(x.muscolo) || cresce.has(x.muscolo)) && x.mancano > 0)) {
+    const suo = cresce.has(v.muscolo);
     const serie = () => volumeFrazionario(comeVersione(sessions), exMap).muscoli[v.muscolo] || 0;
     const scambia = () => sessions.flatMap((s) => s.esercizi.map((x) => ({ s, x })))
-      .filter(({ x }) => muscoliDi(x.ex).diretti.includes(v.muscolo) && x.ex.categoria === 'forza' && x.pe.sets < capSerie(x, ctx))
-      .sort((a, b) => a.x.pe.sets - b.x.pe.sets).some(({ s, x }) => {
+      .filter(({ s, x }) => muscoliDi(x.ex).diretti.includes(v.muscolo) && (suo || x.ex.categoria === 'forza') && x.pe.sets < capSerie(x, ctx)
+        && (!suo || (volumeFrazionario(comeVersione([s]), exMap).muscoli[v.muscolo] || 0) + 1 <= p('dose.serieMaxMuscoloSeduta')))
+      .sort((a, b) => (suo ? principale(a.x) - principale(b.x) : 0) || a.x.pe.sets - b.x.pe.sets).some(({ s, x }) => {
         const annulla = [];
         x.pe.sets += 1;
-        for (let u; ctx.minuti && durata(s) > ctx.minuti && (u = faiPosto(s, x));) annulla.push(u);
+        for (let u; ctx.minuti && durata(s) > ctx.minuti && (u = faiPosto(s, x, suo));) annulla.push(u);
         if (!ctx.minuti || durata(s) <= ctx.minuti) {
           const y = tolti.find((z) => z.x === x && !z.via && z.n > 0);
           if (y) y.n -= 1; else aggiunte.set(`${s.name}: ${x.ex.name}`, (aggiunte.get(`${s.name}: ${x.ex.name}`) || 0) + 1);
@@ -713,8 +756,11 @@ function costruisci({ profilo, esercizi, opzioni, misure, ctx, struttura }) {
         for (const u of annulla.reverse()) u();
         return false;
       });
-    while (serie() < Math.min(v.obiettivo, p('dose.minimoMuscolo')) && scambia());
-  }
+    while (serie() < (suo ? v.obiettivo : Math.min(v.obiettivo, p('dose.minimoMuscolo'))) && scambia());
+  } };
+  // muscoli da far crescere ancora indietro, a tagli fatti: un esercizio in più al posto di uno di contorno, poi le serie
+  alzaSerie();
+  if (cresce.size) { esercizioInPiu((v) => cresce.has(v.muscolo)); alzaSerie(); }
   // il saldo: una serie aggiunta e poi tolta non si racconta due volte
   for (const v of tolti.filter((y) => !y.via && y.n > 0)) {
     const chiave = `${v.s.name}: ${v.nome}`;
@@ -820,6 +866,22 @@ function righeVolume(vol, minuti) {
   ];
 }
 
+const muscoliBozza = (r, exMap) => volumeFrazionario({ sessions: r.draft.sessions.map((s) => ({ ...s, weekdays: [] })) }, exMap).muscoli;
+function prioritaMuscoli({ profilo, esercizi, opzioni, misure, ctx, struttura, r, exMap }) {
+  if (!ctx.crescere.length && !ctx.mantenere.length) return { r, scambio: null, contrasti: [] };
+  const rifai = (altro) => costruisci({ profilo, esercizi, opzioni, misure, ctx: { ...ctx, ...altro }, struttura });
+  const base = rifai({ crescere: [], mantenere: [] });
+  const senza = muscoliBozza(base, exMap);
+  const lunghe = (x) => (ctx.minuti ? x.draft.sessions.filter((s) => durataSeduta(s, exMap, { ritmo: x.meta.misure.ritmo }).secondi > ctx.minuti * 60).length : 0);
+  // se nessun muscolo scelto ci guadagna (o le sedute si allungano oltre il tempo) la scheda resta quella di prima: mai togliere senza dare
+  const con = muscoliBozza(r, exMap);
+  if (ctx.crescere.length && (!ctx.crescere.some((m) => (con[m] || 0) > (senza[m] || 0)) || lunghe(r) > lunghe(base))) {
+    r = { ...base, contesto: r.contesto, volume: confrontoVolume(base.draft, exMap, r.meta.riferimento), meta: { ...base.meta, riferimento: r.meta.riferimento, posti: base.meta.posti, opzioni: r.meta.opzioni } };
+  }
+  r.meta.senzaScelta = senza;
+  return { r, scambio: scambioVolume(ctx, muscoliBozza(r, exMap), senza), contrasti: contrasti(ctx, { sessions: r.draft.sessions, exMap, volume: r.volume, prova: (minuti) => muscoliBozza(rifai({ minuti }), exMap) }) };
+}
+
 // opzioni: {sedute, minuti, priorita, giorni, nome, obiettivoPrimario, obiettiviSecondari, sport, faseStagione, familiaritaRpe,
 // zoneDelicate, preferiti, variante, continuita, eserciziObiettivo, struttura}. `struttura`: id scelto dall'utente tra le alternative.
 // Oltre alla bozza restituisce `struttura` {id, nome, perche}, `alternative` [{id, nome, differenza}] e `sintesi`: tre righe
@@ -843,7 +905,10 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
   const motivo = !consigliata ? `l'hai scelta tu al posto di «${ordinate[0].nome}», che l'app metteva per prima`
     : !seconda ? 'con questo numero di sedute è la distribuzione più semplice'
       : seconda.criterio ? `rispetto a «${seconda.nome}» ${seconda.criterio.testo}` : `equivale a «${seconda.nome}»: scegli quella che preferisci`;
-  const sintesi = [`${scelta.nome}: ${motivo}.`, ...righeVolume(scelta.r.volume, ctx.minuti)];
+  // muscoli da far crescere o mantenere (0.64): che cosa si sposta rispetto alla stessa scheda senza la scelta, e i contrasti
+  const priorita = prioritaMuscoli({ profilo, esercizi, opzioni, misure, ctx, struttura: STRUTTURE.find((s) => s.id === scelta.id), r: scelta.r, exMap });
+  scelta.r = priorita.r;
+  const sintesi = [`${scelta.nome}: ${motivo}.`, ...(priorita.scambio ? [priorita.scambio.testo] : []), ...righeVolume(scelta.r.volume, ctx.minuti)];
   const differenza = (c) => {
     if (!consigliata && c === ordinate[0]) return `È quella che l'app mette per prima: ${scelta.criterio ? scelta.criterio.testo : 'le due si equivalgono'}.`;
     const vs = (id) => c.valori[id] - scelta.valori[id];
@@ -856,7 +921,7 @@ export function generaBozza({ profilo = {}, esercizi = [], opzioni = {}, misure 
     ...scelta.r,
     struttura: { id: scelta.id, nome: scelta.nome, perche: motivo },
     alternative: altre.slice(0, p('motore.struttureAlternative')).map((c) => ({ id: c.id, nome: c.nome, differenza: differenza(c) })),
-    sintesi,
+    sintesi, scambio: priorita.scambio, contrasti: priorita.contrasti,
   };
 }
 
@@ -874,6 +939,15 @@ export function alternativePosto(risultato, peId, { profilo = {}, esercizi = [] 
   const candidati = esercizi.filter((e) => !e.archived && !e.soloSuProposta && !evitati.has(e.id) && !presenti.has(e.id) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca');
   return ordinaCandidati(candidatiPosto(posto, candidati, risultato.meta.livelloMax, ctx.bersagli), { usati, ctx, preferiti: new Set(risultato.meta.opzioni.preferiti || []), posto })
     .slice(0, p('motore.alternativePosto'));
+}
+
+// Con quali esercizi il motore allenerebbe un muscolo, nell'ordine in cui li sceglierebbe («Migliora questa scheda», core/migliora.js).
+export function eserciziPerMuscolo(m, { profilo = {}, esercizi = [], ctx = contesto(profilo), usati = new Set(), preferiti = new Set() } = {}) {
+  const evitati = new Set(ctx.evitati);
+  const candidati = esercizi.filter((e) => !e.archived && !e.soloSuProposta && !evitati.has(e.id) && attrezzaturaPerScheda(e, ctx.attrezzatura) !== 'manca' && muscoliDi(e).diretti.includes(m)
+    && !(ctx.zone.length && zoneCaricate(e).some((z) => ctx.zone.includes(z))));
+  const posti = [POSTO_MUSCOLO[m], POSTO_RISERVA[m], POSTO_IN_PIU[m]].filter((x) => x && !POSTI_PRINCIPALI.has(x));
+  return [...new Set(posti.flatMap((posto) => ordinaCandidati(candidatiPosto(posto, candidati, LIVELLO_MAX[ctx.livello] || LIVELLO_MAX.principiante), { usati, ctx, preferiti, posto })))];
 }
 
 // Sostituisce un esercizio della bozza mantenendo posto, scopo e (con la stessa misura) il numero di serie; ricalcola
@@ -912,6 +986,7 @@ export function sostituisciInBozza(risultato, peId, nuovo, { profilo = {}, eserc
   if (z.length) avvisiZone.push({ seduta: s.name, esercizio: nuovo.name, peId: pe.id, zone: z.map((k) => ZONE_DELICATE[k].toLowerCase()), piuFacili: (nuovo.regress || []).map((id) => exMap.get(id)?.name).filter(Boolean) });
   const equivalenti = { ...risultato.meta.equivalenti };
   delete equivalenti[peId];
-  const sintesi = risultato.sintesi ? [risultato.sintesi[0], ...righeVolume(volume, ctx.minuti)] : undefined;
-  return { ...risultato, draft, perche, controlli, volume, avvisiZone, sintesi, meta: { ...risultato.meta, posti, equivalenti } };
+  const scambio = risultato.meta.senzaScelta ? scambioVolume(ctx, muscoliBozza({ draft }, exMap), risultato.meta.senzaScelta) : null;
+  const sintesi = risultato.sintesi ? [risultato.sintesi[0], ...(scambio ? [scambio.testo] : []), ...righeVolume(volume, ctx.minuti)] : undefined;
+  return { ...risultato, draft, perche, controlli, volume, avvisiZone, sintesi, scambio, meta: { ...risultato.meta, posti, equivalenti } };
 }

@@ -65,7 +65,7 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     const used = (await backend.getAll('workouts')).some((w) => w.source?.programId === programId && w.source?.versionId === prog.activeVersionId);
     let version;
     // le proposte dell'AI e le variazioni di progressione nascono sempre come versione nuova: quella precedente non si tocca
-    if (used || origin === 'ai' || origin === 'progressione') {
+    if (used || ['ai', 'progressione', 'ripristino'].includes(origin)) {
       version = { id: newId('ver'), programId, number: Math.max(0, ...prog.versions.map((v) => v.number)) + 1, createdAt: at, note, origin, sessions, ...(changeLog?.length ? { changeLog } : {}) };
     } else {
       version = { ...prog.active, sessions, note: note || prog.active.note, updatedAt: at, ...(changeLog?.length ? { changeLog: [...(prog.active.changeLog || []), ...changeLog] } : {}) };
@@ -186,6 +186,31 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         const { version, programRec } = await pianificaVersione(programId, data);
         await batch([put('programVersions', version), put('programs', programRec)]);
         return version;
+      });
+    },
+    // «Annulla» subito dopo una modifica (0.64): la versione appena creata e mai usata sparisce e torna attiva quella di prima. Se nel
+    // frattempo è stata usata in una seduta non si tocca (restituisce false): si torna indietro dalla Storia della scheda.
+    annullaVersione(programId, versionId, precedenteId) {
+      return exclusive(async () => {
+        const prog = await this.getProgram(programId);
+        const prima = prog?.versions.find((v) => v.id === precedenteId);
+        if (!prima || prog.activeVersionId !== versionId || versionId === precedenteId) return false;
+        if ((await backend.getAll('workouts')).some((w) => w.source?.versionId === versionId)) return false;
+        await batch([{ store: 'programVersions', delete: versionId }, put('programs', { ...stripProgram(prog), activeVersionId: prima.id, updatedAt: now() })]);
+        return true;
+      });
+    },
+    // «Torna a questa versione»: una versione nuova uguale a quella scelta. Le altre restano, con le sedute svolte; le modifiche fatte
+    // dopo quella versione non contano più nelle decisioni (interventiDi, core/contestoDecisione.js).
+    ripristinaVersione(programId, versionId) {
+      return exclusive(async () => {
+        const prog = await this.getProgram(programId);
+        const vecchia = prog?.versions.find((v) => v.id === versionId);
+        if (!vecchia || prog.activeVersionId === versionId) return null;
+        const { version, programRec } = await pianificaVersione(programId, { sessions: vecchia.sessions, note: vecchia.note || '', origin: 'ripristino' });
+        const v = { ...version, ripristina: vecchia.number };
+        await batch([put('programVersions', v), put('programs', programRec)]);
+        return v;
       });
     },
     // Una nuova versione (e l'eventuale periodo di programmazione) senza scrivere: serve alle operazioni composte.

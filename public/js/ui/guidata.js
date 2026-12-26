@@ -6,14 +6,15 @@
 // Le risposte partono dal profilo e lo aggiornano solo con «Salva le risposte nel profilo».
 // Le sostituzioni fatte a mano restano anche quando si chiedono altri esercizi o si cambia una risposta.
 import { miniatura } from './mappaMuscoli.js';
-import { h, icon, page, section, segmented, groupF, cardHead, list, cell, chooseAction, toast } from './kit.js';
+import { h, icon, page, section, segmented, groupF, cardHead, list, cell, chooseAction, toast, apribile } from './kit.js';
 import { replace } from './dom.js';
 import { generaBozza, alternativePosto, sostituisciInBozza } from '../core/generatore.js';
 import { PRIMARIO_DA_TESTO, SPORT_DA_TESTO, sportDiCampo, seduteConsentite } from '../core/obiettivi.js';
+import { NOMI_CONTRASTI } from '../core/priorita.js';
 import { livelloAtleta } from '../core/prescrizione.js';
 import { volumeSostenuto } from '../core/sostenuto.js';
 import { pickExercise } from './elencoEsercizi.js';
-import { PRIORITA, PRIORITA_MAX, ESERCIZI_OBIETTIVO_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, PROFILE_FIELDS } from '../core/profile.js';
+import { PRIORITA, PRIORITA_MAX, ESERCIZI_OBIETTIVO_MAX, OBIETTIVI_SECONDARI, SECONDARI_MAX, ZONE_DELICATE, FATTO_ALTROVE, MUSCOLI_CRESCITA, MUSCOLI_MAX, PROFILE_FIELDS } from '../core/profile.js';
 import { GIORNI_BREVI, GIORNI_NOMI, dateStr, nomeMese, addDays, formatDate } from '../core/dates.js';
 import { conflittiCalendario, gareVicine } from '../core/fase.js';
 import { occurrences } from '../core/pianificazione.js';
@@ -28,7 +29,7 @@ const CAMPI = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items).map((f) 
 const opzioniDi = (k) => CAMPI[k]?.options || [''];
 const ESPERIENZA_INIZIO = 'Nessuna o quasi';
 const SENZA_STAGIONE = 'Nessuno sport';
-const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita',
+const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'muscoliCrescere', 'muscoliMantenere', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita',
   'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove'];
 const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
 
@@ -108,6 +109,26 @@ export async function view(ctx) {
     disegna();
     return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), box);
   };
+  // muscoli da far crescere o da mantenere (0.64): dietro un tocco, perché è facoltativo; un muscolo sta in un solo elenco
+  const muscoli = () => {
+    const quanti = () => [(r.muscoliCrescere || []).length ? `${r.muscoliCrescere.length} da far crescere` : null, (r.muscoliMantenere || []).length ? `${r.muscoliMantenere.length} da mantenere` : null].filter(Boolean).join(', ');
+    const corpo = h('div');
+    const gruppo = (k, altro, label, max) => {
+      const scelti = r[k] || [];
+      return h('div', { class: 'formcell col' }, h('span', { class: 'lab' }, label), h('div', { class: 'chips wrap', role: 'group', 'aria-label': label }, Object.entries(MUSCOLI_CRESCITA).map(([m, nome]) => {
+        const attivo = scelti.includes(m);
+        return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(attivo), 'aria-label': `${nome}: ${label.replace(/ \(.*\)$/, '').toLowerCase()}`, disabled: !!max && scelti.length >= max && !attivo, onClick: () => {
+          cambia(k, attivo ? scelti.filter((x) => x !== m) : [...scelti, m]);
+          if (!attivo && (r[altro] || []).includes(m)) cambia(altro, r[altro].filter((x) => x !== m));
+          disegna();
+        } }, nome);
+      })));
+    };
+    const disegna = () => { replace(corpo, h('div', { class: 'list' }, gruppo('muscoliCrescere', 'muscoliMantenere', `Da far crescere (fino a ${MUSCOLI_MAX})`, MUSCOLI_MAX), gruppo('muscoliMantenere', 'muscoliCrescere', 'Basta mantenerli', 0)),
+      groupF('Chi cresce riceve più serie nello stesso tempo: la bozza dice chi cede.')); };
+    disegna();
+    return apribile('Muscoli da far crescere', corpo, { sub: quanti() || 'Facoltativo: dove mettere più serie', aperto: !!quanti() });
+  };
   const giorni = (k, label, { segna = [] } = {}) => {
     const box = h('div', { class: 'daypick', role: 'group', 'aria-label': label, style: 'padding:var(--sp-2) 0' });
     const disegna = () => box.replaceChildren(...GIORNI_BREVI.map((g, gi) => {
@@ -160,10 +181,13 @@ export async function view(ctx) {
           esercizioObiettivo(),
           spunte('priorita', `Capacità su cui insistere (fino a ${PRIORITA_MAX})`, PRIORITA, PRIORITA_MAX),
           spunte('fattoAltrove', 'Che cosa fai già altrove', FATTO_ALTROVE, 0)),
+        muscoli(),
         groupF(`L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${primarioK ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Un esercizio in cui vuoi migliorare va per primo, in due sedute. Le capacità aggiungono un esercizio e una serie dove servono. Ciò che fai già altrove (sprint in campo, mobilità e riscaldamento) non viene inserito né contato nel tempo.`)];
       },
       risposte: () => [r.obiettivoPrimario || 'Obiettivo non indicato',
         (r.obiettiviSecondari || []).length ? `anche ${r.obiettiviSecondari.map((v) => OBIETTIVI_SECONDARI[v] || v).join(', ')}` : null,
+        (r.muscoliCrescere || []).length ? `far crescere ${r.muscoliCrescere.map((m) => MUSCOLI_CRESCITA[m].toLowerCase()).join(', ')}` : null,
+        (r.muscoliMantenere || []).length ? `mantenere ${r.muscoliMantenere.map((m) => MUSCOLI_CRESCITA[m].toLowerCase()).join(', ')}` : null,
         (r.eserciziObiettivo || []).length ? `migliorare in ${r.eserciziObiettivo.map((id) => exMap.get(id)?.name || id).join(' e ')}` : null,
         (r.priorita || []).length ? `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}` : null,
         (r.fattoAltrove || []).length ? `già fatti altrove: ${r.fattoAltrove.map((v) => (FATTO_ALTROVE[v] || v).replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}` : null],
@@ -318,7 +342,7 @@ export async function view(ctx) {
   }
 
   function disegnaAnteprima() {
-    const { draft, spiegazione, correzioni, controlli, contesto, volume, avvisiZone, sedute, nonRimesse, sintesi, alternative } = risultato;
+    const { draft, spiegazione, correzioni, controlli, contesto, volume, avvisiZone, sedute, nonRimesse, sintesi, alternative, contrasti = [] } = risultato;
     const focus = new Map(sedute.map((s) => [s.id, s.focus]));
     const oggi = dateStr();
     const versione = { id: 'bozza', number: 1, createdAt: oggi, sessions: draft.sessions };
@@ -328,6 +352,7 @@ export async function view(ctx) {
     replace(anteprima,
       section('Bozza', {},
         h('div', { class: 'card sintesi' }, ...sintesi.map((t) => h('p', { class: 'foot' }, t))),
+        contrasti.length ? apribile('Obiettivi che si toccano', () => h('div', { class: 'card' }, contrasti.map((c) => h('p', { class: 'foot' }, c.testo))), { sub: contrasti.map((c) => NOMI_CONTRASTI[c.id]).join(', ') }) : null,
         conflitti.length ? h('div', { class: 'notice warn mb-3' }, icon('attenzione'), h('div', null,
           h('b', null, 'Da verificare nella prima settimana'),
           ...conflitti.slice(0, 3).map((c) => h('p', { class: 'foot mt-1' }, c.testo)))) : null,

@@ -9,7 +9,15 @@ import { passoPer } from './carichi.js';
 import { revisioneConContesto, valutaEsercizio, storicoPerSeduta } from './progressione.js';
 
 export const versioneAttiva = (program) => program?.versions?.find((v) => v.id === program.activeVersionId) || program?.active || program?.versions?.[program.versions.length - 1] || null;
-export const interventiDi = (program) => (program?.versions || []).flatMap((v) => v.changeLog || []);
+// Le modifiche motivate che valgono ancora: se l'utente è tornato a una versione vecchia, quelle fatte dopo non ci sono più.
+export function interventiDi(program) {
+  let voci = [];
+  for (const v of program?.versions || []) {
+    if (v.ripristina) voci = voci.filter((x) => x.numero <= v.ripristina);
+    voci.push(...(v.changeLog || []).map((c) => ({ numero: v.number, c })));
+  }
+  return voci.map((x) => x.c);
+}
 
 const DOSE = ['exerciseId', 'sets', 'repsMin', 'repsMax', 'rpe', 'perLato', 'ruolo'];
 const stessaDose = (a, b) => !!a && !!b && DOSE.every((k) => (a[k] ?? null) === (b[k] ?? null)) && (a.leggere?.sets || 0) === (b.leggere?.sets || 0);

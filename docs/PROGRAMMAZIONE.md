@@ -340,6 +340,32 @@ i posti non riempiti invece di inventare.
 usare o quanti esercizi mettere per seduta: sono scelte applicate. Le evidenze sull'Ultimate sono indirette (altri sport di squadra:
 MB43, MB46). L'app non misura la velocità del bilanciere e non riceve dati che non le vengono dati.
 
+### Muscoli da far crescere o da mantenere (0.64)
+
+Nel profilo e nella creazione guidata si possono indicare, senza obbligo, fino a `priorita.muscoliMax` muscoli da far crescere e quelli che basta mantenere (`core/priorita.js`, `volumeRiferimento` in `core/obiettivi.js`). Sono **scelte applicate**: le ricerche dicono che più serie fanno crescere di più e che poche serie bastano a mantenere (MB41, MB43), non quanto spostare da un muscolo all'altro.
+
+- **Riferimento.** Un muscolo scelto ha quello della massa (`dose.ipertrofiaAllenato`, per chi inizia `dose.ipertrofiaMin`); se la massa è già l'obiettivo principale sale a `priorita.crescitaConMassa` e gli altri scendono a `dose.ipertrofiaMin`. Un muscolo da mantenere non supera `dose.mantenimentoSerie`.
+- **In stagione** può ancora crescere (`dose.ipertrofiaMin`), se tempo e partite lo permettono: gli altri restano al mantenimento. **In pausa** niente crescita.
+- **Da dove viene il tempo.** Prima le serie in più di chi resta comunque al proprio riferimento, poi il posto di **un** esercizio di contorno. Mai salti, priorità, esercizi obiettivo, prevenzione di ischiocrurali e adduttori; un principale solo se l'utente ha detto che quei muscoli basta mantenerli.
+- **Mai togliere senza dare.** Se nessun muscolo scelto ci guadagna, o le sedute supererebbero il tempo, la bozza resta quella di prima e lo dice.
+- **Che cosa cambia, a parole.** La bozza confronta le serie con la stessa scheda senza la scelta: «Quadricipiti da 9 a 12 serie a settimana. In cambio…». Gli obiettivi che si toccano (gambe e campo, crescita e velocità, stagione, tempo) si spiegano dietro un tocco; i minuti in più che servirebbero sono provati davvero (`priorita.minutiProva`), non stimati.
+- Le serie per le gambe scelte (da `priorita.serieGambeCariche` in su nella stessa seduta) vanno, se si può, lontano dal campo.
+
+### Migliora questa scheda (0.64)
+
+`core/migliora.js` parte dalla scheda che c'è: sedute, giorni e lavori principali restano, e si propongono al massimo `migliora.cambiMax` cambi, in quest'ordine:
+
+1. esercizi che non si possono fare (attrezzatura) o da evitare, cambiati ovunque con lo stesso;
+2. esercizi in calo: una serie in meno;
+3. sedute oltre il tempo: una serie alla volta dai complementari, poi un complementare intero, prima dove il muscolo resta coperto. Se non basta, si dice che serve una scheda pensata per quel tempo;
+4. muscoli da far crescere sotto il riferimento, poi muscoli dell'obiettivo quasi scoperti: al massimo `migliora.serieCrescita` serie a settimana per volta, nello stesso tempo. Prima di `migliora.attesaGiorni` giorni lo stesso muscolo non ne riceve altre;
+5. esercizi fermi: il passo della diagnosi dello stallo;
+6. serie mai finite o esercizi che di solito si sostituiscono.
+
+**Ogni cambio si prova prima di mostrarlo**: entra solo se risolve ciò che promette, non allunga una seduta oltre il tempo (o oltre quanto durava già) e non apre controlli importanti o avvisi nuovi. Un esercizio cambia una volta sola. Con una gara vicina o in pausa niente lavoro in più. Se non c'è nulla da migliorare lo si dice: «tienila così».
+
+Ogni cambio porta motivo, dati usati, affidabilità e che cosa sposta (serie per muscolo e minuti). Applicando nasce una versione nuova. «Annulla» la toglie se non è ancora stata usata (`repo.annullaVersione`); più tardi si torna indietro da Storia → «Torna a questa versione» (`repo.ripristinaVersione`: una versione nuova uguale a quella vecchia; le modifiche fatte dopo non contano più nelle decisioni).
+
 ## Adattamento della scheda intera
 
 `adattamentoScheda` (`adattamento.js`, card «Andamento della scheda» nel dettaglio) guarda le ultime `adattamento.settimane` settimane
@@ -809,6 +835,14 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `dose.secondarioPct` | 50 | scelta applicata | Un obiettivo secondario riceve metà del volume di riferimento del primario; per lo sport e la potenza la parte alta del corpo è trattata come secondaria. Le ricerche non dicono come combinare più obiettivi: è una scelta dell'app. |
 | `dose.serieMaxComplementare` | 4 | scelta applicata | Per avvicinarsi al volume di riferimento il motore aggiunge serie agli esercizi complementari e monoarticolari fino a 4 per seduta; oltre, conviene un secondo esercizio o un'altra seduta (rendimenti decrescenti, MB41). |
 | `dose.serieMaxMuscoloSeduta` | 10 | scelta applicata | Il motore non mette più di 10 serie (frazionarie) per lo stesso muscolo nella stessa seduta: il resto va in un'altra seduta. Le ricerche indicano rendimenti decrescenti (MB41) ma non un limite per seduta: è una scelta dell'app. |
+| `priorita.muscoliMax` | 3 | scelta applicata | Al massimo 3 muscoli da far crescere: con di più nessuno avrebbe davvero la precedenza. |
+| `priorita.crescitaConMassa` | 18 | scelta applicata | Se l'obiettivo principale è già la massa e c'è almeno un anno di esperienza, i muscoli scelti puntano a 18 serie e gli altri scendono al minimo per crescere (dose.ipertrofiaMin). In Pelland 2026 tra 11 e 18 serie si guadagna ancora, con una resa minore per ogni serie: il valore è una scelta dell'app. |
+| `priorita.serieGambeCariche` | 6 | scelta applicata | Una seduta con almeno 6 serie per le gambe da far crescere conta come carica: si tiene lontana dal campo, se i giorni lo permettono, e se non si può lo si dice. |
+| `priorita.mancaMinSerie` | 2 | scelta applicata | Si spiega perché un muscolo da far crescere resta sotto il riferimento solo se mancano almeno 2 serie. |
+| `priorita.minutiProva` | 15 | scelta applicata | Se manca il tempo l'app rifà la scheda con 15 minuti in più per seduta e dice quante serie ci starebbero davvero. |
+| `migliora.cambiMax` | 3 | scelta applicata | «Migliora questa scheda» propone al massimo 3 cambi per volta: con di più non si capirebbe che cosa ha funzionato e non sarebbe più la stessa scheda. |
+| `migliora.serieCrescita` | 2 | scelta applicata | Al massimo 2 serie a settimana in più per muscolo a ogni miglioramento: si sale per gradi e poi si riguarda. |
+| `migliora.attesaGiorni` | 21 | scelta applicata | Un muscolo che ha appena ricevuto serie in più non ne riceve altre prima di 21 giorni: serve il tempo di vedere come va. |
 | `scopo.forzaRepsMin` | 3 | documento di partenza (MB6) | Lavori principali con scopo forza: 3–6 ripetizioni con carichi alti (documento di partenza; ACSM 2026 indica carichi ≥ 80% 1RM per la forza, MB32). |
 | `scopo.forzaRepsMax` | 6 | documento di partenza (MB6) | Limite alto della fascia di forza (3–6 ripetizioni). |
 | `scopo.forzaRpe` | 8 | documento di partenza (MB33) | Per la forza sforzo obiettivo RPE 8 (circa 2 ripetizioni in riserva): i guadagni di forza sono simili con riserve diverse, quindi non serve avvicinarsi al cedimento. |

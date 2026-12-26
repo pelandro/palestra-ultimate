@@ -3,6 +3,7 @@
 // la precedente e le sedute già svolte non si toccano. Il carico da provare compare in seduta, non cambia la scheda.
 import { risposteDomanda, segnoTieni, DOMANDE } from '../core/restaIndietro.js';
 import { h, icon, page, section, list, cell, empty, notice, openSheet, sheetBar, toast, chooseAction, askConfirm, apribile } from './kit.js';
+import { undoToast } from './comuni.js';
 import { scegliSostituto } from './sostituisci.js';
 import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
@@ -98,7 +99,7 @@ export async function view(ctx, { id, query }) {
     const nuovo = controlla(res.sessions).find((c) => !primaIds.has(c.id));
     if (nuovo && !(await askConfirm({ title: 'Applicare comunque?', text: `Dopo il cambio: ${nuovo.testo}`, ok: 'Applica' }))) return;
     const nuova = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Variazione motivata dalla revisione della progressione', origin: 'progressione', changeLog: res.changeLog });
-    toast(`Versione ${nuova.number} creata: la precedente resta.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`, { duration: res.supersetSciolti?.length ? 5200 : undefined });
+    undoToast(`Versione ${nuova.number} creata.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`, async () => { await repo.annullaVersione(prog.id, nuova.id, v.id); ctx.render(); });
     ctx.render();
   }
 

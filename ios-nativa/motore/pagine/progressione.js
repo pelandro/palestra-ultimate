@@ -47,7 +47,7 @@ export async function vista(ctx, { id }) {
     const prima = new Set(controlla(v.sessions).map((c) => c.id)); const nuovo = controlla(res.sessions).find((c) => !prima.has(c.id)); // si dice solo ciò che prima non c'era
     if (nuovo && !(await ctx.chiedi({ titolo: 'Applicare comunque?', testo: `Dopo il cambio: ${nuovo.testo}`, ok: 'Applica' }))) return null;
     const n = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Variazione motivata dalla revisione della progressione', origin: 'progressione', changeLog: res.changeLog });
-    ctx.avviso(`Versione ${n.number} creata: la precedente resta.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`);
+    ctx.avviso(`Versione ${n.number} creata.${res.supersetSciolti?.length ? ' Un superset non era più possibile con il nuovo esercizio: si fa un esercizio alla volta.' : ''}`, { fn: () => repo.annullaVersione(prog.id, n.id, v.id) });
     return ctx.render();
   }
   async function altre(d, pe, sed) {

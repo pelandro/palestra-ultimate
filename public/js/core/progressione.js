@@ -504,6 +504,7 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
       if (!s || !nuovo) { errors.push('Seduta o esercizio da aggiungere non trovati.'); continue; }
       if (s.exercises.some((x) => x.exerciseId === nuovo.id)) { errors.push('L\'esercizio c\'è già nella seduta.'); continue; }
       const pe = newPrescription(nuovo);
+      if (Number.isInteger(v.sets) && v.sets >= 1) pe.sets = v.sets;
       if (v.posizione && pe.tenuta) pe.tenuta = { ...pe.tenuta, posizione: v.posizione };
       let i = s.exercises.findIndex((x) => x.id === v.dopoPeId);
       i = i < 0 ? s.exercises.length : i + 1;

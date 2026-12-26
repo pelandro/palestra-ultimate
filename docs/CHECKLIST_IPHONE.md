@@ -28,6 +28,8 @@ Provate solo nel browser simulato, mai su un iPhone vero.
 - [ ] **Dopo la prima serie** (0.63): con una prima serie sotto la fascia compare «Prossime serie» sopra i campi; un tocco cambia le serie rimaste, «Annulla» si raggiunge con il pollice e non copre «Fatta».
 - [ ] **Durata sui tuoi tempi** (0.63): dopo 5 sedute vere i minuti previsti somigliano a quelli che ci metti davvero? Se no, guarda «ⓘ» accanto alla durata e segnala il numero.
 - [ ] **Esercizi che restano indietro** (0.63): da Oggi «Rispondi» apre già le risposte dell'esercizio.
+- [ ] **Muscoli da far crescere** (0.64): nella guida, passo «Obiettivo», i muscoli si scelgono con il pollice; scegliendo lo stesso muscolo nell'altro elenco, esce dal primo.
+- [ ] **Migliora questa scheda** (0.64): il pannello scorre bene con tre cambi e «Che cosa sposta» aperto; «Annulla» riporta la scheda a prima.
 
 ## 0000000000000. Novità della 0.60.0
 La schermata di blocco è stata fotografata nel simulatore di iPhone, mai su un telefono vero.
