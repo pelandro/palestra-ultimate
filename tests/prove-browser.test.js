@@ -22,17 +22,19 @@ test('gli script per ciascun motore esistono; senza indicazione si usa WebKit (p
   for (const f of ['tools/prova-browser.cjs', 'tools/prova-iphone.cjs', 'tools/prova-aggiornamento.cjs']) assert.match(leggi(f), /MOTORE \|\| 'webkit'/, `${f}: senza MOTORE gira WebKit`);
 });
 
-test('la CI ha un lavoro per WebKit (sempre) e uno per Chromium (secondario, non a ogni modifica), senza dipendenze nel progetto', () => {
+test('la CI ha un lavoro per WebKit (quando cambia la PWA) e uno per Chromium (secondario, non a ogni modifica), senza dipendenze nel progetto', () => {
   const y = leggi('.github/workflows/verifica.yml').split('\n').filter((r) => !r.trim().startsWith('#')).join('\n'); // senza i commenti
   const lavoro = (nome) => { const m = y.match(new RegExp(`\\n  ${nome}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`)); assert.ok(m, `lavoro ${nome}`); return m[1]; };
   const chromium = lavoro('browser');
   const webkit = lavoro('browser-webkit');
   assert.match(chromium, /playwright install --with-deps chromium/);
   assert.match(chromium, /test:browser:chromium/); assert.match(chromium, /test:iphone:chromium/); assert.match(chromium, /test:aggiornamento:chromium/);
-  assert.match(chromium, /if: github\.event_name != 'pull_request' \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'test-chromium'\)/, 'Chromium sulle pull request solo con l\'etichetta test-chromium');
+  assert.match(chromium, /if: \(github\.event_name != 'pull_request' && needs\.cambia\.outputs\.web == 'si'\) \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'test-chromium'\)/, 'Chromium sulle pull request solo con l\'etichetta test-chromium');
   assert.match(y, /schedule:[\s\S]*cron/, 'Chromium anche ogni settimana');
   assert.match(y, /workflow_dispatch:/, 'e a richiesta');
-  assert.doesNotMatch(webkit, /if: github\.event_name != 'pull_request'/, 'WebKit gira anche sulle pull request');
+  assert.match(webkit, /if: github\.event\.action != 'labeled' && needs\.cambia\.outputs\.web == 'si'/, 'WebKit gira anche sulle pull request, se cambia la PWA');
+  const cambia = lavoro('cambia');
+  assert.match(cambia, /WEB=si\n/, 'nel dubbio si prova'); assert.match(cambia, /\^\(public\/\|tools\//, 'public/ intera: anche le regole condivise con la nativa');
   assert.doesNotMatch(chromium, /webkit/i, 'il lavoro di Chromium non mescola WebKit');
   assert.match(webkit, /playwright install --with-deps webkit/);
   assert.match(webkit, /test:browser:webkit/); assert.match(webkit, /test:iphone:webkit/); assert.match(webkit, /npm run test:aggiornamento\n/, 'l\'aggiornamento reale gira su WebKit');
