@@ -70,6 +70,7 @@ export function guida() {
   const testo = readFileSync(new URL('ricerca/introduzione.md', base), 'utf8').trim();
   const aree = [...new Set(principi.map((x) => x.area))];
   const gratis = studi.filter((s) => s.gratis).length;
+  const letti = (quanto) => studi.filter((s) => s.letto === quanto).length;
   const regola = (x) => `**${x.titolo}** · ${PALLINI[x.solidita]} · ${TIPO[x.tipo]}
 
 ${x.indicazione}
@@ -80,7 +81,7 @@ ${x.indicazione}
 `;
   const sezione = (area) => `### ${maiuscola(area)}\n\n${principi.filter((x) => x.area === area).map(regola).join('\n')}`;
   const confronto = profili.map((x) => `| ${x.nome} | ${x.settimana.sedute} | ${intervallo(x.numeri.serieGruppiGrandi)} | ${x.numeri.contatti ? intervallo(x.numeri.contatti) : '–'} | ${x.priorita.slice(0, 3).join(', ')} |`).join('\n');
-  return trattini(`${testo.replaceAll('{studi}', studi.length).replaceAll('{gratis}', gratis).replaceAll('{principi}', principi.length).replaceAll('{profili}', profili.length)}
+  return trattini(`${testo.replaceAll('{studi}', studi.length).replaceAll('{gratis}', gratis).replaceAll('{interi}', letti('testo completo')).replaceAll('{parziali}', letti('in parte')).replaceAll('{principi}', principi.length).replaceAll('{profili}', profili.length)}
 
 ## 3. Le regole generali
 

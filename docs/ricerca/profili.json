@@ -22,7 +22,7 @@
   "settimana": {
    "sedute": "2-3 (1-2 in stagione)",
    "forza": "2 giorni di gambe, 3-6 serie pesanti per movimento a settimana",
-   "salti": "60-120 contatti a settimana",
+   "salti": "40-120 contatti a settimana",
    "sprint": "1-2 volte, in campo quando si può",
    "massa": "3-6 serie per i gruppi della parte alta, 5-9 per le gambe: mantiene o fa crescere piano"
   },
@@ -55,7 +55,7 @@
    "Ischiocrurali 1-2 volte a settimana",
    "Adduttori 2-3 volte in preparazione, 1 in stagione",
    "Equilibrio e atterraggi 2 o più volte a settimana",
-   "Spalla e scapola 2 volte a settimana"
+   "Spalla e scapola 1-2 volte a settimana"
   ],
   "stagione": {
    "fuori stagione": "2-4 sedute per costruire forza e, se interessa, massa; pochi salti, tecnica",
@@ -141,10 +141,7 @@
     3,
     10
    ],
-   "contatti": [
-    60,
-    120
-   ]
+   "contatti": [40, 120]
   }
  },
  {
@@ -191,7 +188,7 @@
    "Ischiocrurali 1-2 volte a settimana",
    "Adduttori 2-3 volte in preparazione, 1 in stagione",
    "Equilibrio e atterraggi 2 o più volte a settimana",
-   "Spalla e scapola 2 volte a settimana"
+   "Spalla e scapola 1-2 volte a settimana"
   ],
   "stagione": {
    "fuori stagione": "Il momento per la massa: 3-4 sedute, volume in crescita",
@@ -545,7 +542,7 @@
    "stag-mantenere"
   ],
   "prevenzione": [
-   "Spalla e scapola 2 volte a settimana",
+   "Spalla e scapola 1-2 volte a settimana",
    "Equilibrio e atterraggi",
    "Adduttori 1-2 volte"
   ],

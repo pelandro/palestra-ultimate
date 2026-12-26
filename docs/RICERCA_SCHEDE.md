@@ -33,7 +33,7 @@
 
 **Limiti da tenere a mente**
 
-- Quasi tutti gli studi sono stati letti nel **riassunto**; pochi per intero o in parte. Nella banca dati è scritto per ciascuno.
+- 26 studi sono stati letti **per intero**, tra cui quelli che pesano di più sulle schede; 8 in parte, gli altri nel riassunto. Nella banca dati è scritto per ciascuno.
 - Le prove dirette sull'Ultimate descrivono partite e infortuni. Gli studi di allenamento sono pochi, piccoli e quasi sempre senza un gruppo di confronto. Il resto viene da calcio, pallamano, basket e rugby a 7: è un paragone ragionato.
 - Dolore, infortuni e malattie vanno affrontati con un medico o un fisioterapista.
 
@@ -65,7 +65,7 @@ Circa 2 serie a settimana per movimento danno la resa migliore e fino a 4 si gua
 Meglio allenare lo stesso movimento 2 volte a settimana che concentrarlo in una sola, anche con lo stesso totale di serie.
 
 - *Quanto:* 2 volte a settimana; 1 per mantenere.
-- *Limiti:* A volume uguale la differenza è piccola.
+- *Limiti:* A volume uguale la differenza è piccola e non tutte le analisi la trovano.
 - *Fonti:* [Pelland et al. 2026](https://sportrxiv.org/index.php/server/preprint/download/460/967/908), [Currier et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/), [Grgic et al. 2018](https://vuir.vu.edu.au/37695/1/Effect_of_Resistance_TrainingFrequency_on_Gains_in_Muscular_Strength_A_SystematicReview.pdf), [Mcleod et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC10818109/).
 - *In disaccordo:* [Cuthbert et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8363540/).
 
@@ -229,16 +229,16 @@ Si usano carichi leggeri o medi, spinti il più veloce possibile, con poche ripe
 Chi deve saltare, accelerare e cambiare direzione ottiene di più unendo forza delle gambe e salti che con uno solo dei due. I soli salti fanno crescere poco la forza.
 
 - *Quanto:* 2 sedute a settimana con entrambi, per almeno 6–8 settimane.
-- *Limiti:* Quasi tutti gli studi sono su calcio, basket e pallamano: per l'Ultimate è un'estensione ragionata.
+- *Limiti:* Quasi tutti gli studi sono su calcio, basket e pallamano: per l'Ultimate è un'estensione ragionata. Nei giovani calciatori pesi, salti e combinato hanno reso in modo simile.
 - *Fonti:* [Oliver et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC10978689/), [Liu et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13368477/), [Zhao et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12903741/), [Thapa et al. 2024](https://pubmed.ncbi.nlm.nih.gov/39163393/), [Sun et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12489078/), [Zhu et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12683855/), [Du et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13381195/), [Xiang et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13816489/).
 
 **Con i salti basta poco, ma con costanza** · ●●○ · Dipende
 
-Dosi piccole funzionano quanto quelle doppie. Contano qualità, durata del periodo e progressione.
+Dosi piccole funzionano spesso quanto quelle doppie: in calciatori e calciatrici 40–70 contatti a settimana hanno già migliorato il salto. Contano qualità, durata del periodo e progressione.
 
-- *Quanto:* 60–120 contatti a settimana in 2–3 sedute, per 8 settimane o più; principianti 40–80.
-- *Limiti:* Il numero di contatti è orientativo: nessuna dose ideale è dimostrata. Chi salta già molto nello sport parte dal basso.
-- *Fonti:* [Wu et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12518302/), [Ramirez-Campillo et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10115703/), [Kons et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9832201/), [Sun et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12489078/), [Zeng et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13183815/).
+- *Quanto:* 40–120 contatti a settimana in 2–3 sedute, per 8 settimane o più; principianti 40–80, partendo dal basso.
+- *Limiti:* Nessuna dose ideale è dimostrata e gli effetti non crescono in modo regolare con i salti. Chi salta già molto nello sport parte dal basso. Gli anni di palestra non sono esperienza di salti.
+- *Fonti:* [Wu et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12518302/), [Ramirez-Campillo et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10115703/), [Kons et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9832201/), [Sun et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12489078/), [Zeng et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13183815/), [Clemente et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11747014/).
 
 **Per correre più veloce bisogna sprintare** · ●●○ · Regola
 
@@ -339,7 +339,7 @@ Lavoro eccentrico e sprint veri si completano. Le dosi basse danno adattamenti s
 
 **Adduttori: costruire e poi mantenere** · ●●○ · Regola
 
-Il Copenhagen ha ridotto i problemi all'inguine del 41% nei calciatori: tre volte a settimana in preparazione, una in stagione.
+Il Copenhagen ha ridotto i problemi all'inguine del 41% nei calciatori: due o tre volte a settimana per 6–8 settimane di preparazione, poi una in stagione.
 
 - *Quanto:* Preparazione 2–3 volte a settimana, stagione 1 volta; 1–3 serie.
 - *Limiti:* Solo calciatori uomini. Una volta a settimana è la dose di mantenimento, non quella iniziale.
@@ -350,7 +350,7 @@ Il Copenhagen ha ridotto i problemi all'inguine del 41% nei calciatori: tre volt
 I programmi con salti, atterraggi e cambi di direzione controllati riducono molto le lesioni del crociato. Più volte a settimana è meglio di una.
 
 - *Quanto:* 2 o più volte a settimana, 10–15 minuti.
-- *Limiti:* Particolarmente importante per le donne, più colpite negli sport di taglio.
+- *Limiti:* Particolarmente importante per le donne, più colpite negli sport di taglio. In stagione anche una volta a settimana ha aiutato, ma dopo una preparazione più fitta.
 - *Fonti:* [Clar et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12310081/), [Al Attar et al. 2022](https://doi.org/10.1016/j.jphys.2022.09.001), [Sugimoto et al. 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC3969416/), [Crossley et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7497572/), [Dos'Santos et al. 2021](https://pubmed.ncbi.nlm.nih.gov/34127609/).
 
 **Caviglia: equilibrio e atterraggi** · ●●○ · Regola
@@ -358,16 +358,17 @@ I programmi con salti, atterraggi e cambi di direzione controllati riducono molt
 Chi ha già avuto una distorsione rischia di più. Equilibrio e programmi neuromuscolari riducono le distorsioni.
 
 - *Quanto:* 2 o più volte a settimana, 5 minuti; anche nel riscaldamento.
-- *Limiti:* Con dolore o instabilità che continua serve un professionista.
+- *Limiti:* La prova sul calcio non regge se si toglie lo studio più debole: utile e a basso costo, non certa. Con dolore o instabilità che continua serve un professionista.
 - *Fonti:* [Eser et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12371935/), [Hoveidaei et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12031617/), [Naderi et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11340671/), [Sharifi et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12573094/), [Chen et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12099121/).
 
-**Spalla per chi lancia, salta o si tuffa** · ●●○ · Dipende
+**Spalla per chi lancia, salta o si tuffa** · ●○○ · Dipende
 
-Rotatori esterni, scapola e spinte controllate: nella pallamano i programmi riducono gli infortuni alla spalla del 40%.
+Rotatori esterni, scapola e spinte controllate: nella pallamano i programmi hanno ridotto gli infortuni alla spalla del 40%, ma un'analisi su più sport non conferma l'effetto.
 
-- *Quanto:* 2 volte a settimana, 2–3 serie da 10–20.
+- *Quanto:* 1–2 volte a settimana, 2–3 serie da 10–20.
 - *Limiti:* Dalla pallamano al disco è un trasferimento ragionato.
 - *Fonti:* [Naderi et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11340671/), [Hadjisavvas et al. 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9717475/), [Koeble e Seiberl 2021](https://pubmed.ncbi.nlm.nih.gov/32052387/), [Yang et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12832796/).
+- *In disaccordo:* [Chen et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12099121/).
 
 **Che cosa non previene, o non si sa** · ●●○ · Regola
 
@@ -557,7 +558,7 @@ L'attività aerobica fa perdere un po' più grasso, i pesi conservano la massa m
 
 **Con l'età la forza diventa più importante** · ●●○ · Regola
 
-I pesi funzionano a ogni età. Un volume basso basta per muoversi meglio; aggiungere lavoro veloce e leggero aiuta la funzione.
+I pesi funzionano a ogni età. Un volume basso (circa 12 serie a settimana per le gambe) basta per muoversi meglio; sollevare in fretta carichi moderati può aiutare un po' la funzione. Non servono salti.
 
 - *Quanto:* 2–3 sedute, 1–3 serie, 6–12 ripetizioni; una parte veloce con carico leggero; equilibrio 2–3 volte.
 - *Limiti:* Dopo i 60 anni o con malattie è bene sentire il medico prima di iniziare.
@@ -625,7 +626,7 @@ La stessa scheda dà risultati diversi. Dopo 6–8 settimane si guardano i propr
 
 | Per chi | Sedute a settimana | Serie a settimana per i gruppi grandi | Contatti di salto a settimana | Prime tre priorità |
 |---|---|---|---|---|
-| Ultimate | 2–3 (1–2 in stagione) | 3–10 | 60–120 | Forza delle gambe, Salto e accelerazione, Frenata e cambio di direzione |
+| Ultimate | 2–3 (1–2 in stagione) | 3–10 | 40–120 | Forza delle gambe, Salto e accelerazione, Frenata e cambio di direzione |
 | Ultimate più massa muscolare | 3–4 | 8–14 | 40–100 | Forza e salti delle gambe (non si tagliano), Volume della parte alta, Prevenzione |
 | Sport di campo: calcio, hockey, rugby a 7, calcio a 5 | 2 (1 in stagione piena) | 3–12 | 40–100 | Forza delle gambe, Sprint e velocità massima, Ischiocrurali e adduttori |
 | Sport con molti salti: basket, pallamano, pallavolo | 2–3 (1–2 in stagione) | 3–8 | 40–100 | Forza delle gambe, Salto e forza reattiva, Atterraggio e spostamento laterale |
@@ -660,11 +661,11 @@ Chi gioca a Ultimate, handler o cutter. **Prove dirette:** poche. Ci sono studi 
 
 - Sedute: 2–3 (1–2 in stagione)
 - Forza: 2 giorni di gambe, 3–6 serie pesanti per movimento a settimana
-- Salti: 60–120 contatti a settimana
+- Salti: 40–120 contatti a settimana
 - Sprint: 1–2 volte, in campo quando si può
 - Massa: 3–6 serie per i gruppi della parte alta, 5–9 per le gambe: mantiene o fa crescere piano
 
-**Prevenzione e cura del movimento:** Riscaldamento neuromuscolare 10–20 minuti prima di ogni allenamento di campo; Ischiocrurali 1–2 volte a settimana; Adduttori 2–3 volte in preparazione, 1 in stagione; Equilibrio e atterraggi 2 o più volte a settimana; Spalla e scapola 2 volte a settimana.
+**Prevenzione e cura del movimento:** Riscaldamento neuromuscolare 10–20 minuti prima di ogni allenamento di campo; Ischiocrurali 1–2 volte a settimana; Adduttori 2–3 volte in preparazione, 1 in stagione; Equilibrio e atterraggi 2 o più volte a settimana; Spalla e scapola 1–2 volte a settimana.
 
 **Nel tempo**
 
@@ -707,7 +708,7 @@ Chi gioca e vuole anche crescere. **Prove dirette:** nessuna. Nessuno studio dic
 - Massa: 10–12 serie per petto, schiena e braccia, 8 o più per le gambe, contando a metà le indirette
 - Sprint: 1–2 volte in campo
 
-**Prevenzione e cura del movimento:** Riscaldamento neuromuscolare 10–20 minuti prima di ogni allenamento di campo; Ischiocrurali 1–2 volte a settimana; Adduttori 2–3 volte in preparazione, 1 in stagione; Equilibrio e atterraggi 2 o più volte a settimana; Spalla e scapola 2 volte a settimana.
+**Prevenzione e cura del movimento:** Riscaldamento neuromuscolare 10–20 minuti prima di ogni allenamento di campo; Ischiocrurali 1–2 volte a settimana; Adduttori 2–3 volte in preparazione, 1 in stagione; Equilibrio e atterraggi 2 o più volte a settimana; Spalla e scapola 1–2 volte a settimana.
 
 **Nel tempo**
 
@@ -835,7 +836,7 @@ Chi alterna scatti brevi e colpi ripetuti da un lato. **Prove dirette:** poche, 
 - Sprint: tratti di 3–10 m, 1 volta
 - Massa: 3–9 serie per muscolo: mantenimento o crescita lenta
 
-**Prevenzione e cura del movimento:** Spalla e scapola 2 volte a settimana; Equilibrio e atterraggi; Adduttori 1–2 volte.
+**Prevenzione e cura del movimento:** Spalla e scapola 1–2 volte a settimana; Equilibrio e atterraggi; Adduttori 1–2 volte.
 
 **Nel tempo**
 

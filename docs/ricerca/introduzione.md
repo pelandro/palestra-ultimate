@@ -33,6 +33,6 @@
 
 **Limiti da tenere a mente**
 
-- Quasi tutti gli studi sono stati letti nel **riassunto**; pochi per intero o in parte. Nella banca dati è scritto per ciascuno.
+- {interi} studi sono stati letti **per intero**, tra cui quelli che pesano di più sulle schede; {parziali} in parte, gli altri nel riassunto. Nella banca dati è scritto per ciascuno.
 - Le prove dirette sull'Ultimate descrivono partite e infortuni. Gli studi di allenamento sono pochi, piccoli e quasi sempre senza un gruppo di confronto. Il resto viene da calcio, pallamano, basket e rugby a 7: è un paragone ragionato.
 - Dolore, infortuni e malattie vanno affrontati con un medico o un fisioterapista.
