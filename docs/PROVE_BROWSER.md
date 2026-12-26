@@ -1,6 +1,6 @@
 # Prove nel browser: WebKit (principale) e Chromium (secondario)
 
-**WebKit è il motore principale**: i comandi senza indicazione (`npm run test:browser`, `test:iphone`, `test:aggiornamento`) lo usano e in CI gira a ogni modifica. **Chromium è secondario**: serve a scoprire differenze di motore, non a ogni modifica. Si lancia a mano per i cambiamenti maggiori (`test:browser:chromium`, `test:iphone:chromium`, `test:aggiornamento:chromium`) e in CI gira dopo l'unione in `main`, ogni lunedì, a richiesta (Actions → Verifica → Run workflow) e sulle pull request con l'etichetta `test-chromium`. Che cosa va provato su un iPhone vero: [`CHECKLIST_IPHONE.md`](CHECKLIST_IPHONE.md).
+**WebKit è il motore principale**: i comandi senza indicazione (`npm run test:browser`, `test:iphone`, `test:aggiornamento`) lo usano e in CI gira a ogni modifica della PWA. **Chromium è secondario**: serve a scoprire differenze di motore, non a ogni modifica. Si lancia a mano per i cambiamenti maggiori (`test:browser:chromium`, `test:iphone:chromium`, `test:aggiornamento:chromium`) e in CI gira dopo l'unione in `main` (se la PWA è cambiata), ogni lunedì, a richiesta (Actions → Verifica → Run workflow) e sulle pull request con l'etichetta `test-chromium`. Che cosa va provato su un iPhone vero: [`CHECKLIST_IPHONE.md`](CHECKLIST_IPHONE.md).
 
 L'app non ha dipendenze a runtime; Playwright serve solo per queste prove. In CI si installa nel lavoro (versione fissa, `playwright@1.63.0`, senza toccare `package.json`). In locale serve una volta: `npm install --no-save --no-package-lock playwright@1.63.0`.
 
@@ -85,7 +85,7 @@ Le schermate della sezione 12 coprono 375, 390, 402 e 430 px e un iPad; la sezio
 
 ## CI
 
-`.github/workflows/verifica.yml` ha due lavori per le prove nel browser, indipendenti e in parallelo:
+`.github/workflows/verifica.yml` ha due lavori per le prove nel browser, indipendenti e in parallelo. Partono solo se cambia la PWA (`public/`, comprese le regole condivise con l'app nativa), se cambiano le prove (`tools/`) o il flusso stesso, ogni lunedì e a richiesta; il lavoro `cambia` lo decide e nel dubbio le fa girare. Una modifica alla sola app nativa (`ios-nativa/`) le salta: per lei c'è `nativa.yml`.
 
 - **`browser`** (Chromium): prova completa, prova da iPhone, aggiornamento reale.
 - **`browser-webkit`** (WebKit): prova completa, prova da iPhone.

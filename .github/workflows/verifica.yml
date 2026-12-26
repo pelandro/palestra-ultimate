@@ -19,8 +19,28 @@ jobs:
       # Nessuna dipendenza da installare: i test usano solo Node.
       - run: npm test
 
+  # Le prove nel browser riguardano solo la PWA: girano se cambia public/ (comprese le regole condivise con l'app nativa), se cambiano le
+  # prove o questo flusso, ogni lunedì e a richiesta. Se il confronto non riesce si prova tutto.
+  cambia:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.confronto.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: confronto
+        env:
+          PRIMA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          WEB=si
+          if [ -n "$PRIMA" ] && FILE=$(git diff --name-only "$PRIMA...HEAD"); then
+            grep -qE '^(public/|tools/|package\.json$|\.github/workflows/verifica\.yml$)' <<< "$FILE" || WEB=no
+          fi
+          echo "La PWA è cambiata: $WEB"; echo "web=$WEB" >> "$GITHUB_OUTPUT"
+
   # Prove nel browser con DUE motori, in due lavori separati: l'esito di WebKit e quello di Chromium si leggono distintamente.
-  # WebKit è il motore PRINCIPALE: gira a ogni modifica. Chromium è SECONDARIO: gira dopo l'unione in main, ogni lunedì, a richiesta
+  # WebKit è il motore PRINCIPALE: gira a ogni modifica della PWA. Chromium è SECONDARIO: gira dopo l'unione in main, ogni lunedì, a richiesta
   # (Actions → Verifica → Run workflow) e sulle pull request con l'etichetta «test-chromium» (per i cambiamenti maggiori).
   # Playwright solo per questa verifica: non entra in package.json né nell'app.
   # WebKit di Playwright è il motore di Safari, non Safari né un iPhone fisico: non sostituisce la prova su un iPhone vero.
@@ -28,7 +48,8 @@ jobs:
   # WebKit (principale): prova completa a più dimensioni di schermo, tema chiaro e scuro, offline, backup; prova «da iPhone»
   # (profili iPhone, gesti, tastiera, area sicura, timer, schermate); aggiornamento reale (dati intatti da main).
   browser-webkit:
-    if: github.event.action != 'labeled'
+    needs: cambia
+    if: github.event.action != 'labeled' && needs.cambia.outputs.web == 'si'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -64,7 +85,8 @@ jobs:
 
   # Chromium (secondario). Il nome del lavoro resta «browser» per non cambiare il nome del controllo già esistente.
   browser:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'test-chromium')
+    needs: cambia
+    if: (github.event_name != 'pull_request' && needs.cambia.outputs.web == 'si') || contains(github.event.pull_request.labels.*.name, 'test-chromium')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
