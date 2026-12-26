@@ -26,6 +26,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   campoPause: [], // periodi senza allenamenti di campo: [{ dal, al }]
   dischiKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   noteEsercizi: {},
+  dueManubri: {}, // esercizi in cui l'utente scrive il peso di un manubrio e ne usa due (core/normalizza.js); assente = peso totale
   avvisoRecupero: false, // app nativa: notifica locale a fine recupero (si chiede il permesso la prima volta)
   backupAutomatico: false, // app nativa: copia dei dati una volta al giorno nella cartella «File» dell'app
   effort: 'rpe', // rpe | rir

@@ -1,37 +1,26 @@
-// Volume di lavoro: serie previste e serie svolte, per gruppo muscolare, per capacità e per movimento.
+// Volume di lavoro: serie previste e serie svolte, per muscolo, per capacità e per movimento.
 // Regole (dichiarate, nessuna formula nascosta):
 // - conta solo il lavoro svolto: serie fatte, non annullate, di sedute completate o parziali; il riscaldamento è a parte;
-// - una serie è UNA serie: niente pesi frazionari. Nei lavori unilaterali ogni lato è allenato per conto suo, quindi le
-//   righe Dx e Sx insieme sono una serie «per lato» (si divide per due);
-// - «dirette» = serie del gruppo principale dell'esercizio; «indirette» = serie che coinvolgono anche altri gruppi
-//   (per esempio le tirate per i bicipiti). Si mostrano separate e non si sommano mai tra loro (nessun peso inventato);
+// - nei lavori unilaterali le righe Dx e Sx insieme sono una serie «per lato» (si divide per due);
+// - per muscolo c'è UN SOLO conteggio in tutta l'app (0.62, `contaMuscoli` in muscoli.js): una serie vale 1 per i muscoli che
+//   lavorano di più e `volume.pesoIndiretto` per quelli che aiutano. Prima le schermate contavano le serie «dirette» per
+//   gruppo e il motore quelle frazionarie: la stessa scheda aveva due volumi diversi;
 // - la pliometria si conta anche in contatti (ripetizioni su tutte le righe, entrambi i lati);
 // - i riferimenti numerici stanno in parametri.js con la provenienza; quando i dati non bastano, lo si dice.
 import { countedSets, warmupSets, isCounted, serieEquivalenti, isWrittenLoad, setVolume } from './calc.js';
+import { pesiPerSerie } from './normalizza.js';
 import { occurrences, planInRange, sedutaPrevista } from './pianificazione.js';
 import { addDays, weekStart } from './dates.js';
 import { ruoloDi } from './catalog.js';
 import { p } from './parametri.js';
 import { normalizza } from './superset.js';
+import { contaMuscoli, MUSCOLI } from './muscoli.js';
 
-// Gruppi indirettamente coinvolti dai movimenti di spinta e tirata (semplificazione dichiarata: un elenco, non pesi).
-export const SECONDARI = {
-  push: ['braccia', 'spalle'],
-  pull: ['braccia'],
-};
-const SECONDARI_PER_GRUPPO = { spalle: { push: ['braccia'] } };
-
-const vuoto = () => ({ serie: 0, serieForza: 0, gruppi: {}, capacita: {}, pattern: {}, contattiPlio: 0, tonnellaggio: 0, riscaldamento: 0, sedute: 0 });
-
-function gruppoDi(ex) { return ex?.gruppo || 'altro'; }
+const vuoto = () => ({ serie: 0, serieForza: 0, muscoli: {}, capacita: {}, pattern: {}, contattiPlio: 0, tonnellaggio: 0, riscaldamento: 0, sedute: 0 });
 
 function aggiungi(acc, ex, serie, { contatti = 0, tonnellaggio = 0 } = {}) {
   if (!(serie > 0) || ex?.soloSuProposta) return; // le tenute d'integrazione non sono serie allenanti
-  const g = gruppoDi(ex);
-  const riga = (acc.gruppi[g] ||= { dirette: 0, indirette: 0 });
-  riga.dirette += serie;
-  const sec = SECONDARI_PER_GRUPPO[g]?.[ex?.pattern] || SECONDARI[ex?.pattern] || [];
-  for (const s of sec) if (s !== g) (acc.gruppi[s] ||= { dirette: 0, indirette: 0 }).indirette += serie;
+  contaMuscoli(acc.muscoli, ex, serie);
   const c = ex?.categoria || 'altro';
   acc.capacita[c] = (acc.capacita[c] || 0) + serie;
   const pt = ex?.pattern || 'altro';
@@ -45,7 +34,7 @@ function aggiungi(acc, ex, serie, { contatti = 0, tonnellaggio = 0 } = {}) {
 const arrotonda1 = (n) => Math.round(n * 10) / 10;
 function chiudi(acc) {
   const a = { ...acc, serie: arrotonda1(acc.serie), serieForza: arrotonda1(acc.serieForza), tonnellaggio: Math.round(acc.tonnellaggio) };
-  a.gruppi = Object.fromEntries(Object.entries(acc.gruppi).map(([k, v]) => [k, { dirette: arrotonda1(v.dirette), indirette: arrotonda1(v.indirette) }]));
+  a.muscoli = Object.fromEntries(Object.entries(acc.muscoli).map(([k, v]) => [k, arrotonda1(v)]));
   a.capacita = Object.fromEntries(Object.entries(acc.capacita).map(([k, v]) => [k, arrotonda1(v)]));
   a.pattern = Object.fromEntries(Object.entries(acc.pattern).map(([k, v]) => [k, arrotonda1(v)]));
   return a;
@@ -65,7 +54,7 @@ export function volumeSvolto(workouts, exMap, from, to = addDays(from, 6)) {
       conLavoro = true;
       const ex = exMap.get(e.exerciseId) || { laterality: e.laterality, measure: e.measure };
       const contatti = ex.categoria === 'pliometria' ? righe.reduce((t, s) => t + (s.reps || 0), 0) : 0;
-      const ton = righe.reduce((t, s) => t + (ex.categoria === 'forza' && isWrittenLoad(s) ? setVolume(s) : 0), 0);
+      const ton = righe.reduce((t, s) => t + (ex.categoria === 'forza' && isWrittenLoad(s) ? setVolume(s, pesiPerSerie(e)) : 0), 0);
       aggiungi(acc, ex, serieEquivalenti(righe.length, e.laterality || ex.laterality), { contatti, tonnellaggio: ton });
     }
     if (conLavoro) acc.sedute += 1;
@@ -132,13 +121,12 @@ export function volumePrevistoSettimana(programs, exMap, from, workouts = null) 
   return chiudi(acc);
 }
 
-// Previste e svolte a confronto, gruppo per gruppo (solo serie dirette, che sono quelle confrontabili).
+// Previste e svolte a confronto, muscolo per muscolo.
 export function previsteVsSvolte(previsto, svolto) {
-  const chiavi = new Set([...Object.keys(previsto.gruppi), ...Object.keys(svolto.gruppi)]);
-  return [...chiavi].map((g) => {
-    const pr = previsto.gruppi[g]?.dirette || 0;
-    const sv = svolto.gruppi[g]?.dirette || 0;
-    return { gruppo: g, previste: pr, svolte: sv, diff: arrotonda1(sv - pr), indirette: svolto.gruppi[g]?.indirette || 0 };
+  return [...new Set([...Object.keys(previsto.muscoli), ...Object.keys(svolto.muscoli)])].map((m) => {
+    const pr = previsto.muscoli[m] || 0;
+    const sv = svolto.muscoli[m] || 0;
+    return { muscolo: m, previste: pr, svolte: sv, diff: arrotonda1(sv - pr) };
   }).sort((a, b) => b.previste + b.svolte - (a.previste + a.svolte));
 }
 
@@ -208,10 +196,10 @@ export function controlliVolume({ version, exMap, settimane = [] }) {
     const ultima = settimane[settimane.length - 1];
     const prec = settimane.slice(0, -1).slice(-p('volume.settimanePrecedenti')).filter((w) => w.serie > 0);
     if (ultima.serie > 0 && prec.length >= p('volume.settimanePrecedenti')) {
-      for (const [g, v] of Object.entries(ultima.gruppi)) {
-        const media = prec.reduce((t, w) => t + (w.gruppi[g]?.dirette || 0), 0) / prec.length;
-        if (media >= p('volume.mediaMinimaSalto') && v.dirette > media * p('volume.saltoSettimana')) {
-          out.push({ id: `salto:${g}:${ultima.week}`, livello: 'info', testo: `Questa settimana le serie dirette di «${g}» sono ${v.dirette}, contro una media di ${arrotonda1(media)} nelle 3 precedenti.`, perche: 'Un aumento brusco del volume aumenta la fatica: se è voluto va bene, altrimenti valuta di riportarlo. Soglia scelta dall\'app, non dal documento.' });
+      for (const [m, v] of Object.entries(ultima.muscoli)) {
+        const media = prec.reduce((t, w) => t + (w.muscoli[m] || 0), 0) / prec.length;
+        if (media >= p('volume.mediaMinimaSalto') && v > media * p('volume.saltoSettimana')) {
+          out.push({ id: `salto:${m}:${ultima.week}`, livello: 'info', testo: `${MUSCOLI[m]}: questa settimana ${String(v).replace('.', ',')} serie, contro una media di ${String(arrotonda1(media)).replace('.', ',')} nelle ${prec.length} precedenti.`, perche: 'Un aumento brusco del volume aumenta la fatica: se è voluto va bene, altrimenti valuta di riportarlo. Soglia scelta dall\'app, non dal documento.' });
         }
       }
     }

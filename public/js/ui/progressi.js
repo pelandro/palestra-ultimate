@@ -3,7 +3,7 @@
 import { h, icon, page, section, list, cell, segLinks, segmented, empty, cardHead, notice, info, chooseAction, elencoConResto, apribile } from './kit.js';
 import { replace } from './dom.js';
 import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt, migliaia } from '../core/calc.js';
-import { trendsFor, recentRecords, exerciseTrend, seriesMetric } from '../core/tendenze.js';
+import { trendsFor, recentRecords, exerciseTrend, seriesMetric, sottoTendenza } from '../core/tendenze.js';
 import { righeRecupero, haDatiOrologio } from './recupero.js';
 import { adherence } from '../core/pianificazione.js';
 
@@ -16,6 +16,7 @@ import { mappaVolume, miniatura } from './mappaMuscoli.js';
 import { formatDate, formatShort, addDays, dateStr, weekStart, monthKey, nomeMese, parseDate, GIORNI_BREVI, capitalize } from '../core/dates.js';
 import { barChart, lineChart, strisciaGiorni, sommarioVariazione } from './chart.js';
 import { setText, serieRaggruppate } from './comuni.js';
+import { forzaRelativa, pesiDaStorico } from '../core/prestazione.js';
 import { cardAtleta } from './prestazione.js';
 import { loadData, planFor } from './azioni.js';
 import { riferimentoCarico, istantanea, storiaStime } from '../core/carichi.js';
@@ -181,12 +182,12 @@ export async function riepilogo(ctx, params) {
     const recs = recentRecords(data.workouts, from, to);
     // elenchi lunghi: le prime righe subito, il resto con «Tutte (n)» come ultima riga dell'elenco
     const righeTendenze = trends.map((t) => cell({ icon: t.kind === 'miglioramento' ? 'tendenza' : t.kind === 'calo' ? 'giu' : 'regola', tint: t.kind === 'miglioramento' ? 't-gym' : t.kind === 'calo' ? 't-danger' : 't-gray',
-      title: t.exercise.name, sub: `${capitalize(t.label)} · ${t.sessions} sedute`, href: `#/progressi/esercizio/${t.exercise.id}`, right: deltaRiga(t) }));
+      title: t.exercise.name, sub: sottoTendenza(t), href: `#/progressi/esercizio/${t.exercise.id}`, right: deltaRiga(t) }));
     const righeRecord = recs.map((r) => cell({ icon: 'medaglia', tint: 't-torneo', title: r.name, sub: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, value: `${kgFmt(r.load)} kg`, href: `#/seduta/${r.workoutId}` }));
     const recupero = righeRecupero(data, from, to);
     replace(box, h('div', { class: 'grid-wide' }, allenamenti, carico),
       recupero.length ? h('div', { class: 'mt-3' }, list(...recupero)) : null,
-      section('Tendenze', { info: 'Confronto tra le prime e le ultime 2 sedute del periodo. Sotto il 2,5% di variazione l\'andamento è considerato stabile.' },
+      section('Tendenze', { info: 'Quanto è cambiata la misura nel periodo, guardando tutte le sedute e non solo la prima e l\'ultima. È colorata solo quando il cambiamento è più grande delle normali differenze tra una seduta e l\'altra; altrimenti resta grigia.' },
         trends.length ? elencoConResto(righeTendenze, 'Tutte') : h('div', { class: 'card muted small' }, 'Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.')),
       recs.length ? section('Record del periodo', { info: 'Carico più alto mai sollevato, misurato (non stimato).' }, elencoConResto(righeRecord, 'Tutti')) : null,
       section('Altri dati', {}, h('div', { class: 'stack' },
@@ -239,7 +240,7 @@ export async function elencoEsercizi(ctx) {
   };
   draw();
   root.append(...[chips, // la percentuale di questa vista guarda le ultime sedute dell'esercizio, quella di «Riepilogo» il periodo scelto: lo si dice qui
-    h('div', { class: 'row between' }, h('span', { class: 'con-info foot' }, 'Variazione: ultime 8 sedute', info('Variazione', 'Confronta le prime e le ultime 2 delle ultime 8 sedute di ogni esercizio. In «Riepilogo» la stessa misura riguarda il periodo scelto: i due numeri possono essere diversi.')), ordinamento), box].filter(Boolean));
+    h('div', { class: 'row between' }, h('span', { class: 'con-info foot' }, 'Variazione: ultime 8 sedute', info('Variazione', 'Quanto è cambiata la misura nelle ultime 8 sedute, guardandole tutte. È colorata solo quando il cambiamento è più grande delle normali differenze tra una seduta e l\'altra. In «Riepilogo» riguarda il periodo scelto: i due numeri possono essere diversi.')), ordinamento), box].filter(Boolean));
   return root;
 }
 
@@ -248,7 +249,7 @@ export async function elencoEsercizi(ctx) {
 export async function datiEsercizio(ctx, ex, query) {
   const { repo } = ctx;
   const id = ex.id;
-  const [workouts, tests] = await Promise.all([repo.listWorkouts(), repo.listTests()]);
+  const [workouts, tests, storicoProfilo] = await Promise.all([repo.listWorkouts(), repo.listTests(), repo.profileHistory()]);
   const stima = stimaSensata(ex); // i lavori balistici non hanno un massimale stimato
   const allHist = exerciseHistory(workouts, id, { stima });
   const rec = personalRecords(workouts, id, { stima });
@@ -262,7 +263,9 @@ export async function datiEsercizio(ctx, ex, query) {
   const rif = kg ? riferimentoCarico({ workouts, tests, exerciseId: id, today: dateStr(), stima }) : null;
   const recBox = h('div', { class: 'grid2' });
   if (rec.maxLoad) recBox.append(h('div', { class: 'card' }, h('div', { class: 'card-h t-torneo' }, icon('medaglia'), h('span', null, rec.maxLoad.totale ? 'Carico totale massimo' : 'Carico massimo')), h('div', { class: 'mid' }, `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`), h('div', { class: 'foot' }, `${rec.maxLoad.totale ? 'Scritto da te, corpo compreso' : 'Sollevato in seduta'} · ${formatDate(rec.maxLoad.date)}`)));
-  if (rec.bestE1rm && !rif?.stima) recBox.append(h('div', { class: 'card' }, cardHead('tendenza', 'Miglior stima', { tint: 't-gym' }), h('div', { class: 'mid' }, `≈ ${kgFmt(rec.bestE1rm.value)} kg`), h('div', { class: 'foot' }, `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`)));
+  // una seduta molto sopra tutte le altre si mostra a parte: è un bel giorno (o un valore da controllare), non il nuovo riferimento
+  const isolata = rec.bestE1rm?.isolata;
+  if (rec.bestE1rm && (!rif?.stima || isolata)) recBox.append(h('div', { class: 'card' }, cardHead('tendenza', isolata ? 'Prestazione isolata' : 'Miglior stima', { tint: 't-gym' }), h('div', { class: 'mid' }, `circa ${kgFmt(Math.round(rec.bestE1rm.value))} kg`), h('div', { class: 'foot' }, isolata ? `Stima da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} (${formatDate(rec.bestE1rm.date)}), non ancora ripetuta: non guida i carichi` : `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`)));
   if (measured.length && !kg) recBox.append(h('div', { class: 'card' }, cardHead('cronometro', 'Massimale testato', { tint: 't-test' }), h('div', { class: 'mid' }, `${kgFmt(measured[0].value)} kg × ${measured[0].reps}`), h('div', { class: 'foot' }, `Prova di forza · ${formatDate(measured[0].date)}`)));
   if (rec.maxReps) recBox.append(h('div', { class: 'card' }, cardHead('medaglia', 'Più ripetizioni', { tint: 't-gym' }), h('div', { class: 'mid' }, String(rec.maxReps.reps)), h('div', { class: 'foot' }, formatDate(rec.maxReps.date))));
   if (rec.maxDuration) recBox.append(h('div', { class: 'card' }, cardHead('cronometro', 'Durata più lunga', { tint: 't-gym' }), h('div', { class: 'mid' }, `${rec.maxDuration.sec} s`), h('div', { class: 'foot' }, formatDate(rec.maxDuration.date))));
@@ -303,6 +306,8 @@ export async function datiEsercizio(ctx, ex, query) {
       const stP = st.filter((x) => x.date >= from);
       if (st.length >= 3) cards.push(card('Massimale stimato', 'tendenza', stP.map((x) => ({ date: x.date, label: formatShort(x.date), y: x.value, detail: `${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}` })), 'kg', 'Stima, non un massimale testato: mediana delle migliori delle ultime 3 sedute, così una seduta anomala non la sposta. Senza RPE o RIR può risultare per difetto.', 'var(--c-ultimate)', 'Massimale stimato'));
       else cards.push(card('Massimale stimato (e1RM)', 'tendenza', P(hist, (p) => p.e1rm), 'kg', `Stima (formula di Epley) dalle serie di lavoro con carico fino a 10 ripetizioni, contando anche le ripetizioni in riserva se hai registrato RPE o RIR: non è un massimale testato. Il riscaldamento e le serie lontane dal cedimento non contano.${hist.some((p) => p.sets.some((s) => s.load > 0 && s.reps > 10)) ? ' Le serie con più di 10 ripetizioni restano registrate e contano in volume e record, ma non entrano nella stima perché oltre quel numero la stima non è affidabile.' : ''}`, 'var(--c-ultimate)', 'Massimale stimato'));
+      const rel = forzaRelativa(stP.map((x) => ({ date: x.date, v: x.value })), pesiDaStorico(storicoProfilo));
+      if (rel.length >= 3) cards.push(card('Forza rispetto al peso', 'tendenza', rel.map((x) => ({ date: x.date, label: formatShort(x.date), y: x.y, detail: `peso ${kgFmt(x.kg)} kg` })), '× peso', 'Massimale stimato diviso per il peso corporeo di quel periodo (quello scritto nel Profilo): dice se la forza cresce più o meno del peso.', undefined, 'Per kg'));
       cards.push(card('Volume per seduta', 'schede', P(hist, (p) => Math.round(p.volume)), 'kg', hist.some((p) => p.autoBodyweightSets) ? 'Carico × ripetizioni; il peso corporeo automatico è incluso.' : null, undefined, 'Volume'));
     }
     // serie senza carico (per esempio trazioni a corpo libero): si segue il numero di ripetizioni

@@ -8,7 +8,7 @@
 //  - correlazione non è causalità: i segnali descrivono ciò che è registrato, non ne spiegano il perché.
 // Dati puri.
 import { planInRange, adherence } from './pianificazione.js';
-import { revisioneScheda } from './progressione.js';
+import { contestoScheda } from './contestoDecisione.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
 import { addDays } from './dates.js';
 import { p, provenienza } from './parametri.js';
@@ -18,7 +18,7 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 
 // `program`: scheda con `versions`, `planPeriods`, `activeVersionId`. `fase`: faseDelGiorno (facoltativa).
 // Restituisce {periodo:{from,to}, segnali:[{id, testo, perche, affidabilita}], proposte:[{id, testo, perche, affidabilita}], datiInsufficienti}.
-export function adattamentoScheda({ program, workouts = [], exMap, profile = {}, today, fase = null }) {
+export function adattamentoScheda({ program, workouts = [], exMap, profile = {}, today, fase = null, events = [], settings = {} }) {
   const from = addDays(today, -p('adattamento.settimane') * 7 + 1);
   const segnali = [];
   const proposte = [];
@@ -49,13 +49,13 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
     }
   }
 
-  // 3) progressione: stalli e riduzioni sugli esercizi principali
-  const rev = revisioneScheda({ version: versione, programId: program.id, exMap, workouts: svolte, oggi: today, interventi: program.versions.flatMap((v) => v.changeLog || []) });
+  // 3) progressione: principali fermi o in calo, con le stesse decisioni di Oggi, Progressione e seduta
+  const rev = contestoScheda({ program, version: versione, exMap, workouts, events, settings, oggi: today, fase }).decisioni;
   const principali = rev.filter((r) => r.ruolo === 'principale' && r.azione !== 'dati');
-  const inStallo = principali.filter((r) => r.stallo);
+  const inStallo = principali.filter((r) => r.stallo || r.calo);
   const stalliDiffusi = principali.length > 0 && pct(inStallo.length, principali.length) >= p('adattamento.quotaStalliPct');
   if (stalliDiffusi) {
-    segnali.push({ id: 'stalli', testo: `${inStallo.length} esercizi principali su ${principali.length} sono in stallo: ${inStallo.map((r) => r.nome).join(', ')}.`, perche: 'Stallo = diverse sedute senza miglioramento della stessa misura (definizione operativa dell\'app).', affidabilita: provenienza('adattamento.quotaStalliPct') });
+    segnali.push({ id: 'stalli', testo: `${inStallo.length} esercizi principali su ${principali.length} sono fermi o in calo: ${inStallo.map((r) => r.nome).join(', ')}.`, perche: 'Si guarda l\'andamento di almeno cinque settimane, non una o due sedute.', affidabilita: provenienza('adattamento.quotaStalliPct') });
     proposte.push({ id: 'rivedi-blocco', testo: 'Rivedi il blocco: prima controlla recupero, sonno e carico del campo; poi valuta un cambio di stimolo per i principali (fascia di ripetizioni o variante), con una nuova versione e il motivo «stallo».', perche: 'Quando molti principali si fermano insieme il problema raramente è un esercizio solo. Il cambio resta una tua scelta.', affidabilita: provenienza('adattamento.quotaStalliPct') });
   }
 

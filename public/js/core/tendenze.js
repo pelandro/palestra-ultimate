@@ -1,10 +1,11 @@
 // Tendenze e record calcolati solo dai dati registrati. Una tendenza richiede almeno 4 sedute
-// in 3 giorni diversi; con meno dati non si dice nulla.
+// in 3 giorni diversi; con meno dati non si dice nulla. Il giudizio è quello di andamento.js (0.62): si guardano tutte le sedute
+// con il loro margine. Prima si confrontavano le migliori due all'inizio e alla fine: bastava una seduta storta per invertirlo.
 import { exerciseHistory, isCounted, countedSets, isWrittenLoad } from './calc.js';
-import { p } from './parametri.js';
+import { pendenza, giudizio } from './andamento.js';
+import { serieSospette } from './normalizza.js';
 import { stimaSensata } from './stimabile.js';
-
-export const SOGLIA_PCT = p('prestazione.cambioMinimoPct'); // sotto questa variazione si parla di andamento stabile
+import { p as par } from './parametri.js';
 
 // Valore di riferimento di una seduta per un esercizio, sempre con la sua etichetta.
 // (Una sola seduta: per un andamento nel tempo si usa seriesMetric, che non mescola mai metriche diverse.)
@@ -37,7 +38,7 @@ export function seriesMetric(points, measure) {
   const nReps = cov(repsOf);
   if (nLoad && nLoad >= nReps) {
     // il massimale stimato solo se copre quasi tutte le sedute con carico (altrimenti la serie avrebbe troppi buchi)
-    if (cov((p) => p.e1rm) >= nLoad * 0.8) return mk('e1rm', total ? 'massimale stimato (carico totale)' : 'massimale stimato', 'kg', (p) => p.e1rm);
+    if (cov((p) => p.e1rm) >= nLoad * par('tendenza.quotaStimaPct') / 100) return mk('e1rm', total ? 'massimale stimato (carico totale)' : 'massimale stimato', 'kg', (p) => p.e1rm);
     return mk('carico', total ? 'carico totale massimo' : 'carico massimo', 'kg', (p) => p.topLoad);
   }
   return nReps ? mk('rip', 'ripetizioni nella serie migliore', 'rip', repsOf) : null;
@@ -46,13 +47,16 @@ export function seriesMetric(points, measure) {
 export function exerciseTrend(points, measure) {
   const sm = seriesMetric(points, measure);
   const vals = sm ? sm.values : [];
-  if (vals.length < 4 || new Set(vals.map((x) => x.date)).size < 3) return null;
-  const first = Math.max(vals[0].v, vals[1].v);
-  const last = Math.max(vals[vals.length - 1].v, vals[vals.length - 2].v);
-  const deltaPct = Math.round(((last - first) / first) * 1000) / 10;
-  const kind = deltaPct >= SOGLIA_PCT ? 'miglioramento' : deltaPct <= -SOGLIA_PCT ? 'calo' : 'stabile';
-  return { kind, deltaPct, sessions: vals.length, label: sm.label, first, last, unit: sm.unit, values: vals.map((x) => x.v) };
+  if (vals.length < par('tendenza.minSedute') || new Set(vals.map((x) => x.date)).size < par('tendenza.minGiorni')) return null;
+  const r = pendenza(vals, { passo: ['rip', 'durata'].includes(sm.key) ? 1 : 0 });
+  if (!r) return null;
+  const deltaPct = Math.round(((r.a - r.da) / r.da) * 1000) / 10; // dall'inizio alla fine del periodo, sulla retta
+  const kind = { sale: 'miglioramento', cala: 'calo', fermo: 'stabile', incerto: 'incerto' }[giudizio(r)];
+  return { kind, deltaPct, sessions: vals.length, label: sm.label, first: r.da, last: r.a, unit: sm.unit, values: vals.map((x) => x.v) };
 }
+
+// Riga sotto il nome in «Tendenze»: misura, sedute e, se il margine è troppo largo, che non si può ancora dire.
+export const sottoTendenza = (t) => `${t.label[0].toUpperCase()}${t.label.slice(1)} · ${t.sessions} sedute${t.kind === 'incerto' ? ' · ancora incerto' : ''}`;
 
 // Valori per la miniatura di un esercizio: sempre della stessa metrica.
 export function sparkValues(points, measure) {
@@ -64,7 +68,7 @@ export function trendsFor(workouts, exercises, from, to) {
   const out = [];
   for (const ex of exercises) {
     const pts = exerciseHistory(inRange, ex.id, { stima: stimaSensata(ex) });
-    if (pts.length < 4) continue;
+    if (pts.length < par('tendenza.minSedute')) continue;
     const t = exerciseTrend(pts, ex.measure);
     if (t) out.push({ exercise: ex, ...t });
   }
@@ -77,13 +81,15 @@ export function workoutRecords(workouts, workout) {
   const before = workouts.filter((w) => w.id !== workout.id && isCounted(w) && (w.date + (w.startedAt || '')) < (workout.date + (workout.startedAt || '')));
   const out = [];
   for (const e of workout.entries || []) {
-    // solo carichi scritti: il peso corporeo automatico cambia con il peso del profilo e non è un record di carico
-    const sets = countedSets(e).filter(isWrittenLoad);
+    // solo carichi scritti: il peso corporeo automatico cambia con il peso del profilo e non è un record di carico; un valore molto
+    // fuori dal solito e mai confermato (1000 al posto di 100) non è un record né un termine di paragone
+    const sospette = serieSospette(workouts, e.exerciseId);
+    const sets = countedSets(e).filter((s) => isWrittenLoad(s) && !sospette.has(s.id));
     if (!sets.length) continue;
     const top = Math.max(...sets.map((s) => s.load));
     let prev = 0;
     let seen = false;
-    for (const w of before) for (const x of w.entries || []) if (x.exerciseId === e.exerciseId) for (const s of countedSets(x)) if (isWrittenLoad(s)) { seen = true; if (s.load > prev) prev = s.load; }
+    for (const w of before) for (const x of w.entries || []) if (x.exerciseId === e.exerciseId) for (const s of countedSets(x)) if (isWrittenLoad(s) && !sospette.has(s.id)) { seen = true; if (s.load > prev) prev = s.load; }
     if (seen && top > prev) out.push({ exerciseId: e.exerciseId, name: e.exerciseName, load: top, prev, totale: !!e.usesBodyweight });
   }
   return out;

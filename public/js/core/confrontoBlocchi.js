@@ -11,7 +11,7 @@ import { sommaCarico } from './carico.js';
 import { isActive, TIPI_EVENTO } from './eventi.js';
 import { groupSeries, bestOf, nomeMetodo, stessoMetodo } from './testAtletici.js';
 import { sogliaCambio, variazioneTest } from './prestazione.js';
-import { GRUPPI } from './catalog.js';
+import { MUSCOLI } from './muscoli.js';
 import { stimaSensata } from './stimabile.js';
 
 export const SETTIMANE_PREDEFINITE = [4, 8, 12];
@@ -105,14 +105,10 @@ function righeVolume({ workouts, exMap, a, b, giorniA, giorniB }) {
     riga({ id: 'serie', label: 'Serie di lavoro', unit: `serie${suf}`, a: f(va.serie, giorniA), b: f(vb.serie, giorniB) }),
     riga({ id: 'volume-kg', label: 'Volume sollevato', unit: `kg${suf}`, a: norma ? perSettimana(kgA, giorniA) : Math.round(kgA), b: norma ? perSettimana(kgB, giorniB) : Math.round(kgB), dec: 0 }),
   ];
-  const gruppi = [];
-  for (const k of new Set([...Object.keys(va.gruppi), ...Object.keys(vb.gruppi)])) {
-    const ga = va.gruppi[k]?.dirette || 0; const gb = vb.gruppi[k]?.dirette || 0;
-    if (!ga && !gb) continue;
-    gruppi.push(riga({ id: `gruppo-${k}`, label: GRUPPI[k] || (k === 'altro' ? 'Altro' : k), unit: `serie${suf}`, a: f(ga, giorniA), b: f(gb, giorniB) }));
-  }
-  gruppi.sort((x, y) => (Math.max(y.a, y.b) - Math.max(x.a, x.b)));
-  return { righe: out, gruppi };
+  const muscoli = [...new Set([...Object.keys(va.muscoli), ...Object.keys(vb.muscoli)])]
+    .map((k) => riga({ id: `muscolo-${k}`, label: MUSCOLI[k], unit: `serie${suf}`, a: f(va.muscoli[k] || 0, giorniA), b: f(vb.muscoli[k] || 0, giorniB) }))
+    .sort((x, y) => (Math.max(y.a, y.b) - Math.max(x.a, x.b)));
+  return { righe: out, muscoli };
 }
 
 // Esercizi svolti in tutti e due i periodi: la stessa metrica per tutti e due (mai carico contro ripetizioni).
@@ -199,7 +195,7 @@ export function confrontaBlocchi({ workouts, events = [], exercises = [], tests 
   const gruppi = [
     { id: 'allenamenti', titolo: 'Allenamenti', righe: [...allen, ...carico.righe], nota: 'Il carico è lo sforzo (RPE) × i minuti registrati.' },
     { id: 'volume', titolo: 'Volume', righe: vol.righe, nota: 'Serie di lavoro senza riscaldamento; nei lavori unilaterali si contano per lato. Il volume è carico × ripetizioni.' },
-    { id: 'muscoli', titolo: 'Serie per gruppo muscolare', righe: vol.gruppi },
+    { id: 'muscoli', titolo: 'Serie per muscolo', righe: vol.muscoli, nota: 'Una serie vale 1 per i muscoli che lavorano di più e metà per quelli che aiutano.' },
     { id: 'esercizi', titolo: 'Esercizi', righe: es.righe, nota: `Il valore più alto di ogni periodo, sempre con la stessa misura (carico, ripetizioni o durata).${es.soloUno ? ` ${es.soloUno} ${es.soloUno === 1 ? 'esercizio è stato svolto' : 'esercizi sono stati svolti'} in un solo periodo: non si confrontano.` : ''}` },
     { id: 'test', titolo: 'Test atletici', righe: test, nota: ['Il risultato migliore di ogni periodo, solo con lo stesso protocollo.', ...test.map((x) => x.metodo).filter(Boolean)] },
   ];

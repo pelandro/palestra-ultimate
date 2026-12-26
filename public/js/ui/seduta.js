@@ -32,11 +32,13 @@ import { caricoLeggero } from '../core/serieDiverse.js';
 import { pianoTempo, applicaTempo, unitaLasciata } from '../core/tempoRimasto.js';
 import { faseDelGiorno, FASI_SENZA_AUMENTI } from '../core/fase.js';
 import { rigaObiettivo, testoSerie } from './sedutaObiettivo.js';
+import { scriviObiettivo } from '../core/obiettivoSerie.js';
 import { apriRecupero } from './sedutaRecupero.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { anello } from './anelli.js';
 import { apriEsito, riepilogoSeduta, rigaEsercizioChiuso } from './sedutaFine.js';
-import { passoPer, unitaCarico } from '../core/carichi.js';
+import { passoPer, unitaCarico, cambiaManubri, MANUBRI_DA_DIRE } from '../core/carichi.js';
+import { domandaInsolita } from '../core/normalizza.js';
 import { ruoloDi } from '../core/catalog.js';
 
 const nowIso = () => new Date().toISOString();
@@ -677,13 +679,7 @@ export async function view(ctx, { id }) {
       rispondi: (v) => { mutateEntry(e.id, (x) => ({ ...x, caricoProposto: { ...x.caricoProposto, margineRisposta: { v, at: nowIso() } } })); redrawEntry(e.id); drawBar(); },
       applica: (o, ids) => {
         const kgLeggero = o.kg && e.plan?.leggere ? caricoLeggero(o.kg, e.plan.leggere.pct, passoPer(exMap.get(e.exerciseId), settings)) : null;
-        mutateEntry(e.id, (x) => ({
-          ...x,
-          sets: x.sets.map((s) => ids.includes(s.id) ? {
-            ...s, ...(o.kg ? { load: o.kg, autoLoad: false, autoBodyweight: false } : {}), ...(o.reps ? { reps: o.reps } : {}), updatedAt: nowIso(),
-          } : kgLeggero && s.leggera && !s.done && !s.deletedAt && !s.caricoManuale ? { ...s, load: kgLeggero, autoLoad: true, autoBodyweight: false, updatedAt: nowIso() } : s),
-          caricoProposto: { ...x.caricoProposto, applicato: o.kg, applicatoAt: nowIso() },
-        }));
+        mutateEntry(e.id, (x) => scriviObiettivo(x, o, ids, { now: nowIso(), leggero: kgLeggero }));
         redrawEntry(e.id); drawBar();
         const n = unitaSerie(w.entries.find((x) => x.id === e.id)).filter((u) => u.righe.some((r) => ids.includes(r.id))).length;
         toast(`${testoSerie(o.kg, o.reps)} su ${n} ${n === 1 ? 'serie' : 'serie'} da fare`);
@@ -801,7 +797,7 @@ export async function view(ctx, { id }) {
     };
     // il passo è quello dell'attrezzo (2 kg con manubri e kettlebell), lo stesso usato dalle proposte di aumento
     const passoKg = passoPer(exMap.get(e.exerciseId), settings);
-    const etichettaKg = unitaCarico(e.exerciseId);
+    const etichettaKg = unitaCarico(e.exerciseId, settings);
     const campi = (su, lato = '') => [
       kg ? stepper('carico', 'kg', 'load', passoKg, 0, true, su, lato) : null,
       reps ? stepper('ripetizioni', 'ripetizioni', 'reps', 1, 0, false, su, lato) : null,
@@ -959,6 +955,20 @@ export async function view(ctx, { id }) {
   // `u`: la serie che si conclude (core/lati.js): una riga, oppure Dx e Sx insieme, con un solo tocco.
   function finishSet(e, u, ev) {
     if (doppioTocco(ev)) return;
+    // un valore molto lontano dal solito (1000 al posto di 100) si chiede subito: dopo entrerebbe in record e proposte
+    // (il pannello non si ridisegna mentre si scrive: i valori si leggono dalla seduta, non da `u`)
+    const adessoE = w.entries.find((x) => x.id === e.id);
+    const strano = u.warmup || !adessoE ? null : domandaInsolita(adessoE.sets.filter((x) => u.righe.some((r) => r.id === x.id)), adessoE, lastPerformance(others, e.exerciseId));
+    if (strano) {
+      askConfirm({ title: strano.titolo, text: strano.testo, ok: 'È giusto', cancel: 'Correggo' }).then((ok) => {
+        const en = ok && live() ? w.entries.find((x) => x.id === e.id) : null;
+        if (!en || !unitaDi(en, u.id) || unitaFatta(unitaDi(en, u.id))) return;
+        mutateEntry(e.id, (x) => strano.ids.reduce((acc, id) => updateSet(acc, id, { confermata: true }, nowIso()), x));
+        const pronto = w.entries.find((x) => x.id === e.id);
+        finishSet(pronto, unitaDi(pronto, u.id), null);
+      });
+      return;
+    }
     ultimaFatta = { t: adesso(), x: ev?.clientX ?? 0, y: ev?.clientY ?? 0 };
     ultimoFatto = e.id;
     unlockAudio();
@@ -1188,6 +1198,7 @@ export async function view(ctx, { id }) {
       { label: settings.noteEsercizi?.[e.exerciseId] ? 'Modifica la tua nota' : 'Scrivi una nota per questo esercizio', value: 'nota', icon: 'matita' },
       !e.skipped && !e.stopped ? { label: 'Aggiungi una serie', value: 'serie', icon: 'piu' } : null,
       riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'riscalda' } : null,
+      MANUBRI_DA_DIRE.has(e.exerciseId) ? { label: settings.dueManubri?.[e.exerciseId] ? 'Scrivi il peso totale' : 'Uso due manubri: scrivo il peso di uno', value: 'manubri', icon: 'schede' } : null,
       e.caricoProposto ? { label: 'Perché questo carico', value: 'perche', icon: 'info' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
       e.skipped || e.stopped ? null : { label: doneSetsOf(e).length ? 'Termina qui (conserva le serie svolte)' : 'Salta esercizio', value: 'skip', icon: 'salta' },
@@ -1196,6 +1207,15 @@ export async function view(ctx, { id }) {
     if (v === 'info') showExercise(ex);
     if (v === 'swap') substitute(e);
     if (v === 'nota') notaEsercizio(e);
+    if (v === 'manubri') {
+      const dueManubri = cambiaManubri(settings, e.exerciseId);
+      await repo.saveSettings({ dueManubri });
+      settings.dueManubri = dueManubri;
+      const due = !!dueManubri[e.exerciseId];
+      mutateEntry(e.id, (x) => ({ ...x, manubri: due ? 2 : undefined }));
+      redrawAll();
+      toast(due ? 'Da ora qui scrivi il peso di un manubrio: il volume ne conta due. Le sedute passate restano come sono.' : 'Da ora qui scrivi il peso totale. Le sedute passate restano come sono.', { duration: 5200 });
+    }
     if (v === 'serie') { aperte.add(e.id); addNewSet(e); }
     if (v === 'warm') scegliRiscaldamento(e);
     if (v === 'perche') spiegaProposta(e);
@@ -1267,7 +1287,7 @@ export async function view(ctx, { id }) {
     const i = entryIndex(e.id);
     const next = [...w.entries];
     // se l'originale resta in seduta (serie già svolte) il superset resta con lui; il nuovo esercizio va da solo
-    const nuova = { ...fresh, motivoSostituzione: scelta.motivo, sets: fresh0.sets, caricoProposto: fresh0.caricoProposto };
+    const nuova = { ...fresh, motivoSostituzione: scelta.motivo, sets: fresh0.sets, caricoProposto: fresh0.caricoProposto, manubri: fresh0.manubri };
     if (!keep.skipped && nuova.plan?.abbinato) nuova.plan = (({ abbinato, ...r }) => r)(nuova.plan);
     next.splice(i, 1, keep, nuova);
     // il nuovo esercizio (o quello che lo segue) potrebbe non essere più compatibile: in quel caso si fa un esercizio alla volta

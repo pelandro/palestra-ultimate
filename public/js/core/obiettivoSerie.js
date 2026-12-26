@@ -11,10 +11,12 @@ export function obiettivoSerie({ plan, sedute = [], decisione = null, formula = 
   const min = plan.repsMin || plan.repsMax;
   const max = plan.repsMax || plan.repsMin;
   if (decisione?.azione === 'chiedi') return null;
-  if (decisione?.azione === 'aumenta' && decisione.kg) return { tipo: 'aumenta', kg: decisione.kg, reps: min, motivo: decisione.motivo };
+  // a quali serie si riferisce il carico: solo le più pesanti, solo un lato, o tutte
+  const dove = { ...(decisione?.soloTop ? { soloTop: true } : {}), ...(decisione?.lato ? { lato: decisione.lato } : {}), ...(decisione?.lati ? { lati: decisione.lati } : {}) };
+  if (decisione?.azione === 'aumenta' && decisione.kg) return { tipo: 'aumenta', kg: decisione.kg, reps: min, motivo: decisione.motivo, ...dove };
   // rientro dopo una pausa: carico più leggero (o, senza carico, le ripetizioni minime)
-  if (decisione?.azione === 'rientro') return { tipo: 'riduci', rientro: true, kg: decisione.kg || null, reps: min, motivo: decisione.motivo };
-  if (decisione?.azione === 'riduci' && decisione.kg) return { tipo: 'riduci', kg: decisione.kg, reps: null, motivo: decisione.motivo };
+  if (decisione?.azione === 'rientro') return { tipo: 'riduci', rientro: true, kg: decisione.kg || null, reps: min, motivo: decisione.motivo, ...dove };
+  if (decisione?.azione === 'riduci' && decisione.kg) return { tipo: 'riduci', kg: decisione.kg, reps: null, motivo: decisione.motivo, ...dove };
   const fatte = sedute.filter((s) => !s.saltato && s.righe > 0 && s.minimo > 0);
   const ultima = fatte[fatte.length - 1];
   if (!ultima) {
@@ -44,7 +46,7 @@ export function obiettivoAttuale(c) {
   const dec = c.decisione;
   const margine = dec?.margine;
   if (margine && c.margineRisposta && margineBasta(c.margineRisposta.v, margine.rpe)) {
-    return { tipo: 'aumenta', kg: margine.a, reps: margine.ripetizioni, da: margine.da, motivo: 'Con quel margine puoi salire.' };
+    return { tipo: 'aumenta', kg: margine.a, reps: margine.ripetizioni, da: margine.da, motivo: 'Con quel margine puoi salire.', ...(dec.soloTop ? { soloTop: true } : {}), ...(dec.lato ? { lato: dec.lato } : {}) };
   }
   const o = c.obiettivo
     || (dec && ['aumenta', 'riduci'].includes(dec.azione) && dec.kg ? { tipo: dec.azione, kg: dec.kg, reps: dec.ripetizioni, motivo: dec.motivo } : null);
@@ -52,18 +54,45 @@ export function obiettivoAttuale(c) {
   return { ...o, da: ['aumenta', 'riduci'].includes(o.tipo) ? dec?.da ?? null : o.tipo === 'stima' ? null : o.kg };
 }
 
+// Il carico che l'obiettivo chiede a una riga: {kg, da}, oppure null se l'obiettivo non la riguarda (altro lato, serie più leggere).
+function bersaglio(o, s) {
+  if (o.lati) { const x = o.lati[s.side]; return x ? { kg: x.a, da: x.da } : null; }
+  if (o.lato && s.side !== o.lato) return null;
+  if (o.soloTop && s.load !== o.da && s.load !== o.kg) return null;
+  return { kg: o.kg, da: o.da };
+}
+
 // Le serie di lavoro ancora da fare che l'obiettivo può aggiornare senza sovrascrivere ciò che l'utente ha scritto, e se sono già
 // così. `inAttesa`: righe non ancora fatte.
 export function applicaObiettivo(o, inAttesa) {
+  const righe = inAttesa.map((s) => ({ s, b: bersaglio(o, s) })).filter((x) => x.b);
+  const uguale = ({ s, b }) => (b.kg == null || s.load === b.kg) && (o.reps == null || s.reps === o.reps);
   // carichi diversi da quelli di partenza o dall'obiettivo: l'utente ha già scelto, l'obiettivo si legge soltanto
-  const allineate = o.kg == null || inAttesa.every((s) => s.load == null || o.da == null || s.load === o.da || s.load === o.kg);
-  const gia = inAttesa.length > 0 && inAttesa.every((s) => (o.kg == null || s.load === o.kg) && (o.reps == null || s.reps === o.reps));
-  const modificabili = !allineate || gia ? [] : inAttesa.filter((s) => (o.kg == null || s.load === o.kg || (!s.caricoManuale && (!(s.load > 0) || s.autoLoad)
-      && (o.tipo !== 'riduci' || s.load > o.kg) && (o.tipo !== 'aumenta' || s.load == null || s.load < o.kg)))
+  const allineate = righe.every(({ s, b }) => b.kg == null || s.load == null || b.da == null || s.load === b.da || s.load === b.kg);
+  const gia = righe.length > 0 && righe.every(uguale);
+  const modificabili = !allineate || gia ? [] : righe.filter(({ s, b }) => (b.kg == null || s.load === b.kg || (!s.caricoManuale && (!(s.load > 0) || s.autoLoad)
+      && (o.tipo !== 'riduci' || s.load == null || s.load > b.kg) && (o.tipo !== 'aumenta' || s.load == null || s.load < b.kg)))
     && (o.reps == null || s.reps === o.reps || !s.doseManuale)
-    && !((o.kg == null || s.load === o.kg) && (o.reps == null || s.reps === o.reps)));
-  return { modificabili: modificabili.map((s) => s.id), gia };
+    && !uguale({ s, b }));
+  return { modificabili: modificabili.map(({ s }) => s.id), gia };
 }
 
-// «Prova», «Scendi a», «Riparti da»: come si legge l'obiettivo in Oggi e in seduta.
+// Scrive l'obiettivo nelle righe scelte (`ids`, da applicaObiettivo) e adegua le serie leggere non toccate dall'utente (`leggero`: carico
+// delle leggere, se la prescrizione le prevede). Restituisce la riga di seduta nuova.
+export function scriviObiettivo(entry, o, ids, { now, leggero = null }) {
+  return {
+    ...entry,
+    sets: entry.sets.map((s) => {
+      if (ids.includes(s.id)) {
+        const kg = bersaglio(o, s)?.kg;
+        return { ...s, ...(kg ? { load: kg, autoLoad: false, autoBodyweight: false } : {}), ...(o.reps ? { reps: o.reps } : {}), updatedAt: now };
+      }
+      return leggero && s.leggera && !s.done && !s.deletedAt && !s.caricoManuale ? { ...s, load: leggero, autoLoad: true, autoBodyweight: false, updatedAt: now } : s;
+    }),
+    caricoProposto: { ...entry.caricoProposto, applicato: o.kg, applicatoAt: now },
+  };
+}
+
+// «Prova», «Scendi a», «Riparti da»: come si legge l'obiettivo in Oggi e in seduta. `suffissoObiettivo` dice a quali serie si riferisce.
 export const prefissoObiettivo = (o) => (o?.tipo === 'aumenta' ? 'Prova ' : o?.rientro ? 'Riparti da ' : o?.tipo === 'riduci' ? 'Scendi a ' : '');
+export const suffissoObiettivo = (o) => (o?.soloTop ? ', serie più pesante' : o?.lato ? `, ${o.lato === 'dx' ? 'destra' : 'sinistra'}` : '');

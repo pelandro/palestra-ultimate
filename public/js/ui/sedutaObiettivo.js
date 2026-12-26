@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { icon } from './kit.js';
 import { kgFmt } from '../core/calc.js';
-import { obiettivoAttuale, applicaObiettivo, prefissoObiettivo } from '../core/obiettivoSerie.js';
+import { obiettivoAttuale, applicaObiettivo, prefissoObiettivo, suffissoObiettivo } from '../core/obiettivoSerie.js';
 
 export const testoSerie = (kg, reps) => [reps ? `${reps} rip` : null, kg ? `${kgFmt(kg)} kg` : null].filter(Boolean).join(' · ');
 
@@ -22,8 +22,9 @@ export function rigaObiettivo({ entry, righe, applica, rispondi, spiega }) {
   if (!o) return null;
   // «Prima volta» serve finché non c'è un carico: poi la frase non dice più nulla
   if (o.tipo === 'prima') return h('div', { class: 'obiettivo prima', hidden: righe.some((r) => r.load > 0) }, h('p', { class: 'foot' }, o.motivo));
-  const testo = testoSerie(o.kg, o.reps);
-  if (!testo) return null;
+  const serie = testoSerie(o.kg, o.reps);
+  if (!serie) return null;
+  const testo = serie + suffissoObiettivo(o);
   const { modificabili, gia } = applicaObiettivo(o, righe);
   const prefisso = prefissoObiettivo(o);
   const applicato = c.applicatoAt && c.applicato === o.kg && gia;

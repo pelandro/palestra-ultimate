@@ -5,10 +5,8 @@ import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORN
 import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, sedutaPrevista } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
-import { faseDelGiorno } from '../core/fase.js';
 import { buildSuggestions, propostaScheda } from '../core/suggerimenti.js';
-import { revisioneScheda } from '../core/progressione.js';
-import { passoPer } from '../core/carichi.js';
+import { contestoScheda } from '../core/contestoDecisione.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
@@ -363,14 +361,14 @@ export async function view(ctx) {
     },
   })))));
   const daSalute = await suggerimentiSalute(ctx, { settings: data.settings, events: await repo.listEvents({ withDeleted: true }), profile, today, garminAttivo: garminGiorni.length > 0 }).catch(() => []);
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
   // al massimo una proposta sulla scheda, dopo ciò che riguarda oggi; chiusa, non torna per due settimane
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
-    const decisioni = versione ? revisioneScheda({ version: versione, programId: prog.id, exMap, workouts: data.workouts, oggi: today, interventi: prog.versions.flatMap((v) => v.changeLog || []), fase: faseDelGiorno({ today, events: data.events, workouts: data.workouts }), passo: (ex) => passoPer(ex, data.settings) }) : [];
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: prog.versions.flatMap((v) => v.changeLog || []), novita: faseDelGiorno({ today, events: data.events, workouts: data.workouts }).consentiAumenti !== false }) : null;
-    const proposta = propostaScheda({ decisioni, programId: prog.id, dismissed: data.settings.dismissedHints || [], today, tenuta });
+    const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false }) : null;
+    const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: data.settings.dismissedHints || [], today, tenuta });
     if (proposta) hints.push(proposta);
   }
   hints.push(...daSalute); // dopo i suggerimenti dell'app: non spingono giù quelli sulla seduta

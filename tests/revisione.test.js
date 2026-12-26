@@ -209,7 +209,7 @@ test('metriche: ripetizioni e durata non si mescolano con i carichi', () => {
   assert.deepEqual(sm.values.map((v) => v.v), [8, 9, 12], 'la seduta con zavorra (86 kg × 5) non entra tra le ripetizioni a corpo libero');
   assert.equal(seriesMetric([punto('a', { maxDuration: 30 }), punto('b', { maxDuration: 40 })], 'time').key, 'durata');
   assert.equal(seriesMetric([punto('a')], 'kg_reps'), null);
-  const t = exerciseTrend([punto('a', { bwMaxReps: 8 }), punto('b', { bwMaxReps: 9 }), punto('c', { bwMaxReps: 10 }), punto('d', { bwMaxReps: 12 })], 'kg_reps');
+  const t = exerciseTrend([punto('2026-09-07', { bwMaxReps: 8 }), punto('2026-09-14', { bwMaxReps: 9 }), punto('2026-09-21', { bwMaxReps: 10 }), punto('2026-09-28', { bwMaxReps: 12 })], 'kg_reps');
   assert.equal(t.label, 'ripetizioni nella serie migliore');
   assert.equal(t.unit, 'rip');
 });

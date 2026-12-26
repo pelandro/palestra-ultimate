@@ -57,10 +57,10 @@ test('con una partita ogni sabato gli aumenti arrivano comunque', async () => {
   assert.ok(s.filter((x) => x.azione === 'aumenta').length >= 2, JSON.stringify(s.map((x) => x.azione)));
 });
 
-test('chi ripete sempre gli stessi numeri arriva allo stallo, non prima di quattro sedute', async () => {
-  const s = await simula({ atleta: ({ sets }) => sets.map((x) => ({ ...x, load: x.load ?? 100, reps: 4, rpe: 8.5 })), settimane: 7 });
+test('chi ripete sempre gli stessi numeri viene riconosciuto fermo, ma dopo settimane e non dopo poche sedute', async () => {
+  const s = await simula({ atleta: ({ sets }) => sets.map((x) => ({ ...x, load: x.load ?? 100, reps: 4, rpe: 8.5 })), settimane: 16 });
   const prima = s.findIndex((x) => x.azione === 'varia');
-  assert.ok(prima >= 4, JSON.stringify(s.map((x) => x.azione)));
+  assert.ok(prima >= 7 && prima <= 13, JSON.stringify(s.map((x) => x.azione)));
 });
 
 test('nella prevenzione a tempo restare uguali non è mai uno stallo', async () => {

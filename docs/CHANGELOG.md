@@ -1,5 +1,20 @@
 # Cronologia delle modifiche
 
+## 0.62.0
+
+Calcoli e giudizi più giusti, uguali in tutte le schermate. Schede, sedute e backup restano come sono: cambia solo come vengono letti.
+
+- **Fermo, in calo o in crescita**: l'app guarda l'andamento delle ultime 8–12 settimane con il suo margine di errore, invece di contare quattro sedute uguali. Chi migliora lentamente non viene più detto fermo. Se non si capisce, lo dice.
+- **Un calo non è uno stallo**: a chi peggiora non si propone mai una serie in più.
+- **Stesso consiglio ovunque**: Oggi, Progressione, seduta e nuovo blocco usano la stessa decisione. Se molti esercizi sono fermi insieme c'è un avviso solo, in cima.
+- **Carichi diversi tra le serie** (80, 90, 100): sale solo la più pesante. **Destra e sinistra con pesi diversi**: sale prima il lato più indietro, l'altro aspetta.
+- **Massimale stimato con il margine**: «circa 107 kg (tra 99 e 114)». Record reale, stima e prestazione isolata sono separati; per la leg press niente stima. Nuovo grafico della forza rispetto al tuo peso.
+- **Valori strani**: se scrivi 1000 al posto di 100 l'app te lo chiede subito. Finché non lo confermi non entra in record e proposte.
+- **Manubri**: dove se ne usano due il volume li conta tutti e due. Per affondi, bulgaro e simili puoi dire «Uso due manubri» dal menu dell'esercizio; le sedute passate non cambiano.
+- **Un solo conteggio delle serie per muscolo** nella scheda, nei progressi, nel resoconto e nella richiesta a Claude.
+- **«Com'è andata»** confronta la media delle prime tre e delle ultime tre sedute: una giornata storta non ribalta il risultato.
+- Soglie provate su atleti inventati (`docs/PROGRAMMAZIONE.md`, «Andamento»): sono scelte dell'app, non regole scientifiche. Nessun cambio al formato dei dati.
+
 ## 0.61.0
 
 Schede nuove più vicine a ciò che dice la ricerca. Le schede già salvate e lo storico **non cambiano**: vale per quelle create da ora con la guida.

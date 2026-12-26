@@ -170,8 +170,8 @@ const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
 // `muscoli` = {muscolo: serie frazionarie}. Due usi: l'Analisi della scheda (serie a settimana della settimana tipo) e Progressi
 // (serie svolte nel periodo: `unita` e `nota` lo dicono). Null se non c'è nessuna serie da disegnare.
-const NOTA_SCHEDA = 'Ogni serie conta 1 per i muscoli che allena direttamente e metà per quelli che coinvolge. Il colore è in proporzione al muscolo con più serie: non dice se sono tante o poche. Salti, sprint, lanci e mobilità non sono contati; il riscaldamento nemmeno.';
-export function mappaVolume(muscoli = {}, { unita = 'Serie a settimana', nota = NOTA_SCHEDA } = {}) {
+export const NOTA_SCHEDA = 'Ogni serie conta 1 per i muscoli che allena direttamente e metà per quelli che coinvolge. Il colore è in proporzione al muscolo con più serie: non dice se sono tante o poche. Salti, sprint, lanci e mobilità non sono contati; il riscaldamento nemmeno.';
+export function mappaVolume(muscoli = {}, { unita = 'Serie a settimana', nota = NOTA_SCHEDA, tabella: conTabella = true } = {}) {
   const livelli = livelliMuscoli(muscoli);
   const n = p('mappa.livelli');
   if (!Object.values(livelli).some((l) => l > 0)) return null;
@@ -188,6 +188,6 @@ export function mappaVolume(muscoli = {}, { unita = 'Serie a settimana', nota = 
     h('div', { class: 'mm-legenda mm-scala', 'aria-hidden': 'true' },
       h('span', { class: 'foot' }, 'Meno serie'), h('span', { class: 'mm-chiave mm-l1' }), h('span', { class: 'mm-chiave mm-l2' }), h('span', { class: 'mm-chiave mm-l3' }), h('span', { class: 'foot' }, 'Più serie')),
     h('p', { class: 'foot mt-2' }, `Più serie: ${nomi(ordinati.slice(0, 3))}.`, senza.length ? ` Senza serie: ${nomi(senza)}.` : ''),
-    h('details', { class: 'chart-data' }, h('summary', null, 'Serie per muscolo'), h('div', { class: 'tw' }, tabella)),
+    conTabella ? h('details', { class: 'chart-data' }, h('summary', null, 'Serie per muscolo'), h('div', { class: 'tw' }, tabella)) : null,
     nota ? groupF(nota) : null);
 }

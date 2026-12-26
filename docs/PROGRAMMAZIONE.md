@@ -28,9 +28,11 @@ calendario), lo mostra con il perché, e lascia le decisioni all'utente. Quando 
   valori dell'ultimo riscaldamento, o vuota la prima volta) e sta in testa all'esercizio, nell'ordine in cui si fa. **Non toglie mai
   serie di lavoro**: prima della 0.13.0 un tasto nel pannello trasformava una serie di lavoro in riscaldamento, e la scheda ne perdeva una.
   Ora quel tasto non c'è; un riscaldamento messo per sbaglio si riporta tra le serie di lavoro con «Non è un riscaldamento».
-- **Gruppo muscolare**: serie *dirette* (gruppo principale dell'esercizio) e *indirette* (altri gruppi coinvolti, solo per spinte e
-  tirate): si mostrano separate, mai sommate e senza pesi inventati. Si vede anche il volume **per capacità** (forza, potenza,
-  pliometria, core, prevenzione…) e i **contatti pliometrici** (ripetizioni di salto su tutte le righe).
+- **Volume per muscolo, un conteggio solo** (0.62, `contaMuscoli` in `core/muscoli.js`): una serie vale 1 per i muscoli che allena
+  direttamente e `volume.pesoIndiretto` per quelli coinvolti. È lo stesso numero nella scheda, in Progressi, nei controlli, nel
+  resoconto e nella richiesta a Claude; prima c'erano due conteggi (dirette e indirette, oppure pesate) che potevano dare risposte
+  diverse. Si vede anche il volume **per capacità** (forza, potenza, pliometria, core, prevenzione…) e i **contatti pliometrici**
+  (ripetizioni di salto su tutte le righe).
 - **Controlli** (segnalazioni, non divieti): troppi esercizi dello stesso movimento nella stessa seduta, salti dopo la forza
   pesante, contatti pliometrici alti, serie dei lavori principali fuori dalla fascia 3–5, capacità senza nessun lavoro diretto,
   salto brusco del volume rispetto alle ultime settimane (solo con dati reali). Il volume «giusto» per gruppo non esiste nelle
@@ -436,11 +438,27 @@ Tre cose distinte, sempre con data, origine e affidabilità, mai mescolate:
    per difetto, mai per eccesso). Non entrano serie lontane dal cedimento, oltre 10 ripetizioni, né il peso corporeo automatico.
    Ogni seduta dà la sua migliore stima; la stima attuale è la **mediana delle ultime 3 sedute** (con 2 sedute vale la più bassa,
    con 1 sola è solo indicativa), così una serie o una seduta anomala non la sposta. Dopo 12 settimane è «datata».
+   **Margine** (0.62): la stima si mostra come «circa 107 kg (tra 99 e 114)». Il margine cresce con le ripetizioni
+   (`stima.margineBasePct` + `stima.marginePerRipPct` per ripetizione), senza sforzo registrato (`stima.margineSforzoIgnotoPct`) e con una
+   seduta sola (`stima.margineSingolaPct`). La **leg press** non ha un massimale stimato: il numero dipende troppo dalla macchina.
 3. **Ultimo carico usato**: l'ultimo carico di lavoro scritto, con ripetizioni e sforzo di quella seduta.
 
 **Gerarchia**: conta la fonte più recente e affidabile. Una prova recente guida i calcoli finché non c'è una stima solida
 (almeno 2 sedute e affidabilità non bassa) più nuova; una prova datata viene usata con bassa affidabilità e si invita a ripeterla;
 se prova e stima divergono di almeno il 10% lo si dice. Nessun massimale è definitivo e il carico di ogni serie si può sempre cambiare.
+
+**Tre record distinti** (0.62): il peso sollevato, la stima con il suo margine e la **prestazione isolata** (una stima oltre il
+`record.isolatoPct`% sopra tutte le altre, mai avvicinata nelle `valori.minSedute` sedute successive), che si mostra a parte e non guida i carichi. La
+**forza rispetto al peso** (stima divisa per il peso corporeo) usa il peso scritto in quel periodo, mai quello di oggi per il passato.
+
+**Valori strani** (0.62, `core/normalizza.js`): un carico oltre `valori.fattoreCarico` volte il solito (e almeno
+`valori.differenzaKg` kg sopra), o `valori.fattoreBasso` volte sotto, oppure ripetizioni oltre `valori.fattoreRipetizioni` volte (almeno
+`valori.differenzaRipetizioni` in più) si chiede a «Fatta»: «Hai scritto 1000. Di solito usi circa 100». Se non è confermato resta nello
+storico com'è scritto, ma non entra in record, stime e proposte. Con meno di `valori.minSedute` altre sedute non si giudica.
+
+**Manubri** (0.62): dove si usano due manubri insieme (panca, spalle, alzate) si scrive il peso di uno e il volume ne conta due. Negli
+esercizi in cui non è ovvio (affondi, bulgaro, step up, rematore con appoggio) il numero scritto vale come peso totale, finché
+l'utente non dice «Uso due manubri» dal menu dell'esercizio (`dueManubri` nelle impostazioni, `manubri: 2` nelle sedute da lì in poi: quelle passate non cambiano).
 
 **Carico suggerito** (solo dove la prescrizione ha un RPE obiettivo e il riferimento è affidabile): il carico con cui, all'RPE
 obiettivo, si fanno le ripetizioni minime della prescrizione (inverso di Epley su «ripetizioni + riserva»), arrotondato al salto
@@ -472,24 +490,30 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
   per due settimane. Nelle prime `rientro.sedute` sedute si risale di circa `rientro.risalitaPct`% per volta, mai oltre il carico di
   prima. Le sedute prima della pausa e quelle della ripresa non contano per lo stallo. Dopo un infortunio l'app non decide: chiedere
   a chi segue l'atleta.
-- **Fermo**: stallo documentato, cioè `stallo.sedute` (4) sedute **allo stesso carico** senza più ripetizioni per serie né uno sforzo
-  più basso di almeno `stallo.rpeMeno` punti. Un aumento di carico nel mezzo non è mai uno stallo (le ripetizioni ripartono dal basso:
-  è il metodo). Si guarda solo per i lavori di forza principali e complementari: in prevenzione, core, equilibrio, salti e tenute
-  restare uguali è normale. Nelle fasi che fermano gli aumenti (gara vicina, partita tra poco, torneo, rientro, sforzo molto alto)
-  l'esito è «resta»: niente novità.
+- **Fermo o in calo**: lo dice l'andamento delle ultime settimane, non il numero di sedute (sezione «Andamento»). Si guarda solo per i
+  lavori di forza principali e complementari: in prevenzione, core, equilibrio, salti e tenute restare uguali è normale. Nelle fasi
+  che fermano gli aumenti (gara vicina, partita tra poco, torneo, rientro, sforzo molto alto) l'esito è «resta»: niente novità.
+- **In calo (0.62)**: non è uno stallo e non si propone **mai lavoro in più**. Cause in ordine: molti esercizi insieme → settimana più
+  leggera; poca continuità; più attività fuori palestra del solito; altrimenti si dice che dai dati non si capisce e si propone la
+  riduzione più piccola (una serie in meno, da riguardare dopo due settimane). Un esercizio fermo la cui stima punta in giù di almeno
+  `stallo.caloDubbioPct`% a settimana resta com'è per altre due settimane: potrebbe essere l'inizio di un calo.
+- **Ripetizioni che scendono** allo stesso carico di almeno `progressione.caloRipetizioni` per serie, quando le sedute sono ancora poche
+  per parlare di calo: si ripete il carico e non si aggiunge nulla.
 - **Perché è fermo (0.54, `stallo.js`)**: cause controllate in ordine, una proposta sola per volta e quanto l'app è sicura.
   (1) *poca continuità*: in media più di `stallo.giorniTraSedute` giorni tra le sedute → non si cambia la scheda; (2) *sforzo basso*
   (almeno `stallo.sforzoBasso` punti sotto l'obiettivo) o non registrato → lavorare più vicino all'obiettivo, o registrarlo; (3)
   *troppa fatica*: sforzo oltre l'obiettivo di `stallo.sforzoAlto` → una serie in meno per una o due settimane; almeno
   `stallo.diffusaMin` esercizi fermi insieme con sforzo pieno → settimana più leggera, non esercizi da cambiare; (4) *stimolo
-  esaurito*, solo se il resto è a posto → prima una serie, poi un'altra fascia, la variante per ultima (gli interventi degli ultimi
+  esaurito*, solo se il resto è a posto e i numeri non puntano in giù → prima una serie, poi un'altra fascia, la variante per ultima (gli interventi degli ultimi
   `stallo.interventiGiorni` giorni si leggono dal `changeLog`). Dopo un intervento il conteggio riparte. È un ragionamento sui dati
   registrati, non una prova della causa: ordine e soglie sono **scelte applicate**.
 - **Obiettivo di oggi** (`core/obiettivoSerie.js`): sopra i campi della serie una riga sola, da toccare. Aumento o riduzione
   decisi (vedi sopra) → il nuovo carico; altrimenti, stesso carico dell'ultima volta e **una ripetizione in più** della serie più
   corta, finché si è nella fascia (doppia progressione; la ripetizione in più è una scelta applicata). Si ripete soltanto dopo un
   disagio, serie non finite, sforzo oltre l'obiettivo o quando la fase ferma gli aumenti; in cima alla fascia si conferma per la
-  seconda seduta. Con carichi diversi serie per serie non si propone nulla. Il tocco aggiorna solo le serie ancora da fare e mai i
+  seconda seduta. Con carichi diversi serie per serie la proposta riguarda **solo la serie più pesante** (80, 90, 100 in cima alla
+  fascia → la terza a 102,5, le altre restano). Su un lato alla volta con pesi diversi (Dx 20, Sx 18) sale prima il lato con il
+  peso più basso e l'altro aspetta che i pesi siano pari. Il tocco aggiorna solo le serie ancora da fare e mai i
   valori scritti dall'utente.
 - **Senza RPE** non si decide al posto dell'utente: quando il massimo della fascia è raggiunto per le sedute richieste ma manca lo
   sforzo, in seduta si chiede «quante ripetizioni avevi ancora?». Con un RPE obiettivo servono le ripetizioni di riserva
@@ -497,6 +521,27 @@ Si guarda il lavoro **svolto**, esercizio per esercizio (`progressione.js`):
   risposta si conserva nella seduta di oggi (`caricoProposto.margineRisposta`): lo storico delle sedute precedenti non si tocca.
 - **Chiedi**: esercizio saltato in 2 delle ultime 3 sedute: l'app chiede il perché e offre alternative, non lo presume.
 - Le sedute saltate non si recuperano; quelle parziali contano solo per le serie fatte.
+
+### Andamento (0.62)
+
+`core/andamento.js` è l'**unica definizione** dell'app di «sale», «è fermo», «cala» e «non si capisce ancora». La usano
+Progressione, Oggi, seduta, andamento della scheda, nuovo blocco e grafici, sempre con gli stessi dati (`core/contestoDecisione.js`:
+fase del calendario, modifiche già fatte, salto dell'attrezzo): due schermate non possono più dare consigli diversi.
+
+- Ogni seduta dà un **indice** (carico × ripetizioni possibili, stessa formula della stima, media delle serie pesanti): serve solo a
+  confrontare un esercizio con sé stesso e non si mostra. Per questo vale anche oltre le 10 ripetizioni.
+- Si calcola la **pendenza** (in % a settimana) delle ultime `andamento.giorni` giorni, fino a `andamento.giorniRadi` se le sedute sono
+  meno di `andamento.sedutePiene`, con il suo **margine** (intervallo al 90%, mai più stretto di quanto permette una variazione
+  di `andamento.rumoreMinPct`% tra un giorno e l'altro). Servono almeno `andamento.minSedute` sedute su `andamento.minGiorni` giorni.
+- **Fermo**: anche la previsione più ottimista è sotto `andamento.crescitaMinPct`% a settimana. **In calo**: tutto il margine è sotto
+  zero e la perdita stimata è di almeno `andamento.caloMinPct`% a settimana. Tutti e due valgono solo se lo confermano le ultime
+  `andamento.conferme` sedute. Se il margine è troppo largo la risposta è «ancora incerto».
+- **Perché non si contano più le sedute**: la regola di prima (quattro sedute uguali) con due allenamenti a settimana vuol dire due
+  settimane, meno del tempo che serve per guadagnare una ripetizione: chi migliorava lentamente era detto fermo.
+- **Provato su atleti inventati** di cui si conosce la crescita vera (variazione del 2,5% tra un giorno e l'altro, due sedute a
+  settimana, 20 settimane; `tests/andamento.test.js`): chi cresce dello 0,6% a settimana è detto fermo al massimo 5 volte su 100, chi è
+  fermo davvero si riconosce almeno 90 volte su 100, chi cala dell'1% almeno 95. Finestra, soglie e conferme sono **scelte
+  applicate**: una definizione di stallo condivisa non esiste, e un atleta vero può essere diverso da quelli inventati.
 
 ### Continuità degli esercizi principali
 
@@ -595,7 +640,7 @@ Si possono abbinare solo due esercizi che stanno uno dopo l'altro nella scheda e
 ## Parametri
 
 Ogni numero è in `parametri.js` con la provenienza: *documento di partenza* (con il punto MB), *scelta applicata* (scelta prudente
-dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`, `superset`, `prescrizione`, `adattamento`, `durata`, `qualitaProgramma`, `muscoli`, `obiettivi`, `generatore`) non contengano confronti con soglie numeriche o finestre fisse.
+dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica che ogni parametro sia descritto qui e che i moduli del motore (`carichi`, `volume`, `progressione`, `fase`, `prestazione`, `superset`, `prescrizione`, `adattamento`, `durata`, `qualitaProgramma`, `muscoli`, `obiettivi`, `generatore`, `andamento`, `normalizza`, `tendenze`, `suggerimenti`…) non contengano confronti con soglie numeriche o finestre fisse.
 
 | Parametro | Valore | Provenienza | Significato |
 |---|---|---|---|
@@ -627,17 +672,42 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `serie.leggeraPctProposta` | 90 | scelta applicata | Valore che compare accendendo le serie leggere. |
 | `progressione.sedute` | 2 | scelta applicata | Servono almeno 2 sedute coerenti prima di proporre un aumento; una sola basta solo se era molto facile (taratura). |
 | `progressione.eccessoRpe` | 1 | scelta applicata | Sforzo oltre l'obiettivo di almeno 1 punto in due sedute di fila: si propone di ridurre. |
+| `progressione.caloRipetizioni` | 1,5 | scelta applicata | Tre sedute di seguito allo stesso carico con almeno 1,5 ripetizioni per serie in meno: prima di avere dati per parlare di calo si invita a ripetere senza aggiungere lavoro. |
 | `progressione.margineMinimo` | 2 | scelta applicata | Senza un RPE obiettivo, dopo la domanda «quante ripetizioni avevi ancora?» servono almeno 2 ripetizioni di riserva per proporre un aumento. |
 | `progressione.seduteQualita` | 4 | scelta applicata | Salti, lanci senza carico e mobilità: dopo 4 sedute con tutte le serie completate si propone una variante più impegnativa (da semplice a complesso). Si valutano dalla qualità, non dalle ripetizioni: le ricerche non danno un numero di sedute. |
-| `stallo.sedute` | 4 | scelta applicata | Quattro sedute senza miglioramento della stessa misura sono uno stallo documentato. Una definizione operativa di stallo non esiste nelle ricerche; il primo aumento di forza si vede verso la quarta settimana e il plateau tra l'ottava e la dodicesima (MB24). |
-| `stallo.rpeMeno` | 1 | scelta applicata | Stesso carico e stesse ripetizioni con uno sforzo (RPE) più basso di almeno 1 punto contano come progresso, non come stallo. |
+| `valori.fattoreCarico` | 2 | scelta applicata | Un carico oltre il doppio del più alto mai usato nelle altre sedute (e di almeno 20 kg in più) sembra un errore di scrittura: si chiede conferma e, finché non c'è, non entra in record e stime. |
+| `valori.fattoreBasso` | 4 | scelta applicata | Un carico sotto un quarto di quello solito (10 al posto di 100) si fa confermare. Resta comunque com'è scritto. |
+| `valori.differenzaKg` | 20 | scelta applicata | Con carichi piccoli raddoppiare è normale: sotto 20 kg di differenza non si chiede nulla. |
+| `valori.minSedute` | 2 | scelta applicata | Per dire che un carico già registrato è sospetto servono almeno 2 altre sedute dello stesso esercizio. |
+| `valori.fattoreRipetizioni` | 3 | scelta applicata | Più del triplo delle ripetizioni solite (80 al posto di 8) si fa confermare. |
+| `valori.differenzaRipetizioni` | 20 | scelta applicata | Sotto 20 ripetizioni di differenza non si chiede nulla: le serie lunghe sono permesse. |
+| `stima.margineBasePct` | 3 | scelta applicata | Margine di partenza del massimale stimato, in più o in meno: la variazione di giornata (il massimale misurato due volte varia in genere del 4,2%, Grgic 2020) attenuata dalla mediana di più sedute. |
+| `stima.marginePerRipPct` | 0,6 | scelta applicata | Il margine cresce con le ripetizioni: all'80% del massimale le persone differiscono di circa 2,5 ripetizioni (Nuzzo 2024), quasi il 7% sul risultato. |
+| `stima.margineSforzoIgnotoPct` | 4 | scelta applicata | Senza RPE o RIR il margine si allarga ancora: non si sa quante ripetizioni mancavano. |
+| `stima.margineSingolaPct` | 3 | scelta applicata | Con una sola seduta il margine si allarga ancora: può essere una giornata particolare. |
+| `tendenza.minSedute` | 4 | regola del progetto | Tendenze in Progressi: sedute minime con la stessa misura per disegnare un andamento. |
+| `tendenza.minGiorni` | 3 | regola del progetto | Tendenze in Progressi: giorni diversi minimi (nessun andamento con meno di 3 misurazioni in giorni diversi). |
+| `tendenza.quotaStimaPct` | 80 | scelta applicata | Si segue il massimale stimato solo se almeno questa parte delle sedute con carico ce l'ha; altrimenti si segue il carico massimo, che c'è sempre. |
+| `resoconto.seduteConfronto` | 3 | scelta applicata | «Com'è andata» confronta la media delle prime 3 sedute di un esercizio con quella delle ultime 3 (con meno di 6 sedute se ne usano meno): una seduta particolare da sola non ribalta il risultato. |
+| `record.isolatoPct` | 4 | scelta applicata | Una stima che supera di oltre il 4% tutte le altre sedute è una prestazione isolata: si dice che non è ancora stata ripetuta (4,2% è la variazione tipica di un massimale misurato due volte). |
+| `andamento.giorni` | 56 | scelta applicata | L'andamento di un esercizio si guarda sulle ultime 8 settimane: abbastanza per distinguere un miglioramento normale dalla variazione di giornata. |
+| `andamento.giorniRadi` | 84 | scelta applicata | Se nelle ultime 8 settimane le sedute sono poche (per esempio una a settimana) si guarda fino a 12 settimane: con pochi punti il margine sarebbe troppo largo. |
+| `andamento.sedutePiene` | 12 | scelta applicata | Con almeno 12 sedute la finestra di 8 settimane basta da sola. |
+| `andamento.minSedute` | 6 | scelta applicata | Con meno di 6 sedute non si parla di andamento: si dice che i dati sono pochi. |
+| `andamento.minGiorni` | 35 | scelta applicata | Servono almeno 5 settimane tra la prima e l'ultima seduta: in meno tempo un miglioramento normale vale meno di una ripetizione. |
+| `andamento.crescitaMinPct` | 0,3 | scelta applicata | Un esercizio è «fermo» se anche la previsione più ottimista cresce meno dello 0,3% a settimana (circa 1% al mese). |
+| `andamento.caloMinPct` | 0,5 | scelta applicata | Un esercizio è «in calo» se perde almeno lo 0,5% a settimana (circa 2% al mese) e il margine esclude che sia fermo: cali più piccoli si trattano come «fermo». |
+| `andamento.conferme` | 2 | scelta applicata | «Fermo» e «in calo» devono risultare in 2 sedute di seguito: una giornata sola non cambia il giudizio. |
+| `andamento.rumoreMinPct` | 1,5 | scelta applicata | Variazione di giornata minima considerata nel margine, anche quando i numeri registrati sono tutti uguali: il massimale misurato due volte varia in genere del 4,2% (Grgic 2020), ripetizioni e RPE sono arrotondati. |
+| `andamento.margineStabilePct` | 0,8 | scelta applicata | Nei grafici «stabile» si dice solo se il margine resta entro lo 0,8% a settimana per parte; altrimenti «non si capisce ancora». |
+| `stallo.sedute` | 4 | scelta applicata | Quante sedute recenti si mostrano nella spiegazione di un esercizio fermo o in calo, e si guardano per dire quante serie si finiscono di solito. Se un esercizio è fermo lo dice l'andamento delle settimane, non il numero di sedute. |
 | `saltato.finestra` | 3 | scelta applicata | Finestra delle ultime 3 sedute in cui era previsto l'esercizio, per contare quante volte è stato saltato. |
 | `saltato.sedute` | 2 | scelta applicata | Esercizio saltato in 2 delle ultime 3 sedute in cui era previsto: si chiede il perché. |
 | `volume.contattiPlioSeduta` | 80 | scelta applicata | Oltre 80 contatti pliometrici in una seduta si segnala di partire più bassi e salire gradualmente. È il valore più basso di una linea guida (80–100 per i principianti, MB31), non uno studio: le ricerche non stabiliscono un numero ottimale e più salti non danno effetti maggiori (MB21). |
 | `volume.serieMinPrincipale` | 2 | documento di partenza (MB20) | Riferimento orientativo per i lavori principali. Lo stimolo sotto le 2 serie dipende dallo scopo, dal volume totale e dal periodo. |
 | `volume.serieMaxPrincipale` | 5 | documento di partenza (MB6) | Il documento di partenza riporta fino a 5 serie. MB20 riassume confronti su adulti allenati, con effetti simili in alcuni confronti a dosi diverse. |
-| `volume.saltoSettimana` | 1,5 | scelta applicata | Serie dirette di un gruppo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28). |
-| `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie dirette per quel gruppo. |
+| `volume.saltoSettimana` | 1,5 | scelta applicata | Serie di un muscolo oltre 1,5 volte la media delle 3 settimane precedenti: si chiede se è voluto. Non è un indicatore validato del rischio di infortunio (il rapporto acuto/cronico è contestato, MB28). |
+| `volume.mediaMinimaSalto` | 3 | scelta applicata | Il salto del volume si segnala solo se la media delle settimane precedenti è di almeno 3 serie per quel muscolo. |
 | `volume.settimanePrecedenti` | 3 | scelta applicata | Settimane precedenti usate come confronto per il volume. |
 | `volume.similiSeduta` | 4 | scelta applicata | Quattro o più esercizi dello stesso movimento nella stessa seduta: probabile ripetizione inutile. |
 | `superset.recuperoEsigenteSec` | 120 | scelta applicata | Un esercizio con recupero di almeno 120 secondi (o principale) è «impegnativo»: ha bisogno del suo recupero completo e non si abbina a un altro impegnativo. La meta-analisi sui superset (MB55) non dà una soglia: è una scelta dell'app. |
@@ -652,6 +722,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `fase.minSerieRpe` | 4 | scelta applicata | Servono almeno 4 serie con RPE registrato nelle ultime sedute per parlare di sforzo medio. |
 | `fase.caricoAltoSedute` | 2 | scelta applicata | Sforzo medio (RPE) molto alto nelle ultime 2 sedute: niente aumenti. |
 | `fase.rpeAlto` | 9 | scelta applicata | RPE medio da 9 in su: il documento invita a evitare il cedimento sistematico (MB7) ma non dà una soglia. |
+| `variazione.passoRecuperoSec` | 30 | scelta applicata | «Più recupero» e «Meno recupero» cambiano la pausa di 30 secondi per volta. |
 | `variazione.motivoMinCaratteri` | 5 | scelta applicata | Il motivo di una variazione si scrive in almeno 5 caratteri: non può essere vuoto. |
 | `fase.settimaneMinime` | 2 | scelta applicata | Servono almeno 2 settimane precedenti con carico sportivo registrato per dire che questa è più alta del solito. |
 | `garmin.giorniRecenti` | 7 | scelta applicata | I dati dell'orologio recenti si guardano sugli ultimi 7 giorni, come il carico: mai un valore solo. |
@@ -768,6 +839,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `qualita.serieDistretto` | 5 | scelta applicata | Stesso muscolo con almeno 5 serie in due giorni consecutivi: si segnala. Le ricerche non danno una soglia; è un invito a distribuire. |
 | `dose.eserciziObiettivo` | 2 | scelta applicata | Al massimo 2 esercizi obiettivo (per esempio «voglio alzare la panca»): con di più nessuno avrebbe davvero la precedenza. |
 | `stallo.giorniTraSedute` | 10 | scelta applicata | Se tra una seduta e l'altra dello stesso esercizio passano in media più di 10 giorni, la causa più semplice dello stallo è la poca continuità. |
+| `stallo.caloDubbioPct` | 0,3 | scelta applicata | Un esercizio fermo la cui stima punta in giù di almeno questa percentuale a settimana può essere all'inizio di un calo: per ora non si propone lavoro in più. Provato su atleti simulati che perdono l'1% a settimana: senza questa cautela circa 2 su 100 ricevevano come prima risposta «aggiungi una serie». |
 | `stallo.sforzoBasso` | 1 | scelta applicata | Stallo con uno sforzo medio sotto l'obiettivo di almeno 1 punto RPE: si propone di lavorare più vicino all'obiettivo, non di cambiare esercizio. |
 | `stallo.sforzoAlto` | 0,5 | scelta applicata | Stallo con uno sforzo medio sopra l'obiettivo di almeno mezzo punto RPE: si propone una serie in meno per una o due settimane. |
 | `stallo.diffusaMin` | 3 | scelta applicata | Con almeno 3 esercizi di forza fermi insieme e con sforzo pieno (e almeno metà di quelli valutati) si parla di stanchezza generale, non di esercizi da cambiare. |
@@ -786,6 +858,11 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `progressione.repsExtraPassoGrande` | 2 | scelta applicata | Quante ripetizioni oltre la cima della fascia servono prima di un salto di peso grande. |
 | `blocco.sostituzioniMax` | 2 | scelta applicata | Tra un blocco e l'altro si propongono al massimo 2 esercizi sostituiti: continuità prima della varietà. |
 | `blocco.sedutePerSerie` | 3 | scelta applicata | Servono almeno 3 sedute dell'esercizio per dire quante serie si fanno di solito. |
+| `suggerimenti.giorniGara` | 3 | scelta applicata | Da 3 giorni prima di una gara (e fino a 3 dopo un torneo) Oggi guarda le sedute vicine e propone di alleggerirle o spostarle. |
+| `suggerimenti.giorniPrimaGara` | 2 | scelta applicata | Sono «a ridosso» della gara le sedute dei 2 giorni prima (la pratica più comune tra i tecnici è lasciare 48 ore, MB25). |
+| `suggerimenti.giorniRientro` | 4 | scelta applicata | Dopo un torneo si parla di rientro per la prima seduta entro 4 giorni. |
+| `suggerimenti.giorniSaltate` | 14 | scelta applicata | Le sedute saltate o senza esito si guardano su 2 settimane. |
+| `suggerimenti.saltateMin` | 3 | scelta applicata | Con 3 sedute non svolte in 2 settimane si chiede se i giorni previsti sono troppi. |
 | `suggerimenti.giorniRifiuto` | 14 | scelta applicata | Una proposta sulla scheda chiusa dall'utente non ricompare in Oggi per 14 giorni. |
 | `variazione.recuperoMaxSec` | 600 | regola del progetto | Un recupero tra le serie si può scrivere fino a 600 secondi (10 minuti). |
 | `chiusura.avvisoGiorni` | 7 | scelta applicata | Oggi ricorda la data di chiusura della scheda negli ultimi 7 giorni (scelta pratica: il tempo di pensare alla scheda dopo). |
@@ -887,7 +964,7 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
 
 ## Com'è andata la scheda (resoconto)
 
-`core/resoconto.js`. Per una scheda e un periodo (di norma da quando è stata seguita fino a oggi, o fino all'ultimo giorno in cui è stata la scheda attuale) descrive **solo ciò che è stato registrato**: sedute svolte, parziali, saltate e fuori scheda; costanza (svolte su previste, se la scheda aveva giorni scelti); serie di lavoro e serie per gruppo (a settimana); RPE medio e durata; per ogni esercizio il valore migliore della **prima e dell'ultima seduta** con **la stessa misura** (carico, ripetizioni o durata; mai misure mescolate); esercizi sempre saltati; test dello stesso tipo e protocollo; carico RPE × minuti (palestra e Ultimate, stimato dichiarato); sensazioni di recupero e dati dell'orologio nel periodo **confrontati in parole con i giorni prima** («in linea», «più alta», «più bassa», stesse regole e stessi parametri `garmin.*`); variazioni applicate alla scheda con il loro motivo.
+`core/resoconto.js`. Per una scheda e un periodo (di norma da quando è stata seguita fino a oggi, o fino all'ultimo giorno in cui è stata la scheda attuale) descrive **solo ciò che è stato registrato**: sedute svolte, parziali, saltate e fuori scheda; costanza (svolte su previste, se la scheda aveva giorni scelti); serie di lavoro e serie per muscolo (a settimana); RPE medio e durata; per ogni esercizio la **media delle prime e delle ultime `resoconto.seduteConfronto` sedute** (con meno di sei se ne usano meno: una giornata particolare non ribalta il risultato) con **la stessa misura** (carico, ripetizioni o durata; mai misure mescolate); esercizi sempre saltati; test dello stesso tipo e protocollo; carico RPE × minuti (palestra e Ultimate, stimato dichiarato); sensazioni di recupero e dati dell'orologio nel periodo **confrontati in parole con i giorni prima** («in linea», «più alta», «più bassa», stesse regole e stessi parametri `garmin.*`); variazioni applicate alla scheda con il loro motivo.
 
 - **Niente voti e niente cause**: il resoconto non dice se la scheda «è andata bene» né perché i numeri sono cambiati. Il riscaldamento non conta; i dati mancanti si dichiarano e non si stimano.
 - **Dove compare**: dal dettaglio della scheda («Com'è andata»); in forma breve quando si cambia scheda attuale (si può annullare il cambio); nella richiesta a Claude (`previousProgramReport`).

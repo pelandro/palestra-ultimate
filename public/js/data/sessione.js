@@ -5,31 +5,36 @@ import { prefillSets } from '../core/programs.js';
 import { dateStr } from '../core/dates.js';
 import { riferimentoCarico, caricoSuggerito, passoPer, istantanea } from '../core/carichi.js';
 import { storicoPerSeduta, valutaEsercizio, seduteEsercizio } from '../core/progressione.js';
+import { contestoScheda } from '../core/contestoDecisione.js';
 import { obiettivoSerie } from '../core/obiettivoSerie.js';
 import { faseDelGiorno } from '../core/fase.js';
 import { normalizzaRighe } from '../core/superset.js';
 import { uid } from '../core/ids.js';
 import { stimaSensata } from '../core/stimabile.js';
+import { perManubrio, MANUBRI_DA_DIRE } from '../core/normalizza.js';
 import { tipoSerie, caricoLeggero, ripetizioniLeggere } from '../core/serieDiverse.js';
 import { sedutaAlleggerita, sedutaPochiSalti } from '../core/serieLeggere.js';
 export { sedutaAlleggerita, sedutaPochiSalti };
 
 const SERIE_LIBERE = 3;
 
-// Contesto per proporre i carichi: prove di forza, calendario e impostazioni (si legge una volta per seduta).
-export async function contestoCarichi(repo, workouts, date) {
+// Contesto per proporre i carichi: prove di forza, calendario e impostazioni (si legge una volta per seduta). Con una scheda (`program`,
+// `version`, `exMap`) porta anche le sue decisioni, le stesse che si vedono in Oggi e in Progressione (core/contestoDecisione.js).
+export async function contestoCarichi(repo, workouts, date, { program = null, version = null, exMap = null } = {}) {
   const [tests, events, settings] = await Promise.all([repo.listTests(), repo.listEvents(), repo.getSettings()]);
-  return { tests, events, settings, date, fase: faseDelGiorno({ today: date, events, workouts }) };
+  const fase = faseDelGiorno({ today: date, events, workouts: workouts.filter((w) => w.date <= date) });
+  return { tests, events, settings, date, fase, scheda: program && version && exMap ? contestoScheda({ program, version, workouts, exMap, settings, oggi: date, fase }) : null };
 }
 
 // Che cosa propone l'app per questo esercizio, con il perché. NON si applica da solo: il carico di partenza resta l'ultimo
 // scritto dall'utente (vuoto la prima volta) e l'utente sceglie se adottare la proposta con un tocco. Si salva nella riga della
 // seduta (`caricoProposto`), così resta traccia di che cosa è stato proposto e su quali dati.
-export function proponiCarico({ exercise, plan, workouts, ctx, storico = workouts }) {
+export function proponiCarico({ exercise, plan, workouts, ctx, storico = workouts, sessionId = null }) {
   if (!ctx || exercise.measure !== 'kg_reps') return null;
   const passo = passoPer(exercise, ctx.settings);
   const rif = riferimentoCarico({ workouts, tests: ctx.tests, exerciseId: exercise.id, today: ctx.date, stima: stimaSensata(exercise) });
-  const dec = plan ? valutaEsercizio({ pe: { ...plan, exerciseId: exercise.id }, ex: exercise, workouts: storico, tutti: workouts, oggi: ctx.date, fase: ctx.fase, passo }) : null;
+  const pe = plan ? { ...plan, exerciseId: exercise.id } : null;
+  const dec = !pe ? null : ctx.scheda && sessionId ? ctx.scheda.decidi(pe, sessionId, exercise) : valutaEsercizio({ pe, ex: exercise, workouts: storico, tutti: workouts, oggi: ctx.date, fase: ctx.fase, passo });
   const formula = plan ? caricoSuggerito(rif, plan, { passo }) : null;
   const obiettivo = plan ? obiettivoSerie({
     plan, decisione: dec && dec.azione !== 'dati' ? { ...dec, kg: dec.carico?.a ?? null } : null,
@@ -39,7 +44,7 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
   const out = {
     ...istantanea(rif),
     obiettivo,
-    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.stallo ? { stallo: true, causa: dec.causa || null } : {}), ...(dec.ripetizioniExtra ? { ripetizioniExtra: dec.ripetizioniExtra } : {}), ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
+    decisione: dec && dec.azione !== 'dati' ? { azione: dec.azione, kg: dec.carico?.a ?? null, da: dec.carico?.da ?? null, ripetizioni: dec.azione === "aumenta" ? plan.repsMin ?? plan.repsMax : null, motivo: dec.motivo, dettagli: dec.dettagli, ...(dec.stallo ? { stallo: true, causa: dec.causa || null } : {}), ...(dec.calo ? { calo: true } : {}), ...(dec.soloTop ? { soloTop: true } : {}), ...(dec.lato ? { lato: dec.lato } : {}), ...(dec.lati ? { lati: dec.lati } : {}), ...(dec.ripetizioniExtra ? { ripetizioniExtra: dec.ripetizioniExtra } : {}), ...(dec.chiediMargine ? { margine: { ...dec.chiediMargine, rpe: plan.rpe || null, ripetizioni: plan.repsMin ?? plan.repsMax ?? null } } : {}) } : null,
     formula: formula?.kg ? { kg: formula.kg, motivo: formula.ragione } : null,
     formulaNota: formula && !formula.kg ? formula.ragione : null,
     fase: ctx.fase.fase,
@@ -51,9 +56,10 @@ export function proponiCarico({ exercise, plan, workouts, ctx, storico = workout
 // `nSets`: numero di serie da creare (per esempio le serie rimaste dopo una sostituzione); altrimenti quelle della prescrizione.
 async function buildEntry(repo, exercise, plan, workouts, now, nSets = null, ctx = null, contesto = null) {
   const entry = newEntry(exercise, plan, now);
+  if (perManubrio(exercise.id, ctx?.settings) && MANUBRI_DA_DIRE.has(exercise.id)) entry.manubri = 2; // resta scritto nella seduta, anche se poi l'impostazione cambia
   const precedenti = ctx?.date ? workouts.filter((w) => w.date <= ctx.date) : workouts;
   const storico = storicoPerSeduta(precedenti, contesto || undefined);
-  const proposto = proponiCarico({ exercise, plan, workouts: precedenti, ctx, storico });
+  const proposto = proponiCarico({ exercise, plan, workouts: precedenti, ctx, storico, sessionId: contesto?.sessionId });
   if (proposto) entry.caricoProposto = proposto;
   const last = lastPerformance(storico, exercise.id);
   const unilaterale = exercise.laterality === 'unilaterale';
@@ -103,7 +109,7 @@ export async function anteprimaObiettivi(repo, { programId, versionId, sessionId
   if (!session) return [];
   const exercises = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const workouts = await repo.listWorkouts();
-  const ctx = await contestoCarichi(repo, workouts, date);
+  const ctx = await contestoCarichi(repo, workouts, date, { program: await repo.getProgram(programId), version, exMap: exercises });
   const peso = (pe) => { const ruolo = pe.ruolo || exercises.get(pe.exerciseId)?.ruolo; return ruolo === 'principale' ? 0 : ruolo === 'potenza' ? 1 : ['mobilita', 'prevenzione'].includes(ruolo) ? 3 : 2; };
   const scelti = session.exercises.map((pe, i) => ({ pe, i, ex: exercises.get(pe.exerciseId) })).filter((x) => x.ex && peso(x.pe) < 3)
     .sort((a, b) => peso(a.pe) - peso(b.pe) || a.i - b.i).slice(0, quanti);
@@ -112,7 +118,7 @@ export async function anteprimaObiettivi(repo, { programId, versionId, sessionId
     const separa = version.sessions.some((altra) => altra.id !== origine && altra.exercises?.some((v) => v.exerciseId === pe.exerciseId));
     const precedenti = workouts.filter((w) => w.date <= date);
     const storico = storicoPerSeduta(precedenti, { programId, sessionId: origine, separa });
-    const c = proponiCarico({ exercise: ex, plan: pe, workouts: precedenti, ctx, storico });
+    const c = proponiCarico({ exercise: ex, plan: pe, workouts: precedenti, ctx, storico, sessionId: origine });
     return { nome: ex.name, proposta: c, plan: pe, misura: ex.measure };
   });
 }
@@ -125,7 +131,7 @@ export async function startFromProgram(repo, programId, versionId, sessionId, { 
   const program = await repo.getProgram(programId);
   const exercises = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const workouts = await repo.listWorkouts();
-  const ctx = await contestoCarichi(repo, workouts, date);
+  const ctx = await contestoCarichi(repo, workouts, date, { program, version, exMap: exercises });
   const w = { ...emptyWorkout({ date, name: session.name, source: { programId, versionId, sessionId, programName: program?.name || '' } }, now), plannedDate, ...(plannedSessionId ? { plannedSessionId } : {}), ...(fuoriProgramma ? { fuoriProgramma: true } : {}) };
   const locale = typeof alleggerita === 'function' ? alleggerita(session, exercises) : alleggerita === 'salti' ? sedutaPochiSalti(session, exercises) : alleggerita ? sedutaAlleggerita(session, exercises) : session;
   if (alleggerita || settimana) w.adattamento = settimana ? 'settimana' : 'meno-serie';

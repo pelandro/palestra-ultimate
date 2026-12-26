@@ -14,7 +14,7 @@ import { weeklyLoad, workoutLoad } from '../public/js/core/carico.js';
 import { exerciseTrend, workoutRecords } from '../public/js/core/tendenze.js';
 import { buildSuggestions } from '../public/js/core/suggerimenti.js';
 import { migrateBackup, validateBackup, FORMATO } from '../public/js/core/backup.js';
-import { isoWeekday } from '../public/js/core/dates.js';
+import { isoWeekday, addDays } from '../public/js/core/dates.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let n = 0;
@@ -127,10 +127,13 @@ test('carico: solo RPE × minuti registrati, quelli mancanti contati a parte', (
 
 test('tendenze: servono almeno 4 sedute; record solo rispetto al passato', () => {
   const p = (date, top) => ({ date, topLoad: top, e1rm: null, totalReps: 10 });
-  assert.equal(exerciseTrend([p('a', 80), p('b', 82), p('c', 84)], 'kg_reps'), null);
-  const tr = exerciseTrend([p('a', 80), p('b', 80), p('c', 85), p('d', 86)], 'kg_reps');
+  assert.equal(exerciseTrend([p('2026-09-07', 80), p('2026-09-14', 82), p('2026-09-21', 84)], 'kg_reps'), null);
+  const crescente = [80, 80, 82.5, 82.5, 85, 85, 87.5, 87.5].map((kg, i) => p(addDays('2026-08-03', i * 7), kg));
+  const tr = exerciseTrend(crescente, 'kg_reps');
   assert.equal(tr.kind, 'miglioramento');
-  assert.equal(tr.deltaPct, 7.5);
+  assert.ok(tr.deltaPct > 9 && tr.deltaPct < 12, `${tr.deltaPct}%: dall'inizio alla fine della retta`);
+  // una sola seduta storta alla fine non trasforma un miglioramento in un calo
+  assert.notEqual(exerciseTrend([...crescente, p('2026-09-28', 75)], 'kg_reps').kind, 'calo');
   const set = (load) => ({ load, reps: 5, done: true });
   const ws = [
     { id: '1', date: '2026-10-01', startedAt: 'x', status: 'completata', entries: [{ exerciseId: 'sq', exerciseName: 'Squat', sets: [set(80)] }] },

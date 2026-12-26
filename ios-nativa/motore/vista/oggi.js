@@ -3,10 +3,8 @@ import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORN
 import { nextSessionIndex, describePlan } from '../../../public/js/core/programs.js';
 import { nextPlanned, sedutaPrevista, settimanaDel } from '../../../public/js/core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../../../public/js/core/eventi.js';
-import { faseDelGiorno } from '../../../public/js/core/fase.js';
 import { buildSuggestions, propostaScheda } from '../../../public/js/core/suggerimenti.js';
-import { revisioneScheda } from '../../../public/js/core/progressione.js';
-import { passoPer } from '../../../public/js/core/carichi.js';
+import { contestoScheda } from '../../../public/js/core/contestoDecisione.js';
 import { isProfileEmpty } from '../../../public/js/core/profile.js';
 import { isCounted } from '../../../public/js/core/calc.js';
 import { conteggioSeduta } from '../../../public/js/core/lati.js';
@@ -158,15 +156,13 @@ export async function oggi(repo, dispositivo = {}) {
   const ultimateOrologio = data.settings.garminRegistraAuto === false ? piano.filter((a) => a.azione === 'crea').map(({ evento: e }) => ({ tipo: e.type, date: e.date, ids: e.garminIds, minuti: e.orologio.durataMin, ora: e.time, n: e.garminIds.length, distanzaM: e.orologio.distanzaM })) : [];
   out.daAbbinare = piano.filter((a) => a.azione === 'da-abbinare').map((a) => ({ id: a.ids.join(','), data: a.date, ids: a.ids, titolo: 'Ultimate da Garmin', sotto: unisci(formatDate(a.date), a.ora, a.minuti ? `${a.minuti} min` : null), candidati: a.candidati.map((id) => ({ id, titolo: eventTitle(data.events.find((e) => e.id === id)) })) }));
 
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
-    const interventi = prog.versions.flatMap((v) => v.changeLog || []);
-    const fase = faseDelGiorno({ today, events: data.events, workouts: data.workouts });
-    const decisioni = versione ? revisioneScheda({ version: versione, programId: prog.id, exMap, workouts: data.workouts, oggi: today, interventi, fase, passo: (ex) => passoPer(ex, data.settings) }) : [];
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi, novita: fase.consentiAumenti !== false }) : null;
-    const proposta = propostaScheda({ decisioni, programId: prog.id, dismissed: chiusi, today, tenuta });
+    const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false }) : null;
+    const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: chiusi, today, tenuta });
     if (proposta) hints.push(proposta);
   }
   hints.push(...await daSalute(repo, { data, dispositivo, today, events: conEliminati, chiusi }));

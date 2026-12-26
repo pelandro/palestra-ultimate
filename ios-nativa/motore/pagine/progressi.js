@@ -1,6 +1,6 @@
 // Progressi: solo dati registrati. Nessun andamento con meno di 3 misure; stime sempre dette tali; il carico non ha soglie.
 import { workoutSummary, exerciseHistory, personalRecords, isCounted, kgFmt, migliaia } from '../../../public/js/core/calc.js';
-import { trendsFor, recentRecords, exerciseTrend, seriesMetric } from '../../../public/js/core/tendenze.js';
+import { trendsFor, recentRecords, exerciseTrend, seriesMetric, sottoTendenza } from '../../../public/js/core/tendenze.js';
 import { adherence } from '../../../public/js/core/pianificazione.js';
 import { sommaCarico, settimaneConfrontate, gareDellaSettimana } from '../../../public/js/core/carico.js';
 import { eventTitle, dateRegistrazioni, giorniCaricoMancante, isActive, eventDays } from '../../../public/js/core/eventi.js';
@@ -16,6 +16,7 @@ import { stimaSensata } from '../../../public/js/core/stimabile.js';
 import { gradini, miniatura, unisci } from '../vista/base.js';
 import { righeRecupero } from '../vista/recupero.js';
 import { riferimenti, NOTA_RIFERIMENTI } from './programmazione.js';
+import { forzaRelativa, pesiDaStorico } from '../../../public/js/core/prestazione.js';
 import { rigaAtleta } from './prestazione.js';
 import * as G from './grafici.js';
 import * as B from '../blocchi.js';
@@ -33,7 +34,7 @@ export const conResto = (ctx, chiave, righe, nome, quante = 4) => {
 };
 
 // Serie per muscolo: figura, gradini e numeri in tabella.
-export function mappaVolume(muscoli, { unita = 'Serie a settimana', nota } = {}) {
+export function mappaVolume(muscoli, { unita = 'Serie a settimana', nota, tabella = true } = {}) {
   const g = gradini(muscoli);
   if (!g) return null;
   const ordinati = Object.keys(MUSCOLI).filter((m) => g[m]).sort((a, b) => muscoli[b] - muscoli[a]);
@@ -41,7 +42,7 @@ export function mappaVolume(muscoli, { unita = 'Serie a settimana', nota } = {})
   const nomi = (l) => l.map((m) => MUSCOLI[m]).join(', ');
   return [B.muscoli(g), { tipo: 'legenda', genere: 'scala', voci2: ['Meno serie', 'Più serie'] },
     B.testo(`Più serie: ${nomi(ordinati.slice(0, 3))}.${senza.length ? ` Senza serie: ${nomi(senza)}.` : ''}`),
-    B.apribile('Serie per muscolo', {}, { tipo: 'tabella', intestazioni: ['Muscolo', unita], celle: ordinati.map((m) => [MUSCOLI[m], fmt(muscoli[m])]) }), B.testo(nota)];
+    tabella ? B.apribile('Serie per muscolo', {}, { tipo: 'tabella', intestazioni: ['Muscolo', unita], celle: ordinati.map((m) => [MUSCOLI[m], fmt(muscoli[m])]) }) : null, B.testo(nota)];
 }
 export const NOTA_SCHEDA = 'Ogni serie conta 1 per i muscoli che allena direttamente e metà per quelli che coinvolge. Il colore è in proporzione al muscolo con più serie: non dice se sono tante o poche. Salti, sprint, lanci e mobilità non sono contati; il riscaldamento nemmeno.';
 
@@ -101,8 +102,8 @@ export async function riepilogo(ctx, { q = {} }) {
     tests.length ? await rigaAtleta(ctx, data) : null,
     B.segmenti([['S', 'Settimana'], ['M', '30 giorni'], ['6M', '6 mesi'], ['A', '1 anno']], per, (v) => { st.p = v; ctx.render(); }, 'Periodo'),
     allenamenti, carico, B.lista(rec),
-    B.sezione('Tendenze', { info: 'Confronto tra le prime e le ultime 2 sedute del periodo. Sotto il 2,5% di variazione l\'andamento è considerato stabile.' },
-      trends.length ? conResto(ctx, 'tend', trends.map((t) => ({ id: t.exercise.id, mini: miniatura(t.exercise), titolo: t.exercise.name, sotto: `${capitalize(t.label)} · ${t.sessions} sedute`, delta: delta(t), azione: () => ctx.vai(`#/progressi/esercizio/${t.exercise.id}`) })), 'Tutte') : B.testo('Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.', 'secondario')),
+    B.sezione('Tendenze', { info: 'Quanto è cambiata la misura nel periodo, guardando tutte le sedute e non solo la prima e l\'ultima. È colorata solo quando il cambiamento è più grande delle normali differenze tra una seduta e l\'altra; altrimenti resta grigia.' },
+      trends.length ? conResto(ctx, 'tend', trends.map((t) => ({ id: t.exercise.id, mini: miniatura(t.exercise), titolo: t.exercise.name, sotto: sottoTendenza(t), delta: delta(t), azione: () => ctx.vai(`#/progressi/esercizio/${t.exercise.id}`) })), 'Tutte') : B.testo('Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.', 'secondario')),
     recs.length ? B.sezione('Record del periodo', { info: 'Carico più alto mai sollevato, misurato (non stimato).' }, conResto(ctx, 'rec', recs.map((r) => ({ id: `${r.workoutId}-${r.exerciseId || r.name}`, icona: 'medaglia', tinta: 'torneo', titolo: r.name, sotto: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, valore: `${kgFmt(r.load)} kg`, azione: () => ctx.vai(`#/seduta/${r.workoutId}`) })), 'Tutti')) : null,
     B.sezione('Altri dati', {},
       mappa ? B.apribile('Muscoli allenati', { icona: 'profilo', sotto: 'Serie di lavoro svolte per muscolo' }, B.scheda(mappa)) : null,
@@ -128,14 +129,14 @@ export async function elencoSvolti(ctx) {
   return { ...base, blocchi: [
     B.chips([['', 'Tutti'], ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k))], st.cat, (v) => { st.cat = st.cat === v ? '' : v; ctx.render(); }, 'Categoria'),
     rows.length > 4 ? B.lista(B.scelta('Ordina', [['recenti', 'Recenti'], ['piu', 'Più svolti'], ['migl', 'Più migliorati'], ['az', 'A–Z']], st.ordine, (v) => { st.ordine = v; ctx.render(); })) : null,
-    { ...B.testo('Variazione: ultime 8 sedute'), titolo: 'Variazione', info: ['Confronta le prime e le ultime 2 delle ultime 8 sedute di ogni esercizio. In «Riepilogo» la stessa misura riguarda il periodo scelto: i due numeri possono essere diversi.'] },
+    { ...B.testo('Variazione: ultime 8 sedute'), titolo: 'Variazione', info: ['Quanto è cambiata la misura nelle ultime 8 sedute, guardandole tutte. È colorata solo quando il cambiamento è più grande delle normali differenze tra una seduta e l\'altra. In «Riepilogo» riguarda il periodo scelto: i due numeri possono essere diversi.'] },
     B.lista(rows.filter((r) => !st.cat || r.e.categoria === st.cat).sort(ord).map((r) => ({ id: r.e.id, mini: miniatura(r.e), titolo: r.e.name, sotto: unisci(r.val, st.ordine === 'piu' ? `${r.hist.length} ${r.hist.length === 1 ? 'seduta' : 'sedute'}` : null, formatShort(r.ult)), delta: r.tr && r.tr.deltaPct !== 0 ? delta(r.tr) : null, azione: () => ctx.vai(`#/progressi/esercizio/${r.e.id}`) })))] };
 }
 
 // «I tuoi dati» di un esercizio: record, massimali, andamento e sedute.
 export async function datiEsercizio(ctx, ex, q = {}) {
   const { repo, stato: st } = ctx;
-  const [workouts, tests] = await Promise.all([repo.listWorkouts(), repo.listTests()]);
+  const [workouts, tests, storicoProfilo] = await Promise.all([repo.listWorkouts(), repo.listTests(), repo.profileHistory()]);
   const stima = stimaSensata(ex);
   const storia = exerciseHistory(workouts, ex.id, { stima });
   const rec = personalRecords(workouts, ex.id, { stima });
@@ -146,7 +147,7 @@ export async function datiEsercizio(ctx, ex, q = {}) {
   const card = (icona, titolo, tinta, valore, sotto) => ({ icona, titolo, tinta, valore, sotto });
   const riquadri = [
     rec.maxLoad ? card('medaglia', rec.maxLoad.totale ? 'Carico totale massimo' : 'Carico massimo', 'torneo', `${kgFmt(rec.maxLoad.load)} kg × ${rec.maxLoad.reps}`, `${rec.maxLoad.totale ? 'Scritto da te, corpo compreso' : 'Sollevato in seduta'} · ${formatDate(rec.maxLoad.date)}`) : null,
-    rec.bestE1rm && !rif?.stima ? card('tendenza', 'Miglior stima', 'gym', `≈ ${kgFmt(rec.bestE1rm.value)} kg`, `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`) : null,
+    rec.bestE1rm && (!rif?.stima || rec.bestE1rm.isolata) ? card('tendenza', rec.bestE1rm.isolata ? 'Prestazione isolata' : 'Miglior stima', 'gym', `circa ${kgFmt(Math.round(rec.bestE1rm.value))} kg`, rec.bestE1rm.isolata ? `Stima da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} (${formatDate(rec.bestE1rm.date)}), non ancora ripetuta: non guida i carichi` : `Stima e1RM da ${kgFmt(rec.bestE1rm.load)} × ${rec.bestE1rm.reps} · non testato`) : null,
     prove.length && !kg ? card('cronometro', 'Massimale testato', 'test', `${kgFmt(prove[0].value)} kg × ${prove[0].reps}`, `Prova di forza · ${formatDate(prove[0].date)}`) : null,
     rec.maxReps ? card('medaglia', 'Più ripetizioni', 'gym', String(rec.maxReps.reps), formatDate(rec.maxReps.date)) : null,
     rec.maxDuration ? card('cronometro', 'Durata più lunga', 'gym', `${rec.maxDuration.sec} s`, formatDate(rec.maxDuration.date)) : null].filter(Boolean);
@@ -164,6 +165,8 @@ export async function datiEsercizio(ctx, ex, q = {}) {
     const stime = stima ? storiaStime(workouts, ex.id) : [];
     if (stime.length >= 3) metti('Massimale stimato', 'Massimale stimato', stime.filter((x) => x.date >= from).map((x) => ({ data: x.date, etichetta: formatShort(x.date), y: x.value, dettaglio: `${x.n} ${x.n === 1 ? 'seduta' : 'sedute'} · affidabilità ${x.affidabilita}` })), 'kg', 'Stima, non un massimale testato: mediana delle migliori delle ultime 3 sedute, così una seduta anomala non la sposta. Senza RPE o RIR può risultare per difetto.', 'ultimate');
     else if (stima) metti('Massimale stimato', 'Massimale stimato (e1RM)', P((x) => x.e1rm), 'kg', 'Stima (formula di Epley) dalle serie di lavoro con carico fino a 10 ripetizioni, contando anche le ripetizioni in riserva se hai registrato RPE o RIR: non è un massimale testato.', 'ultimate');
+    const rel = forzaRelativa(stime.filter((x) => x.date >= from).map((x) => ({ date: x.date, v: x.value })), pesiDaStorico(storicoProfilo));
+    if (rel.length >= 3) metti('Per kg', 'Forza rispetto al peso', rel.map((x) => ({ data: x.date, etichetta: formatShort(x.date), y: x.y, dettaglio: `peso ${kgFmt(x.kg)} kg` })), '× peso', 'Massimale stimato diviso per il peso corporeo di quel periodo (quello scritto nel Profilo): dice se la forza cresce più o meno del peso.');
     metti('Volume', 'Volume per seduta', P((x) => Math.round(x.volume)), 'kg', hist.some((x) => x.autoBodyweightSets) ? 'Carico × ripetizioni; il peso corporeo automatico è incluso.' : null);
   }
   if (!kg && ex.measure === 'time') metti('Durata', 'Durata massima per seduta', P((x) => x.maxDuration), 's');

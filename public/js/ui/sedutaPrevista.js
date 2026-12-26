@@ -10,7 +10,7 @@ import { faseDelGiorno } from '../core/fase.js';
 import { statoBlocco } from '../core/blocco.js';
 import { contestoSettimana } from '../core/settimana.js';
 import { tenutaGara } from '../core/tenuteProposte.js';
-import { obiettivoAttuale, prefissoObiettivo } from '../core/obiettivoSerie.js';
+import { obiettivoAttuale, prefissoObiettivo, suffissoObiettivo } from '../core/obiettivoSerie.js';
 import { anteprimaObiettivi, sedutaAlleggerita, sedutaPochiSalti } from '../data/sessione.js';
 import { testoSerie } from './sedutaObiettivo.js';
 import { showExercise, etichetteSuperset } from './comuni.js';
@@ -50,7 +50,7 @@ export function variantiDiOggi({ occ, seduta, data, exMap, today = dateStr() }) 
 // L'obiettivo di un esercizio in poche parole («Prova 5 rip · 82,5 kg»), lo stesso che si vede in seduta; null se non c'è ancora un dato.
 export function testoObiettivo(x) {
   const o = x.proposta ? obiettivoAttuale(x.proposta) : null;
-  return o && o.tipo !== 'prima' && (o.kg || o.reps) ? prefissoObiettivo(o) + testoSerie(o.kg, o.reps) : null;
+  return o && o.tipo !== 'prima' && (o.kg || o.reps) ? prefissoObiettivo(o) + testoSerie(o.kg, o.reps) + suffissoObiettivo(o) : null;
 }
 
 export async function apriSedutaPrevista(ctx, occ) {

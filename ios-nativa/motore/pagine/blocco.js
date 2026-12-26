@@ -44,9 +44,9 @@ export function rigaDurata(ctx, prog, giorni) {
 
 export async function nuovoBlocco(ctx, id) {
   const { repo } = ctx;
-  const [prog, workouts, esercizi, profilo, settings] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings()]);
+  const [prog, workouts, esercizi, profilo, settings, events] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents()]);
   const exMap = new Map(esercizi.map((e) => [e.id, e])); const today = dateStr();
-  const { proposte, restano } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: prog.versions.flatMap((v) => v.changeLog || []), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [] });
+  const { proposte, restano, nota } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: prog.versions.flatMap((v) => v.changeLog || []), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings });
   const fatto = await ctx.foglio((c) => {
     const st = c.stato; st.on ??= proposte.map((x) => x.id); st.n ??= bloccoValido(prog.blocco) ? prog.blocco.settimane : p('blocco.settimanePredefinite');
     return { ...B.barra('Nuovo blocco', { etichetta: 'Inizia', salva: async () => {
@@ -60,7 +60,7 @@ export async function nuovoBlocco(ctx, id) {
       await repo.impostaBlocco(prog.id, { settimane: st.n, scarico: !!prog.blocco?.scarico, inizio: today }, prog.chiusura?.tipo === 'blocco' ? { chiusura: { tipo: 'blocco' } } : {});
       ctx.avviso(t); return c.chiudi(true);
     } }), blocchi: [B.sezione('Quanto dura?', {}, B.segmenti(BLOCCHI_SETTIMANE.map((n) => [n, `${n} sett.`]), st.n, (v) => { st.n = v; c.render(); }, 'Durata del blocco')),
-      B.sezione('Che cosa cambia', { info: 'Si cambia poco e con un motivo: un esercizio che progredisce resta, anche per mesi. Spegni ciò che non ti convince.' }, proposte.length ? B.lista(proposte.map((x) => ({ id: x.id, ...B.interruttore(x.titolo, st.on.includes(x.id), (v) => { st.on = v ? [...st.on, x.id] : st.on.filter((y) => y !== x.id); }, { spiega: `${x.seduta} · ${x.perche}` }) }))) : B.testo('Niente: non ci sono esercizi fermi da cambiare. Riparte la stessa scheda.', 'secondario')),
+      B.sezione('Che cosa cambia', { info: 'Si cambia poco e con un motivo: un esercizio che progredisce resta, anche per mesi. Spegni ciò che non ti convince.' }, proposte.length ? B.lista(proposte.map((x) => ({ id: x.id, ...B.interruttore(x.titolo, st.on.includes(x.id), (v) => { st.on = v ? [...st.on, x.id] : st.on.filter((y) => y !== x.id); }, { spiega: `${x.seduta} · ${x.perche}` }) }))) : B.testo(nota || 'Niente: non ci sono esercizi fermi da cambiare. Riparte la stessa scheda.', 'secondario')),
       restano.length ? B.sezione('Che cosa resta', {}, B.scheda(B.testo(restano.join(', '), 'corpo'), B.testo('Carichi, note e storia continuano da dove sei.'))) : null] };
   });
   if (fatto) ctx.render();

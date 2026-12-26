@@ -339,8 +339,8 @@ test('riepilogo: riferimenti di carico (misurato, stimato, ultimo), volume setti
   assert.equal(ref.tested.reps, 5);
   assert.ok(ref.estimated.e1rmKg > 0 && ref.estimated.sessions >= 2 && ['bassa', 'media', 'alta'].includes(ref.estimated.reliability));
   assert.equal(ref.lastUsed.kg, 28);
-  assert.ok(s.weeklyVolume.length >= 1 && s.weeklyVolume[0].directSets);
-  assert.ok(s.plannedWeeklyVolume.directSets.gambe >= 3);
+  assert.ok(s.weeklyVolume.length >= 1 && s.weeklyVolume[0].setsByMuscle);
+  assert.ok(s.plannedWeeklyVolume.setsByMuscle.quadricipiti >= 3);
   assert.equal(s.phase.phase, 'lontano');
   assert.ok(!JSON.stringify(s).includes('Nome Segreto'));
   // gli esercizi consentiti dicono il ruolo e da dove partire; le serie unilaterali sono per lato

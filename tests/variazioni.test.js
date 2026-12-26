@@ -95,7 +95,7 @@ const seduta = (d, sid, voci) => ({ id: `w${d}${sid}`, date: d, startedAt: `${d}
 test('nuovo blocco: ciò che progredisce resta, un complementare fermo cambia, le serie mai finite scendono', () => {
   const v = scheda();
   const [sq, pa, cu] = v.sessions[0].exercises;
-  const workouts = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02'].map((d, i) => seduta(d, 'A', [[sq, 100 + i * 2.5, 8, 8], [pa, 60 + i * 2.5, 8, 8, 2], [cu, 30, 8, 8]]));
+  const workouts = Array.from({ length: 13 }, (_, i) => seduta(new Date(Date.UTC(2026, 7, 10 + 7 * i)).toISOString().slice(0, 10), 'A', [[sq, 100 + i * 2.5, 8, 8], [pa, 60 + i * 2.5, 8, 8, 2], [cu, 30, 8, 8]]));
   const prima = JSON.stringify([v, workouts]);
   const r = preparaNuovoBlocco({ version: v, programId: 'p', exMap: M, workouts, today: '2026-11-04' });
   assert.equal(JSON.stringify([v, workouts]), prima);

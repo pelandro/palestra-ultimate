@@ -984,7 +984,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
       const pe = { id: 'pe1', exerciseId: 'back_squat', sets: 3, repsMin: 6, repsMax: 10, rpe: 8, restSec: 150 };
       const { program, version } = await repo.createProgram({ name: 'Scheda ferma', sessions: [{ id: 's1', name: 'Seduta A', order: 0, weekdays: [1], exercises: [pe] }] });
       await repo.setCurrentProgram(program.id);
-      for (const g of [28, 21, 14, 7]) {
+      // 13 settimane uguali: «fermo» lo dice l'andamento, non quattro sedute (0.62.0)
+      for (let g = 91; g > 0; g -= 7) {
         const d = addDays(dateStr(), -g); const at = `${d}T10:00:00.000Z`;
         let e = newEntry(CATALOGO_MAP.get('back_squat'), pe, at);
         for (let i = 0; i < 3; i++) e = addSet(e, { load: 100, reps: 7, rpe: 8, done: true, doneAt: at }, at);
@@ -998,10 +999,27 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49f-stallo.png') });
     await pg.locator('.sheet .cell:has-text("Aggiungi una serie")').click();
     await pg.waitForSelector('.sheet textarea');
-    assert.match(await pg.locator('.sheet textarea').inputValue(), /Fermo da 4 sedute/, 'il motivo è già scritto e si può cambiare');
+    assert.match(await pg.locator('.sheet textarea').inputValue(), /Fermo da \d+ settimane/, 'il motivo è già scritto e si può cambiare');
     await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click();
     await pg.waitForSelector('text=Versione 2 creata');
     await pg.waitForSelector('.cell:has-text("Fermo")', { state: 'detached' });
+    // un valore scritto male si chiede prima di contarlo (0.62.0): «Correggo» lascia la serie da fare, «È giusto» la segna
+    const idS = await pg.evaluate(async (id) => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { startFromProgram } = await import('/js/data/sessione.js'); const { dateStr } = await import('/js/core/dates.js');
+      const repo = createRepo(await openBackend()); const prog = await repo.getProgram(id);
+      const w = await startFromProgram(repo, id, prog.active.id, prog.active.sessions[0].id, { date: dateStr() }); await repo.saveWorkout(w); return w.id;
+    }, idF);
+    await pg.goto(`${base}#/seduta/${idS}`);
+    const campoKg = pg.getByLabel('carico (kg)').first();
+    await campoKg.fill('1000'); await campoKg.press('Tab');
+    await pg.getByRole('button', { name: 'Fatta', exact: true }).first().click();
+    await pg.waitForSelector('.sheet:has-text("Hai scritto 1000 kg. Di solito qui usi circa 100")');
+    await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49g-valore-strano.png') });
+    await pg.locator('.sheet').getByRole('button', { name: 'Correggo' }).click(); await pg.waitForSelector('.sheet', { state: 'detached' });
+    assert.equal(await campoKg.inputValue(), '1000', 'il valore resta da correggere');
+    await campoKg.fill('102,5'); await campoKg.press('Tab');
+    await pg.getByRole('button', { name: 'Fatta', exact: true }).first().click();
+    await pg.waitForSelector('text=Serie 2 di 4'); // nessuna domanda per un aumento normale
     await c3.close();
   }
 

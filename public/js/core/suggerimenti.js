@@ -6,13 +6,13 @@ import { p } from './parametri.js';
 import { eventTitle, isActive, TIPI_EVENTO } from './eventi.js';
 import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
-import { trendsFor } from './tendenze.js';
-import { andamentoSignificativo } from './stimabile.js';
 import { inPausa } from './campo.js';
 
+const VICINA = p('suggerimenti.giorniGara');
+const RIENTRO = p('suggerimenti.giorniRientro');
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [] }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
@@ -20,8 +20,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   // 1. Sedute di palestra a ridosso di una gara: un solo suggerimento per gara
   for (const g of gare) {
     const dg = daysBetween(today, g.date);
-    if (dg < 0 || dg > 3) continue;
-    const vicine = future.filter((o) => o.date >= addDays(g.date, -2) && o.date <= (g.endDate || g.date));
+    if (dg < 0 || dg > VICINA) continue;
+    const vicine = future.filter((o) => o.date >= addDays(g.date, -p('suggerimenti.giorniPrimaGara')) && o.date <= (g.endDate || g.date));
     if (!vicine.length) continue;
     const elenco = vicine.map((o) => `«${o.sessionName}» il ${formatDate(o.date)}`).join(' e ');
     const o = vicine[0];
@@ -44,7 +44,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   for (const t of events.filter((e) => isActive(e) && e.type === 'torneo')) {
     const fine = t.endDate || t.date;
     const dopo = daysBetween(fine, today);
-    if (dopo < 0 || dopo > 3) continue;
+    if (dopo < 0 || dopo > VICINA) continue;
     if (t.status === 'programmato' && dopo > 0) {
       out.push({
         id: 'esito-torneo:' + t.id, level: 'info',
@@ -55,7 +55,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       });
     }
     if (t.status !== 'svolto') continue;
-    const prossima = future.find((o) => o.date > fine && daysBetween(fine, o.date) <= 4);
+    const prossima = future.find((o) => o.date > fine && daysBetween(fine, o.date) <= RIENTRO);
     if (!prossima) continue;
     out.push({
       id: `rientro:${t.id}:${prossima.key}`,
@@ -84,7 +84,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   }
 
   // 3. Sedute passate senza esito o saltate: niente recupero automatico
-  const da = addDays(today, -14);
+  const da = addDays(today, -p('suggerimenti.giorniSaltate'));
   const recenti = plan.filter((o) => o.date >= da && o.date < today);
   const senzaEsito = recenti.filter((o) => o.status === 'non_registrata');
   const saltate = recenti.filter((o) => o.status === 'saltata');
@@ -100,7 +100,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       actions: [{ label: 'Apri il calendario', kind: 'nav', href: `#/calendario/giorno/${senzaEsito[0].date}` }],
     });
   }
-  if (saltate.length >= 1 && saltate.length + senzaEsito.length >= 3) {
+  if (saltate.length >= 1 && saltate.length + senzaEsito.length >= p('suggerimenti.saltateMin')) {
     out.push({
       id: `saltate:${today.slice(0, 7)}:${saltate.length + senzaEsito.length}`,
       level: 'info',
@@ -173,37 +173,21 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   }
 
   // 4. Sforzo percepito alto nelle ultime sedute
-  const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt)).slice(0, 3);
+  const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt)).slice(0, p('fase.caricoAltoSedute'));
   const rpe = ultime.flatMap((w) => w.entries.flatMap((e) => countedSets(e).map(rpeSerie).filter((v) => v != null)));
-  if (ultime.length === 3 && rpe.length >= 6) {
+  if (ultime.length === p('fase.caricoAltoSedute') && rpe.length >= p('fase.minSerieRpe')) {
     const media = rpe.reduce((a, b) => a + b, 0) / rpe.length;
-    if (media >= 9) {
+    if (media >= p('fase.rpeAlto')) {
       out.push({
         id: `rpe:${ultime[0].id}`,
         level: 'attenzione',
         title: 'Sforzo percepito molto alto',
-        text: `Nelle ultime 3 sedute l'RPE medio delle serie è ${String(Math.round(media * 10) / 10).replace('.', ',')}. Valuta di non aumentare i carichi nelle prossime sedute, o di ridurre una variabile.`,
+        text: `Nelle ultime ${ultime.length} sedute l'RPE medio delle serie è ${String(Math.round(media * 10) / 10).replace('.', ',')}. Valuta di non aumentare i carichi nelle prossime sedute, o di ridurre una variabile.`,
         why: 'Le fonti suggeriscono di evitare il cedimento sistematico quando la priorità è la qualità esplosiva.',
         uncertainty: 'media',
         actions: [],
       });
     }
-  }
-
-  // 5. Andamento stabile da diverse sedute (non è per forza un problema)
-  // Solo per i lavori di forza: salti, potenza, core, prevenzione e mobilità progrediscono per qualità, non per numeri, e un valore
-  // che resta uguale lì è normale (core/stimabile.js).
-  const stabili = trendsFor(workouts, exercises, addDays(today, -56), today).filter((t) => t.kind === 'stabile' && t.sessions >= 5 && andamentoSignificativo(t.exercise)).slice(0, 2);
-  for (const t of stabili) {
-    out.push({
-      id: `stabile:${t.exercise.id}:${t.sessions}`,
-      level: 'info',
-      title: `${t.exercise.name}: andamento stabile`,
-      text: `Valore di riferimento (${t.label}) simile nelle ultime ${t.sessions} sedute. Non è per forza un problema: se vuoi progredire, valuta di cambiare una sola variabile alla volta.`,
-      why: 'Cambiare più variabili insieme rende difficile capire che cosa funziona.',
-      uncertainty: 'alta',
-      actions: [{ label: 'Vedi andamento', kind: 'nav', href: `#/progressi/esercizio/${t.exercise.id}` }],
-    });
   }
 
   if (!scheduleSet) {
@@ -251,14 +235,22 @@ export function suggerimentoChiuso(id, dismissed = [], today) {
   return dismissed.some((x) => { const [base, data] = x.split('@'); return base === id && !!data && daysBetween(data, today) < p('suggerimenti.giorniRifiuto'); });
 }
 
-// Al massimo UNA proposta sulla scheda in Oggi: prima gli esercizi principali. Chiusa una, per due settimane non ne arriva un'altra
+// Al massimo UNA proposta sulla scheda in Oggi: prima ciò che cala, poi ciò che è fermo, partendo dagli esercizi principali. Se più
+// esercizi sono fermi o in calo insieme il consiglio è uno solo e riguarda la settimana, non un esercizio. Chiusa una, per due settimane non ne arriva un'altra
 // al suo posto (le indicazioni restano tutte in «Progressione»). Porta alla revisione, non applica nulla.
 const ORDINE_RUOLI = ['principale', 'potenza', 'complementare'];
 export function propostaScheda({ decisioni, programId, dismissed = [], today, tenuta = null }) {
   if (dismissed.some((x) => x.startsWith('scheda:') && suggerimentoChiuso(x.split('@')[0], dismissed, today))) return null;
   const posto = (d) => { const i = ORDINE_RUOLI.indexOf(d.ruolo); return i === -1 ? ORDINE_RUOLI.length : i; };
-  // prima uno stallo, poi (se non ce ne sono) la crescita dei salti
-  const d = decisioni.filter((x) => x.azione === 'varia' && x.stallo).sort((a, b) => posto(a) - posto(b))[0] || decisioni.find((x) => x.contatti);
+  const ordinati = (azione) => decisioni.filter((x) => x.azione === azione && (x.stallo || x.calo)).sort((a, b) => posto(a) - posto(b));
+  const insieme = decisioni.filter((x) => x.causa === 'troppa-fatica' && x.proposta?.tipo === 'leggera' && x.diffusa);
+  if (insieme.length > 1) {
+    return { id: 'scheda:insieme', level: 'info', title: 'Più esercizi fermi o in calo insieme', text: `${insieme.map((x) => x.nome).join(', ')}: valuta una settimana più leggera, senza cambiare esercizi.`,
+      why: `${insieme[0].motivo} Quando si fermano in tanti insieme è più probabile la stanchezza che un problema dei singoli esercizi.`, uncertainty: 'media',
+      actions: [{ label: 'Alleggerisci la settimana', kind: 'settimana', leggera: true }, { label: 'Guarda gli esercizi', kind: 'nav', href: `#/schede/${programId}/progressione` }] };
+  }
+  // prima un calo, poi uno stallo, poi (se non ce ne sono) la crescita dei salti
+  const d = ordinati('cala')[0] || ordinati('varia')[0] || decisioni.find((x) => x.contatti);
   // per ultima, la tenuta adatta alla situazione (core/tenuteProposte.js)
   if (!d && tenuta) {
     return { id: `scheda:tenuta-${tenuta.situazione}`, level: 'info', title: `Una tenuta da aggiungere: ${tenuta.titolo.toLowerCase()}`, text: tenuta.testo, why: tenuta.sostegno, uncertainty: 'alta',
@@ -266,7 +258,7 @@ export function propostaScheda({ decisioni, programId, dismissed = [], today, te
   }
   if (!d) return null;
   return {
-    id: `scheda:${d.peId}`, level: 'info', title: d.contatti ? `${d.nome}: puoi fare qualche salto in più` : `${d.nome}: fermo da qualche seduta`, text: d.proposta?.testo || d.motivo,
+    id: `scheda:${d.peId}`, level: 'info', title: d.contatti ? `${d.nome}: puoi fare qualche salto in più` : `${d.nome}: ${d.calo ? 'in calo' : 'fermo'} da ${Math.round((d.andamento?.giorni || 0) / 7) || 'qualche'} settimane`, text: d.proposta?.testo || d.motivo,
     why: d.motivo, uncertainty: d.sicurezza === 'media' ? 'media' : 'alta',
     actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }],
   };

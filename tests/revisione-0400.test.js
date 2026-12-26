@@ -39,18 +39,16 @@ test('riferimento di carico senza stima: restano prova e ultimo carico usato', (
   assert.equal(r.ultimo.load, 32);
 });
 
-test('suggerimento «andamento stabile»: solo forza principale o complementare, mai core, prevenzione o potenza', () => {
+test('fermo: si guarda solo per forza principale o complementare, mai core, prevenzione o potenza', () => {
   assert.equal(andamentoSignificativo(ex('back_squat')), true);
   assert.equal(andamentoSignificativo(ex('dead_bug')), false);
   assert.equal(andamentoSignificativo(ex('nordic_curl')), false);
   assert.equal(andamentoSignificativo(ex('kb_swing')), false);
-  const exercises = CATALOGO;
   const dates = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09'];
   const sedute = [...dates.map((d) => seduta(d, [serie(0, 8)], 'dead_bug')), ...dates.map((d) => seduta(d, [serie(60, 5)], 'back_squat'))];
-  const s = buildSuggestions({ today: '2026-11-12', plan: [], events: [], workouts: sedute, exercises, profileEmpty: false, scheduleSet: true, dismissed: [], giorniCampo: [] });
-  const stabili = s.filter((x) => x.id.startsWith('stabile:'));
-  assert.ok(stabili.some((x) => x.id.includes('back_squat')), 'la forza ferma si segnala');
-  assert.ok(!stabili.some((x) => x.id.includes('dead_bug')), 'il core fermo non si segnala');
+  // (0.62) lo dice solo la proposta sulla scheda, con la causa: un secondo avviso «andamento stabile» per ogni esercizio la ripeteva
+  const s = buildSuggestions({ today: '2026-11-12', plan: [], events: [], workouts: sedute, profileEmpty: false, scheduleSet: true, dismissed: [], giorniCampo: [] });
+  assert.ok(!s.some((x) => x.id.startsWith('stabile:')));
 });
 
 test('dischi: carico totale → dischi per lato, con il resto dichiarato', async () => {

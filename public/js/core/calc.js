@@ -3,8 +3,10 @@
 // completate o parziali: una seduta saltata o in corso non è mai lavoro svolto.
 import { weekStart } from './dates.js';
 import { p } from './parametri.js';
+import { STATI_CONTATI, isCounted, countedSets, isBodyweightSet, isWrittenLoad, serieSospette, pesiPerSerie } from './normalizza.js';
 
-export const STATI_CONTATI = ['completata', 'parziale'];
+// quali serie e sedute contano lo decide un modulo solo (core/normalizza.js); da qui si riesportano per chi calcola
+export { STATI_CONTATI, isCounted, countedSets, isBodyweightSet, isWrittenLoad };
 // Il tetto vale SOLO per la stima del massimale (oltre le 10 ripetizioni è troppo incerta): le ripetizioni
 // registrate non hanno limiti.
 export const MAX_REP_E1RM = p('stima.maxRep');
@@ -34,14 +36,6 @@ export function riserva(s) {
   return { rir: rpe == null ? 0 : round1(10 - rpe), noto: rpe != null };
 }
 
-// Tre cose diverse, mai mescolate:
-// - peso corporeo automatico (`autoBodyweight`): il carico è una copia del peso del profilo, NON un carico scritto;
-// - corpo libero: senza carico oppure con il peso corporeo automatico (si seguono le ripetizioni);
-// - carico scritto dall'utente: nei normali esercizi è il sovraccarico esterno, in quelli «con peso corporeo»
-//   (trazioni) è il carico totale (corpo + zavorra). Solo i carichi scritti entrano in record, massimali stimati
-//   e confronti di carico.
-export const isBodyweightSet = (s) => !(s.load > 0) || !!s.autoBodyweight;
-export const isWrittenLoad = (s) => s.load > 0 && !s.autoBodyweight;
 // Stima del massimale da UNA serie, tenendo conto della riserva: Epley su «ripetizioni + riserva». Solo carichi scritti,
 // fino a 10 ripetizioni, mai da serie lontane dal cedimento. L'affidabilità dice quanto la serie dice sul massimale:
 // alta = sforzo noto e poche ripetizioni effettive; media = sforzo noto con più ripetizioni, o ignoto ma serie corta;
@@ -57,8 +51,9 @@ export function e1rmSerie(s) {
   return { value, repsEff: eff, rir, sforzoNoto: noto, affidabilita };
 }
 
-export function setVolume(s) {
-  return s.load > 0 && s.reps > 0 ? s.load * s.reps : 0;
+// `pesi`: quanti pesi uguali solleva la serie (2 con un manubrio per mano, core/normalizza.js).
+export function setVolume(s, pesi = 1) {
+  return s.load > 0 && s.reps > 0 ? s.load * s.reps * pesi : 0;
 }
 
 // Serie di lavoro svolte. Il riscaldamento (`warmup`) è lavoro vero ma non è lo stimolo: non entra mai in volume,
@@ -71,18 +66,9 @@ export const righePreviste = (plan, laterality) => (plan?.sets > 0 ? plan.sets *
 // (Dx e Sx) sono UNA serie per ciascun lato, non due serie; nei bilaterali una riga è una serie.
 export const serieEquivalenti = (righe, laterality) => (laterality === 'unilaterale' ? righe / 2 : righe);
 
-export function countedSets(entry) {
-  if (!entry || entry.skipped) return [];
-  return (entry.sets || []).filter((s) => s.done && !s.deletedAt && !s.warmup);
-}
-
 export function warmupSets(entry) {
   if (!entry || entry.skipped) return [];
   return (entry.sets || []).filter((s) => s.done && !s.deletedAt && s.warmup);
-}
-
-export function isCounted(workout) {
-  return STATI_CONTATI.includes(workout.status);
 }
 
 const byDate = (a, b) => (a.date + (a.startedAt || '')).localeCompare(b.date + (b.startedAt || ''));
@@ -95,7 +81,7 @@ export function workoutSummary(workout) {
     const cs = countedSets(e);
     if (cs.length) exercises += 1;
     sets += cs.length;
-    volume += cs.reduce((t, s) => t + setVolume(s), 0);
+    volume += cs.reduce((t, s) => t + setVolume(s, pesiPerSerie(e)), 0);
   }
   const planned = (workout.entries || []).reduce((t, e) => t + (e.skipped && e.skipReason === 'sostituito' ? 0 : righePreviste(e.plan, e.laterality)), 0);
   return { sets, volume, exercises, planned };
@@ -105,10 +91,12 @@ export function workoutSummary(workout) {
 // `stima: false` (lavori balistici, vedi stimabile.js): il punto non porta alcun massimale stimato.
 export function exerciseHistory(workouts, exerciseId, { stima = true } = {}) {
   const out = [];
+  const sospette = serieSospette(workouts, exerciseId);
   for (const w of [...workouts].filter(isCounted).sort(byDate)) {
     for (const e of w.entries || []) {
       if (e.exerciseId !== exerciseId) continue;
-      const sets = countedSets(e);
+      const pesi = pesiPerSerie(e);
+      const sets = countedSets(e).filter((s) => !sospette.has(s.id));
       if (!sets.length) continue;
       let top = null;
       let bestE1 = null;
@@ -133,8 +121,8 @@ export function exerciseHistory(workouts, exerciseId, { stima = true } = {}) {
         maxSetReps,
         bwMaxReps,
         maxDuration: Math.max(0, ...sets.map((s) => s.durationSec || 0)) || null,
-        volume: sets.reduce((t, s) => t + setVolume(s), 0), // carico totale × ripetizioni (peso corporeo automatico incluso)
-        volumeScritto: sets.reduce((t, s) => t + (isWrittenLoad(s) ? setVolume(s) : 0), 0), // solo carichi scritti
+        volume: sets.reduce((t, s) => t + setVolume(s, pesi), 0), // carico totale × ripetizioni (peso corporeo automatico incluso)
+        volumeScritto: sets.reduce((t, s) => t + (isWrittenLoad(s) ? setVolume(s, pesi) : 0), 0), // solo carichi scritti
         usesBodyweight: !!e.usesBodyweight || sets.some((s) => s.autoBodyweight), // il carico scritto è un totale
         autoBodyweightSets: sets.filter((s) => s.autoBodyweight).length,
         e1rm: bestE1,
@@ -157,15 +145,17 @@ export function lastPerformance(workouts, exerciseId, excludeWorkoutId = null) {
 // Ultimo peso su una serie di lavoro confermata.
 export function lastWorkingLoad(workouts, exerciseId, excludeWorkoutId = null, side = null) {
   const recenti = [...workouts].filter((w) => w.id !== excludeWorkoutId && isCounted(w)).sort((a, b) => byDate(b, a));
+  const sospette = serieSospette(workouts, exerciseId);
   for (const w of recenti) {
     const pesi = (w.entries || []).filter((e) => e.exerciseId === exerciseId)
-      .flatMap(countedSets).filter((s) => isWrittenLoad(s) && !s.leggera && (!side || s.side === side));
+      .flatMap(countedSets).filter((s) => isWrittenLoad(s) && !s.leggera && !sospette.has(s.id) && (!side || s.side === side));
     if (pesi.length) return pesi[pesi.length - 1].load;
   }
   return null;
 }
 
 // Record misurati (carico realmente sollevato) separati dalla stima del massimale.
+const isolatoPct = p('record.isolatoPct');
 export function personalRecords(workouts, exerciseId, { stima = true } = {}) {
   const hist = exerciseHistory(workouts, exerciseId, { stima });
   const rec = { maxLoad: null, byReps: {}, bestE1rm: null, maxReps: null, maxDuration: null };
@@ -183,6 +173,13 @@ export function personalRecords(workouts, exerciseId, { stima = true } = {}) {
       if (isBodyweightSet(s) && s.reps > 0 && (!rec.maxReps || s.reps > rec.maxReps.reps)) rec.maxReps = { reps: s.reps, date: p.date };
       if (s.durationSec > 0 && (!rec.maxDuration || s.durationSec > rec.maxDuration.sec)) rec.maxDuration = { sec: s.durationSec, date: p.date };
     }
+  }
+  // una stima molto sopra tutte le altre sedute, mai avvicinata nelle successive, può essere una giornata particolare o uno sforzo
+  // segnato male: lo si dice. Se è appena successa non si giudica: potrebbe essere un progresso
+  if (rec.bestE1rm) {
+    const conStima = hist.filter((x) => x.date !== rec.bestE1rm.date && x.e1rm > 0);
+    const altre = conStima.map((x) => x.e1rm);
+    rec.bestE1rm.isolata = conStima.filter((x) => x.date > rec.bestE1rm.date).length >= p('valori.minSedute') && rec.bestE1rm.value > Math.max(...altre) * (1 + isolatoPct / 100);
   }
   return rec;
 }

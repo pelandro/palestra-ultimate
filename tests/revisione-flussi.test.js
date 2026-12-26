@@ -59,14 +59,17 @@ test('torneo a cavallo della settimana conserva la somma e segnala le giornate m
   assert.equal(sommaCarico([], [d], dom, mar).sportMancanti, 2);
 });
 
-test('carichi misti non generano un aumento o una riduzione uniforme', () => {
+test('carichi misti: si muove solo la serie più pesante, le altre restano', () => {
   const ex = CATALOGO_MAP.get('back_squat');
   const pe = { exerciseId: ex.id, sets: 3, repsMin: 3, repsMax: 6, rpe: 8 };
   for (const rir of [2, 0]) {
     const workouts = [dom, lun].map((date) => ({ date, status: 'completata', entries: [
       { exerciseId: ex.id, plan: pe, sets: [100, 80, 80].map((load) => ({ load, reps: 6, rir, done: true })) },
     ] }));
-    assert.equal(valutaEsercizio({ pe, ex, workouts }).carico, null);
+    const d = valutaEsercizio({ pe, ex, workouts });
+    assert.equal(d.soloTop, true);
+    assert.deepEqual(d.carico, rir ? { da: 100, a: 102.5 } : { da: 100, a: 97.5 });
+    assert.match(d.motivo, /le altre restano/);
   }
 });
 

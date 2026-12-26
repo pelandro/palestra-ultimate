@@ -12,7 +12,7 @@ import { sommaCarico } from './carico.js';
 import { confrontoTest } from './prestazione.js';
 import { recoverySummary, CAMPI_RECUPERO } from './recupero.js';
 import { METRICHE, confrontaValori } from './garmin.js';
-import { GRUPPI } from './catalog.js';
+import { MUSCOLI } from './muscoli.js';
 import { p } from './parametri.js';
 import { stimaSensata } from './stimabile.js';
 
@@ -63,14 +63,15 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
   const vol = volumeSvolto(svolte, exMap, from, to);
   out.volume = {
     serie: vol.serie, serieASettimana: round1(vol.serie / settimane), tonnellaggioKg: Math.round(svolte.reduce((t, w) => t + workoutSummary(w).volume, 0)),
-    gruppi: Object.entries(vol.gruppi).filter(([, g]) => g.dirette > 0).map(([k, g]) => ({ id: k, nome: GRUPPI[k] || (k === 'altro' ? 'Altro' : k), serie: g.dirette, serieASettimana: round1(g.dirette / settimane) })).sort((a, b) => b.serie - a.serie),
+    muscoli: Object.entries(vol.muscoli).map(([k, n]) => ({ id: k, nome: MUSCOLI[k], serie: n, serieASettimana: round1(n / settimane) })).sort((a, b) => b.serie - a.serie),
   };
   const sforziSerie = svolte.flatMap((w) => (w.entries || []).flatMap((e) => countedSets(e).map(rpeSerie).filter((v) => v != null)));
   const rpeSedute = svolte.map((w) => w.sessionRpe).filter((v) => v > 0);
   const durate = svolte.map((w) => w.durationMin).filter((v) => v > 0);
   out.sforzo = { rpeMedioSerie: sforziSerie.length ? round1(media(sforziSerie)) : null, serieConRpe: sforziSerie.length, rpeMedioSeduta: rpeSedute.length ? round1(media(rpeSedute)) : null, durataMediaMin: durate.length ? Math.round(media(durate)) : null };
 
-  // ---- esercizi: com'è cambiato il valore migliore tra la prima e l'ultima seduta del periodo (sempre la stessa metrica)
+  // ---- esercizi: com'è cambiato il valore migliore di ogni seduta tra le prime e le ultime del periodo (sempre la stessa metrica).
+  // (0.62) la media di tre sedute per parte: una prima o un'ultima seduta particolare da sola ribaltava il risultato
   const ids = new Set(); const saltati = new Map();
   for (const w of mie) for (const e of w.entries || []) { if (e.skipped) saltati.set(e.exerciseId, (saltati.get(e.exerciseId) || 0) + 1); else if (isCounted(w)) ids.add(e.exerciseId); }
   const esercizi = [];
@@ -81,7 +82,9 @@ export function resocontoPeriodo({ program, programs = [], workouts = [], events
     const r = { exerciseId: id, nome: ex.name, sedute: punti.length, saltato: saltati.get(id) || 0 };
     const sm = punti.length >= 2 ? seriesMetric(punti, ex.measure) : null;
     if (sm && sm.values.length >= 2) {
-      const primo = sm.values[0].v; const ultimo = sm.values[sm.values.length - 1].v;
+      const v = sm.values.map((x) => x.v);
+      const k = Math.min(p('resoconto.seduteConfronto'), Math.floor(v.length / 2));
+      const primo = media(v.slice(0, k)); const ultimo = media(v.slice(v.length - k));
       Object.assign(r, { metrica: sm.label, unita: sm.unit, primo: round1(primo), ultimo: round1(ultimo), delta: round1(ultimo - primo), pct: primo ? round1(((ultimo - primo) / primo) * 100) : null, serie: sm.values.map((x) => x.v) });
     }
     esercizi.push(r);
@@ -125,7 +128,7 @@ export function resocontoPerAI(r, { testoLibero = true } = {}) {
     program: r.scheda?.nome, goal: r.scheda?.obiettivo || undefined,
     period: { from: r.periodo.from, to: r.periodo.to, weeks: r.periodo.settimane },
     sessions: senzaVuoti({ completed: r.sedute.svolte, partial: r.sedute.parziali, skipped: r.sedute.saltate, planned: r.sedute.previste || undefined, plannedDone: r.sedute.previste ? r.sedute.previsteSvolte : undefined, adherencePct: r.sedute.costanzaPct ?? undefined, outsideProgram: r.sedute.fuoriScheda || undefined, perWeek: r.sedute.allaSettimana || undefined }),
-    volume: senzaVuoti({ workingSets: r.volume.serie, setsPerWeek: r.volume.serieASettimana, directSetsPerWeekByGroup: Object.fromEntries(r.volume.gruppi.map((g) => [g.id, g.serieASettimana])) }),
+    volume: senzaVuoti({ workingSets: r.volume.serie, setsPerWeek: r.volume.serieASettimana, setsPerWeekByMuscle: Object.fromEntries(r.volume.muscoli.map((g) => [g.id, g.serieASettimana])) }),
     effort: senzaVuoti({ avgSetRpe: r.sforzo.rpeMedioSerie, setsWithRpe: r.sforzo.serieConRpe || undefined, avgSessionRpe: r.sforzo.rpeMedioSeduta, avgSessionMin: r.sforzo.durataMediaMin }),
     exercises: r.esercizi.slice(0, 20).map((e) => senzaVuoti({ exerciseId: e.exerciseId, sessions: e.sedute, skipped: e.saltato || undefined, metric: e.metrica, unit: e.unita, first: e.primo, last: e.ultimo, changePct: e.pct ?? undefined })),
     skippedExercises: r.eserciziSaltati.map((e) => ({ exerciseId: e.exerciseId, times: e.volte })),

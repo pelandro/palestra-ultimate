@@ -7,10 +7,9 @@ import { MOTIVI_SOSTITUZIONE } from '../core/sostituzione.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { p } from '../core/parametri.js';
 import { describePlan } from '../core/programs.js';
-import { revisioneScheda, applicaVariazioni, MOTIVI_VARIAZIONE } from '../core/progressione.js';
-import { CAUSE } from '../core/stallo.js';
-import { faseDelGiorno } from '../core/fase.js';
-import { passoPer } from '../core/carichi.js';
+import { applicaVariazioni, MOTIVI_VARIAZIONE } from '../core/progressione.js';
+import { CAUSE, motivoProposta, AVVISO_DIFFUSO } from '../core/stallo.js';
+import { contestoScheda } from '../core/contestoDecisione.js';
 import { RUOLI, RUOLI_CONTINUI } from '../core/catalogoNucleo.js';
 import { dateStr } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
@@ -19,7 +18,7 @@ import { tenutaScheda, spintaPerStallo, DOVE } from '../core/tenuteProposte.js';
 import { avvisoFase } from './comuni.js';
 
 const AZIONI = {
-  aumenta: ['↑ Sali', 't-gym'], mantieni: ['= Resta', 't-gray'], riduci: ['↓ Scendi', 't-danger'], rientro: ['↺ Riparti', 't-info'], varia: ['⏸ Fermo', 't-info'], chiedi: ['? Da decidere', 't-info'], dati: ['… Pochi dati', 't-gray'],
+  aumenta: ['↑ Sali', 't-gym'], mantieni: ['= Resta', 't-gray'], riduci: ['↓ Scendi', 't-danger'], rientro: ['↺ Riparti', 't-info'], varia: ['⏸ Fermo', 't-info'], cala: ['↘ In calo', 't-danger'], chiedi: ['? Da decidere', 't-info'], dati: ['… Pochi dati', 't-gray'],
 };
 
 // Chiede il motivo di una variazione: obbligatorio, scelto tra quelli concreti e scritto in poche parole.
@@ -56,25 +55,25 @@ export async function view(ctx, { id }) {
   const exMap = new Map(exList.map((e) => [e.id, e]));
   const v = prog.active;
   const oggi = dateStr();
-  const fase = faseDelGiorno({ today: oggi, events, workouts });
-  const decisioni = revisioneScheda({ version: v, programId: prog.id, exMap, workouts, fase, oggi, interventi: prog.versions.flatMap((x) => x.changeLog || []), passo: (ex) => passoPer(ex, settings) });
+  const { decisioni, fase, interventi, faticaDiffusa } = contestoScheda({ program: prog, version: v, exMap, workouts, events, settings, oggi });
   const root = page({ title: 'Progressione', sub: prog.name, back: { href: `#/schede/${prog.id}`, label: 'Scheda' } });
   root.append(avvisoFase(fase.etichetta, fase.indicazione + (fase.note.length ? ` ${fase.note.join(' ')}` : '')));
   if (!workouts.some((w) => ['completata', 'parziale'].includes(w.status))) {
     root.append(empty('progressi', 'Ancora nessuna seduta svolta', 'Dopo almeno due sedute con carichi e sforzo registrati qui compaiono le indicazioni, esercizio per esercizio.'));
     return root;
   }
+  if (faticaDiffusa) root.append(notice('warn', AVVISO_DIFFUSO));
   // per decisione, non per seduta: la domanda è «che cosa devo cambiare?». Prima ciò che chiede una scelta, poi «Va bene così» (chiuso).
   const trova = (d) => { const sess = v.sessions.find((x) => x.id === d.sessionId); return { sess, pe: sess?.exercises.find((x) => x.id === d.peId) }; };
   const riga = (d, etichetta = true) => {
     const { sess, pe } = trova(d);
     return cell({ title: d.nome, sub: [sess?.name, etichetta ? null : describePlan({ ...pe, abbinato: false }, exMap.get(d.exerciseId)?.measure)].filter(Boolean).join(' · '), right: etichetta ? h('span', { class: 'tag' }, AZIONI[d.azione][0]) : null, onClick: () => dettaglio(d, pe, sess) });
   };
-  const daCambiare = ['varia', 'rientro', 'riduci', 'aumenta', 'chiedi'].flatMap((a) => decisioni.filter((d) => d.azione === a));
+  const daCambiare = ['cala', 'varia', 'rientro', 'riduci', 'aumenta', 'chiedi'].flatMap((a) => decisioni.filter((d) => d.azione === a));
   const vaBene = decisioni.filter((d) => d.azione === 'mantieni');
   const senzaDati = decisioni.filter((d) => d.azione === 'dati');
   // la tenuta adatta alla situazione, al massimo una (core/tenuteProposte.js): si applica solo con un tocco e un motivo
-  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi: prog.versions.flatMap((x) => x.changeLog || []), novita: fase.consentiAumenti !== false });
+  const tenuta = tenutaScheda({ version: v, programId: prog.id, exMap, profile: profilo, workouts, interventi, novita: fase.consentiAumenti !== false });
   if (tenuta) {
     root.append(section('Una tenuta da aggiungere', {}, list(cell({ title: tenuta.titolo, sub: tenuta.testo, onClick: () => applica(tenuta.variazione, tenuta.titolo, { suggerito: tenuta.sostegno, preselezionato: 'nuova-capacita' }) })),
       h('p', { class: 'foot mt-2' }, tenuta.sostegno)));
@@ -106,7 +105,7 @@ export async function view(ctx, { id }) {
   async function altreModifiche(d, pe, sessione) {
     const i = sessione.exercises.findIndex((x) => x.id === pe.id);
     const altre = v.sessions.filter((s) => s.id !== sessione.id);
-    const passoRecupero = 30;
+    const passoRecupero = p('variazione.passoRecuperoSec');
     const perche = { preselezionato: 'esigenze' };
     const scelte = [
       pe.repsMin != null && exMap.get(pe.exerciseId)?.categoria === 'forza' ? { label: 'Cambia fascia di ripetizioni', value: 'fascia', icon: 'regola' } : null,
@@ -122,7 +121,7 @@ export async function view(ctx, { id }) {
       const f = await chooseAction('Quale fascia?', fasce.map(([a, b]) => ({ label: `${a}–${b} ripetizioni`, value: `${a}-${b}` })), 'Il carico proposto si adegua da solo alla fascia nuova.');
       if (f) { const [a, b] = f.split('-').map(Number); await applica({ tipo: 'ripetizioni', peId: pe.id, repsMin: a, repsMax: b }, 'Cambia fascia di ripetizioni', perche); }
     }
-    if (cosa === 'piu' || cosa === 'meno') await applica({ tipo: 'recupero', peId: pe.id, restSec: (pe.restSec ?? settings.restDefaultSec) + (cosa === 'piu' ? passoRecupero : -passoRecupero) }, cosa === 'piu' ? 'Più recupero (+30 s)' : 'Meno recupero (−30 s)', perche);
+    if (cosa === 'piu' || cosa === 'meno') await applica({ tipo: 'recupero', peId: pe.id, restSec: (pe.restSec ?? settings.restDefaultSec) + (cosa === 'piu' ? passoRecupero : -passoRecupero) }, cosa === 'piu' ? `Più recupero (+${passoRecupero} s)` : `Meno recupero (−${passoRecupero} s)`, perche);
     if (cosa === 'prima' || cosa === 'dopo') await applica({ tipo: 'ordine', peId: pe.id, delta: cosa === 'prima' ? -1 : 1 }, 'Cambia posto nella seduta', perche);
     if (cosa === 'sposta') {
       const verso = altre.length === 1 ? altre[0].id : await chooseAction('In quale seduta?', altre.map((s) => ({ label: s.name, value: s.id })));
@@ -143,7 +142,7 @@ export async function view(ctx, { id }) {
       const continuo = RUOLI_CONTINUI.includes(d.ruolo);
       // la proposta dell'app contro lo stallo, se è una modifica della scheda: una sola, per prima, con il motivo già scritto
       const pr = d.proposta;
-      const daStallo = { suggerito: `Fermo da ${d.dettagli.length} sedute: ${d.causa ? CAUSE[d.causa].toLowerCase() : ''}`, preselezionato: 'stallo' };
+      const daStallo = { suggerito: motivoProposta(d), preselezionato: 'stallo' };
       if (pr?.tipo === 'serie') azioni.push(cell({ title: pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', sub: `Proposta · da ${pe.sets} a ${pe.sets + pr.delta}`, onClick: async () => { close(); await applica({ tipo: 'serie', peId: pe.id, delta: pr.delta }, pr.delta > 0 ? 'Aggiungi una serie' : 'Togli una serie', daStallo); } }));
       if (pr?.tipo === 'leggera' && prog.isCurrent) azioni.push(cell({ title: 'Prepara una settimana più leggera', sub: 'Proposta · la scheda resta com\'è', onClick: () => { close(); apriSettimana(ctx, { leggera: true }); } }));
       if (pr?.tipo === 'ripetizioni') azioni.push(cell({ title: `Passa a ${pr.repsMin === pr.repsMax ? pr.repsMax : `${pr.repsMin}–${pr.repsMax}`} ripetizioni`, sub: d.contatti ? 'Proposta · qualche salto in più' : 'Proposta · stesso esercizio, altra fascia', onClick: async () => { close(); await applica({ tipo: 'ripetizioni', peId: pe.id, repsMin: pr.repsMin, repsMax: pr.repsMax }, d.contatti ? 'Più salti' : 'Cambia fascia di ripetizioni', d.contatti ? { suggerito: 'Qualità mantenuta: qualche salto in più', preselezionato: 'nuova-capacita' } : daStallo); } }));

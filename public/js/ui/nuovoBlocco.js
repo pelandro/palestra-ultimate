@@ -10,12 +10,12 @@ import { dateStr } from '../core/dates.js';
 
 export async function apriNuovoBlocco(ctx, id) {
   const { repo } = ctx;
-  const [prog, workouts, esercizi, profilo, settings] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings()]);
+  const [prog, workouts, esercizi, profilo, settings, events] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents()]);
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const today = dateStr();
-  const { proposte, restano } = preparaNuovoBlocco({
+  const { proposte, restano, nota } = preparaNuovoBlocco({
     version: prog.active, programId: prog.id, exMap, workouts, today, interventi: prog.versions.flatMap((v) => v.changeLog || []),
-    attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [],
+    attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings,
   });
   const accese = new Set(proposte.map((x) => x.id));
   let settimane = bloccoValido(prog.blocco) ? prog.blocco.settimane : p('blocco.settimanePredefinite');
@@ -36,7 +36,7 @@ export async function apriNuovoBlocco(ctx, id) {
       section('Quanto dura?', {}, segmented(BLOCCHI_SETTIMANE.map((n) => [n, `${n} sett.`]), settimane, (v) => { settimane = v; }, 'Durata del blocco')),
       section('Che cosa cambia', { info: 'Si cambia poco e con un motivo: un esercizio che progredisce resta, anche per mesi. Spegni ciò che non ti convince.' },
         proposte.length ? list(...proposte.map((x) => cell({ title: x.titolo, sub: `${x.seduta} · ${x.perche}`, chevron: false, right: switchEl(true, (on) => { if (on) accese.add(x.id); else accese.delete(x.id); }, x.titolo) })))
-          : h('div', { class: 'card muted' }, 'Niente: non ci sono esercizi fermi da cambiare. Riparte la stessa scheda.')),
+          : h('div', { class: 'card muted' }, nota || 'Niente: non ci sono esercizi fermi da cambiare. Riparte la stessa scheda.')),
       restano.length ? section('Che cosa resta', {}, h('div', { class: 'card' }, h('p', null, restano.join(', ')), h('p', { class: 'foot mt-2' }, 'Carichi, note e storia continuano da dove sei.'))) : null);
   }, { label: 'Nuovo blocco' });
 }
