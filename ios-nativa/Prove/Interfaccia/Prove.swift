@@ -150,18 +150,38 @@ final class Flussi: Base {
         XCTAssert(app.buttons["salva"].exists || app.buttons["chiudi-foglio"].exists, "il pannello non si è aperto")
         app.buttons["chiudi-foglio"].tap(); pausa(0.8); sano("diario chiuso"); XCTAssert(app.tabBars.firstMatch.isHittable, "il pannello è rimasto aperto")
     }
-    /// I filmati della tecnica: l'elenco, due riprese affiancate, e senza fotocamera un messaggio invece di una schermata nera.
+    /// I filmati: l'elenco, due riprese affiancate, la velocità misurata davvero su un disco che si conosce, e senza fotocamera un messaggio.
     func testFilmati() {
-        apri("demo", filmati: true); vai("esercizi/pull_up"); let riga = testo("Filmati")
+        apri("demo", filmati: true); vai("esercizi/back_squat"); let riga = testo("Filmati")
         for _ in 0..<8 where !riga.isHittable { app.swipeUp(velocity: .slow) }
         tocca(riga, "Filmati"); XCTAssert(app.buttons["Riprendi"].waitForExistence(timeout: 6), "l'elenco dei filmati non si è aperto"); pausa(1.5)
-        foto("filmati-1")
-        XCTAssertEqual(app.cells.count, 2, "le due riprese non ci sono"); app.cells.firstMatch.tap(); pausa(1.5); foto("filmati-2-confronto")
-        tocca(app.buttons["Insieme"], "Insieme"); pausa(0.8); foto("filmati-3-partiti")
-        XCTAssert(app.buttons["Insieme"].waitForExistence(timeout: 8), "finita la ripresa il pulsante non torna"); fuori()
+        foto("filmati-1"); XCTAssertGreaterThanOrEqual(app.cells.count, 2, "le due riprese non ci sono"); app.cells.firstMatch.tap(); pausa(1.5)
+        foto("filmati-2-ripresa"); tocca(app.buttons["Misura la velocità"], "Misura la velocità")
+        let quadro = app.descendants(matching: .any)["fotogramma"]; XCTAssert(quadro.waitForExistence(timeout: 15), "la scelta del disco non si è aperta");
+        pausa(3)
+        print("DISCO proposto da solo: \(quadro.label)"); foto("filmati-3-disco")
+        if quadro.label != "Disco indicato" { quadro.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.297)).tap(); pausa(2) }
+        XCTAssertEqual(quadro.label, "Disco indicato"); foto("filmati-4-vicino"); tocca(app.buttons["Misura"], "Misura")
+        let veloce = testo("Più veloce"); XCTAssert(veloce.waitForExistence(timeout: 90), "la misura non è arrivata"); pausa(1); foto("filmati-5-velocita")
+        print("VELOCITÀ \(veloce.label) | \(testo("Ultima").label) | \(testo("Calo").label) | \(testo("Misura ").label)")
+        // 50 centimetri in 0,8 secondi sono 0,63 m/s; in 1,1 secondi 0,46
+        XCTAssert(["0,62", "0,63", "0,64", "0,65"].contains { veloce.label.contains($0) }, "velocità sbagliata: \(veloce.label)")
+        app.swipeUp(); pausa(0.8); foto("filmati-6-andamento"); let seconda = testo("Ripetizione 2"); tocca(seconda, "Ripetizione 2"); pausa(0.8)
+        XCTAssert(testo("Salita").exists, "i dettagli della ripetizione non si aprono"); XCTAssertFalse(testo("Ripetizione 3").exists, "ripetizioni di troppo")
+        foto("filmati-7-ripetizioni"); fuori(); fuori()
+        XCTAssert(app.buttons["Riprendi"].waitForExistence(timeout: 6), "non si torna all'elenco"); foto("filmati-8-elenco");
+        app.cells.element(boundBy: 1).tap()
+        pausa(1); tocca(app.buttons["Con quale confrontarla"], "Con quale confrontarla"); pausa(0.8)
+        let anno = Calendar.current.component(.year, from: Date().addingTimeInterval(-86_400 * 2))
+        tocca(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "\(anno)")).firstMatch, "l'altra ripresa"); pausa(1); foto("filmati-9-confronto")
+        tocca(app.buttons["Insieme"], "Insieme"); XCTAssert(app.buttons["Insieme"].waitForExistence(timeout: 15), "finita la ripresa il pulsante non torna");
+        fuori()
         app.buttons["Riprendi"].tap(); XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 6), "senza fotocamera non dice niente")
         app.alerts.buttons.firstMatch.tap(); tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("filmati chiusi")
-        XCTAssert(testo("Filmati").exists, "chiusi i filmati non si torna all'esercizio")
+        XCTAssert(testo("Filmati").exists, "chiusi i filmati non si torna all'esercizio"); vai("progressi/esercizio/back_squat");
+        let v = testo("Velocità del bilanciere")
+        for _ in 0..<8 where !v.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssert(v.exists, "la velocità non è nel diario"); foto("filmati-diario")
     }
     func testNavigazione() {
         apri("demo")

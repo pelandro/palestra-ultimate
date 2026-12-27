@@ -18,6 +18,7 @@ import { bloccoValido, chiusuraValida, dataChiusura, schedaConclusa, schedaRipre
 import { segnaChiuso } from '../core/suggerimenti.js';
 import { segnaRifiuti, segnaDetto, dimentica } from '../core/memoria.js';
 import { p as par } from '../core/parametri.js';
+import { misuraVelocita, unisciVelocita, TIPO_VELOCITA } from '../core/velocita.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
@@ -611,6 +612,31 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         const ids = (await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno').map((x) => x.id);
         await batch(ids.map((id) => ({ store: 'kv', delete: id })));
         return ids.length;
+      });
+    },
+    // ---- Velocità del bilanciere (core/velocita.js): un record per ripresa in `kv` (`vel-<momento della ripresa>`), solo numeri. Restano anche se
+    // il filmato si elimina dal telefono; rimisurare la stessa ripresa aggiorna il record. Restituisce quante ne ha scritte.
+    async salvaVelocita(exerciseId, misure) {
+      return exclusive(async () => {
+        const at = now();
+        const esistenti = new Map((await this.listVelocita({ withDeleted: true })).map((x) => [x.id, x]));
+        const nuove = (misure || []).map((x) => misuraVelocita(x, exerciseId)).filter(Boolean).map((x) => unisciVelocita(esistenti.get(x.id), x, at)).filter(Boolean);
+        await batch(nuove.map((x) => put('kv', x)));
+        return nuove.length;
+      });
+    },
+    async listVelocita({ exerciseId = null, withDeleted = false } = {}) {
+      return (await backend.getAll('kv')).filter((x) => x.tipo === TIPO_VELOCITA && (withDeleted || !x.deletedAt) && (!exerciseId || x.exerciseId === exerciseId))
+        .sort((a, b) => a.ripresa - b.ripresa);
+    },
+    // Una misura sbagliata si toglie e si può rimettere.
+    async eliminaVelocita(id, eliminata = true) {
+      return exclusive(async () => {
+        const x = await backend.get('kv', id);
+        if (x?.tipo !== TIPO_VELOCITA) return null;
+        const rec = { ...x, deletedAt: eliminata ? now() : null, updatedAt: now() };
+        await backend.put('kv', rec);
+        return rec;
       });
     },
     async listRecovery({ withDeleted = false } = {}) {

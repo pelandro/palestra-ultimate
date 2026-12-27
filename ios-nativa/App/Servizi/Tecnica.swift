@@ -269,7 +269,8 @@ private struct Confronto: View {
         }
         .onAppear {
             try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers); a.apri(primo.url)
-            if altro == nil { scegli(tutti.first { $0.data < primo.data }) }
+            // con il bilanciere prima di tutto si misura; il confronto è in alto a destra
+            if altro == nil, velocita == nil { scegli(tutti.first { $0.data < primo.data }) }
         }
         .onDisappear(perform: ferma)
     }

@@ -141,28 +141,42 @@ export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = 
     });
   }
   await repo.saveGarminGiorni(giorni);
+  // velocità misurate dal video: tre giorni con lo stesso carico, uno con più peso, una ripresa venuta male
+  const ripresa = (i, kg, medie, altro = {}) => ({
+    ripresa: Date.parse(`${addDays(oggi, -i)}T17:30:00.000Z`),
+    kg,
+    disco: 0.45,
+    fps: 240,
+    qualita: 'buona',
+    margine: 0.01,
+    ripetizioni: medie.map((media) => ({ media, picco: media * 1.6, corsa: 0.52, salita: 0.52 / media, discesa: 1.4, sosta: 0.1, lato: 0.04, certa: true })),
+    ...altro,
+  });
+  await repo.salvaVelocita('back_squat', [
+    ripresa(24, 80, [0.58, 0.56, 0.5]),
+    ripresa(17, 80, [0.6, 0.59, 0.55]),
+    ripresa(10, 80, [0.69, 0.66, 0.61]),
+    ripresa(10, 90, [0.44], { ripresa: Date.parse(`${addDays(oggi, -10)}T17:40:00.000Z`) }),
+    ripresa(3, 80, [0.4, 0.3], { qualita: 'scarsa', fps: 30 }),
+  ]);
   // una proposta di Claude da rivedere: la scheda di oggi con qualche differenza (una serie in meno, un esercizio nuovo, uno tolto)
-  const attive = prog.active.sessions
-    .slice(0, 2)
-    .map((x) => ({
-      name: x.name,
-      weekdays: x.weekdays,
-      exercises: x.exercises
-        .slice(0, 5)
-        .map((e, i) => ({
-          exerciseId: e.exerciseId,
-          sets: i === 1 ? Math.max(1, e.sets - 1) : e.sets,
-          repsMin: e.repsMin ?? undefined,
-          repsMax: e.repsMax ?? undefined,
-          durationMin: e.durationMin ?? undefined,
-          durationMax: e.durationMax ?? undefined,
-          rpe: e.rpe ?? undefined,
-          restSec: e.restSec ?? undefined,
-          perLato: e.perLato || undefined,
-          rationale: 'Serve a mantenere la forza in questa fase',
-          intent: 'Discesa controllata, salita veloce',
-        })),
-    }));
+  const attive = prog.active.sessions.slice(0, 2).map((x) => ({
+    name: x.name,
+    weekdays: x.weekdays,
+    exercises: x.exercises.slice(0, 5).map((e, i) => ({
+      exerciseId: e.exerciseId,
+      sets: i === 1 ? Math.max(1, e.sets - 1) : e.sets,
+      repsMin: e.repsMin ?? undefined,
+      repsMax: e.repsMax ?? undefined,
+      durationMin: e.durationMin ?? undefined,
+      durationMax: e.durationMax ?? undefined,
+      rpe: e.rpe ?? undefined,
+      restSec: e.restSec ?? undefined,
+      perLato: e.perLato || undefined,
+      rationale: 'Serve a mantenere la forza in questa fase',
+      intent: 'Discesa controllata, salita veloce',
+    })),
+  }));
   if (!attive[0].exercises.some((e) => e.exerciseId === 'pallof_press'))
     attive[0].exercises.push({
       exerciseId: 'pallof_press',

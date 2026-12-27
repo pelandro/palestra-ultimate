@@ -520,6 +520,17 @@ Limiti: tetti, percentuali e soglie di pratica sono scelte applicate ispirate ag
 - **La proposta è una sola ed è quella che Oggi mostrerebbe comunque** (gara vicina o proposta sulla scheda): il riepilogo non ne crea di nuove. Se non c'è, dice «Niente da cambiare».
 - In Oggi la riga compare la domenica, solo se non resta una seduta da fare, o il lunedì; un tocco la toglie.
 
+## Velocità del bilanciere (0.74)
+
+Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanciere`, metodo in `docs/NATIVA.md`); `core/velocita.js` conserva i numeri e li mette a confronto. È una **descrizione**: nessun giudizio sull'esecuzione, nessun massimale, nessuna modifica alla scheda, nessun punteggio di prontezza.
+
+- **Quali esercizi**: bilanciere o trap bar con carico e ripetizioni (`misurabile`). Non le tenute, non la landmine (il bilanciere gira attorno a un punto), non i manubri.
+- **Che cosa si salva**: un record per ripresa in `kv` (`vel-<momento della ripresa>`, `tipo: 'velocita'`), solo numeri: velocità media e massima, corsa, durate, carico, disco, fotogrammi al secondo, qualità, margine. Rimisurare la stessa ripresa aggiorna il record; una misura eliminata non torna da sola; il record resta anche se il filmato si cancella. Nessun cambio di `FORMATO`.
+- **Riassunto**: la ripetizione più veloce, l'ultima e il calo tra le due. Le ripetizioni in cui il disco era coperto si vedono ma non contano; se è coperta l'ultima, il calo non si calcola.
+- **Confronto**: solo con l'ultimo altro giorno, stesso esercizio e stesso carico scritto, e solo se nessuna delle due riprese è «scarsa». Sotto `velocita.differenza` (o sotto l'errore delle due riprese, se è più grande) si dice «come il …». Negli studi la stessa persona varia da sola di circa 0,06–0,11 m/s nella velocità media: la soglia è una scelta dentro questo intervallo.
+- **Perché nessun massimale**: le stime dalla velocità sbagliano in media del 9,8% e tendono a essere troppo alte (Greig 2023, `velocita1rm` nella banca dati).
+- **Che cosa dice il calo**: secondo Jukic 2023 (`velocita`) fermarsi con poco calo è meglio per salto e scatto, calare di più è meglio per la massa, la forza cresce in modo simile. L'app lo spiega ma **non propone una soglia di stop**: dipende da esercizio, carico e persona.
+
 ## Memoria: che cosa è successo e che cosa preferisci (0.66)
 
 `core/memoria.js`, approvato dall'utente. L'app usa ciò che è già registrato: niente di nuovo da scrivere. Ogni cosa imparata si vede e si toglie.
@@ -1110,6 +1121,7 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `giornata.registrazioniMin` | 5 | scelta applicata | Con meno di 5 registrazioni il «solito» non si conosce. |
 | `giornata.valoreBrutto` | 4 | scelta applicata | Una sensazione conta solo se è negativa in assoluto: 4 o 5 di stanchezza e indolenzimento, 1 o 2 di sonno e recupero (scala da 1 a 5). |
 | `giornata.sensazioniMin` | 2 | scelta applicata | Servono almeno 2 sensazioni peggiori del solito perché l'app chieda se togliere una serie agli esercizi secondari: una sola è normale variabilità. |
+| `velocita.differenza` | 0,08 | scelta applicata | Tra due giorni, a parità di carico, la velocità del bilanciere si dice cambiata solo da 0,08 m/s in su: la stessa persona varia da sola di circa 0,06–0,11 m/s. |
 | `giornata.sensazioniSenzaStoria` | 3 | scelta applicata | Senza abbastanza registrazioni per conoscere il «solito» ne servono 3 su 4 negative. |
 
 ## Che cosa dicono le ricerche (e che cosa no)

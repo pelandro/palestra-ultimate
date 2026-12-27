@@ -1,5 +1,13 @@
 # Cronologia delle modifiche
 
+## 0.74.0
+
+- **Velocità del bilanciere**: riprendi una serie di lato e l'app segue il disco fotogramma per fotogramma. Per ogni ripetizione dice velocità media e massima, corsa, durata di salita e discesa, dove rallenta; per la serie, la più veloce e il calo. Vale per gli esercizi con bilanciere e trap bar.
+- **Fotocamera nuova**: fino a 240 fotogrammi al secondo dove il telefono lo permette, posa breve, fuoco ed esposizione bloccati durante la ripresa, livella e consigli su dove mettere il telefono.
+- **Quanto fidarsi**: ogni misura dichiara la sua qualità, che cosa l'ha disturbata e di quanto può sbagliare. Le riprese scarse non entrano nei confronti.
+- **In seduta** si parte dal menu «⋯» dell'esercizio, con carico e seduta già collegati; nella pagina dell'esercizio c'è l'andamento a parità di carico. I numeri vanno nel backup, i filmati restano sul telefono.
+- L'app non ricava un massimale dalla velocità, non giudica l'esecuzione e non cambia la scheda.
+
 ## 0.73.0
 
 - **La tua settimana**: la domenica a cose fatte, o il lunedì, una riga in Oggi apre una pagina breve: che cosa hai fatto, che cosa è cambiato, l'unica proposta per la settimana dopo. Si apre anche dalla settimana nel Calendario e si spegne nelle Impostazioni.

@@ -34,6 +34,7 @@ import { equipmentText } from '../../../public/js/ui/comuni.js';
 import { sottoTitolo } from '../../../public/js/ui/elencoEsercizi.js';
 import { miniatura, unisci } from '../vista/base.js';
 import { datiEsercizio } from './progressi.js';
+import { filma, misurabile } from './velocita.js';
 import * as B from '../blocchi.js';
 
 const nomi = (l) => l.map((m) => MUSCOLI[m] || m).join(', ');
@@ -118,8 +119,6 @@ const video = (ctx, ex, altre = []) =>
     },
     ...altre,
   );
-// I propri filmati: si aprono in una schermata del telefono e restano lì. L'app non li guarda: chi giudica è l'utente.
-export const filmaTecnica = (ctx, ex) => ctx.nativo('filmati', { esercizio: ex.id, nome: ex.name });
 const caratteristiche = (ex) =>
   [
     `Tipo: ${CATEGORIE[ex.categoria] || ex.categoria}`,
@@ -634,9 +633,13 @@ async function comeSiFa(ctx, ex, all) {
         icona: 'ripresa',
         tinta: 'gym',
         titolo: 'Filmati',
-        sotto: filmati ? 'Riguardali e mettine due a confronto' : "Riprenditi e confronta una ripresa con l'altra",
+        sotto: misurabile(ex)
+          ? 'Riguardati e misura la velocità del bilanciere'
+          : filmati
+            ? 'Riguardali e mettine due a confronto'
+            : "Riprenditi e confronta una ripresa con l'altra",
         valore: filmati ? String(filmati) : null,
-        azione: () => filmaTecnica(ctx, ex).then(ctx.render),
+        azione: () => filma(ctx, ex).then(ctx.render),
       }),
     ),
     gruppi.length

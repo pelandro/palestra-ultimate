@@ -4,7 +4,7 @@
 
 ## 1. In breve
 
-- La banca dati raccoglie **247 studi**, **68 regole** e **14 profili**, dall'Ultimate alla salute generale. 205 risultano leggibili gratis per intero (dato di Europe PMC e OpenAlex); degli altri è gratuito il riassunto.
+- La banca dati raccoglie **251 studi**, **69 regole** e **14 profili**, dall'Ultimate alla salute generale. 209 risultano leggibili gratis per intero (dato di Europe PMC e OpenAlex); degli altri è gratuito il riassunto.
 - **Prima le regole generali, poi lo sport.** Forza, massa, salti, sprint, recupero e prevenzione hanno molte prove solide. Lo sport o l'obiettivo decide quali contano di più e quanto spazio dare a ciascuna.
 - **Per l'Ultimate**, con prove che arrivano in gran parte da sport simili, la scheda più sostenuta è: due giorni di gambe con forza e salti insieme, frenate e tagli, prevenzione di coscia, inguine, ginocchio e caviglia, una parte alta equilibrata con la spalla, resistenza soprattutto in campo.
 - **Per chi vuole solo stare bene** bastano due sedute a settimana da 30–60 minuti più attività aerobica. Costanza e semplicità contano più dei dettagli.
@@ -33,7 +33,7 @@
 
 **Limiti da tenere a mente**
 
-- 26 studi sono stati letti **per intero**, tra cui quelli che pesano di più sulle schede; 8 in parte, gli altri nel riassunto. Nella banca dati è scritto per ciascuno.
+- 27 studi sono stati letti **per intero**, tra cui quelli che pesano di più sulle schede; 9 in parte, gli altri nel riassunto. Nella banca dati è scritto per ciascuno.
 - Le prove dirette sull'Ultimate descrivono partite e infortuni. Gli studi di allenamento sono pochi, piccoli e quasi sempre senza un gruppo di confronto. Il resto viene da calcio, pallamano, basket e rugby a 7: è un paragone ragionato.
 - Dolore, infortuni e malattie vanno affrontati con un medico o un fisioterapista.
 
@@ -197,6 +197,14 @@ Usare le ripetizioni di margine o l'RPE per decidere il carico funziona almeno q
 - *Quanto:* Se lo sforzo è 2 punti sopra l'obiettivo, si scende di carico in quella seduta.
 - *Limiti:* La regola dei 2 punti è una scelta pratica.
 - *Fonti:* [Larsen et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7810043/), [Wang et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12870409/), [Bastos et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11127506/), [Jukic et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9807551/).
+
+**La velocità del bilanciere descrive, non decide** · ●●○ · Dipende
+
+A parità di carico e spingendo sempre forte, un bilanciere più veloce è un buon segno. Quanto rallenta in una serie dice quanta fatica si accumula: fermarsi prima aiuta di più salto e scatto, rallentare di più aiuta un po' la massa, la forza cresce in modo simile.
+
+- *Quanto:* Due giorni si dicono diversi solo con almeno 0,08 m/s di differenza; nessun massimale ricavato dalla velocità.
+- *Limiti:* La soglia di 0,08 m/s è una scelta pratica. Gli studi sulla precisione riguardano altre app: la nostra è stata provata su filmati costruiti, non contro un laboratorio.
+- *Fonti:* [Renner et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11575817/), [Pueo et al. 2021](https://doi.org/10.3390/s21030925), [Jukic et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9807551/), [Wang et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12870409/), [Greig et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10432349/), [Claassen et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13542044/).
 
 **Alleggerire quando serve, non fermarsi** · ●○○ · Dipende
 

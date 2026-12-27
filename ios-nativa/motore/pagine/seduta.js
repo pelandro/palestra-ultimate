@@ -49,7 +49,8 @@ import { obiettivoAttuale, applicaObiettivo, scriviObiettivo, prefissoObiettivo,
 import { setText, effortText } from '../../../public/js/ui/comuni.js';
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
 import { stato, gradini, serieBreve } from '../vista/base.js';
-import { scegliEsercizio, scegliSostituto, infoEsercizio, filmaTecnica } from './esercizi.js';
+import { scegliEsercizio, scegliSostituto, infoEsercizio } from './esercizi.js';
+import { filma, misurabile, rigaVelocita } from './velocita.js';
 import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
 import { correzioneOggi, annullaCorrezione } from '../../../public/js/core/correzioneSerie.js';
 import { allineaSalute } from './salute.js';
@@ -650,6 +651,7 @@ function schermata(ctx, S) {
         ? { etichetta: `Superset ${comp.primo ? 'A1' : 'A2'}`, testo: `${comp.primo ? 'poi' : 'dopo'} ${comp.altro.exerciseName}, un solo recupero` }
         : null,
       mia: settings.noteEsercizi?.[e.exerciseId] || null,
+      velocita: rigaVelocita(S.velocita, e.exerciseId, w.id),
       alPostoDi: e.replacedFrom ? `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}` : null,
       piano: descritta(e),
       scopo: e.plan?.intent || null,
@@ -791,6 +793,14 @@ function schermata(ctx, S) {
   }
 
   // ---- menu
+  // Il carico è quello della serie che si sta per filmare: la prossima da fare, altrimenti l'ultima fatta.
+  async function misuraVelocita(e, ex) {
+    const lavoro = visibleSets(e).filter((s) => !s.warmup);
+    const serie = lavoro.find((s) => !s.done) || lavoro.at(-1);
+    await filma(ctx, ex, { kg: serie?.load > 0 && !serie.autoBodyweight ? serie.load : null, seduta: w.id, subito: true });
+    S.velocita = await repo.listVelocita();
+    ridisegna();
+  }
   async function menuEsercizio(e0) {
     const e = esercizio(S, e0.id);
     const ex = exMap.get(e.exerciseId);
@@ -802,7 +812,11 @@ function schermata(ctx, S) {
     };
     return ctx.scegli(e.exerciseName, [
       ex ? { etichetta: 'Come si esegue (video e istruzioni)', icona: 'video', fn: () => infoEsercizio(ctx, ex) } : null,
-      ex ? { etichetta: 'Filma la tua tecnica', icona: 'ripresa', fn: () => filmaTecnica(ctx, ex) } : null,
+      ex
+        ? misurabile(ex)
+          ? { etichetta: 'Misura la velocità con un video', icona: 'velocita', fn: () => misuraVelocita(e, ex) }
+          : { etichetta: 'Filma la tua tecnica', icona: 'ripresa', fn: () => filma(ctx, ex) }
+        : null,
       { etichetta: 'Sostituisci esercizio (attrezzo occupato?)', icona: 'scambia', fn: () => sostituisci(e) },
       {
         etichetta: settings.noteEsercizi?.[e.exerciseId] ? 'Modifica la tua nota' : 'Scrivi una nota per questo esercizio',

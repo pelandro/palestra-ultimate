@@ -567,7 +567,8 @@ private struct Spiegato: View {
                         "La velocità è quella media di ogni salita, da quando il bilanciere parte a quando si ferma. Ho guardato \(Int(misura.fps.rounded())) fotogrammi al secondo."
                     )
                     Text(
-                        "Il calo va dalla ripetizione più veloce all'ultima. Descrive quanto ha rallentato la serie: non dice quante ripetizioni ti restavano.")
+                        "Il calo va dalla ripetizione più veloce all'ultima. Negli studi fermarsi con poco calo aiuta di più salto e scatto, rallentare di più aiuta un po' la massa e la forza cresce in modo simile. Non dice quante ripetizioni ti restavano."
+                    )
                     Text("Due sedute si confrontano solo a parità di esercizio, carico e intenzione di spingere forte. Piccole differenze sono normali.")
                     Text("La potenza riguarda solo il bilanciere: negli squat e nei salti sposti anche il tuo corpo, che qui non si conta.")
                 }

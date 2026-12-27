@@ -303,6 +303,7 @@ export const PARAMETRI = {
   'giornata.valoreBrutto': { v: 4, fonte: 'scelta', nota: "Una sensazione conta solo se è negativa in assoluto: 4 o 5 di stanchezza e indolenzimento, 1 o 2 di sonno e recupero (scala da 1 a 5)." },
   'giornata.sensazioniMin': { v: 2, fonte: 'scelta', nota: "Servono almeno 2 sensazioni peggiori del solito perché l'app chieda se togliere una serie agli esercizi secondari: una sola è normale variabilità." },
   'giornata.sensazioniSenzaStoria': { v: 3, fonte: 'scelta', nota: "Senza abbastanza registrazioni per conoscere il «solito» ne servono 3 su 4 negative." },
+  'velocita.differenza': { v: 0.08, fonte: 'scelta', nota: "Tra due giorni, a parità di carico, la velocità del bilanciere si dice cambiata solo se la differenza è di almeno 0,08 m/s (o più, se le due riprese erano meno precise): negli studi la stessa persona varia da sola di circa 0,06–0,11 m/s." },
   'test.recuperoTraProveSec': { v: 120, fonte: 'scelta', nota: "Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare)." },
 };
 

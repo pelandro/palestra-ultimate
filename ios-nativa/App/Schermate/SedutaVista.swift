@@ -219,6 +219,7 @@ struct EsercizioInSeduta: View {
                     "L'ultima volta, \(e["ultimaVolta"]["quando"].testo ?? ""): \(u)")
             }
             if let n = e["mia"].testo { Label(n, systemImage: "note.text").font(.footnote).foregroundStyle(Color.testo2) }
+            if let v = e["velocita"].testo { Label(v, systemImage: "speedometer").font(.footnote).foregroundStyle(Color.testo2) }
             if let c = e["criterio"].testo { Text(c).font(.footnote).foregroundStyle(Color.testo2) }
             if let t = e["saltato"].testo { Text(t).font(.subheadline).foregroundStyle(Color.testo2) }
             if e["chiedeCambio"].esiste { Bottone(b: ["etichetta": e["chiedeCambio"]["testo"], "azione": e["chiedeCambio"]["azione"], "piccolo": true]) }

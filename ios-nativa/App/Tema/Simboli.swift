@@ -18,7 +18,8 @@ enum Simboli {
         "fiamma": "flame.fill", "fulmine": "bolt.fill", "tendenza": "chart.line.uptrend.xyaxis", "medaglia": "medal.fill", "suono": "speaker.wave.2.fill",
         "luogo": "mappin.and.ellipse",
         "orologio": "clock.fill", "lista": "list.bullet", "anelli": "circle.circle", "cuore": "heart.fill", "polso": "applewatch", "salto": "arrow.up.to.line",
-        "core": "figure.core.training", "scudo": "checkmark.shield.fill", "mobilita": "figure.flexibility", "tenuta": "hand.raised.fill"
+        "core": "figure.core.training", "scudo": "checkmark.shield.fill", "mobilita": "figure.flexibility", "tenuta": "hand.raised.fill",
+        "velocita": "speedometer"
     ]
     static let categorie = [
         "forza": "schede", "potenza": "fiamma", "pliometria": "salto", "core": "core", "prevenzione": "scudo", "mobilita": "mobilita",
