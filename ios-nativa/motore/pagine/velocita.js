@@ -109,10 +109,14 @@ const pannello = (ctx, m, misure) =>
 
 // Nella pagina dell'esercizio, «I tuoi dati».
 export async function sezioneVelocita(ctx, ex, conResto) {
-  if (misurabile(ex)) await raccogli(ctx, ex);
+  const { stato: st } = ctx;
+  // una volta per schermata: ciò che è stato misurato e non ancora raccolto (app chiusa in mezzo)
+  if (misurabile(ex) && !st.raccolte) {
+    st.raccolte = true;
+    await raccogli(ctx, ex);
+  }
   const misure = await ctx.repo.listVelocita({ exerciseId: ex.id });
   if (!misure.length) return null;
-  const { stato: st } = ctx;
   const carichi = perCarico(misure);
   if (!carichi.some((c) => c.kg === st.vel)) st.vel = carichi[0]?.kg ?? null;
   const ora = carichi.find((c) => c.kg === st.vel);

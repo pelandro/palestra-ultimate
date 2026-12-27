@@ -9,8 +9,6 @@ struct Velocita: View {
     let esercizio: String
     let filmato: Filmati.Filmato
     let filmati: Filmati
-    var kg: Double?
-    var seduta: String?
     @StateObject private var m = Modello()
     var body: some View {
         Group {
@@ -32,7 +30,7 @@ struct Velocita: View {
             }
         }
         .background(Color.fondo).navigationTitle("Velocità").navigationBarTitleDisplayMode(.inline)
-        .task { await m.apri(filmato, filmati, esercizio, kg: kg, seduta: seduta) }
+        .task { await m.apri(filmato, filmati, esercizio) }
         .onDisappear { m.lascia() }
     }
 
@@ -63,11 +61,10 @@ struct Velocita: View {
     var url: URL? { filmato?.url }
     var peso: Double? { Numeri.leggi(kg).flatMap { $0 > 0 && $0 < 1000 ? $0 : nil } }
 
-    func apri(_ f: Filmati.Filmato, _ fi: Filmati, _ esercizio: String, kg proposto: Double?, seduta: String?) async {
+    func apri(_ f: Filmati.Filmato, _ fi: Filmati, _ esercizio: String) async {
         guard ripresa == nil else { return }; filmato = f; filmati = fi; self.esercizio = esercizio; scheda = fi.scheda(f)
         diametro = scheda.diametro ?? (UserDefaults.standard.object(forKey: "disco-\(esercizio)") as? Double) ?? 0.45
-        if let k = scheda.kg ?? (scheda.misura == nil ? proposto : nil) { kg = Numeri.scrivi(k) }
-        if scheda.seduta == nil, scheda.misura == nil { scheda.seduta = seduta }
+        if let k = scheda.kg { kg = Numeri.scrivi(k) }
         do {
             let r = try await Misuratore.apri(f.url); ripresa = r; leggera = r.fps < 70 && max(r.larghezza, r.altezza) <= 1300
             if scheda.misura != nil { fase = .esito } else { await mostra(da: 0) }

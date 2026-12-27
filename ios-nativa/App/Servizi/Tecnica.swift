@@ -12,7 +12,7 @@ struct Tecnica: View {
     let filmati: Filmati
     /// L'esercizio si fa con un bilanciere che sale e scende: si può misurare.
     var misurabile = false
-    /// Il carico e la seduta di adesso, se si arriva da lì.
+    /// Il carico e la seduta di adesso, se si arriva da lì: valgono solo per ciò che si riprende ora.
     var kg: Double?
     var seduta: String?
     /// Apre subito la fotocamera.
@@ -20,6 +20,7 @@ struct Tecnica: View {
     enum Tappa: Hashable { case guarda(Filmati.Filmato), misura(Filmati.Filmato) }
     @State private var tappe: [Tappa] = []
     @State private var voci: [Filmati.Filmato] = []
+    @State private var schede: [String: SchedaRipresa] = [:]
     @State private var riprende = false
     @State private var scelto: PhotosPickerItem?
     @State private var carica = false
@@ -44,7 +45,7 @@ struct Tecnica: View {
                 } else {
                     Section {
                         ForEach(voci) { f in
-                            NavigationLink(value: Tappa.guarda(f)) { Riga(f: f, scheda: filmati.scheda(f)) }
+                            NavigationLink(value: Tappa.guarda(f)) { Riga(f: f, scheda: schede[f.id] ?? SchedaRipresa()) }
                                 .swipeActions { Button("Elimina", role: .destructive) { via = f } }
                                 .contextMenu {
                                     if misurabile { Button("Misura la velocità", systemImage: "speedometer") { tappe.append(.misura(f)) } }
@@ -63,10 +64,10 @@ struct Tecnica: View {
             .navigationDestination(for: Tappa.self) { t in
                 switch t {
                 case .guarda(let f):
-                    Confronto(primo: f, tutti: voci, velocita: misurabile ? (filmati.scheda(f).misura == nil ? "Misura la velocità" : "Velocità") : nil) {
+                    Confronto(primo: f, tutti: voci, velocita: misurabile ? (schede[f.id]?.misura == nil ? "Misura la velocità" : "Velocità") : nil) {
                         tappe.append(.misura(f))
                     }
-                case .misura(let f): Velocita(esercizio: esercizio, filmato: f, filmati: filmati, kg: kg, seduta: seduta)
+                case .misura(let f): Velocita(esercizio: esercizio, filmato: f, filmati: filmati)
                 }
             }
             .navigationTitle(nome).navigationBarTitleDisplayMode(.inline)
@@ -86,7 +87,8 @@ struct Tecnica: View {
             }
             .fullScreenCover(isPresented: $riprende, onDismiss: leggi) {
                 Fotocamera(misurabile: misurabile) { url, scheda, misura in
-                    if let f = aggiungi(url, quando: Date()) { try? filmati.scrivi(scheda, f); if misura { tappe = [.misura(f)] } }
+                    guard let f = aggiungi(url, quando: Date()) else { return }; var s = scheda; s.kg = kg; s.seduta = seduta
+                    try? filmati.scrivi(s, f); if misura { tappe = [.misura(f)] }
                 }
             }
             .onChange(of: scelto) { importa() }
@@ -120,9 +122,11 @@ struct Tecnica: View {
         .tint(Color.testo).onAppear {
             leggi(); if subito, !aperta { aperta = true; inizia() }
         }
-        .onChange(of: tappe) { if tappe.isEmpty { leggi() } }
+        .onChange(of: tappe) { leggi() }
     }
-    private func leggi() { voci = filmati.elenco(esercizio) }
+    private func leggi() {
+        voci = filmati.elenco(esercizio); schede = Dictionary(uniqueKeysWithValues: voci.map { ($0.id, filmati.scheda($0)) })
+    }
     /// Le velocità misurate, solo numeri, per il diario dell'app: restano lì anche se il filmato si elimina.
     static func misure(_ esercizio: String, _ filmati: Filmati) -> Json {
         .lista(
