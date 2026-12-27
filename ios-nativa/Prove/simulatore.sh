@@ -43,7 +43,7 @@ for GIRO in "$@"; do
   if [ $E -ne 0 ] && ! grep -q "^Test Case .* started" "$F/$GIRO.log"; then echo "Il simulatore non era pronto: riprovo."; sleep 20; prova; E=$?; fi
   kill $GUARDA 2>/dev/null; [ $E -ne 0 ] && ESITO=1
   echo "== $GIRO: $([ $E = 0 ] && echo superato || echo FALLITO) in $(( $(date +%s) - INIZIO )) s, $(uptime | sed 's/.*load/load/')"
-  grep -E "Test Case .*(passed|failed)|error:|ACCESSIBILITA|VUOTA|Fatal error|crashed" "$F/$GIRO.log" | sort -u | cut -c1-300 | head -60
+  grep -E "Test Case .*(passed|failed)|error:|ACCESSIBILITA|VUOTA|ATTESA|VELOCITÀ|CONSIGLIO|DISCO|Fatal error|crashed" "$F/$GIRO.log" | sort -u | cut -c1-300 | head -60
 done
 xcrun simctl spawn "$ID" log show --last 60m --style compact --predicate 'subsystem == "it.palestraultimate.app" OR ((process == "linkd" OR process == "SpringBoard" OR process == "chronod" OR process == "liveactivitiesd") AND eventMessage CONTAINS[c] "SaltaRecupero")' > "$F/registro.log" 2>/dev/null; grep -E "ripartita|pulsanti|error" "$F/registro.log" | tail -25 | cut -c1-200
 cp -r "$HOME/Library/Logs/DiagnosticReports" "$F/arresti" 2>/dev/null

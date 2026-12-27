@@ -16,7 +16,7 @@ import XCTest
         ]
         app.launchArguments = argomenti + (ambiente["TESTO"].map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launch()
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 30) || app.buttons["fatta"].exists, "l'app non è partita")
+        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: filmati || ripresa ? 120 : 30) || app.buttons["fatta"].exists, "l'app non è partita")
     }
     /// Come un collegamento toccato altrove: l'app resta aperta (`app.open` la riavvierebbe ogni volta).
     func vai(_ via: String) {
@@ -26,6 +26,15 @@ import XCTest
         }
     }
     func pausa(_ s: Double) { Thread.sleep(forTimeInterval: s) }
+    /// Una misura dal video dura quanto il Mac è occupato: si aspetta finché va avanti, si scrive quanto ci mette, e se non arriva resta una foto.
+    func arriva(_ e: XCUIElement, _ che: String, entro: Double = 240, file: StaticString = #filePath, line: UInt = #line) {
+        let da = Date(); while !e.exists, Date().timeIntervalSince(da) < entro { pausa(2) }
+        let secondi = Int(Date().timeIntervalSince(da)); print("ATTESA \(che): \(secondi) s, \(e.exists ? "arrivato" : "NON arrivato")")
+        if !e.exists {
+            foto("manca-\(che)"); let scritte = app.staticTexts.allElementsBoundByIndex.prefix(25).map(\.label)
+            XCTFail("\(che) non è arrivato in \(secondi) secondi. Sullo schermo: \(scritte)", file: file, line: line)
+        }
+    }
     func foto(_ nome: String) {
         guard let c = ambiente["FOTO"] else { return }
         try? XCUIScreen.main.screenshot().pngRepresentation.write(
@@ -166,7 +175,7 @@ final class Flussi: Base {
         print("DISCO proposto da solo: \(quadro.label)"); foto("filmati-3-disco")
         if quadro.label != "Disco indicato" { quadro.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.297)).tap(); pausa(2) }
         XCTAssertEqual(quadro.label, "Disco indicato"); foto("filmati-4-vicino"); tocca(app.buttons["Misura"], "Misura")
-        let veloce = testo("Più veloce"); XCTAssert(veloce.waitForExistence(timeout: 90), "la misura non è arrivata"); pausa(1); foto("filmati-5-velocita")
+        let veloce = testo("Più veloce"); arriva(veloce, "misura"); pausa(1); foto("filmati-5-velocita")
         print("VELOCITÀ \(veloce.label) | \(testo("Ultima").label) | \(testo("Calo").label) | \(testo("Misura ").label)")
         // 50 centimetri in 0,8 secondi: tra l'inizio e la fine della salita, come li contano gli studi, 0,67 m/s
         XCTAssert(["0,66", "0,67", "0,68", "0,69"].contains { veloce.label.contains($0) }, "velocità sbagliata: \(veloce.label)")
@@ -194,7 +203,7 @@ final class Flussi: Base {
         let quadro = app.descendants(matching: .any)["fotogramma"]; XCTAssert(quadro.waitForExistence(timeout: 20), "la scelta del disco non si è aperta")
         pausa(3); if quadro.label != "Disco indicato" { quadro.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.297)).tap(); pausa(2) }
         tocca(app.buttons["Misura"], "Misura"); let consiglio = app.descendants(matching: .any)["consiglio"]
-        XCTAssert(consiglio.waitForExistence(timeout: 90), "il consiglio non è arrivato"); pausa(1); foto("consiglio-1"); print("CONSIGLIO \(consiglio.label)")
+        arriva(testo("Più veloce"), "misura"); arriva(consiglio, "consiglio", entro: 20); pausa(1); foto("consiglio-1"); print("CONSIGLIO \(consiglio.label)")
         let segna = testo("Segna la serie: 80 kg × 4"); XCTAssert(segna.exists, "la serie non si può segnare da qui"); tocca(app.buttons["8"], "Fatica 8")
         pausa(1); tocca(segna, "Segna la serie"); pausa(1); foto("consiglio-2-segnata"); print("CONSIGLIO \(consiglio.label)")
         let usa = testo("Usa 82,5 kg"); tocca(usa, "Usa 82,5 kg"); pausa(1); foto("consiglio-3-applicato")
@@ -206,7 +215,7 @@ final class Flussi: Base {
         app.swipeUp(); pausa(1.5); foto("consiglio-7-partenze"); tocca(app.buttons["Fine"], "Fine"); pausa(1.5); sano("ritorno alla seduta")
         XCTAssert(testo("1 serie fatte su").waitForExistence(timeout: 6), "la serie segnata dal video non è nella seduta"); foto("consiglio-8-seduta")
         // la serie dopo: stesso disco nello stesso posto, nessuna domanda
-        riprendi(); XCTAssert(testo("Ho seguito lo stesso disco").waitForExistence(timeout: 90), "la seconda serie non si è misurata da sola"); pausa(1)
+        riprendi(); arriva(testo("Ho seguito lo stesso disco"), "seconda-misura"); pausa(1)
         foto("consiglio-9-seconda"); XCTAssert(testo("Segna la serie: 82,5 kg").exists, "la seconda serie non ha il peso nuovo")
         tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("fine")
     }
