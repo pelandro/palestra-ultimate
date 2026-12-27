@@ -1,15 +1,11 @@
 name: Verifica
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled] # «labeled»: l'etichetta test-chromium avvia anche la prova secondaria
   push:
     branches: [main]
-  schedule:
-    - cron: '23 4 * * 1' # ogni lunedì: prova completa anche con Chromium
-  workflow_dispatch:
+  workflow_dispatch: # Actions → Verifica → Run workflow: è l'unico modo di avviare anche le prove nel browser
 jobs:
   test:
-    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,37 +15,16 @@ jobs:
       # Nessuna dipendenza da installare: i test usano solo Node.
       - run: npm test
 
-  # Le prove nel browser riguardano solo la PWA: girano se cambia public/ (comprese le regole condivise con l'app nativa), se cambiano le
-  # prove o questo flusso, ogni lunedì e a richiesta. Se il confronto non riesce si prova tutto.
-  cambia:
-    runs-on: ubuntu-latest
-    outputs:
-      web: ${{ steps.confronto.outputs.web }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: confronto
-        env:
-          PRIMA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          WEB=si
-          if [ -n "$PRIMA" ] && FILE=$(git diff --name-only "$PRIMA...HEAD"); then
-            grep -qE '^(public/|tools/|package\.json$|\.github/workflows/verifica\.yml$)' <<< "$FILE" || WEB=no
-          fi
-          echo "La PWA è cambiata: $WEB"; echo "web=$WEB" >> "$GITHUB_OUTPUT"
-
   # Prove nel browser con DUE motori, in due lavori separati: l'esito di WebKit e quello di Chromium si leggono distintamente.
-  # WebKit è il motore PRINCIPALE: gira a ogni modifica della PWA. Chromium è SECONDARIO: gira dopo l'unione in main, ogni lunedì, a richiesta
-  # (Actions → Verifica → Run workflow) e sulle pull request con l'etichetta «test-chromium» (per i cambiamenti maggiori).
+  # Riguardano solo la PWA, non più in uso: girano SOLO A RICHIESTA (Actions → Verifica → Run workflow), mai da sole.
+  # WebKit è il motore principale, Chromium il secondario.
   # Playwright solo per questa verifica: non entra in package.json né nell'app.
   # WebKit di Playwright è il motore di Safari, non Safari né un iPhone fisico: non sostituisce la prova su un iPhone vero.
 
   # WebKit (principale): prova completa a più dimensioni di schermo, tema chiaro e scuro, offline, backup; prova «da iPhone»
   # (profili iPhone, gesti, tastiera, area sicura, timer, schermate); aggiornamento reale (dati intatti da main).
   browser-webkit:
-    needs: cambia
-    if: github.event.action != 'labeled' && needs.cambia.outputs.web == 'si'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -85,8 +60,7 @@ jobs:
 
   # Chromium (secondario). Il nome del lavoro resta «browser» per non cambiare il nome del controllo già esistente.
   browser:
-    needs: cambia
-    if: (github.event_name != 'pull_request' && needs.cambia.outputs.web == 'si') || contains(github.event.pull_request.labels.*.name, 'test-chromium')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

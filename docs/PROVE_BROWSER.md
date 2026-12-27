@@ -1,6 +1,6 @@
 # Prove nel browser: WebKit (principale) e Chromium (secondario)
 
-**WebKit è il motore principale**: i comandi senza indicazione (`npm run test:browser`, `test:iphone`, `test:aggiornamento`) lo usano e in CI gira a ogni modifica della PWA. **Chromium è secondario**: serve a scoprire differenze di motore, non a ogni modifica. Si lancia a mano per i cambiamenti maggiori (`test:browser:chromium`, `test:iphone:chromium`, `test:aggiornamento:chromium`) e in CI gira dopo l'unione in `main` (se la PWA è cambiata), ogni lunedì, a richiesta (Actions → Verifica → Run workflow) e sulle pull request con l'etichetta `test-chromium`. Che cosa va provato su un iPhone vero: [`CHECKLIST_IPHONE.md`](CHECKLIST_IPHONE.md).
+**WebKit è il motore principale**: i comandi senza indicazione (`npm run test:browser`, `test:iphone`, `test:aggiornamento`) lo usano. **Chromium è secondario**: serve a scoprire differenze di motore (`test:browser:chromium`, `test:iphone:chromium`, `test:aggiornamento:chromium`). Queste prove riguardano solo la PWA, che non è più l'app in uso: in CI girano **solo a richiesta** (Actions → Verifica → Run workflow), mai da sole. Che cosa va provato su un iPhone vero: [`CHECKLIST_IPHONE.md`](CHECKLIST_IPHONE.md).
 
 L'app non ha dipendenze a runtime; Playwright serve solo per queste prove. In CI si installa nel lavoro (versione fissa, `playwright@1.63.0`, senza toccare `package.json`). In locale serve una volta: `npm install --no-save --no-package-lock playwright@1.63.0`.
 
@@ -85,9 +85,9 @@ Le schermate della sezione 12 coprono 375, 390, 402 e 430 px e un iPad; la sezio
 
 ## CI
 
-`.github/workflows/verifica.yml` ha due lavori per le prove nel browser, indipendenti e in parallelo. Partono solo se cambia la PWA (`public/`, comprese le regole condivise con l'app nativa), se cambiano le prove (`tools/`) o il flusso stesso, ogni lunedì e a richiesta; il lavoro `cambia` lo decide e nel dubbio le fa girare. Una modifica alla sola app nativa (`ios-nativa/`) le salta: per lei c'è `nativa.yml`.
+`.github/workflows/verifica.yml` ha due lavori per le prove nel browser, indipendenti e in parallelo. Partono **solo a richiesta**: Actions → Verifica → Run workflow, scegliendo il ramo. A ogni pull request e in `main` gira soltanto `npm test` (regole, dati, controlli statici); per l'app nativa c'è `nativa.yml`. Il sito resta online e riceve le regole nuove: un difetto visibile solo nella PWA si scopre solo lanciando queste prove.
 
 - **`browser`** (Chromium): prova completa, prova da iPhone, aggiornamento reale.
-- **`browser-webkit`** (WebKit): prova completa, prova da iPhone.
+- **`browser-webkit`** (WebKit): prova completa, prova da iPhone, aggiornamento reale.
 
 Ogni lavoro ha i suoi passi con il motore nel nome, così si vede subito quale è rosso. Gli screenshot della prova da iPhone sono salvati come artefatti (`schermate-iphone-chromium`, `schermate-iphone-webkit`, 7 giorni); quelli della prova completa solo se fallisce. Tempi misurati in locale: circa 3–4 minuti per la prova completa e 1–2 per quella da iPhone, per motore.
