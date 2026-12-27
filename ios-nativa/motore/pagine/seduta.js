@@ -35,6 +35,14 @@ import { allineaSalute } from './salute.js';
 import { adesso, carica, viva, salva, muta, esercizio, conEsercizio, avviaRecupero, spostaRecupero, fermaRecupero, prossima, fuoriDallApp, segnaFatta, elapsed } from './sedutaMosse.js';
 import * as B from '../blocchi.js';
 
+// I due lati in poco spazio: uguali si scrivono una volta sola, con lo stesso carico cambiano solo le ripetizioni («12 / 11 rip · 50 kg»).
+function dueLati(dx, sx, measure, nomi = false) {
+  const [a, b] = [dx, sx].map((x) => setText({ ...x, side: null }, measure)); if (a === b) return a;
+  const senzaNumero = (x) => x.replace(/^\d+/, ''); const numeri = [a, b].every((x) => /^\d/.test(x));
+  if (numeri && senzaNumero(a) === senzaNumero(b)) return nomi ? `Dx ${parseInt(a, 10)} · Sx ${b}` : `${parseInt(a, 10)} / ${b}`;
+  return nomi ? `Dx ${a} · Sx ${b}` : `${a} / ${b}`;
+}
+
 const LATI = { dx: 'Dx', sx: 'Sx' };
 const scale = (S) => (S.scala === 'rpe' ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4]);
 
@@ -196,15 +204,15 @@ function schermata(ctx, S) {
     if (e.skipped) return { ...testa, saltato: e.skipReason === 'sostituito' ? 'Sostituito.' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo.' : 'Esercizio saltato.', riprendi: e.skipReason === 'sostituito' ? null : () => { muta(S, e.id, (x) => ({ ...x, skipped: false, skipReason: '' })); S.attiva ||= serieDaFare(S.w); ridisegna(); } };
     // l'ultima volta sta nella stessa riga della serie di oggi; se le serie erano di più, o a seduta chiusa, si scrive in una riga sola
     const scorse = last ? { righe: last.sets, dx: last.sets.filter((x) => x.side === 'dx'), sx: last.sets.filter((x) => x.side === 'sx') } : null; const sc = (x) => setText({ ...x, side: null }, e.measure);
-    const primaDi = (u, i) => { if (!scorse || !i) return null; const lato = u.righe[0].side; if (!scorse.dx.length && !scorse.sx.length) return scorse.righe[i - 1] ? sc(scorse.righe[i - 1]) : null; const [a, b] = [scorse.dx[i - 1], scorse.sx[i - 1]].map((x) => (x ? sc(x) : null)); return u.coppia ? (a && b && a !== b ? `${a} / ${b}` : a || b) : lato === 'sx' ? b : a; };
+    const primaDi = (u, i) => { if (!scorse || !i) return null; const lato = u.righe[0].side; if (!scorse.dx.length && !scorse.sx.length) return scorse.righe[i - 1] ? sc(scorse.righe[i - 1]) : null; const [a, b] = [scorse.dx[i - 1], scorse.sx[i - 1]].map((x) => (x ? sc(x) : null)); return u.coppia ? (scorse.dx[i - 1] && scorse.sx[i - 1] ? dueLati(scorse.dx[i - 1], scorse.sx[i - 1], e.measure) : a || b) : lato === 'sx' ? b : a; };
     const colonna = in_corso && !!scorse && unita.filter((u) => !u.warmup).length >= Math.max(scorse.dx.length, scorse.sx.length, scorse.dx.length || scorse.sx.length ? 0 : scorse.righe.length);
     let lav = 0; let risc = 0; const nRisc = unita.filter((u) => u.warmup).length;
     const serie = unita.map((u) => {
       const i = u.warmup ? null : ++lav; const k = u.warmup ? ++risc : 0; if ((!in_corso || e.stopped) && !u.righe.some((r) => r.done)) return null;
       const s = u.righe[0]; const ok = unitaFatta(u); const lasciata = !u.warmup && unitaLasciata(u); const attiva = u.righe.some((z) => z.id === S.attiva); const testo = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(s, e.measure); const nome = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i}`;
-      return { id: s.id, segno: u.warmup ? 'R' : lasciata ? '–' : String(i), fatta: ok, riscaldamento: !!u.warmup, attiva, lasciata, testo, prima: colonna ? primaDi(u, i) : null, dettagli: [effortText(s), s.leggera ? 'leggera' : s.libera ? 'libera' : null, lasciata ? 'non svolta' : null, u.righe.some((r) => r.flag) ? 'disagio' : null].filter(Boolean).join(' · ') || null, nome: `${nome}, ${attiva ? 'in corso' : ok ? 'svolta' : lasciata ? 'non svolta' : 'da fare'}: ${testo}${colonna && primaDi(u, i) ? `. L'ultima volta ${primaDi(u, i)}` : ''}`, azione: () => vai(s.id) };
+      return { id: s.id, segno: u.warmup ? 'R' : lasciata ? '–' : String(i), fatta: ok, riscaldamento: !!u.warmup, attiva, lasciata, testo: u.coppia && colonna ? dueLati(u.righe.find((r) => r.side === 'dx') || s, u.righe.find((r) => r.side === 'sx') || s, e.measure, true) : testo, prima: colonna ? primaDi(u, i) : null, dettagli: [effortText(s), s.leggera ? 'leggera' : s.libera ? 'libera' : null, lasciata ? 'non svolta' : null, u.righe.some((r) => r.flag) ? 'disagio' : null].filter(Boolean).join(' · ') || null, nome: `${nome}, ${attiva ? 'in corso' : ok ? 'svolta' : lasciata ? 'non svolta' : 'da fare'}: ${testo}${colonna && primaDi(u, i) ? `. L'ultima volta ${primaDi(u, i)}` : ''}`, azione: () => vai(s.id) };
     });
-    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieBreve(last.sets, e.measure), quando: formatDate(last.date), breve: formatShort(last.date), colonna: colonna || null } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' && e.caricoProposto.decisione.domanda?.tipo !== 'non-finito' ? { testo: e.caricoProposto.decisione.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
+    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieBreve(last.sets, e.measure), quando: formatDate(last.date), breve: formatShort(last.date), colonna: colonna || null, perLato: unita.some((u) => u.coppia) || null } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' && e.caricoProposto.decisione.domanda?.tipo !== 'non-finito' ? { testo: e.caricoProposto.decisione.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
       riprendi: in_corso && e.stopped ? () => { muta(S, e.id, (x) => ({ ...x, stopped: false })); prossimaDaFare(); ridisegna(); } : null, nuova: in_corso && !e.stopped ? () => nuovaSerie(e) : null, riscalda: in_corso && !e.stopped && !unita.some((u) => !u.warmup && unitaFatta(u)) && riscaldamentoPossibile(e, ex) ? () => riscaldamento(e) : null };
   }
   function chiuso(e) {

@@ -135,7 +135,7 @@ struct EsercizioInSeduta: View {
             if e["chiedeCambio"].esiste { Bottone(b: ["etichetta": e["chiedeCambio"]["testo"], "azione": e["chiedeCambio"]["azione"], "piccolo": true]) }
             let serie = e["serie"].voci
             if !serie.isEmpty { VStack(spacing: 4) {
-                if colonna { HStack { Text("Oggi"); Spacer(); Text("Ultima volta · \(e["ultimaVolta"]["breve"].testo ?? "")") }.font(.caption.weight(.medium)).foregroundStyle(Color.testo2).padding(.leading, 50).padding(.trailing, 10).accessibilityHidden(true) }
+                if colonna { HStack { Text(e["ultimaVolta"]["perLato"].acceso ? "Oggi, per lato" : "Oggi"); Spacer(); Text("Ultima volta · \(e["ultimaVolta"]["breve"].testo ?? "")") }.font(.caption.weight(.medium)).foregroundStyle(Color.testo2).padding(.leading, 50).padding(.trailing, 10).accessibilityHidden(true) }
                 ForEach(serie) { RigaSerie(s: $0.j, colonna: colonna); if pannello.esiste, $0.j["attiva"].acceso { PannelloSerie(p: pannello, compatto: false).padding(12).background(Color.superficie2, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } } } }
             if let c = e["confronto"].testo { Text(c).font(.footnote).foregroundStyle(Color.testo2) }
             let b: [Json] = [e["riprendi"].esiste ? ["etichetta": "Riprendi l'esercizio", "azione": e["riprendi"], "piccolo": true] : .nullo, e["nuova"].esiste ? ["etichetta": "Serie", "icona": "piu", "nome": "Aggiungi una serie", "azione": e["nuova"], "piccolo": true, "stile": "testo"] : .nullo, e["riscalda"].esiste ? ["etichetta": "Riscaldamento", "icona": "piu", "nome": "Aggiungi un riscaldamento", "azione": e["riscalda"], "piccolo": true, "stile": "testo"] : .nullo].filter(\.esiste)
