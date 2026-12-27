@@ -89,6 +89,20 @@ La fonte del metodo è Renner 2024 ([10.1371/journal.pone.0313919](https://doi.o
 | `App/Servizi/Velocita.swift` | scelta del disco, avanzamento, risultati; ricorda il disco tra una serie e l'altra |
 | `App/Servizi/VelocitaEsito.swift` | consiglio, fascia, come si muove il bilanciere, salite sovrapposte, fotogrammi di partenza |
 
+**Progetti aperti confrontati** (dicembre 2026, elenco dell'utente; pagine lette alla fonte):
+
+| Progetto | Che cosa dà | Licenza | Decisione |
+|---|---|---|---|
+| [Raise The Bar](https://github.com/NeythonLecStreitz/BarbellTrackingCode) | velocità e percorso nello squat da un'etichetta ArUco stampata sul bilanciere, 60 fotogrammi al secondo; nessuna prova di precisione pubblicata | non dichiarata: il codice non si può riusare | no: segue un'etichetta da attaccare, l'app segue il disco senza preparare niente |
+| BarPath AI | nessun progetto trovato con questo nome; la velocità in pixel, senza scala, non dice i metri al secondo | — | no: l'app ha la scala dal diametro del disco |
+| [RTMDet / MMDetection](https://github.com/open-mmlab/mmdetection/tree/main/configs/rtmdet) | rete da addestrare per trovare oggetti; nessun modello pronto per dischi o bilancieri | Apache 2.0 | non ora: servirebbero molte immagini di dischi annotate a mano e un addestramento; troverebbe il disco da sola ma con un riquadro, meno preciso del cerchio sul bordo. Da riconsiderare se sul telefono vero il disco si trova male |
+| [RTMPose](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose), [MediaPipe Pose](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker) | punti del corpo, non il bilanciere | RTMPose Apache 2.0; MediaPipe ha un pacchetto per iOS | no: la velocità non migliora; gli angoli non sono abbastanza precisi (sotto) |
+| [Sports2D](https://github.com/davidpagnon/Sports2D) | angoli da un video di lato, su computer; non segue oggetti | BSD-3 | no: è in Python e vale quanto la rete che usa |
+| [Pose2Sim](https://github.com/perfanalytics/pose2sim) | movimento in 3D | BSD-3 | no: servono almeno due telecamere calibrate |
+| [OpenCap Monocular](https://github.com/utahmobl/opencap-monocular) | movimento in 3D da un telefono; errore medio 4,8° ([arXiv 2603.24733](https://arxiv.org/abs/2603.24733), prove a corpo libero, non con il bilanciere) | PolyForm Noncommercial; modello SMPL solo per ricerca | no: gira su un server con scheda grafica, e i filmati dell'app non lasciano il telefono; vuole la ripresa a 45°, il bilanciere quella di lato |
+
+**Perché il corpo resta fuori.** Con MediaPipe e un solo telefono di lato, in 15 adulti sani, l'angolo del ginocchio nelle prove statiche sbagliava di circa 15° (RMSE) e nello squat l'accordo era ICC 0,77 dopo aver scartato i fotogrammi poco sicuri, 0,43 senza scartarli (Yue 2026, [10.2196/102399](https://doi.org/10.2196/102399)); in profondità (90° e 120°) la piega risultava minore del vero, proprio dove servirebbe per lo squat; con un bilanciere e i dischi davanti alle gambe non è stato provato. Dire «non sei sceso abbastanza» con quell'errore sarebbe inventare: la corsa del bilanciere, misurata al centimetro, dice già se una ripetizione è più corta delle altre.
+
 Accanto a ogni filmato c'è una scheda `<millisecondi>.json` (`SchedaRipresa`): inclinazione, diametro, carico, serie, cerchio indicato, misura e percorso (con avanti e altezza in metri).
 
 **Il disco ricordato.** Nella stessa seduta, se il disco proposto ha il centro entro un raggio da quello confermato nella serie prima e grandezza entro l'8%, la misura parte da sola con lo stesso diametro e lo dice, con «Cambia». Altrimenti si chiede.
