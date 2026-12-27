@@ -7,6 +7,7 @@ import { kgFmt } from '../../../public/js/core/calc.js';
 import { p } from '../../../public/js/core/parametri.js';
 import { loadData, planFor } from '../../../public/js/ui/azioni.js';
 import { conResto } from './progressi.js';
+import { confermaMetodo } from './test.js';
 import { miniatura, unisci } from '../vista/base.js';
 import * as B from '../blocchi.js';
 
@@ -28,7 +29,7 @@ async function leggi(ctx, data, giorni) {
 
 export async function rigaAtleta(ctx, data) {
   const { l, vecchio, ultimo } = await leggi(ctx, data, 91);
-  return B.lista({ id: 'atleta', icona: 'tendenza', tinta: 'gym', titolo: 'Sto diventando un atleta migliore?', sotto: vecchio ? `${l.titolo} · ultimo test del ${formatDate(ultimo)}: ripetili per rispondere` : `${l.titolo} · ultimi 3 mesi`, azione: () => ctx.vai('#/progressi/test') });
+  return B.lista({ id: 'atleta', icona: 'tendenza', tinta: 'gym', titolo: 'Sto diventando un atleta migliore?', sotto: l.daConfermare ? l.titolo : vecchio ? `${l.titolo} · ultimo test del ${formatDate(ultimo)}: ripetili per rispondere` : `${l.titolo} · ultimi 3 mesi`, azione: () => ctx.vai('#/progressi/test') });
 }
 
 export async function analisi(ctx, q = {}) {
@@ -49,7 +50,7 @@ export async function analisi(ctx, q = {}) {
   const fs = forzaStimata({ workouts: data.workouts, exMap, from, to: oggi, today: oggi }).slice(0, 8);
   const stessa = fs.every((x) => x.affidabilita === fs[0].affidabilita);
   return [B.periodo(PERIODI, st.per, (v) => { st.per = v; ctx.render(); }),
-    B.scheda(B.testata('tendenza', l.titolo, { tinta: 'gym' }), B.testo(l.testo, 'corpo'), l.limiti.map((x) => B.testo(x))),
+    B.scheda(B.testata('tendenza', l.titolo, { tinta: 'gym' }), B.testo(l.testo, 'corpo'), l.daConfermare ? B.principale('Conferma il metodo', () => confermaMetodo(ctx)) : null, l.limiti.map((x) => B.testo(x))),
     !tests.length ? B.vuoto('cronometro', 'Nessun test registrato', 'Registra salti, sprint, cambi di direzione e prove di forza, sempre con lo stesso metodo: così si possono confrontare nel tempo.') : null,
     righe.length && tests.length ? B.sezione('I tuoi test', { info: ['Si confronta l\'ultimo risultato del periodo con quello precedente, solo se sono lo stesso test, lo stesso lato e lo stesso metodo di misura.', 'La freccia dice se il numero sale o scende; il verde che è un passo avanti (negli sprint un tempo più basso).', 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato.'] }, B.lista(righe)) : null,
     lati.length ? B.sezione('Differenza tra i lati', {}, B.lista(lati.map((x) => ({ titolo: x.label, sotto: `Destra ${num(x.dx, x.dec)} ${x.unit} · Sinistra ${num(x.sx, x.dec)} ${x.unit} · ${formatDate(x.date)}`, valore: `${num(x.diffPct)}%` }))), B.testo('È una descrizione: l\'app non dice se la differenza è un problema. Se hai dolore o dubbi, parlane con un professionista sanitario.')) : null,

@@ -66,6 +66,25 @@ final class ProveNucleo: XCTestCase {
         XCTAssertEqual(c.giornaliere().count, 7); XCTAssertEqual(c.giornaliere().first, "palestra-backup-2026-12-14.json")
         XCTAssertFalse(c.salvaGiornaliera(nome: "../palestra-backup-x.json", testo: "{}")); XCTAssertFalse(c.salvaGiornaliera(nome: "altro.json", testo: "{}"))
     }
+    func testArchivioDaParteESiRiprendeDallaCopia() throws {
+        let c = Copie(documenti: cartella.appendingPathComponent("d"), interna: cartella); let f = cartella.appendingPathComponent("a.sqlite")
+        let backup = #"{"formato":4,"data":{"workouts":[{"id":"w1","kg":72.5}],"kv":[{"id":"settings"}],"altro":[{"id":"x"}]}}"#
+        XCTAssertTrue(c.salvaGiornaliera(nome: "palestra-backup-2026-12-20.json", testo: backup))
+        try Data(repeating: 7, count: 9000).write(to: f); XCTAssertThrowsError(try archivio()); try Data([1]).write(to: URL(fileURLWithPath: f.path + "-wal"))
+        try c.mettiDaParte(archivio: f, quando: Date(timeIntervalSince1970: 5))
+        XCTAssertEqual(try Data(contentsOf: cartella.appendingPathComponent("da-parte-5.sqlite")).count, 9000, "il file danneggiato resta intero"); XCTAssertTrue(FileManager.default.fileExists(atPath: cartella.appendingPathComponent("da-parte-5.sqlite-wal").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: c.documenti.appendingPathComponent("palestra-prima-del-guasto-5.json").path)); XCTAssertEqual(c.giornaliere().count, 1)
+        let a = try archivio(); XCTAssertTrue(a.vuoto)
+        try a.sostituisci(record: XCTUnwrap(Copie.record(diBackup: XCTUnwrap(c.leggiGiornaliera(XCTUnwrap(c.giornaliere().last))))))
+        XCTAssertEqual(try a.conteggi(), ["workouts": 1, "kv": 1])
+        for t in ["", "[]", "{}", #"{"data":{"workouts":[]}}"#, "{rotto"] { XCTAssertNil(Copie.record(diBackup: t), t) }
+    }
+    func testCopiaFuoriToglieSoloLeSue() throws {
+        try "mio".write(to: cartella.appendingPathComponent("palestra-backup-2020-01-01.json"), atomically: true, encoding: .utf8)
+        for g in 10...20 { XCTAssertTrue(Copie.salva(fuori: cartella, giorno: "2026-12-\(g)", testo: "{}")) }
+        let v = try FileManager.default.contentsOfDirectory(atPath: cartella.path); XCTAssertEqual(v.count, 8); XCTAssertTrue(v.contains("palestra-backup-2020-01-01.json"))
+        XCTAssertFalse(Copie.salva(fuori: cartella, giorno: "../x", testo: "{}")); XCTAssertFalse(Copie.salva(fuori: cartella.appendingPathComponent("manca"), giorno: "2026-12-10", testo: "{}"))
+    }
     func testRipristinoEdEmergenza() {
         let c = Copie(documenti: cartella, interna: cartella.appendingPathComponent("i"))
         XCTAssertNil(c.leggiRipristino()); XCTAssertTrue(c.salvaRipristino("prima")); XCTAssertEqual(c.leggiRipristino(), "prima"); c.togliRipristino(); XCTAssertNil(c.leggiRipristino())

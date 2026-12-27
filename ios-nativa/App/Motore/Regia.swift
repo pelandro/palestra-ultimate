@@ -48,6 +48,8 @@ final class Regia {
     private(set) var viva: Json = .nullo
     private(set) var tema = UserDefaults.standard.string(forKey: "tema") ?? "auto"
 
+    /// L'archivio non si apre (non è il passaggio dei dati a non essere riuscito): la schermata offre di recuperare.
+    private(set) var archivioRotto = false
     @ObservationIgnored private var partenza: Task<Void, Never>?
     @ObservationIgnored private var motore: Motore?
     @ObservationIgnored private(set) var archivio: Archivio?
@@ -64,6 +66,7 @@ final class Regia {
         await partenza?.value
     }
     private func prepara() async {
+        archivioRotto = false
         do {
             let archivio = try Archivio(percorso: Luoghi.archivio.path)
             self.archivio = archivio
@@ -79,10 +82,25 @@ final class Regia {
             let m = Motore(archivio: archivio, copie: servizi.copie, guasto: { registro.error("\($0, privacy: .private)") }, ricevi: { [weak self] j in Task { @MainActor in self?.ricevi(j) } })
             motore = m
             m.avvia(testo: testo, dati: try archivio.tutto())
-        } catch { fase = .guasto("Non riesco ad aprire l'archivio: \(error.localizedDescription)") }
+        } catch { archivio = nil; archivioRotto = (error as? ErroreArchivio) != .piuNuovo; servizi.registro.error("archivio non aperto"); fase = .guasto("\(error.localizedDescription). Niente è stato cancellato.") }
     }
     /// Dopo un passaggio dei dati non riuscito: si parte lo stesso, con un archivio vuoto. I dati vecchi restano dove sono.
-    func continuaSenza() async { try? archivio?.annota(Migrazione.nota, "rimandata"); archivio = nil; motore = nil; partenza = nil; fase = .avvio; await avvia() }
+    func continuaSenza() async { try? archivio?.annota(Migrazione.nota, "rimandata"); await riprova() }
+    func riprova() async { archivio = nil; motore = nil; partenza = nil; fase = .avvio; await avvia() }
+    /// I file dell'archivio così come sono, da salvare altrove.
+    var partiArchivio: [URL] { ["", "-wal", "-shm"].map { URL(fileURLWithPath: Luoghi.archivio.path + $0) }.filter { FileManager.default.fileExists(atPath: $0.path) } }
+    /// Il giorno dell'ultima copia automatica che si può davvero leggere.
+    var ultimaCopia: String? { servizi.copie.giornaliere().last { servizi.copie.leggiGiornaliera($0).flatMap(Copie.record) != nil } }
+    /// L'archivio che non si apre si mette da parte, intero; al suo posto ne nasce uno nuovo, con i dati della copia o vuoto.
+    func ricomincia(da copia: String?) async -> Bool {
+        archivio = nil; motore = nil
+        do {
+            let record = try copia.map { n in guard let r = servizi.copie.leggiGiornaliera(n).flatMap(Copie.record) else { throw ErroreArchivio("La copia non si legge") }; return r }
+            try servizi.copie.mettiDaParte(archivio: Luoghi.archivio)
+            let nuovo = try Archivio(percorso: Luoghi.archivio.path); if let record { try nuovo.sostituisci(record: record) }; try nuovo.annota(Migrazione.nota, "ripartito")
+        } catch { servizi.registro.error("ripartenza non riuscita"); return false }
+        await riprova(); return true
+    }
 
     private func pronta() {
         for s in Scheda.allCases { let p = posto(s.href); radici[s] = p; percorsi[s] = [] }

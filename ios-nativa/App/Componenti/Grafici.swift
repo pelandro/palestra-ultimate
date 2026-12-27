@@ -74,6 +74,8 @@ struct Grafico: View {
             ForEach(v, id: \.offset) { i, p in
                 let sotto = p["palestra"].numero ?? p["y"].numero ?? 0
                 if sotto > 0 { RectangleMark(xStart: .value("Periodo", Double(i) - 0.32), xEnd: .value("Periodo", Double(i) + 0.32), yStart: .value("Palestra", 0), yEnd: .value("Palestra", sotto)).foregroundStyle(Color.anelloGym.opacity(scelto == nil || scelto == i ? 1 : 0.4)).cornerRadius(4) }
+                // le sedute previste e non svolte: un contorno sopra quelle fatte
+                if let prev = p["previste"].numero, prev > sotto { RectangleMark(xStart: .value("Periodo", Double(i) - 0.38), xEnd: .value("Periodo", Double(i) + 0.38), yStart: .value("Previste", 0), yEnd: .value("Previste", prev)).foregroundStyle(Color.anelloGym.opacity(0.18)).cornerRadius(5) }
                 if let y = p["fuori"].numero, y > 0 { RectangleMark(xStart: .value("Periodo", Double(i) - 0.32), xEnd: .value("Periodo", Double(i) + 0.32), yStart: .value("Fuori palestra", sotto), yEnd: .value("Fuori palestra", sotto + y)).foregroundStyle(Color.tinta("ultimate")!.opacity(scelto == nil || scelto == i ? 1 : 0.4)).cornerRadius(4) }
             }
             if let n = b["mediaNome"].testo, media > 0 { RuleMark(y: .value("Media", media)).foregroundStyle(Color.testo2).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).annotation(position: .top, alignment: .leading) { Text(n).font(.caption2).foregroundStyle(Color.testo2) } }

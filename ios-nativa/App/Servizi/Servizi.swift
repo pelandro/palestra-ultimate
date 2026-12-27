@@ -24,7 +24,9 @@ import UserNotifications
         case "copia-salva": let c = copie; let t = d["testo"].testo ?? ""; return .vero(await Task.detached { c.salvaRipristino(t) }.value)
         case "copia-leggi": return Json(copie.leggiRipristino())
         case "copia-togli": copie.togliRipristino()
-        case "copia-giornaliera": let c = copie; let n = d["nome"].testo ?? "", t = d["testo"].testo ?? ""; return .vero(await Task.detached { c.salvaGiornaliera(nome: n, testo: t) }.value)
+        case "copia-giornaliera": let c = copie; let n = d["nome"].testo ?? "", t = d["testo"].testo ?? ""; let ok = await Task.detached { c.salvaGiornaliera(nome: n, testo: t) }.value; await CartellaCopie.salva(giorno: String(n.dropFirst("palestra-backup-".count).dropLast(".json".count)), testo: t); return .vero(ok)
+        case "cartella-scegli": if let u = await Finestre.scegliCartella(), CartellaCopie.scegli(u) { return ["nome": .testo(u.lastPathComponent)] }
+        case "cartella-togli": CartellaCopie.togli()
         case "preferenza": if let k = d["chiave"].testo { UserDefaults.standard.set(d["valore"].testo, forKey: "pref-\(k)") }
         case "tocco": Tatto.fai(d["genere"].testo)
         case "seduta": seduta(d)
@@ -41,7 +43,7 @@ import UserNotifications
             let i = Bundle.main.infoDictionary; let g = garmin.stato
             async let peso = d["peso"].acceso ? Salute.peso() : .nullo
             async let attivita = d["dal"].data.map { t in Task { await Salute.attivita(dal: t) } }?.value ?? .nullo
-            return ["recuperoNascosto": Json(UserDefaults.standard.string(forKey: "pref-recuperoNascosto")), "garmin": .vero(g["url"].esiste && g["token"].acceso), "pesoSalute": await peso, "attivitaSalute": await attivita,
+            return ["recuperoNascosto": Json(UserDefaults.standard.string(forKey: "pref-recuperoNascosto")), "cartella": Json(CartellaCopie.nome), "cartellaErrore": .vero(CartellaCopie.errore), "garmin": .vero(g["url"].esiste && g["token"].acceso), "pesoSalute": await peso, "attivitaSalute": await attivita,
                     "versione": Json(i?["CFBundleShortVersionString"] as? String), "build": Json(i?["CFBundleVersion"] as? String), "ios": .testo(UIDevice.current.systemVersion)]
         default: break
         }
@@ -52,6 +54,29 @@ import UserNotifications
     private func seduta(_ d: Json) {
         blocco.mostra(d["blocco"])
         avvisi.recupero(fine: d["avviso"]["fine"].data, testo: d["avviso"]["testo"].testo ?? "")
+    }
+}
+
+/// La cartella dove finisce anche la copia automatica: la sceglie l'utente (per esempio in iCloud Drive) e l'app ricorda solo quella.
+@MainActor enum CartellaCopie {
+    private static var d: UserDefaults { .standard }
+    static var nome: String? { d.string(forKey: "cartella-nome") }
+    static var errore: Bool { d.bool(forKey: "cartella-errore") }
+    static func scegli(_ u: URL) -> Bool {
+        let aperta = u.startAccessingSecurityScopedResource(); defer { if aperta { u.stopAccessingSecurityScopedResource() } }
+        guard let b = try? u.bookmarkData() else { return false }
+        d.set(b, forKey: "cartella"); d.set(u.lastPathComponent, forKey: "cartella-nome"); d.set(false, forKey: "cartella-errore"); return true
+    }
+    static func togli() { ["cartella", "cartella-nome", "cartella-errore"].forEach(d.removeObject) }
+    static func salva(giorno: String, testo: String) async {
+        guard let b = d.data(forKey: "cartella") else { return }
+        let r: (ok: Bool, nuovo: Data?) = await Task.detached {
+            var vecchio = false; guard let u = try? URL(resolvingBookmarkData: b, bookmarkDataIsStale: &vecchio) else { return (false, nil) }
+            let aperta = u.startAccessingSecurityScopedResource(); defer { if aperta { u.stopAccessingSecurityScopedResource() } }
+            return (Copie.salva(fuori: u, giorno: giorno, testo: testo), vecchio ? try? u.bookmarkData() : nil)
+        }.value
+        if let n = r.nuovo { d.set(n, forKey: "cartella") }
+        d.set(!r.ok, forKey: "cartella-errore")
     }
 }
 

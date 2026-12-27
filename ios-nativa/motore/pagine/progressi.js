@@ -71,7 +71,7 @@ export async function riepilogo(ctx, { q = {} }) {
   const riposi = new Set(data.events.filter((e) => isActive(e) && e.status === 'svolto' && e.type === 'riposo').flatMap(eventDays).filter((d) => d >= from && d <= limite)).size;
   const n = (v, uno, tanti) => (v ? `${v} ${v === 1 ? uno : tanti}` : null);
   const dett = unisci(n(adh.partial, 'parziale', 'parziali'), n(adh.skipped, 'saltata', 'saltate'), adh.missing ? `${adh.missing} senza esito` : null, extra ? `${extra} fuori programma` : null, n(riposi, 'giorno di riposo', 'giorni di riposo'));
-  const legenda = [['gym', 'Palestra'], ['ultimate', 'Fuori'], plan.items.length ? ['previste', 'Previste'] : null].filter(Boolean).map(([tinta, nome]) => ({ tinta, nome }));
+  const legenda = [['gym', 'Palestra'], ['ultimate', 'Fuori'], plan.items.length ? ['previste', per === 'S' || per === 'M' ? 'Previste, non svolte' : 'Previste'] : null].filter(Boolean).map(([tinta, nome]) => ({ tinta, nome }));
   const allenamenti = svolti.length || giornate.length || plan.items.length || riposi ? B.scheda(B.testata('schede', 'Allenamenti', { tinta: 'gym' }),
     (per === 'S' || per === 'M' ? G.striscia : G.barre)(punti, { legenda, sommario: { nome: capitalize(NOMI[per]), valore: String(svolti.length + giornate.length), sotto: `${svolti.length} in palestra · ${giornate.length} fuori palestra` }, nome: `Allenamenti ${NOMI[per]}: ${svolti.length} sedute di palestra e ${giornate.length} registrazioni fuori palestra` }),
     adh.planned ? { tipo: 'progresso', titolo: 'Presenza', valore: `${adh.pct}%`, sotto: `${adh.completed + adh.partial} su ${adh.planned}`, quota: adh.pct / 100 } : null, B.testo(dett)) : null;

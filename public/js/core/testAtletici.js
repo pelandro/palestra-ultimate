@@ -4,20 +4,33 @@
 import { uid } from './ids.js';
 
 export const TIPI_TEST = [
-  { id: 'cmj', label: 'Salto con contromovimento (CMJ)', breve: 'CMJ', unit: 'cm', better: 'higher', dec: 1, hint: 'Per esempio: mani sui fianchi, 3 prove, si registra la migliore. Indica come misuri: app come MyJump2 e pedane concordano con la pedana di forza, i tappetini tipo Just Jump danno valori più alti (circa 10 cm).' },
-  { id: 'rsi_dj', label: 'RSI da drop jump (reattività)', breve: 'RSI', unit: '', better: 'higher', dec: 2, hint: 'Altezza del salto ÷ tempo di contatto a terra, da un drop jump. Indica l\'altezza del box e come misuri: i protocolli di RSI (drop jump, CMJ rebound, salti ripetuti) non sono confrontabili tra loro.' },
-  { id: 'squat_jump', label: 'Squat jump', breve: 'Squat jump', unit: 'cm', better: 'higher', dec: 1 },
-  { id: 'broad_jump', label: 'Salto in lungo da fermo', breve: 'Lungo da fermo', unit: 'cm', better: 'higher', dec: 0 },
-  { id: 'sl_broad_jump', label: 'Salto in lungo su una gamba', breve: 'Lungo 1 gamba', unit: 'cm', better: 'higher', dec: 0, sided: true },
-  { id: 'sprint_10', label: 'Sprint 10 m', breve: 'Sprint 10 m', unit: 's', better: 'lower', dec: 2, hint: 'Indica come misuri il tempo (fotocellule, video, cronometro): i risultati con metodi diversi non sono confrontabili.' },
-  { id: 'sprint_20', label: 'Sprint 20 m', breve: 'Sprint 20 m', unit: 's', better: 'lower', dec: 2 },
-  { id: 'sprint_lanciato', label: 'Sprint lanciato (velocità massima)', breve: 'Sprint lanciato', unit: 's', better: 'lower', dec: 2, hint: 'Tempo su un tratto cronometrato preceduto da una rincorsa (per esempio 10 m lanciati dopo 20 m di avvio). Valido solo con fotocellule, radar o video: il GPS di solito non basta e il cronometro a mano non è confrontabile. Indica rincorsa, tratto e strumento: confronta solo prove uguali.' },
-  { id: 'yoyo_ir1', label: 'Yo-Yo IR1 (resistenza intermittente)', breve: 'Yo-Yo IR1', unit: 'm', better: 'higher', dec: 0, hint: 'Distanza totale percorsa nello Yo-Yo intermittent recovery test livello 1 (navette di 2 × 20 m con 10 secondi di recupero attivo, a velocità crescente). Indica superficie e scarpe: cambiarle cambia il risultato.' },
-  { id: 'cod_505', label: 'Test 505 (cambio di direzione)', breve: '505', unit: 's', better: 'lower', dec: 2, sided: true },
-  { id: 'pro_agility', label: 'Pro-agility 5-10-5', breve: 'Pro-agility', unit: 's', better: 'lower', dec: 2 },
-  { id: 'forza', label: 'Prova di forza (carico misurato)', breve: 'Forza', unit: 'kg', better: 'higher', dec: 1, needsExercise: true, needsReps: true, hint: 'Il carico più alto sollevato con quel numero di ripetizioni (da 1 a 50).' },
-  { id: 'max_reps', label: 'Ripetizioni massime (a corpo libero)', breve: 'Rip. massime', unit: 'rip', better: 'higher', dec: 0, needsExercise: true, hint: 'Per esempio trazioni o piegamenti: quante ne fai di fila con buona tecnica.' },
+  { id: 'cmj', label: 'Salto con contromovimento (CMJ)', breve: 'CMJ', unit: 'cm', better: 'higher', dec: 1, solito: [5, 120], hint: 'Per esempio: mani sui fianchi, 3 prove, si registra la migliore. Indica come misuri: app come MyJump2 e pedane concordano con la pedana di forza, i tappetini tipo Just Jump danno valori più alti (circa 10 cm).' },
+  { id: 'rsi_dj', label: 'RSI da drop jump (reattività)', breve: 'RSI', unit: '', better: 'higher', dec: 2, solito: [0.1, 6], hint: 'Altezza del salto ÷ tempo di contatto a terra, da un drop jump. Indica l\'altezza del box e come misuri: i protocolli di RSI (drop jump, CMJ rebound, salti ripetuti) non sono confrontabili tra loro.' },
+  { id: 'squat_jump', label: 'Squat jump', breve: 'Squat jump', unit: 'cm', better: 'higher', dec: 1, solito: [5, 120] },
+  { id: 'broad_jump', label: 'Salto in lungo da fermo', breve: 'Lungo da fermo', unit: 'cm', better: 'higher', dec: 0, solito: [40, 400] },
+  { id: 'sl_broad_jump', label: 'Salto in lungo su una gamba', breve: 'Lungo 1 gamba', unit: 'cm', better: 'higher', dec: 0, solito: [30, 350], sided: true },
+  { id: 'sprint_10', label: 'Sprint 10 m', breve: 'Sprint 10 m', unit: 's', better: 'lower', dec: 2, solito: [1.3, 5], hint: 'Indica come misuri il tempo (fotocellule, video, cronometro): i risultati con metodi diversi non sono confrontabili.' },
+  { id: 'sprint_20', label: 'Sprint 20 m', breve: 'Sprint 20 m', unit: 's', better: 'lower', dec: 2, solito: [2.2, 8] },
+  { id: 'sprint_lanciato', label: 'Sprint lanciato (velocità massima)', breve: 'Sprint lanciato', unit: 's', better: 'lower', dec: 2, solito: [0.6, 8], hint: 'Tempo su un tratto cronometrato preceduto da una rincorsa (per esempio 10 m lanciati dopo 20 m di avvio). Valido solo con fotocellule, radar o video: il GPS di solito non basta e il cronometro a mano non è confrontabile. Indica rincorsa, tratto e strumento: confronta solo prove uguali.' },
+  { id: 'yoyo_ir1', label: 'Yo-Yo IR1 (resistenza intermittente)', breve: 'Yo-Yo IR1', unit: 'm', better: 'higher', dec: 0, solito: [40, 4000], hint: 'Distanza totale percorsa nello Yo-Yo intermittent recovery test livello 1 (navette di 2 × 20 m con 10 secondi di recupero attivo, a velocità crescente). Indica superficie e scarpe: cambiarle cambia il risultato.' },
+  { id: 'cod_505', label: 'Test 505 (cambio di direzione)', breve: '505', unit: 's', better: 'lower', dec: 2, solito: [1.7, 6], sided: true },
+  { id: 'pro_agility', label: 'Pro-agility 5-10-5', breve: 'Pro-agility', unit: 's', better: 'lower', dec: 2, solito: [3.5, 12] },
+  { id: 'forza', label: 'Prova di forza (carico misurato)', breve: 'Forza', unit: 'kg', better: 'higher', dec: 1, solito: [1, 500], needsExercise: true, needsReps: true, hint: 'Il carico più alto sollevato con quel numero di ripetizioni (da 1 a 50).' },
+  { id: 'max_reps', label: 'Ripetizioni massime (a corpo libero)', breve: 'Rip. massime', unit: 'rip', better: 'higher', dec: 0, solito: [1, 150], needsExercise: true, hint: 'Per esempio trazioni o piegamenti: quante ne fai di fila con buona tecnica.' },
 ];
+
+// Prima di salvare: un numero fuori da ciò che si vede di solito, o molto lontano dal precedente dello stesso test, si chiede. Quasi sempre è
+// una virgola o uno zero di troppo. Gli estremi `solito` sono larghi e scelti dal progetto: non dicono se un risultato è buono, e un sì basta.
+const LONTANO = 1.6; // volte in più o in meno rispetto all'ultimo risultato
+export function testInsolito(r, type, precedenti = []) {
+  const v = Number(r.value); if (!(v > 0)) return null;
+  const f = (x) => formatTestValue(x, type); const nome = type?.breve || type?.label || 'Test';
+  const prima = precedenti.filter((x) => !x.deletedAt && x.id !== r.id && seriesKey(x) === seriesKey(r) && x.date <= r.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const [da, a] = type?.solito || [];
+  if (da != null && (v < da || v > a)) return { titolo: `${f(v)}?`, testo: `${nome}: di solito si trovano valori tra ${f(da)} e ${f(a)}. Se è giusto confermalo, altrimenti correggilo: un numero scritto male falserebbe record e confronti.` };
+  if (prima && Math.max(v / prima.value, prima.value / v) > LONTANO) return { titolo: `${f(v)}?`, testo: `${nome}: l'ultima volta era ${f(prima.value)}. Se è giusto confermalo, altrimenti correggilo: un numero scritto male falserebbe record e confronti.` };
+  return null;
+}
 
 export function allTestTypes(custom = []) {
   return [...TIPI_TEST, ...custom.map((c) => ({ dec: 1, ...c, custom: true }))];
@@ -93,6 +106,11 @@ export function metodoTest(r) {
 
 export const stessoMetodo = (a, b) => !!metodoTest(a) && metodoTest(a) === metodoTest(b);
 export const nomeMetodo = (r) => [STRUMENTI_TEST[r.instrument], r.protocol].filter(Boolean).join(' · ') || 'Metodo da confermare';
+
+// I test ripetuti che non si confrontano solo perché manca scritto come sono stati misurati.
+export function senzaMetodo(results) {
+  return [...groupSeries(results)].map(([chiave, s]) => ({ chiave, misure: s.length, mancanti: s.filter((r) => !metodoTest(r)), ultimo: s[s.length - 1] })).filter((x) => x.misure > 1 && x.mancanti.length);
+}
 
 export function bestOf(series, better) {
   let best = null;

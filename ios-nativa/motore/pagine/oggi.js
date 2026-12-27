@@ -33,7 +33,7 @@ export const riga = (ctx, r) => (r ? { ...r, azione: azione(ctx, r.azione) } : n
 
 export async function dispositivo(ctx, settings) {
   const dal = settings.saluteAttivita ? parseDate(addDays(dateStr(), -(p('salute.giorniAttivita') - 1))).getTime() : null;
-  return (await ctx.nativo('dispositivo', { peso: !!settings.salutePeso, dal })) || {};
+  return (await ctx.nativo('dispositivo', { peso: !!settings.salutePeso, dal, cartella: true })) || {};
 }
 
 const primoAvvio = (ctx) => [B.vuoto('oggi', 'Benvenuto', 'Parti dalla scheda: in pochi passi l\'app te ne prepara una in base a obiettivo, giorni e tempo che hai. Puoi anche scriverla a mano o registrare subito una seduta libera.'),
@@ -66,7 +66,7 @@ export async function oggi(ctx) {
   if (o.niente) blocchi.push(B.sezione(o.titolo, {}, B.scheda(B.testo(o.niente.testo, 'corpo'), B.testo(o.niente.prossima)), B.lista(righe)));
   else if (righe.some(Boolean)) blocchi.push(B.sezione(o.titolo, {}, B.lista(righe)));
   const s = d.settimana;
-  blocchi.push(B.sezione('Questa settimana', { azione: { etichetta: 'Dettagli', azione: () => ctx.vai(`#/calendario/settimana/${s.inizio}`) } }, { tipo: 'settimana', svolte: s.svolte, previste: s.previste, testo: `${s.svolte}${s.previste ? ` di ${s.previste}` : ''} ${(s.previste || s.svolte) === 1 ? 'seduta' : 'sedute'}`, sotto: s.attivita ? `${s.attivitaSvolte} di ${s.attivita} fuori palestra` : null, giorni: s.giorni.map((g) => ({ ...g, azione: () => ctx.vai(`#/calendario/giorno/${g.data}`) })), nota: s.previste ? null : 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.' }, B.lista(riga(ctx, s.gara), d.modificata ? riga(ctx, d.modificata.riga) : null)));
+  blocchi.push(B.sezione('Questa settimana', { azione: { etichetta: 'Dettagli', azione: () => ctx.vai(`#/calendario/settimana/${s.inizio}`) } }, { tipo: 'settimana', svolte: s.svolte, previste: s.previste, testo: `${s.svolte}${s.previste ? ` di ${s.previste}` : ''} ${(s.previste || s.svolte) === 1 ? 'seduta' : 'sedute'}`, sotto: s.attivita ? `${s.attivitaSvolte} di ${s.attivita} fuori palestra` : null, giorni: s.giorni.map((g) => ({ ...g, azione: () => ctx.vai(`#/calendario/giorno/${g.data}`) })), nota: s.previste || d.suggerimenti.some((x) => /giorni della scheda/i.test(x.titolo)) ? null : 'Scegli i giorni nella scheda per vedere quante sedute hai fatto rispetto a quelle previste.' }, B.lista(riga(ctx, s.gara), d.modificata ? riga(ctx, d.modificata.riga) : null)));
   const altri = d.suggerimenti.filter((x) => x !== urgente);
   if (altri.length) blocchi.push(B.sezione('Suggerimenti', {}, (st.altri ? altri : altri.slice(0, 1)).map(suggerimento), altri.length > 1 && !st.altri ? B.lista({ id: 'altri', titolo: 'Altri suggerimenti', valore: String(altri.length - 1), azione: () => { st.altri = true; ctx.render(); } }) : null));
   if (d.daAbbinare.length) blocchi.push(B.sezione('Attività da abbinare', {}, B.lista(d.daAbbinare.map((a) => ({ id: a.id, icona: 'polso', tinta: 'ultimate', titolo: a.titolo, sotto: a.sotto, azione: async () => {

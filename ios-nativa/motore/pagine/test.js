@@ -1,5 +1,5 @@
 // Test atletici: registrazione, storico, confronto solo tra risultati omogenei, giornata dei test.
-import { groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue, STRUMENTI_TEST, metodoTest, nomeMetodo, stessoMetodo } from '../../../public/js/core/testAtletici.js';
+import { testInsolito, senzaMetodo, groupSeries, seriesKey, seriesOf, bestOf, lastChange, formatTestValue, STRUMENTI_TEST, metodoTest, nomeMetodo, stessoMetodo } from '../../../public/js/core/testAtletici.js';
 import { formatDate, formatShort, dateStr } from '../../../public/js/core/dates.js';
 import { p } from '../../../public/js/core/parametri.js';
 import { pesiDaStorico, CAPACITA, capacitaDi } from '../../../public/js/core/prestazione.js';
@@ -30,6 +30,8 @@ export const moduloTest = (ctx, o = {}) => ctx.foglio(async (c) => {
       blocchi: [B.lista(B.campo('Nome', n.label, (v) => { n.label = v; }, { segnaposto: 'Per esempio: Yo-yo test' }), B.campo('Unità', n.unit, (v) => { n.unit = v; }, { segnaposto: 'cm, s, m, kg, livello…' }), B.scelta('È migliore quando è', [['higher', 'Più alto'], ['lower', 'Più basso']], n.better, (v) => { n.better = v; f.render(); }), B.interruttore('Si misura per lato (Dx/Sx)', n.sided, (v) => { n.sided = v; })), B.errore(n.err)] };
   }, {}, { misura: 'media' }).then((x) => { if (x) { Object.assign(d, { typeId: x.id, side: null, exerciseId: null, reps: null, protocol: '', instrument: '' }); } c.render(); });
   return { ...B.barra(o.edit ? 'Modifica risultato' : 'Nuovo risultato', { guardia: true, salva: async () => {
+    const strano = d.value > 0 && !(o.edit && o.edit.value === d.value) ? testInsolito(d, t, all) : null;
+    if (strano && !(await c.chiedi({ ...strano, ok: 'È giusto', annulla: 'Correggo' }))) return null;
     try { const r = await repo.saveTest({ ...d, protocol: (d.protocol || '').trim(), note: (d.note || '').trim() }); c.chiudi(r); ctx.avviso(o.edit ? 'Risultato aggiornato' : 'Risultato salvato'); return null; } catch (e) { st.err = (e.errors || [e.message]).join(' '); return c.render(); }
   } }), blocchi: [B.errore(st.err),
     B.lista(B.scelta('Test', [...types.map((x) => [x.id, x.label]), ['+', 'Nuovo tipo di test…']], d.typeId, (v) => { if (v === '+') return nuovoTipo(); Object.assign(d, { typeId: v, side: null, exerciseId: null, reps: null, protocol: '', instrument: '' }); return c.render(); }),
@@ -68,6 +70,21 @@ export async function giornata(ctx) {
   }
   ctx.render();
 }
+
+// «Erano fatti tutti allo stesso modo»: scrive il metodo solo dove manca, e si può annullare.
+export const confermaMetodo = (ctx) => ctx.foglio(async (c) => {
+  const { repo } = c; const st = c.stato; const [tests, types, ess] = await Promise.all([repo.listTests(), repo.testTypes(), repo.listExercises({ withArchived: true })]);
+  const exMap = new Map(ess.map((e) => [e.id, e])); const voci = senzaMetodo(tests); st.si ??= voci.map((v) => v.chiave); st.come ??= '';
+  return { ...B.barra('Come li hai misurati?', { etichetta: 'Conferma', salva: async () => {
+    const scelti = voci.filter((v) => st.si.includes(v.chiave)); if (!scelti.length) return c.chiudi(false);
+    const prima = scelti.flatMap((v) => v.mancanti.map((r) => ({ id: r.id, protocol: r.protocol || '' })));
+    for (const v of scelti) { const noto = tests.find((r) => seriesKey(r) === v.chiave && metodoTest(r)); for (const r of v.mancanti) await repo.saveTest({ id: r.id, protocol: st.come.trim() || noto?.protocol || 'Sempre allo stesso modo', ...(!st.come.trim() && noto?.instrument && !r.instrument ? { instrument: noto.instrument } : {}) }); }
+    const strumenti = new Map(tests.map((r) => [r.id, r.instrument || '']));
+    c.chiudi(true); ctx.avviso('Metodo confermato: ora si confrontano', { fn: async () => { for (const x of prima) await repo.saveTest({ ...x, instrument: strumenti.get(x.id) }); return ctx.render(); } }); return ctx.render();
+  } }), blocchi: [B.testo('Conferma solo i test che hai fatto sempre nello stesso modo: stesso strumento, stessa partenza, stesse condizioni. Gli altri lasciali fuori: confrontarli non direbbe nulla.', 'secondario'),
+    B.lista(voci.map((v) => ({ id: v.chiave, titolo: titoloSerie(v.ultimo, types.find((t) => t.id === v.ultimo.typeId), exMap), sotto: `${v.misure} misure, ${v.mancanti.length} senza metodo`, spunta: st.si.includes(v.chiave), azione: () => { st.si = st.si.includes(v.chiave) ? st.si.filter((x) => x !== v.chiave) : [...st.si, v.chiave]; c.render(); } }))),
+    B.sezione('Il metodo, se vuoi scriverlo', {}, B.nota(st.come, (v) => { st.come = v; }, { segnaposto: 'Per esempio: app MyJump, mani sui fianchi', nome: 'Metodo' }), B.testo('Dalla prossima volta «Riusa il metodo precedente» lo riscrive per te.'))] };
+});
 
 const nuovo = (ctx, o) => () => moduloTest(ctx, o).then(ctx.render);
 export async function elenco(ctx, { q = {} }) {

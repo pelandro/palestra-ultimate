@@ -9,6 +9,7 @@ public struct ErroreArchivio: LocalizedError, Equatable {
     public let testo: String
     public init(_ testo: String) { self.testo = testo }
     public var errorDescription: String? { testo }
+    public static let piuNuovo = ErroreArchivio("L'archivio è di una versione più nuova dell'app: aggiornala")
 }
 
 /// Un record: il testo JSON resta quello scritto dalle regole, identico a quello dell'app web e dei backup.
@@ -33,14 +34,14 @@ public final class Archivio: @unchecked Sendable {
     public init(percorso: String) throws {
         self.percorso = percorso
         guard sqlite3_open_v2(percorso, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else {
-            let e = messaggio; sqlite3_close(db); db = nil; throw ErroreArchivio("Archivio non apribile: \(e)")
+            let e = messaggio; sqlite3_close(db); db = nil; throw ErroreArchivio("L'archivio dei dati non si apre: \(e)")
         }
         do {
             sqlite3_busy_timeout(db, 3000)
             try esegui("PRAGMA journal_mode=WAL"); try esegui("PRAGMA synchronous=FULL")
-            guard try testo("PRAGMA quick_check(1)") == "ok" else { throw ErroreArchivio("Archivio danneggiato") }
+            guard try testo("PRAGMA quick_check(1)") == "ok" else { throw ErroreArchivio("L'archivio dei dati è danneggiato") }
             let v = Int(try testo("PRAGMA user_version") ?? "0") ?? 0
-            guard v <= Self.schema else { throw ErroreArchivio("Archivio di una versione più nuova dell'app") }
+            guard v <= Self.schema else { throw ErroreArchivio.piuNuovo }
             if v == 0 {
                 try transazione {
                     try esegui("CREATE TABLE IF NOT EXISTS record (archivio TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (archivio, id)) WITHOUT ROWID")

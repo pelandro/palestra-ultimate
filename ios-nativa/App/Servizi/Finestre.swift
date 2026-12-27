@@ -59,6 +59,13 @@ import UniformTypeIdentifiers
             Delegato.vivo = d; v.delegate = d; mostra(v)
         }
     }
+    static func scegliCartella() async -> URL? {
+        await withCheckedContinuation { c in
+            let v = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+            let d = Delegato { url in Delegato.vivo = nil; c.resume(returning: url) }
+            Delegato.vivo = d; v.delegate = d; mostra(v)
+        }
+    }
     private final class Delegato: NSObject, UIDocumentPickerDelegate {
         static var vivo: Delegato?
         let fn: (URL?) -> Void

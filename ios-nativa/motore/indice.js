@@ -45,8 +45,12 @@ async function primoPiano() {
   const prova = async (fn) => { try { return await fn(); } catch (e) { console.error(String(e?.message || e)); return null; } };
   await prova(() => repo.chiudiSchedeScadute()); await prova(() => garmin.registraAttivita(ctx)); await prova(() => garmin.aggiornaSeServe(ctx));
   await prova(async () => {
-    const s = await repo.getSettings(); const d = dateStr(); if (!s.backupAutomatico || s.ultimaCopiaAutomatica === d || !(await repo.hasData())) return;
-    if ((await ctx.nativo('copia-giornaliera', { nome: `palestra-backup-${d}.json`, testo: JSON.stringify(await repo.exportBackup()) })) === true) await repo.saveSettings({ ultimaCopiaAutomatica: d });
+    if (!(await repo.hasData())) return;
+    let s = await repo.getSettings(); if (!s.copiaAccesa) s = await repo.saveSettings({ backupAutomatico: true, copiaAccesa: true }); // accesa per tutti una volta sola: poi decide l'interruttore
+    if (!s.backupAutomatico) return;
+    // una volta al giorno, e di nuovo dopo una seduta chiusa: l'allenamento appena fatto è il dato che dispiace di più perdere
+    const dopo = (await repo.listWorkouts()).some((w) => ['completata', 'parziale'].includes(w.status) && (w.finishedAt || w.updatedAt || '') > (s.ultimaCopiaAt || ''));
+    if (s.ultimaCopiaAutomatica !== dateStr() || dopo) await profilo.copiaOra(ctx);
   });
   await prova(async () => { const w = await repo.inProgress(); manda({ tipo: 'nativo', nome: 'seduta', dati: w ? fuoriDallApp(await carica(repo, w.id)) : { blocco: {}, avviso: {} } }); });
   if (archivio.versione() !== prima) manda({ tipo: 'cambiati' });

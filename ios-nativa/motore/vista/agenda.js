@@ -37,10 +37,13 @@ const aParole = (items) => items.map((it) => (it.kind === 'event' ? `${eventTitl
   : it.kind === 'campo' ? 'Allenamento di Ultimate (previsto)' : `${it.occ.sessionName} (${nomeStato(it.occ.status)})`)).join(', ');
 
 // Un giorno del calendario: numero, segni dell'anello, fasce degli eventi di più giorni, descrizione per VoiceOver.
+// Una seduta o un allenamento passati e senza esito hanno un segno loro: non sono più «previsti».
+const segni = (items, d) => segniDi(items).map((s) => ({ tipo: s.type, forma: s.shape === 'planned' && d < dateStr() ? 'aperto' : s.shape || 'pieno' }));
+
 export function giornoCalendario(data, plan, d) {
   const items = dayAgenda(data, plan, d);
   const testo = aParole(items);
-  return { data: d, numero: parseDate(d).getDate(), oggi: d === dateStr(), segni: segniDi(items).map((s) => ({ tipo: s.type, forma: s.shape || 'pieno' })),
+  return { data: d, numero: parseDate(d).getDate(), oggi: d === dateStr(), segni: segni(items, d),
     fasce: items.filter((it) => it.kind === 'event' && (it.e.endDate || it.e.date) !== it.e.date).map((it) => ({ tinta: it.e.type, inizio: it.e.date === d, fine: it.e.endDate === d })),
     descrizione: `${formatDate(d, { weekday: true })}${testo ? `: ${testo}` : ''}` };
 }

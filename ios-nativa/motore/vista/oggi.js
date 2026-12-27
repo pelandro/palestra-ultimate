@@ -104,7 +104,10 @@ export async function oggi(repo, dispositivo = {}) {
   if (out.vuoto) return out;
 
   const giorni = data.settings.lastBackupAt ? daysBetween(data.settings.lastBackupAt.slice(0, 10), today) : null;
-  if (giorni === null || giorni >= data.settings.backupReminderDays) out.backup = giorni === null ? 'Non ne hai ancora fatti: i dati sono solo su questo telefono' : `L\'ultimo è di ${giorni} giorni fa`;
+  // con la copia in una cartella tua (per esempio iCloud Drive) non serve ricordarlo; e prima di una settimana di dati è troppo presto
+  const alSicuro = dispositivo.cartella && !dispositivo.cartellaErrore;
+  const primo = data.workouts.filter(isCounted).reduce((a, w) => (w.date < a ? w.date : a), today);
+  if (!alSicuro && (giorni === null ? daysBetween(primo, today) >= 7 : giorni >= data.settings.backupReminderDays)) out.backup = giorni === null ? 'Non ne hai ancora fatti: i dati sono solo su questo telefono' : `L\'ultimo è di ${giorni} giorni fa`;
 
   out.inCorso = inCorso.map((w) => { const c = conteggioSeduta(w); return { id: w.id, nome: w.name, quando: formatDate(w.date), programma: inCorso.length > 1 ? w.source?.programName || null : null, testo: `${c.fatte} serie svolte${c.previste ? ` su ${c.previste}` : ''}`, quota: c.previste ? c.fatte / c.previste : null }; });
   const running = inCorso.length > 0;

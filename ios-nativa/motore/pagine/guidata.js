@@ -12,6 +12,7 @@ import { occurrences } from '../../../public/js/core/pianificazione.js';
 import { durataSeduta, NOTA_DURATA } from '../../../public/js/core/durata.js';
 import { describePlan } from '../../../public/js/core/programs.js';
 import { dateStr, addDays, formatDate, nomeMese, GIORNI_NOMI } from '../../../public/js/core/dates.js';
+import { ATTREZZI } from '../../../public/js/core/catalog.js';
 import { controlli } from './programmazione.js';
 import { apriBozza } from './editor.js';
 import { multi, settimana, mesi, eserciziScelti } from './campi.js';
@@ -20,11 +21,11 @@ import { scegliAlPosto, infoEsercizio } from './esercizi.js';
 import { unisci, miniatura } from '../vista/base.js';
 import * as B from '../blocchi.js';
 
-const MINUTI = [45, 60, 75, 90]; const SEDUTE = [1, 2, 3, 4, 5, 6];
+const MINUTI = [45, 60, 75, 90, 105, 120]; const SEDUTE = [1, 2, 3, 4, 5, 6];
 const CAMPI = Object.fromEntries(PROFILE_FIELDS.flatMap((g) => g.items).map((f) => [f.key, f]));
-const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'muscoliCrescere', 'muscoliMantenere', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita', 'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove'];
+const CHIAVI = ['obiettivoPrimario', 'obiettiviSecondari', 'muscoliCrescere', 'muscoliMantenere', 'eserciziObiettivo', 'priorita', 'sport', 'faseStagione', 'mesiStagione', 'giorniCampo', 'giorniPartita', 'giorniSettimana', 'minutiSeduta', 'giorniDisponibili', 'esperienzaPalestra', 'familiaritaRpe', 'zoneDelicate', 'fattoAltrove', 'attrezzatura'];
 const ORIGINE = { dichiarato: 'dichiarato', misurato: 'misurato', stimato: 'stimato', predefinito: 'scelta dell\'app', mancante: 'mancante' };
-const PASSI = [['Obiettivo', 'stella'], ['Sport e stagione', 'disco'], ['Tempo', 'orologio'], ['Esperienza', 'medaglia'], ['Attenzioni', 'scudo']];
+const PASSI = [['Obiettivo', 'stella'], ['Sport e stagione', 'disco'], ['Tempo e attrezzi', 'orologio'], ['Esperienza', 'medaglia'], ['Attenzioni', 'scudo']];
 const RIEPILOGO = PASSI.length; const BOZZA = RIEPILOGO + 1;
 const vicino = (v, l) => l.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 const tre = (l) => l.map((g) => GIORNI_NOMI[g - 1].slice(0, 3)).join(', ');
@@ -41,8 +42,8 @@ export async function guidata(ctx, { q = {} } = {}) {
     const sostenuto = volumeSostenuto(workouts, exMap, oggi); if (sostenuto) misure.sostenuto = sostenuto; const tempi = await repo.tempi(); misure.ritmo = tempi.ritmo;
     const att = programmi.find((x) => x.isCurrent); const va = att?.versions.find((v) => v.id === att.activeVersionId);
     const r = {}; for (const k of CHIAVI) r[k] = Array.isArray(profilo[k]) ? [...profilo[k]] : (profilo[k] ?? '');
-    r.giorniSettimana = vicino(Number(profilo.giorniSettimana) || 2, SEDUTE); r.minutiSeduta = profilo.minutiSeduta ? vicino(Number(profilo.minutiSeduta), MINUTI) : 60;
-    const dette = giaDette(q.da); Object.assign(r, Object.fromEntries(Object.entries(unisciProfilo(r, dette)).filter(([k]) => CHIAVI.includes(k)))); if (dette.giorniSettimana) r.giorniSettimana = vicino(Number(dette.giorniSettimana), SEDUTE); if (dette.minutiSeduta) r.minutiSeduta = vicino(Number(dette.minutiSeduta), MINUTI); if (dette.giorniDisponibili) r.giorniDisponibili = dette.giorniDisponibili;
+    r.giorniSettimana = vicino(Number(profilo.giorniSettimana) || 2, SEDUTE); r.minutiSeduta = Number(profilo.minutiSeduta) || 60;
+    const dette = giaDette(q.da); Object.assign(r, Object.fromEntries(Object.entries(unisciProfilo(r, dette)).filter(([k]) => CHIAVI.includes(k)))); if (dette.giorniSettimana) r.giorniSettimana = vicino(Number(dette.giorniSettimana), SEDUTE); if (dette.minutiSeduta) r.minutiSeduta = Number(dette.minutiSeduta); if (dette.giorniDisponibili) r.giorniDisponibili = dette.giorniDisponibili;
     const completo = ['obiettivoPrimario', 'sport', 'giorniSettimana', 'minutiSeduta', 'esperienzaPalestra'].every((k) => profilo[k]);
     Object.assign(st, { r, profilo, esercizi, imp, memoria: opzioniMemoria({ settings: imp, workouts, exMap, oggi }), eventi, exMap, misure, tempi, sostenuto, completo, passo: completo ? RIEPILOGO : 0, daRiep: false, toccate: Object.keys(dette), variante: 0, struttura: null, manuali: [], ris: null, continuita: [...new Set((va?.sessions || []).flatMap((x) => x.exercises.map((e) => e.exerciseId)))] });
   }
@@ -83,9 +84,12 @@ export async function guidata(ctx, { q = {} } = {}) {
       ['Come si usano queste risposte', `L'obiettivo principale decide volume, ripetizioni, sforzo e recuperi; i secondari ricevono metà del volume di riferimento (scelta dell'app). ${PRIMARIO_DA_TESTO[r.obiettivoPrimario] ? '' : `Se non lo indichi, la bozza punta su ${campo ? 'la prestazione nello sport' : 'la forma fisica generale'}. `}Un esercizio in cui vuoi migliorare va per primo, in due sedute. Le capacità aggiungono un esercizio e una serie dove servono. Ciò che fai già altrove non viene inserito né contato nel tempo.`]],
     () => [B.lista(sel('sport', 'Sport praticato'), stagione ? sel('faseStagione', 'Fase della stagione') : null), campo ? [mesi('Mesi in cui giochi le gare', r.mesiStagione, cambia('mesiStagione')), settimana('Giorni di allenamento in campo', r.giorniCampo, cambia('giorniCampo')), settimana('Giorni di partita abituali', r.giorniPartita, cambia('giorniPartita'))] : null,
       ['Come si usano queste risposte', campo ? `Con uno sport di campo${r.sport ? '' : ' (se non lo indichi, l\'Ultimate)'} la bozza comprende salti, frenate e prevenzione per chi corre e tiene gambe pesanti e salti lontano dalle partite. In stagione il volume scende al mantenimento. Se non indichi la fase, l'app la stima dalle gare in calendario o dai mesi della stagione, e lo dice.` : 'Senza corsa né salti la bozza non comprende lavoro di salto e frenata.']],
-    () => [B.sezione('Sedute di palestra a settimana', {}, B.segmenti(SEDUTE.filter((n) => n <= Math.max(possibili, 1)).map((n) => [n, String(n)]), Math.min(r.giorniSettimana, possibili), cambia('giorniSettimana'), 'Sedute a settimana')), B.sezione('Tempo per seduta', {}, B.segmenti(MINUTI.map((n) => [n, `${n}′`]), r.minutiSeduta, cambia('minutiSeduta'), 'Minuti per seduta')),
+    () => [B.sezione('Sedute di palestra a settimana', {}, B.segmenti(SEDUTE.filter((n) => n <= Math.max(possibili, 1)).map((n) => [n, String(n)]), Math.min(r.giorniSettimana, possibili), cambia('giorniSettimana'), 'Sedute a settimana')), B.sezione('Tempo per seduta', {}, B.segmenti([...new Set([...MINUTI, Number(r.minutiSeduta)])].sort((a, b) => a - b).map((n) => [n, `${n}′`]), Number(r.minutiSeduta), cambia('minutiSeduta'), 'Minuti per seduta')),
       settimana('Giorni in cui puoi andare in palestra', r.giorniDisponibili, cambia('giorniDisponibili'), campo ? { ...Object.fromEntries((r.giorniCampo || []).map((g) => [g, 'campo'])), ...Object.fromEntries((r.giorniPartita || []).map((g) => [g, 'partita'])) } : {}),
-      ['Come si usano queste risposte', `Riscaldamento compreso. ${possibili < SEDUTE.length ? 'Cinque o sei sedute si possono scegliere senza uno sport di campo, con almeno un anno di esperienza e dopo alcune settimane con quattro sedute svolte. ' : ''}Se il tempo non basta, la bozza toglie prima gli esercizi accessori e mai la prevenzione. I giorni sono facoltativi: se non li scegli, li indichi poi nell'editor.`]],
+      multi(ctx, 'Attrezzi che hai', ATTREZZI, r.attrezzatura, 0, cambia('attrezzatura')),
+      B.bottoni(r.attrezzatura.length < Object.keys(ATTREZZI).length ? B.bottone('Palestra completa', () => cambia('attrezzatura')(Object.keys(ATTREZZI)), { piccolo: true }) : null, r.attrezzatura.length ? B.bottone('Togli tutti', () => cambia('attrezzatura')([]), { piccolo: true }) : null),
+      r.attrezzatura.length ? null : B.testo('Se non ne scegli nessuno, la bozza non esclude niente.'),
+      ['Come si usano queste risposte', `Riscaldamento compreso. La bozza usa solo esercizi che si fanno con gli attrezzi scelti. ${possibili < SEDUTE.length ? 'Cinque o sei sedute si possono scegliere senza uno sport di campo, con almeno un anno di esperienza e dopo alcune settimane con quattro sedute svolte. ' : ''}Se il tempo non basta, la bozza toglie prima gli esercizi accessori e mai la prevenzione. I giorni sono facoltativi: se non li scegli, li indichi poi nell'editor.`]],
     () => [B.lista(sel('esperienzaPalestra', 'Esperienza in palestra'), rpe ? sel('familiaritaRpe', 'Usi RPE o ripetizioni in riserva?') : null),
       ['Come si usano queste risposte', rpe ? 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. RPE: quanto è stata dura una serie da 1 a 10; ripetizioni in riserva: quante ne avresti fatte ancora. Se non li usi, la scheda si regola sulle ripetizioni.' : 'L\'esperienza decide il livello degli esercizi e il metodo di progressione. Per iniziare segui le ripetizioni e cura la tecnica. Per proporti un aumento, l\'app avrà bisogno anche dello sforzo registrato.']],
     () => [multi(ctx, 'Zone delicate', ZONE_DELICATE, r.zoneDelicate, 0, cambia('zoneDelicate')), B.lista({ icona: 'chiudi', titolo: 'Esercizi da evitare', sotto: evitati ? `${evitati} nel profilo: esclusi dalla bozza` : 'Nessuno indicato: si scelgono nel profilo', azione: () => ctx.vai('#/profilo/dati') }),
@@ -93,7 +97,7 @@ export async function guidata(ctx, { q = {} } = {}) {
   const risposte = [
     [r.obiettivoPrimario || 'Obiettivo non indicato', r.obiettiviSecondari.length && `anche ${r.obiettiviSecondari.map((v) => OBIETTIVI_SECONDARI[v] || v).join(', ')}`, r.muscoliCrescere.length && `far crescere ${r.muscoliCrescere.map((m) => MUSCOLI_CRESCITA[m].toLowerCase()).join(', ')}`, r.muscoliMantenere.length && `mantenere ${r.muscoliMantenere.map((m) => MUSCOLI_CRESCITA[m].toLowerCase()).join(', ')}`, r.eserciziObiettivo.length && `migliorare in ${r.eserciziObiettivo.map((id) => exMap.get(id)?.name || id).join(' e ')}`, r.priorita.length && `insisti su ${r.priorita.map((v) => PRIORITA[v] || v).join(', ')}`, r.fattoAltrove.length && `già fatti altrove: ${r.fattoAltrove.map((v) => (FATTO_ALTROVE[v] || v).replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}`],
     [r.sport || 'Sport non indicato (Ultimate)', stagione && r.faseStagione, campo && r.mesiStagione.length && `gare in ${r.mesiStagione.map((m) => nomeMese(m - 1).slice(0, 3)).join(', ')}`, campo && r.giorniCampo.length && `campo ${tre(r.giorniCampo)}`, campo && r.giorniPartita.length && `partita ${tre(r.giorniPartita)}`],
-    [`${r.giorniSettimana} ${Number(r.giorniSettimana) === 1 ? 'seduta' : 'sedute'} a settimana`, `${r.minutiSeduta} minuti`, r.giorniDisponibili.length && `palestra ${tre(r.giorniDisponibili)}`],
+    [`${r.giorniSettimana} ${Number(r.giorniSettimana) === 1 ? 'seduta' : 'sedute'} a settimana`, `${r.minutiSeduta} minuti`, r.giorniDisponibili.length && `palestra ${tre(r.giorniDisponibili)}`, r.attrezzatura.length ? `${r.attrezzatura.length} attrezzi su ${Object.keys(ATTREZZI).length}` : 'attrezzi non indicati'],
     [r.esperienzaPalestra || 'Esperienza non indicata', rpe && r.familiaritaRpe && `RPE: ${r.familiaritaRpe}`],
     [r.zoneDelicate.length ? `zone delicate: ${r.zoneDelicate.map((v) => ZONE_DELICATE[v] || v).join(', ')}` : 'Nessuna zona delicata', evitati && `${evitati} ${evitati === 1 ? 'esercizio da evitare' : 'esercizi da evitare'}`]];
   const base = { titolo: 'Crea con la guida', tono: 'gym', cima: st.cima || null };
@@ -104,9 +108,9 @@ export async function guidata(ctx, { q = {} } = {}) {
       blocchi.map((b) => (Array.isArray(b) && typeof b[0] === 'string' ? { ...B.testo(b[0]), titolo: b[0], info: [b[1]] } : b))], fondo: [B.bottoni(i > 0 || st.daRiep ? B.bottone('Indietro', () => vai(st.daRiep && i === 0 ? RIEPILOGO : i - 1, st.daRiep), { icona: 'indietro' }) : null, B.principale(st.daRiep ? 'Torna alle risposte' : ultimo ? 'Controlla le risposte' : 'Avanti', () => vai(st.daRiep || ultimo ? RIEPILOGO : i + 1)))] };
   }
   if (st.passo === RIEPILOGO || !st.ris) {
-    const manca = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
+    const manca = [!r.esperienzaPalestra && ['esperienza in palestra', 3], !r.attrezzatura.length && ['attrezzi', 2]].filter(Boolean);
     return { ...base, blocchi: [B.testo('Cinque passi per una bozza da modificare, senza AI. Si parte dal tuo profilo, che cambia solo se salvi le risposte.', 'secondario'),
-      manca.length ? B.avviso('attenzione', `Nel profilo mancano: ${manca.join(' e ')}. La bozza sarà più generica.`, { tono: 'attenzione', bottoni: [B.bottone('Completa il profilo', () => ctx.vai('#/profilo/dati'), { piccolo: true })] }) : null,
+      manca.length ? B.avviso('attenzione', `Non hai indicato: ${manca.map(([x]) => x).join(' e ')}. La bozza sarà più generica.`, { tono: 'attenzione', bottoni: [B.bottone('Rispondi', () => vai(manca[0][1], true), { piccolo: true })] }) : null,
       B.sezione('Le tue risposte', {}, B.lista(PASSI.map(([t, icona], i) => ({ icona, tinta: 'gym', titolo: t, sotto: unisci(...risposte[i]), nome: `Modifica: ${t}`, azione: () => vai(i, true) }))))], fondo: [B.principale('Mostra la bozza', () => vai(BOZZA))] };
   }
 
@@ -118,7 +122,7 @@ export async function guidata(ctx, { q = {} } = {}) {
   const cambiaEs = async (pe, si) => {
     const alt = alternativePosto(st.ris, pe.id, { profilo: pb, esercizi }); const pari = st.ris.meta.equivalenti?.[pe.id]; const vecchio = exMap.get(pe.exerciseId);
     // prima chi il motore metterebbe in quel posto, poi chi ha la stessa funzione
-    const presenti = st.ris.draft.sessions[si].exercises.map((x) => x.exerciseId); const simili = alternativePerMotivo({ ex: vecchio, esercizi, motivo: 'non-piace', attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...(st.memoria.nonProporre || [])], presenti, preferiti: st.imp.preferiti || [] }).map((x) => x.ex);
+    const presenti = st.ris.draft.sessions[si].exercises.map((x) => x.exerciseId); const simili = alternativePerMotivo({ ex: vecchio, esercizi, motivo: 'non-piace', attrezzi: r.attrezzatura, evita: [...(profilo.eserciziEvitati || []), ...(st.memoria.nonProporre || [])], presenti, preferiti: st.imp.preferiti || [] }).map((x) => x.ex);
     const ex = await scegliAlPosto(ctx, { ex: vecchio, proposte: [...alt, ...simili], escludi: presenti, nota: pari ? `Per i criteri dell'app equivale a ${pari.join(', ')}: scegli quello che preferisci.` : null });
     if (!ex) return null;
     const prima = { ris: st.ris, manuali: st.manuali }; const posto = st.ris.meta.posti[pe.id];

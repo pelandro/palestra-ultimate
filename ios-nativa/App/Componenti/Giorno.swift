@@ -1,7 +1,7 @@
 import SwiftUI
 import Nucleo
 
-/// L'anello di un'attività: pieno se svolta, a metà se parziale, tratteggiato se prevista, vuoto con una riga se saltata.
+/// L'anello di un'attività: pieno se svolta, a metà se parziale, tratteggiato se prevista, con un punto interrogativo se è passata senza esito, vuoto con una riga se saltata.
 struct Segno: View {
     let segni: [Json]
     var lato: CGFloat = 34
@@ -20,6 +20,7 @@ struct Segno: View {
             case "pieno": Circle().stroke(c, lineWidth: w)
             case "partial": Circle().stroke(c.opacity(0.25), lineWidth: w); Circle().trim(from: 0, to: 0.5).stroke(c, style: StrokeStyle(lineWidth: w, lineCap: .round)).rotationEffect(.degrees(-90))
             case "planned", "previsto": Circle().stroke(c, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .round, dash: [lato * 0.07, lato * 0.13]))
+            case "aperto": Circle().stroke(Color.parziale, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .round, dash: [lato * 0.07, lato * 0.13])); Image(systemName: "questionmark").font(.system(size: lato * 0.36, weight: .heavy, design: .rounded)).foregroundStyle(Color.parziale)
             case "skip", "saltata": Circle().stroke(Color.testo3, lineWidth: w * 0.5); Rectangle().fill(Color.testo3).frame(width: lato * 0.45, height: 2).rotationEffect(.degrees(-45))
             default: Circle().stroke(c.opacity(0.35), lineWidth: w * 0.6)
             }
@@ -28,7 +29,7 @@ struct Segno: View {
     }
     static var legenda: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach([("pieno", "Svolta"), ("partial", "Parziale: qualche serie non è stata fatta"), ("planned", "Prevista"), ("skip", "Saltata")], id: \.0) { f, t in HStack(spacing: 14) { Segno(segni: [["tipo": "gym", "forma": .testo(f)]], lato: 30); Text(t) } }
+            ForEach([("pieno", "Svolta"), ("partial", "Parziale: qualche serie non è stata fatta"), ("planned", "Prevista"), ("aperto", "Da registrare: è passata e non ha un esito"), ("skip", "Saltata")], id: \.0) { f, t in HStack(spacing: 14) { Segno(segni: [["tipo": "gym", "forma": .testo(f)]], lato: 30); Text(t) } }
             Divider()
             ForEach([("gym", "Palestra"), ("ultimate", "Ultimate"), ("corsa", "Corsa"), ("torneo", "Partita o torneo"), ("riposo", "Riposo"), ("test", "Test atletici")], id: \.0) { f, t in HStack(spacing: 14) { Segno(segni: [["tipo": .testo(f), "forma": "pieno"]], lato: 30); Text(t) } }
         }
