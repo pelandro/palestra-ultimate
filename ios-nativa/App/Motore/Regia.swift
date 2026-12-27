@@ -39,9 +39,9 @@ final class Regia {
 
     private(set) var fase = Fase.avvio { didSet { if case .guasto = fase { attese.values.joined().forEach { $0.resume() }; attese = [:] } } }
     private(set) var pagine: [String: Json] = [:]
-    var scheda = Scheda.oggi
+    var scheda = Scheda.oggi { didSet { if riassuntoFermo { riassumi() } } }
     private(set) var radici: [Scheda: Posto] = [:]
-    private(set) var percorsi: [Scheda: [Posto]] = [:]
+    private(set) var percorsi: [Scheda: [Posto]] = [:] { didSet { if riassuntoFermo { riassumi() } } }
     private(set) var fogli: [Foglio] = []
     private(set) var toast: Toast?
     /// La seduta in corso, per la striscia sopra la barra: nome, recupero.
@@ -161,8 +161,18 @@ final class Regia {
         await withCheckedContinuation { c in attese[nome, default: []].append(c); appenaPronta { [self] in motore?.chiama("comando", nome) } }
         await servizi.blocco.fermo()
     }
+    /// Il riassunto per i widget ricalcola tutta «Oggi»: non serve a ogni serie. Durante una seduta aspetta che la si lasci; altrove, che le
+    /// modifiche siano finite. Uscendo dall'app si fa comunque (`sullosfondo`).
+    @ObservationIgnored private var riassuntoFermo = false
+    @ObservationIgnored private var riassuntoTra: Task<Void, Never>?
+    private func riassumi() {
+        riassuntoTra?.cancel(); riassuntoTra = nil
+        if (percorsi[scheda]?.last?.href ?? "").hasPrefix("#/seduta/") { riassuntoFermo = true; return }
+        riassuntoFermo = false
+        riassuntoTra = Task { [weak self] in try? await Task.sleep(for: .seconds(1.5)); if !Task.isCancelled { self?.motore?.chiama("riassunto") } }
+    }
     func primoPiano() { guard fase == .pronta else { return }; motore?.chiama("primoPiano"); visibili.forEach { motore?.chiama("aggiorna", $0, true) } }
-    func sullosfondo() { motore?.chiama("riassunto") }
+    func sullosfondo() { riassuntoTra?.cancel(); riassuntoFermo = false; motore?.chiama("riassunto") }
 
     // MARK: Messaggi del motore
 
@@ -180,7 +190,7 @@ final class Regia {
         case "spiega": spiega(m["titolo"].testo ?? "", m["testi"].testi)
         case "scelta": fogli.append(Foglio(id: m["id"].testo ?? "", genere: .scelta(m), piccolo: true))
         case "domanda": Finestre.domanda(m) { [weak self] si in self?.rispondi(m["id"].testo ?? "", .vero(si)) }
-        case "cambiati": visibili.forEach(aggiorna); motore?.chiama("riassunto")
+        case "cambiati": visibili.forEach(aggiorna); riassumi()
         case "fatto": attese.removeValue(forKey: m["nome"].testo ?? "")?.forEach { $0.resume() }
         case "riassunto": if Riassunto.salva(m["dati"].scritto) { WidgetCenter.shared.reloadAllTimelines() }
         case "nativo": nativo(m)
@@ -246,4 +256,5 @@ enum Luoghi {
         return u
     }()
     static let archivio = interna.appending(path: "palestra.sqlite")
+    static let filmati = Filmati(radice: interna.appending(path: "Filmati", directoryHint: .isDirectory))
 }

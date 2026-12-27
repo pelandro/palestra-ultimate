@@ -9,6 +9,7 @@ import { diario } from './recupero.js';
 import { ricorda } from './memoria.js';
 import { riprendo, menuFermo } from './fermo.js';
 import { sedutaMenoUna } from '../../../public/js/core/giornata.js';
+import { rigaRiepilogo } from './settimana.js';
 import { cheCosaCambiare } from './richieste.js';
 import { migliora } from './migliora.js';
 import { loadData } from '../../../public/js/ui/azioni.js';
@@ -67,6 +68,7 @@ export async function oggi(ctx) {
   if (d.chiusura) blocchi.push(B.lista(riga(ctx, d.chiusura)));
   if (d.fineBlocco) { const f = d.fineBlocco; blocchi.push(B.scheda(B.testata('tendenza', 'Fine del blocco', { tinta: 'gym', quando: f.nome }), B.testo(`Sono passate ${f.settimane} settimane`, 'forte'), B.testo('Guarda com\'è andata e decidi se ripartire con questa scheda, cambiando poco, o prepararne un\'altra. Nulla cambia da solo.', 'secondario'),
     B.bottone('Nuovo blocco', () => nuovoBlocco(ctx, f.programma), { icona: 'ripristina' }), B.bottoni(B.bottone('Com\'è andata', () => ctx.vai(`#/schede/${f.programma}/resoconto`)), B.bottone('Nuova scheda', () => ctx.scegli('Nuova scheda', [{ etichetta: 'Crea con la guida', icona: 'regola', fn: () => ctx.vai('#/schede/guidata') }, { etichetta: 'Chiedi a Claude', icona: 'lampadina', fn: () => ctx.vai('#/schede/claude') }]))), B.bottone('Continuo con questa scheda', chiudi(f.id), { stile: 'testo' }))); }
+  const riep = await rigaRiepilogo(ctx, settings, !!d.inCorso.length || c?.tipo === 'seduta'); if (riep) blocchi.push(B.lista(riep));
   const o = d.oggi; const rec = o.recupero;
   const righe = [...o.righe.map((r) => riga(ctx, r)), rec ? { ...riga(ctx, rec.riga), ...(rec.invito ? { comando2: { icona: 'chiudi', nome: 'Non oggi', azione: () => { ctx.segnala('preferenza', { chiave: 'recuperoNascosto', valore: d.data }); ctx.render(); } } } : {}) } : null];
   if (o.niente) blocchi.push(B.sezione(o.titolo, {}, B.scheda(B.testo(o.niente.testo, 'corpo'), B.testo(o.niente.prossima)), B.lista(righe)));

@@ -23,12 +23,13 @@ import * as test from './pagine/test.js';
 import * as seduta from './pagine/seduta.js';
 import * as profilo from './pagine/profilo.js';
 import * as garmin from './pagine/garmin.js';
+import { settimana as riepilogoSettimana } from './pagine/settimana.js';
 import { importa } from './pagine/importa.js';
 import { carica, fuoriDallApp, emergenza } from './pagine/sedutaMosse.js';
 
 // Stesse vie della PWA (public/js/main.js), nello stesso ordine: vince la prima che corrisponde.
 export const ROTTE = [
-  ['oggi', oggi.oggi], ['calendario', calendario.settimana], ['calendario/mese', calendario.mese], ['calendario/elenco', calendario.elenco], ['calendario/:mese', calendario.mese], ['calendario/settimana/:data', calendario.settimana], ['calendario/giorno/:data', calendario.vistaGiorno],
+  ['oggi', oggi.oggi], ['calendario', calendario.settimana], ['calendario/mese', calendario.mese], ['calendario/elenco', calendario.elenco], ['calendario/:mese', calendario.mese], ['calendario/settimana/:data', calendario.settimana], ['calendario/giorno/:data', calendario.vistaGiorno], ['calendario/riepilogo/:data', riepilogoSettimana],
   ['attivita/nuova', attivita.modulo], ['attivita/:id', attivita.dettaglio], ['attivita/:id/modifica', attivita.modulo],
   ['schede', schede.elenco], ['schede/nuova', editor.editor], ['schede/guidata', guidata.guidata], ['schede/claude', claude.hub], ['schede/claude/proposta/:id', claude.proposta], ['schede/importa', importa], ['schede/:id', schede.dettaglio], ['schede/:id/modifica', editor.editor], ['schede/:id/progressione', progressione.vista], ['schede/:id/resoconto', resoconto.comEAndata],
   ['esercizi', esercizi.catalogo], ['esercizi/nuovo', esercizi.modulo], ['esercizi/per/:m', esercizi.catalogo], ['esercizi/:id', esercizi.dettaglio], ['esercizi/:id/modifica', esercizi.modulo],

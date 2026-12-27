@@ -7,7 +7,7 @@ enum Simboli {
         "piu": "plus", "meno": "minus", "chiudi": "xmark", "spunta": "checkmark", "menu": "ellipsis", "cerca": "magnifyingglass", "matita": "pencil",
         "cestino": "trash", "copia": "doc.on.doc", "incolla": "doc.on.clipboard", "scarica": "square.and.arrow.down", "carica": "square.and.arrow.up",
         "su": "chevron.up", "giu": "chevron.down", "indietro": "chevron.left", "avanti": "chevron.right", "play": "play.fill", "pausa": "pause.fill",
-        "video": "play.rectangle.fill", "scambia": "arrow.left.arrow.right", "salta": "forward.end.fill", "sposta": "arrow.right", "ripristina": "arrow.uturn.backward",
+        "video": "play.rectangle.fill", "ripresa": "video.fill", "scambia": "arrow.left.arrow.right", "salta": "forward.end.fill", "sposta": "arrow.right", "ripristina": "arrow.uturn.backward",
         "dividi": "arrow.left.and.right", "unisci": "arrow.right.and.line.vertical.and.arrow.left", "disco": "opticaldisc.fill", "corsa": "figure.run", "partita": "flag.fill",
         "trofeo": "trophy.fill", "luna": "moon.fill", "cronometro": "stopwatch.fill", "stella": "star.fill", "stella-piena": "star.fill", "stella-vuota": "star", "lampadina": "lightbulb.fill",
         "attenzione": "exclamationmark.triangle.fill", "info": "info.circle.fill", "regola": "slider.horizontal.3", "archivio": "archivebox.fill", "riscalda": "sun.min.fill",

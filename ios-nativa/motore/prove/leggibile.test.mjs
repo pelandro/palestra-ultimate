@@ -65,3 +65,16 @@ test('Garmin: il codice letto da un altro telefono collega; negato o chiuso non 
   const o = await ospite(await datiDiProva(), { nativo: { 'garmin-stato': { url: 'https://esempio.invalid', token: true, ultimaProva: '2026-01-01T10:00:00.000Z' }, 'garmin-qr': true } }); const b = await o.apri('#/profilo/garmin');
   assert.ok(!/token.{0,5}":"[^"]/.test(testo(o, b))); await premi(o, b, /Mostra il codice/); assert.deepEqual(o.errori, []);
 });
+
+test('Riepilogo della settimana: che cosa hai fatto, che cosa è cambiato e una proposta sola', async () => {
+  const d = await datiDiProva(); const w = d.workouts.filter((x) => x.status === 'completata').sort((x, y) => y.date.localeCompare(x.date))[0]; const o = await ospite(d);
+  const b = await o.apri(`#/calendario/riepilogo/${w.date}`); const t = testo(o, b); assert.match(t, /La tua settimana/); assert.match(t, /Che cosa è cambiato/); assert.ok(blocchi(o, b).filter((x) => x?.tipo === 'suggerimento').length <= 1);
+  assert.ok(!/punteggio|voto|colpa/i.test(t)); const vuota = await o.apri('#/calendario/riepilogo/2001-01-01'); assert.match(testo(o, vuota), /Niente di registrato/);
+  const c = await o.apri(`#/calendario/settimana/${w.date}`); await premi(o, c, /Com'è andata questa settimana/); assert.ok(o.messaggi.some((m) => m.tipo === 'vai' && /riepilogo/.test(m.href)));
+});
+
+test('Filmati: si aprono dal telefono, e al ritorno si vede quanti sono', async () => {
+  let n = 0; const chiesti = []; const o = await ospite(await datiDiProva(), { nativo: { 'filmati-conta': () => n, filmati: (x) => { chiesti.push(x); n = 2; return n; } } });
+  const b = await o.apri('#/esercizi/back_squat'); const riga = () => blocchi(o, b).filter((x) => x?.tipo === 'lista').flatMap((x) => x.righe).find((x) => x.titolo === 'Filmati');
+  assert.equal(riga().valore, undefined); await premi(o, b, /^Filmati/); assert.equal(chiesti[0].esercizio, 'back_squat'); assert.equal(riga().valore, '2');
+});

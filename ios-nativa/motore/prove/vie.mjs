@@ -10,7 +10,7 @@ export function vie(d) {
   const e = (f) => `attivita/${d.events.find(f).id}`; const ese = c.entries[2].exerciseId;
   const v = (...x) => x.map((y) => (Array.isArray(y) ? y : [y, y]));
   return {
-    calendario: v('oggi', 'calendario', 'calendario/mese', 'calendario/elenco', ['calendario/settimana', `calendario/settimana/${w.date}`], ['calendario/giorno', `calendario/giorno/${w.date}`], 'attivita/nuova', ['attivita/torneo', e((x) => x.type === 'torneo' && x.status === 'svolto')], ['attivita/futuro', e((x) => x.type === 'torneo' && x.status !== 'svolto')], ['attivita/corsa', e((x) => x.type === 'corsa')], ['attivita/mod', `attivita/${d.events[0].id}/modifica`]),
+    calendario: v('oggi', 'calendario', 'calendario/mese', 'calendario/elenco', ['calendario/settimana', `calendario/settimana/${w.date}`], ['calendario/giorno', `calendario/giorno/${w.date}`], ['calendario/riepilogo', `calendario/riepilogo/${c.date}`], 'attivita/nuova', ['attivita/torneo', e((x) => x.type === 'torneo' && x.status === 'svolto')], ['attivita/futuro', e((x) => x.type === 'torneo' && x.status !== 'svolto')], ['attivita/corsa', e((x) => x.type === 'corsa')], ['attivita/mod', `attivita/${d.events[0].id}/modifica`]),
     seduta: v(['seduta/viva', `seduta/${w.id}`], ['seduta/chiusa', `seduta/${c.id}`]),
     schede: v('schede', 'schede/importa', ['schede/x', `schede/${p}`], ['schede/x/progressione', `schede/${p}/progressione`], ['schede/x/resoconto', `schede/${p}/resoconto`]),
     creazione: v('schede/nuova', 'schede/guidata', 'schede/claude', ['schede/claude/proposta', `schede/claude/proposta/${d.proposals[0].id}`], ['schede/x/modifica', `schede/${p}/modifica`]),

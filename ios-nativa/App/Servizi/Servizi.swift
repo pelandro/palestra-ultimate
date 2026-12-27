@@ -42,6 +42,8 @@ import UserNotifications
         case "garmin-scarica": return await garmin.scarica(d)
         case "garmin-qr": return .testo(await garmin.mostraQR())
         case "garmin-leggi-qr": return .testo(await garmin.leggiQR())
+        case "filmati": if let e = d["esercizio"].testo { await Finestre.mostra(Tecnica(esercizio: e, nome: d["nome"].testo ?? "", filmati: Luoghi.filmati)); return .numero(Double(Luoghi.filmati.elenco(e).count)) }
+        case "filmati-conta": return .numero(Double(Luoghi.filmati.elenco(d["esercizio"].testo ?? "").count))
         case "dispositivo":
             let i = Bundle.main.infoDictionary; let g = garmin.stato
             async let peso = d["peso"].acceso ? Salute.peso() : .nullo

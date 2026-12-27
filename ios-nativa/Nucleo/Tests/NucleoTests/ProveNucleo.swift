@@ -107,6 +107,17 @@ final class ProveNucleo: XCTestCase {
         XCTAssertEqual(Migrazione.applica(["trovato": false], a: a), .nonServe); XCTAssertFalse(Migrazione.serve(a))
     }
 
+    // MARK: filmati
+
+    func testFilmatiPerEsercizio() throws {
+        let f = Filmati(radice: cartella.appendingPathComponent("f")); XCTAssertEqual(f.elenco("back_squat"), [])
+        func ripresa(_ t: String) throws -> URL { let u = cartella.appendingPathComponent(UUID().uuidString); try t.write(to: u, atomically: true, encoding: .utf8); return u }
+        let ieri = Date(timeIntervalSince1970: 1_700_000_000); let a = try f.aggiungi("back_squat", da: ripresa("uno"), quando: ieri); let b = try f.aggiungi("back_squat", da: ripresa("due!"), quando: ieri)
+        XCTAssertNotEqual(a.id, b.id, "due riprese nello stesso istante non si sovrascrivono"); XCTAssertEqual(f.elenco("back_squat").map(\.id), [b.id, a.id]); XCTAssertEqual(b.byte, 4); XCTAssertEqual(a.data, ieri)
+        XCTAssertFalse(f.elimina("deadlift", a)); XCTAssertTrue(f.elimina("back_squat", a)); XCTAssertEqual(f.elenco("back_squat").map(\.id), [b.id])
+        for n in ["", "../x", "a/b", "è"] { XCTAssertThrowsError(try f.aggiungi(n, da: ripresa("x"))); XCTAssertEqual(f.elenco(n), []) }
+    }
+
     // MARK: Garmin
 
     func testRichiestaAlWorker() {

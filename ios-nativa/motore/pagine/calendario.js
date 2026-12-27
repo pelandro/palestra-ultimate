@@ -27,7 +27,7 @@ export async function settimana(ctx, { data }) {
       return g.righe.length ? g.righe.map((r, i) => ({ ...riga(ctx, r), id: `${g.data}-${r.id}`, giorno: i ? { segue: true } : giorno })) : [{ id: g.data, titolo: g.vuoto, tenue: true, giorno, freccia: false, azione: apri }]; })),
     d.inArrivo.length ? B.sezione('In arrivo', {}, B.lista(d.inArrivo.map((r) => riga(ctx, r)))) : null,
     d.modificata ? B.lista(riga(ctx, d.modificata.riga)) : d.modificabile ? B.lista({ icona: 'calendario', titolo: 'Questa settimana è diversa…', sotto: 'Meno giorni, meno tempo o una gara', azione: () => settimanaDiversa(ctx) }) : null, sezioneSettimane(ctx, d.settimane),
-    { ...B.misure(B.misura('Palestra', `${d.palestra.fatte}${d.palestra.previste ? `/${d.palestra.previste}` : ''}`, null, 'gym'), B.misura('Attività', `${d.attivita.fatte}${d.attivita.previste ? `/${d.attivita.previste}` : ''}`, null, 'ultimate'), B.misura('Carico', d.carico, null, 'sforzo')) }, B.testo(d.caricoNota + (d.caricoParziale ? '. Alcune attività non hanno sforzo o durata: non sono contate.' : '')),
+    { ...B.misure(B.misura('Palestra', `${d.palestra.fatte}${d.palestra.previste ? `/${d.palestra.previste}` : ''}`, null, 'gym'), B.misura('Attività', `${d.attivita.fatte}${d.attivita.previste ? `/${d.attivita.previste}` : ''}`, null, 'ultimate'), B.misura('Carico', d.carico, null, 'sforzo')) }, d.palestra.fatte || d.attivita.fatte ? B.lista({ icona: 'tendenza', titolo: 'Com\'è andata questa settimana', azione: () => ctx.vai(`#/calendario/riepilogo/${d.inizio}`) }) : null, B.testo(d.caricoNota + (d.caricoParziale ? '. Alcune attività non hanno sforzo o durata: non sono contate.' : '')),
 ] };
 }
 export async function vistaGiorno(ctx, { data }) {

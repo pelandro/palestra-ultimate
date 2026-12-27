@@ -35,6 +35,8 @@ const dose = (ex) => {
 const apriVideo = (ctx, url) => () => ctx.segnala('apri', { url });
 const video = (ctx, ex, altre = []) => B.lista(...(ex.videos || []).map((v) => ({ icona: 'video', tinta: 'pericolo', titolo: v.label || 'Video', sotto: unisci(v.source, v.lang, v.verifiedAt ? `verificato il ${formatDate(v.verifiedAt)}` : v.own ? 'aggiunto da te' : ''), esterno: true, azione: apriVideo(ctx, v.url) })),
   { icona: 'cerca', titolo: ex.videos?.length ? 'Cerca altri video' : 'Cerca su YouTube', sotto: ex.videos?.length ? null : 'Nessun video curato: i risultati li scegli tu', esterno: true, azione: apriVideo(ctx, videoSearchUrl(ex)) }, ...altre);
+// I propri filmati: si aprono in una schermata del telefono e restano lì. L'app non li guarda: chi giudica è l'utente.
+export const filmaTecnica = (ctx, ex) => ctx.nativo('filmati', { esercizio: ex.id, nome: ex.name });
 const caratteristiche = (ex) => [`Tipo: ${CATEGORIE[ex.categoria] || ex.categoria}`, `Movimento: ${PATTERN[ex.pattern] || ex.pattern}`, ex.laterality === 'unilaterale' ? 'Unilaterale (un lato per volta)' : 'Bilaterale', `Livello: ${LIVELLI[ex.level] || ex.level}`,
   ex.ambito === 'generale' ? `Ambito: ${AMBITI.generale}` : null, `Ruolo: ${RUOLI[ruoloDi(ex)]}. ${RUOLI_CONTINUI.includes(ruoloDi(ex)) ? 'Resta stabile nella scheda: si cambia solo con un motivo.' : 'Può variare più liberamente.'}`].filter(Boolean);
 const riassunto = (ex) => ({ ...B.testo([GRUPPI[ex.gruppo] || CATEGORIE[ex.categoria], RUOLI[ruoloDi(ex)], equipmentText(ex) || null].filter(Boolean).join(' · '), 'secondario'), info: caratteristiche(ex), titolo: 'Caratteristiche' });
@@ -184,9 +186,11 @@ async function comeSiFa(ctx, ex, all) {
       c.chiudi(); c0.render(); return ctx.avviso('Link aggiunto');
     } }), blocchi: [B.lista(B.campo('Indirizzo', st.url, (v) => { st.url = v; }, { segnaposto: 'https://…', genere: 'indirizzo' }), B.campo('Etichetta', st.nome, (v) => { st.nome = v; }, { segnaposto: 'Per esempio: tecnica base' })), B.errore(st.err), B.testo('Solo indirizzi https. Controlla tu che il video mostri l\'esercizio giusto.')] };
   }, {}, { misura: 'media' });
+  const filmati = Number(await ctx.nativo('filmati-conta', { esercizio: ex.id })) || 0;
   return [riassunto(ex), tecnica(ex), mappa ? B.scheda(mappa, ex.muscoli ? B.testo(`In dettaglio: ${ex.muscoli}`) : null) : null, !mappa && ex.muscoli ? B.testo(`Muscoli coinvolti: ${ex.muscoli}`) : null, dose(ex),
     ex.caution ? B.avviso('attenzione', senzaCodiciFonte(ex.caution), { tono: 'attenzione' }) : null,
     B.sezione('Video', {}, video(ctx, ex, [{ icona: 'matita', titolo: 'Modifica i link', azione: gestisci }])),
+    B.sezione('La tua tecnica', {}, B.lista({ icona: 'ripresa', tinta: 'gym', titolo: 'Filmati', sotto: filmati ? 'Riguardali e mettine due a confronto' : 'Riprenditi e confronta una ripresa con l\'altra', valore: filmati ? String(filmati) : null, azione: () => filmaTecnica(ctx, ex).then(ctx.render) })),
     gruppi.length ? B.apribile('Alternative', { sotto: 'Più facili, più difficili, con altri attrezzi', valore: String(new Set(gruppi.flatMap((g) => g.esercizi.map((e) => e.id))).size) },
       gruppi.map((g) => B.sezione(g.titolo, {}, B.lista(g.esercizi.map((e) => ({ id: e.id, mini: miniatura(e), titolo: e.name, azione: () => ctx.vai(`#/esercizi/${e.id}`) }))), B.testo(g.perche)))) : null,
     B.sezione('La tua nota', {}, B.nota(ex.userNote, async (v) => { await repo.patchExercise(ex.id, { userNote: String(v || '').trim() }); }, { segnaposto: 'Appunti tuoi (impostazioni, sensazioni, varianti…)', righe: 3, nome: 'Nota personale' }))];

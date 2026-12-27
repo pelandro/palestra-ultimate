@@ -28,7 +28,7 @@ import { obiettivoAttuale, applicaObiettivo, scriviObiettivo, prefissoObiettivo,
 import { setText, effortText } from '../../../public/js/ui/comuni.js';
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
 import { stato, gradini, serieBreve } from '../vista/base.js';
-import { scegliEsercizio, scegliSostituto, infoEsercizio } from './esercizi.js';
+import { scegliEsercizio, scegliSostituto, infoEsercizio, filmaTecnica } from './esercizi.js';
 import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
 import { correzioneOggi, annullaCorrezione } from '../../../public/js/core/correzioneSerie.js';
 import { allineaSalute } from './salute.js';
@@ -225,7 +225,7 @@ function schermata(ctx, S) {
   // ---- menu
   async function menuEsercizio(e0) {
     const e = esercizio(S, e0.id); const ex = exMap.get(e.exerciseId); const haFatte = e.sets.some((s) => s.done && !s.deletedAt); const chiudi = (fn) => { muta(S, e.id, fn); prossimaDaFare(); ridisegna(); };
-    return ctx.scegli(e.exerciseName, [ex ? { etichetta: 'Come si esegue (video e istruzioni)', icona: 'video', fn: () => infoEsercizio(ctx, ex) } : null, { etichetta: 'Sostituisci esercizio (attrezzo occupato?)', icona: 'scambia', fn: () => sostituisci(e) }, { etichetta: settings.noteEsercizi?.[e.exerciseId] ? 'Modifica la tua nota' : 'Scrivi una nota per questo esercizio', icona: 'matita', fn: () => notaEsercizio(e) },
+    return ctx.scegli(e.exerciseName, [ex ? { etichetta: 'Come si esegue (video e istruzioni)', icona: 'video', fn: () => infoEsercizio(ctx, ex) } : null, ex ? { etichetta: 'Filma la tua tecnica', icona: 'ripresa', fn: () => filmaTecnica(ctx, ex) } : null, { etichetta: 'Sostituisci esercizio (attrezzo occupato?)', icona: 'scambia', fn: () => sostituisci(e) }, { etichetta: settings.noteEsercizi?.[e.exerciseId] ? 'Modifica la tua nota' : 'Scrivi una nota per questo esercizio', icona: 'matita', fn: () => notaEsercizio(e) },
       !e.skipped && !e.stopped ? { etichetta: 'Aggiungi una serie', icona: 'piu', fn: () => { st.aperte.add(e.id); nuovaSerie(e); } } : null, riscaldamentoPossibile(e, ex) ? { etichetta: 'Aggiungi un riscaldamento', icona: 'riscalda', fn: () => riscaldamento(e) } : null, MANUBRI_DA_DIRE.has(e.exerciseId) ? { etichetta: settings.dueManubri?.[e.exerciseId] ? 'Scrivi il peso totale' : 'Uso due manubri: scrivo il peso di uno', icona: 'schede', fn: () => manubri(e) } : null, e.caricoProposto ? { etichetta: 'Perché questo carico', icona: 'info', fn: () => spiegaProposta(ctx, e, e.exerciseName) } : null,
       in_corso ? { etichetta: 'Avvia recupero', icona: 'cronometro', fn: () => { avviaRecupero(S, e.plan?.restSec || settings.restDefaultSec || 90); ridisegna(); } } : null, e.skipped || e.stopped ? null : { etichetta: doneSetsOf(e).length ? 'Termina qui (conserva le serie svolte)' : 'Salta esercizio', icona: 'salta', fn: () => chiudi((x) => (doneSetsOf(x).length ? { ...x, stopped: true } : { ...x, skipped: true, skipReason: 'saltato' })) },
       !haFatte && !e.plan ? { etichetta: 'Rimuovi dalla seduta', icona: 'cestino', pericolo: true, fn: () => { S.w = { ...S.w, entries: S.w.entries.filter((x) => x.id !== e.id) }; salva(S); prossimaDaFare(); ridisegna(); } } : null]);

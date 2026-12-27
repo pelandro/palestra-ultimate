@@ -68,6 +68,7 @@
   "js/core/resoconto.js",
   "js/core/restaIndietro.js",
   "js/core/richieste.js",
+  "js/core/riepilogoSettimana.js",
   "js/core/ritmo.js",
   "js/core/salute.js",
   "js/core/schedaTesto.js",
