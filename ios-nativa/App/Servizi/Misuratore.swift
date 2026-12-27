@@ -65,7 +65,7 @@ enum Misuratore {
         let giu = CGPoint(x: 0, y: 1).applying(CGAffineTransform(a: indietro.a, b: indietro.b, c: indietro.c, d: indietro.d, tx: 0, ty: 0))
         var gravita: (x: Double, y: Double, z: Double)?
         if let g = scheda.gravita, g.count == 3, g[0] * giu.x + g[1] * giu.y > 0.6 * max(1e-6, hypot(g[0], g[1])) { gravita = (g[0], g[1], g[2]) }
-        let livella = Livella(larghezza: r.larghezza, altezza: r.altezza, campo: scheda.campo, gravita: gravita, giu: (giu.x, giu.y))
+        let livella = Livella(larghezza: r.larghezza, altezza: r.altezza, campo: scheda.campo, gravita: gravita, giu: (x: Double(giu.x), y: Double(giu.y)))
 
         let lettore = try AVAssetReader(asset: r.asset)
         lettore.timeRange = CMTimeRange(start: CMTime(seconds: dal, preferredTimescale: 600), duration: .positiveInfinity)
@@ -84,7 +84,7 @@ enum Misuratore {
             let q = Quadro(
                 byte: base.assumingMemoryBound(to: UInt8.self), larghezza: CVPixelBufferGetWidthOfPlane(b, 0), altezza: CVPixelBufferGetHeightOfPlane(b, 0),
                 passo: CVPixelBufferGetBytesPerRowOfPlane(b, 0))
-            if ins == nil { ins = Inseguitore(livella: livella, disco: RicercaDisco.parti(q, livella, cerchio, centro: (p.x, p.y))) }
+            if ins == nil { ins = Inseguitore(livella: livella, disco: RicercaDisco.parti(q, livella, cerchio, centro: (x: Double(p.x), y: Double(p.y)))) }
             guard let passo = ins?.segui(q, tempo: t) else { continue }
             campioni.append(Campione(tempo: t, disco: passo.disco, perso: passo.perso, fiducia: passo.fiducia))
             if t >= prossimo {  // lo sfondo si guarda venti volte al secondo: basta a vedere se il telefono si muove

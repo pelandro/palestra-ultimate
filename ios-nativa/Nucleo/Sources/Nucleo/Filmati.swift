@@ -56,6 +56,8 @@ public struct SchedaRipresa: Codable, Equatable, Sendable {
     /// Diametro del disco, in metri, e carico usato.
     public var diametro: Double?, kg: Double?
     public var misura: MisuraBilanciere?
+    /// Quando è stata fatta la misura, in millisecondi, e le salite che l'utente ha tolto perché non erano ripetizioni.
+    public var quando: Double?, tolte: [Ripetizione]?
     /// Il percorso per il disegno: tempo, x, y (frazioni del fotogramma dritto) e velocità.
     public var percorso: [[Float]]?
     /// La seduta in cui è stata fatta la ripresa, se era in corso.

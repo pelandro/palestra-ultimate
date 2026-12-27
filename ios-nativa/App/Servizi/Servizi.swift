@@ -54,9 +54,13 @@ import UserNotifications
         case "garmin-leggi-qr": return .testo(await garmin.leggiQR())
         case "filmati":
             if let e = d["esercizio"].testo {
-                await Finestre.mostra(Tecnica(esercizio: e, nome: d["nome"].testo ?? "", filmati: Luoghi.filmati))
+                await Finestre.mostra(
+                    Tecnica(
+                        esercizio: e, nome: d["nome"].testo ?? "", filmati: Luoghi.filmati, misurabile: d["misurabile"].acceso, kg: d["kg"].numero,
+                        seduta: d["seduta"].testo, subito: d["subito"].acceso))
                 return .numero(Double(Luoghi.filmati.elenco(e).count))
             }
+        case "filmati-misure": return Tecnica.misure(d["esercizio"].testo ?? "", Luoghi.filmati)
         case "filmati-conta": return .numero(Double(Luoghi.filmati.elenco(d["esercizio"].testo ?? "").count))
         case "dispositivo":
             let i = Bundle.main.infoDictionary; let g = garmin.stato

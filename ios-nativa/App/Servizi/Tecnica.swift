@@ -3,37 +3,51 @@ import Nucleo
 import PhotosUI
 import SwiftUI
 
-/// «La tua tecnica»: le riprese di un esercizio e due riprese una accanto all'altra. I file restano sul telefono; l'app non li analizza
-/// e non dà giudizi. Le riprese sono senza audio: niente permesso per il microfono e la musica non si ferma.
+/// «Filmati»: le riprese di un esercizio, due riprese una accanto all'altra e, con il bilanciere, la velocità di ogni ripetizione. I file
+/// restano sul telefono; si misurano solo quando lo chiede l'utente e l'app non dà mai giudizi sull'esecuzione. Le riprese sono senza audio:
+/// niente permesso per il microfono e la musica non si ferma.
 struct Tecnica: View {
     let esercizio: String
     let nome: String
     let filmati: Filmati
+    /// L'esercizio si fa con un bilanciere che sale e scende: si può misurare.
+    var misurabile = false
+    /// Il carico e la seduta di adesso, se si arriva da lì.
+    var kg: Double?
+    var seduta: String?
+    /// Apre subito la fotocamera.
+    var subito = false
+    enum Tappa: Hashable { case guarda(Filmati.Filmato), misura(Filmati.Filmato) }
+    @State private var tappe: [Tappa] = []
     @State private var voci: [Filmati.Filmato] = []
     @State private var riprende = false
     @State private var scelto: PhotosPickerItem?
     @State private var carica = false
     @State private var guasto: String?
     @State private var via: Filmati.Filmato?
+    @State private var aperta = false
     @Environment(\.dismiss) private var chiudi
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $tappe) {
             List {
                 if voci.isEmpty {
                     ContentUnavailableView(
                         "Ancora nessun filmato", systemImage: "video",
                         description: Text(
-                            "Appoggia il telefono di lato, all'altezza del movimento, e riprendi una serie. La prossima volta potrai metterle una accanto all'altra."
+                            misurabile
+                                ? "Appoggia il telefono di lato, a circa 3 metri, e riprendi una serie: seguo il bilanciere e ti dico quanto va veloce ogni ripetizione."
+                                : "Appoggia il telefono di lato, all'altezza del movimento, e riprendi una serie. La prossima volta potrai metterle una accanto all'altra."
                         )
                     )
                     .listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(voci) { f in
-                            NavigationLink(value: f) { Riga(f: f) }
+                            NavigationLink(value: Tappa.guarda(f)) { Riga(f: f, scheda: filmati.scheda(f)) }
                                 .swipeActions { Button("Elimina", role: .destructive) { via = f } }
                                 .contextMenu {
+                                    if misurabile { Button("Misura la velocità", systemImage: "speedometer") { tappe.append(.misura(f)) } }
                                     ShareLink(item: f.url) { Label("Condividi", systemImage: "square.and.arrow.up") }
                                     Button("Elimina", systemImage: "trash", role: .destructive) { via = f }
                                 }
@@ -46,7 +60,15 @@ struct Tecnica: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Color.fondo)
-            .navigationDestination(for: Filmati.Filmato.self) { f in Confronto(primo: f, tutti: voci) }
+            .navigationDestination(for: Tappa.self) { t in
+                switch t {
+                case .guarda(let f):
+                    Confronto(primo: f, tutti: voci, velocita: misurabile ? (filmati.scheda(f).misura == nil ? "Misura la velocità" : "Velocità") : nil) {
+                        tappe.append(.misura(f))
+                    }
+                case .misura(let f): Velocita(esercizio: esercizio, filmato: f, filmati: filmati, kg: kg, seduta: seduta)
+                }
+            }
             .navigationTitle(nome).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine") { chiudi() } } }
             .safeAreaInset(edge: .bottom) {
@@ -62,7 +84,11 @@ struct Tecnica: View {
                 }
                 .padding(.horizontal, Misura.bordo).padding(.vertical, 10).background(.bar)
             }
-            .fullScreenCover(isPresented: $riprende, onDismiss: leggi) { Ripresa { url in aggiungi(url, quando: Date()) } }
+            .fullScreenCover(isPresented: $riprende, onDismiss: leggi) {
+                Fotocamera(misurabile: misurabile) { url, scheda, misura in
+                    if let f = aggiungi(url, quando: Date()) { try? filmati.scrivi(scheda, f); if misura { tappe = [.misura(f)] } }
+                }
+            }
             .onChange(of: scelto) { importa() }
             .confirmationDialog(
                 "Eliminare questo filmato?",
@@ -91,12 +117,37 @@ struct Tecnica: View {
                 Text(guasto ?? "")
             }
         }
-        .tint(Color.testo).onAppear(perform: leggi)
+        .tint(Color.testo).onAppear {
+            leggi(); if subito, !aperta { aperta = true; inizia() }
+        }
+        .onChange(of: tappe) { if tappe.isEmpty { leggi() } }
     }
     private func leggi() { voci = filmati.elenco(esercizio) }
-    private func aggiungi(_ u: URL, quando: Date) {
-        do { try filmati.aggiungi(esercizio, da: u, quando: quando) } catch { guasto = "Il filmato non si è salvato: controlla lo spazio libero sul telefono." }
-        leggi()
+    /// Le velocità misurate, solo numeri, per il diario dell'app: restano lì anche se il filmato si elimina.
+    static func misure(_ esercizio: String, _ filmati: Filmati) -> Json {
+        .lista(
+            filmati.elenco(esercizio).compactMap { f in
+                let s = filmati.scheda(f); guard let m = s.misura else { return nil }
+                let rip = m.ripetizioni.map { r -> Json in
+                    [
+                        "media": .numero(r.media), "picco": .numero(r.picco), "corsa": .numero(r.corsa), "salita": .numero(r.salita),
+                        "discesa": Json(r.discesa),
+                        "sosta": Json(r.sosta), "lato": .numero(r.lato), "quota": Json(r.puntoLento), "lenta": Json(r.velocitaLenta), "certa": .vero(r.certa)
+                    ]
+                }
+                return [
+                    "ripresa": .numero((f.data.timeIntervalSince1970 * 1000).rounded()), "misurata": Json(s.quando), "seduta": Json(s.seduta), "kg": Json(s.kg),
+                    "disco": Json(s.diametro), "fps": .numero(m.fps), "qualita": .testo(m.qualita.rawValue),
+                    "difetti": .lista(m.difetti.map { .testo($0.rawValue) }),
+                    "margine": .numero(m.margine), "ripetizioni": .lista(rip)
+                ]
+            })
+    }
+    @discardableResult private func aggiungi(_ u: URL, quando: Date) -> Filmati.Filmato? {
+        defer { leggi() }
+        do { return try filmati.aggiungi(esercizio, da: u, quando: quando) } catch {
+            guasto = "Il filmato non si è salvato: controlla lo spazio libero sul telefono."; return nil
+        }
     }
     private func inizia() {
         Task {
@@ -131,6 +182,7 @@ struct Tecnica: View {
     }
     private struct Riga: View {
         let f: Filmati.Filmato
+        let scheda: SchedaRipresa
         @State private var quadro: UIImage?
         @State private var secondi: Double?
         var body: some View {
@@ -140,7 +192,17 @@ struct Tecnica: View {
                 }.frame(width: 54, height: 72).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.data.formatted(date: .abbreviated, time: .shortened)).font(.body.weight(.semibold))
-                    if let secondi { Text("\(Int(secondi.rounded())) secondi").font(.subheadline).foregroundStyle(Color.testo2) }
+                    if let m = scheda.misura, let v = m.ripetizioni.filter(\.certa).map(\.media).max() {
+                        Text(
+                            [
+                                scheda.kg.map { "\(Numeri.scrivi($0)) kg" }, "\(m.ripetizioni.count) ripetizion\(m.ripetizioni.count == 1 ? "e" : "i")",
+                                "\(Velocita.due(v)) m/s"
+                            ]
+                            .compactMap { $0 }.joined(separator: " · ")
+                        ).font(.subheadline).foregroundStyle(Color.testo2)
+                    } else if let secondi {
+                        Text("\(Int(secondi.rounded())) secondi").font(.subheadline).foregroundStyle(Color.testo2)
+                    }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -157,6 +219,8 @@ struct Tecnica: View {
 private struct Confronto: View {
     let primo: Filmati.Filmato
     let tutti: [Filmati.Filmato]
+    var velocita: String?
+    var misura: () -> Void = {}
     @StateObject private var a = Lettore()
     @StateObject private var b = Lettore()
     @State private var altro: Filmati.Filmato?
@@ -180,6 +244,11 @@ private struct Confronto: View {
                 } label: {
                     Text(lento ? "Lento" : "Normale")
                 }.buttonStyle(StilePulsante(stile: "secondario", largo: false)).accessibilityLabel("Velocità").accessibilityValue(lento ? "metà" : "normale")
+            }
+            if let velocita, altro == nil {
+                Button(velocita, systemImage: "speedometer") {
+                    ferma(); misura()
+                }.buttonStyle(StilePulsante(stile: "secondario"))
             }
             if altro != nil && !testo.isAccessibilitySize {
                 Text("Porta ogni ripresa all'inizio della ripetizione, poi falle partire insieme.").font(.footnote).foregroundStyle(Color.testo2)
@@ -226,17 +295,19 @@ private struct Confronto: View {
             }
         }
     }
-    private struct Schermo: UIViewRepresentable {
-        let lettore: AVPlayer
-        final class Vista: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
-        func makeUIView(context: Context) -> Vista {
-            let v = Vista(); v.backgroundColor = .black; if let l = v.layer as? AVPlayerLayer { l.player = lettore; l.videoGravity = .resizeAspect }; return v
-        }
-        func updateUIView(_ v: Vista, context: Context) {}
-    }
 }
 
-@MainActor private final class Lettore: ObservableObject {
+/// Il filmato, senza comandi di sistema sopra.
+struct Schermo: UIViewRepresentable {
+    let lettore: AVPlayer
+    final class Vista: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
+    func makeUIView(context: Context) -> Vista {
+        let v = Vista(); v.backgroundColor = .black; if let l = v.layer as? AVPlayerLayer { l.player = lettore; l.videoGravity = .resizeAspect }; return v
+    }
+    func updateUIView(_ v: Vista, context: Context) {}
+}
+
+@MainActor final class Lettore: ObservableObject {
     let lettore = AVPlayer()
     @Published var tempo: Double = 0
     @Published var durata: Double = 0
@@ -256,142 +327,4 @@ private struct Confronto: View {
     func vai(_ t: Double) { ferma(); tempo = t; lettore.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
     func parti(_ v: Float) { if durata > 0, tempo >= durata - 0.1 { vai(0) }; va = true; lettore.playImmediately(atRate: v) }
     func ferma() { va = false; lettore.pause() }
-}
-
-/// La fotocamera: tempo per mettersi in posizione, poi al massimo un minuto di ripresa.
-private struct Ripresa: View {
-    let finita: (URL) -> Void
-    @StateObject private var c = Camera()
-    @State private var attesa = 5
-    @State private var conto: Int?
-    @Environment(\.dismiss) private var chiudi
-    @Environment(\.scenePhase) private var fase
-    var body: some View {
-        ZStack {
-            Mirino(c: c).ignoresSafeArea()
-            if let conto {
-                Text("\(conto)").font(.system(size: 140, weight: .bold, design: .rounded)).foregroundStyle(.white).shadow(radius: 12).contentTransition(
-                    .numericText()
-                ).accessibilityLabel("Si parte tra \(conto)")
-            }
-        }
-        .background(.black)
-        .safeAreaInset(edge: .top) {
-            HStack {
-                Button {
-                    annulla()
-                } label: {
-                    Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
-                }.accessibilityLabel("Chiudi")
-                Spacer()
-                if let i = c.inizio {
-                    Text(i, style: .timer).monospacedDigit().font(.headline).padding(.horizontal, 14).padding(.vertical, 8).background(
-                        Color.red.opacity(0.85), in: Capsule())
-                }
-                Spacer()
-                Button {
-                    c.gira()
-                } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath.camera").font(.headline).frame(width: 44, height: 44).background(
-                        .ultraThinMaterial, in: Circle())
-                }.accessibilityLabel("Cambia fotocamera").disabled(c.inizio != nil || conto != nil)
-            }
-            .padding(.horizontal, Misura.bordo).foregroundStyle(.white)
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 16) {
-                if c.inizio == nil && conto == nil {
-                    Picker("Quando parte", selection: $attesa) {
-                        Text("Subito").tag(0); Text("Tra 5 s").tag(5); Text("Tra 10 s").tag(10)
-                    }.pickerStyle(.segmented).frame(maxWidth: 300).environment(\.colorScheme, .dark)
-                }
-                Button {
-                    premi()
-                } label: {
-                    ZStack {
-                        Circle().strokeBorder(.white, lineWidth: 4)
-                        RoundedRectangle(cornerRadius: attivo ? 8 : 32, style: .continuous).fill(.red).frame(width: attivo ? 32 : 60, height: attivo ? 32 : 60)
-                    }.frame(width: 76, height: 76)
-                }.accessibilityLabel(attivo ? "Ferma" : "Riprendi").disabled(!c.pronta)
-                Text("Al massimo un minuto, senza audio").font(.footnote).foregroundStyle(.white.opacity(0.85)).shadow(radius: 4)
-            }
-            .padding(.bottom, 12)
-        }
-        .task { await c.accendi() }
-        .task(id: conto) {
-            guard let n = conto else { return }
-            if n == 0 { conto = nil; c.parti(); return }
-            Tatto.fai(nil); try? await Task.sleep(for: .seconds(1)); if !Task.isCancelled, conto == n { conto = n - 1 }
-        }
-        .onChange(of: c.file) { if let u = c.file { finita(u); chiudi() } }
-        .onChange(of: fase) { if fase != .active { conto = nil; if c.inizio != nil { c.ferma() } } }
-        .onDisappear { c.spegni() }
-        .statusBarHidden()
-    }
-    private var attivo: Bool { c.inizio != nil || conto != nil }
-    private func premi() { if c.inizio != nil { c.ferma() } else if conto != nil { conto = nil } else if attesa == 0 { c.parti() } else { conto = attesa } }
-    private func annulla() { c.butta(); chiudi() }
-
-    private struct Mirino: UIViewRepresentable {
-        let c: Camera
-        final class Vista: UIView { override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self } }
-        func makeUIView(context: Context) -> Vista {
-            let v = Vista(); v.backgroundColor = .black
-            if let l = v.layer as? AVCaptureVideoPreviewLayer { l.session = c.sessione; l.videoGravity = .resizeAspect }; return v
-        }
-        func updateUIView(_ v: Vista, context: Context) {}
-    }
-}
-
-@MainActor private final class Camera: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate {
-    nonisolated(unsafe) let sessione = AVCaptureSession()
-    private nonisolated(unsafe) let uscita = AVCaptureMovieFileOutput()
-    private let coda = DispatchQueue(label: "ripresa")
-    private var giro: AVCaptureDevice.RotationCoordinator?
-    private var davanti = false
-    private var tieni = true
-    private var acceso = false  // lo schermo sempre acceso della seduta, da lasciare com'era
-    @Published var pronta = false
-    @Published var inizio: Date?
-    @Published var file: URL?
-
-    func accendi() async {
-        sessione.automaticallyConfiguresApplicationAudioSession = false
-        sessione.beginConfiguration(); sessione.sessionPreset = .hd1280x720
-        if sessione.canAddOutput(uscita) { sessione.addOutput(uscita) }
-        uscita.maxRecordedDuration = CMTime(seconds: 60, preferredTimescale: 1); uscita.minFreeDiskSpaceLimit = 200_000_000
-        lente(); sessione.commitConfiguration()
-        acceso = UIApplication.shared.isIdleTimerDisabled; UIApplication.shared.isIdleTimerDisabled = true
-        await withCheckedContinuation { r in
-            coda.async { [self] in
-                sessione.startRunning(); r.resume()
-            }
-        }
-        pronta = sessione.isRunning
-    }
-    private func lente() {
-        sessione.inputs.forEach(sessione.removeInput)
-        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: davanti ? .front : .back) ?? .default(for: .video),
-            let i = try? AVCaptureDeviceInput(device: d), sessione.canAddInput(i)
-        else { return }
-        sessione.addInput(i); giro = AVCaptureDevice.RotationCoordinator(device: d, previewLayer: nil)
-    }
-    func gira() { davanti.toggle(); sessione.beginConfiguration(); lente(); sessione.commitConfiguration() }
-    func parti() {
-        guard pronta, inizio == nil, let c = uscita.connection(with: .video) else { return }
-        // il verso giusto anche con il telefono appoggiato di lato
-        if let g = giro?.videoRotationAngleForHorizonLevelCapture, c.isVideoRotationAngleSupported(g) { c.videoRotationAngle = g }
-        tieni = true; inizio = Date(); uscita.startRecording(to: URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov"), recordingDelegate: self)
-    }
-    func ferma() { uscita.stopRecording() }
-    func butta() { tieni = false; if inizio != nil { uscita.stopRecording() } }
-    func spegni() { if inizio != nil { butta() }; UIApplication.shared.isIdleTimerDisabled = acceso; coda.async { [self] in sessione.stopRunning() } }
-
-    nonisolated func fileOutput(_ o: AVCaptureFileOutput, didFinishRecordingTo u: URL, from c: [AVCaptureConnection], error: Error?) {
-        // arrivare al minuto è un «errore» per iOS, ma il file è buono
-        let buono = error == nil || ((error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? false)
-        Task { @MainActor in
-            inizio = nil; if buono && tieni { file = u } else { try? FileManager.default.removeItem(at: u) }
-        }
-    }
 }

@@ -116,8 +116,8 @@ struct Grafico: View {
             AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Locale(identifier: "it"))) }
         }
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
-                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel(format: .number.locale(Locale(identifier: "it")))
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { x in
+                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel { Cifra(x: x) }
             }
         }
     }
@@ -165,8 +165,8 @@ struct Grafico: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
-                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel(format: .number.locale(Locale(identifier: "it")))
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { x in
+                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel { Cifra(x: x) }
             }
         }
     }
@@ -337,4 +337,11 @@ private struct Insieme: View {
             }
         }
     }
+}
+
+/// Un numero sull'asse, con la virgola.
+struct Cifra: View {
+    let x: AxisValue
+    var dopo = ""
+    var body: some View { if let v = x.as(Double.self) { Text(Numeri.scrivi(v) + dopo) } }
 }
