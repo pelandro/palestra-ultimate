@@ -119,9 +119,8 @@ struct EsitoAnalisi: View {
     // ---- quanto fidarsi, in una riga
     private var fiducia: some View {
         let g = m.esito["affidabilita"].lista, conta = { (s: String) in g.filter { $0["stato"].testo == s }.count }
-        let conti = [("misurata", "misurate"), ("stimata", "stimate"), ("assente", "non disponibili")].compactMap { s, t in
-            conta(s) > 0 ? "\(conta(s)) \(t)" : nil
-        }
+        let conti = [("misurata", "misurata", "misurate"), ("stimata", "stimata", "stimate"), ("assente", "non disponibile", "non disponibili")]
+            .compactMap { s, una, tante in conta(s) > 0 ? "\(conta(s)) \(conta(s) == 1 ? una : tante)" : nil }
         let (simbolo, colore, titolo): (String, Color, String) =
             switch misura?.qualita {
             case .buona: ("checkmark.circle.fill", .positivo, "Misura buona")
@@ -151,7 +150,7 @@ struct EsitoAnalisi: View {
             Text("Ho seguito lo stesso disco della serie prima.").font(.footnote).foregroundStyle(Color.testo2); Spacer(minLength: 8)
             Button("Cambia") {
                 l.ferma(); Task { await m.daCapo() }
-            }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false))
+            }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false)).padding(.vertical, -8)
         }
     }
 
@@ -285,8 +284,8 @@ struct EsitoAnalisi: View {
                         withAnimation {
                             scelta = nil; m.togli(v.id)
                         }
-                    }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false))
-                }.padding(.bottom, 10)
+                    }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false)).padding(.leading, -4)
+                }.padding(.bottom, 4)
             }
         }
     }

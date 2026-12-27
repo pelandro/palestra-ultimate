@@ -2,7 +2,7 @@
 # Prove di interfaccia nel simulatore, un giro dopo l'altro sullo stesso telefono (si avvia una volta sola).
 # Uso: simulatore.sh flussi scuro chiaro grande
 #   flussi  i percorsi con i tocchi        scuro   ogni schermata, accessibilità, primo avvio
-#   chiaro  le schermate principali        grande  le stesse, con il testo grande
+#   chiaro  le schermate principali e l'analisi di un video        grande  le stesse, con il testo grande
 set -u
 F="$RUNNER_TEMP/foto"; mkdir -p "$F/campioni"; ESITO=0
 ID=$(xcrun simctl list devices available -j | python3 -c "
@@ -29,15 +29,15 @@ for GIRO in "$@"; do
   ASPETTO=dark; PROVE=Schermate; unset TEST_RUNNER_TESTO TEST_RUNNER_PRINCIPALI
   case "$GIRO" in
     flussi) PROVE=Flussi ;;
-    chiaro) PROVE=Schermate/testTutte; ASPETTO=light; export TEST_RUNNER_PRINCIPALI=si ;;
-    grande) PROVE=Schermate/testTutte; export TEST_RUNNER_PRINCIPALI=si TEST_RUNNER_TESTO=UICTContentSizeCategoryAccessibilityL ;;
+    chiaro) PROVE="Schermate/testTutte Schermate/testAnalisi"; ASPETTO=light; export TEST_RUNNER_PRINCIPALI=si ;;
+    grande) PROVE="Schermate/testTutte Schermate/testAnalisi"; export TEST_RUNNER_PRINCIPALI=si TEST_RUNNER_TESTO=UICTContentSizeCategoryAccessibilityL ;;
   esac
   export TEST_RUNNER_SERIE="$GIRO"; xcrun simctl ui "$ID" appearance $ASPETTO; INIZIO=$(date +%s)
   # se l'app occupa a lungo il processore si guarda che cosa sta facendo (al massimo 3 volte)
   ( N=0; ALTO=0; while [ $N -lt 3 ]; do sleep 3; P=$(pgrep -nx Palestra) || { ALTO=0; continue; }
     C=$(ps -o %cpu= -p "$P" | tr ',' '.' | cut -d. -f1 | tr -d ' '); if [ "${C:-0}" -ge 80 ]; then ALTO=$((ALTO+1)); else ALTO=0; fi
     if [ $ALTO -ge 3 ]; then N=$((N+1)); ALTO=0; date -u +"%T cpu $C" > "$F/campioni/$GIRO-$N.txt"; uptime >> "$F/campioni/$GIRO-$N.txt"; sample "$P" 1 -mayDie >> "$F/campioni/$GIRO-$N.txt" 2>/dev/null; fi; done ) & GUARDA=$!
-  prova() { xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)" -destination "id=$ID" -only-testing:"ProveInterfaccia/$PROVE" > "$F/$GIRO.log" 2>&1; }
+  prova() { xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)" -destination "id=$ID" $(printf -- "-only-testing:ProveInterfaccia/%s " $PROVE) > "$F/$GIRO.log" 2>&1; }
   prova; E=$?
   # solo se il simulatore non si è avviato (nessuna prova partita) si ritenta: una prova fallita non si ripete mai
   if [ $E -ne 0 ] && ! grep -q "^Test Case .* started" "$F/$GIRO.log"; then echo "Il simulatore non era pronto: riprovo."; sleep 20; prova; E=$?; fi

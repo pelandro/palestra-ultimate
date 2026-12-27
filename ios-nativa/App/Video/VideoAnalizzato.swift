@@ -91,7 +91,7 @@ struct VideoAnalizzato: View {
             } label: {
                 Text(Self.ritmi.first { $0.0 == ritmo }?.1 ?? "1×").monospacedDigit().foregroundStyle(Color.testo).font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 44).background(Color.riempi, in: Capsule())
-            }.accessibilityLabel("Velocità del video").accessibilityValue(Self.ritmi.first { $0.0 == ritmo }?.2 ?? "")
+            }.buttonStyle(.plain).accessibilityLabel("Velocità del video").accessibilityValue(Self.ritmi.first { $0.0 == ritmo }?.2 ?? "")
         }
         .labelStyle(.iconOnly).buttonStyle(StilePulsante(stile: "secondario", piccolo: true))
         .onChange(of: ritmo) { if l.va { l.parti(ritmo) } }

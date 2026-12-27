@@ -51,6 +51,9 @@ import XCTest
         e.tap()
     }
     func testo(_ inizio: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", inizio)).firstMatch }
+    func riprendi() {
+        tocca(testo("Altre azioni: "), "Altre azioni"); tocca(app.buttons["Analizza la serie con un video"], "Analizza la serie con un video")
+    }
     lazy var dati: [String: Any] =
         ambiente["DATI"].flatMap { FileManager.default.contents(atPath: $0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
     func id(_ archivio: String, _ dove: (([String: Any]) -> Bool) = { _ in true }) -> String {
@@ -59,6 +62,17 @@ import XCTest
 }
 
 final class Schermate: Base {
+    /// L'analisi di un video in chiaro e con il testo grande: in scuro la percorre già `Flussi`.
+    func testAnalisi() throws {
+        try XCTSkipIf(ambiente["PRINCIPALI"] == nil, "già in Flussi"); apri("demo", ripresa: true); tocca(app.buttons["riprendi"], "Riprendi"); pausa(0.8)
+        riprendi(); let quadro = app.descendants(matching: .any)["fotogramma"]
+        XCTAssert(quadro.waitForExistence(timeout: 20), "la scelta del disco non si è aperta"); pausa(3); foto("analisi-1-disco")
+        if quadro.label != "Disco indicato" { quadro.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.297)).tap(); pausa(2) }
+        tocca(app.buttons["Analizza"], "Analizza"); arriva(testo("Più veloce"), "misura"); pausa(1.5); foto("analisi-2-esito")
+        for i in 3...8 { app.swipeUp(velocity: .slow); pausa(0.8); foto("analisi-\(i)") }
+        tocca(app.buttons["Altro"], "Altro"); tocca(app.buttons["Quanto fidarsi"], "Quanto fidarsi"); pausa(1); foto("analisi-9-fidarsi"); app.swipeUp()
+        pausa(0.8); foto("analisi-10-fidarsi")
+    }
     /// Ogni schermata si apre e si fotografa. In chiaro e con il testo grande bastano le principali (PRINCIPALI): cambiano solo colori e misure.
     func testTutte() {
         apri("demo")
@@ -203,7 +217,8 @@ final class Flussi: Base {
         foto("filmati-10-in-fondo"); tocca(solo, "Tieni solo i risultati"); tocca(app.buttons["Elimina il video"], "Elimina il video"); pausa(1.2)
         XCTAssertFalse(solo.exists, "il video risulta ancora tenuto"); XCTAssert(testo("Ripetizione 2").exists, "con il video se ne sono andati i numeri")
         foto("filmati-11-solo-risultati"); fuori();
-        XCTAssert(testo("solo risultati").waitForExistence(timeout: 6), "l'elenco non dice che il video non c'è più")
+        let senza = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "solo risultati")).firstMatch
+        XCTAssert(senza.waitForExistence(timeout: 6), "l'elenco non dice che il video non c'è più"); foto("filmati-12-elenco")
         app.buttons["Riprendi"].tap(); XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 6), "senza fotocamera non dice niente")
         app.alerts.buttons.firstMatch.tap(); tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("filmati chiusi")
         XCTAssert(testo("Filmati").exists, "chiusi i filmati non si torna all'esercizio"); vai("progressi/esercizio/back_squat");
@@ -233,9 +248,6 @@ final class Flussi: Base {
         riprendi(); arriva(testo("Ho seguito lo stesso disco"), "seconda-misura"); pausa(1)
         foto("consiglio-9-seconda"); XCTAssert(testo("Segna la serie: 82,5 kg").exists, "la seconda serie non ha il peso nuovo")
         tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("fine")
-    }
-    private func riprendi() {
-        tocca(testo("Altre azioni: "), "Altre azioni"); tocca(app.buttons["Analizza la serie con un video"], "Analizza la serie con un video")
     }
     func testNavigazione() {
         apri("demo")

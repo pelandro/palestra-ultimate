@@ -52,6 +52,8 @@ struct ConsiglioVelocita: View {
                     }
                     if c["annulla"].acceso { Button("Torna al peso di prima") { fai("annulla", .nullo) } }
                 }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false))
+                    // l'area da toccare resta di 44 punti, ma il testo sta in riga con il resto della card
+                    .padding(.leading, -4).padding(.vertical, -8)
             }
             if perche {
                 VStack(alignment: .leading, spacing: 8) {
