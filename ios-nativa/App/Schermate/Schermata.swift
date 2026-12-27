@@ -127,7 +127,7 @@ private struct SchedeInterne: View {
 struct Strati: ViewModifier {
     let livello: Int
     @Environment(Regia.self) private var regia
-    private var inSeduta: Bool { livello == 0 && regia.percorsi[regia.scheda]?.last?.href.hasPrefix("#/seduta/") ?? false }
+    private var inSeduta: Bool { guard livello == 0, let p = regia.percorsi[regia.scheda]?.last else { return false }; return regia.pagine[p.id]?["seduta"]["viva"].acceso ?? false }
     func body(content: Content) -> some View {
         content
             // in seduta la zona in basso è dei comandi della serie: l'avviso scende dall'alto e non li copre

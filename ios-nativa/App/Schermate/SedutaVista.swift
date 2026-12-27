@@ -14,7 +14,7 @@ struct SedutaVista: View {
         ScrollViewReader { scorri in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    testa
+                    testa.id("cima")
                     if s["allarme"].esiste { Avvertenza(b: ["icona": "attenzione", "tono": "pericolo", "testo": s["allarme"]["testo"], "blocchi": [["tipo": "bottone", "etichetta": "Riprova", "azione": s["allarme"]["riprova"]]]]) }
                     Blocchi(blocchi: p["blocchi"])
                     if s["vuota"].acceso { Vuoto(b: ["icona": "schede", "titolo": "Nessun esercizio", "testo": "Aggiungi il primo: serie, carichi e recuperi si scrivono da qui."]) }
@@ -32,6 +32,8 @@ struct SedutaVista: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: s["attiva"]) { if let e = corrente { withAnimation(fermo ? nil : .snappy) { scorri.scrollTo(e, anchor: UnitPoint(x: 0.5, y: 0.12)) } } }
+            // finita la seduta la pagina diventa il riepilogo: si legge dall'inizio
+            .onChange(of: s["viva"].acceso) { if !s["viva"].acceso { scorri.scrollTo("cima", anchor: .top) } }
             .onAppear { if let e = corrente, s["fatte"].intero ?? 0 > 0 { scorri.scrollTo(e, anchor: UnitPoint(x: 0.5, y: 0.12)) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { fondo }

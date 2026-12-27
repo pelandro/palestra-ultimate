@@ -60,6 +60,7 @@ struct Settimana: View {
                     .buttonStyle(.plain).accessibilityLabel(g.j["descrizione"].testo ?? "").accessibilityAddTraits(scelto ? .isSelected : [])
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge) // sette colonne: oltre, i numeri andrebbero a capo (i nomi per esteso li legge VoiceOver)
             if let n = b["nota"].testo { Text(n).font(.footnote).foregroundStyle(Color.testo2) }
         }
         .carta()

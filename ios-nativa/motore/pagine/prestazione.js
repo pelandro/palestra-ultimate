@@ -28,7 +28,7 @@ async function leggi(ctx, data, giorni) {
 
 export async function rigaAtleta(ctx, data) {
   const { l, vecchio, ultimo } = await leggi(ctx, data, 91);
-  return B.lista({ id: 'atleta', icona: 'tendenza', tinta: 'gym', titolo: l.titolo, sotto: vecchio ? `Sto diventando un atleta migliore? · ultimo test del ${formatDate(ultimo)}: ripetili per rispondere` : 'Sto diventando un atleta migliore? · ultimi 3 mesi', azione: () => ctx.vai('#/progressi/test') });
+  return B.lista({ id: 'atleta', icona: 'tendenza', tinta: 'gym', titolo: 'Sto diventando un atleta migliore?', sotto: vecchio ? `${l.titolo} · ultimo test del ${formatDate(ultimo)}: ripetili per rispondere` : `${l.titolo} · ultimi 3 mesi`, azione: () => ctx.vai('#/progressi/test') });
 }
 
 export async function analisi(ctx, q = {}) {

@@ -102,7 +102,7 @@ export async function confronto(ctx, { q = {} }) {
     st.modo === 'schede' ? [B.lista(menu('Scheda A (di partenza)', 'sa'), menu('Scheda B', 'sb')), a === b ? B.avviso('info', 'Scegli due schede diverse.') : null] : null];
   if (err || a === b) return { titolo: 'Confronto', blocchi: testa };
   const res = calcola(a, b);
-  const per = (nome, r, g, n) => ({ titolo: nome, sotto: `${formatShort(r.from)} – ${formatShort(r.to)}`, valore: `${g} giorni · ${n} ${n === 1 ? 'seduta' : 'sedute'}` });
+  const per = (nome, r, g, n) => ({ titolo: nome, sotto: `${formatShort(r.from)} – ${formatShort(r.to)} · ${g} giorni`, valore: `${n} ${n === 1 ? 'seduta' : 'sedute'}` });
   testa.push(B.lista(per(a.nome ? `A · ${a.nome}` : 'Periodo A', a, res.giorniA, res.nA), per(b.nome ? `B · ${b.nome}` : 'Periodo B', b, res.giorniB, res.nB)));
   if (!res.nA || !res.nB) {
     const validi = SETTIMANE_PREDEFINITE.filter((n) => { const x = periodiPredefiniti(today, n); const r = calcola(x.a, x.b); return r.nA > 0 && r.nB > 0; });

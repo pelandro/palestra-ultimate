@@ -31,9 +31,14 @@ export function gradini(muscoli = {}) {
   return Object.keys(out).length ? out : null;
 }
 
-// Le serie svolte in una riga che si legge d'un colpo: stesso carico e ripetizioni diverse diventano «4, 5, 4 rip · 40 kg».
+// Le serie svolte in una riga che si legge d'un colpo: stesso carico e ripetizioni diverse diventano «4, 5, 4 rip · 40 kg»,
+// e nei lavori su un lato «Dx 10, 9 · Sx 9, 10 rip · 65 kg». Se cambia il carico si torna alla forma per esteso.
 export function serieBreve(righe, measure, o) {
-  const stesso = righe.length > 1 && ['kg_reps', 'reps'].includes(measure) && righe.every((x) => !x.side && x.reps != null && (x.load ?? null) === (righe[0].load ?? null) && !!x.autoBodyweight === !!righe[0].autoBodyweight);
+  const primo = righe[0]; const peso = (x) => `${x.load ?? ''}/${!!x.autoBodyweight}`;
+  const stesso = righe.length > 1 && ['kg_reps', 'reps'].includes(measure) && righe.every((x) => x.reps != null && peso(x) === peso(primo));
   if (!stesso || new Set(righe.map((x) => x.reps)).size === 1) return serieRaggruppate(righe, measure, o);
-  return setText(righe[0], measure).replace(/^\d+/, righe.map((x) => x.reps).join(', '));
+  const elenco = (l) => l.map((x) => x.reps).join(', '); const coda = setText({ ...primo, side: null }, measure).replace(/^\d+/, '');
+  if (righe.every((x) => !x.side)) return elenco(righe) + coda;
+  const [dx, sx] = ['dx', 'sx'].map((l) => righe.filter((x) => x.side === l));
+  return dx.length && dx.length === sx.length && dx.length * 2 === righe.length ? `Dx ${elenco(dx)} · Sx ${elenco(sx)}${coda}` : serieRaggruppate(righe, measure, o);
 }
