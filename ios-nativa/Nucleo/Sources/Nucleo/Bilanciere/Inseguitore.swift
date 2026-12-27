@@ -41,6 +41,7 @@ public final class Inseguitore {
     /// Quanto combaciano superficie e bordo nell'ultimo fotogramma: per le prove.
     private(set) var voti = (superficie: 0.0, bordo: 0.0, riferimenti: 0)
     private var primo = true
+    private var disegnato = false  // la superficie si è già riconosciuta bene: se sparisce vuol dire qualcosa
     public private(set) var disco: Disco
 
     public init(livella: Livella, disco: Disco) { self.livella = livella; ora = disco; certo = disco; self.disco = disco }
@@ -116,7 +117,10 @@ public final class Inseguitore {
         // si prova a tornare alla prima immagine: è nitida e non ha accumulato errori
         if voti.riferimenti > 0, let p = primoRif, conta % 5 == 0 || (s?.voto ?? 0) < 0.7 {
             let vecchio = rif; rif = p.rif; let da = s?.disco ?? b?.disco ?? vie[0].0
-            if let n = superficie(q, da, s?.giro ?? vie[0].1), n.voto >= max(0.8, (s?.voto ?? 0) * 0.95) {
+            // si torna solo dove anche il bordo dice che il disco è lì: altrimenti ogni ritorno sposterebbe la posizione di colpo
+            if let n = superficie(q, da, s?.giro ?? vie[0].1), n.voto >= max(0.8, (s?.voto ?? 0) * 0.95),
+                (b?.voto ?? 0) < 0.7 || concordi(n, b!, p.sbaglio)
+            {
                 s = n; sbaglio = p.sbaglio; voti.riferimenti = 0
             } else {
                 rif = vecchio
@@ -124,7 +128,11 @@ public final class Inseguitore {
         }
         if let f = s, f.voto < 0.85, let n = separa(q, f, max(salto, 0.16 * ora.raggioY), passo) { s = n }
         let vs = s?.voto ?? 0, vb = b?.voto ?? 0; voti.superficie = vs; voti.bordo = vb
-        guard max(vs, vb) >= 0.42 else {  // coperto: si tira dritto per poco, dichiarandolo
+        if vs >= 0.75 { disegnato = true }
+        // un disco con scritte e anelli che di colpo non si riconoscono più può essere coperto, e un pezzo di bordo può essere di qualunque altra
+        // cosa: da solo vale se è quasi intero, o se lì sotto c'è ancora qualcosa che somiglia al disco
+        let solido = vb >= 0.85 || !disegnato || (vb >= 0.42 && vs < 0.55 && b.map { somigliaAlDisco(q, $0.disco, giro + vg * dt) } ?? false)
+        guard vs >= 0.55 || max(vs, vb) >= 0.42 && solido else {  // coperto: si tira dritto per poco, dichiarandolo
             persoDa += dt; rif = corrente; sbaglio = sbaglioOra
             if persoDa < 0.12 { ora = sposta(ora, vx * dt, vy * dt); giro += vg * dt } else { vx = 0; vy = 0; vg = 0 }
             disco = ora; return Passo(disco: ora, fiducia: 0, perso: true, giro: giro)
@@ -140,7 +148,7 @@ public final class Inseguitore {
             nuovo.x = s.disco.x + sbaglio.x; nuovo.y = s.disco.y + sbaglio.y
         } else if let b {
             nuovo.x = b.disco.x; nuovo.y = b.disco.y
-            if let s { sbaglio = (b.disco.x - s.disco.x, b.disco.y - s.disco.y) }
+            // lo scarto tra superficie e bordo resta quello di prima: una superficie che non combacia può essere ovunque
         }
         if let b, vb >= 0.5 {  // il raggio cambia piano: è la distanza dal telefono
             let k = min(1, dt / 0.25) * vb; nuovo.raggioX += k * (b.disco.raggioX - nuovo.raggioX); nuovo.raggioY += k * (b.disco.raggioY - nuovo.raggioY);
@@ -156,7 +164,7 @@ public final class Inseguitore {
         // se la superficie non somiglia più al riferimento (luce, scritte girate) se ne prende uno nuovo, agganciato alla posizione di adesso
         if let s, vs >= 0.55 { impara(q, s, dt) }
         if voti.riferimenti == 0 { primoRif = rif.map { ($0, sbaglio) } }
-        if (vs < 0.6 && vb > 0.7) || rif == nil {
+        if (vs < 0.6 && vb > 0.7 && solido) || rif == nil {
             if let n = riferimento(q, nuovo, gira, b) {
                 rif = n; sbaglio = (0, 0); if primoRif == nil { primoRif = (n, (0, 0)) } else { voti.riferimenti += 1 }
             }
@@ -164,6 +172,10 @@ public final class Inseguitore {
         return Passo(disco: nuovo, fiducia: min(1, max(vs, vb)), perso: false, giro: gira)
     }
 
+    /// Superficie e bordo mettono il disco nello stesso posto?
+    private func concordi(_ s: Superficie, _ b: Bordo, _ scarto: (x: Double, y: Double)) -> Bool {
+        hypot(b.disco.x - s.disco.x - scarto.x, b.disco.y - s.disco.y - scarto.y) < 0.03 * ora.raggioY
+    }
     /// Alla partenza, se davanti al disco c'è qualcosa di fermo, le spiegazioni sono due: «è fermo» e «è partito». Si prende ciò che il fermo
     /// non spiega e lo si cerca poco lontano: se lì combacia, il disco è quello che si muove e il resto era davanti.
     private func separa(_ q: Quadro, _ f: Superficie, _ largo: Double, _ passo: Double) -> Superficie? {
@@ -207,6 +219,14 @@ public final class Inseguitore {
         guard vie.count > 1, let r = rif else { return vie }
         return vie.map { v in (v, somiglianza(q, r, v.0, v.1)) }.sorted { $0.1 > $1.1 }.prefix(3).map(\.0)
     }
+    /// Le scritte e gli anelli della prima immagine, o di quella in uso, si intravedono ancora? Basta poco: serve a scartare lo sfondo.
+    private func somigliaAlDisco(_ q: Quadro, _ d: Disco, _ g: Double) -> Bool {
+        for r in [primoRif?.rif, rif] {
+            if let r { for k in [0, -0.12, 0.12] where somiglianza(q, r, d, g + k) > Self.somigliaMinimo { return true } }
+        }
+        return false
+    }
+    static let somigliaMinimo = 0.3
     private func somiglianza(_ q: Quadro, _ r: Riferimento, _ d: Disco, _ g: Double) -> Double {
         let c = cos(g - r.giro), s = sin(g - r.giro); var n = 0.0, sa = 0.0, sb = 0.0, saa = 0.0, sbb = 0.0, sab = 0.0
         for i in stride(from: 0, to: Self.punti.count, by: 4) where r.buoni[i] {

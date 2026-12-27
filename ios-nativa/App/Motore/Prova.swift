@@ -68,7 +68,7 @@
                     data: CVPixelBufferGetBaseAddress(b), width: l, height: h, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b),
                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue)
                 {
-                    let giu = sceso(Double(n) / 60, salite), ultima = Double(n) / 60 > durata - 2.2 - (salite.last ?? 0) + 0.4
+                    let giu = sceso(Double(n) / 60, salite), ultima = Double(n) / 60 > durata - 2.2 - (salite.last ?? 0)
                     palestra(c, sceso: giu, avanti: ultima ? storta * sin(.pi * giu / 0.5) : 0)
                 }
                 CVPixelBufferUnlockBaseAddress(b, []); a.append(b, withPresentationTime: CMTime(value: Int64(n), timescale: 60))

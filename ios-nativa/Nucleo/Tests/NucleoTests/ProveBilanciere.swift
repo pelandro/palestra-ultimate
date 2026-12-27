@@ -39,6 +39,34 @@ final class ProveBilanciere: XCTestCase {
         XCTAssert(m.difetti.contains(.coperto)); XCTAssertFalse(m.ripetizioni.contains { $0.certa }); XCTAssertNil(m.calo)
     }
 
+    /// Un colpo di lato o una mano davanti al disco per meno di un decimo di secondo: ritrovato il disco, la posizione deve essere quella vera
+    /// (0.75: prima il tracker poteva ripartire spostato, e tenersi l'errore per il resto della serie).
+    func testDopoUnaPerditaLaPosizioneTornaGiusta() {
+        for coperto in [false, true] {
+            var sc = Scena(); sc.larghezza = 270; sc.altezza = 480; sc.campo = 34; sc.posa = 1.0 / 240; sc.rumore = 4; sc.seme = 33
+            let s = SerieFinta(salite: [0.8], giu: 0.8, sosta: 0.1, alta: 0.1, inizio: 0.1)
+            sc.moto = { t in (!coperto && t > 0.48 && t < 0.53 ? 0.0585 : 0, s.altezza(t).y, 0, 0) }
+            let f = sc.fondo(), liv = Livella(larghezza: sc.larghezza, altezza: sc.altezza, campo: sc.campo, gravita: sc.gravita)
+            var ins: Inseguitore?, errori: [Double] = [], persi = 0
+            for i in 0..<70 {
+                let t = Double(i) / 60, m = sc.moto(t), p = sc.proietta(m.x, m.y, m.z); var px = sc.fotogramma(t, f, numero: i)
+                if coperto, t > 0.48, t < 0.56 {
+                    let r = Int(sc.fuoco * 0.225 / 3)
+                    for y in (Int(p.y) - r)..<(Int(p.y) + r) { for x in (Int(p.x) - r)..<(Int(p.x) + r / 2) { px[y * sc.larghezza + x] = 150 } }
+                }
+                px.withUnsafeBufferPointer { b in
+                    let q = Quadro(byte: b.baseAddress!, larghezza: sc.larghezza, altezza: sc.altezza, passo: sc.larghezza)
+                    if ins == nil {
+                        ins = Inseguitore(livella: liv, disco: RicercaDisco.parti(q, liv, RicercaDisco.disco([QuadroPiccolo(q)], tocco: (p.x, p.y))!))
+                    }
+                    let r = ins!.segui(q, tempo: t), v = liv.raddrizza(p.x, p.y); guard t > 0.75 else { return }
+                    if r.perso { persi += 1 } else { errori.append(hypot(r.disco.x - v.x, r.disco.y - v.y) / r.disco.raggioY) }
+                }
+            }
+            XCTAssertEqual(persi, 0, "coperto \(coperto)"); XCTAssertLessThan(errori.max() ?? 1, 0.03, "coperto \(coperto)")
+        }
+    }
+
     // ---- solo i calcoli, su posizioni inventate
     private func campioni(_ fine: Double, fps: Double = 120, irregolare: Bool = false, tremolio: Double = 0.3, _ y: (Double) -> Double) -> [Campione] {
         var t = 0.0, o: [Campione] = [], i = 0

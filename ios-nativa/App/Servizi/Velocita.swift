@@ -593,7 +593,7 @@ private struct Esito: View {
         if let g = r.discesa { d.append(("Discesa", "\(Velocita.uno(g)) s")) }
         if let s = r.sosta, s >= 0.1 { d.append(("Fermata prima di salire", "\(Velocita.uno(s)) s")) }
         if let q = r.puntoLento, let v = r.velocitaLenta { d.append(("Dove rallenta", "\(Int((q * 100).rounded()))% della salita, \(Velocita.due(v)) m/s")) }
-        d.append(("Spostamento avanti e indietro", "\(Int((r.lato * 100).rounded())) cm"))
+        d.append(("Spostamento avanti e indietro", r.lato < 0.01 ? "< 1 cm" : "\(Int((r.lato * 100).rounded())) cm"))
         if let k = m.scheda.kg, k > 0 { d.append(("Potenza media sul solo bilanciere", "\(Int((k * 9.81 * r.media).rounded())) W")) }
         return d
     }

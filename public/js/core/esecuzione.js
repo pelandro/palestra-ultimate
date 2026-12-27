@@ -96,7 +96,8 @@ export function esecuzione(m, ex, misure = []) {
     const [prima, ultima] = [mediana(scese.slice(0, -1).map((r) => r.discesa)), scese.at(-1).discesa];
     const scappa = ultima <= prima * (1 - p('esecuzione.discesaPct') / 100);
     const sec = (x) => `${x.toFixed(1).replace('.', ',')} s`;
-    voce('discesa', scappa ? 'guarda' : 'regolare', scappa ? 'Discesa che sfugge' : 'Discesa controllata', sec(ultima), scappa ? `L'ultima discesa dura ${sec(ultima)}, le altre circa ${sec(prima)}.` : `Circa ${sec(prima)} ogni volta.`, scappa ? 'Scendi con lo stesso ritmo fino alla fine: se non riesci, la serie è finita.' : null);
+    const solita = mediana(scese.map((r) => r.discesa)); // un numero solo: quello scritto a destra e quello nella frase
+    voce('discesa', scappa ? 'guarda' : 'regolare', scappa ? 'Discesa che sfugge' : 'Discesa controllata', sec(scappa ? ultima : solita), scappa ? `L'ultima discesa dura ${sec(ultima)}, le altre circa ${sec(prima)}.` : `Circa ${sec(solita)} ogni volta.`, scappa ? 'Scendi con lo stesso ritmo fino alla fine: se non riesci, la serie è finita.' : null);
   }
 
   // ---- il punto più duro: solo un'informazione

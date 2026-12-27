@@ -83,7 +83,7 @@ La fonte del metodo è Renner 2024 ([10.1371/journal.pone.0313919](https://doi.o
 | `App/Servizi/Misuratore.swift` | legge il filmato fotogramma per fotogramma, con i tempi veri, e fa una copia leggera a richiesta |
 | `Nucleo/.../Livella.swift` | raddrizza la prospettiva di un telefono inclinato |
 | `RicercaDisco.swift` | dal tocco dell'utente al cerchio appoggiato sul bordo; da solo propone un disco solo se è netto e quasi rotondo |
-| `Inseguitore.swift` | segue posizione, giro e grandezza del disco sotto il pixel; ignora i punti coperti e lo ritrova dopo una perdita |
+| `Inseguitore.swift` | segue posizione, giro e grandezza del disco sotto il pixel; ignora i punti coperti e lo ritrova dopo una perdita. Se le scritte del disco spariscono di colpo, un pezzo di bordo da solo non basta: deve essere quasi intero o lì sotto deve intravedersi ancora il disco (`somigliaMinimo`, scelto su 48 scene finte e due filmati veri, poi controllato su altre 96: 2 sbagliate contro 66). Resta non risolto un salto di lato che non torna indietro, che un bilanciere non fa |
 | `Fermezza.swift` | toglie i movimenti del telefono guardando lo sfondo |
 | `Analisi.swift` | scala dal diametro del disco, filtro, ripetizioni, qualità, difetti e margine |
 | `App/Servizi/Velocita.swift` | scelta del disco, avanzamento, risultati; ricorda il disco tra una serie e l'altra |

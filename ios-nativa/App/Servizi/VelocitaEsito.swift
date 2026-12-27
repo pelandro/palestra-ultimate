@@ -199,11 +199,13 @@ struct PartenzeBilanciere: View {
                         Button {
                             vai(r.inizio)
                         } label: {
-                            ZStack(alignment: .topLeading) {
-                                Color.superficie2; if let q = quadri[r.inizio] { Image(decorative: q, scale: 1).resizable().scaledToFill() }
+                            // il fotogramma riempie il riquadro e avanza ai lati: sta in un livello a parte, o si porterebbe fuori anche il numero
+                            Color.superficie2.frame(width: 112, height: 168).overlay {
+                                if let q = quadri[r.inizio] { Image(decorative: q, scale: 1).resizable().scaledToFill() }
+                            }.clipShape(RoundedRectangle(cornerRadius: Misura.interno, style: .continuous)).overlay(alignment: .topLeading) {
                                 Text("\(i + 1)").font(.footnote.weight(.bold)).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(.black.opacity(0.55), in: Capsule()).padding(6)
-                            }.frame(width: 112, height: 168).clipShape(RoundedRectangle(cornerRadius: Misura.interno, style: .continuous))
+                            }
                         }.buttonStyle(.plain).accessibilityLabel("Partenza della ripetizione \(i + 1), porta lì la ripresa")
                     }
                 }

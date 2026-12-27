@@ -7,6 +7,7 @@
 - **Come si muove il bilanciere**: quanto sale dritto, se le ripetizioni sono uguali, se la corsa si accorcia, se la discesa sfugge, con che cosa provare. Le salite si vedono una sull'altra, e i fotogrammi di partenza affiancati.
 - **Dalla schermata della misura** si segna la fatica, si conferma la serie con le ripetizioni viste e si allunga il recupero. Dalla seconda serie, se il disco è allo stesso posto, la misura parte da sola.
 - **La volta dopo**: se il bilanciere andava più piano del solito il peso non sale; se peso e ripetizioni sono fermi ma il bilanciere è più veloce, non è uno stallo.
+- **Tracker più solido**: se qualcosa passa davanti al disco, o il bilanciere prende un colpo di lato, prima la posizione poteva restare sbagliata per il resto della serie. Su 96 scene inventate con questi disturbi gli errori scendono da 66 a 2; dove non c'erano disturbi le misure non cambiano.
 - Resta vero che dalla velocità non si ricava un massimale e che l'app guarda il bilanciere, non il corpo.
 
 ## 0.74.0
