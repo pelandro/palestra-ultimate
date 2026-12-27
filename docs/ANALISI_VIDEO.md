@@ -275,6 +275,7 @@ I nostri numeri stanno nella stessa fascia. Negli studi un errore oltre 5° «pu
 | Candidato | Punti | Codice | Pesi | Decisione |
 |---|---|---|---|---|
 | Apple Vision (`VNDetectHumanBodyPoseRequest`) | 19 | di sistema | di sistema | **scelto** |
+| Apple Vision in tre dimensioni (`VNDetectHumanBodyPose3DRequest`) | 17 | di sistema | di sistema | no: sul banco, a ginocchio piegato, sbaglia di 36° contro i 7° dei punti in due dimensioni negli stessi 753 fotogrammi (RMSE, senza filtro) |
 | [BlazePose / MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) | 33, con talloni e punte | Apache 2.0 | Apache 2.0 | riserva: è l'unico altro con licenza chiara anche per uso commerciale (circa 26 MB nella versione pesante) |
 | [RTMPose / MMPose](https://github.com/open-mmlab/mmpose) | 17–26 | Apache 2.0 | addestrati anche su dati per sola ricerca: uso commerciale non chiarito | usato solo nel banco, come confronto |
 | [RTMDet / MMDetection](https://github.com/open-mmlab/mmdetection) | trova oggetti | Apache 2.0 | nessuno per dischi | no: un riquadro è meno preciso del cerchio sul bordo, e servirebbero migliaia di immagini annotate |
