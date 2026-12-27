@@ -1,6 +1,6 @@
-// Schede: elenco, dettaglio (Sedute · Analisi · Storia), importazione.
+// Schede: elenco, dettaglio (Sedute · Analisi · Storia), confronto tra versioni.
 import { testoVariazione } from '../../../public/js/core/progressione.js';
-import { describePlan, validateProgramDraft, nextSessionIndex, duplicaSeduta, nomeCopia } from '../../../public/js/core/programs.js';
+import { describePlan, nextSessionIndex, duplicaSeduta, nomeCopia } from '../../../public/js/core/programs.js';
 import { nextPlanned } from '../../../public/js/core/pianificazione.js';
 import { loadData, planFor } from '../../../public/js/ui/azioni.js';
 import { durataSeduta, NOTA_DURATA } from '../../../public/js/core/durata.js';
@@ -23,7 +23,7 @@ const nSedute = (v) => `${v.sessions.length} ${v.sessions.length === 1 ? 'seduta
 async function prossima(repo, prog, v) {
   const oggi = dateStr(); const data = await loadData(repo);
   const occ = nextPlanned(planFor(data, oggi, addDays(oggi, 14), oggi).items.filter((o) => o.programId === prog.id), oggi);
-  return { occ, id: occ ? occ.sessionId : v.sessions[nextSessionIndex(v, data.workouts, prog.id)]?.id, quando: !occ ? 'Prossima' : occ.date === oggi ? 'Oggi' : capitalize(GIORNI_NOMI[isoWeekday(occ.date) - 1]) };
+  return { occ, id: occ ? occ.sessionId : v.sessions[nextSessionIndex(v, data.workouts, prog.id)]?.id, quando: !occ ? 'Prossima' : occ.date === oggi ? 'Oggi' : capitalize(GIORNI_NOMI[isoWeekday(occ.date) - 1].slice(0, 3)) }; // stessa forma di «lun, mer, ven»
 }
 function testoSeduta(s, pr, exMap, tempi) {
   const d = s.exercises.length ? durataSeduta(s, exMap, tempi) : null; const n = s.exercises.length;
@@ -48,8 +48,10 @@ export async function elenco(ctx) {
   if (cur) {
     const v = versione(cur); const pr = await prossima(repo, cur, v);
     const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])); const tempi = await repo.tempi();
+    // qui la scheda e la prossima seduta; tutte le sedute, l'andamento e le modifiche stanno nel dettaglio
+    const s = v.sessions.find((x) => x.id === pr.id) || v.sessions[0];
     blocchi.push(B.sezione('Scheda attuale', {}, { ...B.lista({ icona: 'schede', tinta: 'gym', grande: true, titolo: cur.name, sotto: unisci(nSedute(v), giorni(v)), azione: () => ctx.vai(`#/schede/${cur.id}`) },
-      v.sessions.map((s) => ({ id: s.id, titolo: s.name, sotto: testoSeduta(s, pr, exMap, tempi).t, evidenza: pr.id === s.id || null, comando2: inizia(ctx, cur, v, s, pr), freccia: false, azione: () => ctx.vai(`#/schede/${cur.id}?s=${s.id}`) }))), evidenza: true }, comandiScheda(ctx, cur, (await repo.listWorkouts()).some((w) => w.source?.programId === cur.id && w.status !== 'annullata'))));
+      s ? { id: s.id, titolo: s.name, sotto: testoSeduta(s, pr, exMap, tempi).t, comando2: inizia(ctx, cur, v, s, pr), freccia: false, azione: () => ctx.vai(`#/schede/${cur.id}?s=${s.id}`) } : null), evidenza: true }));
   }
   const altre = vive.filter((p) => p.id !== cur?.id);
   if (altre.length) blocchi.push(B.sezione(cur ? 'Altre schede' : 'Le tue schede', {}, B.lista(altre.map((p) => { const v = versione(p); return { id: p.id, icona: 'schede', tinta: 'gym', grande: true, titolo: p.name, sotto: unisci(nSedute(v), p.conclusa ? `conclusa il ${formatDate(p.conclusa)}` : giorni(v)), azione: () => ctx.vai(`#/schede/${p.id}`) }; }))));
@@ -109,24 +111,4 @@ export async function dettaglio(ctx, { id, q = {} }) {
   return { titolo: prog.name, sotto: prog.goal || `Versione ${v.number}`, tono: 'gym', azioni: prog.archived ? [] : [{ testo: 'Modifica', azione: () => ctx.vai(`#/schede/${prog.id}/modifica`) }], blocchi: [
     prog.archived ? B.avviso('archivio', 'Scheda archiviata. Lo storico delle sedute resta intatto.', { tono: 'attenzione', bottoni: [B.bottone('Ripristina', async () => { await repo.archiveProgram(prog.id, false); ctx.render(); }, { piccolo: true })] }) : null,
     B.segmenti([['sedute', 'Sedute'], ...(an ? [['analisi', an.importanti ? `Analisi · ${an.importanti}` : 'Analisi']] : []), ['storia', 'Storia']], st.v, (x) => { st.v = x; ctx.render(); }, 'Vista della scheda'), st.v !== 'sedute' ? null : prog.archived ? (sue.length ? B.lista({ icona: 'tendenza', tinta: 'gym', titolo: 'Com\'è andata', azione: () => ctx.vai(`#/schede/${prog.id}/resoconto`) }) : null) : comandiScheda(ctx, prog, sue.length > 0), ...viste[st.v]()] };
-}
-
-const ESEMPIO = { name: 'Esempio di formato', goal: 'Esempio: non è una scheda consigliata', sessions: [{ name: 'Seduta A', weekdays: [1, 4], exercises: [{ exerciseId: 'goblet_squat', sets: 3, repsMin: 6, repsMax: 8, rpe: 7, restSec: 120, rationale: 'Forza di base degli arti inferiori' }, { exerciseId: 'side_plank', sets: 2, perLato: true, durationMin: 20, durationMax: 30 }] }] };
-export async function importa(ctx) {
-  const { repo, stato: st } = ctx;
-  const tutti = await repo.listExercises({ withArchived: true });
-  const controlla = () => {
-    st.r = null; st.err = null; const raw = (st.t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
-    if (!raw) st.err = ['Incolla prima il testo della scheda.'];
-    else { let o; try { o = JSON.parse(raw); } catch { st.err = ['Il testo non è un JSON valido. Controlla di averlo copiato per intero.']; } if (o) { const r = validateProgramDraft(o, new Set(tutti.map((e) => e.id)), new Map(tutti.map((e) => [e.id, e]))); if (r.ok) st.r = r; else st.err = r.errors; } }
-    return ctx.render();
-  };
-  const r = st.r;
-  return { titolo: 'Importa scheda', blocchi: [B.testo('Incolla una scheda nel formato dell\'app. La controllo prima di importarla: non sostituisce mai quelle che hai.', 'secondario'),
-    B.nota(st.t, (v) => { st.t = v; }, { segnaposto: 'Incolla qui il testo JSON della scheda', righe: 8, nome: 'Testo della scheda' }),
-    B.bottoni(r ? B.bottone('Controlla', controlla) : B.principale('Controlla', controlla), B.bottone('Mostra esempio', () => { st.t = JSON.stringify(ESEMPIO, null, 2); return controlla(); })),
-    st.err ? B.scheda(B.testo('Non posso importarla', 'forte'), B.punti(st.err)) : null,
-    r ? [B.scheda(B.testo(r.program.name, 'forte'), B.testo(`${nSedute(r.program)} · ${r.program.sessions.reduce((t, s) => t + s.exercises.length, 0)} esercizi`, 'secondario'), B.testo('Verrà aggiunta come nuova scheda, senza modificare quelle esistenti.')),
-      r.avvisi.length ? B.scheda(B.testo('Alcuni superset non sono stati applicati', 'forte'), B.punti(r.avvisi)) : null,
-      B.principale('Importa come nuova scheda', async () => { const { program } = await repo.createProgram({ ...r.program, origin: 'importata' }); ctx.avviso('Scheda importata'); ctx.vai(`#/schede/${program.id}`, { sostituisci: true }); })] : null] };
 }

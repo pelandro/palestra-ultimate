@@ -115,4 +115,8 @@ final class ProveNucleo: XCTestCase {
         XCTAssertEqual(r?.url?.absoluteString, "https://esempio.invalid/api/garmin/sync"); XCTAssertEqual(r?.httpMethod, "POST"); XCTAssertEqual(r?.value(forHTTPHeaderField: "Authorization"), "Bearer prova")
         XCTAssertNil(GarminWorker.richiesta(indirizzo: "http://esempio.invalid", token: "prova", intervallo: [:])); XCTAssertNil(GarminWorker.richiesta(indirizzo: "https://esempio.invalid", token: "", intervallo: [:]))
     }
+    func testCollegamentoNelCodiceQR() {
+        let c = CollegamentoQR(indirizzo: "https://esempio.invalid", token: "prova-1"); XCTAssertEqual(c.testo.flatMap(CollegamentoQR.init(testo:)), c); XCTAssertEqual(c.host, "esempio.invalid")
+        for t in ["", "https://esempio.invalid", "{}", #"{"tipo":"altro","indirizzo":"https://a.invalid","token":"x"}"#, #"{"tipo":"palestra-garmin-1","indirizzo":"http://a.invalid","token":"x"}"#, #"{"tipo":"palestra-garmin-1","indirizzo":"https://a.invalid","token":""}"#, #"{"tipo":"palestra-garmin-1","indirizzo":"https://a.invalid","token":"a b"}"#] { XCTAssertNil(CollegamentoQR(testo: t), t) }
+    }
 }

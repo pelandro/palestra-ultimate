@@ -41,7 +41,7 @@ final class Schermate: Base {
     func testTutte() {
         apri("demo")
         let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" }, torneo = id("events") { $0["type"] as? String == "torneo" }, proposta = id("proposals") { $0["status"] as? String == "in_revisione" }
-        let vie = ["oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude", "schede/importa",
+        let vie = ["oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/mese", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude", "schede/importa",
                    "esercizi", "esercizi/pull_up", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria",
                    "calendario/giorno/\(oggi)", "schede/claude/proposta/\(proposta)"]
         let principali: Set = ["oggi", "calendario", "attivita/nuova", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/guidata", "esercizi/pull_up", "progressi", "progressi/recupero", "seduta/\(seduta)", "profilo/impostazioni"]

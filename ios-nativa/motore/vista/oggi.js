@@ -46,9 +46,16 @@ export function testaSeduta(nome, seduta, exMap, tempi) {
     muscoli: exs.length ? gradini(volumeFrazionario({ sessions: [seduta] }, exMap, { perSeduta: true }).muscoli) : null };
 }
 
-async function obiettivi(repo, dove, totale) {
+// Con che cosa si comincia, quando non è già uno degli esercizi mostrati: serve a preparare spazio e attrezzi.
+function inizio(seduta, exMap, mostrati) {
+  const nomi = (seduta?.exercises || []).map((pe) => exMap.get(pe.exerciseId)?.name).filter(Boolean);
+  const primo = nomi.findIndex((n) => mostrati.includes(n));
+  return (primo < 0 ? [] : nomi.slice(0, primo)).slice(0, 3).join(', ') || null;
+}
+
+async function obiettivi(repo, dove, totale, seduta, exMap) {
   const righe = await anteprimaObiettivi(repo, dove).catch(() => []);
-  return { obiettivi: righe.map((x) => ({ nome: x.nome, valore: testoObiettivo(x) || describePlan(x.plan, x.misura) })), altri: righe.length ? Math.max(0, totale - righe.length) : 0 };
+  return { inizio: inizio(seduta, exMap, righe.map((x) => x.nome)), obiettivi: righe.map((x) => ({ nome: x.nome, valore: testoObiettivo(x) || describePlan(x.plan, x.misura) })), altri: righe.length ? Math.max(0, totale - righe.length) : 0 };
 }
 
 // La domanda del giorno (core/giornata.js) e la risposta già data: `scelta` è 'si', 'no' o null.
@@ -72,7 +79,7 @@ async function cardPrincipale(repo, { today, plan, data, exMap, rotazione }) {
     const g = varianti.length ? null : giornata(data, daFare, intera, exMap, today); const meno = g?.scelta === 'si'; const seduta = meno ? g.session : intera;
     const apri = { tipo: 'seduta-prevista', occ: daFare };
     return { mostrate: [daFare.key], domanda: g && !g.scelta ? { occ: daFare, testo: g.testo, perche: g.perche } : null, card: { tipo: 'seduta', titolo: 'Seduta di oggi', quando: unisci(daFare.programName, blocco && !blocco.finito ? blocco.testo : null), ...testaSeduta(daFare.sessionName, seduta, exMap, data.tempi),
-      ...await obiettivi(repo, daFare, seduta?.exercises?.length || 0), nota: meno ? 'Una serie in meno negli esercizi secondari, solo oggi.' : nota, comando: varianti.length ? 'Rivedi seduta' : 'Inizia la seduta', azione: varianti.length ? apri : { tipo: 'inizia-prevista', occ: daFare, ...(meno ? { menoUna: true } : {}) }, altro: apri } };
+      ...await obiettivi(repo, daFare, seduta?.exercises?.length || 0, seduta, exMap), nota: meno ? 'Una serie in meno negli esercizi secondari, solo oggi.' : nota, comando: varianti.length ? 'Rivedi seduta' : 'Inizia la seduta', azione: varianti.length ? apri : { tipo: 'inizia-prevista', occ: daFare, ...(meno ? { menoUna: true } : {}) }, altro: apri } };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
   const prossima = next ? `Prossima seduta: ${next.sessionName}, ${giornoNome(next.date)} ${formatDate(next.date)}.` : null;
@@ -135,7 +142,7 @@ export async function oggi(repo, dispositivo = {}) {
     const nx = v.sessions[nextSessionIndex(v, data.workouts, prog.id)];
     if (nx) {
       const dove = { programId: prog.id, versionId: v.id, sessionId: nx.id };
-      rotazione = { tipo: 'seduta', titolo: 'Seduta di oggi', quando: prog.name, ...testaSeduta(nx.name, nx, exMap, data.tempi), ...await obiettivi(repo, dove, nx.exercises.length), comando: 'Inizia la seduta', azione: { tipo: 'inizia-seduta', ...dove }, altro: vai(`#/schede/${prog.id}?s=${nx.id}`) };
+      rotazione = { tipo: 'seduta', titolo: 'Seduta di oggi', quando: prog.name, ...testaSeduta(nx.name, nx, exMap, data.tempi), ...await obiettivi(repo, dove, nx.exercises.length, nx, exMap), comando: 'Inizia la seduta', azione: { tipo: 'inizia-seduta', ...dove }, altro: vai(`#/schede/${prog.id}?s=${nx.id}`) };
     }
   }
   const { card, mostrate, domanda = null } = running ? { card: null, mostrate: [] } : await cardPrincipale(repo, { today, plan, data, exMap, rotazione });

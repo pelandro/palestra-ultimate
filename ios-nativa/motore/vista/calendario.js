@@ -12,7 +12,8 @@ import { rigaAgenda, giornoCalendario, settimanaCalendario, dettaglioGiorno, rig
 import { gareVicine, rigaSettimanaModificata, traGiorni } from './oggi.js';
 import { stato, unisci, vai } from './base.js';
 
-function inArrivo(data, today, massimo = 4) {
+// `dopo`: solo ciò che viene dopo questo giorno (nella vista Settimana i giorni sono già tutti in pagina)
+function inArrivo(data, today, { massimo = 4, dopo = today } = {}) {
   const fine = addDays(today, 14);
   const plan = planFor(data, addDays(today, 1), fine, today);
   const righe = [];
@@ -24,8 +25,10 @@ function inArrivo(data, today, massimo = 4) {
   const attuale = data.programs.find((x) => x.isCurrent && !x.archived);
   const chiude = attuale ? dataChiusura(attuale) : null;
   if (chiude && chiude > today && chiude <= fine) righe.push({ d: chiude, riga: { id: 'chiusura', icona: 'schede', tinta: 'grigio', titolo: 'Ultimo giorno della scheda', sotto: `${formatDate(chiude, { weekday: true })} · ${attuale.name}`, azione: vai(`#/schede/${attuale.id}`) } });
-  return righe.sort((x, y) => x.d.localeCompare(y.d)).slice(0, massimo).map((r) => r.riga);
+  return righe.filter((x) => x.d > dopo).sort((x, y) => x.d.localeCompare(y.d)).slice(0, massimo).map((r) => r.riga);
 }
+
+const prossime = async (repo, data, today) => orizzonte(argomenti(data, new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])), today));
 
 // `mese`: AAAA-MM. Il dettaglio di ogni giorno è già dentro: scegliere un giorno non aspetta nulla.
 export async function mese(repo, { mese: chiesto = null } = {}) {
@@ -46,7 +49,7 @@ export async function mese(repo, { mese: chiesto = null } = {}) {
   const c = adherence(plan.items, first, addDays(`${next}-01`, -1), today);
   return { mese: month, titolo: `${capitalize(nomeMese(m - 1))} ${y}`, attuale: month === monthKey(today), precedente: monthKey(addDays(first, -1)), successivo: next, giorni,
     sedute: data.workouts.filter((w) => isCounted(w) && monthKey(w.date) === month).length, attivita: data.events.filter((e) => e.status === 'svolto' && monthKey(e.date) === month).length, costanza: c.planned ? c.pct : null,
-    inArrivo: month === monthKey(today) ? inArrivo(data, today) : [], settimane: month === monthKey(today) ? orizzonte(argomenti(data, new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])), today)) : [] };
+    inArrivo: month === monthKey(today) ? inArrivo(data, today) : [], settimane: month === monthKey(today) ? await prossime(repo, data, today) : [] };
 }
 
 export async function settimana(repo, { data: d0 = null } = {}) {
@@ -60,7 +63,7 @@ export async function settimana(repo, { data: d0 = null } = {}) {
   const c = sommaCarico(data.workouts, data.events, ws, we < today ? we : today);
   const questa = ws === weekStart(today);
   const modificata = rigaSettimanaModificata(data, questa ? today : we);
-  return { inizio: ws, titolo: formatRange(ws, we), questa, precedente: addDays(ws, -7), successiva: addDays(ws, 7),
+  return { inizio: ws, titolo: formatRange(ws, we), questa, inArrivo: questa ? inArrivo(data, today, { massimo: 3, dopo: we }) : [], settimane: questa ? await prossime(repo, data, today) : [], precedente: addDays(ws, -7), successiva: addDays(ws, 7),
     palestra: { fatte: data.workouts.filter((w) => isCounted(w) && w.date >= ws && w.date <= we).length, previste: plan.items.filter((o) => o.status !== 'spostata').length || null },
     attivita: { fatte: ev.filter((e) => e.status === 'svolto').length, previste: ev.length || null },
     carico: c.totale ? kgFmt(c.totale) : null, caricoParziale: !!(c.gymMancanti || c.sportMancanti),

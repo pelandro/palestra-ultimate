@@ -70,6 +70,7 @@
   "js/core/richieste.js",
   "js/core/ritmo.js",
   "js/core/salute.js",
+  "js/core/schedaTesto.js",
   "js/core/schermoBlocco.js",
   "js/core/serieDiverse.js",
   "js/core/serieLeggere.js",

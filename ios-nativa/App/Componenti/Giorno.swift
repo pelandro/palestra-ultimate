@@ -165,6 +165,7 @@ struct Principale: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if b["muscoli"].esiste { FiguraMuscoli(b: ["gradini": b["muscoli"], "piccola": true]) }
             }
+            if let i = b["inizio"].testo { Text("Si comincia da: \(i)").font(.subheadline).foregroundStyle(Color.testo2).fixedSize(horizontal: false, vertical: true) }
             let righe = b["obiettivi"].voci
             if !righe.isEmpty {
                 VStack(spacing: 8) {

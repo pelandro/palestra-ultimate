@@ -16,7 +16,8 @@ import UserNotifications
     func esegui(_ nome: String, _ d: Json) async -> Json {
         switch nome {
         case "apri": if let u = d["url"].testo.flatMap(URL.init), u.scheme == "https" { await UIApplication.shared.open(u) }
-        case "copia": UIPasteboard.general.string = d["testo"].testo
+        case "copia": UIPasteboard.general.string = d["testo"].testo; return ["conto": .numero(Double(UIPasteboard.general.changeCount))]
+        case "appunti": return ["conto": .numero(Double(UIPasteboard.general.changeCount)), "testo": .vero(UIPasteboard.general.hasStrings)] // solo «c'è un testo nuovo»: il contenuto si legge al tocco
         case "incolla": return Json(UIPasteboard.general.string)
         case "condividi": return .vero(await Finestre.condividi([d["testo"].testo ?? ""]))
         case "condividi-file": return .vero(await Finestre.condividi(nome: d["nome"].testo ?? "dati.json", testo: d["testo"].testo ?? ""))
@@ -31,14 +32,16 @@ import UserNotifications
         case "tocco": Tatto.fai(d["genere"].testo)
         case "seduta": seduta(d)
         case "seduta-chiusa": seduta([:])
-        case "salute-autorizza": return ["disponibile": .vero(await Salute.autorizza(scrivi: d["scrivi"].acceso, peso: d["peso"].acceso, attivita: d["attivita"].acceso))]
-        case "salute-scrivi": if let id = d["id"].testo, let i = d["inizio"].data, let f = d["fine"].data { return await Salute.scrivi(id: id, inizio: i, fine: f) }
+        case "salute-autorizza": return ["disponibile": .vero(await Salute.autorizza(scrivi: d["scrivi"].acceso, peso: d["peso"].acceso, attivita: d["attivita"].acceso, sforzo: d["sforzo"].acceso))]
+        case "salute-scrivi": if let id = d["id"].testo, let i = d["inizio"].data, let f = d["fine"].data { return await Salute.scrivi(id: id, inizio: i, fine: f, sforzo: d["sforzo"].numero) }
         case "salute-elimina": if let id = d["id"].testo { await Salute.elimina(id: id) }
         case "notifiche-autorizza": return .vero(await avvisi.autorizza())
         case "garmin-stato": return garmin.stato
         case "garmin-salva": garmin.salva(d)
         case "garmin-togli": garmin.togli()
         case "garmin-scarica": return await garmin.scarica(d)
+        case "garmin-qr": return .testo(await garmin.mostraQR())
+        case "garmin-leggi-qr": return .testo(await garmin.leggiQR())
         case "dispositivo":
             let i = Bundle.main.infoDictionary; let g = garmin.stato
             async let peso = d["peso"].acceso ? Salute.peso() : .nullo
@@ -108,6 +111,23 @@ import UserNotifications
         for c in campi { if let v = d[c].testo { UserDefaults.standard.set(v, forKey: "garmin-\(c)") } }
     }
     func togli() { ["garmin-url", "garmin-token"].forEach(Portachiavi.togli); (campi + ["auto"]).forEach { UserDefaults.standard.removeObject(forKey: "garmin-\($0)") } }
+    // Un codice QR porta il collegamento su un altro telefono. Si disegna e si legge qui, senza rete e senza servizi: alle schermate arriva solo l'esito.
+    func mostraQR() async -> String {
+        guard let u = Portachiavi.leggi("garmin-url"), let t = Portachiavi.leggi("garmin-token"), let testo = CollegamentoQR(indirizzo: u, token: t).testo else { return "assente" }
+        guard await Finestre.sbloccato("Mostrare il codice del collegamento Garmin") else { return "annullato" }
+        await Finestre.mostra(MostraQR(testo: testo)); return "ok"
+    }
+    func leggiQR() async -> String {
+        switch await LeggiQR.leggi() {
+        case .negata: return "negata"
+        case .assente: return "assente"
+        case .chiusa: return "annullato"
+        case .testo(let s):
+            guard let c = CollegamentoQR(testo: s) else { return "altro" }
+            guard await Finestre.conferma(titolo: "Collegare Garmin?", testo: "Il codice contiene il collegamento a \(c.host). Continua solo se è il tuo Worker.", ok: "Collega") else { return "annullato" }
+            Portachiavi.scrivi("garmin-url", c.indirizzo); Portachiavi.scrivi("garmin-token", c.token); return "ok"
+        }
+    }
     func scarica(_ intervallo: Json) async -> Json {
         guard let u = Portachiavi.leggi("garmin-url"), let t = Portachiavi.leggi("garmin-token"), let r = GarminWorker.richiesta(indirizzo: u, token: t, intervallo: intervallo) else { return ["errore": "indirizzo"] }
         do { let (dati, x) = try await URLSession.shared.data(for: r); return ["stato": .numero(Double((x as? HTTPURLResponse)?.statusCode ?? 0)), "testo": .testo(String(decoding: dati, as: UTF8.self))] }

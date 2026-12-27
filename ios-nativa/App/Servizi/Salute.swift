@@ -3,21 +3,23 @@ import HealthKit
 import Nucleo
 
 /// Apple Salute, spento finché l'utente non lo accende in Profilo. Si scrive solo l'allenamento di forza con inizio e fine (mai calorie:
-/// l'app non le misura). Si leggono, se richiesto, il peso e le corse o partite registrate da altre app. Nessun dato esce dal telefono.
+/// l'app non le misura) e, se richiesto a parte, lo sforzo dato dall'utente. Si leggono, se richiesto, il peso e le corse o partite registrate da altre app. Nessun dato esce dal telefono.
 enum Salute {
     private static let store = HKHealthStore()
     private static let allenamento = HKObjectType.workoutType(), massa = HKQuantityType(.bodyMass)
 
-    static func autorizza(scrivi: Bool, peso: Bool, attivita: Bool) async -> Bool {
+    static func autorizza(scrivi: Bool, peso: Bool, attivita: Bool, sforzo: Bool = false) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         var leggi = Set<HKObjectType>()
         if scrivi || attivita { leggi.insert(allenamento) } // chi scrive legge anche, per non raddoppiare ciò che ha già scritto l'orologio
         if attivita { leggi.insert(HKQuantityType(.distanceWalkingRunning)) }
         if peso { leggi.insert(massa) }
-        return (try? await store.requestAuthorization(toShare: scrivi ? [allenamento] : [], read: leggi)) != nil
+        var condividi = Set<HKSampleType>(); if scrivi { condividi.insert(allenamento) }
+        if sforzo, #available(iOS 18, *) { condividi.insert(HKQuantityType(.workoutEffortScore)) }
+        return (try? await store.requestAuthorization(toShare: condividi, read: leggi)) != nil
     }
 
-    static func scrivi(id: String, inizio: Date, fine: Date) async -> Json {
+    static func scrivi(id: String, inizio: Date, fine: Date, sforzo: Double? = nil) async -> Json {
         guard HKHealthStore.isHealthDataAvailable(), fine > inizio else { return ["salvato": false] }
         if store.authorizationStatus(for: allenamento) == .notDetermined { _ = await autorizza(scrivi: true, peso: false, attivita: false) }
         guard store.authorizationStatus(for: allenamento) == .sharingAuthorized else { return ["salvato": false, "negato": true] }
@@ -26,15 +28,27 @@ enum Salute {
         let c = HKWorkoutConfiguration(); c.activityType = .traditionalStrengthTraining; c.locationType = .indoor
         let b = HKWorkoutBuilder(healthStore: store, configuration: c, device: .local())
         do {
-            try await b.beginCollection(at: inizio); try await b.addMetadata([HKMetadataKeyExternalUUID: id]); try await b.endCollection(at: fine); _ = try await b.finishWorkout()
+            try await b.beginCollection(at: inizio); try await b.addMetadata([HKMetadataKeyExternalUUID: id]); try await b.endCollection(at: fine); let fatto = try await b.finishWorkout()
+            if let sforzo, let fatto { await scriviSforzo(sforzo, id: id, fatto) }
             return ["salvato": true]
         } catch { return ["salvato": false] }
+    }
+
+    /// Lo sforzo scritto a fine seduta (1–10), legato all'allenamento. Se manca il permesso l'allenamento resta com'è.
+    private static func scriviSforzo(_ v: Double, id: String, _ w: HKWorkout) async {
+        guard #available(iOS 18, *), (1...10).contains(v) else { return }
+        let tipo = HKQuantityType(.workoutEffortScore)
+        guard store.authorizationStatus(for: tipo) == .sharingAuthorized else { return }
+        let s = HKQuantitySample(type: tipo, quantity: HKQuantity(unit: .appleEffortScore(), doubleValue: v.rounded()), start: w.startDate, end: w.endDate, metadata: [HKMetadataKeyExternalUUID: id])
+        _ = try? await store.relateWorkoutEffortSample(s, with: w, activity: nil)
     }
 
     /// Toglie solo ciò che ha scritto quest'app per quella seduta. Gli allenamenti di altre app non si toccano.
     static func elimina(id: String) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        _ = try? await store.deleteObjects(of: allenamento, predicate: HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id]))
+        let suoi = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id])
+        if #available(iOS 18, *) { let t = HKQuantityType(.workoutEffortScore); if store.authorizationStatus(for: t) == .sharingAuthorized { _ = try? await store.deleteObjects(of: t, predicate: suoi) } }
+        _ = try? await store.deleteObjects(of: allenamento, predicate: suoi)
     }
 
     private static func allenamenti(_ p: NSPredicate, limite: Int) async -> [HKWorkout] {

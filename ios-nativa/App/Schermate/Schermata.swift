@@ -92,6 +92,7 @@ struct Corpo: View {
                 // `fondo`: la decisione della pagina (Avanti, Approva) resta sotto il pollice mentre si legge
                 .safeAreaInset(edge: .bottom, spacing: 0) { if p["fondo"].esiste { Blocchi(blocchi: p["fondo"]).padding(.horizontal, Misura.bordo).padding(.vertical, 10).frame(maxWidth: 700).frame(maxWidth: .infinity).background(.bar) } }
                 .onChange(of: p["cima"]) { s.scrollTo("cima", anchor: .top) }
+                .overlay(alignment: .bottom) { if !foglio, !p["fondo"].esiste { Velo() } }
             }
         }
     }
@@ -106,6 +107,17 @@ struct Corpo: View {
             }
             .background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global).maxY < 100) { titoloSotto = $1 } })
         } else if let s = p["sotto"].testo { Text(s).font(.subheadline).foregroundStyle(Color.testo2) }
+    }
+}
+
+/// Tema chiaro: il testo che scorre dietro la barra in vetro si legge a metà e disturba. Una sfumatura leggera lo spegne; nel tema scuro non serve.
+private struct Velo: View {
+    @Environment(\.colorScheme) private var schema
+    var body: some View {
+        if schema == .light {
+            LinearGradient(colors: [Color.fondo.opacity(0), Color.fondo.opacity(0.9)], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                .background(alignment: .top) { Color.fondo.opacity(0.9).frame(height: 160).offset(y: 28) }.allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
 }
 

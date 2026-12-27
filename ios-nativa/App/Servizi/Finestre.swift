@@ -1,3 +1,4 @@
+import LocalAuthentication
 import Nucleo
 import SwiftUI
 import UIKit
@@ -31,6 +32,24 @@ import UniformTypeIdentifiers
         let ok = UIAlertAction(title: m["ok"].testo ?? "Ok", style: m["pericolo"].acceso ? .destructive : .default) { _ in fn(true) }
         a.addAction(ok); if !m["pericolo"].acceso { a.preferredAction = ok }
         mostra(a)
+    }
+
+    static func conferma(titolo: String, testo: String, ok: String) async -> Bool { await withCheckedContinuation { c in domanda(["titolo": .testo(titolo), "testo": .testo(testo), "ok": .testo(ok)]) { c.resume(returning: $0) } } }
+    /// Una schermata nativa a sé: finisce quando si chiude.
+    static func mostra<V: View>(_ vista: V) async {
+        await withCheckedContinuation { c in mostra(Ospite(rootView: AnyView(vista)) { c.resume() }) }
+    }
+    private final class Ospite: UIHostingController<AnyView> {
+        private var fine: (() -> Void)?
+        init(rootView: AnyView, fine: @escaping () -> Void) { self.fine = fine; super.init(rootView: rootView) }
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
+        override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed || presentingViewController == nil { fine?(); fine = nil } }
+    }
+    /// Face ID, Touch ID o codice del telefono. Senza un codice impostato non c'è nulla da chiedere.
+    static func sbloccato(_ perche: String) async -> Bool {
+        let c = LAContext(); var e: NSError?
+        guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: &e) else { return true }
+        return (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: perche)) ?? false
     }
 
     /// Vero se l'utente ha davvero condiviso o salvato, falso se ha annullato.

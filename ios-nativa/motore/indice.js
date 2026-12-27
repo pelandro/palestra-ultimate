@@ -23,13 +23,14 @@ import * as test from './pagine/test.js';
 import * as seduta from './pagine/seduta.js';
 import * as profilo from './pagine/profilo.js';
 import * as garmin from './pagine/garmin.js';
+import { importa } from './pagine/importa.js';
 import { carica, fuoriDallApp, emergenza } from './pagine/sedutaMosse.js';
 
 // Stesse vie della PWA (public/js/main.js), nello stesso ordine: vince la prima che corrisponde.
 export const ROTTE = [
-  ['oggi', oggi.oggi], ['calendario', calendario.mese], ['calendario/elenco', calendario.elenco], ['calendario/:mese', calendario.mese], ['calendario/settimana/:data', calendario.settimana], ['calendario/giorno/:data', calendario.vistaGiorno],
+  ['oggi', oggi.oggi], ['calendario', calendario.settimana], ['calendario/mese', calendario.mese], ['calendario/elenco', calendario.elenco], ['calendario/:mese', calendario.mese], ['calendario/settimana/:data', calendario.settimana], ['calendario/giorno/:data', calendario.vistaGiorno],
   ['attivita/nuova', attivita.modulo], ['attivita/:id', attivita.dettaglio], ['attivita/:id/modifica', attivita.modulo],
-  ['schede', schede.elenco], ['schede/nuova', editor.editor], ['schede/guidata', guidata.guidata], ['schede/claude', claude.hub], ['schede/claude/proposta/:id', claude.proposta], ['schede/importa', schede.importa], ['schede/:id', schede.dettaglio], ['schede/:id/modifica', editor.editor], ['schede/:id/progressione', progressione.vista], ['schede/:id/resoconto', resoconto.comEAndata],
+  ['schede', schede.elenco], ['schede/nuova', editor.editor], ['schede/guidata', guidata.guidata], ['schede/claude', claude.hub], ['schede/claude/proposta/:id', claude.proposta], ['schede/importa', importa], ['schede/:id', schede.dettaglio], ['schede/:id/modifica', editor.editor], ['schede/:id/progressione', progressione.vista], ['schede/:id/resoconto', resoconto.comEAndata],
   ['esercizi', esercizi.catalogo], ['esercizi/nuovo', esercizi.modulo], ['esercizi/per/:m', esercizi.catalogo], ['esercizi/:id', esercizi.dettaglio], ['esercizi/:id/modifica', esercizi.modulo],
   ['progressi', progressi.riepilogo], ['progressi/storico', calendario.elenco], ['progressi/esercizi', progressi.elencoSvolti], ['progressi/esercizio/:id', esercizi.dettaglioDati], ['progressi/atleta', test.elenco], ['progressi/confronto', resoconto.confronto], ['progressi/recupero', recupero.schermata], ['progressi/test', test.elenco], ['progressi/test/:chiave', test.serie],
   ['seduta/:id', seduta.vista], ['profilo', profilo.hub], ['profilo/dati', profilo.dati], ['profilo/dati/:sezione', profilo.sezione], ['profilo/impostazioni', profilo.impostazioni], ['profilo/backup', profilo.backup], ['profilo/garmin', garmin.vista], ['profilo/promemoria', profilo.promemoria],

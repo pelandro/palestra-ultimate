@@ -19,3 +19,21 @@ public enum GarminWorker {
         return r
     }
 }
+
+/// Il collegamento dentro un codice QR, per passarlo a un altro telefono. Si accettano solo codici scritti così, con un indirizzo https.
+public struct CollegamentoQR: Equatable {
+    public let indirizzo: String
+    public let token: String
+    private static let tipo = "palestra-garmin-1"
+    public init(indirizzo: String, token: String) { self.indirizzo = indirizzo; self.token = token }
+    public init?(testo: String) {
+        guard testo.utf8.count < 2048, let o = try? JSONSerialization.jsonObject(with: Data(testo.utf8)) as? [String: String], o["tipo"] == Self.tipo,
+              let i = o["indirizzo"], let t = o["token"], !t.contains(where: \.isWhitespace), GarminWorker.richiesta(indirizzo: i, token: t, intervallo: [:]) != nil else { return nil }
+        self.init(indirizzo: i, token: t)
+    }
+    public var testo: String? {
+        guard let d = try? JSONSerialization.data(withJSONObject: ["tipo": Self.tipo, "indirizzo": indirizzo, "token": token], options: [.sortedKeys]) else { return nil }
+        return String(decoding: d, as: UTF8.self)
+    }
+    public var host: String { URL(string: indirizzo)?.host ?? indirizzo }
+}

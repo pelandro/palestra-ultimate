@@ -32,7 +32,7 @@ struct Blocco: View {
         case "lista": lista
         case "scheda": VStack(alignment: .leading, spacing: 12) { Blocchi(blocchi: b["blocchi"]) }.environment(\.inCarta, true).carta(b["evidenza"].acceso)
         case "testata": Testata(b: b)
-        case "misure": inScheda { Misure(voci: b["voci"].voci, figura: b["figura"]) }
+        case "misure": inScheda { Misure(voci: b["voci"].voci, figura: b["figura"], serie: b["serie"].voci) }
         case "bottone": Bottone(b: b)
         case "bottoni": Bottoni(voci: b["bottoni"].voci)
         case "segmenti": Segmenti(b: b)
@@ -157,11 +157,25 @@ struct Avvertenza: View {
 struct Misure: View {
     let voci: [Voce]
     var figura: Json = .nullo
+    var serie: [Voce] = []
     @Environment(\.dynamicTypeSize) private var testo
     var body: some View {
-        if figura.esiste, !testo.isAccessibilitySize {
+        if !serie.isEmpty {
+            VStack(alignment: .leading, spacing: 16) {
+                griglia(testo.isAccessibilitySize || voci.count != 4 ? 2 : 4)
+                if figura.esiste, !testo.isAccessibilitySize { HStack(alignment: .center, spacing: 16) { FiguraMuscoli(b: ["gradini": figura, "piccola": true]); perMuscolo } } else { perMuscolo }
+            }
+        } else if figura.esiste, !testo.isAccessibilitySize {
             HStack(alignment: .center, spacing: 12) { griglia(2); FiguraMuscoli(b: ["gradini": figura, "piccola": true]) }
         } else { griglia(testo.isAccessibilitySize ? 2 : voci.count == 4 ? 2 : min(max(voci.count, 1), 3)) }
+    }
+    /// Accanto alla figura, quante serie per muscolo: la figura dice dove, i numeri quanto.
+    private var perMuscolo: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Serie per muscolo").font(.footnote.weight(.semibold)).foregroundStyle(Color.testo2)
+            ForEach(serie) { s in HStack(alignment: .firstTextBaseline) { Text(s.j["nome"].testo ?? "").font(.subheadline); Spacer(minLength: 8); Text(s.j["valore"].testo ?? "").font(.system(.subheadline, design: .rounded).weight(.semibold)).monospacedDigit() }.accessibilityElement(children: .combine) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func griglia(_ n: Int) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: n), alignment: .leading, spacing: 14) {

@@ -356,10 +356,10 @@ struct StrisciaRecupero: View {
                             Anello(quota: finito ? 1 : resta / max(durata, 1), spessore: 5, tinta: finito ? .positivo : .anelloGym).frame(width: 40, height: 40)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(finito ? "Vai!" : Numeri.tempo(resta.rounded(.up))).font(.system(.title2, design: .rounded).weight(.bold)).monospacedDigit().foregroundStyle(finito ? Color.positivo : .testo)
-                                Text(r["poi"].testo.map { "Poi: \($0)" } ?? "Recupero").font(.footnote).foregroundStyle(Color.testo2).lineLimit(1)
+                                Text(r["poi"].testo.map { "Poi: \($0)" } ?? "Recupero").font(.footnote).foregroundStyle(Color.testo2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        .accessibilityElement(children: .ignore).accessibilityLabel(finito ? "Recupero finito" : "Recupero: mancano \(Int(resta.rounded(.up))) secondi")
+                        .accessibilityElement(children: .ignore).accessibilityLabel((finito ? "Recupero finito" : "Recupero: mancano \(Int(resta.rounded(.up))) secondi") + (r["poi"].testo.map { ". Poi \($0)" } ?? ""))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }

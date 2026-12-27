@@ -23,7 +23,7 @@ import { confrontoEsercizio } from '../../../public/js/core/fineSeduta.js';
 import { passoPer, unitaCarico, cambiaManubri, MANUBRI_DA_DIRE } from '../../../public/js/core/carichi.js';
 import { domandaInsolita } from '../../../public/js/core/normalizza.js';
 import { ruoloDi } from '../../../public/js/core/catalog.js';
-import { muscoliSvolti } from '../../../public/js/core/muscoli.js';
+import { muscoliSvolti, MUSCOLI } from '../../../public/js/core/muscoli.js';
 import { obiettivoAttuale, applicaObiettivo, scriviObiettivo, prefissoObiettivo, suffissoObiettivo } from '../../../public/js/core/obiettivoSerie.js';
 import { setText, effortText } from '../../../public/js/ui/comuni.js';
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
@@ -275,7 +275,7 @@ function schermata(ctx, S) {
     recupera: in_corso && !r && (!settings.restAuto || S.timerChiuso) ? () => { avviaRecupero(S, settings.restDefaultSec || 90); ridisegna(); } : null, fase: in_corso ? fase(ctx, S) : null,
     allarme: S.errore ? { testo: S.errore.copiata ? 'L\'archivio del telefono non risponde. Ho messo da parte una copia di questa seduta: riprova, oppure chiudi e riapri l\'app per salvarla.' : 'L\'archivio del telefono non risponde e non riesco a mettere da parte una copia. Non chiudere l\'app.', riprova: async () => { await salva(S); ridisegna(); } } : null,
     esercizi: w.entries.map(esercizioDescritto), attiva: S.attiva, pannello: e && u && (in_corso || forma(e) === 'aperta') ? pannello(e, u) : null,
-    recupero: r ? { fine: Date.parse(r.endsAt), durata: r.durationSec, poi: n ? (stessa ? n.valori || n.serie : n.nome) : null, prossima: n, fatica: domandaFatica, faticaUltima: faticaUltima(), annulla: an?.nelTimer ? { testo: an.testo, fino: an.fino, azione: disfa } : null, sposta: (d) => { spostaRecupero(S, Number(d)); ridisegna(); }, chiudi: () => { S.timerChiuso = true; fermaRecupero(S); ridisegna(); } } : null,
+    recupero: r ? { fine: Date.parse(r.endsAt), durata: r.durationSec, poi: n ? (stessa ? [n.serie, n.valori].filter(Boolean).join(' · ') : n.nome) : null, prossima: n, fatica: domandaFatica, faticaUltima: faticaUltima(), annulla: an?.nelTimer ? { testo: an.testo, fino: an.fino, azione: disfa } : null, sposta: (d) => { spostaRecupero(S, Number(d)); ridisegna(); }, chiudi: () => { S.timerChiuso = true; fermaRecupero(S); ridisegna(); } } : null,
     vuota: w.entries.length ? null : true, aggiungi: in_corso ? aggiungi : null, fine: tutte ? { termina: fineSeduta, annulla: S.annulla?.finale ? disfa : null } : null, ripristina: w.status === 'annullata' ? async () => { await repo.restoreWorkout(w.id); allineaSalute(ctx, w.id); ctx.avviso('Seduta ripristinata'); ridisegna(); } : null } };
 }
 
@@ -296,8 +296,8 @@ function fase(ctx, S) {
 }
 
 function riepilogo(S) {
-  const { w, exMap } = S; const svolta = ['completata', 'parziale'].includes(w.status); const cs = conteggioSeduta(w); const sum = workoutSummary(w); const rec = svolta ? workoutRecords(S.altre.concat([w]), w) : [];
-  return [svolta ? { ...B.misure(B.misura('Serie svolte', cs.fatte, cs.previste ? `/ ${cs.previste}` : null, 'gym'), B.misura('Durata', w.durationMin || null, 'min', 'tempo'), B.misura('Volume', sum.volume ? kgFmt(Math.round(sum.volume)) : null, 'kg', 'volume'), B.misura('Sforzo', w.sessionRpe || null, '/ 10', 'sforzo')), figura: gradini(muscoliSvolti([w], exMap, w.date, w.date).muscoli) } : null,
+  const { w, exMap } = S; const svolta = ['completata', 'parziale'].includes(w.status); const cs = conteggioSeduta(w); const sum = workoutSummary(w); const rec = svolta ? workoutRecords(S.altre.concat([w]), w) : []; const mus = svolta ? muscoliSvolti([w], exMap, w.date, w.date).muscoli : {};
+  return [svolta ? { ...B.misure(B.misura('Serie svolte', cs.fatte, cs.previste ? `/ ${cs.previste}` : null, 'gym'), B.misura('Durata', w.durationMin || null, 'min', 'tempo'), B.misura('Volume', sum.volume ? kgFmt(Math.round(sum.volume)) : null, 'kg', 'volume'), B.misura('Sforzo', w.sessionRpe || null, '/ 10', 'sforzo')), figura: gradini(mus), serie: Object.entries(mus).filter(([m, n]) => n > 0 && MUSCOLI[m]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m, n]) => ({ nome: MUSCOLI[m], valore: numeroIt(Math.round(n * 10) / 10) })) } : null,
     rec.length ? B.scheda(B.testata('medaglia', rec.length === 1 ? 'Nuovo record' : 'Nuovi record', { tinta: 'torneo' }), B.lista(rec.map((r) => ({ titolo: r.name, sotto: `prima ${kgFmt(r.prev)} kg`, valore: `${kgFmt(r.load)} kg` })))) : null,
     w.note ? B.scheda(B.testo('Note'), B.testo(w.note, 'corpo')) : null, w.skipReason ? B.scheda(B.testo('Motivo'), B.testo(w.skipReason, 'corpo')) : null, w.movedTo ? B.scheda(B.testo(`Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`, 'corpo')) : null, w.entries.length ? { tipo: 'titolo', titolo: 'Esercizi', testo: svolta ? 'dall\'ultima volta' : null } : null].filter(Boolean);
 }

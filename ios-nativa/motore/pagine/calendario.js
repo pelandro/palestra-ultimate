@@ -1,4 +1,4 @@
-// Calendario: mese con il giorno scelto dentro, settimana, giorno, elenco.
+// Calendario: si apre sulla settimana, con ciò che arriva dopo; il mese, il giorno e l'elenco sono a un tocco.
 import * as V from '../vista/calendario.js';
 import { dateStr, monthKey } from '../../../public/js/core/dates.js';
 import { menuAggiungi, settimanaDiversa } from './azioni.js';
@@ -6,7 +6,7 @@ import { riga } from './oggi.js';
 import { sezioneSettimane } from './orizzonte.js';
 import * as B from '../blocchi.js';
 
-const viste = (ctx, attiva, g) => ({ attiva, voci: [['mese', 'Mese', '#/calendario'], ['settimana', 'Settimana', `#/calendario/settimana/${g || dateStr()}`], ['elenco', 'Elenco', '#/calendario/elenco']].map(([id, etichetta, href]) => ({ id, etichetta, href })) });
+const viste = (ctx, attiva, g) => ({ attiva, voci: [['settimana', 'Settimana', !g || g === dateStr() ? '#/calendario' : `#/calendario/settimana/${g}`], ['mese', 'Mese', '#/calendario/mese'], ['elenco', 'Elenco', '#/calendario/elenco']].map(([id, etichetta, href]) => ({ id, etichetta, href })) });
 const piu = (ctx, g) => ({ icona: 'piu', nome: 'Aggiungi: seduta o attività', azione: () => menuAggiungi(ctx, g) });
 const giorno = (ctx, d) => [d.righe.length || d.recupero ? B.lista(d.righe.map((r) => riga(ctx, r)), riga(ctx, d.recupero)) : null, d.righe.length ? null : B.testo(d.vuoto, 'secondario'), B.testo(d.carico)];
 
@@ -22,11 +22,13 @@ export async function mese(ctx, { mese: m, q = {} }) {
 export async function settimana(ctx, { data }) {
   const st = ctx.stato; st.d ??= data; const d = await V.settimana(ctx.repo, { data: st.d }); const vai = (x) => () => { st.d = x; ctx.render(); };
   return { titolo: 'Calendario', tono: 'ultimate', schede: viste(ctx, 'settimana', st.d), azioni: [piu(ctx, d.questa ? dateStr() : d.inizio)], blocchi: [{ tipo: 'passo', titolo: d.titolo, prima: vai(d.precedente), dopo: vai(d.successiva), oggi: d.questa ? null : vai(dateStr()) },
-    { ...B.misure(B.misura('Palestra', `${d.palestra.fatte}${d.palestra.previste ? `/${d.palestra.previste}` : ''}`, null, 'gym'), B.misura('Attività', `${d.attivita.fatte}${d.attivita.previste ? `/${d.attivita.previste}` : ''}`, null, 'ultimate'), B.misura('Carico', d.carico, null, 'sforzo')) }, B.testo(d.caricoNota + (d.caricoParziale ? '. Alcune attività non hanno sforzo o durata: non sono contate.' : '')),
-    d.modificata ? B.lista(riga(ctx, d.modificata.riga)) : d.modificabile ? B.lista({ icona: 'calendario', titolo: 'Questa settimana è diversa…', sotto: 'Meno giorni, meno tempo o una gara', azione: () => settimanaDiversa(ctx) }) : null,
     // un elenco solo: il giorno sta a sinistra e, toccato, si apre
     B.lista(d.giorni.flatMap((g) => { const apri = () => ctx.vai(`#/calendario/giorno/${g.data}`); const giorno = { nome: `Apri ${g.breve} ${g.numero}`, breve: g.breve, numero: g.numero, oggi: g.oggi || null, azione: apri };
-      return g.righe.length ? g.righe.map((r, i) => ({ ...riga(ctx, r), id: `${g.data}-${r.id}`, giorno: i ? { segue: true } : giorno })) : [{ id: g.data, titolo: g.vuoto, tenue: true, giorno, freccia: false, azione: apri }]; }))] };
+      return g.righe.length ? g.righe.map((r, i) => ({ ...riga(ctx, r), id: `${g.data}-${r.id}`, giorno: i ? { segue: true } : giorno })) : [{ id: g.data, titolo: g.vuoto, tenue: true, giorno, freccia: false, azione: apri }]; })),
+    d.inArrivo.length ? B.sezione('In arrivo', {}, B.lista(d.inArrivo.map((r) => riga(ctx, r)))) : null,
+    d.modificata ? B.lista(riga(ctx, d.modificata.riga)) : d.modificabile ? B.lista({ icona: 'calendario', titolo: 'Questa settimana è diversa…', sotto: 'Meno giorni, meno tempo o una gara', azione: () => settimanaDiversa(ctx) }) : null, sezioneSettimane(ctx, d.settimane),
+    { ...B.misure(B.misura('Palestra', `${d.palestra.fatte}${d.palestra.previste ? `/${d.palestra.previste}` : ''}`, null, 'gym'), B.misura('Attività', `${d.attivita.fatte}${d.attivita.previste ? `/${d.attivita.previste}` : ''}`, null, 'ultimate'), B.misura('Carico', d.carico, null, 'sforzo')) }, B.testo(d.caricoNota + (d.caricoParziale ? '. Alcune attività non hanno sforzo o durata: non sono contate.' : '')),
+] };
 }
 export async function vistaGiorno(ctx, { data }) {
   const st = ctx.stato; st.d ??= data; const d = await V.giorno(ctx.repo, { data: st.d }); const vai = (x) => () => { st.d = x; ctx.render(); };

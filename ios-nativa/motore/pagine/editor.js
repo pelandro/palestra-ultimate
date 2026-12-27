@@ -21,8 +21,15 @@ import { conAltroEsercizio } from '../../../public/js/core/progressione.js';
 import { controlli } from './programmazione.js';
 import * as B from '../blocchi.js';
 
-let bozza = null; // dalla creazione guidata: l'editor la prende una volta sola
+let bozza = null; // dalla creazione guidata o da un testo importato: l'editor la prende una volta sola
 export const apriBozza = (b) => { bozza = b; };
+// Una scheda nuova, da qualunque strada arrivi. Se non ce n'è una attuale lo diventa.
+export async function salvaNuova(ctx, d, { origin = null } = {}) {
+  const { repo } = ctx; const { program } = await repo.createProgram({ name: d.name, goal: d.goal, sessions: d.sessions, ...(origin ? { origin } : {}) });
+  const altra = (await repo.listPrograms()).find((x) => x.isCurrent && x.id !== program.id);
+  if (!altra) await repo.setCurrentProgram(program.id);
+  ctx.avviso(altra ? 'Scheda creata: quella attuale resta la stessa' : 'Scheda creata: è la tua scheda attuale'); return ctx.vai(`#/schede/${program.id}`, { sostituisci: true });
+}
 const conta = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const aTempo = (ex) => ex?.measure === 'time' || ex?.measure === 'kg_time';
 
@@ -33,7 +40,7 @@ export async function editor(ctx, { id }) {
     if (id && !es) return { titolo: 'Scheda', blocchi: [B.vuoto('info', 'Scheda non trovata')] };
     const g = es ? null : bozza; bozza = null;
     const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])); const oggi = dateStr();
-    Object.assign(st, { es, exMap, guidata: !!g, toccata: !!g, perche: new Map(Object.entries(g?.perche || {})), profilo: await repo.getProfile(), rec: (await repo.getSettings()).restDefaultSec, sostenuto: volumeSostenuto(await repo.listWorkouts(), exMap, oggi), misure: { ritmo: (await repo.tempi()).ritmo, oggi, gare: gareVicine(await repo.listEvents(), oggi) },
+    Object.assign(st, { es, exMap, guidata: !!g && !g.origine, origine: g?.origine || null, toccata: !!g, perche: new Map(Object.entries(g?.perche || {})), profilo: await repo.getProfile(), rec: (await repo.getSettings()).restDefaultSec, sostenuto: volumeSostenuto(await repo.listWorkouts(), exMap, oggi), misure: { ritmo: (await repo.tempi()).ritmo, oggi, gare: gareVicine(await repo.listEvents(), oggi) },
       d: es ? { name: es.name, goal: es.goal, sessions: JSON.parse(JSON.stringify(es.active.sessions)) } : g ? JSON.parse(JSON.stringify(g.draft)) : { name: '', goal: '', sessions: [emptySession(0, 'Seduta A')] },
       salvate: new Map((es?.active.sessions || []).flatMap((s) => s.exercises.map((pe) => [pe.id, JSON.parse(JSON.stringify(pe))]))) });
     st.chiuse = es && st.d.sessions.length > 1 ? st.d.sessions.slice(1).map((s) => s.id) : [];
@@ -87,9 +94,7 @@ export async function editor(ctx, { id }) {
     const e = erroreTutta(); if (e) return ctx.avviso(e);
     const sessions = d.sessions.filter((s) => s.exercises.length || d.sessions.length === 1);
     if (es) { const v = await repo.saveProgramVersion(es.id, { name: d.name, goal: d.goal, sessions }); ctx.avviso(v.number > es.active.number ? `Salvata come versione ${v.number}` : 'Scheda salvata'); return ctx.indietro(); }
-    const { program } = await repo.createProgram({ name: d.name, goal: d.goal, sessions });
-    if (!(await repo.listPrograms()).some((x) => x.isCurrent)) await repo.setCurrentProgram(program.id);
-    ctx.avviso('Scheda creata'); return ctx.vai(`#/schede/${program.id}`, { sostituisci: true });
+    return salvaNuova(ctx, { name: d.name, goal: d.goal, sessions }, { origin: st.origine });
   };
   return { titolo: es ? 'Modifica scheda' : 'Nuova scheda', compatto: true, annulla: 'Annulla', guardia: true, toccata: st.toccata || null, fatto: { etichetta: 'Salva', azione: salva }, blocchi: [
     B.lista(B.campo('Nome', d.name, (v) => { d.name = v; st.toccata = true; }, { segnaposto: 'Per esempio: Blocco di forza' }), B.campo('Obiettivo', d.goal, (v) => { d.goal = String(v).replace(/\n+/g, ' '); st.toccata = true; }, { segnaposto: 'Facoltativo' })),

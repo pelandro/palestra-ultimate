@@ -14,7 +14,7 @@ import { describePlan } from '../../../public/js/core/programs.js';
 import { dateStr, addDays, formatDate, nomeMese, GIORNI_NOMI } from '../../../public/js/core/dates.js';
 import { ATTREZZI } from '../../../public/js/core/catalog.js';
 import { controlli } from './programmazione.js';
-import { apriBozza } from './editor.js';
+import { apriBozza, salvaNuova } from './editor.js';
 import { multi, settimana, mesi, eserciziScelti } from './campi.js';
 import { alternativePerMotivo } from '../../../public/js/core/sostituzione.js';
 import { scegliAlPosto, infoEsercizio } from './esercizi.js';
@@ -131,10 +131,11 @@ export async function guidata(ctx, { q = {} } = {}) {
     ctx.avviso(`${ex.name} al posto di ${vecchio.name}`, { fn: () => { Object.assign(st, prima); return ctx.render(); } });
     return ctx.render();
   };
-  return { ...base, titolo: 'La tua bozza', fondo: [B.bottoni(B.bottone('Risposte', () => vai(RIEPILOGO), { icona: 'indietro', nome: 'Modifica le risposte' }), B.principale('Apri nell\'editor', () => { apriBozza(st.ris); ctx.vai('#/schede/nuova'); }, { icona: 'matita' }))], blocchi: [B.scheda(sintesi.map((t) => B.testo(t, 'corpo'))),
+  return { ...base, titolo: 'La tua bozza', fondo: [B.bottoni(B.bottone('Modifica', () => { apriBozza(st.ris); ctx.vai('#/schede/nuova'); }, { icona: 'matita', nome: 'Modifica la bozza prima di salvarla' }), B.principale('Salva', () => salvaNuova(ctx, draft), { nome: 'Salva la scheda' }))], blocchi: [B.scheda(sintesi.map((t) => B.testo(t, 'corpo'))),
     contrasti.length ? B.apribile('Obiettivi che si toccano', { sotto: contrasti.map((c) => NOMI_CONTRASTI[c.id]).join(', ') }, B.punti(contrasti.map((c) => c.testo))) : null,
     conflitti.length ? B.avviso('attenzione', `Da verificare nella prima settimana. ${conflitti.slice(0, 3).map((c) => c.testo).join(' ')}`, { tono: 'attenzione' }) : null,
-    B.testo('Non è ancora salvata. Le due frecce cambiano un esercizio; nell\'editor scegli serie, giorni e nome, poi salvi.', 'secondario'),
+    B.testo('Non è ancora salvata. Le due frecce cambiano un esercizio; con «Modifica» scegli anche serie, giorni e nome.', 'secondario'),
+    B.lista({ icona: 'indietro', titolo: 'Cambia le risposte', freccia: false, azione: () => vai(RIEPILOGO) }),
     draft.sessions.map((s, si) => { const occ = cal.find((o) => o.sessionId === s.id); return B.sezione(s.name, {}, B.testo(unisci(s.weekdays?.length ? formatDate(occ?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap, st.tempi).minuti}\u00a0min`, focus.get(s.id)), 'secondario'),
       B.lista(s.exercises.map((pe) => { const ex = exMap.get(pe.exerciseId); const mia = st.manuali.some((m) => m.seduta === si && m.exerciseId === pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(describePlan(pe, ex?.measure), mia ? 'scelto da te' : null), azione: ex ? () => infoEsercizio(ctx, ex) : null, freccia: false, ...(ex ? { comando2: { icona: 'scambia', nome: `Cambia ${ex.name}`, azione: () => cambiaEs(pe, si) } } : {}) }; }))); }),
     { ...B.testo('Durata stimata'), titolo: 'Durata stimata', info: [st.tempi.nota, NOTA_DURATA].filter(Boolean) },

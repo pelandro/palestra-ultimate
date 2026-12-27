@@ -44,6 +44,13 @@ const SEGNO = { 'in-linea': '=', 'piu-alta': '↑', 'piu-bassa': '↓' };
 const ESITO = { 'in-linea': 'In linea', 'piu-alta': 'Più alta', 'piu-bassa': 'Più bassa' };
 const ICONE = { riposo: ['cuore', 'cuore'], hrv: ['progressi', 'test'], sonno: ['luna', 'riposo'], stress: ['fiamma', 'torneo'], bb: ['fulmine', 'gym'] };
 
+// Una riga di «Tutto insieme» a parole: quanti giorni, da dove a dove, il più alto. Descrive una misura alla volta: mai una relazione tra due.
+function descritta(r, giorni) {
+  const v = r.valori.map((x, i) => ({ d: giorni[i], n: r.tipo === 'barre' ? (x?.totale > 0 ? x.totale : null) : x })).filter((x) => x.n != null);
+  const n = (x) => fmtN(x, r.dec); const max = v.reduce((a, x) => (x.n > a.n ? x : a)); const min = v.reduce((a, x) => (x.n < a.n ? x : a)); const media = v.reduce((a, x) => a + x.n, 0) / v.length;
+  return { alto: n(max.n), basso: r.tipo === 'barre' ? '0' : n(min.n), frase: `${v.length === 1 ? 'Un giorno' : `${v.length} giorni`} con il dato, in media ${n(media)}${r.unita ? ` ${r.unita}` : ''}. ${max.n === min.n ? 'Sempre uguale.' : `Il più alto ${n(max.n)} (${formatShort(max.d)}), il più basso ${n(min.n)} (${formatShort(min.d)}).`}` };
+}
+
 export async function schermataRecupero(repo, { giorni = 30 } = {}) {
   const [recovery, garmin, workouts, events] = await Promise.all([repo.listRecovery(), repo.listGarminGiorni(), repo.listWorkouts(), repo.listEvents()]);
   const oggi = dateStr();
@@ -73,7 +80,7 @@ export async function schermataRecupero(repo, { giorni = 30 } = {}) {
     sensazioni: sum ? { quando: `${sum.giorni} ${sum.giorni === 1 ? 'giorno' : 'giorni'}`, legenda: `${CAMPI_RECUPERO.map((c) => `${c.label}: 1 = ${c.min.toLowerCase()}, 5 = ${c.max.toLowerCase()}`).join('. ')}.`,
       voci: CAMPI_RECUPERO.filter((c) => sum[c.key].giorni).map((c) => ({ id: c.key, nome: BREVE[c.key], media: kgFmt(sum[c.key].media), valori: rs.map((r) => r[c.key]).filter((v) => v != null) })) } : null,
     orologio, giorniRecenti: recenti, giorniBase: p('garmin.giorniBase'), aggiornato: aggiornato ? formatDate(aggiornato.slice(0, 10)) : null,
-    insieme: ins.conDati >= 2 ? { giorni: ins.giorni, righe: ins.righe } : null,
+    insieme: ins.conDati >= 2 ? { giorni: ins.giorni, righe: ins.righe.map((r) => ({ ...r, tinta: ICONE[r.id]?.[1] || 'gym', ...descritta(r, ins.giorni) })) } : null,
     perGiorno: date.map((d) => { const r = vivo({ recovery }, d); return { data: d, titolo: capitalize(formatDate(d, { weekday: true })), sensazioni: r ? inRiga(r, '') || 'Solo una nota' : null, orologio: orologioDi({ garmin }, d) }; }),
   };
 }

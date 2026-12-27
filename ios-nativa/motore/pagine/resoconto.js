@@ -77,7 +77,7 @@ function rigaConfronto(r, tipi) {
   const t = r.tipo === 'test' ? tipi.find((x) => r.id.startsWith(`test-${x.id}-`)) : null;
   const f = (v) => (v == null ? '—' : t ? formatTestValue(v, t) : `${num(v, r.dec ?? 1)}${r.unit ? `${r.unit === '%' ? '' : ' '}${r.unit}` : ''}`);
   if (r.stato !== 'ok') return { id: r.id, titolo: r.label, sotto: r.stato === 'nessun-dato' ? unisci('Nessun dato nei due periodi', r.nota) : unisci(r.a == null && r.b == null ? null : `${f(r.a)} → ${f(r.b)}`, 'non confrontabile', r.nota) };
-  const diff = r.pct != null ? `${r.pct > 0 ? '+' : r.pct < 0 ? '−' : ''}${num(Math.abs(r.pct))}%` : r.delta ? `${r.delta > 0 ? '+' : '−'}${num(Math.abs(r.delta), r.dec ?? 1)}` : '0';
+  const diff = r.pct != null ? `${r.pct > 0 ? '+' : r.pct < 0 ? '−' : ''}${num(Math.abs(r.pct))}%` : r.delta ? `${r.delta > 0 ? '+' : '−'}${num(Math.abs(r.delta), r.dec ?? 1)}${r.unit === '%' ? ' punti' : r.unit ? ` ${r.unit}` : ''}` : '0';
   return { id: r.id, titolo: r.label, sotto: unisci(t ? `${formatTestValue(r.a, t).replace(` ${t.unit}`, '')} → ${f(r.b)}` : r.a === r.b ? f(r.b) : `${num(r.a, r.dec ?? 1)} → ${f(r.b)}`, r.sub, r.nota),
     delta: { testo: `${r.delta > 0 ? '↑' : r.delta < 0 ? '↓' : '='} ${diff}`, verso: r.esito === 'migliorato' ? 'su' : r.esito === 'peggiorato' ? 'giu' : 'pari', nome: { migliorato: 'Migliorato', peggiorato: 'Peggiorato', stabile: 'Stabile' }[r.esito] || null } };
 }
