@@ -36,22 +36,26 @@ jobs:
           sysctl -n machdep.cpu.brand_string; sw_vers | head -2
           swift build -c release --product BancoPosa 2>&1 | tail -3
           mkdir -p "$RUNNER_TEMP/punti"
-          while IFS=$'\t' read -r es v vista file tratti; do echo "$es $v $vista|$file|$tratti"; done < "$RUNNER_TEMP/rehab/elenco.txt" > "$RUNNER_TEMP/lavori.txt"
+          while IFS=$'\t' read -r es v vista file tratti; do echo "$es $v $vista|$file|$tratti"; done < "$RUNNER_TEMP/rehab/elenco.txt" \
+            | grep -vE '^5 [^ ]+ (fronte|mezzo)' > "$RUNNER_TEMP/lavori.txt"  # gli affondi servono solo di lato
           cut -d'|' -f1 "$RUNNER_TEMP/lavori.txt" | head -60
           # tre per volta, e lo scheletro in tre dimensioni solo se avanza tempo: è molto più lento
           uno() { IFS='|' read -r nome file tratti <<< "$1"; t=$SECONDS
-            .build/release/BancoPosa punti "$RUNNER_TEMP/punti/$2$(echo "$nome" | tr ' ' '-').json" "$file" "$tratti" 3 $3 || echo "guasto $nome"; echo "$nome $((SECONDS - t)) s"; }
+            .build/release/BancoPosa punti "$RUNNER_TEMP/punti/$(echo "$nome" | tr ' ' '-').json" "$file" "$tratti" 3 || echo "guasto $nome"; echo "$nome $((SECONDS - t)) s"; }
           export -f uno
-          tr '\n' '\0' < "$RUNNER_TEMP/lavori.txt" | xargs -0 -P 3 -I{} bash -c 'uno "$1" ""' _ {}
+          tr '\n' '\0' < "$RUNNER_TEMP/lavori.txt" | xargs -0 -P 3 -I{} bash -c 'uno "$1"' _ {}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: punti, path: '${{ runner.temp }}/punti' }
       - name: Tre dimensioni
         working-directory: ios-nativa/Nucleo
         timeout-minutes: 35
         continue-on-error: true
         run: |
-          mkdir -p "$RUNNER_TEMP/punti/3d"
-          grep -E '^[^|]*lato' "$RUNNER_TEMP/lavori.txt" | while IFS='|' read -r nome file tratti; do
-            .build/release/BancoPosa punti "$RUNNER_TEMP/punti/3d/$(echo "$nome" | tr ' ' '-').json" "$file" "$tratti" 6 3d || echo "guasto $nome"
+          mkdir -p "$RUNNER_TEMP/punti3d"
+          grep -E '^6 [^|]*lato' "$RUNNER_TEMP/lavori.txt" | while IFS='|' read -r nome file tratti; do
+            .build/release/BancoPosa punti "$RUNNER_TEMP/punti3d/$(echo "$nome" | tr ' ' '-').json" "$file" "$tratti" 6 3d || echo "guasto $nome"
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: punti, path: '${{ runner.temp }}/punti' }
+        with: { name: punti3d, path: '${{ runner.temp }}/punti3d' }
