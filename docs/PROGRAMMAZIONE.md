@@ -512,6 +512,14 @@ Limiti: tetti, percentuali e soglie di pratica sono scelte applicate ispirate ag
 
 `core/palestre.js`. Dici quali attrezzi ci sono: cambiano **solo** gli esercizi che lì non si possono fare, con il sostituto scelto dalle regole di «Sostituzione» (stesso lavoro, altro attrezzo) e le stesse serie. Se il catalogo non ha un sostituto l'esercizio si salta, e lo si dice. Ogni sostituto si può cambiare a mano prima di iniziare. La scheda non cambia e la seduta non entra nelle durate abituali. Le palestre si possono ricordare con un nome (`palestre` nelle impostazioni, facoltativo).
 
+## La tua settimana (0.73)
+
+`core/riepilogoSettimana.js`. Una pagina facoltativa (`riepilogoSettimana` nelle impostazioni, accesa se assente) che **descrive** la settimana: sedute svolte e previste, serie, tempo, attività; per ogni esercizio l'ultima volta della settimana accanto all'ultima di prima, con la stessa misura; le modifiche alla scheda. Prevenzione, core, mobilità e salti non si confrontano: lì restare uguali è normale.
+
+- Nessun voto, nessuna causa, nessun recupero delle sedute saltate; la pagina dice che una settimana sola dice poco e rimanda all'andamento.
+- **La proposta è una sola ed è quella che Oggi mostrerebbe comunque** (gara vicina o proposta sulla scheda): il riepilogo non ne crea di nuove. Se non c'è, dice «Niente da cambiare».
+- In Oggi la riga compare la domenica, solo se non resta una seduta da fare, o il lunedì; un tocco la toglie.
+
 ## Memoria: che cosa è successo e che cosa preferisci (0.66)
 
 `core/memoria.js`, approvato dall'utente. L'app usa ciò che è già registrato: niente di nuovo da scrivere. Ogni cosa imparata si vede e si toglie.
@@ -1194,6 +1202,7 @@ Nella card «Recupero» di Progressi, sotto le sensazioni scritte dall'utente, c
 - **Scrittura**: una seduta completata o parziale, chiusa lo stesso giorno a cui è registrata, diventa un allenamento di forza con inizio e fine (fine = chiusura, inizio = fine meno la durata con la seduta aperta). **Mai calorie**, che l'app non misura. Riaprendo e richiudendo si sostituisce; annullando si toglie. Se un'altra app ha già un allenamento di forza negli stessi orari (almeno metà della durata) non si scrive. Le sedute di prima dell'accensione non si aggiungono. Una seduta inserita a memoria in un altro giorno non si scrive: gli orari sarebbero inventati.
 - **Peso corporeo**: si propone in Oggi se la pesata ha al massimo `salute.pesoGiorniMax` giorni, è più recente dell'ultimo peso scritto dall'utente e differisce di almeno `salute.pesoDifferenzaKg`. Cambia il profilo solo con un tocco.
 - **Corse e frisbee** registrati da altre app negli ultimi `salute.giorniAttivita` giorni si propongono in Oggi; accettando nasce un'attività «svolta» con i minuti misurati e **senza fatica**, che la scrive l'utente. Niente doppioni: mai due volte la stessa attività, né un Ultimate in un giorno che ha già un allenamento o una gara, né una corsa entro `salute.stessoInizioMin` minuti da una già registrata; con Garmin collegato ciò che Garmin scrive in Salute non si ripropone.
+- **Sforzo** (0.73, `saluteSforzo`, facoltativo e spento, da iOS 18): insieme all'allenamento si può scrivere lo sforzo della seduta (1–10) **scritto dall'utente**. Senza un valore scritto non si scrive niente: mai dedotto dalle serie o dal battito.
 - HealthKit non dice a un'app se la lettura è stata rifiutata: con il permesso negato semplicemente non arriva niente.
 
 ## Com'è andata la scheda (resoconto)

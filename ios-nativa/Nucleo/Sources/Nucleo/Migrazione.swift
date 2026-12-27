@@ -18,7 +18,8 @@ public enum Migrazione {
         // prima di scrivere: tutto leggibile, ogni record con il suo id, i numeri che tornano
         var letti: [String: Int] = [:]
         for r in record.lista {
-            guard let a = r["store"].testo, Archivio.archivi.contains(a), let j = r["json"].testo, let v = try? Json(leggi: j), v["id"].testo == r["id"].testo else { return .fallita("un dato non è leggibile") }
+            guard let a = r["store"].testo, Archivio.archivi.contains(a), let j = r["json"].testo, let v = try? Json(leggi: j), v["id"].testo == r["id"].testo
+            else { return .fallita("un dato non è leggibile") }
             letti[a, default: 0] += 1
         }
         guard letti == attesi else { return .fallita("i conteggi non tornano") }

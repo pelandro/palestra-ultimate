@@ -10,7 +10,9 @@ public struct Filmati: Sendable {
     public let radice: URL
     public init(radice: URL) { self.radice = radice }
 
-    public static func nomeValido(_ id: String) -> Bool { !id.isEmpty && id.count <= 80 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") } }
+    public static func nomeValido(_ id: String) -> Bool {
+        !id.isEmpty && id.count <= 80 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+    }
     private func cartella(_ esercizio: String) -> URL? { Self.nomeValido(esercizio) ? radice.appendingPathComponent(esercizio, isDirectory: true) : nil }
 
     /// Dal più recente. La data è nel nome del file (millisecondi): resta giusta anche se il file viene copiato.

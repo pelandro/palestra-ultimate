@@ -339,3 +339,13 @@ Vale solo per `ios-nativa/` e **sopra le sezioni più vecchie**. Il principio: *
 **Seduta.** L'avanzamento è una barra sottile sotto il titolo (`TitoloSeduta`), non nel contenuto. L'ultima volta sta nella riga della serie, allineata a destra; con il testo molto grande, a seduta chiusa o se l'altra volta le serie erano di più torna una riga sola. Il pannello ha una riga di comandi: «⋯», eventuale conto alla rovescia, «Fatta». Dietro «⋯» stanno fatica, lati diversi, copia, nota, qualità, disagio e «Togli». La fatica resta aperta da sola se la serie prima l'aveva. Nessuna riga compare o sparisce mentre si toccano «−» e «+».
 
 **Avvisi.** Il colore d'attenzione solo quando c'è qualcosa da fare o da cui guardarsi; un dato che manca è un'informazione.
+
+## Revisione 0.72 e 0.73 (app nativa)
+
+**Prima la risposta.** Progressi apre con una frase, il suo numero e un grafico (`evidenza`); il resto sta in «Altri dati». Il Calendario apre sulla settimana; mese ed elenco a un tocco.
+
+**Grafici.** La scala finisce poco sopra il valore più alto; la media sta nella legenda, non sopra le barre; ogni grafico ha una descrizione per VoiceOver. «Tutto insieme» mostra al massimo due misure, ognuna con il suo colore, la sua scala e una frase: mai una correlazione.
+
+**Un pannello di sistema solo dove serve.** Fotocamera, codice QR e confronto dei filmati sono schermate native a sé (`Finestre.mostra`): un solo pulsante lime, le altre azioni neutre.
+
+**Riepilogo della settimana.** Numeri, poi differenze, poi una proposta. Mai festeggiamenti, serie di giorni o confronti con altri.

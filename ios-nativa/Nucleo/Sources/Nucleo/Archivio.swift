@@ -1,8 +1,8 @@
 import Foundation
 #if canImport(SQLite3)
-import SQLite3
+    import SQLite3
 #else
-import CSQLite
+    import CSQLite
 #endif
 
 public struct ErroreArchivio: LocalizedError, Equatable {
@@ -44,7 +44,9 @@ public final class Archivio: @unchecked Sendable {
             guard v <= Self.schema else { throw ErroreArchivio.piuNuovo }
             if v == 0 {
                 try transazione {
-                    try esegui("CREATE TABLE IF NOT EXISTS record (archivio TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (archivio, id)) WITHOUT ROWID")
+                    try esegui(
+                        "CREATE TABLE IF NOT EXISTS record (archivio TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (archivio, id)) WITHOUT ROWID"
+                    )
                     try esegui("CREATE TABLE IF NOT EXISTS nota (chiave TEXT PRIMARY KEY NOT NULL, valore TEXT NOT NULL) WITHOUT ROWID")
                     try esegui("PRAGMA user_version=\(Self.schema)")
                 }
@@ -74,7 +76,12 @@ public final class Archivio: @unchecked Sendable {
     public func scrivi(operazioni testo: String) throws { let ops = try Self.leggi(testo); try transazione { try applica(ops) } }
 
     /// Sostituisce tutto (ripristino, migrazione) nella stessa transazione: se qualcosa non va restano i dati di prima.
-    public func sostituisci(record testo: String) throws { let ops = try Self.leggi(testo); try transazione { try esegui("DELETE FROM record"); try applica(ops) } }
+    public func sostituisci(record testo: String) throws {
+        let ops = try Self.leggi(testo)
+        try transazione {
+            try esegui("DELETE FROM record"); try applica(ops)
+        }
+    }
 
     private static func leggi(_ testo: String) throws -> [(String, String, String?)] {
         try Json(leggi: testo).lista.map {
@@ -84,17 +91,26 @@ public final class Archivio: @unchecked Sendable {
     }
     private func applica(_ ops: [(String, String, String?)]) throws {
         for (a, id, json) in ops {
-            if let json { try esegui("INSERT INTO record (archivio, id, json) VALUES (?, ?, ?) ON CONFLICT (archivio, id) DO UPDATE SET json = excluded.json", a, id, json) }
-            else { try esegui("DELETE FROM record WHERE archivio = ? AND id = ?", a, id) }
+            if let json {
+                try esegui(
+                    "INSERT INTO record (archivio, id, json) VALUES (?, ?, ?) ON CONFLICT (archivio, id) DO UPDATE SET json = excluded.json", a, id, json)
+            } else {
+                try esegui("DELETE FROM record WHERE archivio = ? AND id = ?", a, id)
+            }
         }
     }
 
     // MARK: Note dell'app (stato della migrazione, versione): non fanno parte dei dati dell'utente
 
-    public func nota(_ chiave: String) -> String? { var v: String?; try? interroga("SELECT valore FROM nota WHERE chiave = ?", chiave) { v = Self.colonna($0, 0) }; return v }
+    public func nota(_ chiave: String) -> String? {
+        var v: String?; try? interroga("SELECT valore FROM nota WHERE chiave = ?", chiave) { v = Self.colonna($0, 0) }; return v
+    }
     public func annota(_ chiave: String, _ valore: String?) throws {
-        if let valore { try esegui("INSERT INTO nota (chiave, valore) VALUES (?, ?) ON CONFLICT (chiave) DO UPDATE SET valore = excluded.valore", chiave, valore) }
-        else { try esegui("DELETE FROM nota WHERE chiave = ?", chiave) }
+        if let valore {
+            try esegui("INSERT INTO nota (chiave, valore) VALUES (?, ?) ON CONFLICT (chiave) DO UPDATE SET valore = excluded.valore", chiave, valore)
+        } else {
+            try esegui("DELETE FROM nota WHERE chiave = ?", chiave)
+        }
     }
 
     // MARK: SQLite
@@ -115,7 +131,7 @@ public final class Archivio: @unchecked Sendable {
         var s: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &s, nil) == SQLITE_OK, let s else { throw ErroreArchivio(messaggio) }
         defer { sqlite3_finalize(s) }
-        let copia = unsafeBitCast(-1, to: sqlite3_destructor_type.self) // SQLITE_TRANSIENT: SQLite tiene una copia del testo
+        let copia = unsafeBitCast(-1, to: sqlite3_destructor_type.self)  // SQLITE_TRANSIENT: SQLite tiene una copia del testo
         for (i, v) in valori.enumerated() { guard sqlite3_bind_text(s, Int32(i + 1), v, -1, copia) == SQLITE_OK else { throw ErroreArchivio(messaggio) } }
         while true {
             switch sqlite3_step(s) {

@@ -24,6 +24,9 @@ Per ogni categoria: **ricevuta**, **errore** (con il messaggio), **nessun dato**
 ## La schermata (0.36.0)
 Ha due stati. **Non collegato**: indirizzo, token e la prova (un solo pulsante principale). **Collegato**: «Dati dell'orologio» con «Aggiorna ora» e l'ultimo aggiornamento, le attività riconosciute (Ultimate, Corsa o niente), l'interruttore «Scarica i dati quando apri l'app», «Aggiungi le attività al calendario» (prima «Aggiungi da sole al calendario»; se spento, Oggi le propone e le aggiungi con un tocco), «Scollega» e, dietro «Dettagli tecnici», la prova tecnica degli ultimi 7 giorni. La riga «Collegamento Garmin» del Profilo dice lo stato vero.
 
+## Un telefono nuovo (0.72, app nativa)
+Sul telefono già collegato: Collegamento Garmin → «Mostra il codice» (chiede Face ID o il codice del telefono). Su quello nuovo: «Leggi il codice da un altro telefono». Il codice contiene indirizzo e token del Worker, si disegna sul telefono, non si salva e non passa da nessun servizio. Accetta solo indirizzi `https`.
+
 ## Che cosa si salva
 Un record per giorno (`garmin-AAAA-MM-GG` nell'archivio `kv`; riscaricare lo stesso giorno lo aggiorna, mai un duplicato; un valore che manca non cancella quello già salvato). Solo numeri **misurati**:
 - frequenza cardiaca a riposo (`heartRate[].data.restingHeartRate`);

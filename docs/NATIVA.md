@@ -63,6 +63,14 @@ Non c'è, e l'app non finge di averla. Oggi il passaggio tra dispositivi è il b
 
 I record hanno già identificativo stabile e `updatedAt`, che servono a entrambe.
 
+### Aggiunte 0.70–0.73
+
+- `nativo('filmati', { esercizio, nome })` apre la schermata «La tua tecnica» (`App/Servizi/Tecnica.swift`) e risponde con quanti filmati ci sono; `filmati-conta` li conta soltanto. I file stanno in `Filmati/<esercizio>/<millisecondi>.mov` nella cartella dell'app (`Nucleo/Filmati.swift`), fuori dai backup. Fotocamera senza audio: niente permesso per il microfono e la musica non si ferma.
+- `garmin-qr` e `garmin-leggi-qr` (`App/Servizi/CodiceQR.swift`): il codice nasce sul telefono; il token non passa dal motore.
+- `cartella-scegli`, `cartella-togli`: la cartella in cui va anche la copia automatica.
+- `Regia.riassumi()`: i widget si ricalcolano quando si lascia la seduta, un secondo e mezzo dopo l'ultima modifica nelle altre schermate, e sempre uscendo dall'app. Mai a ogni «Fatta».
+- **Formattazione**: Swift con `swift-format format -i --configuration .swift-format`, JavaScript con Prettier e `motore/.prettierrc.json` (strumenti da usare a mano, non dipendenze). Dopo una passata sul motore il pacchetto minificato deve restare identico.
+
 ## Che cosa c'è e quanto è provato
 
 Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `repo.js` usata dalla PWA è usata anche qui (`repo` è lo stesso). «Simulatore» vuol dire aperta e fotografata in scuro (le principali anche in chiaro e con il testo grande); «flusso» vuol dire percorsa con i tocchi, con il controllo del risultato.
@@ -77,6 +85,7 @@ Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `rep
 | Passaggio dei dati dall'involucro | flusso nel simulatore, con un archivio web inventato |
 | Widget, Comandi rapidi, Siri, tasto Azione | compilati, **non provati** |
 | Apple Salute, notifica di fine recupero, vibrazioni | compilati, **non provati** (servono un iPhone e i permessi) |
+| Filmati della tecnica, codice QR | compilati, **non provati**: il simulatore non ha la fotocamera |
 | Garmin | richiesta al Worker provata con risposte inventate, **non** con l'account vero |
 | Firma, gruppo di app, caricamento | **non provati**: servono i secrets, si vede alla prima build TestFlight |
 

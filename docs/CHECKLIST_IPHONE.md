@@ -21,6 +21,18 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
+## Novità 0.70–0.73 (app nativa, da provare per prime)
+Guardate solo nel simulatore, che non ha fotocamera, Face ID né permessi veri di Salute.
+
+- [ ] **Filmati**: pagina di un esercizio → «La tua tecnica». Riprendi con il telefono dritto e poi appoggiato di lato: il video si vede nel verso giusto. Prova «Tra 5 s», la fotocamera davanti, la musica accesa (non deve fermarsi). Con due riprese, «Insieme» le fa partire nello stesso momento.
+- [ ] **Durante la seduta**: «⋯» → «Filma la tua tecnica», poi torna: la seduta è com'era, il recupero continua e lo schermo resta acceso.
+- [ ] **La tua settimana**: domenica dopo l'ultima seduta, o lunedì, in Oggi; la riga sparisce dopo averla aperta.
+- [ ] **Codice QR di Garmin** tra due telefoni, se ne hai due.
+- [ ] **Copia in iCloud Drive**: Profilo → Backup e dati → scegli una cartella; il giorno dopo controlla che ci sia il file.
+- [ ] **Sforzo in Salute** (iOS 18): accendilo, chiudi una seduta con lo sforzo scritto e guardala in Salute o Fitness.
+- [ ] **Sono fermo**, **altra palestra**, **una serie in meno**: applica e poi «Annulla».
+- [ ] **Importa da testo** una scheda copiata dalle Note, e la risposta di Claude dagli appunti.
+
 ## Revisione 0.69.0 (app nativa, da provare per prima)
 Guardata solo nelle foto del simulatore.
 

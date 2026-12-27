@@ -21,17 +21,27 @@ struct Tecnica: View {
         NavigationStack {
             List {
                 if voci.isEmpty {
-                    ContentUnavailableView("Ancora nessun filmato", systemImage: "video", description: Text("Appoggia il telefono di lato, all'altezza del movimento, e riprendi una serie. La prossima volta potrai metterle una accanto all'altra."))
-                        .listRowBackground(Color.clear)
+                    ContentUnavailableView(
+                        "Ancora nessun filmato", systemImage: "video",
+                        description: Text(
+                            "Appoggia il telefono di lato, all'altezza del movimento, e riprendi una serie. La prossima volta potrai metterle una accanto all'altra."
+                        )
+                    )
+                    .listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(voci) { f in
                             NavigationLink(value: f) { Riga(f: f) }
                                 .swipeActions { Button("Elimina", role: .destructive) { via = f } }
-                                .contextMenu { ShareLink(item: f.url) { Label("Condividi", systemImage: "square.and.arrow.up") }; Button("Elimina", systemImage: "trash", role: .destructive) { via = f } }
+                                .contextMenu {
+                                    ShareLink(item: f.url) { Label("Condividi", systemImage: "square.and.arrow.up") }
+                                    Button("Elimina", systemImage: "trash", role: .destructive) { via = f }
+                                }
                         }
                     } footer: {
-                        Text("Occupano \(Int64(voci.reduce(0) { $0 + $1.byte }).formatted(.byteCount(style: .file))). Restano solo su questo telefono: non entrano nel backup dell'app né in quello di iCloud. Per tenerne uno altrove, condividilo.")
+                        Text(
+                            "Occupano \(Int64(voci.reduce(0) { $0 + $1.byte }).formatted(.byteCount(style: .file))). Restano solo su questo telefono: non entrano nel backup dell'app né in quello di iCloud. Per tenerne uno altrove, condividilo."
+                        )
                     }
                 }
             }
@@ -41,17 +51,45 @@ struct Tecnica: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine") { chiudi() } } }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: Misura.tra) {
-                    Button { inizia() } label: { Label("Riprendi", systemImage: "video.fill").frame(maxWidth: .infinity) }.buttonStyle(StilePulsante(stile: "principale"))
-                    PhotosPicker(selection: $scelto, matching: .videos) { if carica { ProgressView() } else { Label("Dalle Foto", systemImage: "photo.on.rectangle") } }.buttonStyle(StilePulsante(stile: "secondario", largo: false)).disabled(carica)
+                    Button {
+                        inizia()
+                    } label: {
+                        Label("Riprendi", systemImage: "video.fill").frame(maxWidth: .infinity)
+                    }.buttonStyle(StilePulsante(stile: "principale"))
+                    PhotosPicker(selection: $scelto, matching: .videos) {
+                        if carica { ProgressView() } else { Label("Dalle Foto", systemImage: "photo.on.rectangle") }
+                    }.buttonStyle(StilePulsante(stile: "secondario", largo: false)).disabled(carica)
                 }
                 .padding(.horizontal, Misura.bordo).padding(.vertical, 10).background(.bar)
             }
             .fullScreenCover(isPresented: $riprende, onDismiss: leggi) { Ripresa { url in aggiungi(url, quando: Date()) } }
             .onChange(of: scelto) { importa() }
-            .confirmationDialog("Eliminare questo filmato?", isPresented: Binding { via != nil } set: { if !$0 { via = nil } }, titleVisibility: .visible, presenting: via) { f in
-                Button("Elimina", role: .destructive) { filmati.elimina(esercizio, f); leggi() }
-            } message: { f in Text("La ripresa del \(f.data.formatted(date: .long, time: .shortened)) non si può recuperare.") }
-            .alert("Non riuscito", isPresented: Binding { guasto != nil } set: { if !$0 { guasto = nil } }) { Button("Va bene") {} } message: { Text(guasto ?? "") }
+            .confirmationDialog(
+                "Eliminare questo filmato?",
+                isPresented: Binding {
+                    via != nil
+                } set: {
+                    if !$0 { via = nil }
+                }, titleVisibility: .visible, presenting: via
+            ) { f in
+                Button("Elimina", role: .destructive) {
+                    filmati.elimina(esercizio, f); leggi()
+                }
+            } message: { f in
+                Text("La ripresa del \(f.data.formatted(date: .long, time: .shortened)) non si può recuperare.")
+            }
+            .alert(
+                "Non riuscito",
+                isPresented: Binding {
+                    guasto != nil
+                } set: {
+                    if !$0 { guasto = nil }
+                }
+            ) {
+                Button("Va bene") {}
+            } message: {
+                Text(guasto ?? "")
+            }
         }
         .tint(Color.testo).onAppear(perform: leggi)
     }
@@ -63,7 +101,11 @@ struct Tecnica: View {
     private func inizia() {
         Task {
             guard AVCaptureDevice.default(for: .video) != nil else { guasto = "Qui non c'è una fotocamera."; return }
-            if await AVCaptureDevice.requestAccess(for: .video) { riprende = true } else { guasto = "La fotocamera è spenta per questa app: accendila in Impostazioni di iPhone → Palestra." }
+            if await AVCaptureDevice.requestAccess(for: .video) {
+                riprende = true
+            } else {
+                guasto = "La fotocamera è spenta per questa app: accendila in Impostazioni di iPhone → Palestra."
+            }
         }
     }
     private func importa() {
@@ -79,8 +121,11 @@ struct Tecnica: View {
     private struct Scelto: Transferable {
         let url: URL
         static var transferRepresentation: some TransferRepresentation {
-            FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { r in
-                let u = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov"); try FileManager.default.copyItem(at: r.file, to: u); return Scelto(url: u)
+            FileRepresentation(contentType: .movie) {
+                SentTransferredFile($0.url)
+            } importing: { r in
+                let u = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov"); try FileManager.default.copyItem(at: r.file, to: u)
+                return Scelto(url: u)
             }
         }
     }
@@ -90,7 +135,9 @@ struct Tecnica: View {
         @State private var secondi: Double?
         var body: some View {
             HStack(spacing: 12) {
-                ZStack { Color.superficie2; if let quadro { Image(uiImage: quadro).resizable().scaledToFill() } }.frame(width: 54, height: 72).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityHidden(true)
+                ZStack {
+                    Color.superficie2; if let quadro { Image(uiImage: quadro).resizable().scaledToFill() }
+                }.frame(width: 54, height: 72).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.data.formatted(date: .abbreviated, time: .shortened)).font(.body.weight(.semibold))
                     if let secondi { Text("\(Int(secondi.rounded())) secondi").font(.subheadline).foregroundStyle(Color.testo2) }
@@ -119,14 +166,25 @@ private struct Confronto: View {
     var body: some View {
         VStack(spacing: Misura.tra) {
             HStack(alignment: .top, spacing: 8) {
-                if let altro { Riquadro(l: b, titolo: altro.data) } // il più vecchio a sinistra, come si legge
+                if let altro { Riquadro(l: b, titolo: altro.data) }  // il più vecchio a sinistra, come si legge
                 Riquadro(l: a, titolo: primo.data)
             }
             HStack(spacing: Misura.tra) {
-                Button { va ? ferma() : parti() } label: { Label(va ? "Ferma" : altro == nil ? "Guarda" : "Insieme", systemImage: va ? "pause.fill" : "play.fill").frame(maxWidth: .infinity) }.buttonStyle(StilePulsante(stile: "principale"))
-                Button { lento.toggle(); if va { parti() } } label: { Text(lento ? "Lento" : "Normale") }.buttonStyle(StilePulsante(stile: "secondario", largo: false)).accessibilityLabel("Velocità").accessibilityValue(lento ? "metà" : "normale")
+                Button {
+                    va ? ferma() : parti()
+                } label: {
+                    Label(va ? "Ferma" : altro == nil ? "Guarda" : "Insieme", systemImage: va ? "pause.fill" : "play.fill").frame(maxWidth: .infinity)
+                }.buttonStyle(StilePulsante(stile: "principale"))
+                Button {
+                    lento.toggle(); if va { parti() }
+                } label: {
+                    Text(lento ? "Lento" : "Normale")
+                }.buttonStyle(StilePulsante(stile: "secondario", largo: false)).accessibilityLabel("Velocità").accessibilityValue(lento ? "metà" : "normale")
             }
-            if altro != nil && !testo.isAccessibilitySize { Text("Porta ogni ripresa all'inizio della ripetizione, poi falle partire insieme.").font(.footnote).foregroundStyle(Color.testo2).multilineTextAlignment(.center) }
+            if altro != nil && !testo.isAccessibilitySize {
+                Text("Porta ogni ripresa all'inizio della ripetizione, poi falle partire insieme.").font(.footnote).foregroundStyle(Color.testo2)
+                    .multilineTextAlignment(.center)
+            }
         }
         .padding(Misura.bordo).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.fondo)
         .navigationTitle(altro == nil ? "Ripresa" : "Confronto").navigationBarTitleDisplayMode(.inline)
@@ -135,10 +193,15 @@ private struct Confronto: View {
                 Menu {
                     ForEach(tutti.filter { $0.id != primo.id }) { f in Button(f.data.formatted(date: .abbreviated, time: .shortened)) { scegli(f) } }
                     if altro != nil { Divider(); Button("Solo questa", systemImage: "rectangle") { scegli(nil) } }
-                } label: { Image(systemName: "rectangle.split.2x1") }.accessibilityLabel("Con quale confrontarla").disabled(tutti.count < 2)
+                } label: {
+                    Image(systemName: "rectangle.split.2x1")
+                }.accessibilityLabel("Con quale confrontarla").disabled(tutti.count < 2)
             }
         }
-        .onAppear { try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers); a.apri(primo.url); if altro == nil { scegli(tutti.first { $0.data < primo.data }) } }
+        .onAppear {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers); a.apri(primo.url)
+            if altro == nil { scegli(tutti.first { $0.data < primo.data }) }
+        }
         .onDisappear(perform: ferma)
     }
     private func scegli(_ f: Filmati.Filmato?) { ferma(); altro = f; if let f { b.apri(f.url) } }
@@ -150,16 +213,25 @@ private struct Confronto: View {
         let titolo: Date
         var body: some View {
             VStack(spacing: 6) {
-                Schermo(lettore: l.lettore).clipShape(RoundedRectangle(cornerRadius: Misura.carta, style: .continuous)).accessibilityLabel("Ripresa del \(titolo.formatted(date: .long, time: .omitted))")
+                Schermo(lettore: l.lettore).clipShape(RoundedRectangle(cornerRadius: Misura.carta, style: .continuous)).accessibilityLabel(
+                    "Ripresa del \(titolo.formatted(date: .long, time: .omitted))")
                 Text(titolo.formatted(date: .abbreviated, time: .omitted)).font(.footnote.weight(.semibold)).foregroundStyle(Color.testo2)
-                Slider(value: Binding { min(l.tempo, l.durata) } set: { l.vai($0) }, in: 0...max(l.durata, 0.1)).tint(Color.testo).accessibilityLabel("Punto della ripresa").accessibilityValue("\(Int(l.tempo.rounded())) secondi")
+                Slider(
+                    value: Binding {
+                        min(l.tempo, l.durata)
+                    } set: {
+                        l.vai($0)
+                    }, in: 0...max(l.durata, 0.1)
+                ).tint(Color.testo).accessibilityLabel("Punto della ripresa").accessibilityValue("\(Int(l.tempo.rounded())) secondi")
             }
         }
     }
     private struct Schermo: UIViewRepresentable {
         let lettore: AVPlayer
         final class Vista: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
-        func makeUIView(context: Context) -> Vista { let v = Vista(); v.backgroundColor = .black; if let l = v.layer as? AVPlayerLayer { l.player = lettore; l.videoGravity = .resizeAspect }; return v }
+        func makeUIView(context: Context) -> Vista {
+            let v = Vista(); v.backgroundColor = .black; if let l = v.layer as? AVPlayerLayer { l.player = lettore; l.videoGravity = .resizeAspect }; return v
+        }
         func updateUIView(_ v: Vista, context: Context) {}
     }
 }
@@ -172,7 +244,9 @@ private struct Confronto: View {
     private var guarda: Any?
     init() {
         lettore.isMuted = true; lettore.preventsDisplaySleepDuringVideoPlayback = true
-        guarda = lettore.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] t in MainActor.assumeIsolated { self?.segna(t.seconds) } }
+        guarda = lettore.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] t in
+            MainActor.assumeIsolated { self?.segna(t.seconds) }
+        }
     }
     private func segna(_ t: Double) { guard va, t.isFinite else { return }; tempo = t; if durata > 0, t >= durata - 0.05 { ferma() } }
     func apri(_ u: URL) {
@@ -195,24 +269,49 @@ private struct Ripresa: View {
     var body: some View {
         ZStack {
             Mirino(c: c).ignoresSafeArea()
-            if let conto { Text("\(conto)").font(.system(size: 140, weight: .bold, design: .rounded)).foregroundStyle(.white).shadow(radius: 12).contentTransition(.numericText()).accessibilityLabel("Si parte tra \(conto)") }
+            if let conto {
+                Text("\(conto)").font(.system(size: 140, weight: .bold, design: .rounded)).foregroundStyle(.white).shadow(radius: 12).contentTransition(
+                    .numericText()
+                ).accessibilityLabel("Si parte tra \(conto)")
+            }
         }
         .background(.black)
         .safeAreaInset(edge: .top) {
             HStack {
-                Button { annulla() } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle()) }.accessibilityLabel("Chiudi")
+                Button {
+                    annulla()
+                } label: {
+                    Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
+                }.accessibilityLabel("Chiudi")
                 Spacer()
-                if let i = c.inizio { Text(i, style: .timer).monospacedDigit().font(.headline).padding(.horizontal, 14).padding(.vertical, 8).background(Color.red.opacity(0.85), in: Capsule()) }
+                if let i = c.inizio {
+                    Text(i, style: .timer).monospacedDigit().font(.headline).padding(.horizontal, 14).padding(.vertical, 8).background(
+                        Color.red.opacity(0.85), in: Capsule())
+                }
                 Spacer()
-                Button { c.gira() } label: { Image(systemName: "arrow.triangle.2.circlepath.camera").font(.headline).frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle()) }.accessibilityLabel("Cambia fotocamera").disabled(c.inizio != nil || conto != nil)
+                Button {
+                    c.gira()
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath.camera").font(.headline).frame(width: 44, height: 44).background(
+                        .ultraThinMaterial, in: Circle())
+                }.accessibilityLabel("Cambia fotocamera").disabled(c.inizio != nil || conto != nil)
             }
             .padding(.horizontal, Misura.bordo).foregroundStyle(.white)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 16) {
-                if c.inizio == nil && conto == nil { Picker("Quando parte", selection: $attesa) { Text("Subito").tag(0); Text("Tra 5 s").tag(5); Text("Tra 10 s").tag(10) }.pickerStyle(.segmented).frame(maxWidth: 300).environment(\.colorScheme, .dark) }
-                Button { premi() } label: {
-                    ZStack { Circle().strokeBorder(.white, lineWidth: 4); RoundedRectangle(cornerRadius: attivo ? 8 : 32, style: .continuous).fill(.red).frame(width: attivo ? 32 : 60, height: attivo ? 32 : 60) }.frame(width: 76, height: 76)
+                if c.inizio == nil && conto == nil {
+                    Picker("Quando parte", selection: $attesa) {
+                        Text("Subito").tag(0); Text("Tra 5 s").tag(5); Text("Tra 10 s").tag(10)
+                    }.pickerStyle(.segmented).frame(maxWidth: 300).environment(\.colorScheme, .dark)
+                }
+                Button {
+                    premi()
+                } label: {
+                    ZStack {
+                        Circle().strokeBorder(.white, lineWidth: 4)
+                        RoundedRectangle(cornerRadius: attivo ? 8 : 32, style: .continuous).fill(.red).frame(width: attivo ? 32 : 60, height: attivo ? 32 : 60)
+                    }.frame(width: 76, height: 76)
                 }.accessibilityLabel(attivo ? "Ferma" : "Riprendi").disabled(!c.pronta)
                 Text("Al massimo un minuto, senza audio").font(.footnote).foregroundStyle(.white.opacity(0.85)).shadow(radius: 4)
             }
@@ -236,7 +335,10 @@ private struct Ripresa: View {
     private struct Mirino: UIViewRepresentable {
         let c: Camera
         final class Vista: UIView { override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self } }
-        func makeUIView(context: Context) -> Vista { let v = Vista(); v.backgroundColor = .black; if let l = v.layer as? AVCaptureVideoPreviewLayer { l.session = c.sessione; l.videoGravity = .resizeAspect }; return v }
+        func makeUIView(context: Context) -> Vista {
+            let v = Vista(); v.backgroundColor = .black
+            if let l = v.layer as? AVCaptureVideoPreviewLayer { l.session = c.sessione; l.videoGravity = .resizeAspect }; return v
+        }
         func updateUIView(_ v: Vista, context: Context) {}
     }
 }
@@ -248,7 +350,7 @@ private struct Ripresa: View {
     private var giro: AVCaptureDevice.RotationCoordinator?
     private var davanti = false
     private var tieni = true
-    private var acceso = false // lo schermo sempre acceso della seduta, da lasciare com'era
+    private var acceso = false  // lo schermo sempre acceso della seduta, da lasciare com'era
     @Published var pronta = false
     @Published var inizio: Date?
     @Published var file: URL?
@@ -260,12 +362,18 @@ private struct Ripresa: View {
         uscita.maxRecordedDuration = CMTime(seconds: 60, preferredTimescale: 1); uscita.minFreeDiskSpaceLimit = 200_000_000
         lente(); sessione.commitConfiguration()
         acceso = UIApplication.shared.isIdleTimerDisabled; UIApplication.shared.isIdleTimerDisabled = true
-        await withCheckedContinuation { r in coda.async { [self] in sessione.startRunning(); r.resume() } }
+        await withCheckedContinuation { r in
+            coda.async { [self] in
+                sessione.startRunning(); r.resume()
+            }
+        }
         pronta = sessione.isRunning
     }
     private func lente() {
         sessione.inputs.forEach(sessione.removeInput)
-        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: davanti ? .front : .back) ?? .default(for: .video), let i = try? AVCaptureDeviceInput(device: d), sessione.canAddInput(i) else { return }
+        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: davanti ? .front : .back) ?? .default(for: .video),
+            let i = try? AVCaptureDeviceInput(device: d), sessione.canAddInput(i)
+        else { return }
         sessione.addInput(i); giro = AVCaptureDevice.RotationCoordinator(device: d, previewLayer: nil)
     }
     func gira() { davanti.toggle(); sessione.beginConfiguration(); lente(); sessione.commitConfiguration() }
@@ -282,6 +390,8 @@ private struct Ripresa: View {
     nonisolated func fileOutput(_ o: AVCaptureFileOutput, didFinishRecordingTo u: URL, from c: [AVCaptureConnection], error: Error?) {
         // arrivare al minuto è un «errore» per iOS, ma il file è buono
         let buono = error == nil || ((error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? false)
-        Task { @MainActor in inizio = nil; if buono && tieni { file = u } else { try? FileManager.default.removeItem(at: u) } }
+        Task { @MainActor in
+            inizio = nil; if buono && tieni { file = u } else { try? FileManager.default.removeItem(at: u) }
+        }
     }
 }

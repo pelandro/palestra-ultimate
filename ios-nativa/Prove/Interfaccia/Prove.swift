@@ -8,23 +8,29 @@ import XCTest
 
     override func setUp() async throws { continueAfterFailure = false }
 
-    func apri(_ prova: String, seduta: Bool = false, _ argomenti: [String] = []) {
-        app.launchEnvironment = ["PROVA": prova, "DATI": ambiente[seduta ? "DATI_SEDUTA" : "DATI"] ?? "", "ANIMAZIONI": "no"]
+    func apri(_ prova: String, seduta: Bool = false, filmati: Bool = false, _ argomenti: [String] = []) {
+        app.launchEnvironment = ["PROVA": prova, "DATI": ambiente[seduta ? "DATI_SEDUTA" : "DATI"] ?? "", "ANIMAZIONI": "no", "FILMATI": filmati ? "si" : "no"]
         app.launchArguments = argomenti + (ambiente["TESTO"].map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launch()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 30) || app.buttons["fatta"].exists, "l'app non è partita")
     }
     /// Come un collegamento toccato altrove: l'app resta aperta (`app.open` la riavvierebbe ogni volta).
-    func vai(_ via: String) { XCUIDevice.shared.system.open(URL(string: "palestra://\(via)")!); _ = app.wait(for: .runningForeground, timeout: 5); pausa(0.8)
-        if !app.staticTexts.firstMatch.exists { print("VUOTA per un momento: \(via)"); XCTAssert(app.staticTexts.firstMatch.waitForExistence(timeout: 6), "\(via): schermata vuota"); pausa(0.4) }
+    func vai(_ via: String) {
+        XCUIDevice.shared.system.open(URL(string: "palestra://\(via)")!); _ = app.wait(for: .runningForeground, timeout: 5); pausa(0.8)
+        if !app.staticTexts.firstMatch.exists {
+            print("VUOTA per un momento: \(via)"); XCTAssert(app.staticTexts.firstMatch.waitForExistence(timeout: 6), "\(via): schermata vuota"); pausa(0.4)
+        }
     }
     func pausa(_ s: Double) { Thread.sleep(forTimeInterval: s) }
     func foto(_ nome: String) {
         guard let c = ambiente["FOTO"] else { return }
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: c).appendingPathComponent("\(ambiente["SERIE"] ?? "base")-\(nome).png"))
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(
+            to: URL(fileURLWithPath: c).appendingPathComponent("\(ambiente["SERIE"] ?? "base")-\(nome).png"))
     }
     func sano(_ dove: String) {
-        for t in ["Qualcosa non va", "Non riesco ad aprire questa schermata", "Schermata non trovata"] { XCTAssertFalse(app.staticTexts[t].exists, "\(dove): \(t)") }
+        for t in ["Qualcosa non va", "Non riesco ad aprire questa schermata", "Schermata non trovata"] {
+            XCTAssertFalse(app.staticTexts[t].exists, "\(dove): \(t)")
+        }
     }
     func tocca(_ e: XCUIElement, _ nome: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssert(e.waitForExistence(timeout: 6), "manca «\(nome)»", file: file, line: line)
@@ -32,24 +38,40 @@ import XCTest
         e.tap()
     }
     func testo(_ inizio: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", inizio)).firstMatch }
-    lazy var dati: [String: Any] = ambiente["DATI"].flatMap { FileManager.default.contents(atPath: $0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-    func id(_ archivio: String, _ dove: (([String: Any]) -> Bool) = { _ in true }) -> String { ((dati[archivio] as? [[String: Any]])?.first(where: dove)?["id"] as? String) ?? "" }
+    lazy var dati: [String: Any] =
+        ambiente["DATI"].flatMap { FileManager.default.contents(atPath: $0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    func id(_ archivio: String, _ dove: (([String: Any]) -> Bool) = { _ in true }) -> String {
+        ((dati[archivio] as? [[String: Any]])?.first(where: dove)?["id"] as? String) ?? ""
+    }
 }
 
 final class Schermate: Base {
     /// Ogni schermata si apre e si fotografa. In chiaro e con il testo grande bastano le principali (PRINCIPALI): cambiano solo colori e misure.
     func testTutte() {
         apri("demo")
-        let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" }, torneo = id("events") { $0["type"] as? String == "torneo" }, proposta = id("proposals") { $0["status"] as? String == "in_revisione" }
-        let vie = ["oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/mese", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude", "schede/importa",
-                   "esercizi", "esercizi/pull_up", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria",
-                   "calendario/giorno/\(oggi)", "schede/claude/proposta/\(proposta)"]
-        let principali: Set = ["oggi", "calendario", "attivita/nuova", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/guidata", "esercizi/pull_up", "progressi", "progressi/recupero", "seduta/\(seduta)", "profilo/impostazioni"]
+        let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" },
+            torneo = id("events") { $0["type"] as? String == "torneo" }, proposta = id("proposals") { $0["status"] as? String == "in_revisione" }
+        let vie = [
+            "oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/mese", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede",
+            "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude",
+            "schede/importa",
+            "esercizi", "esercizi/pull_up", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test",
+            "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria",
+            "calendario/giorno/\(oggi)", "calendario/riepilogo/\(oggi)", "schede/claude/proposta/\(proposta)"
+        ]
+        let principali: Set = [
+            "oggi", "calendario", "attivita/nuova", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/guidata", "esercizi/pull_up",
+            "progressi", "progressi/recupero", "seduta/\(seduta)", "profilo/impostazioni"
+        ]
         for (i, v) in vie.enumerated() where ambiente["PRINCIPALI"] == nil || principali.contains(v) {
             vai(v); sano(v)
-            let nome = String(format: "%02d-", i) + v.split(separator: "/").map { $0.count > 14 || $0.contains("2026") || $0.contains("2027") ? "x" : String($0) }.joined(separator: "-")
+            let nome =
+                String(format: "%02d-", i)
+                + v.split(separator: "/").map { $0.count > 14 || $0.contains("2026") || $0.contains("2027") ? "x" : String($0) }.joined(separator: "-")
             foto(nome)
-            if ["oggi", "schede/\(scheda)", "progressi", "progressi/recupero", "profilo/impostazioni"].contains(v) { app.swipeUp(); pausa(0.5); foto(nome + "-sotto"); app.swipeDown() }
+            if ["oggi", "schede/\(scheda)", "progressi", "progressi/recupero", "profilo/impostazioni"].contains(v) {
+                app.swipeUp(); pausa(0.5); foto(nome + "-sotto"); app.swipeDown()
+            }
         }
     }
     func testPrimoAvvio() {
@@ -63,7 +85,7 @@ final class Schermate: Base {
             vai(v)
             try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .hitRegion, .elementDetection]) { p in
                 print("ACCESSIBILITA \(v): \(p.compactDescription) — \(p.element?.label ?? "?")")
-                return p.auditType == .hitRegion || p.auditType == .elementDetection // le aree estese dei segni ⓘ non si vedono dal controllo: si riportano e basta
+                return p.auditType == .hitRegion || p.auditType == .elementDetection  // le aree estese dei segni ⓘ non si vedono dal controllo: si riportano e basta
             }
         }
     }
@@ -88,7 +110,8 @@ final class Flussi: Base {
         tocca(app.buttons["fatta"], "Fatta"); pausa(0.8)
         // l'app si chiude e si riapre: la seduta è dov'era
         app.terminate(); app.launchEnvironment["PROVA"] = "resta"; app.launch()
-        tocca(app.buttons["riprendi"], "Riprendi dopo la chiusura"); XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 5), "la seconda serie si è persa")
+        tocca(app.buttons["riprendi"], "Riprendi dopo la chiusura")
+        XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 5), "la seconda serie si è persa")
         tocca(app.buttons["termina"], "Termina"); pausa(0.8); foto("seduta-4-fine")
         if app.alerts.firstMatch.exists { app.alerts.buttons.element(boundBy: 1).tap(); pausa(0.8) }
         if app.buttons["7"].exists { app.buttons["7"].tap() }
@@ -111,7 +134,8 @@ final class Flussi: Base {
         tocca(app.buttons["Modifica"], "Modifica di nuovo"); scrivi(" tre"); fuori()
         tocca(app.alerts.buttons["Resta qui"], "Resta qui"); pausa(0.6); XCTAssert(app.buttons["salva"].exists, "restando, l'editor si è chiuso"); fuori()
         tocca(app.alerts.buttons["Esci senza salvare"], "Esci senza salvare"); pausa(1)
-        XCTAssert(testo("Forza e campo due").waitForExistence(timeout: 6), "dopo l'uscita non si torna alla scheda"); XCTAssertFalse(testo("Forza e campo due tre").exists, "le modifiche lasciate sono state salvate")
+        XCTAssert(testo("Forza e campo due").waitForExistence(timeout: 6), "dopo l'uscita non si torna alla scheda")
+        XCTAssertFalse(testo("Forza e campo due tre").exists, "le modifiche lasciate sono state salvate")
         fuori(); XCTAssert(testo("Forza e campo due").waitForExistence(timeout: 6), "l'elenco ha ancora il nome vecchio"); foto("editor-elenco")
     }
     /// Scrive in fondo al primo campo: un tocco al centro metterebbe il cursore prima del testo.
@@ -126,14 +150,33 @@ final class Flussi: Base {
         XCTAssert(app.buttons["salva"].exists || app.buttons["chiudi-foglio"].exists, "il pannello non si è aperto")
         app.buttons["chiudi-foglio"].tap(); pausa(0.8); sano("diario chiuso"); XCTAssert(app.tabBars.firstMatch.isHittable, "il pannello è rimasto aperto")
     }
+    /// I filmati della tecnica: l'elenco, due riprese affiancate, e senza fotocamera un messaggio invece di una schermata nera.
+    func testFilmati() {
+        apri("demo", filmati: true); vai("esercizi/pull_up"); let riga = testo("Filmati")
+        for _ in 0..<8 where !riga.isHittable { app.swipeUp(velocity: .slow) }
+        tocca(riga, "Filmati"); XCTAssert(app.buttons["Riprendi"].waitForExistence(timeout: 6), "l'elenco dei filmati non si è aperto"); pausa(1.5)
+        foto("filmati-1")
+        XCTAssertEqual(app.cells.count, 2, "le due riprese non ci sono"); app.cells.firstMatch.tap(); pausa(1.5); foto("filmati-2-confronto")
+        tocca(app.buttons["Insieme"], "Insieme"); pausa(0.8); foto("filmati-3-partiti")
+        XCTAssert(app.buttons["Insieme"].waitForExistence(timeout: 8), "finita la ripresa il pulsante non torna"); fuori()
+        app.buttons["Riprendi"].tap(); XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 6), "senza fotocamera non dice niente")
+        app.alerts.buttons.firstMatch.tap(); tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("filmati chiusi")
+        XCTAssert(testo("Filmati").exists, "chiusi i filmati non si torna all'esercizio")
+    }
     func testNavigazione() {
         apri("demo")
-        for t in ["Calendario", "Schede", "Progressi", "Profilo", "Oggi"] { app.tabBars.buttons[t].tap(); pausa(0.5); sano(t); XCTAssert(app.tabBars.buttons[t].isSelected, "\(t) non è attiva") }
-        app.tabBars.buttons["Schede"].tap(); tocca(testo("Forza e campo"), "Forza e campo"); XCTAssert(app.buttons["Modifica"].waitForExistence(timeout: 6), "la scheda non si è aperta")
+        for t in ["Calendario", "Schede", "Progressi", "Profilo", "Oggi"] {
+            app.tabBars.buttons[t].tap(); pausa(0.5); sano(t); XCTAssert(app.tabBars.buttons[t].isSelected, "\(t) non è attiva")
+        }
+        app.tabBars.buttons["Schede"].tap(); tocca(testo("Forza e campo"), "Forza e campo")
+        XCTAssert(app.buttons["Modifica"].waitForExistence(timeout: 6), "la scheda non si è aperta")
         // una scheda dell'app ricorda dov'era, e un secondo tocco riporta all'inizio
-        app.tabBars.buttons["Oggi"].tap(); pausa(0.6); app.tabBars.buttons["Schede"].tap(); pausa(0.6); XCTAssert(app.buttons["Modifica"].exists, "tornando su Schede si è persa la schermata aperta")
-        fuori(); foto("indietro"); XCTAssertFalse(app.buttons["Modifica"].exists, "indietro non chiude la scheda"); XCTAssert(testo("Forza e campo").exists, "indietro non riporta all'elenco"); sano("indietro")
-        tocca(testo("Forza e campo"), "Forza e campo"); XCTAssert(app.buttons["Modifica"].waitForExistence(timeout: 6)); app.tabBars.buttons["Schede"].tap(); pausa(1); XCTAssertFalse(app.buttons["Modifica"].exists, "il secondo tocco non riporta all'inizio")
+        app.tabBars.buttons["Oggi"].tap(); pausa(0.6); app.tabBars.buttons["Schede"].tap(); pausa(0.6)
+        XCTAssert(app.buttons["Modifica"].exists, "tornando su Schede si è persa la schermata aperta")
+        fuori(); foto("indietro"); XCTAssertFalse(app.buttons["Modifica"].exists, "indietro non chiude la scheda")
+        XCTAssert(testo("Forza e campo").exists, "indietro non riporta all'elenco"); sano("indietro")
+        tocca(testo("Forza e campo"), "Forza e campo"); XCTAssert(app.buttons["Modifica"].waitForExistence(timeout: 6)); app.tabBars.buttons["Schede"].tap()
+        pausa(1); XCTAssertFalse(app.buttons["Modifica"].exists, "il secondo tocco non riporta all'inizio")
         app.tabBars.buttons["Oggi"].tap()
         tocca(app.buttons["Aggiungi: seduta o attività"], "Aggiungi"); pausa(0.8); foto("menu-aggiungi")
     }
@@ -147,15 +190,21 @@ final class Flussi: Base {
         apri("demo", seduta: true); tocca(app.buttons["riprendi"], "Riprendi"); tocca(app.buttons["fatta"], "Fatta"); pausa(1.5)
         let molla = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIDevice.shared.press(.home); pausa(3); foto("isola")
-        blocca(); pausa(2); blocca(); pausa(3) // spegne e riaccende
-        for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists && molla.buttons[n].isHittable { molla.buttons[n].tap(); pausa(1.5) }
+        blocca(); pausa(2); blocca(); pausa(3)  // spegne e riaccende
+        for n in ["Allow", "Always Allow", "Consenti", "Consenti sempre"] where molla.buttons[n].exists && molla.buttons[n].isHittable {
+            molla.buttons[n].tap(); pausa(1.5)
+        }
         foto("blocco")
         // il conteggio, non il nome dell'esercizio: quale seduta è in corso nei dati di prova dipende dal giorno
-        XCTAssert(molla.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*1 di [0-9]+ serie.*'")).firstMatch.waitForExistence(timeout: 20), "la seduta non è sulla schermata di blocco")
+        XCTAssert(
+            molla.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*1 di [0-9]+ serie.*'")).firstMatch.waitForExistence(timeout: 20),
+            "la seduta non è sulla schermata di blocco")
         let salta = molla.buttons["Salta il recupero"], fatta = molla.buttons["Segna la serie fatta"]
         if salta.exists { salta.tap() }
-        let comparsa = fatta.waitForExistence(timeout: 30); foto("blocco-fatta"); XCTAssert(comparsa, "dopo «Salta» non compare «Fatta»"); fatta.tap(); pausa(3); foto("blocco-dopo")
-        app.activate(); XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 20), "«Fatta» dalla schermata di blocco non ha registrato la serie"); foto("blocco-rientro")
+        let comparsa = fatta.waitForExistence(timeout: 30); foto("blocco-fatta"); XCTAssert(comparsa, "dopo «Salta» non compare «Fatta»"); fatta.tap()
+        pausa(3); foto("blocco-dopo")
+        app.activate(); XCTAssert(testo("2 serie fatte su").waitForExistence(timeout: 20), "«Fatta» dalla schermata di blocco non ha registrato la serie")
+        foto("blocco-rientro")
     }
     // il tasto laterale non ha un'interfaccia pubblica: serve solo a questa prova, mai nell'app
     private func blocca() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }

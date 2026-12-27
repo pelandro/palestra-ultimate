@@ -1,5 +1,33 @@
 # Cronologia delle modifiche
 
+## 0.73.0
+
+- **La tua settimana**: la domenica a cose fatte, o il lunedì, una riga in Oggi apre una pagina breve: che cosa hai fatto, che cosa è cambiato, l'unica proposta per la settimana dopo. Si apre anche dalla settimana nel Calendario e si spegne nelle Impostazioni.
+- **Filmati della tecnica**: dalla pagina di un esercizio, o dal menu «⋯» in seduta, ti riprendi e metti due riprese una accanto all'altra, anche rallentate. Restano solo sul telefono; l'app non le analizza.
+- **Video**: 27 esercizi in più hanno un video verificato (ora 50), a partire da quelli che la creazione guidata usa più spesso.
+- **Sforzo in Apple Salute** (facoltativo, da iOS 18): insieme all'allenamento va lo sforzo che hai scritto tu.
+- **Più leggera in seduta**: a ogni «Fatta» non si ricalcola più tutta la pagina Oggi per i widget.
+- Codice dell'app nativa messo in righe leggibili, senza cambiarne il funzionamento. Nessun cambio al formato dei dati.
+
+## 0.72.0
+
+- **Progressi**: in cima l'esercizio che conta di più, con una frase e un grafico. **Calendario**: si apre sulla settimana. **Recupero**: due misure per volta, ognuna con la sua scala.
+- **Grafici** letti anche da VoiceOver, con la scala vicina ai dati.
+- **Meno passaggi**: la bozza guidata si salva senza passare dall'editor; una scheda scritta altrove si importa incollando il testo; al ritorno da Claude la risposta copiata si legge con un tocco.
+- **Garmin su un telefono nuovo**: si collega con un codice QR, creato sul telefono e protetto da Face ID.
+
+## 0.71.0
+
+- **Sono fermo**: malattia, viaggio o altro si dicono una volta; in quei giorni niente è previsto e niente risulta saltato.
+- **Come stai**: se oggi stai peggio del tuo solito, Oggi chiede se togliere una serie agli esercizi secondari.
+- **Un'altra palestra**: indichi gli attrezzi e cambiano, solo per quella seduta, gli esercizi che lì non si possono fare.
+- **Richieste a parole** più ampie e avviso di fine recupero proposto al primo recupero.
+
+## 0.70.0
+
+- **Dati al sicuro**: copia automatica accesa, anche in una cartella tua (per esempio iCloud Drive); se l'archivio non si apre l'app offre di recuperarlo e non cancella nulla.
+- **Test**: un valore strano si conferma prima di salvarlo. **Versione e build** scritte insieme in Profilo.
+
 ## 0.69.0
 
 Revisione completa dell'app nativa: la stessa cosa sta sempre nello stesso posto, si legge prima e si fa con meno tocchi.

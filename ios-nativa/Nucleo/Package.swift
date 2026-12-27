@@ -9,6 +9,6 @@ let package = Package(
     targets: [
         .systemLibrary(name: "CSQLite", pkgConfig: "sqlite3", providers: [.apt(["libsqlite3-dev"])]),
         .target(name: "Nucleo", dependencies: [.target(name: "CSQLite", condition: .when(platforms: [.linux]))]),
-        .testTarget(name: "NucleoTests", dependencies: ["Nucleo"]),
+        .testTarget(name: "NucleoTests", dependencies: ["Nucleo"])
     ]
 )

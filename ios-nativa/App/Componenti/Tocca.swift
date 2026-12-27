@@ -35,8 +35,12 @@ struct Info: View {
     @Environment(\.spiega) private var spiega
     var body: some View {
         if !testi.isEmpty {
-            Button { spiega(titolo, testi) } label: { Image(systemName: "info.circle").font(.body).foregroundStyle(Color.testo2).frame(width: 32, height: 32).contentShape(Rectangle().inset(by: -6)) }
-                .buttonStyle(.plain).accessibilityLabel("Spiegazione: \(titolo)")
+            Button {
+                spiega(titolo, testi)
+            } label: {
+                Image(systemName: "info.circle").font(.body).foregroundStyle(Color.testo2).frame(width: 32, height: 32).contentShape(Rectangle().inset(by: -6))
+            }
+            .buttonStyle(.plain).accessibilityLabel("Spiegazione: \(titolo)")
         }
     }
 }
@@ -66,8 +70,12 @@ struct Bottone: View {
     var largo = true
     @Environment(\.tocca) private var tocca
     var body: some View {
-        Button { tocca(b["azione"]) } label: {
-            HStack(spacing: 7) { if let i = b["icona"].testo { Icona(nome: i) }; Text(b["etichetta"].testo ?? "") }
+        Button {
+            tocca(b["azione"])
+        } label: {
+            HStack(spacing: 7) {
+                if let i = b["icona"].testo { Icona(nome: i) }; Text(b["etichetta"].testo ?? "")
+            }
         }
         .buttonStyle(StilePulsante(stile: b["stile"].testo ?? predefinito, piccolo: b["piccolo"].acceso, largo: largo))
         .disabled(b["spento"].acceso || !b["azione"].esiste)
@@ -94,8 +102,10 @@ struct TastoIcona: View {
     var tinta: Color = .testo2
     let azione: () -> Void
     var body: some View {
-        Button(action: azione) { Icona(nome: icona).font(.body.weight(.semibold)).foregroundStyle(tinta).frame(width: 44, height: 44).contentShape(Rectangle()) }
-            .buttonStyle(.plain).accessibilityLabel(nome)
+        Button(action: azione) {
+            Icona(nome: icona).font(.body.weight(.semibold)).foregroundStyle(tinta).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(nome)
     }
 }
 
@@ -103,17 +113,20 @@ struct TastoIcona: View {
 struct Stato: View {
     let s: Json
     var body: some View {
-        let (icona, c): (String, Color) = switch s["stato"].testo {
-        case "completata", "svolto": ("checkmark.circle.fill", .positivo)
-        case "parziale": ("circle.lefthalf.filled", .parziale)
-        case "saltata": ("xmark.circle.fill", .pericolo)
-        case "in_corso": ("play.circle.fill", .gym)
-        case "non_registrata": ("questionmark.circle", .testo2)
-        case "annullata", "annullato": ("minus.circle", .testo2)
-        default: ("circle.dashed", .testo2)
+        let (icona, c): (String, Color) =
+            switch s["stato"].testo {
+            case "completata", "svolto": ("checkmark.circle.fill", .positivo)
+            case "parziale": ("circle.lefthalf.filled", .parziale)
+            case "saltata": ("xmark.circle.fill", .pericolo)
+            case "in_corso": ("play.circle.fill", .gym)
+            case "non_registrata": ("questionmark.circle", .testo2)
+            case "annullata", "annullato": ("minus.circle", .testo2)
+            default: ("circle.dashed", .testo2)
+            }
+        HStack(spacing: 4) {
+            Image(systemName: icona); Text(s["testo"].testo ?? "")
         }
-        HStack(spacing: 4) { Image(systemName: icona); Text(s["testo"].testo ?? "") }
-            .font(.footnote.weight(.medium)).foregroundStyle(c).accessibilityElement(children: .combine)
+        .font(.footnote.weight(.medium)).foregroundStyle(c).accessibilityElement(children: .combine)
     }
 }
 
@@ -121,7 +134,12 @@ struct Stato: View {
 struct Delta: View {
     let d: Json
     var body: some View {
-        let c: Color = switch d["verso"].testo { case "su": .positivo; case "giu": .pericolo; default: .testo2 }
+        let c: Color =
+            switch d["verso"].testo {
+            case "su": .positivo
+            case "giu": .pericolo
+            default: .testo2
+            }
         Text(d["testo"].testo ?? "").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(c)
             .accessibilityLabel(d["nome"].testo ?? d["testo"].testo ?? "")
     }

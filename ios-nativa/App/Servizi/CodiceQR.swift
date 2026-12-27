@@ -13,11 +13,17 @@ struct MostraQR: View {
             ScrollView {
                 VStack(spacing: 20) {
                     if let i = Self.immagine(testo) {
-                        Image(uiImage: i).interpolation(.none).resizable().scaledToFit().padding(20).background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous)).frame(maxWidth: 320).privacySensitive()
+                        Image(uiImage: i).interpolation(.none).resizable().scaledToFit().padding(20).background(
+                            .white, in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        ).frame(maxWidth: 320).privacySensitive()
                             .opacity(fase == .active ? 1 : 0).accessibilityLabel("Codice QR del collegamento Garmin")
-                    } else { Text("Non riesco a disegnare il codice.") }
-                    Text("Sul telefono nuovo apri Profilo, Collegamento Garmin, e tocca «Leggi il codice da un altro telefono».").font(.body).multilineTextAlignment(.center)
-                    Text("Contiene la password del tuo Worker: non fotografarlo e non condividerlo.").font(.footnote).foregroundStyle(Color.testo2).multilineTextAlignment(.center)
+                    } else {
+                        Text("Non riesco a disegnare il codice.")
+                    }
+                    Text("Sul telefono nuovo apri Profilo, Collegamento Garmin, e tocca «Leggi il codice da un altro telefono».").font(.body)
+                        .multilineTextAlignment(.center)
+                    Text("Contiene la password del tuo Worker: non fotografarlo e non condividerlo.").font(.footnote).foregroundStyle(Color.testo2)
+                        .multilineTextAlignment(.center)
                 }
                 .padding(24).frame(maxWidth: .infinity)
             }
@@ -27,7 +33,9 @@ struct MostraQR: View {
     }
     static func immagine(_ t: String) -> UIImage? {
         let f = CIFilter.qrCodeGenerator(); f.message = Data(t.utf8); f.correctionLevel = "M"
-        guard let o = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)), let c = CIContext().createCGImage(o, from: o.extent) else { return nil }
+        guard let o = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)), let c = CIContext().createCGImage(o, from: o.extent) else {
+            return nil
+        }
         return UIImage(cgImage: c)
     }
 }
@@ -54,7 +62,9 @@ struct MostraQR: View {
     final class Letto: NSObject, ObservableObject, AVCaptureMetadataOutputObjectsDelegate {
         @Published var testo: String?
         func metadataOutput(_ o: AVCaptureMetadataOutput, didOutput m: [AVMetadataObject], from c: AVCaptureConnection) {
-            if testo == nil, let t = (m.first as? AVMetadataMachineReadableCodeObject)?.stringValue { testo = t; UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            if testo == nil, let t = (m.first as? AVMetadataMachineReadableCodeObject)?.stringValue {
+                testo = t; UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
         }
     }
 
@@ -65,19 +75,31 @@ struct MostraQR: View {
         var body: some View {
             NavigationStack {
                 Anteprima(sessione: sessione).ignoresSafeArea(edges: .bottom)
-                    .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 3).frame(width: 240, height: 240).accessibilityHidden(true) }
-                    .overlay(alignment: .bottom) { Text("Inquadra il codice sull'altro telefono").font(.body.weight(.semibold)).padding(.horizontal, 16).padding(.vertical, 10).background(.regularMaterial, in: Capsule()).padding(.bottom, 40) }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 3).frame(width: 240, height: 240)
+                            .accessibilityHidden(true)
+                    }
+                    .overlay(alignment: .bottom) {
+                        Text("Inquadra il codice sull'altro telefono").font(.body.weight(.semibold)).padding(.horizontal, 16).padding(.vertical, 10).background(
+                            .regularMaterial, in: Capsule()
+                        ).padding(.bottom, 40)
+                    }
                     .navigationTitle("Leggi il codice").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annulla") { chiudi() } } }
             }
-            .task { let c = Sessione(sessione); await Task.detached { c.s.startRunning() }.value }
+            .task {
+                let c = Sessione(sessione); await Task.detached { c.s.startRunning() }.value
+            }
             .onChange(of: letto.testo) { chiudi() }
         }
     }
     private struct Anteprima: UIViewRepresentable {
         let sessione: AVCaptureSession
         final class Vista: UIView { override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self } }
-        func makeUIView(context: Context) -> Vista { let v = Vista(); v.backgroundColor = .black; if let l = v.layer as? AVCaptureVideoPreviewLayer { l.session = sessione; l.videoGravity = .resizeAspectFill }; return v }
+        func makeUIView(context: Context) -> Vista {
+            let v = Vista(); v.backgroundColor = .black
+            if let l = v.layer as? AVCaptureVideoPreviewLayer { l.session = sessione; l.videoGravity = .resizeAspectFill }; return v
+        }
         func updateUIView(_ v: Vista, context: Context) {}
     }
 }

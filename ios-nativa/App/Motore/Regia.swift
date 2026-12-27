@@ -71,33 +71,47 @@ final class Regia {
             let archivio = try Archivio(percorso: Luoghi.archivio.path)
             self.archivio = archivio
             #if DEBUG
-            try await Prova.prepara(archivio)
+                try await Prova.prepara(archivio)
             #endif
             if Migrazione.serve(archivio), VecchiaApp.possibile {
                 fase = .passaggio
-                if case .fallita(let perche) = await VecchiaApp().porta(in: archivio) { servizi.registro.error("passaggio dei dati non riuscito"); fase = .guasto(perche); return }
+                if case .fallita(let perche) = await VecchiaApp().porta(in: archivio) {
+                    servizi.registro.error("passaggio dei dati non riuscito"); fase = .guasto(perche); return
+                }
             }
-            guard let url = Bundle.main.url(forResource: "motore", withExtension: "js"), let testo = try? String(contentsOf: url, encoding: .utf8) else { fase = .guasto("L'app non è completa: reinstallala. I dati restano sul telefono."); return }
+            guard let url = Bundle.main.url(forResource: "motore", withExtension: "js"), let testo = try? String(contentsOf: url, encoding: .utf8) else {
+                fase = .guasto("L'app non è completa: reinstallala. I dati restano sul telefono."); return
+            }
             let registro = servizi.registro
-            let m = Motore(archivio: archivio, copie: servizi.copie, guasto: { registro.error("\($0, privacy: .private)") }, ricevi: { [weak self] j in Task { @MainActor in self?.ricevi(j) } })
+            let m = Motore(
+                archivio: archivio, copie: servizi.copie, guasto: { registro.error("\($0, privacy: .private)") },
+                ricevi: { [weak self] j in Task { @MainActor in self?.ricevi(j) } })
             motore = m
             m.avvia(testo: testo, dati: try archivio.tutto())
-        } catch { archivio = nil; archivioRotto = (error as? ErroreArchivio) != .piuNuovo; servizi.registro.error("archivio non aperto"); fase = .guasto("\(error.localizedDescription). Niente è stato cancellato.") }
+        } catch {
+            archivio = nil; archivioRotto = (error as? ErroreArchivio) != .piuNuovo; servizi.registro.error("archivio non aperto")
+            fase = .guasto("\(error.localizedDescription). Niente è stato cancellato.")
+        }
     }
     /// Dopo un passaggio dei dati non riuscito: si parte lo stesso, con un archivio vuoto. I dati vecchi restano dove sono.
     func continuaSenza() async { try? archivio?.annota(Migrazione.nota, "rimandata"); await riprova() }
     func riprova() async { archivio = nil; motore = nil; partenza = nil; fase = .avvio; await avvia() }
     /// I file dell'archivio così come sono, da salvare altrove.
-    var partiArchivio: [URL] { ["", "-wal", "-shm"].map { URL(fileURLWithPath: Luoghi.archivio.path + $0) }.filter { FileManager.default.fileExists(atPath: $0.path) } }
+    var partiArchivio: [URL] {
+        ["", "-wal", "-shm"].map { URL(fileURLWithPath: Luoghi.archivio.path + $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
     /// Il giorno dell'ultima copia automatica che si può davvero leggere.
     var ultimaCopia: String? { servizi.copie.giornaliere().last { servizi.copie.leggiGiornaliera($0).flatMap(Copie.record) != nil } }
     /// L'archivio che non si apre si mette da parte, intero; al suo posto ne nasce uno nuovo, con i dati della copia o vuoto.
     func ricomincia(da copia: String?) async -> Bool {
         archivio = nil; motore = nil
         do {
-            let record = try copia.map { n in guard let r = servizi.copie.leggiGiornaliera(n).flatMap(Copie.record) else { throw ErroreArchivio("La copia non si legge") }; return r }
+            let record = try copia.map { n in
+                guard let r = servizi.copie.leggiGiornaliera(n).flatMap(Copie.record) else { throw ErroreArchivio("La copia non si legge") }; return r
+            }
             try servizi.copie.mettiDaParte(archivio: Luoghi.archivio)
-            let nuovo = try Archivio(percorso: Luoghi.archivio.path); if let record { try nuovo.sostituisci(record: record) }; try nuovo.annota(Migrazione.nota, "ripartito")
+            let nuovo = try Archivio(percorso: Luoghi.archivio.path); if let record { try nuovo.sostituisci(record: record) }
+            try nuovo.annota(Migrazione.nota, "ripartito")
         } catch { servizi.registro.error("ripartenza non riuscita"); return false }
         await riprova(); return true
     }
@@ -121,8 +135,12 @@ final class Regia {
     func tocca(_ istanza: String, _ f: String, _ valore: Json?) { Scrittura.conferma(); motore?.chiama("tocca", istanza, f, valore?.scritto ?? "null") }
     func rispondi(_ id: String, _ valore: Json) { motore?.chiama("risposta", id, valore.scritto) }
     func scegli(_ s: Scheda) {
-        if s == scheda { torna(s, a: 0) } // un tocco sulla scheda attiva riporta all'inizio
-        else { scheda = s }
+        if s == scheda {
+            torna(s, a: 0)
+        }  // un tocco sulla scheda attiva riporta all'inizio
+        else {
+            scheda = s
+        }
         if let r = radici[s] { if pagine[r.id] == nil { apri(r) } else { aggiorna(r.id) } }
         if let p = percorsi[s]?.last { aggiorna(p.id) }
     }
@@ -134,13 +152,24 @@ final class Regia {
     private func aggiorna(_ id: String) { motore?.chiama("aggiorna", id, false) }
     private var visibili: [String] { [percorsi[scheda]?.last?.id ?? radici[scheda]?.id].compactMap { $0 } + fogli.filter { $0.genere == .pagina }.map(\.id) }
 
-    func apriRecupero(_ istanza: String) { if !fogli.contains(where: { $0.genere == .recupero }) { fogli.append(Foglio(id: "\(istanza)#recupero", genere: .recupero)) } }
-    func spiega(_ titolo: String, _ testi: [String]) { contatore += 1; fogli.append(Foglio(id: "i\(contatore)", genere: .spiega(["titolo": .testo(titolo), "testi": .lista(testi.map(Json.testo))]), piccolo: true)) }
+    func apriRecupero(_ istanza: String) {
+        if !fogli.contains(where: { $0.genere == .recupero }) { fogli.append(Foglio(id: "\(istanza)#recupero", genere: .recupero)) }
+    }
+    func spiega(_ titolo: String, _ testi: [String]) {
+        contatore += 1
+        fogli.append(Foglio(id: "i\(contatore)", genere: .spiega(["titolo": .testo(titolo), "testi": .lista(testi.map(Json.testo))]), piccolo: true))
+    }
     /// Chiude il foglio al livello `i` e tutto ciò che ha sopra. Una scelta chiusa senza risposta vale «niente».
     func chiudiFogli(da i: Int = 0) {
         guard fogli.count > i else { return }
         let via = fogli[i...]; fogli.removeSubrange(i...)
-        for f in via.reversed() { switch f.genere { case .pagina: chiudi(f.id); case .scelta: rispondi(f.id, .nullo); default: break } }
+        for f in via.reversed() {
+            switch f.genere {
+            case .pagina: chiudi(f.id)
+            case .scelta: rispondi(f.id, .nullo)
+            default: break
+            }
+        }
     }
     func risposta(_ f: Foglio, _ valore: Json) { guard let i = fogli.firstIndex(of: f) else { return }; fogli.removeSubrange(i...); rispondi(f.id, valore) }
     func toccaToast() { if let a = toast?.azione { tocca("", a, nil) }; toast = nil }
@@ -151,14 +180,18 @@ final class Regia {
     func collegamento(_ url: URL) {
         guard url.scheme == "palestra" else { return }
         let via = ([url.host].compactMap { $0 } + url.pathComponents.filter { $0 != "/" }).joined(separator: "/")
-        appenaPronta { [self] in if via == "avvia" { motore?.chiama("avviaSeduta") } else { vai("#/\(via.isEmpty ? "oggi" : via)", sostituisci: false, chiuse: true) } }
+        appenaPronta { [self] in
+            if via == "avvia" { motore?.chiama("avviaSeduta") } else { vai("#/\(via.isEmpty ? "oggi" : via)", sostituisci: false, chiuse: true) }
+        }
     }
     func avviaSeduta() { appenaPronta { [self] in motore?.chiama("avviaSeduta") } }
     /// Un pulsante sulla schermata di blocco. Finisce quando il motore ha salvato: solo allora iOS può fermare di nuovo l'app.
     func comando(_ nome: String) async {
         await avvia()
         if case .guasto = fase { return }
-        await withCheckedContinuation { c in attese[nome, default: []].append(c); appenaPronta { [self] in motore?.chiama("comando", nome) } }
+        await withCheckedContinuation { c in
+            attese[nome, default: []].append(c); appenaPronta { [self] in motore?.chiama("comando", nome) }
+        }
         await servizi.blocco.fermo()
     }
     /// Il riassunto per i widget ricalcola tutta «Oggi»: non serve a ogni serie. Durante una seduta aspetta che la si lasci; altrove, che le
@@ -169,7 +202,9 @@ final class Regia {
         riassuntoTra?.cancel(); riassuntoTra = nil
         if (percorsi[scheda]?.last?.href ?? "").hasPrefix("#/seduta/") { riassuntoFermo = true; return }
         riassuntoFermo = false
-        riassuntoTra = Task { [weak self] in try? await Task.sleep(for: .seconds(1.5)); if !Task.isCancelled { self?.motore?.chiama("riassunto") } }
+        riassuntoTra = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5)); if !Task.isCancelled { self?.motore?.chiama("riassunto") }
+        }
     }
     func primoPiano() { guard fase == .pronta else { return }; motore?.chiama("primoPiano"); visibili.forEach { motore?.chiama("aggiorna", $0, true) } }
     func sullosfondo() { riassuntoTra?.cancel(); riassuntoFermo = false; motore?.chiama("riassunto") }
@@ -183,7 +218,10 @@ final class Regia {
         case "guasto": fase = .guasto("Le regole dell'app non si aprono. I dati sono al sicuro sul telefono.")
         case "pagina": if let i = istanza, esiste(i) { pagine[i] = m["pagina"] }
         case "foglio": if let i = istanza { fogli.append(Foglio(id: i, genere: .pagina, piccolo: m["misura"] == "media")) }
-        case "chiudi": if let i = fogli.firstIndex(where: { $0.id == istanza }) { let via = fogli[i...]; fogli.removeSubrange(i...); via.dropFirst().forEach { chiudi($0.id) }; pagine[via.first!.id] = nil }
+        case "chiudi":
+            if let i = fogli.firstIndex(where: { $0.id == istanza }) {
+                let via = fogli[i...]; fogli.removeSubrange(i...); via.dropFirst().forEach { chiudi($0.id) }; pagine[via.first!.id] = nil
+            }
         case "vai": vai(m["href"].testo ?? "#/oggi", sostituisci: m["sostituisci"].acceso, chiuse: true)
         case "indietro": chiudiFogli(); let n = percorsi[scheda]?.count ?? 0; if n > 0 { torna(scheda, a: n - 1) }
         case "avviso": toast = Toast(testo: m["testo"].testo ?? "", etichetta: m["etichetta"].testo, azione: m["azione"].testo)
@@ -197,7 +235,9 @@ final class Regia {
         default: break
         }
     }
-    private func esiste(_ i: String) -> Bool { radici.values.contains { $0.id == i } || percorsi.values.contains { $0.contains { $0.id == i } } || fogli.contains { $0.id == i } || i.hasPrefix("p") }
+    private func esiste(_ i: String) -> Bool {
+        radici.values.contains { $0.id == i } || percorsi.values.contains { $0.contains { $0.id == i } } || fogli.contains { $0.id == i } || i.hasPrefix("p")
+    }
 
     private func vai(_ href: String, sostituisci: Bool, chiuse: Bool) {
         if chiuse { chiudiFogli() }
@@ -209,10 +249,16 @@ final class Regia {
             return
         }
         // la seduta è una sola: se è già aperta altrove, si torna lì
-        if via.hasPrefix("#/seduta/") { for s in Scheda.allCases { if let i = percorsi[s]?.firstIndex(where: { percorso($0.href) == via }) { scheda = s; torna(s, a: i + 1); return } } }
+        if via.hasPrefix("#/seduta/") {
+            for s in Scheda.allCases { if let i = percorsi[s]?.firstIndex(where: { percorso($0.href) == via }) { scheda = s; torna(s, a: i + 1); return } }
+        }
         var v = percorsi[scheda] ?? []
         // da «Riepilogo» a «Recupero»: è una vista sorella della schermata principale, non una pagina sopra (niente «indietro» in più)
-        if v.isEmpty, !sostituisci, let r = radici[scheda], pagine[r.id]?["schede"]["voci"].lista.contains(where: { percorso($0["href"].testo ?? "") == via }) ?? false { return cambiaRadice(scheda, href) }
+        if v.isEmpty, !sostituisci, let r = radici[scheda],
+            pagine[r.id]?["schede"]["voci"].lista.contains(where: { percorso($0["href"].testo ?? "") == via }) ?? false
+        {
+            return cambiaRadice(scheda, href)
+        }
         if sostituisci {
             if v.isEmpty { return cambiaRadice(scheda, href) }
             let tolta = v.removeLast()
@@ -225,9 +271,14 @@ final class Regia {
         }
     }
     /// Mese, Settimana, Elenco: la vista sorella prende il posto di quella aperta, nella scheda in cui si trova.
-    func sorella(_ istanza: String, _ href: String) { if radici[scheda]?.id == istanza { cambiaRadice(scheda, href) } else { vai(href, sostituisci: true, chiuse: false) } }
+    func sorella(_ istanza: String, _ href: String) {
+        if radici[scheda]?.id == istanza { cambiaRadice(scheda, href) } else { vai(href, sostituisci: true, chiuse: false) }
+    }
     private func percorso(_ h: String) -> String { String(h.split(separator: "?", maxSplits: 1).first ?? "") }
-    private func cambiaRadice(_ s: Scheda, _ href: String) { let vecchia = radici[s]; let p = posto(href); if let v = vecchia { pagine[p.id] = pagine[v.id] }; radici[s] = p; apri(p); if let v = vecchia { chiudi(v.id) } }
+    private func cambiaRadice(_ s: Scheda, _ href: String) {
+        let vecchia = radici[s]; let p = posto(href); if let v = vecchia { pagine[p.id] = pagine[v.id] }; radici[s] = p; apri(p)
+        if let v = vecchia { chiudi(v.id) }
+    }
 
     // MARK: Ciò che il motore chiede al telefono
 
@@ -239,10 +290,17 @@ final class Regia {
         case "seduta-chiusa": viva = .nullo
         default: break
         }
-        Task { let r = await servizi.esegui(nome, d); if let id = m["id"].testo { rispondi(id, r) } }
+        Task {
+            let r = await servizi.esegui(nome, d); if let id = m["id"].testo { rispondi(id, r) }
+        }
     }
     private func imposta(tema t: String?) {
-        tema = switch t { case "scuro", "dark": "scuro"; case "chiaro", "light": "chiaro"; default: "auto" }
+        tema =
+            switch t {
+            case "scuro", "dark": "scuro"
+            case "chiaro", "light": "chiaro"
+            default: "auto"
+            }
         UserDefaults.standard.set(tema, forKey: "tema")
     }
     var schema: ColorScheme? { tema == "scuro" ? .dark : tema == "chiaro" ? .light : nil }
@@ -252,7 +310,8 @@ final class Regia {
 enum Luoghi {
     static let interna: URL = {
         let u = URL.applicationSupportDirectory.appending(path: "Palestra", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        try? FileManager.default.createDirectory(
+            at: u, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         return u
     }()
     static let archivio = interna.appending(path: "palestra.sqlite")
