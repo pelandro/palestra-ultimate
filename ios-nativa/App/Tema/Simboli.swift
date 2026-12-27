@@ -9,7 +9,7 @@ enum Simboli {
         "su": "chevron.up", "giu": "chevron.down", "indietro": "chevron.left", "avanti": "chevron.right", "play": "play.fill", "pausa": "pause.fill",
         "video": "play.rectangle.fill", "scambia": "arrow.left.arrow.right", "salta": "forward.end.fill", "sposta": "arrow.right", "ripristina": "arrow.uturn.backward",
         "dividi": "arrow.left.and.right", "unisci": "arrow.right.and.line.vertical.and.arrow.left", "disco": "opticaldisc.fill", "corsa": "figure.run", "partita": "flag.fill",
-        "trofeo": "trophy.fill", "luna": "moon.fill", "cronometro": "stopwatch.fill", "stella": "star.fill", "stella-piena": "star.fill", "lampadina": "lightbulb.fill",
+        "trofeo": "trophy.fill", "luna": "moon.fill", "cronometro": "stopwatch.fill", "stella": "star.fill", "stella-piena": "star.fill", "stella-vuota": "star", "lampadina": "lightbulb.fill",
         "attenzione": "exclamationmark.triangle.fill", "info": "info.circle.fill", "regola": "slider.horizontal.3", "archivio": "archivebox.fill", "riscalda": "sun.min.fill",
         "fiamma": "flame.fill", "fulmine": "bolt.fill", "tendenza": "chart.line.uptrend.xyaxis", "medaglia": "medal.fill", "suono": "speaker.wave.2.fill", "luogo": "mappin.and.ellipse",
         "orologio": "clock.fill", "lista": "list.bullet", "anelli": "circle.circle", "cuore": "heart.fill", "polso": "applewatch", "salto": "arrow.up.to.line",

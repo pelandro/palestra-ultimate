@@ -21,6 +21,16 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
+## Revisione 0.69.0 (app nativa, da provare per prima)
+Guardata solo nelle foto del simulatore.
+
+- [ ] **Barra in basso**: scorrendo in Oggi, Schede e Progressi resta intera.
+- [ ] **Una seduta intera con una mano**: «Fatta», «⋯», «−» e «+» si raggiungono con il pollice; l'ultima volta accanto alle serie si legge senza avvicinare il telefono.
+- [ ] **Fatica**: segnala nella prima serie con «⋯»; nella seconda è già aperta.
+- [ ] **Tastiera** aperta su carico e ripetizioni: «Fatta» resta visibile.
+- [ ] **Cambia esercizio** in una bozza guidata e in una proposta di Claude, poi «Annulla», poi approva.
+- [ ] **Testo grande** (Impostazioni → Accessibilità): seduta e calendario della settimana.
+
 ## Novità dalla 0.62.0 in poi (da provare per prime)
 Provate solo nel browser simulato, mai su un iPhone vero.
 

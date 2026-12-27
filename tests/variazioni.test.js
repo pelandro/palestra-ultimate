@@ -160,3 +160,13 @@ test('in Oggi al massimo una proposta sulla scheda, la più utile', () => {
   assert.equal(propostaScheda({ decisioni, programId: 'p', dismissed: ['scheda:c@2026-11-01'], today: '2026-11-15' }).id, 'scheda:c');
   assert.equal(propostaScheda({ decisioni: [d('a', 'mantieni')], programId: 'p', dismissed: [], today: '2026-11-04' }), null);
 });
+
+test('sostituire nella scheda: le indicazioni scritte per l\'esercizio di prima non restano sul nuovo (0.69)', () => {
+  const pe = { id: 'x', exerciseId: 'goblet_squat', sets: 3, repsMin: 6, repsMax: 8, rpe: 7, restSec: 120, intent: 'Manubrio al petto', loadCriterion: '2 in riserva', progression: 'Aggiungi 2 kg', note: 'nota', rationale: 'perché', basis: ['MB1'] };
+  const v = { sessions: [{ id: 's', name: 'A', exercises: [pe] }] };
+  const { sessions } = applicaVariazioni(v, [{ tipo: 'sostituisci', peId: 'x', aExerciseId: 'front_squat', motivoId: 'esigenze', motivo: 'Preferisco il bilanciere' }], M, '2026-10-01T08:00:00.000Z');
+  const n = sessions[0].exercises[0];
+  assert.deepEqual([n.id, n.exerciseId, n.sets, n.repsMin, n.repsMax, n.rpe, n.restSec], ['x', 'front_squat', 3, 6, 8, 7, 120]);
+  for (const k of ['intent', 'loadCriterion', 'progression', 'note', 'rationale']) assert.equal(n[k], '', k);
+  assert.equal(n.basis, undefined); assert.equal(pe.intent, 'Manubrio al petto', 'la versione di prima non cambia');
+});

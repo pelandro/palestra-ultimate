@@ -3,7 +3,7 @@ import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, AMBITI, cleanVid
 import { RUOLI, RUOLI_CONTINUI } from '../../../public/js/core/catalogoNucleo.js';
 import { esercizioRecenti, preferitiValidi, indiceMovimenti, nelMovimento, MOVIMENTI, applicaFiltri, filtriAttivi, attrezzaturaPresente, statoAttrezzatura, FILTRI_VUOTI } from '../../../public/js/core/elenco.js';
 import { alternativeTipizzate } from '../../../public/js/core/alternative.js';
-import { MOTIVI_SOSTITUZIONE, alternativePerMotivo } from '../../../public/js/core/sostituzione.js';
+import { MOTIVI_SOSTITUZIONE, alternativePerMotivo, confrontoEsercizi } from '../../../public/js/core/sostituzione.js';
 import { describePlan } from '../../../public/js/core/programs.js';
 import { formatDate } from '../../../public/js/core/dates.js';
 import { MUSCOLI, muscoliPerMappa } from '../../../public/js/core/muscoli.js';
@@ -62,16 +62,21 @@ async function elenco(ctx, { ammessi = () => true, scegli = null, prefer = [], i
     stella: pref.includes(e.id) || null, azione: scegli ? () => scegli(e) : () => ctx.vai(`#/esercizi/${e.id}`),
     menu: [{ etichetta: pref.includes(e.id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti', icona: 'stella', azione: () => repo.setPreferito(e.id, !pref.includes(e.id)).then(ctx.render) }, scegli ? { etichetta: 'Come si fa', icona: 'info', azione: () => infoEsercizio(ctx, e) } : null] });
   const completo = f.vista === 'tutti' && !f.query.trim() && !attivi.length;
-  const gruppo = (chiave, voci, vuota) => B.chips([['', vuota], ...Object.entries(voci)], f[chiave], (k) => metti({ [chiave]: f[chiave] === k ? '' : k, ...(chiave === 'ambito' && k === 'generale' ? { categoria: '' } : {}) }), vuota);
+  const filtri = () => ctx.foglio((c) => {
+    const scegliF = (chiave, voci, vuota) => B.chips([['', vuota], ...Object.entries(voci)], f[chiave], (k) => { Object.assign(f, { [chiave]: f[chiave] === k ? '' : k, ...(chiave === 'ambito' && k === 'generale' ? { categoria: '' } : {}) }); c.render(); }, vuota);
+    const quanti = applicaFiltri(all, f, { preferiti: pref, recenti, profilo: attr }).items.length;
+    return { ...B.barra('Filtri', { annulla: 'chiudi' }), blocchi: [
+      B.sezione('Tipo di esercizi', {}, scegliF('ambito', AMBITI, 'Tutti')), B.sezione('Muscoli', {}, scegliF('gruppo', GRUPPI, 'Tutti i muscoli')), f.ambito === 'generale' ? null : B.sezione('Categoria', {}, scegliF('categoria', CATEGORIE, 'Ogni categoria')),
+      B.sezione('Attrezzatura', {}, attrezzaturaPresente(attr) ? B.lista(B.interruttore('Con la mia attrezzatura', f.attrezzatura, (v) => { f.attrezzatura = v; c.render(); }, { spiega: 'Nasconde solo ciò che richiede attrezzi che non hai indicato nel Profilo.' }))
+        : B.testo('Indica l\'attrezzatura nel Profilo (Dati atleta) per filtrare con quella. Finché è vuota, nessun esercizio viene escluso.'))],
+      fondo: [B.principale(quanti === 1 ? 'Mostra 1 esercizio' : quanti ? `Mostra ${quanti} esercizi` : 'Nessun esercizio così', () => c.chiudi(true))] };
+  }).then(() => ctx.render());
   const testa = [
     { tipo: 'cerca', valore: f.query, segnaposto: segnaposto || 'Nome, muscolo o movimento', azione: (v) => metti({ query: v }) },
-    B.segmenti([['tutti', 'Tutti'], ['preferiti', 'Preferiti'], ['recenti', 'Recenti']], f.vista, (v) => metti({ vista: v }), 'Quali esercizi vedere'),
-    B.apribile(attivi.length ? `Filtri (${attivi.length})` : 'Filtri', { icona: 'regola', sotto: attivi.map((a) => a.testo).join(' · ') || null, aperto: !!st.filtri, onCambio: (si) => { st.filtri = si; } },
-      B.scheda(B.testo('Tipo di esercizi', 'titoletto'), gruppo('ambito', AMBITI, 'Tutti'), B.testo('Muscoli', 'titoletto'), gruppo('gruppo', GRUPPI, 'Tutti i muscoli'),
-        f.ambito === 'generale' ? null : [B.testo('Categoria', 'titoletto'), gruppo('categoria', CATEGORIE, 'Ogni categoria')],
-        attrezzaturaPresente(attr) ? B.lista(B.interruttore('Con la mia attrezzatura', f.attrezzatura, (v) => metti({ attrezzatura: v }), { spiega: 'Nasconde solo ciò che richiede attrezzi che non hai indicato nel Profilo.' }))
-          : B.testo('Indica l\'attrezzatura nel Profilo (Dati atleta) per filtrare con quella. Finché è vuota, nessun esercizio viene escluso.'),
-        attivi.length ? B.bottone('Azzera i filtri', () => metti({ ambito: '', gruppo: '', categoria: '', attrezzatura: false }), { piccolo: true }) : null)),
+    // che cosa vedere e i filtri in una riga sola; i filtri si scelgono in un pannello e quelli attivi restano scritti sotto
+    B.chips([['tutti', 'Tutti'], ['preferiti', 'Preferiti', 'stella'], ['recenti', 'Recenti', 'orologio'], ['filtri', attivi.length ? `Filtri · ${attivi.length}` : 'Filtri', 'regola'], ...(attivi.length ? [['azzera', 'Azzera', 'chiudi']] : [])], [f.vista, attivi.length ? 'filtri' : null],
+      (v) => (v === 'filtri' ? filtri() : v === 'azzera' ? metti({ ambito: '', gruppo: '', categoria: '', attrezzatura: false }) : metti({ vista: v })), 'Quali esercizi vedere', { forma: 'riga' }),
+    attivi.length ? B.testo(attivi.map((a) => a.testo).join(' · '), 'secondario') : null,
     !completo || r.nascostiAttrezzatura ? B.testo(`${r.items.length} ${r.items.length === 1 ? 'esercizio' : 'esercizi'}${r.nascostiAttrezzatura ? ` · ${r.nascostiAttrezzatura} nascosti dall'attrezzatura` : ''}`) : null,
   ];
   if (!r.items.length) {
@@ -115,6 +120,18 @@ export async function scegliSostituto(ctx, { ex, esercizi, profilo = {}, present
   return e ? { ex: e, motivo: esito.motivo } : null;
 }
 
+// «Cambia esercizio» in una scheda non ancora approvata (bozza, editor, proposta di Claude): nessun motivo da dare, perché non c'è ancora
+// nulla da conservare. Prima le `proposte` (esercizi già scelti da chi chiama), ognuna con ciò che resta e ciò che cambia, poi il catalogo.
+export async function scegliAlPosto(ctx, { ex, proposte = [], nota = null, escludi = [] }) {
+  const fuori = [ex.id, ...escludi]; const voci = proposte.filter((e, i, l) => e && !e.archived && !fuori.includes(e.id) && l.indexOf(e) === i);
+  const catalogo = (c) => scegliEsercizio(c, { titolo: 'Sostituisci con…', prefer: voci.map((e) => e.id), escludi: fuori });
+  if (!voci.length) return catalogo(ctx);
+  const r = await ctx.foglio((c) => ({ ...B.barra('Cambia esercizio', { annulla: 'Annulla' }), blocchi: [B.testo('Al posto di', 'secondario'), B.lista({ mini: miniatura(ex), titolo: ex.name }), B.testo(nota),
+    B.sezione('Alternative', {}, B.lista(voci.map((e) => ({ id: e.id, mini: miniatura(e), titolo: e.name, sotto: confrontoEsercizi(ex, e), freccia: false, azione: () => c.chiudi(e), comando2: { icona: 'info', nome: `Come si fa: ${e.name}`, azione: () => infoEsercizio(c, e) } })))),
+    B.lista({ icona: 'cerca', titolo: 'Cerca in tutto il catalogo', azione: () => c.chiudi('catalogo') })] }));
+  return r === 'catalogo' ? catalogo(ctx) : r || null;
+}
+
 // ---- pagina dell'esercizio
 const pagina = (vista) => async (ctx, { id, q }) => {
   const { repo, stato: st } = ctx;
@@ -128,7 +145,7 @@ const pagina = (vista) => async (ctx, { id, q }) => {
     { etichetta: ex.archived ? 'Ripristina esercizio' : 'Archivia esercizio', icona: ex.archived ? 'ripristina' : 'archivio', pericolo: !ex.archived || null, fn: async () => { await repo.setArchived(ex.id, !ex.archived); ctx.avviso(ex.archived ? 'Ripristinato' : 'Archiviato'); return ctx.render(); } },
   ], ex.archived ? null : 'Un esercizio archiviato non compare nelle ricerche, ma resta nello storico.');
   return { titolo: ex.name, sotto: ex.capacita || null, azioni: [
-    { icona: preferito ? 'stella-piena' : 'stella', nome: preferito ? 'Togli dai preferiti' : 'Aggiungi ai preferiti', azione: async () => { await repo.setPreferito(ex.id, !preferito); ctx.avviso(preferito ? 'Tolto dai preferiti' : 'Aggiunto ai preferiti'); return ctx.render(); } },
+    { icona: preferito ? 'stella-piena' : 'stella-vuota', nome: preferito ? 'Togli dai preferiti' : 'Aggiungi ai preferiti', azione: async () => { await repo.setPreferito(ex.id, !preferito); ctx.avviso(preferito ? 'Tolto dai preferiti' : 'Aggiunto ai preferiti'); return ctx.render(); } },
     { icona: 'menu', nome: 'Altre azioni', azione: menu }],
   blocchi: [B.segmenti([['come', 'Come si fa'], ['dati', 'I tuoi dati']], st.v, (v) => { st.v = v; ctx.render(); }, 'Vista dell\'esercizio'),
     ex.archived ? B.avviso('archivio', 'Esercizio archiviato: non compare nelle ricerche, ma resta nello storico.', { tono: 'attenzione' }) : null,
@@ -167,7 +184,7 @@ async function comeSiFa(ctx, ex, all) {
       c.chiudi(); c0.render(); return ctx.avviso('Link aggiunto');
     } }), blocchi: [B.lista(B.campo('Indirizzo', st.url, (v) => { st.url = v; }, { segnaposto: 'https://…', genere: 'indirizzo' }), B.campo('Etichetta', st.nome, (v) => { st.nome = v; }, { segnaposto: 'Per esempio: tecnica base' })), B.errore(st.err), B.testo('Solo indirizzi https. Controlla tu che il video mostri l\'esercizio giusto.')] };
   }, {}, { misura: 'media' });
-  return [riassunto(ex), mappa ? B.evidenza(mappa, ex.muscoli ? B.testo(`In dettaglio: ${ex.muscoli}`) : null) : null, tecnica(ex), !mappa && ex.muscoli ? B.testo(`Muscoli coinvolti: ${ex.muscoli}`) : null, dose(ex),
+  return [riassunto(ex), tecnica(ex), mappa ? B.scheda(mappa, ex.muscoli ? B.testo(`In dettaglio: ${ex.muscoli}`) : null) : null, !mappa && ex.muscoli ? B.testo(`Muscoli coinvolti: ${ex.muscoli}`) : null, dose(ex),
     ex.caution ? B.avviso('attenzione', senzaCodiciFonte(ex.caution), { tono: 'attenzione' }) : null,
     B.sezione('Video', {}, video(ctx, ex, [{ icona: 'matita', titolo: 'Modifica i link', azione: gestisci }])),
     gruppi.length ? B.apribile('Alternative', { sotto: 'Più facili, più difficili, con altri attrezzi', valore: String(new Set(gruppi.flatMap((g) => g.esercizi.map((e) => e.id))).size) },

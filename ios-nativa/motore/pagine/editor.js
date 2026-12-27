@@ -15,7 +15,9 @@ import { p } from '../../../public/js/core/parametri.js';
 import { etichetteSuperset } from '../../../public/js/ui/comuni.js';
 import { unisci, miniatura } from '../vista/base.js';
 import { giorniTesto } from './schede.js';
-import { scegliEsercizio } from './esercizi.js';
+import { scegliEsercizio, scegliAlPosto, infoEsercizio } from './esercizi.js';
+import { alternativePerMotivo } from '../../../public/js/core/sostituzione.js';
+import { conAltroEsercizio } from '../../../public/js/core/progressione.js';
 import { controlli } from './programmazione.js';
 import * as B from '../blocchi.js';
 
@@ -60,7 +62,17 @@ export async function editor(ctx, { id }) {
   const menuSeduta = (s, i) => ctx.scegli(s.name, [i > 0 ? { etichetta: 'Sposta su', icona: 'su', fn: () => spostaSed(i, -1) } : null, i < d.sessions.length - 1 ? { etichetta: 'Sposta giù', icona: 'giu', fn: () => spostaSed(i, 1) } : null,
     { etichetta: 'Duplica la seduta', icona: 'copia', fn: () => { d.sessions.splice(i + 1, 0, duplicaSeduta(s, nomeCopia(s.name, d.sessions.map((x) => x.name)))); ctx.avviso('Seduta duplicata: scegli i giorni'); return cambia(); } },
     { etichetta: 'Elimina la seduta', icona: 'cestino', pericolo: true, fn: async () => { if (s.exercises.length && !(await ctx.chiedi({ titolo: `Eliminare «${s.name}»?`, testo: 'Le sedute già registrate non cambiano.', ok: 'Elimina', pericolo: true }))) return null; d.sessions.splice(i, 1); return cambia(); } }]);
-  const modifica = (s, pe) => ctx.foglio((c) => prescrizione(c, { st, s, pe, exMap, errore1, spostaEs, ctx })).then((r) => (r ? r() : cambia()));
+  // cambiare un esercizio: restano il posto, le serie e, se il lavoro è dello stesso tipo, la dose (core/progressione.js)
+  const sostituisci = async (s, pe) => {
+    const vecchio = exMap.get(pe.exerciseId); const imp = await repo.getSettings(); const presenti = s.exercises.map((x) => x.exerciseId);
+    const alt = alternativePerMotivo({ ex: vecchio, esercizi: [...exMap.values()], motivo: 'non-piace', attrezzi: st.profilo.attrezzatura || [], evita: st.profilo.eserciziEvitati || [], presenti, preferiti: imp.preferiti || [] }).map((x) => x.ex);
+    const ex = await scegliAlPosto(ctx, { ex: vecchio, proposte: [...(pe.alternatives || []).map((id) => exMap.get(id)), ...alt], escludi: presenti }); if (!ex) return null;
+    exMap.set(ex.id, ex); const prima = s.exercises; const perche = st.perche.get(pe.id); st.perche.delete(pe.id);
+    s.exercises = prima.map((x) => (x === pe ? conAltroEsercizio(pe, vecchio, ex) : x));
+    ctx.avviso(`${ex.name} al posto di ${vecchio.name}`, { fn: () => { s.exercises = prima; if (perche) st.perche.set(pe.id, perche); return cambia(); } });
+    return cambia();
+  };
+  const modifica = (s, pe) => ctx.foglio((c) => prescrizione(c, { st, s, pe, exMap, errore1, spostaEs, sostituisci, ctx })).then((r) => (r ? r() : cambia()));
   const aggiungi = async (s) => {
     const ex = await scegliEsercizio(ctx, { titolo: `Aggiungi a «${s.name}»` }); if (!ex) return;
     exMap.set(ex.id, ex); const c = prescrizioneConsigliata(ex, { profilo: st.profilo }); st.perche.set(c.pe.id, c); s.exercises.push(c.pe); cambia(); await modifica(s, c.pe);
@@ -88,7 +100,7 @@ export async function editor(ctx, { id }) {
       return B.apribile(s.name || `Seduta ${i + 1}`, { sotto: unisci(giorniTesto(s.weekdays), conta(s.exercises.length, 'esercizio', 'esercizi')), aperto: !st.chiuse.includes(s.id), onCambio: (si) => { st.chiuse = si ? st.chiuse.filter((x) => x !== s.id) : [...st.chiuse, s.id]; } },
         B.lista(B.campo('Nome', s.name, (v) => { s.name = v; st.toccata = true; }, { nome: `Nome seduta ${i + 1}` })),
         B.giorni(GIORNI_BREVI.map((g, k) => [k + 1, g]), s.weekdays || [], (k) => { const w = s.weekdays || []; s.weekdays = w.includes(k) ? w.filter((x) => x !== k) : [...w, k].sort(); return cambia(); }, `Giorni di ${s.name}`),
-        s.exercises.length ? { ...B.lista(s.exercises.map((pe, k) => ({ id: pe.id, mini: miniatura(exMap.get(pe.exerciseId)), titolo: nome(pe.exerciseId), sotto: unisci(sup[k]?.etichetta, describePlan({ ...pe, abbinato: false }, exMap.get(pe.exerciseId)?.measure)), posto: sup[k]?.posto, azione: () => modifica(s, pe) }))), sposta: (v) => spostaEs(s, v.da, v.a) } : null,
+        s.exercises.length ? { ...B.lista(s.exercises.map((pe, k) => ({ id: pe.id, mini: miniatura(exMap.get(pe.exerciseId)), titolo: nome(pe.exerciseId), sotto: unisci(sup[k]?.etichetta, describePlan({ ...pe, abbinato: false }, exMap.get(pe.exerciseId)?.measure)), posto: sup[k]?.posto, azione: () => modifica(s, pe), freccia: false, comando2: exMap.has(pe.exerciseId) ? { icona: 'scambia', nome: `Cambia ${nome(pe.exerciseId)}`, azione: () => sostituisci(s, pe) } : null }))), sposta: (v) => spostaEs(s, v.da, v.a) } : null,
         B.bottoni(B.bottone('Aggiungi esercizio', () => aggiungi(s), { icona: 'piu', nome: `Aggiungi esercizio a ${s.name}` }), B.bottone('Altro', () => menuSeduta(s, i), { icona: 'menu', nome: `Altre azioni di ${s.name}` })));
     }),
     B.bottone('Aggiungi seduta', () => { d.sessions.push(emptySession(d.sessions.length, `Seduta ${String.fromCharCode(65 + d.sessions.length)}`)); return cambia(); }, { icona: 'piu' }),
@@ -96,7 +108,7 @@ export async function editor(ctx, { id }) {
 }
 
 // Il pannello di un esercizio. Le modifiche valgono subito nella bozza; «Fine» le controlla.
-function prescrizione(c, { st, s, pe, exMap, errore1, spostaEs, ctx }) {
+function prescrizione(c, { st, s, pe, exMap, errore1, spostaEs, sostituisci, ctx }) {
   const ex = exMap.get(pe.exerciseId); const tempo = aTempo(ex); const i = s.exercises.indexOf(pe);
   const tocca = () => { st.toccata = true; return c.render(); };
   const [kMin, kMax, lim] = tempo ? ['durationMin', 'durationMax', 3600] : ['repsMin', 'repsMax', 100]; const passo = tempo ? 5 : 1;
@@ -115,6 +127,7 @@ function prescrizione(c, { st, s, pe, exMap, errore1, spostaEs, ctx }) {
   const compilati = ['intent', 'loadCriterion', 'progression', 'rationale', 'note'].filter((k) => (pe[k] || '').trim()).length + (pe.ruolo ? 1 : 0);
   return { titolo: ex?.name || 'Esercizio', foglio: true, fatto: { etichetta: 'Fine', azione: () => { const e = errore1(pe); return e ? ctx.avviso(e) : c.chiudi(null); } }, blocchi: [
     B.testo(describePlan({ ...pe, abbinato: false }, ex?.measure), 'forte'),
+    ex ? B.bottoni(B.bottone('Cambia esercizio', () => c.chiudi(() => sostituisci(s, pe)), { icona: 'scambia', piccolo: true }), B.bottone('Come si fa', () => infoEsercizio(c, ex), { icona: 'info', piccolo: true })) : null,
     B.lista(num('Serie', su, 'sets', { max: 20 }),
       ritmo ? [num('Contrazioni', () => pe.tenuta.ritmo, 'n', { max: 30 }, dopoRitmo), num('Forti (s)', () => pe.tenuta.ritmo, 'su', { max: 30 }, dopoRitmo), num('Pausa (s)', () => pe.tenuta.ritmo, 'giu', { max: 30 }, dopoRitmo)]
         : [num(tempo ? 'Secondi, da' : 'Ripetizioni, da', su, kMin, { passo, max: lim }, (v) => { if (pe[kMax] != null && v > pe[kMax]) pe[kMax] = v; }), num(tempo ? 'Secondi, a' : 'Ripetizioni, a', su, kMax, { passo, max: lim }, (v) => { if (pe[kMin] != null && v != null && v < pe[kMin]) pe[kMin] = v; })],

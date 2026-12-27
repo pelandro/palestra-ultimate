@@ -1,7 +1,8 @@
 import Nucleo
 import SwiftUI
 
-/// Una schermata della pila: titolo grande nel contenuto, che passa nella barra quando si scorre.
+/// Una schermata della pila. Nelle cinque schermate principali il titolo grande sta nella barra, accanto ai pulsanti (niente fascia vuota
+/// sopra i dati); nelle altre sta nel contenuto, dove un nome lungo va a capo, e passa nella barra quando si scorre.
 struct Schermata: View {
     let posto: Posto
     let radice: Bool
@@ -10,11 +11,11 @@ struct Schermata: View {
 
     var body: some View {
         let p = regia.pagine[posto.id] ?? .nullo
-        Corpo(p: p, istanza: posto.id, foglio: false, titoloSotto: $titoloSotto)
+        Corpo(p: p, istanza: posto.id, foglio: false, radice: radice, titoloSotto: $titoloSotto)
             .background(Sfondo(tono: p["tono"].testo))
-            .navigationBarTitleDisplayMode(.inline).navigationTitle(p["titolo"].testo ?? "")
+            .toolbarTitleDisplayMode(radice ? .inlineLarge : .inline).navigationTitle(p["titolo"].testo ?? "")
             .toolbar {
-                ToolbarItem(placement: .principal) { if p["genere"] == "seduta" { TitoloSeduta(p: p) } else { Text(p["titolo"].testo ?? "").font(.headline).lineLimit(1).opacity(titoloSotto || p["compatto"].acceso ? 1 : 0).animation(.easeOut(duration: 0.15), value: titoloSotto).accessibilityHidden(true) } }
+                if !radice { ToolbarItem(placement: .principal) { if p["genere"] == "seduta" { TitoloSeduta(p: p) } else { Text(p["titolo"].testo ?? "").font(.headline).lineLimit(1).opacity(titoloSotto || p["compatto"].acceso ? 1 : 0).animation(.easeOut(duration: 0.15), value: titoloSotto).accessibilityHidden(true) } } }
                 if p["toccata"].acceso { ToolbarItem(placement: .topBarLeading) { Button { esci(p) } label: { Label("Indietro", systemImage: "chevron.left") } } }
                 ToolbarItemGroup(placement: .topBarTrailing) { azioni(p) }
             }
@@ -69,6 +70,7 @@ struct Corpo: View {
     let p: Json
     let istanza: String
     let foglio: Bool
+    var radice = false
     @Binding var titoloSotto: Bool
     @Environment(Regia.self) private var regia
 
@@ -78,21 +80,25 @@ struct Corpo: View {
         else {
             ScrollViewReader { s in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: Misura.tra) {
                         testa.id("cima")
                         if p["schede"].esiste { SchedeInterne(s: p["schede"], istanza: istanza) }
-                        Blocchi(blocchi: p["blocchi"], spazio: 14)
+                        Blocchi(blocchi: p["blocchi"])
                     }
-                    .padding(.horizontal, Misura.bordo).padding(.top, foglio ? 8 : 0).padding(.bottom, 32)
+                    .padding(.horizontal, Misura.bordo).padding(.top, foglio ? 8 : radice ? 4 : 0).padding(.bottom, 32)
                     .frame(maxWidth: 700).frame(maxWidth: .infinity) // su iPad il testo non si allarga oltre la lettura comoda
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // `fondo`: la decisione della pagina (Avanti, Approva) resta sotto il pollice mentre si legge
+                .safeAreaInset(edge: .bottom, spacing: 0) { if p["fondo"].esiste { Blocchi(blocchi: p["fondo"]).padding(.horizontal, Misura.bordo).padding(.vertical, 10).frame(maxWidth: 700).frame(maxWidth: .infinity).background(.bar) } }
                 .onChange(of: p["cima"]) { s.scrollTo("cima", anchor: .top) }
             }
         }
     }
     @ViewBuilder private var testa: some View {
-        if !foglio, !p["compatto"].acceso {
+        if radice {
+            if let o = p["occhiello"].testo ?? p["sotto"].testo { Text(o).font(.subheadline.weight(.medium)).foregroundStyle(Color.testo2) }
+        } else if !foglio, !p["compatto"].acceso {
             VStack(alignment: .leading, spacing: 2) {
                 if let o = p["occhiello"].testo { Text(o).font(.subheadline.weight(.semibold)).foregroundStyle(Color.testo2) }
                 Text(p["titolo"].testo ?? "").font(.system(.largeTitle, design: .rounded).weight(.bold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
@@ -121,9 +127,11 @@ private struct SchedeInterne: View {
 struct Strati: ViewModifier {
     let livello: Int
     @Environment(Regia.self) private var regia
+    private var inSeduta: Bool { guard livello == 0, let p = regia.percorsi[regia.scheda]?.last else { return false }; return regia.pagine[p.id]?["seduta"]["viva"].acceso ?? false }
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottom) { if let t = regia.toast, regia.fogli.count == livello { Avviso(t: t).padding(.bottom, livello == 0 ? 64 : 12) } }
+            // in seduta la zona in basso è dei comandi della serie: l'avviso scende dall'alto e non li copre
+            .overlay(alignment: inSeduta ? .top : .bottom) { if let t = regia.toast, regia.fogli.count == livello { Avviso(t: t, dallAlto: inSeduta).padding(inSeduta ? .top : .bottom, inSeduta ? 56 : livello == 0 ? 64 : 12) } }
             .animation(.snappy(duration: 0.25), value: regia.toast)
             .sheet(item: Binding(get: { regia.fogli.indices.contains(livello) ? regia.fogli[livello] : nil }, set: { if $0 == nil { regia.chiudiFogli(da: livello) } })) { f in
                 VistaFoglio(f: f).modifier(Strati(livello: livello + 1)).environment(regia).preferredColorScheme(regia.schema).tint(.testo)
@@ -133,6 +141,7 @@ struct Strati: ViewModifier {
 
 private struct Avviso: View {
     let t: Toast
+    var dallAlto = false
     @Environment(Regia.self) private var regia
     var body: some View {
         HStack(spacing: 12) {
@@ -140,7 +149,7 @@ private struct Avviso: View {
             if let e = t.etichetta { Button(e) { regia.toccaToast() }.font(.subheadline.weight(.bold)).foregroundStyle(Color.gym).frame(minHeight: 44) }
         }
         .padding(.horizontal, 18).frame(minHeight: 52).vetro(RoundedRectangle(cornerRadius: 26, style: .continuous)).padding(.horizontal, 14)
-        .transition(.move(edge: .bottom).combined(with: .opacity)).accessibilityElement(children: .contain)
+        .transition(.move(edge: dallAlto ? .top : .bottom).combined(with: .opacity)).accessibilityElement(children: .contain)
         .task(id: t.id) { UIAccessibility.post(notification: .announcement, argument: t.testo); try? await Task.sleep(for: .seconds(t.azione == nil ? 3 : 7)); if !Task.isCancelled { regia.togliToast(t) } }
     }
 }

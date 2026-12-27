@@ -6,6 +6,7 @@ import { memoryBackend } from '../../../public/js/data/backends.js';
 import { createRepo } from '../../../public/js/data/repo.js';
 import { startFromProgram } from '../../../public/js/data/sessione.js';
 import { finishWorkout } from '../../../public/js/core/workout.js';
+import { validaRisposta } from '../../../public/js/core/proposteAI.js';
 import { addDays, dateStr, weekStart, isoWeekday } from '../../../public/js/core/dates.js';
 
 export const PROFILO = { nome: 'Atleta Prova', annoNascita: '1998', altezzaCm: '180', pesoKg: '78', esperienzaPalestra: 'intermedio', sport: 'ultimate', obiettivoPrimario: 'Prestazione nello sport', priorita: ['forza', 'velocita'], giorniCampo: [2, 4], sedutePerSettimana: '3', minutiSeduta: '70', attrezzatura: ['bilanciere', 'manubri', 'rack', 'panca', 'cavi', 'macchina', 'corpo', 'trazioni', 'box', 'elastici', 'kettlebell'] };
@@ -40,6 +41,12 @@ export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = 
   for (let i = 1; i < 24; i += 2) await repo.saveRecovery({ date: addDays(oggi, -i), sonno: 3 + (i % 3 ? 1 : 0), stanchezza: 2 + (i % 4 ? 0 : 1), indolenzimento: 2, recupero: 4, note: '' });
   const giorni = []; for (let i = 50; i >= 1; i--) { const date = addDays(oggi, -i); giorni.push({ id: `garmin-${date}`, tipo: 'garmin-giorno', date, restingHr: 50 + Math.round(caso() * 4), hrvNotte: 60 + Math.round(caso() * 12), sonnoSec: 24000 + Math.round(caso() * 5000), stress: 25 + Math.round(caso() * 10), aggiornatoAl: `${oggi}T06:00:00.000Z`, ...(i === 3 ? { attivita: [{ id: '900001', tipo: 'running', inizio: `${date}T07:00:00`, durataMin: 41, distanzaM: 7850, fcMedia: 151, fcMax: 176 }] } : {}) }); }
   await repo.saveGarminGiorni(giorni);
+  // una proposta di Claude da rivedere: la scheda di oggi con qualche differenza (una serie in meno, un esercizio nuovo, uno tolto)
+  const attive = prog.active.sessions.slice(0, 2).map((x) => ({ name: x.name, weekdays: x.weekdays, exercises: x.exercises.slice(0, 5).map((e, i) => ({ exerciseId: e.exerciseId, sets: i === 1 ? Math.max(1, e.sets - 1) : e.sets, repsMin: e.repsMin ?? undefined, repsMax: e.repsMax ?? undefined, durationMin: e.durationMin ?? undefined, durationMax: e.durationMax ?? undefined, rpe: e.rpe ?? undefined, restSec: e.restSec ?? undefined, perLato: e.perLato || undefined, rationale: 'Serve a mantenere la forza in questa fase', intent: 'Discesa controllata, salita veloce' })) }));
+  if (!attive[0].exercises.some((e) => e.exerciseId === 'pallof_press')) attive[0].exercises.push({ exerciseId: 'pallof_press', sets: 3, repsMin: 8, repsMax: 10, perLato: true, restSec: 60, rationale: 'Controllo del tronco nei cambi di direzione', alternatives: ['side_plank'] });
+  const letta = validaRisposta(JSON.stringify({ type: 'plan', schemaVersion: 1, name: 'Verso il campionato', goal: 'Meno volume, stessa intensità', rationale: 'Mancano meno di tre settimane al campionato: tengo i movimenti principali e tolgo il lavoro che stanca di più.', sessions: attive, changes: [{ what: 'Due sedute al posto di tre', why: 'Più recupero prima della gara' }], assumptions: ['La gara dura due giorni'], uncertainties: [{ topic: 'Volume in gara', level: 'alta', note: 'Dipende dal recupero' }], missingData: [], warnings: ['Se senti dolore, fermati'] }), { knownIds: new Set(CATALOGO.map((e) => e.id)), profile: profilo, esercizi: M, attuale: prog.active });
+  if (!letta.ok) throw new Error(letta.errors.join(' | '));
+  await repo.createProposal({ proposal: letta.proposta, controlli: letta.controlli, meta: {} });
   if (inCorso) { const s = prog.active.sessions[(isoWeekday(oggi) - 1) % prog.active.sessions.length]; await startFromProgram(repo, prog.id, prog.active.id, s.id, { date: oggi, plannedDate: oggi }); }
   void collegato;
   return back.dump();

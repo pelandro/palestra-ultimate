@@ -2,11 +2,18 @@ import SwiftUI
 import Nucleo
 
 /// Una pila di blocchi. Il vocabolario è in motore/blocchi.js: ogni nome ha qui il suo componente.
+/// Più righe che si aprono, una dopo l'altra, stanno in una card sola con i divisori, come un elenco.
 struct Blocchi: View {
     let blocchi: Json
-    var spazio: CGFloat = 12
+    var spazio: CGFloat = Misura.tra
     var body: some View {
-        VStack(alignment: .leading, spacing: spazio) { ForEach(blocchi.voci) { Blocco(b: $0.j) } }
+        VStack(alignment: .leading, spacing: spazio) { ForEach(gruppi) { g in if g.voci[0].j["tipo"] == "apribile" { Apribili(voci: g.voci) } else { Blocco(b: g.voci[0].j) } } }
+    }
+    private struct Gruppo: Identifiable { let id: String; var voci: [Voce] }
+    private var gruppi: [Gruppo] {
+        var out: [Gruppo] = []
+        for v in blocchi.voci { if v.j["tipo"] == "apribile", out.last?.voci.first?.j["tipo"] == "apribile" { out[out.count - 1].voci.append(v) } else { out.append(Gruppo(id: v.id, voci: [v])) } }
+        return out
     }
 }
 
@@ -15,7 +22,7 @@ struct Blocco: View {
     @Environment(\.tocca) private var tocca
     @Environment(\.inCarta) private var inCarta
 
-    static let nomi: Set<String> = ["testo", "avviso", "sezione", "lista", "scheda", "testata", "misure", "bottone", "bottoni", "segmenti", "chips", "giorni", "apribile", "vuoto", "punti", "nota", "muscoli", "legenda", "cerca", "riquadri", "progresso", "tabella", "controllo", "conto", "grafico", "sforzo", "scala", "persona", "titolo", "passo", "inCorso", "principale", "suggerimento", "settimana", "mese"]
+    static let nomi: Set<String> = ["testo", "avviso", "sezione", "lista", "scheda", "testata", "misure", "bottone", "bottoni", "segmenti", "chips", "giorni", "apribile", "vuoto", "punti", "nota", "muscoli", "legenda", "cerca", "riquadri", "progresso", "tabella", "controllo", "conto", "grafico", "sforzo", "scala", "persona", "titolo", "passo", "inCorso", "principale", "suggerimento", "settimana", "mese", "scorciatoie"]
 
     var body: some View {
         switch b["tipo"].testo {
@@ -25,13 +32,13 @@ struct Blocco: View {
         case "lista": lista
         case "scheda": VStack(alignment: .leading, spacing: 12) { Blocchi(blocchi: b["blocchi"]) }.environment(\.inCarta, true).carta(b["evidenza"].acceso)
         case "testata": Testata(b: b)
-        case "misure": Misure(voci: b["voci"].voci)
+        case "misure": inScheda { Misure(voci: b["voci"].voci, figura: b["figura"]) }
         case "bottone": Bottone(b: b)
         case "bottoni": Bottoni(voci: b["bottoni"].voci)
         case "segmenti": Segmenti(b: b)
         case "chips": Chips(b: b)
         case "giorni": Giorni(b: b)
-        case "apribile": Apribile(b: b)
+        case "apribile": Apribili(voci: [Voce(id: "0", i: 0, j: b)])
         case "vuoto": Vuoto(b: b)
         case "punti": punti
         case "nota": Nota(b: b)
@@ -54,10 +61,13 @@ struct Blocco: View {
         case "suggerimento": Suggerimento(b: b)
         case "settimana": Settimana(b: b)
         case "mese": Mese(b: b)
+        case "scorciatoie": ComandiAffiancati(voci: b["voci"].voci)
         default: EmptyView()
         }
     }
 
+    /// Numeri e grafici stanno sempre su una superficie: se il blocco non è già in una card, la mette qui.
+    @ViewBuilder private func inScheda(@ViewBuilder _ v: () -> some View) -> some View { if inCarta { v() } else { v().carta() } }
     @ViewBuilder private var testo: some View {
         let t = b["testo"].testo ?? ""
         HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -74,10 +84,9 @@ struct Blocco: View {
             .fixedSize(horizontal: false, vertical: true)
             Info(titolo: b["titolo"].testo ?? t, testi: b["info"].testi)
         }
-        .padding(.horizontal, inCarta ? 0 : 4)
     }
     private var sezione: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             if b["titolo"].esiste || b["comando"].esiste {
                 HStack(spacing: 4) {
                     Text(b["titolo"].testo ?? "").font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
@@ -85,11 +94,11 @@ struct Blocco: View {
                     Spacer(minLength: 8)
                     if b["comando"].esiste { Button(b["comando"]["etichetta"].testo ?? "") { tocca(b["comando"]["azione"]) }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.testo).frame(minHeight: 44).accessibilityLabel(b["comando"]["nome"].testo ?? b["comando"]["etichetta"].testo ?? "") }
                 }
-                .padding(.horizontal, 4)
+                .frame(minHeight: 32)
             }
             Blocchi(blocchi: b["blocchi"])
         }
-        .padding(.top, b["titolo"].esiste ? 8 : 0)
+        .padding(.top, b["titolo"].esiste ? Misura.sezione : 0)
     }
     // dentro una card l'elenco è già su una superficie: niente seconda superficie, le righe arrivano ai bordi
     @ViewBuilder private var lista: some View {
@@ -124,6 +133,7 @@ struct Testata: View {
 
 struct Avvertenza: View {
     let b: Json
+    @Environment(\.inCarta) private var inCarta
     var body: some View {
         let c = Color.tinta(b["tono"].testo) ?? Color.tinta("info")!
         VStack(alignment: .leading, spacing: 10) {
@@ -139,14 +149,22 @@ struct Avvertenza: View {
             .accessibilityElement(children: .combine)
             if b["blocchi"].esiste { Blocchi(blocchi: b["blocchi"]) }
         }
-        .padding(14).background(c.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(14).background(c.opacity(0.12), in: RoundedRectangle(cornerRadius: inCarta ? Misura.interno : Misura.carta, style: .continuous))
     }
 }
 
+/// Numeri con il loro nome, allineati in colonne. Con la figura dei muscoli i numeri stanno a sinistra e la figura a destra.
 struct Misure: View {
     let voci: [Voce]
+    var figura: Json = .nullo
+    @Environment(\.dynamicTypeSize) private var testo
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: voci.count > 3 ? 120 : 88), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 14) {
+        if figura.esiste, !testo.isAccessibilitySize {
+            HStack(alignment: .center, spacing: 12) { griglia(2); FiguraMuscoli(b: ["gradini": figura, "piccola": true]) }
+        } else { griglia(testo.isAccessibilitySize ? 2 : voci.count == 4 ? 2 : min(max(voci.count, 1), 3)) }
+    }
+    private func griglia(_ n: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: n), alignment: .leading, spacing: 14) {
             ForEach(voci) { v in
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -190,11 +208,28 @@ struct Segmenti: View {
     }
 }
 
+/// Scelte brevi. Di norma vanno a capo; `forma: riga` scorre in orizzontale (filtri), `forma: griglia` mette l'icona sopra il nome (tipi).
 struct Chips: View {
     let b: Json
     @Environment(\.tocca) private var tocca
+    @Environment(\.dynamicTypeSize) private var testo
     var body: some View {
-        ACapo(spazio: 8) {
+        Group {
+            if testo.isAccessibilitySize || !b["forma"].esiste { ACapo(spazio: 8) { voci } }
+            else if b["forma"] == "griglia" { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) { ForEach(b["opzioni"].voci) { tessera($0) } } }
+            else { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { voci }.padding(.horizontal, Misura.bordo) }.padding(.horizontal, -Misura.bordo) }
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel(b["nome"].testo ?? "").sensoryFeedback(.selection, trigger: b["opzioni"])
+    }
+    private func tessera(_ o: Voce) -> some View {
+        let si = o.j["scelta"].acceso
+        return Button { tocca(b["azione"], .numero(Double(o.i))) } label: {
+            VStack(spacing: 5) { Icona(nome: o.j["icona"].testo).font(.title3).frame(height: 24); Text(o.j["etichetta"].testo ?? "").font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75) }
+                .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 66).foregroundStyle(si ? Color.fondo : .testo).background(si ? Color.testo : .superficie, in: RoundedRectangle(cornerRadius: Misura.interno, style: .continuous))
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(si ? .isSelected : [])
+    }
+    private var voci: some View {
             ForEach(b["opzioni"].voci) { o in
                 let si = o.j["scelta"].acceso
                 Button { tocca(b["azione"], .numero(Double(o.i))) } label: {
@@ -207,8 +242,30 @@ struct Chips: View {
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(si ? .isSelected : [])
             }
+    }
+}
+
+/// Comandi brevi affiancati: icona sopra il nome, larghi uguali. Con il testo grande diventano righe.
+struct ComandiAffiancati: View {
+    let voci: [Voce]
+    @Environment(\.tocca) private var tocca
+    @Environment(\.dynamicTypeSize) private var testo
+    var body: some View {
+        let largo = testo.isAccessibilitySize
+        let forma = largo ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        forma {
+            ForEach(voci) { v in
+                Button { tocca(v.j["azione"]) } label: {
+                    let dentro = largo ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
+                    dentro { Icona(nome: v.j["icona"].testo).font(.title3.weight(.medium)).foregroundStyle(Color.tinta(v.j["tinta"].testo) ?? .testo2).frame(height: 24); Text(v.j["titolo"].testo ?? "").font(.footnote.weight(.semibold)).foregroundStyle(Color.testo).lineLimit(largo ? nil : 1).minimumScaleFactor(0.8) }
+                        .padding(.horizontal, 8).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 72).contentShape(Rectangle())
+                }
+                .buttonStyle(Tessera()).accessibilityLabel(v.j["nome"].testo ?? v.j["titolo"].testo ?? "")
+            }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel(b["nome"].testo ?? "").sensoryFeedback(.selection, trigger: b["opzioni"])
+    }
+    private struct Tessera: ButtonStyle {
+        func makeBody(configuration c: Configuration) -> some View { c.label.background(c.isPressed ? Color.superficie2 : .superficie, in: RoundedRectangle(cornerRadius: Misura.interno + 4, style: .continuous)) }
     }
 }
 
@@ -287,13 +344,14 @@ struct Scala: View {
 
 struct Nota: View {
     let b: Json
+    @Environment(\.inCarta) private var inCarta
     @Environment(\.tocca) private var tocca
     @State private var testo = ""
     @State private var mandato: String?
     @FocusState private var scrive: Bool
     var body: some View {
         TextField(b["segnaposto"].testo ?? "Nota", text: $testo, axis: .vertical).lineLimit((b["righe"].intero ?? 1)...12).focused($scrive).font(.body).padding(14)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.superficie)).accessibilityLabel(b["nome"].testo ?? "Nota")
+            .background(RoundedRectangle(cornerRadius: inCarta ? Misura.interno : Misura.carta, style: .continuous).fill(inCarta ? Color.riempi : .superficie)).accessibilityLabel(b["nome"].testo ?? "Nota")
             .onChange(of: b["valore"], initial: true) { if !scrive { testo = b["valore"].testo ?? "" } }
             .onChange(of: testo) { _, t in if let m = b["max"].intero, t.count > m { testo = String(t.prefix(m)) } else if scrive, t != mandato ?? b["valore"].testo ?? "" { mandato = t; tocca(b["azione"], .testo(t)) } }
             .onChange(of: scrive) { _, s in if s { mandato = nil } }
@@ -319,28 +377,44 @@ struct Cerca: View {
 
 // MARK: - Contenitori
 
-struct Apribile: View {
-    let b: Json
+/// Righe che si aprono, in una card sola. Dentro una card restano righe, senza un'altra superficie.
+struct Apribili: View {
+    let voci: [Voce]
     @Environment(\.inCarta) private var inCarta
+    var body: some View {
+        let conIcona = voci.contains { $0.j["icona"].esiste }
+        let pila = VStack(alignment: .leading, spacing: 0) {
+            ForEach(voci) { v in
+                Apribile(b: v.j)
+                if v.i != voci.last?.i { Divider().padding(.leading, conIcona ? 48 : 0).padding(.trailing, -Misura.bordo) }
+            }
+        }
+        if inCarta { pila } else {
+            pila.padding(.horizontal, Misura.bordo).frame(maxWidth: .infinity, alignment: .leading).background(Color.superficie).clipShape(RoundedRectangle(cornerRadius: Misura.carta, style: .continuous))
+        }
+    }
+}
+
+private struct Apribile: View {
+    let b: Json
     @Environment(\.tocca) private var tocca
     @State private var aperto = false
     var body: some View {
-        let dentro = VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             Button { aperto.toggle(); tocca(b["azione"], .vero(aperto)) } label: {
                 HStack(spacing: 12) {
                     if b["icona"].esiste { Tondo(icona: b["icona"].testo, tinta: b["tinta"].testo) }
-                    VStack(alignment: .leading, spacing: 2) { Text(b["titolo"].testo ?? "").font(.body.weight(.semibold)); if let s = b["sotto"].testo { Text(s).font(.footnote).foregroundStyle(Color.testo2) } }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) { Text(b["titolo"].testo ?? "").font(.body.weight(b["forte"].acceso ? .semibold : .regular)); if let s = b["sotto"].testo { Text(s).font(.footnote).foregroundStyle(Color.testo2) } }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     if let v = b["valore"].testo { Text(v).font(.system(.body, design: .rounded).weight(.semibold)).monospacedDigit() }
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.testo3).rotationEffect(.degrees(aperto ? 180 : 0))
                 }
-                .frame(minHeight: 44).contentShape(Rectangle())
+                .padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityValue(aperto ? "aperto" : "chiuso").accessibilityHint(aperto ? "Tocca per chiudere" : "Tocca per aprire")
-            if aperto { Blocchi(blocchi: b["blocchi"]).environment(\.inCarta, true).padding(.top, 10).padding(.bottom, 4) }
+            if aperto { Blocchi(blocchi: b["blocchi"]).environment(\.inCarta, true).padding(.top, 4).padding(.bottom, Misura.bordo) }
         }
         .onChange(of: b["aperto"], initial: true) { aperto = b["aperto"].acceso }
         .animation(.snappy(duration: 0.22), value: aperto)
-        if inCarta { dentro } else { dentro.padding(.vertical, -4).carta() }
     }
 }
 

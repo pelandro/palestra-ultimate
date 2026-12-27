@@ -40,9 +40,10 @@ final class Schermate: Base {
     /// Ogni schermata si apre e si fotografa. In chiaro e con il testo grande bastano le principali (PRINCIPALI): cambiano solo colori e misure.
     func testTutte() {
         apri("demo")
-        let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" }, torneo = id("events") { $0["type"] as? String == "torneo" }
+        let scheda = id("programs") { $0["isCurrent"] as? Bool == true }, seduta = id("workouts") { $0["status"] as? String == "completata" }, torneo = id("events") { $0["type"] as? String == "torneo" }, proposta = id("proposals") { $0["status"] as? String == "in_revisione" }
         let vie = ["oggi", "calendario", "calendario/settimana/\(oggi)", "calendario/elenco", "attivita/nuova", "attivita/\(torneo)", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/\(scheda)/progressione", "schede/\(scheda)/resoconto", "schede/guidata", "schede/claude", "schede/importa",
-                   "esercizi", "esercizi/pull_up", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria"]
+                   "esercizi", "esercizi/pull_up", "esercizi/nuovo", "progressi", "progressi/esercizi", "progressi/confronto", "progressi/recupero", "progressi/test", "seduta/\(seduta)", "profilo", "profilo/dati", "profilo/impostazioni", "profilo/backup", "profilo/garmin", "profilo/promemoria",
+                   "calendario/giorno/\(oggi)", "schede/claude/proposta/\(proposta)"]
         let principali: Set = ["oggi", "calendario", "attivita/nuova", "schede", "schede/\(scheda)", "schede/\(scheda)/modifica", "schede/guidata", "esercizi/pull_up", "progressi", "progressi/recupero", "seduta/\(seduta)", "profilo/impostazioni"]
         for (i, v) in vie.enumerated() where ambiente["PRINCIPALI"] == nil || principali.contains(v) {
             vai(v); sano(v)
@@ -74,6 +75,8 @@ final class Flussi: Base {
     func testSeduta() {
         apri("demo", seduta: true)
         tocca(app.buttons["riprendi"], "Riprendi"); foto("seduta-1")
+        // fatica, copia, nota e disagio stanno dietro un tasto solo, che si chiude da dove si è aperto
+        tocca(app.buttons["altro-serie"], "Altro"); pausa(0.5); foto("seduta-1-altro"); app.buttons["altro-serie"].tap(); pausa(0.4)
         tocca(app.buttons["fatta"], "Fatta"); pausa(0.8); foto("seduta-2-recupero")
         XCTAssert(app.buttons["recupero"].exists, "il recupero non è partito")
         XCTAssert(testo("1 serie fatte su").exists, "la serie non risulta fatta")

@@ -14,11 +14,17 @@ struct SedutaVista: View {
         ScrollViewReader { scorri in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    testa
+                    testa.id("cima")
                     if s["allarme"].esiste { Avvertenza(b: ["icona": "attenzione", "tono": "pericolo", "testo": s["allarme"]["testo"], "blocchi": [["tipo": "bottone", "etichetta": "Riprova", "azione": s["allarme"]["riprova"]]]]) }
                     Blocchi(blocchi: p["blocchi"])
                     if s["vuota"].acceso { Vuoto(b: ["icona": "schede", "titolo": "Nessun esercizio", "testo": "Aggiungi il primo: serie, carichi e recuperi si scrivono da qui."]) }
-                    ForEach(s["esercizi"].voci) { e in EsercizioInSeduta(e: e.j, pannello: s["inElenco"].acceso || !s["viva"].acceso ? s["pannello"] : .nullo).id(e.id) }
+                    // gli esercizi chiusi uno dopo l'altro stanno in una card sola; quello in corso resta aperto
+                    ForEach(gruppi) { g in
+                        if g.voci[0].j["forma"] == "aperta" { EsercizioInSeduta(e: g.voci[0].j, pannello: s["inElenco"].acceso || !s["viva"].acceso ? s["pannello"] : .nullo).id(g.voci[0].id) } else {
+                            VStack(spacing: 0) { ForEach(g.voci) { e in EsercizioInSeduta(e: e.j, pannello: .nullo, conMenu: s["viva"].acceso).id(e.id); if e.i != g.voci.last?.i { Divider().padding(.leading, 56) } } }
+                                .background(RoundedRectangle(cornerRadius: Misura.carta, style: .continuous).fill(Color.superficie))
+                        }
+                    }
                     if s["aggiungi"].esiste { Bottone(b: ["etichetta": "Aggiungi esercizio", "icona": "piu", "azione": s["aggiungi"], "stile": .testo(s["vuota"].acceso ? "principale" : "secondario")]) }
                     if s["ripristina"].esiste { Bottone(b: ["etichetta": "Ripristina la seduta", "icona": "ripristina", "azione": s["ripristina"]]) }
                 }
@@ -26,25 +32,29 @@ struct SedutaVista: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: s["attiva"]) { if let e = corrente { withAnimation(fermo ? nil : .snappy) { scorri.scrollTo(e, anchor: UnitPoint(x: 0.5, y: 0.12)) } } }
+            // finita la seduta la pagina diventa il riepilogo: si legge dall'inizio
+            .onChange(of: s["viva"].acceso) { if !s["viva"].acceso { scorri.scrollTo("cima", anchor: .top) } }
             .onAppear { if let e = corrente, s["fatte"].intero ?? 0 > 0 { scorri.scrollTo(e, anchor: UnitPoint(x: 0.5, y: 0.12)) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { fondo }
         // un recupero finito da due minuti si chiude da solo
         .task(id: s["recupero"]["fine"]) { guard let f = s["recupero"]["fine"].data else { return }; try? await Task.sleep(for: .seconds(max(0, f.timeIntervalSinceNow + 120))); if !Task.isCancelled { tocca(s["recupero"]["chiudi"]) } }
     }
+    private struct Gruppo: Identifiable { let id: String; var voci: [Voce] }
+    private var gruppi: [Gruppo] {
+        var out: [Gruppo] = []
+        for v in s["esercizi"].voci { if v.j["forma"] != "aperta", let u = out.last, u.voci[0].j["forma"] != "aperta" { out[out.count - 1].voci.append(v) } else { out.append(Gruppo(id: "g-\(v.id)", voci: [v])) } }
+        return out
+    }
     private var corrente: String? { s["esercizi"].lista.first { $0["corrente"].acceso }?["id"].testo }
 
-    private var testa: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // con la seduta in corso tempo e serie stanno nella barra in alto, sempre in vista
+    // con la seduta in corso tempo, serie e avanzamento stanno nella barra in alto, sempre in vista
+    @ViewBuilder private var testa: some View {
+        if !s["viva"].acceso || s["fase"]["testo"].esiste { VStack(alignment: .leading, spacing: 10) {
             if !s["viva"].acceso { HStack(spacing: 8) { Text(s["quando"].testo ?? "").foregroundStyle(Color.testo2); if s["stato"].esiste { Stato(s: s["stato"]) } }.font(.subheadline) }
-            if s["viva"].acceso, let n = s["previste"].intero, n > 0 {
-                HStack(spacing: n > 18 ? 2 : 3) { ForEach(0..<min(n, 40), id: \.self) { i in Capsule().fill(i < s["fatte"].intero ?? 0 ? Color.lime : .riempi).frame(height: 6) } }
-                .accessibilityElement(children: .ignore).accessibilityLabel("\(s["fatte"].intero ?? 0) serie fatte su \(n)")
-            }
             if let f = s["fase"]["testo"].testo { Button { tocca(s["fase"]["azione"]) } label: { HStack(spacing: 5) { Icona(nome: "partita"); Text(f); Image(systemName: "info.circle") }.font(.footnote.weight(.semibold)).foregroundStyle(Color.tinta("torneo")!).padding(.horizontal, 12).frame(minHeight: 34).background(Color.tinta("torneo")!.opacity(0.16), in: Capsule()) }.buttonStyle(.plain) }
         }
-        .padding(.top, 4)
+        .padding(.top, 4) }
     }
 
     // ---- la zona fissa in basso
@@ -70,7 +80,9 @@ struct SedutaVista: View {
 struct EsercizioInSeduta: View {
     let e: Json
     let pannello: Json
+    var conMenu = true
     @Environment(\.tocca) private var tocca
+    @Environment(\.dynamicTypeSize) private var testo
 
     var body: some View {
         if e["forma"] == "aperta" { aperto } else { chiuso }
@@ -87,11 +99,11 @@ struct EsercizioInSeduta: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                TastoIcona(icona: "menu", nome: "Altre azioni: \(e["nome"].testo ?? "")") { tocca(e["menu"]) }
+                if conMenu { TastoIcona(icona: "menu", nome: "Altre azioni: \(e["nome"].testo ?? "")") { tocca(e["menu"]) } } else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.testo3).padding(.horizontal, 12).accessibilityHidden(true) }
             }
-            if e["fatica"].esiste { DomandaFatica(f: e["fatica"]) }
+            if e["fatica"].esiste { DomandaFatica(f: e["fatica"]).padding(.trailing, 10) }
         }
-        .padding(.leading, 14).padding(.trailing, 4).padding(.vertical, 8).background(RoundedRectangle(cornerRadius: Misura.carta, style: .continuous).fill(Color.superficie))
+        .padding(.leading, 14).padding(.trailing, 4).padding(.vertical, 8).frame(minHeight: 60)
     }
     @ViewBuilder private var numero: some View {
         let fatto = e["forma"] == "fatta" || e["esito"] == "completata"
@@ -104,6 +116,7 @@ struct EsercizioInSeduta: View {
         .font(.system(.footnote, design: .rounded).weight(.bold)).frame(width: 30, height: 30).accessibilityHidden(true)
     }
 
+    private var colonna: Bool { e["ultimaVolta"]["colonna"].acceso && !testo.isAccessibilitySize }
     private var aperto: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 0) {
@@ -117,15 +130,17 @@ struct EsercizioInSeduta: View {
                 if e["chiudi"].esiste { TastoIcona(icona: "su", nome: "Chiudi \(e["nome"].testo ?? "")") { tocca(e["chiudi"]) } }
                 TastoIcona(icona: "menu", nome: "Altre azioni: \(e["nome"].testo ?? "")") { tocca(e["menu"]) }
             }
-            if let u = e["ultimaVolta"]["testo"].testo { HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "clock.arrow.circlepath"); Text(u).foregroundStyle(Color.testo); Text(e["ultimaVolta"]["quando"].testo ?? "") }.font(.footnote).foregroundStyle(Color.testo2).accessibilityElement(children: .combine).accessibilityLabel("L'ultima volta, \(e["ultimaVolta"]["quando"].testo ?? ""): \(u)") }
+            if let u = e["ultimaVolta"]["testo"].testo, !colonna { HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "clock.arrow.circlepath"); Text(u).foregroundStyle(Color.testo); Text(e["ultimaVolta"]["quando"].testo ?? "") }.font(.footnote).foregroundStyle(Color.testo2).accessibilityElement(children: .combine).accessibilityLabel("L'ultima volta, \(e["ultimaVolta"]["quando"].testo ?? ""): \(u)") }
             if let n = e["mia"].testo { Label(n, systemImage: "note.text").font(.footnote).foregroundStyle(Color.testo2) }
             if let c = e["criterio"].testo { Text(c).font(.footnote).foregroundStyle(Color.testo2) }
             if let t = e["saltato"].testo { Text(t).font(.subheadline).foregroundStyle(Color.testo2) }
             if e["chiedeCambio"].esiste { Bottone(b: ["etichetta": e["chiedeCambio"]["testo"], "azione": e["chiedeCambio"]["azione"], "piccolo": true]) }
             let serie = e["serie"].voci
-            if !serie.isEmpty { VStack(spacing: 6) { ForEach(serie) { RigaSerie(s: $0.j); if pannello.esiste, $0.j["attiva"].acceso { PannelloSerie(p: pannello, compatto: false).padding(12).background(Color.superficie2, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } } } }
+            if !serie.isEmpty { VStack(spacing: 4) {
+                if colonna { HStack { Text(e["ultimaVolta"]["perLato"].acceso ? "Oggi, per lato" : "Oggi"); Spacer(); Text("Ultima volta · \(e["ultimaVolta"]["breve"].testo ?? "")") }.font(.caption.weight(.medium)).foregroundStyle(Color.testo2).padding(.leading, 50).padding(.trailing, 10).accessibilityHidden(true) }
+                ForEach(serie) { RigaSerie(s: $0.j, colonna: colonna); if pannello.esiste, $0.j["attiva"].acceso { PannelloSerie(p: pannello, compatto: false).padding(12).background(Color.superficie2, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) } } } }
             if let c = e["confronto"].testo { Text(c).font(.footnote).foregroundStyle(Color.testo2) }
-            let b: [Json] = [e["riprendi"].esiste ? ["etichetta": "Riprendi l'esercizio", "azione": e["riprendi"], "piccolo": true] : .nullo, e["nuova"].esiste ? ["etichetta": "Serie", "icona": "piu", "nome": "Aggiungi una serie", "azione": e["nuova"], "piccolo": true] : .nullo, e["riscalda"].esiste ? ["etichetta": "Riscaldamento", "icona": "piu", "nome": "Aggiungi un riscaldamento", "azione": e["riscalda"], "piccolo": true] : .nullo].filter(\.esiste)
+            let b: [Json] = [e["riprendi"].esiste ? ["etichetta": "Riprendi l'esercizio", "azione": e["riprendi"], "piccolo": true] : .nullo, e["nuova"].esiste ? ["etichetta": "Serie", "icona": "piu", "nome": "Aggiungi una serie", "azione": e["nuova"], "piccolo": true, "stile": "testo"] : .nullo, e["riscalda"].esiste ? ["etichetta": "Riscaldamento", "icona": "piu", "nome": "Aggiungi un riscaldamento", "azione": e["riscalda"], "piccolo": true, "stile": "testo"] : .nullo].filter(\.esiste)
             if !b.isEmpty { Bottoni(voci: Json.lista(b).voci) }
         }
         .padding(16)
@@ -135,6 +150,7 @@ struct EsercizioInSeduta: View {
 
 private struct RigaSerie: View {
     let s: Json
+    var colonna = false
     @Environment(\.tocca) private var tocca
     var body: some View {
         let attiva = s["attiva"].acceso, fatta = s["fatta"].acceso
@@ -145,11 +161,12 @@ private struct RigaSerie: View {
                     if fatta && !s["riscaldamento"].acceso { Image(systemName: "checkmark").font(.caption.weight(.black)) } else { Text(s["segno"].testo ?? "") }
                 }
                 .font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(fatta ? Color.suLime : .testo).frame(width: 28, height: 28)
-                Text(s["testo"].testo ?? "").font(.system(.body, design: .rounded).weight(attiva ? .bold : .medium)).monospacedDigit().foregroundStyle(s["lasciata"].acceso ? Color.testo3 : .testo).multilineTextAlignment(.leading)
+                Text(s["testo"].testo ?? "").font(.system(.body, design: .rounded).weight(attiva ? .bold : .medium)).monospacedDigit().foregroundStyle(s["lasciata"].acceso ? Color.testo3 : .testo).multilineTextAlignment(.leading).layoutPriority(1)
                 Spacer(minLength: 4)
                 if let d = s["dettagli"].testo { Text(d).font(.footnote).foregroundStyle(Color.testo2).multilineTextAlignment(.trailing) }
+                if colonna { Text(s["prima"].testo ?? (s["riscaldamento"].acceso ? "" : "–")).font(.system(.subheadline, design: .rounded)).monospacedDigit().foregroundStyle(Color.testo2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8) }
             }
-            .padding(.horizontal, 10).frame(minHeight: 46).background(attiva ? Color.riempi : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+            .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: 46).background(attiva ? Color.riempi : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(s["nome"].testo ?? "").accessibilityAddTraits(attiva ? .isSelected : [])
     }
@@ -185,8 +202,8 @@ struct PannelloSerie: View {
         VStack(spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    if compatto { Text(p["esercizio"].testo ?? "").font(.subheadline.weight(.semibold)).lineLimit(1) }
-                    Text([p["nome"].testo, p["sotto"].testo].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Color.testo2)
+                    Text([p["nome"].testo, p["sotto"].testo].compactMap { $0 }.joined(separator: " · ")).font(.subheadline.weight(.semibold))
+                    if compatto { Text(p["esercizio"].testo ?? "").font(.footnote).foregroundStyle(Color.testo2).lineLimit(1) }
                 }
                 Spacer(minLength: 4)
                 if let o = p["obiettivo"]["valore"].testo { obiettivo(o) }
@@ -198,12 +215,6 @@ struct PannelloSerie: View {
             if let c = p["corpo"].testo, p["altro"]["aperto"].acceso { Text(c).font(.footnote).foregroundStyle(Color.testo2).frame(maxWidth: .infinity, alignment: .leading) }
             if p["fatica"]["aperta"].acceso { DomandaFatica(f: p["fatica"]) }
             if p["altro"]["aperto"].acceso { altro }
-            HStack(spacing: 0) {
-                extra(p["fatica"]["etichetta"].testo ?? "Fatica", "cronometro", p["fatica"]["apri"])
-                if p["lati"].esiste { extra(p["lati"]["etichetta"].testo ?? "", p["lati"]["icona"].testo ?? "dividi", p["lati"]["azione"]) }
-                if p["copia"].esiste { extra("Copia", "copia", p["copia"]["azione"], nome: p["copia"]["nome"].testo) }
-                extra("Altro", "menu", p["altro"]["apri"])
-            }
             comandi
             if let t = p["poi"].testo { Text(t).font(.footnote).foregroundStyle(Color.testo2) }
         }
@@ -237,12 +248,11 @@ struct PannelloSerie: View {
             }
         }
     }
-    private func extra(_ t: String, _ i: String, _ a: Json, nome: String? = nil) -> some View {
-        Button { tocca(a) } label: { HStack(spacing: 5) { Icona(nome: i); Text(t).lineLimit(1).minimumScaleFactor(0.8) }.font(.footnote.weight(.semibold)).foregroundStyle(Color.testo2).frame(maxWidth: .infinity, minHeight: 40).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(nome ?? t)
-    }
     private var altro: some View {
         let a = p["altro"]
+        let utili: [Json] = [p["lati"].esiste ? ["etichetta": p["lati"]["etichetta"], "icona": p["lati"]["icona"], "azione": p["lati"]["azione"], "piccolo": true] : .nullo, p["copia"].esiste ? ["etichetta": "Copia", "icona": "copia", "nome": p["copia"]["nome"], "azione": p["copia"]["azione"], "piccolo": true] : .nullo].filter(\.esiste)
         return VStack(spacing: 8) {
+            if !utili.isEmpty { Bottoni(voci: Json.lista(utili).voci) }
             Nota(b: ["valore": a["nota"], "segnaposto": "Nota della serie", "azione": a["scriviNota"], "max": 200])
             if a["qualita"].esiste { Segmenti(b: ["nome": "Qualità", "opzioni": a["qualita"]["opzioni"], "azione": a["qualita"]["azione"]]) }
             Bottoni(voci: Json.lista([["etichetta": .testo(a["disagio"].acceso ? "Togli disagio" : "Segna disagio"), "azione": a["segnaDisagio"], "piccolo": true], a["nonRiscaldamento"].esiste ? ["etichetta": "Non è un riscaldamento", "azione": a["nonRiscaldamento"], "piccolo": true] : .nullo, ["etichetta": "Togli", "icona": "cestino", "stile": "pericolo", "nome": "Togli la serie", "azione": a["togli"], "piccolo": true]].filter(\.esiste)).voci)
@@ -256,6 +266,10 @@ struct PannelloSerie: View {
             }
             if p["nonFatta"].esiste { Bottone(b: ["etichetta": "Segna non fatta", "azione": p["nonFatta"]]) }
             if p["ok"].esiste { Bottone(b: ["etichetta": "Ok", "stile": "principale", "azione": p["ok"]]) }
+            // fatica, lati diversi, copia, nota, disagio e «Togli»: un posto solo
+            let aperto = p["altro"]["aperto"].acceso
+            Button { tocca(p["altro"]["apri"]) } label: { Image(systemName: aperto ? "chevron.down" : "ellipsis").font(.body.weight(.bold)).foregroundStyle(aperto ? Color.fondo : .testo).frame(width: 52, height: 52).background(aperto ? Color.testo : .riempi, in: Circle()).contentShape(Circle()) }
+                .buttonStyle(.plain).accessibilityLabel("Altro: fatica, copia, nota e disagio").accessibilityValue(aperto ? "aperto" : "chiuso").accessibilityIdentifier("altro-serie")
         }
     }
     // due tocchi veloci non segnano due serie
@@ -424,8 +438,9 @@ struct TitoloSeduta: View {
         let s = p["seduta"]
         VStack(spacing: 0) {
             Text(p["titolo"].testo ?? "").font(.headline).lineLimit(1)
-            if let i = s["iniziata"].data { HStack(spacing: 4) { Text(i, style: .timer); if let n = s["previste"].intero, n > 0 { Text("· \(s["fatte"].intero ?? 0)/\(n) serie") } }.font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(Color.testo2).lineLimit(1).fixedSize() }
+            if let i = s["iniziata"].data { HStack(spacing: 4) { Text(i, style: .timer); if let n = s["previste"].intero, n > 0 { Text("· \(s["fatte"].intero ?? 0)/\(n) serie") } }.font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(Color.testo2).lineLimit(1).fixedSize().accessibilityElement(children: .ignore).accessibilityAddTraits(.isStaticText).accessibilityLabel("\(s["fatte"].intero ?? 0) serie fatte su \(s["previste"].intero ?? 0)") }
+            if let n = s["previste"].intero, n > 0, s["viva"].acceso { Capsule().fill(Color.riempi).frame(width: 120, height: 4).overlay(alignment: .leading) { Capsule().fill(Color.lime).frame(width: max(4, 120 * min(1, CGFloat(s["fatte"].intero ?? 0) / CGFloat(n))), height: 4) }.padding(.top, 3).accessibilityHidden(true) }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityElement(children: .combine)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityElement(children: .contain)
     }
 }

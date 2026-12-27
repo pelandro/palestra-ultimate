@@ -1,5 +1,19 @@
 # Cronologia delle modifiche
 
+## 0.69.0
+
+Revisione completa dell'app nativa: la stessa cosa sta sempre nello stesso posto, si legge prima e si fa con meno tocchi.
+
+- **Barra in basso sempre intera**: non si riduce più a un pallino mentre scorri.
+- **In seduta**: accanto a ogni serie c'è quella dell'ultima volta; l'avanzamento sta nel titolo, sempre in vista; i comandi della serie occupano meno spazio e fatica, copia, nota e disagio stanno dietro «⋯». Se segni la fatica in una serie, nella successiva la ritrovi già aperta. Gli esercizi da fare sono un elenco solo.
+- **Cambiare esercizio prima di approvare**: nella creazione guidata, nell'editor e nella scheda proposta da Claude ogni esercizio si sostituisce prima di salvare, con «Annulla». I controlli si rifanno sulla scheda cambiata.
+- **Oggi**: prima ciò che fai oggi, poi i suggerimenti; il giorno di riposo occupa poco.
+- **Calendario**: la settimana è un elenco solo, con i giorni a sinistra.
+- **Schede**: «Com'è andata», «Progressione» e «Cambia» in alto; il carico proposto accanto a ogni esercizio.
+- **Progressi, Recupero, Test, Esercizi**: prima i dati, poi i comandi; il periodo in una riga leggera; i filtri degli esercizi in un pannello.
+- **Corretto**: sostituendo un esercizio restavano le indicazioni di quello vecchio (come eseguirlo, come scegliere il carico).
+- Nessun cambio al formato dei dati.
+
 ## 0.68.0
 
 La scheda che segue l'anno: controllo completo di come cambia con il passare dei mesi, confrontata con gli studi raccolti.

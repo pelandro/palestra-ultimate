@@ -28,7 +28,7 @@ async function leggi(ctx, data, giorni) {
 
 export async function rigaAtleta(ctx, data) {
   const { l, vecchio, ultimo } = await leggi(ctx, data, 91);
-  return B.lista({ id: 'atleta', icona: 'tendenza', tinta: 'gym', titolo: l.titolo, sotto: vecchio ? `Sto diventando un atleta migliore? · ultimo test del ${formatDate(ultimo)}: ripetili per rispondere` : 'Sto diventando un atleta migliore? · ultimi 3 mesi', azione: () => ctx.vai('#/progressi/test') });
+  return B.lista({ id: 'atleta', icona: 'tendenza', tinta: 'gym', titolo: 'Sto diventando un atleta migliore?', sotto: vecchio ? `${l.titolo} · ultimo test del ${formatDate(ultimo)}: ripetili per rispondere` : `${l.titolo} · ultimi 3 mesi`, azione: () => ctx.vai('#/progressi/test') });
 }
 
 export async function analisi(ctx, q = {}) {
@@ -48,7 +48,7 @@ export async function analisi(ctx, q = {}) {
   const lati = differenzaLati(tests, types, { from, to: oggi });
   const fs = forzaStimata({ workouts: data.workouts, exMap, from, to: oggi, today: oggi }).slice(0, 8);
   const stessa = fs.every((x) => x.affidabilita === fs[0].affidabilita);
-  return [B.segmenti(PERIODI, st.per, (v) => { st.per = v; ctx.render(); }, 'Periodo'),
+  return [B.periodo(PERIODI, st.per, (v) => { st.per = v; ctx.render(); }),
     B.scheda(B.testata('tendenza', l.titolo, { tinta: 'gym' }), B.testo(l.testo, 'corpo'), l.limiti.map((x) => B.testo(x))),
     !tests.length ? B.vuoto('cronometro', 'Nessun test registrato', 'Registra salti, sprint, cambi di direzione e prove di forza, sempre con lo stesso metodo: così si possono confrontare nel tempo.') : null,
     righe.length && tests.length ? B.sezione('I tuoi test', { info: ['Si confronta l\'ultimo risultato del periodo con quello precedente, solo se sono lo stesso test, lo stesso lato e lo stesso metodo di misura.', 'La freccia dice se il numero sale o scende; il verde che è un passo avanti (negli sprint un tempo più basso).', 'Sprint di 10 e 20 m misurano l\'accelerazione. La velocità massima richiede uno sprint lanciato.'] }, B.lista(righe)) : null,

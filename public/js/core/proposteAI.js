@@ -20,7 +20,7 @@ import { durataSeduta } from './durata.js';
 import { ritmoPersonale } from './ritmo.js';
 import { riferimentoCarico } from './carichi.js';
 import { faseDelGiorno } from './fase.js';
-import { continuita } from './progressione.js';
+import { continuita, conAltroEsercizio } from './progressione.js';
 import { normalizza } from './superset.js';
 import { periodoScheda, resocontoPeriodo, resocontoPerAI } from './resoconto.js';
 import { confrontoRecupero } from './garmin.js';
@@ -615,7 +615,9 @@ export function controlliApp(proposta, ctx = {}) {
   // continuità: un esercizio principale, di potenza o di prevenzione tolto o sostituito deve essere spiegato nei cambiamenti
   if (ctx.attuale?.sessions?.length) {
     const spiega = (c) => (proposta.changes || []).some((ch) => norm(ch.what).includes(norm(c.nome)) || norm(ch.what).includes(norm(c.exerciseId)));
+    const sceltiDaTe = new Set((ctx.sostituzioni || []).map((x) => x.da)); // cambi fatti dall'utente: la spiegazione è la sua scelta
     for (const c of continuita(ctx.attuale, proposta, esercizi)) {
+      if (sceltiDaTe.has(c.exerciseId)) continue;
       const cosa = c.tipo === 'sostituito' ? `sostituito${c.con ? ` con «${c.con}»` : ''}` : 'tolto';
       out.push(spiega(c)
         ? { livello: 'suggerimento', testo: `«${c.nome}» (${RUOLI[c.ruolo].toLowerCase()}) è stato ${cosa}: la proposta ne spiega il motivo, valuta se ti convince.` }
@@ -624,6 +626,26 @@ export function controlliApp(proposta, ctx = {}) {
   }
   if (!out.length) out.push({ livello: 'ok', testo: 'Nessuna incongruenza evidente con i dati del tuo profilo.' });
   return out;
+}
+
+// ---------------------------------------------------------------- cambiare un esercizio prima di approvare
+// L'utente sostituisce un esercizio della proposta (rec = record dell'archivio, ancora da approvare). Restano posizione, serie e, se il
+// lavoro è dello stesso tipo, la dose scritta da Claude; tornare all'esercizio di partenza rimette la prescrizione originale. I controlli
+// si rifanno sulla scheda cambiata. Restituisce i campi da salvare o { errore }; non scrive nulla e non tocca `rec`.
+export function sostituisciInProposta(rec, peId, nuovo, ctx = {}) {
+  const exMap = ctx.esercizi || new Map();
+  const originale = rec.originale || rec.proposal.sessions;
+  const prima = originale.flatMap((s) => s.exercises).find((pe) => pe.id === peId);
+  const s = rec.proposal.sessions.find((x) => x.exercises.some((pe) => pe.id === peId));
+  if (!s || !prima || !nuovo) return { errore: 'Esercizio non trovato nella proposta.' };
+  if (s.exercises.some((pe) => pe.exerciseId === nuovo.id && pe.id !== peId)) return { errore: `«${nuovo.name}» c'è già in «${s.name}».` };
+  const pe = nuovo.id === prima.exerciseId ? prima : conAltroEsercizio(prima, exMap.get(prima.exerciseId), nuovo);
+  // il nuovo esercizio può non essere compatibile con il compagno di superset: la coppia si scioglie, mai un blocco
+  const n = normalizza(s.exercises.map((x) => (x.id === peId ? { ...pe } : x)), exMap);
+  const proposal = { ...rec.proposal, sessions: rec.proposal.sessions.map((x) => (x === s ? { ...s, exercises: n.exercises } : x)) };
+  const altre = (rec.sostituzioni || []).filter((x) => x.peId !== peId);
+  const sostituzioni = nuovo.id === prima.exerciseId ? altre : [...altre, { peId, da: prima.exerciseId, a: nuovo.id }];
+  return { proposal, originale, sostituzioni, controlli: controlliApp(proposal, { ...ctx, sostituzioni }), sciolti: n.rimossi };
 }
 
 // ---------------------------------------------------------------- confronto con la scheda attuale

@@ -33,6 +33,17 @@
 
 Solo testi JSON. Il motore manda `pagina`, `foglio`, `vai`, `avviso`, `domanda`, `scelta`, `nativo` (una richiesta al telefono)…; Swift risponde con `tocca` (il numero del comando e un valore) e `risposta`. Le funzioni restano nel motore: a Swift arriva solo il loro numero. L'elenco completo è in `motore/nucleo.js`, `motore/indice.js` e `Regia.ricevi`. I blocchi stanno in `motore/blocchi.js` e in `App/Componenti/Blocchi.swift`: una prova controlla che ogni blocco, icona e colore abbia il suo disegno.
 
+### Blocchi aggiunti nella 0.69
+
+- `fondo` di una pagina o di un pannello: blocchi fissi sotto il contenuto (Avanti, Approva, Mostra).
+- `scorciatoie(…)`: due o tre comandi brevi affiancati. `periodo(…)`: capsule in una riga per il periodo.
+- `chips(…, { forma })`: `riga` scorre in orizzontale, `griglia` incolonna; senza, vanno a capo.
+- righe di `lista`: `nota` (testo sotto, su tutta la riga), `giorno` (colonna a sinistra con giorno e numero), `tenue` (riga vuota o passata).
+- `misure` accetta `figura` (la sagoma dei muscoli accanto ai numeri).
+- righe apribili consecutive finiscono da sole in una card.
+- seduta: `serie[].prima` e `ultimaVolta.colonna`/`breve` (l'ultima volta accanto alla serie).
+- `scegliAlPosto` (`pagine/esercizi.js`): «Cambia esercizio» in una scheda non ancora approvata.
+
 ## Dati
 
 - **Ciò che scrivi**: ogni lettera e cifra arriva al motore anche scrivendo in fretta, e un numero ancora in modifica si manda prima di «Salva».

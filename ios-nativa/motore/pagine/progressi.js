@@ -92,16 +92,15 @@ export async function riepilogo(ctx, { q = {} }) {
       : B.testo('Ancora nessun carico: inserisci sforzo (RPE) e durata quando chiudi una seduta o registri un\'attività.', 'secondario'),
     alta ? { ...B.avviso('info', `Settimana più carica del solito · ${formatShort(alta.week)}–${formatShort(addDays(alta.week, 6))}${gare.length ? `, con ${gare.map((g) => `«${g}»`).join(' e ')}` : ''}: ${kgFmt(alta.totale)} contro ${kgFmt(alta.media)} di media`), titolo: 'Settimana più carica del solito', info: [`Dal ${formatDate(alta.week)} al ${formatDate(addDays(alta.week, 6))} il carico registrato (RPE × minuti) è stato ${kgFmt(alta.totale)}, contro una media di ${kgFmt(alta.media)} nelle ${alta.settimanePrecedenti} settimane precedenti.`, 'È un confronto con le tue settimane, non un limite né un rischio: contano anche recupero e sensazioni.'] } : null,
     mancanti ? B.testo(`Senza sforzo o durata, quindi non contati: ${mancanti}.`) : null,
-    manca.map(({ e, date }) => B.bottone(`${eventTitle(e)} · ${date.map((d) => formatShort(d)).join(', ')}`, () => ctx.vai(`#/attivita/${e.id}`), { stile: 'testo', piccolo: true }))) : null;
+    B.lista(manca.map(({ e, date }) => ({ id: e.id, titolo: eventTitle(e), sotto: `${date.map((d) => formatShort(d)).join(', ')} · da completare`, azione: () => ctx.vai(`#/attivita/${e.id}`) })))) : null;
 
   const trends = trendsFor(data.workouts, exercises, from, to);
   const recs = recentRecords(data.workouts, from, to);
   const rec = righeRecupero(data, from, to).map((r) => ({ ...r, azione: () => ctx.vai(r.azione.href) }));
   const attuale = data.programs.find((x) => x.isCurrent && !x.archived && !x.eliminata);
   return { ...base, blocchi: [
-    tests.length ? await rigaAtleta(ctx, data) : null,
-    B.segmenti([['S', 'Settimana'], ['M', '30 giorni'], ['6M', '6 mesi'], ['A', '1 anno']], per, (v) => { st.p = v; ctx.render(); }, 'Periodo'),
-    allenamenti, carico, B.lista(rec),
+    B.periodo([['S', 'Settimana'], ['M', '30 giorni'], ['6M', '6 mesi'], ['A', '1 anno']], per, (v) => { st.p = v; ctx.render(); }),
+    allenamenti, tests.length ? await rigaAtleta(ctx, data) : null, carico, B.lista(rec),
     B.sezione('Tendenze', { info: 'Quanto è cambiata la misura nel periodo, guardando tutte le sedute e non solo la prima e l\'ultima. È colorata solo quando il cambiamento è più grande delle normali differenze tra una seduta e l\'altra; altrimenti resta grigia.' },
       trends.length ? conResto(ctx, 'tend', trends.map((t) => ({ id: t.exercise.id, mini: miniatura(t.exercise), titolo: t.exercise.name, sotto: sottoTendenza(t), delta: delta(t), azione: () => ctx.vai(`#/progressi/esercizio/${t.exercise.id}`) })), 'Tutte') : B.testo('Servono almeno 4 sedute dello stesso esercizio nel periodo per indicare una tendenza.', 'secondario')),
     recs.length ? B.sezione('Record del periodo', { info: 'Carico più alto mai sollevato, misurato (non stimato).' }, conResto(ctx, 'rec', recs.map((r) => ({ id: `${r.workoutId}-${r.exerciseId || r.name}`, icona: 'medaglia', tinta: 'torneo', titolo: r.name, sotto: `${formatDate(r.date)} · prima ${kgFmt(r.prev)} kg`, valore: `${kgFmt(r.load)} kg`, azione: () => ctx.vai(`#/seduta/${r.workoutId}`) })), 'Tutti')) : null,
@@ -127,7 +126,7 @@ export async function elencoSvolti(ctx) {
   const az = (a, b) => a.e.name.localeCompare(b.e.name, 'it');
   const ord = { recenti: (a, b) => b.ult.localeCompare(a.ult), piu: (a, b) => b.hist.length - a.hist.length || az(a, b), migl: (a, b) => (b.tr?.deltaPct ?? -Infinity) - (a.tr?.deltaPct ?? -Infinity) || az(a, b), az }[st.ordine];
   return { ...base, blocchi: [
-    B.chips([['', 'Tutti'], ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k))], st.cat, (v) => { st.cat = st.cat === v ? '' : v; ctx.render(); }, 'Categoria'),
+    B.chips([['', 'Tutti'], ...Object.entries(CATEGORIE).filter(([k]) => rows.some((r) => r.e.categoria === k))], st.cat, (v) => { st.cat = st.cat === v ? '' : v; ctx.render(); }, 'Categoria', { forma: 'riga' }),
     rows.length > 4 ? B.lista(B.scelta('Ordina', [['recenti', 'Recenti'], ['piu', 'Più svolti'], ['migl', 'Più migliorati'], ['az', 'A–Z']], st.ordine, (v) => { st.ordine = v; ctx.render(); })) : null,
     { ...B.testo('Variazione: ultime 8 sedute'), titolo: 'Variazione', info: ['Quanto è cambiata la misura nelle ultime 8 sedute, guardandole tutte. È colorata solo quando il cambiamento è più grande delle normali differenze tra una seduta e l\'altra. In «Riepilogo» riguarda il periodo scelto: i due numeri possono essere diversi.'] },
     B.lista(rows.filter((r) => !st.cat || r.e.categoria === st.cat).sort(ord).map((r) => ({ id: r.e.id, mini: miniatura(r.e), titolo: r.e.name, sotto: unisci(r.val, st.ordine === 'piu' ? `${r.hist.length} ${r.hist.length === 1 ? 'seduta' : 'sedute'}` : null, formatShort(r.ult)), delta: r.tr && r.tr.deltaPct !== 0 ? delta(r.tr) : null, azione: () => ctx.vai(`#/progressi/esercizio/${r.e.id}`) })))] };
@@ -178,7 +177,7 @@ export async function datiEsercizio(ctx, ex, q = {}) {
   const pochi = (p) => B.testo(`Servono almeno 3 sedute in giorni diversi per mostrare un andamento (nel periodo: ${new Set(p.map((x) => x.data ?? x.date)).size}).`, 'secondario');
   return [riquadri.length ? { tipo: 'riquadri', riquadri } : null,
     rif && (rif.prova || rif.stima || rif.ultimo) ? B.sezione('Massimali e carichi', { info: NOTA_RIFERIMENTI }, riferimenti(istantanea(rif)), rif.note.map((x) => B.testo(x))) : null,
-    B.sezione('Andamento', {}, B.segmenti([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], st.per, (v) => { st.per = v; ctx.render(); }, 'Periodo'),
+    B.sezione('Andamento', {}, B.periodo([['3M', '3 mesi'], ['6M', '6 mesi'], ['A', '1 anno'], ['T', 'Tutto']], st.per, (v) => { st.per = v; ctx.render(); }),
       ora && g.some((x) => x.blocco) ? [g.length > 1 ? B.chips(g.map((x) => [x.id, x.id]), st.met, (v) => { st.met = v; ctx.render(); }, 'Che cosa mostrare') : null, B.scheda(B.testo(ora.titolo, 'titoletto'), ora.blocco || pochi(ora.punti), B.testo(ora.nota))] : pochi(hist)),
     storia.length ? B.sezione('Sedute', {}, conResto(ctx, 'sed', [...storia].reverse().map((x) => ({ id: x.workoutId, titolo: formatDate(x.date), sotto: serieRaggruppate(x.sets, ex.measure, { massimo: 6 }), azione: () => ctx.vai(`#/seduta/${x.workoutId}`) })), 'Tutte', 5)) : null];
 }

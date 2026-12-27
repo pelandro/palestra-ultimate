@@ -66,7 +66,7 @@ async function cardPrincipale(repo, { today, plan, data, exMap, rotazione }) {
   const prossima = next ? `Prossima seduta: ${next.sessionName}, ${giornoNome(next.date)} ${formatDate(next.date)}.` : null;
   if (fatte.length) {
     const serie = fatte.reduce((t, o) => { const w = data.workouts.find((x) => x.id === o.workoutId); return t + (w ? conteggioSeduta(w).fatte : 0); }, 0);
-    return { mostrate: fatte.map((o) => o.key), card: { tipo: 'fatto', titolo: 'Fatto per oggi', nome: fatte.map((o) => o.sessionName).join(' · '), testo: `${fatte.some((o) => o.status === 'parziale') ? 'Seduta parziale' : 'Seduta completata'}${serie ? ` · ${serie} serie` : ''}.`, nota: prossima } };
+    return { mostrate: fatte.map((o) => o.key), card: { tipo: 'fatto', titolo: 'Fatto per oggi', nome: fatte.map((o) => o.sessionName).join(' · '), testo: `${fatte.some((o) => o.status === 'parziale') ? 'Seduta parziale' : 'Seduta completata'}${serie ? ` · ${serie} serie` : ''}.`, nota: prossima, altro: fatte.length === 1 && fatte[0].workoutId ? vai(`#/seduta/${fatte[0].workoutId}`) : null } };
   }
   if (todays.some((o) => o.status === 'saltata')) return { mostrate: todays.map((o) => o.key), card: { tipo: 'saltata', titolo: 'Seduta saltata', nome: todays[0].sessionName, nota: prossima } };
   if (rotazione) return { mostrate: [], card: rotazione };
@@ -74,7 +74,7 @@ async function cardPrincipale(repo, { today, plan, data, exMap, rotazione }) {
     const tra = next ? daysBetween(today, next.date) : null;
     const vicina = next && tra <= p('pianificazione.anticipoMaxGiorni') && ['programmata', 'non_registrata'].includes(next.status);
     return { mostrate: [], card: { tipo: 'riposo', titolo: campoDelGiorno(data, today) ? 'Oggi niente palestra' : 'Oggi riposo', testo: next ? `${tra === 1 ? 'Domani' : capitalize(giornoNome(next.date))}: ${next.sessionName}` : null, altro: next ? { tipo: 'seduta-prevista', occ: next } : null,
-      ...(vicina ? { comando: `Anticipa «${next.sessionName}»`, azione: { tipo: 'anticipa', occ: next } } : {}), nota: 'Per registrare una seduta libera o un\'attività usa il «+» in alto.' } };
+      ...(vicina ? { comando: `Anticipa «${next.sessionName}»`, azione: { tipo: 'anticipa', occ: next } } : {}) } };
   }
   return { mostrate: [], card: null };
 }
@@ -104,7 +104,7 @@ export async function oggi(repo, dispositivo = {}) {
   if (out.vuoto) return out;
 
   const giorni = data.settings.lastBackupAt ? daysBetween(data.settings.lastBackupAt.slice(0, 10), today) : null;
-  if (giorni === null || giorni >= data.settings.backupReminderDays) out.backup = giorni === null ? 'Non hai ancora fatto un backup: i dati sono solo su questo telefono.' : `Ultimo backup ${giorni} giorni fa.`;
+  if (giorni === null || giorni >= data.settings.backupReminderDays) out.backup = giorni === null ? 'Non ne hai ancora fatti: i dati sono solo su questo telefono' : `L\'ultimo è di ${giorni} giorni fa`;
 
   out.inCorso = inCorso.map((w) => { const c = conteggioSeduta(w); return { id: w.id, nome: w.name, quando: formatDate(w.date), programma: inCorso.length > 1 ? w.source?.programName || null : null, testo: `${c.fatte} serie svolte${c.previste ? ` su ${c.previste}` : ''}`, quota: c.previste ? c.fatte / c.previste : null }; });
   const running = inCorso.length > 0;

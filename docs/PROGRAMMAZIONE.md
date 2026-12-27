@@ -799,6 +799,14 @@ Si possono abbinare solo due esercizi che stanno uno dopo l'altro nella scheda e
 
 **Dove è controllato.** Nell'editor della scheda l'interruttore compare solo per le coppie compatibili (altrimenti si legge il perché no) e dopo ogni spostamento, aggiunta, rimozione o cambio di recupero la coppia si ricontrolla. L'importazione e la proposta di Claude tengono le coppie valide e tolgono le altre, **senza bloccare la scheda**, con un avviso. Il campo è `abbinato: true` sulla seconda prescrizione (facoltativo: nessun cambio di formato dei dati).
 
+## Cambiare un esercizio prima di approvare (0.69)
+
+Vale per la bozza della creazione guidata, per l'editor e per la proposta di Claude, finché non è approvata. Non si chiede un motivo: non c'è ancora una scheda da tenere stabile.
+
+- L'esercizio nuovo prende **la prescrizione del posto** (`conAltroEsercizio` in `core/progressione.js`): restano serie, recupero e ruolo; le indicazioni scritte per l'esercizio di prima (esecuzione, scelta del carico, progressione, carico proposto) si tolgono, perché sul nuovo sarebbero sbagliate. Se cambia il modo di misurarlo, le dosi vengono dal catalogo.
+- Un superset che con il nuovo esercizio non è più compatibile si scioglie, con un avviso.
+- Nella proposta di Claude (`sostituisciInProposta`, `repo.modificaProposta`) i controlli si rifanno sulla scheda cambiata e la proposta ricorda quale esercizio c'era. La scheda approvata dice quanti esercizi hai scelto tu. Il testo di Claude non si riscrive.
+
 ## Parametri
 
 Ogni numero è in `parametri.js` con la provenienza: *documento di partenza* (con il punto MB), *scelta applicata* (scelta prudente

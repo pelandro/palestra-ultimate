@@ -6,7 +6,7 @@ import { addSet, updateSet, removeSet, replaceEntry, doneSetsOf, visibleSets, fi
 import { lastPerformance, kgFmt, numeroIt, righePreviste, countedSets, isWrittenLoad, workoutSummary, isCounted } from '../../../public/js/core/calc.js';
 import { unitaSerie, unitaDi, unitaFatta, addCoppia, addRiscaldamento, riscaldamentoPossibile, conteggioSerie, conteggioSeduta, testoCoppia, latiDiversi } from '../../../public/js/core/lati.js';
 import { describePlan, newPrescription } from '../../../public/js/core/programs.js';
-import { formatDate, dateStr } from '../../../public/js/core/dates.js';
+import { formatDate, formatShort, dateStr } from '../../../public/js/core/dates.js';
 import { entryFor } from '../../../public/js/data/sessione.js';
 import { indicazioneFase, FASI, faseDelGiorno, FASI_SENZA_AUMENTI } from '../../../public/js/core/fase.js';
 import { sequenzaSerie, compagno, normalizzaRighe } from '../../../public/js/core/superset.js';
@@ -25,9 +25,9 @@ import { domandaInsolita } from '../../../public/js/core/normalizza.js';
 import { ruoloDi } from '../../../public/js/core/catalog.js';
 import { muscoliSvolti } from '../../../public/js/core/muscoli.js';
 import { obiettivoAttuale, applicaObiettivo, scriviObiettivo, prefissoObiettivo, suffissoObiettivo } from '../../../public/js/core/obiettivoSerie.js';
-import { setText, serieRaggruppate, effortText } from '../../../public/js/ui/comuni.js';
+import { setText, effortText } from '../../../public/js/ui/comuni.js';
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
-import { stato, gradini } from '../vista/base.js';
+import { stato, gradini, serieBreve } from '../vista/base.js';
 import { scegliEsercizio, scegliSostituto, infoEsercizio } from './esercizi.js';
 import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
 import { correzioneOggi, annullaCorrezione } from '../../../public/js/core/correzioneSerie.js';
@@ -35,12 +35,20 @@ import { allineaSalute } from './salute.js';
 import { adesso, carica, viva, salva, muta, esercizio, conEsercizio, avviaRecupero, spostaRecupero, fermaRecupero, prossima, fuoriDallApp, segnaFatta, elapsed } from './sedutaMosse.js';
 import * as B from '../blocchi.js';
 
+// I due lati in poco spazio: uguali si scrivono una volta sola, con lo stesso carico cambiano solo le ripetizioni («12 / 11 rip · 50 kg»).
+function dueLati(dx, sx, measure, nomi = false) {
+  const [a, b] = [dx, sx].map((x) => setText({ ...x, side: null }, measure)); if (a === b) return a;
+  const senzaNumero = (x) => x.replace(/^\d+/, ''); const numeri = [a, b].every((x) => /^\d/.test(x));
+  if (numeri && senzaNumero(a) === senzaNumero(b)) return nomi ? `Dx ${parseInt(a, 10)} · Sx ${b}` : `${parseInt(a, 10)} / ${b}`;
+  return nomi ? `Dx ${a} · Sx ${b}` : `${a} / ${b}`;
+}
+
 const LATI = { dx: 'Dx', sx: 'Sx' };
 const scale = (S) => (S.scala === 'rpe' ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4]);
 
 export async function vista(ctx, { id, q = {} }) {
   const st = ctx.stato;
-  if (!st.S) { st.S = await carica(ctx.repo, id); if (st.S) { Object.assign(st, { aperte: new Set(), extra: new Set(), lati: new Set(), fatica: new Set() }); if (st.S.daCopia) salva(st.S); ctx.ascolta(() => { st.S.uscita = true; }); } }
+  if (!st.S) { st.S = await carica(ctx.repo, id); if (st.S) { Object.assign(st, { aperte: new Set(), extra: new Set(), lati: new Set() }); if (st.S.daCopia) salva(st.S); ctx.ascolta(() => { st.S.uscita = true; }); } }
   const S = st.S;
   if (!S) return { titolo: 'Seduta', blocchi: [B.vuoto('info', 'Seduta non trovata', 'Questa seduta non esiste più.')] };
   // la seduta può essere cambiata altrove (schermata di blocco, ripristino): si riparte da ciò che è salvato
@@ -113,14 +121,16 @@ function schermata(ctx, S) {
       muta(S, e.id, (x) => ids.reduce((a, r) => removeSet(a, r, adesso()), x)); if (ids.includes(S.attiva)) prossimaDaFare(); ridisegna();
       ctx.avviso('Serie tolta', { fn: () => cambia(e.id, (x) => ({ ...x, sets: x.sets.map((z) => (ids.includes(z.id) ? { ...z, deletedAt: null } : z)) })) });
     };
-    const chiusaFatica = !(st.fatica.has(u.id) || fat != null); const altro = st.extra.has(u.id) || !!(s.note || segno || s.quality);
+    const altro = st.extra.has(u.id) || !!(s.note || segno || s.quality);
+    // chi ha segnato la fatica nella serie prima la ritrova pronta; per gli altri sta con il resto
+    const chiedeFatica = altro || fat != null || (i > 0 && unitaFatta(lav[i - 1]) && lav[i - 1].righe[0][S.scala] != null);
     return { id: u.id, esercizio: e.exerciseName, nome: u.warmup ? (risc.length > 1 ? `Riscaldamento ${risc.findIndex((x) => x.id === u.id) + 1}` : 'Riscaldamento') : `Serie ${i + 1} di ${lav.length}${s.leggera ? ' · leggera' : ''}`, sotto: u.coppia ? 'Dx e Sx' : null, fatta: giaFatta || null,
       lato: uni && !u.coppia && !u.warmup ? { opzioni: ['dx', 'sx'].map((x) => ({ etichetta: LATI[x], scelta: s.side === x })), azione: (k) => { const x = ['dx', 'sx'][k]; upd({ side: s.side === x ? null : x }); } } : null,
       obiettivo: !u.warmup && !giaFatta && in_corso && !s.leggera ? obiettivo(e) : null, nota: !u.warmup && !giaFatta ? [s.leggera && e.plan?.leggere ? `Serie leggera: ${e.plan.leggere.pct}% del carico della serie pesante.` : null, s.libera ? 'Ultima serie libera: quante ripetizioni riesci con buona tecnica, poi ti fermi.' : null].filter(Boolean).join(' ') || null : null,
       gruppi: divisa ? u.righe.map((r) => ({ titolo: r.side === 'dx' ? 'Destra' : 'Sinistra', campi: campi(r, [r.id], LATI[r.side]) })) : [{ campi: campi(s, ids) }], dischi: disco ? testoDischi(disco) : null,
       corpo: kg && e.usesBodyweight ? (!S.corpoKg ? 'Inserisci il peso corporeo nel Profilo (Dati atleta) per usarlo in automatico.' : s.autoBodyweight ? `Peso corporeo: ${kgFmt(s.load)} kg. Con una zavorra scrivi il carico totale.` : `Se lasci vuoto vale il tuo peso corporeo (${kgFmt(S.corpoKg)} kg).`) : null,
       lati: u.coppia ? { etichetta: divisa ? 'Stessi valori' : 'Lati diversi', icona: divisa ? 'unisci' : 'dividi', azione: () => { if (divisa) { st.lati.delete(u.id); upd({ load: s.load ?? null, reps: s.reps ?? null, durationSec: s.durationSec ?? null, ...(s.autoLoad ? { autoLoad: true } : {}) }); } else { st.lati.add(u.id); ridisegna(); } } } : null,
-      fatica: { etichetta: fat != null ? `${S.scala.toUpperCase()} ${numeroIt(fat)}` : 'Fatica', nome: S.scala === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)', aperta: !chiusaFatica, opzioni: scale(S), numero: fat, apri: () => { if (st.fatica.has(u.id)) st.fatica.delete(u.id); else st.fatica.add(u.id); ridisegna(); }, azione: (v) => upd({ [S.scala]: fat === v ? null : v }) },
+      fatica: { nome: S.scala === 'rpe' ? 'Sforzo percepito (RPE)' : 'Ripetizioni in riserva (RIR)', aperta: chiedeFatica, opzioni: scale(S), numero: fat, azione: (v) => upd({ [S.scala]: fat === v ? null : v }) },
       altro: { aperto: altro, apri: () => { if (st.extra.has(u.id)) st.extra.delete(u.id); else st.extra.add(u.id); ridisegna(); }, nota: s.note || '', scriviNota: (t) => { muta(S, e.id, (x) => updateSet(x, s.id, { note: String(t || '').trim() }, adesso())); }, disagio: segno, segnaDisagio: () => upd({ flag: !segno }, segno ? ids : [s.id]),
         qualita: !u.warmup && ['pliometria', 'potenza'].includes(ex?.categoria) ? { opzioni: [['mantenuta', 'Mantenuta'], ['in-calo', 'In calo']].map(([k, l]) => ({ etichetta: l, scelta: s.quality === k })), azione: (k) => { const q = ['mantenuta', 'in-calo'][k]; upd({ quality: s.quality === q ? null : q }); } } : null, nonRiscaldamento: u.warmup ? () => upd({ warmup: false }) : null, togli },
       poi, copia: diversa ? { nome: i > 0 ? 'Copia i valori della serie precedente' : 'Copia i valori dell\'ultima volta', azione: () => { cambia(e.id, (x) => u.righe.reduce((a, r, j) => (rif[j] ? updateSet(a, r.id, { ...rif[j], autoBodyweight: false, autoLoad: false, caricoManuale: true, doseManuale: true }, adesso()) : a), x)); } } : null,
@@ -192,20 +202,24 @@ function schermata(ctx, S) {
     const ex = exMap.get(e.exerciseId); const comp = compagno(w.entries, e.id); const corrente = in_corso && haAttiva(e); const last = lastPerformance(conEsercizio(S, e.exerciseId), e.exerciseId);
     const testa = { ...base, corrente: corrente || null, info: ex ? () => infoEsercizio(ctx, ex) : null, chiudi: in_corso ? null : () => { st.aperte.delete(e.id); S.attiva = null; ridisegna(); }, superset: comp ? { etichetta: `Superset ${comp.primo ? 'A1' : 'A2'}`, testo: `${comp.primo ? 'poi' : 'dopo'} ${comp.altro.exerciseName}, un solo recupero` } : null, mia: settings.noteEsercizi?.[e.exerciseId] || null, alPostoDi: e.replacedFrom ? `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}` : null, piano: descritta(e), scopo: e.plan?.intent || null };
     if (e.skipped) return { ...testa, saltato: e.skipReason === 'sostituito' ? 'Sostituito.' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo.' : 'Esercizio saltato.', riprendi: e.skipReason === 'sostituito' ? null : () => { muta(S, e.id, (x) => ({ ...x, skipped: false, skipReason: '' })); S.attiva ||= serieDaFare(S.w); ridisegna(); } };
+    // l'ultima volta sta nella stessa riga della serie di oggi; se le serie erano di più, o a seduta chiusa, si scrive in una riga sola
+    const scorse = last ? { righe: last.sets, dx: last.sets.filter((x) => x.side === 'dx'), sx: last.sets.filter((x) => x.side === 'sx') } : null; const sc = (x) => setText({ ...x, side: null }, e.measure);
+    const primaDi = (u, i) => { if (!scorse || !i) return null; const lato = u.righe[0].side; if (!scorse.dx.length && !scorse.sx.length) return scorse.righe[i - 1] ? sc(scorse.righe[i - 1]) : null; const [a, b] = [scorse.dx[i - 1], scorse.sx[i - 1]].map((x) => (x ? sc(x) : null)); return u.coppia ? (scorse.dx[i - 1] && scorse.sx[i - 1] ? dueLati(scorse.dx[i - 1], scorse.sx[i - 1], e.measure) : a || b) : lato === 'sx' ? b : a; };
+    const colonna = in_corso && !!scorse && unita.filter((u) => !u.warmup).length >= Math.max(scorse.dx.length, scorse.sx.length, scorse.dx.length || scorse.sx.length ? 0 : scorse.righe.length);
     let lav = 0; let risc = 0; const nRisc = unita.filter((u) => u.warmup).length;
     const serie = unita.map((u) => {
       const i = u.warmup ? null : ++lav; const k = u.warmup ? ++risc : 0; if ((!in_corso || e.stopped) && !u.righe.some((r) => r.done)) return null;
       const s = u.righe[0]; const ok = unitaFatta(u); const lasciata = !u.warmup && unitaLasciata(u); const attiva = u.righe.some((z) => z.id === S.attiva); const testo = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(s, e.measure); const nome = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i}`;
-      return { id: s.id, segno: u.warmup ? 'R' : lasciata ? '–' : String(i), fatta: ok, riscaldamento: !!u.warmup, attiva, lasciata, testo, dettagli: [effortText(s), s.leggera ? 'leggera' : s.libera ? 'libera' : null, lasciata ? 'non svolta' : null, u.righe.some((r) => r.flag) ? 'disagio' : null].filter(Boolean).join(' · ') || null, nome: `${nome}, ${attiva ? 'in corso' : ok ? 'svolta' : lasciata ? 'non svolta' : 'da fare'}: ${testo}`, azione: () => vai(s.id) };
+      return { id: s.id, segno: u.warmup ? 'R' : lasciata ? '–' : String(i), fatta: ok, riscaldamento: !!u.warmup, attiva, lasciata, testo: u.coppia && colonna ? dueLati(u.righe.find((r) => r.side === 'dx') || s, u.righe.find((r) => r.side === 'sx') || s, e.measure, true) : testo, prima: colonna ? primaDi(u, i) : null, dettagli: [effortText(s), s.leggera ? 'leggera' : s.libera ? 'libera' : null, lasciata ? 'non svolta' : null, u.righe.some((r) => r.flag) ? 'disagio' : null].filter(Boolean).join(' · ') || null, nome: `${nome}, ${attiva ? 'in corso' : ok ? 'svolta' : lasciata ? 'non svolta' : 'da fare'}: ${testo}${colonna && primaDi(u, i) ? `. L'ultima volta ${primaDi(u, i)}` : ''}`, azione: () => vai(s.id) };
     });
-    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieRaggruppate(last.sets, e.measure), quando: formatDate(last.date) } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' && e.caricoProposto.decisione.domanda?.tipo !== 'non-finito' ? { testo: e.caricoProposto.decisione.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
+    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieBreve(last.sets, e.measure), quando: formatDate(last.date), breve: formatShort(last.date), colonna: colonna || null, perLato: unita.some((u) => u.coppia) || null } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' && e.caricoProposto.decisione.domanda?.tipo !== 'non-finito' ? { testo: e.caricoProposto.decisione.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
       riprendi: in_corso && e.stopped ? () => { muta(S, e.id, (x) => ({ ...x, stopped: false })); prossimaDaFare(); ridisegna(); } : null, nuova: in_corso && !e.stopped ? () => nuovaSerie(e) : null, riscalda: in_corso && !e.stopped && !unita.some((u) => !u.warmup && unitaFatta(u)) && riscaldamentoPossibile(e, ex) ? () => riscaldamento(e) : null };
   }
   function chiuso(e) {
     const svolta = ['completata', 'parziale'].includes(w.status); const serie = countedSets(e); const c = conteggioSerie(e); const fatte = visibleSets(e).filter((x) => x.done && !x.warmup).length; const esito = e.skipped || !fatte ? 'saltata' : c.previste && c.fatte < c.previste ? 'parziale' : 'completata';
     let sforzo = null; for (const k of ['rpe', 'rir']) { const v = serie.map((x) => x[k]).filter((x) => x != null); if (v.length) { const [a, b] = [Math.min(...v), Math.max(...v)]; sforzo = `${k.toUpperCase()} ${a === b ? numeroIt(a) : `${numeroIt(a)}–${numeroIt(b)}`}`; break; } }
     const d = svolta && !e.skipped ? confrontoEsercizio({ ...e, workoutId: w.id }, S.altre.filter((x) => isCounted(x) && x.date <= w.date), exMap.get(e.exerciseId)) : null;
-    return { esito, sotto: [serie.length ? [serieRaggruppate(serie, e.measure), sforzo].filter(Boolean).join(' · ') : null, esito === 'saltata' ? (e.skipReason === 'sostituito' ? 'Sostituito' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo' : 'Non fatto') : esito === 'parziale' ? `${c.fatte} di ${c.previste} serie` : null].filter(Boolean).join('\n'), delta: d ? { testo: d.delta, verso: d.verso, nome: d.verso ? `${d.delta} rispetto all'ultima volta` : 'come l\'ultima volta' } : null };
+    return { esito, sotto: [serie.length ? [serieBreve(serie, e.measure), sforzo].filter(Boolean).join(' · ') : null, esito === 'saltata' ? (e.skipReason === 'sostituito' ? 'Sostituito' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo' : 'Non fatto') : esito === 'parziale' ? `${c.fatte} di ${c.previste} serie` : null].filter(Boolean).join('\n'), delta: d ? { testo: d.delta, verso: d.verso, nome: d.verso ? `${d.delta} rispetto all'ultima volta` : 'come l\'ultima volta' } : null };
   }
 
   // ---- menu
@@ -274,7 +288,7 @@ function fase(ctx, S) {
 
 function riepilogo(S) {
   const { w, exMap } = S; const svolta = ['completata', 'parziale'].includes(w.status); const cs = conteggioSeduta(w); const sum = workoutSummary(w); const rec = svolta ? workoutRecords(S.altre.concat([w]), w) : [];
-  return [svolta ? B.evidenza(B.misure(B.misura('Serie svolte', cs.fatte, cs.previste ? `/ ${cs.previste}` : null, 'gym'), B.misura('Durata', w.durationMin || null, 'min', 'tempo'), B.misura('Volume', sum.volume ? kgFmt(Math.round(sum.volume)) : null, 'kg', 'volume'), B.misura('Sforzo', w.sessionRpe || null, '/ 10', 'sforzo')), B.muscoli(gradini(muscoliSvolti([w], exMap, w.date, w.date).muscoli), { piccola: true })) : null,
+  return [svolta ? { ...B.misure(B.misura('Serie svolte', cs.fatte, cs.previste ? `/ ${cs.previste}` : null, 'gym'), B.misura('Durata', w.durationMin || null, 'min', 'tempo'), B.misura('Volume', sum.volume ? kgFmt(Math.round(sum.volume)) : null, 'kg', 'volume'), B.misura('Sforzo', w.sessionRpe || null, '/ 10', 'sforzo')), figura: gradini(muscoliSvolti([w], exMap, w.date, w.date).muscoli) } : null,
     rec.length ? B.scheda(B.testata('medaglia', rec.length === 1 ? 'Nuovo record' : 'Nuovi record', { tinta: 'torneo' }), B.lista(rec.map((r) => ({ titolo: r.name, sotto: `prima ${kgFmt(r.prev)} kg`, valore: `${kgFmt(r.load)} kg` })))) : null,
     w.note ? B.scheda(B.testo('Note'), B.testo(w.note, 'corpo')) : null, w.skipReason ? B.scheda(B.testo('Motivo'), B.testo(w.skipReason, 'corpo')) : null, w.movedTo ? B.scheda(B.testo(`Seduta spostata al ${formatDate(w.movedTo, { weekday: true })}.`, 'corpo')) : null, w.entries.length ? { tipo: 'titolo', titolo: 'Esercizi', testo: svolta ? 'dall\'ultima volta' : null } : null].filter(Boolean);
 }
@@ -297,7 +311,7 @@ const esitoSeduta = (ctx, S) => ctx.foglio((c) => {
     S.attiva = null; S.annulla = null; ctx.avviso(saltata ? 'Seduta segnata come saltata' : 'Seduta salvata'); allineaSalute(ctx, w.id); ctx.segnala('seduta-chiusa', { esito: st.esito }); return c.chiudi(true);
   };
   return { ...B.barra(in_corso ? 'Com\'è andata?' : 'Esito della seduta', { guardia: true, salva: finisci }), blocchi: [{ ...B.sforzo(st.rpe, (v) => { st.rpe = v; }, { nome: 'Sforzo della seduta da 1 a 10' }), spento: saltata || null }, { ...B.lista(B.numero('Durata (min)', { valore: st.durata, passo: 5, min: 5, max: 600, nome: 'Durata in minuti' }, (v) => { st.durata = v; })), spento: saltata || null }, B.testo(st.avviso),
-    B.segmenti([['completata', 'Completata'], ['parziale', 'Parziale'], ['saltata', 'Saltata']], st.esito, (v) => { st.esito = v; c.render(); }, 'Esito della seduta'), B.testo([previste ? `${fatte} serie su ${previste}.` : fatte ? `${fatte} serie.` : null, saltata && fatte > 0 ? 'Con «Saltata» non contano in volume, record e carico: per tenerle scegli «Parziale».' : null].filter(Boolean).join(' ')), B.nota(st.nota, (v) => { st.nota = v || ''; }, { nome: 'Note sulla seduta' })] };
+    B.sezione('Esito', {}, B.segmenti([['completata', 'Completata'], ['parziale', 'Parziale'], ['saltata', 'Saltata']], st.esito, (v) => { st.esito = v; c.render(); }, 'Esito della seduta'), B.testo([previste ? `${fatte} serie su ${previste}.` : fatte ? `${fatte} serie.` : null, saltata && fatte > 0 ? 'Con «Saltata» non contano in volume, record e carico: per tenerle scegli «Parziale».' : null].filter(Boolean).join(' '))), B.nota(st.nota, (v) => { st.nota = v || ''; }, { nome: 'Note sulla seduta' })] };
 });
 
 // ---- «Ho poco tempo»: propone che cosa lasciare, non applica nulla da sola
