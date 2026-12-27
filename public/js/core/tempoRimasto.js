@@ -40,16 +40,16 @@ function rimasta(entries, exMap, { superset, lasciate }) {
   return out;
 }
 
-export function secondiRimasti(entries, exMap, { recuperoPredefinito, superset = new Set(), lasciate = new Map() } = {}) {
+export function secondiRimasti(entries, exMap, { recuperoPredefinito, ritmo = 1, superset = new Set(), lasciate = new Map() } = {}) {
   const exercises = rimasta(entries, exMap, { superset, lasciate });
   if (!exercises.length) return 0;
-  return durataSeduta({ exercises }, exMap, { recuperoPredefinito, riscaldamento: false }).secondi;
+  return durataSeduta({ exercises }, exMap, { recuperoPredefinito, riscaldamento: false, ritmo }).secondi;
 }
 
-export function pianoTempo(entries, exMap, { minuti, recuperoPredefinito } = {}) {
+export function pianoTempo(entries, exMap, { minuti, recuperoPredefinito, ritmo = 1 } = {}) {
   const superset = new Set();
   const lasciate = new Map();
-  const stima = () => secondiRimasti(entries, exMap, { recuperoPredefinito, superset, lasciate });
+  const stima = () => secondiRimasti(entries, exMap, { recuperoPredefinito, ritmo, superset, lasciate });
   const prima = stima();
   const limite = minuti * 60;
   let ora = prima;

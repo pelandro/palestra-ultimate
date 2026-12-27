@@ -2,6 +2,7 @@
 // Tre cose distinte, sempre con data, origine e affidabilità; nessuna scrive nello storico (tutto si ricalcola).
 // Non si inventa mai un massimale: senza dati sufficienti il carico resta un criterio (RPE/RIR) e lo si dice.
 import { isCounted, countedSets, isWrittenLoad, e1rmSerie, e1rm as epley, lastWorkingLoad, rpeSerie } from './calc.js';
+import { serieSospette } from './normalizza.js';
 import { daysBetween, formatDate } from './dates.js';
 import { p } from './parametri.js';
 
@@ -26,10 +27,7 @@ export function passoPer(exercise, settings = {}) {
   return solo() ? p('carico.passoManubriKg') : p('carico.passoKg');
 }
 
-// Esercizi che si fanno con un manubrio per mano: il campo lo dice («kg per manubrio»), così non si scrive il totale.
-// Solo quelli dove non c'è dubbio; negli altri il numero resta quello che scrivi.
-const DUE_MANUBRI = new Set(['db_bench_press', 'db_shoulder_press', 'incline_db_press', 'db_fly', 'db_curl', 'hammer_curl', 'incline_db_curl', 'lateral_raise', 'arnold_press']);
-export const unitaCarico = (exerciseId) => (DUE_MANUBRI.has(exerciseId) ? 'kg per manubrio' : 'kg');
+export { unitaCarico, cambiaManubri, MANUBRI_DA_DIRE } from './normalizza.js';
 
 export function arrotonda(kg, passo) {
   if (!(kg > 0) || !(passo > 0)) return null;
@@ -41,9 +39,10 @@ export function arrotonda(kg, passo) {
 // Per ogni seduta svolta, la migliore stima delle sue serie di lavoro (riscaldamento escluso, solo carichi scritti).
 // `side`: per i lavori unilaterali si può chiedere un solo lato; se quel lato non ha dati si usano entrambi.
 export function stimePerSeduta(workouts, exerciseId, { side = null } = {}) {
+  const sospette = serieSospette(workouts, exerciseId);
   const raccolte = [...workouts].filter(isCounted).sort(byDate).map((w) => ({
     w,
-    tutte: (w.entries || []).filter((e) => e.exerciseId === exerciseId).flatMap(countedSets).filter(isWrittenLoad),
+    tutte: (w.entries || []).filter((e) => e.exerciseId === exerciseId).flatMap(countedSets).filter((s) => isWrittenLoad(s) && !sospette.has(s.id)),
   }));
   const conLato = side ? raccolte.filter((r) => r.tutte.some((s) => s.side === side)) : [];
   const usa = side && conLato.length ? conLato.map((r) => ({ ...r, tutte: r.tutte.filter((s) => s.side === side) })) : raccolte;
@@ -54,7 +53,7 @@ export function stimePerSeduta(workouts, exerciseId, { side = null } = {}) {
       const est = e1rmSerie(s);
       if (est && (!best || est.value > best.est.value)) best = { est, s };
     }
-    if (best) out.push({ date: w.date, workoutId: w.id, e1rm: best.est.value, affidabilita: best.est.affidabilita, load: best.s.load, reps: best.s.reps, rir: best.est.rir, sforzoNoto: best.est.sforzoNoto });
+    if (best) out.push({ date: w.date, workoutId: w.id, e1rm: best.est.value, affidabilita: best.est.affidabilita, load: best.s.load, reps: best.s.reps, rir: best.est.rir, repsEff: best.est.repsEff, sforzoNoto: best.est.sforzoNoto });
   }
   return out;
 }
@@ -77,7 +76,16 @@ function stimaDa(sedute, today) {
   const date = ultime[ultime.length - 1].date;
   const datata = !!today && daysBetween(date, today) > p('stima.giorniDatata');
   if (datata) liv = Math.max(1, liv - 1);
-  return { value: round1(value), date, n, affidabilita: livello(liv), datata, sedute: ultime.map((x) => ({ date: x.date, e1rm: x.e1rm })) };
+  return { value: round1(value), ...margineStima(value, ultime), date, n, affidabilita: livello(liv), datata, sedute: ultime.map((x) => ({ date: x.date, e1rm: x.e1rm })) };
+}
+
+// Quanto può sbagliare la stima, in chili tondi: il numero da solo sembra più preciso di quanto sia. Cresce con le ripetizioni
+// (più si è lontani da una ripetizione sola, più le persone differiscono), senza sforzo registrato e con una seduta sola.
+function margineStima(value, sedute) {
+  const eff = mediana(sedute.map((x) => x.repsEff));
+  const senzaSforzo = sedute.filter((x) => !x.sforzoNoto).length > sedute.length / 2;
+  const pct = p('stima.margineBasePct') + p('stima.marginePerRipPct') * Math.max(0, eff - 1) + (senzaSforzo ? p('stima.margineSforzoIgnotoPct') : 0) + (sedute.length > 1 ? 0 : p('stima.margineSingolaPct'));
+  return { min: Math.round(value * (1 - pct / 100)), max: Math.round(value * (1 + pct / 100)) };
 }
 
 // Storia delle stime: com'era la stima dopo ogni seduta (si ricalcola dallo storico, che non cambia mai).
@@ -193,7 +201,7 @@ export function istantanea(rif) {
   return {
     ultimo: rif.ultimo ? { kg: rif.ultimo.load, reps: rif.ultimo.reps, rpe: rif.ultimo.rpe, data: rif.ultimo.date } : null,
     prova: rif.prova ? { kg: rif.prova.kg, reps: rif.prova.reps, data: rif.prova.date, datata: rif.prova.datata, e1rm: rif.prova.e1rm } : null,
-    stima: rif.stima ? { e1rm: rif.stima.value, data: rif.stima.date, sedute: rif.stima.n, affidabilita: rif.stima.affidabilita, datata: rif.stima.datata } : null,
+    stima: rif.stima ? { e1rm: rif.stima.value, data: rif.stima.date, sedute: rif.stima.n, affidabilita: rif.stima.affidabilita, datata: rif.stima.datata, min: rif.stima.min, max: rif.stima.max } : null,
     riferimento: rif.e1rm != null ? { fonte: rif.fonte, e1rm: rif.e1rm, data: rif.date, affidabilita: rif.affidabilita, datato: rif.datato, note: rif.note } : null,
     note: rif.note || [],
   };

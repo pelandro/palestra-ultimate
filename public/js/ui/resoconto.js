@@ -75,9 +75,9 @@ export async function view(ctx, { id, query }) {
         punti.length >= 2 ? null : h('div', { class: 'big' }, fmtN(r.volume.serie, 0), h('small', null, ' serie di lavoro')),
         punti.length >= 2 ? null : h('p', { class: 'foot mt-1' }, `${fmtN(r.volume.serieASettimana)} a settimana`),
         punti.length >= 2 ? h('div', { class: 'mt-2' }, barChart(punti, { unit: 'serie', avg: r.volume.serieASettimana, summary: { k: 'Media a settimana', v: fmtN(r.volume.serieASettimana), unit: 'serie', d: `${fmtN(r.volume.serie, 0)} serie di lavoro in tutto` }, describe: 'Serie di lavoro per settimana' })) : null,
-        // per gruppo: barre orizzontali dalla stessa base (prima solo numeri in colonna, difficili da confrontare)
-        r.volume.gruppi.length ? h('div', { class: 'mt-4' }, h('div', { class: 'fs-foot fw-6 muted' }, 'Serie a settimana per gruppo'),
-          barreOrizzontali(r.volume.gruppi.slice(0, 8).map((g) => ({ nome: g.nome, valore: g.serieASettimana, testo: fmtN(g.serieASettimana) })), { describe: 'Serie a settimana per gruppo muscolare' })) : null,
+        // per muscolo: barre orizzontali dalla stessa base (prima solo numeri in colonna, difficili da confrontare)
+        r.volume.muscoli.length ? h('div', { class: 'mt-4' }, h('div', { class: 'fs-foot fw-6 muted' }, 'Serie a settimana per muscolo'),
+          barreOrizzontali(r.volume.muscoli.slice(0, 8).map((g) => ({ nome: g.nome, valore: g.serieASettimana, testo: fmtN(g.serieASettimana) })), { describe: 'Serie a settimana per muscolo' })) : null,
       ));
       const f = r.sforzo;
       blocchi.push(h('div', { class: 'card' }, cardHead('fiamma', 'Sforzo medio', { tint: 't-torneo' }),
@@ -86,7 +86,7 @@ export async function view(ctx, { id, query }) {
     }
     // esercizi
     if (r.esercizi.length) {
-      blocchi.push(section('Esercizi', { info: 'Per ogni esercizio il valore migliore della prima e dell\'ultima seduta del periodo, sempre con la stessa misura: il carico più alto in kg, le ripetizioni della serie migliore o la durata più lunga. A destra la differenza.' }, elencoConResto(r.esercizi.map(righeEsercizio), 'Mostra tutti', 8),
+      blocchi.push(section('Esercizi', { info: 'Per ogni esercizio la media delle prime tre e delle ultime tre sedute del periodo (con meno di sei sedute se ne usano meno), così una giornata buona o storta non cambia il risultato. Sempre con la stessa misura: il carico più alto in kg, le ripetizioni della serie migliore o la durata più lunga. A destra la differenza.' }, elencoConResto(r.esercizi.map(righeEsercizio), 'Mostra tutti', 8),
         r.eserciziSaltati.length ? groupF(`Saltati sempre: ${r.eserciziSaltati.map((x) => x.nome).join(', ')}.`) : null));
     }
     // test

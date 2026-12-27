@@ -1,3 +1,4 @@
+import { NOTA_CORREZIONE } from '../core/correzioneSerie.js';
 import { controlliProgramma } from '../core/qualitaProgramma.js';
 import { elencoControlli } from './controlli.js';
 // Pezzi di interfaccia della programmazione: massimali (provato, stimato, ultimo usato), motivazione di una proposta,
@@ -5,14 +6,15 @@ import { elencoControlli } from './controlli.js';
 import { h, icon, cell, list, section, groupF, groupH, openSheet, sheetBar, notice } from './kit.js';
 import { formatDate, dateStr, addDays, weekStart } from '../core/dates.js';
 import { kgFmt } from '../core/calc.js';
-import { GRUPPI, CATEGORIE } from '../core/catalog.js';
+import { CATEGORIE } from '../core/catalog.js';
 import { volumePrevisto, volumeSvolto, volumeSettimane, volumePrevistoSettimana, previsteVsSvolte } from '../core/volume.js';
 import { conflittiCalendario, faseDelGiorno, gareVicine } from '../core/fase.js';
 import { adattamentoScheda } from '../core/adattamento.js';
-import { volumeFrazionario } from '../core/muscoli.js';
+import { TITOLI_DECISIONE } from '../core/stallo.js';
+import { MUSCOLI } from '../core/muscoli.js';
 import { volumeSostenuto } from '../core/sostenuto.js';
 import { apriSettimana } from './settimana.js';
-import { mappaVolume } from './mappaMuscoli.js';
+import { mappaVolume, NOTA_SCHEDA } from './mappaMuscoli.js';
 import { barreOrizzontali } from './chart.js';
 import { planInRange } from '../core/pianificazione.js';
 
@@ -33,8 +35,8 @@ export function blocchiRiferimento(snap) {
   if (snap.stima) {
     celle.push(cell({
       title: 'Massimale stimato', chevron: false,
-      sub: `dalle ultime ${snap.stima.sedute} ${snap.stima.sedute === 1 ? 'seduta' : 'sedute'} (${formatDate(snap.stima.data)}) · affidabilità ${livello[snap.stima.affidabilita]}${snap.stima.datata ? ' · datata' : ''}${guida === 'stima' ? ' · guida i calcoli' : ''}`,
-      value: kg(snap.stima.e1rm),
+      sub: `${snap.stima.min ? `tra ${snap.stima.min} e ${snap.stima.max} kg · ` : ''}dalle ultime ${snap.stima.sedute} ${snap.stima.sedute === 1 ? 'seduta' : 'sedute'} (${formatDate(snap.stima.data)}) · affidabilità ${livello[snap.stima.affidabilita]}${snap.stima.datata ? ' · datata' : ''}${guida === 'stima' ? ' · guida i calcoli' : ''}`,
+      value: `circa ${kg(Math.round(snap.stima.e1rm))}`,
     }));
   }
   if (snap.ultimo) {
@@ -48,7 +50,7 @@ export function blocchiRiferimento(snap) {
   return list(...celle);
 }
 
-export const NOTA_RIFERIMENTI = 'Il massimale testato è un dato misurato (da una prova di forza). Quello stimato è un calcolo dalle serie normali, con la riserva indicata da RPE o RIR: è una stima, mai un massimale. Conta la fonte più recente e affidabile; nessun valore è definitivo e puoi sempre cambiare il carico a mano.';
+export const NOTA_RIFERIMENTI = 'Il massimale testato è un dato misurato (da una prova di forza). Quello stimato è un calcolo dalle serie normali, con la riserva indicata da RPE o RIR: è una stima, mai un massimale, e il vero valore può stare ovunque tra i due numeri scritti accanto. Conta la fonte più recente e affidabile; nessun valore è definitivo e puoi sempre cambiare il carico a mano.';
 
 // Perché l'app propone quel carico: decisione dalle sedute, calcolo dal massimale, riferimenti e fase.
 export function spiegaProposta(entry, { nome } = {}) {
@@ -57,7 +59,7 @@ export function spiegaProposta(entry, { nome } = {}) {
   openSheet((close) => {
     const corpo = [];
     if (c.decisione) {
-      const titolo = { aumenta: 'Pronto per salire', riduci: 'Meglio scendere', mantieni: 'Resta a questo carico', varia: 'Fermo da qualche seduta', rientro: 'Riparti con calma', chiedi: 'Perché lo salti?' }[c.decisione.azione] || 'Decisione';
+      const titolo = TITOLI_DECISIONE[c.decisione.azione] || 'Decisione';
       corpo.push(section('Dalle tue sedute', {}, h('div', { class: 'card' }, h('div', { class: 'fw-6' }, titolo), h('p', { class: 'mt-2', style: 'line-height:1.45' }, c.decisione.motivo),
         c.decisione.dettagli?.length ? h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, c.decisione.dettagli.map((d) => h('li', null, d))) : null)));
     }
@@ -76,9 +78,16 @@ export function spiegaProposta(entry, { nome } = {}) {
   }, { label: 'Perché questa proposta' });
 }
 
+// Perché cambiare le serie rimaste di oggi: che cosa ha detto la prima serie e quanto ci si può fidare.
+export function spiegaCorrezione(o, nome) {
+  openSheet((close) => h('div', null, sheetBar(nome, { onClose: close }),
+    section('Dopo la prima serie', {}, h('div', { class: 'card' }, h('p', { style: 'line-height:1.45' }, o.motivo), h('ul', { class: 'foot pl-4', style: 'margin:var(--sp-2) 0 0' }, o.dati.map((d) => h('li', null, d))))),
+    notice('info', NOTA_CORREZIONE)), { label: 'Perché questa correzione' });
+}
+
 // ---------------------------------------------------------------- scheda: volume della settimana tipo e controlli
 
-// Settimana scorsa gruppo per gruppo: serie svolte e, se la scheda ha dei giorni, previste a confronto.
+// Settimana scorsa muscolo per muscolo: serie svolte e, se la scheda ha dei giorni, previste a confronto.
 async function settimanaScorsa(repo, exMap, fmt) {
   const scorsa = addDays(weekStart(dateStr()), -7);
   const workouts = await repo.listWorkouts();
@@ -86,18 +95,15 @@ async function settimanaScorsa(repo, exMap, fmt) {
   if (!fatto.sedute) return null;
   const prevista = volumePrevistoSettimana(await repo.listProgramsFull(), exMap, scorsa, workouts);
   const conPrevisto = prevista.serie > 0;
-  const righe = previsteVsSvolte(conPrevisto ? prevista : { gruppi: {} }, fatto).filter((r) => r.previste > 0 || r.svolte > 0 || r.indirette > 0);
+  const righe = previsteVsSvolte(conPrevisto ? prevista : { muscoli: {} }, fatto);
   // (0.44.0) barre orizzontali: la traccia grigia è il previsto, la barra piena lo svolto (prima solo «33 su 45» in colonna)
   const barre = barreOrizzontali(righe.map((r) => ({
-    nome: GRUPPI[r.gruppo] || (r.gruppo === 'altro' ? 'Altro' : r.gruppo),
-    valore: r.svolte,
-    previsto: conPrevisto ? r.previste : undefined,
+    nome: MUSCOLI[r.muscolo], valore: r.svolte, previsto: conPrevisto ? r.previste : undefined,
     testo: conPrevisto ? `${fmt(r.svolte)} su ${fmt(r.previste)}` : fmt(r.svolte),
-    sub: conPrevisto ? (r.diff < 0 ? `${fmt(-r.diff)} in meno` : r.diff > 0 ? `${fmt(r.diff)} in più` : 'come previsto') + (r.indirette ? ` · + ${fmt(r.indirette)} indirette` : '') : (r.indirette ? `+ ${fmt(r.indirette)} indirette` : undefined),
-  })), { describe: 'Serie svolte e previste la settimana scorsa, per gruppo' });
+  })), { describe: 'Serie svolte e previste la settimana scorsa, per muscolo' });
   const testa = h('div', { class: 'row between' }, h('div', null, h('div', { class: 'big' }, fmt(fatto.serie), conPrevisto ? h('small', null, ` su ${fmt(prevista.serie)} serie`) : h('small', null, ' serie')),
     h('p', { class: 'foot mt-1' }, `${fatto.sedute} ${fatto.sedute === 1 ? 'seduta' : 'sedute'} · riscaldamento escluso${fatto.riscaldamento ? ` (${fatto.riscaldamento} serie)` : ''}`)));
-  return section('Settimana scorsa: svolte e previste', { info: 'Serie dirette svolte su quelle previste dalla scheda per quella settimana: la traccia grigia è il previsto, la barra piena lo svolto. Una seduta saltata non si recupera: si riparte dalla successiva.' }, h('div', { class: 'card' }, testa, barre),
+  return section('Settimana scorsa: svolte e previste', { info: ['La traccia grigia è il previsto dalla scheda per quella settimana, la barra piena lo svolto. Una seduta saltata non si recupera: si riparte dalla successiva.', NOTA_SCHEDA] }, h('div', { class: 'card' }, testa, barre),
     conPrevisto ? null : groupF('Quella settimana la scheda non prevedeva sedute (nessun giorno scelto, oppure non era la scheda attuale): si mostrano solo le serie svolte.', { visibile: true }));
 }
 
@@ -106,25 +112,23 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
   const { repo } = ctx;
   const out = [];
   const vol = volumePrevisto(v, exMap);
-  const gruppi = Object.entries(vol.gruppi).filter(([, g]) => g.dirette > 0 || g.indirette > 0).sort((a, b) => b[1].dirette - a[1].dirette);
-  if (gruppi.length) {
+  if (vol.serie > 0) {
     const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
-    const barre = barreOrizzontali(gruppi.map(([k, g]) => ({ nome: GRUPPI[k] || (k === 'altro' ? 'Altro' : k), valore: g.dirette, testo: fmt(g.dirette), sub: g.indirette ? `+ ${fmt(g.indirette)} indirette, da altri esercizi` : undefined })), { describe: 'Serie dirette previste in una settimana, per gruppo' });
+    const muscoli = Object.entries(vol.muscoli).sort((a, b) => b[1] - a[1]);
     const cap = Object.entries(vol.capacita).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${CATEGORIE[k] || k} ${fmt(n)}`).join(' · ');
-    const extra = [];
-    if (vol.contattiPlio) extra.push(cell({ title: 'Contatti pliometrici', value: String(vol.contattiPlio), sub: 'ripetizioni di salto in una settimana, tutti i lati', chevron: false }));
+    // (0.62) un solo conteggio: prima due sezioni di seguito («Volume» con serie dirette e indirette, «Muscoli» con le frazionarie) davano numeri diversi
+    out.push(section('Volume della settimana tipo', { info: [NOTA_SCHEDA, 'Nei lavori unilaterali le serie sono per lato. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.'] },
+      muscoli.length ? h('div', { class: 'card' }, mappaVolume(vol.muscoli, { nota: null, tabella: false }), h('div', { class: 'fs-foot fw-6 muted mt-3' }, 'Serie a settimana per muscolo'),
+        barreOrizzontali(muscoli.map(([m, n]) => ({ nome: MUSCOLI[m], valore: n, testo: fmt(n) })), { describe: 'Serie previste in una settimana, per muscolo' })) : null,
+      vol.contattiPlio ? list(cell({ title: 'Contatti pliometrici', value: String(vol.contattiPlio), sub: 'ripetizioni di salto in una settimana, tutti i lati', chevron: false })) : null,
+      h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`)));
     const scorsaBlocco = prog.isCurrent ? await settimanaScorsa(repo, exMap, fmt) : null;
-    out.push(section('Volume della settimana tipo', { info: 'Serie dirette per gruppo muscolare, previste dalla scheda. Nei lavori unilaterali sono per lato; il riscaldamento non è incluso. Le serie «indirette» sono quelle di altri esercizi che coinvolgono anche quel gruppo (per esempio le tirate per le braccia) e non si sommano alle dirette. Non c\'è un volume giusto per tutti: dipende da obiettivo, fase e recupero.' }, h('div', { class: 'card' }, h('div', { class: 'fs-foot fw-6 muted' }, 'Serie dirette a settimana'), barre), extra.length ? list(...extra) : null, h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, `Per capacità: ${cap}.`),
-      ));
     if (scorsaBlocco) out.push(scorsaBlocco);
-    // mappa dei muscoli della settimana tipo (serie frazionarie): un altro modo di leggere lo stesso volume
-    const mappa = mappaVolume(volumeFrazionario(v, exMap).muscoli);
-    if (mappa) out.push(section('Muscoli della settimana tipo', {}, h('div', { class: 'card' }, mappa)));
   }
   const workouts = await repo.listWorkouts();
   const settings = await repo.getSettings();
   const profilo = await repo.getProfile();
-  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, dateStr()), misure: { oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) } });
+  const controlli = controlliProgramma({ version: v, exMap, profile: profilo, settimane: volumeSettimane(workouts, exMap, dateStr(), 6), ignorati: prog.controlliIgnorati || [], recuperoPredefinito: settings.restDefaultSec, sostenuto: volumeSostenuto(workouts, exMap, dateStr()), misure: { ritmo: (await repo.tempi()).ritmo, oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) } });
   // coincidenze con il calendario nelle prossime due settimane (solo per la scheda attuale): forza pesante e campo nello stesso giorno
   if (prog.isCurrent) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);
@@ -146,7 +150,7 @@ export async function sezioniScheda(ctx, prog, v, exMap) {
     const pf = (await repo.listProgramsFull()).find((x) => x.id === prog.id);
     const events = await repo.listEvents();
     const fase = faseDelGiorno({ today: dateStr(), events, workouts, recovery: await repo.listRecovery() });
-    const ad = adattamentoScheda({ program: pf, workouts, exMap, profile: profilo, today: dateStr(), fase });
+    const ad = adattamentoScheda({ program: pf, workouts, exMap, profile: profilo, today: dateStr(), fase, events, settings: await repo.getSettings() });
     const righe = [
       ...ad.segnali.map((x) => cell({ icon: 'info', tint: 't-info', title: x.testo, sub: `${x.perche} · ${x.affidabilita}`, chevron: false })),
       ...ad.proposte.map((x) => cell({ icon: 'lampadina', tint: 't-ultimate', title: `Proposta: ${x.testo}`, sub: `${x.perche} · ${x.affidabilita}`, ...(x.id === 'leggera' ? { onClick: () => apriSettimana(ctx, { leggera: true }) } : { chevron: false }) })),

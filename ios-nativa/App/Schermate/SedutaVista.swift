@@ -209,13 +209,15 @@ struct PannelloSerie: View {
         }
         .toolbar { if compatto { ToolbarItemGroup(placement: .keyboard) { Button("Chiudi") { campo = nil }; Spacer(); if p["fatto"].esiste { Button("Fatta") { campo = nil; fatta() }.fontWeight(.bold) } } } }
     }
+    // «Prossime serie» e «Solo per oggi» (correzione dopo la prima serie) si leggono per esteso; per l'obiettivo basta il bersaglio.
+    private func dettoObiettivo(_ o: String) -> String { let t = p["obiettivo"]["titolo"].testo ?? "Obiettivo"; return t == "Obiettivo" ? o : "\(t): \(o)" }
     private func obiettivo(_ o: String) -> some View {
         HStack(spacing: 2) {
             Button { tocca(p["obiettivo"][p["obiettivo"]["applica"].esiste ? "applica" : "perche"]) } label: {
-                HStack(spacing: 5) { Image(systemName: p["obiettivo"]["gia"].acceso ? "checkmark" : "target"); Text(o).monospacedDigit() }.font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(Color.gym).padding(.horizontal, 12).frame(minHeight: 36).background(Color.luceGym.opacity(0.18), in: Capsule())
+                HStack(spacing: 5) { Image(systemName: p["obiettivo"]["gia"].acceso ? "checkmark" : "target"); Text(dettoObiettivo(o)).monospacedDigit() }.font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(Color.gym).padding(.horizontal, 12).frame(minHeight: 36).background(Color.luceGym.opacity(0.18), in: Capsule())
             }
-            .buttonStyle(.plain).accessibilityLabel("Obiettivo \(o)\(p["obiettivo"]["applica"].esiste ? ": tocca per scriverlo nelle serie" : "")")
-            Button { tocca(p["obiettivo"]["perche"]) } label: { Image(systemName: "info.circle").foregroundStyle(Color.testo2).frame(width: 36, height: 44) }.buttonStyle(.plain).accessibilityLabel("Perché questo obiettivo")
+            .buttonStyle(.plain).accessibilityLabel("\(p["obiettivo"]["titolo"].testo ?? "Obiettivo") \(o)\(p["obiettivo"]["applica"].esiste ? ": tocca per scriverlo nelle serie" : "")")
+            if p["obiettivo"]["perche"].esiste { Button { tocca(p["obiettivo"]["perche"]) } label: { Image(systemName: "info.circle").foregroundStyle(Color.testo2).frame(width: 36, height: 44) }.buttonStyle(.plain).accessibilityLabel("Perché questo obiettivo") }
         }
     }
     private func domanda(_ t: String) -> some View {

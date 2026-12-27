@@ -31,7 +31,7 @@ export async function editor(ctx, { id }) {
     if (id && !es) return { titolo: 'Scheda', blocchi: [B.vuoto('info', 'Scheda non trovata')] };
     const g = es ? null : bozza; bozza = null;
     const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])); const oggi = dateStr();
-    Object.assign(st, { es, exMap, guidata: !!g, toccata: !!g, perche: new Map(Object.entries(g?.perche || {})), profilo: await repo.getProfile(), rec: (await repo.getSettings()).restDefaultSec, sostenuto: volumeSostenuto(await repo.listWorkouts(), exMap, oggi), misure: { oggi, gare: gareVicine(await repo.listEvents(), oggi) },
+    Object.assign(st, { es, exMap, guidata: !!g, toccata: !!g, perche: new Map(Object.entries(g?.perche || {})), profilo: await repo.getProfile(), rec: (await repo.getSettings()).restDefaultSec, sostenuto: volumeSostenuto(await repo.listWorkouts(), exMap, oggi), misure: { ritmo: (await repo.tempi()).ritmo, oggi, gare: gareVicine(await repo.listEvents(), oggi) },
       d: es ? { name: es.name, goal: es.goal, sessions: JSON.parse(JSON.stringify(es.active.sessions)) } : g ? JSON.parse(JSON.stringify(g.draft)) : { name: '', goal: '', sessions: [emptySession(0, 'Seduta A')] },
       salvate: new Map((es?.active.sessions || []).flatMap((s) => s.exercises.map((pe) => [pe.id, JSON.parse(JSON.stringify(pe))]))) });
     st.chiuse = es && st.d.sessions.length > 1 ? st.d.sessions.slice(1).map((s) => s.id) : [];

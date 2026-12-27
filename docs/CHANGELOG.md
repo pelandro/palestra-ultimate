@@ -1,5 +1,96 @@
 # Cronologia delle modifiche
 
+## 0.68.0
+
+La scheda che segue l'anno: controllo completo di come cambia con il passare dei mesi, confrontata con gli studi raccolti.
+
+- **Stagione**: quando inizia la stagione l'app propone «Scheda da stagione»: stessi esercizi e carichi, meno serie e meno salti. Quando finisce, le serie tornano. In pausa scende lo sforzo.
+- **In stagione restare uguali va bene**: niente più rimedi contro gli stalli mentre stai mantenendo, salvo per i muscoli che vuoi far crescere.
+- **La forza resta forza**: un esercizio pesante portato a ripetizioni più alte torna alla sua fascia dopo un blocco.
+- **Niente avanti e indietro**: una serie appena aggiunta non viene tolta al blocco dopo.
+- **Serie in più solo se c'è posto**: nel tempo della seduta e sotto 20 serie a settimana per muscolo; altrimenti si passa al rimedio seguente.
+- **Non sei più all'inizio**: dopo un anno di sedute vere l'app propone dosi da chi ha esperienza e aggiorna il profilo.
+- **Dopo una pausa**: circa metà delle serie la prima settimana, tre quarti la seconda (prima era solo una serie in meno).
+- Ogni cambio si vede prima, si può spegnere e si annulla. Solo nell'app nativa. Nessun cambio al formato dei dati.
+
+## 0.67.0
+
+Chiedi a parole: scrivi che cosa vuoi e l'app apre la proposta giusta, che cambia solo quello.
+
+- **«Che cosa vuoi cambiare?»** (in Oggi, in alto, e nella scheda): una frase tua o una richiesta già pronta. Muscoli, tempo, giorni, gare, esercizi da cambiare o togliere, stanchezza, obiettivi.
+- **Una domanda sola, se serve**: «Ho 45 minuti» può valere oggi, questa settimana o sempre.
+- **Prima vedi, poi decidi**: ogni proposta mostra che cosa cambia e si annulla. Il resto della scheda resta identico.
+- **Giorni della scheda**: indichi quando puoi e l'app dispone le sedute lontano da partite e campo, spostandone il meno possibile.
+- **Meno lavoro dove basta mantenere**: «meno petto» toglie serie dagli esercizi complementari, mai dai principali.
+- **Troppo complesso?** La richiesta per Claude è già scritta con le tue parole.
+- **Scheda più ordinata**: «Migliora» e «Nuovo blocco» stanno dentro «Che cosa vuoi cambiare?».
+- Solo nell'app nativa. Nessun cambio al formato dei dati.
+
+## 0.66.0
+
+La memoria: l'app guarda che cosa è successo dopo i cambi e impara da ciò che accetti e rifiuti. Tutto si vede e si toglie.
+
+- **Dopo i cambi** (in Progressione): per ogni modifica, che cosa è successo nelle settimane seguenti. «Dopo la modifica è salito di circa il 2%. Prima era fermo. Non è detto che dipenda dalla modifica». Con pochi dati lo dice.
+- **Rimetti com'era**: se dopo un cambio un esercizio scende, la prima proposta è tornare indietro, mai con più lavoro.
+- **Mai due volte lo stesso rimedio**: una serie in più già provata senza risultati lascia il posto al passo seguente.
+- **Preferenze imparate** (Profilo → Impostazioni): lo stesso cambio rifiutato tre volte non torna; «Non mi piace» vale subito. Ogni preferenza si toglie con un tocco. Gli avvisi su cali, stanchezza, fastidi e gare restano.
+- **Creazione guidata**: a parità di scopo vengono prima gli esercizi che con te sono già saliti in più periodi, e la bozza lo dice. Senza storico le schede nuove sono uguali a prima.
+- **Confronta due schede** (in Progressi e in «Com'è andata»): ognuna con le sue sedute.
+- **App nativa**: da questa versione è l'app principale; le schermate della PWA non ricevono più novità.
+- Nessun cambio al formato dei dati: schede, sedute e backup restano come sono.
+
+## 0.65.0
+
+Il calendario guarda avanti: gare, campo e palestra visti insieme per tre settimane. L'app propone, tu decidi.
+
+- **Le prossime settimane** (nel Calendario, solo se c'è una gara o una settimana già modificata): tre righe. Dove cambiare ha senso, un tocco mostra giorni, che cosa cambia, perché e quanto fidarsi, e si applica solo a quella settimana.
+- **Torneo o gara principale**: al posto di «valuta se alleggerire», un piano pronto. «Oggi Seduta A, giovedì Seduta B, venerdì riposo. Circa metà delle serie, stessi carichi». In Oggi compare negli ultimi 7 giorni.
+- **Aggiungi un torneo o una partita**: la sua pagina dice subito che cosa cambierebbe in palestra.
+- **Partita o rientro**: si sposta al massimo la seduta che capita male, e solo se il giorno nuovo è davvero migliore.
+- **Seduta saltata**: l'app dice per quali muscoli resta poco lavoro. Se ha senso propone uno o due scambi, sempre al posto di esercizi meno importanti. Mai serie in più. Se eri stanco, avevi un fastidio o hai giocato, non propone lavoro.
+- **Sposta seduta**: tre giorni consigliati, con ciò che c'è intorno («il giorno dopo sei in campo»). Ogni altra data resta possibile.
+- **Molte sedute saltate**: la proposta segue il motivo che hai scritto (impegni, stanchezza, fastidio).
+- **Corretto**: «Annulla» dopo aver ritoccato una settimana già modificata riporta a quella, non alla scheda.
+- Nessun cambio al formato dei dati: schede, sedute e backup restano come sono.
+
+## 0.64.0
+
+Obiettivi veri: dici che cosa vuoi far crescere e la scheda sposta le serie, spiegando che cosa cede.
+
+- **Muscoli da far crescere o da mantenere** (facoltativo, nel profilo e nella creazione guidata): fino a tre ricevono più serie nello stesso tempo. La bozza dice quanto: «Quadricipiti da 9 a 12 serie a settimana. In cambio…». Senza una scelta le schede nuove sono uguali a prima.
+- **Massa in stagione, se la vuoi**: i muscoli scelti possono ancora crescere, gli altri restano al mantenimento.
+- **Obiettivi che si toccano**: gambe e campo, crescita e velocità, tempo che non basta. Un tocco e l'app dice come li ha tenuti insieme.
+- **«Migliora questa scheda»** (nel dettaglio della scheda): stesse sedute e stessi giorni, al massimo tre cambi con motivo, dati usati, affidabilità e che cosa spostano. Ogni cambio è già stato provato e si può spegnere. Se la scheda va bene, lo dice.
+- **Ogni modifica si annulla**: «Annulla» subito dopo, oppure Storia → «Torna a questa versione».
+- La richiesta a Claude comprende i muscoli scelti.
+- Nessun cambio al formato dei dati: schede, sedute e backup restano come sono.
+
+## 0.63.0
+
+L'app ti segue durante la seduta e impara i tuoi tempi. Tutto resta una proposta: nulla si applica da solo.
+
+- **Dopo la prima serie**: se era molto più dura o molto più facile del previsto, l'app propone un passo in meno o in più per le serie rimaste. Vale solo per oggi: scheda e carico della prossima volta non cambiano. C'è «Annulla».
+- **Durata sui tuoi tempi**: dopo 5 sedute i minuti previsti si correggono su quanto ci metti davvero, in tutte le schermate, nella creazione guidata e in «Ho poco tempo». La spiegazione dice di quanto.
+- **Esercizi che restano sempre indietro**: saltati, sostituiti o mai finiti. L'app chiede se hanno ancora senso e prepara le risposte («Porta a 2 serie», «Fallo prima», «Toglilo», «Tienilo così»). Una domanda per volta.
+- Si può **togliere un esercizio** dalla Progressione: nasce una versione nuova con il motivo, i dati restano.
+- **Corretto**: le tenute proposte secondo la situazione (0.57.0) non comparivano mai con sedute vere, perché le sedute della scheda non venivano contate.
+- Nessun cambio al formato dei dati.
+
+## 0.62.0
+
+Calcoli e giudizi più giusti, uguali in tutte le schermate. Schede, sedute e backup restano come sono: cambia solo come vengono letti.
+
+- **Fermo, in calo o in crescita**: l'app guarda l'andamento delle ultime 8–12 settimane con il suo margine di errore, invece di contare quattro sedute uguali. Chi migliora lentamente non viene più detto fermo. Se non si capisce, lo dice.
+- **Un calo non è uno stallo**: a chi peggiora non si propone mai una serie in più.
+- **Stesso consiglio ovunque**: Oggi, Progressione, seduta e nuovo blocco usano la stessa decisione. Se molti esercizi sono fermi insieme c'è un avviso solo, in cima.
+- **Carichi diversi tra le serie** (80, 90, 100): sale solo la più pesante. **Destra e sinistra con pesi diversi**: sale prima il lato più indietro, l'altro aspetta.
+- **Massimale stimato con il margine**: «circa 107 kg (tra 99 e 114)». Record reale, stima e prestazione isolata sono separati; per la leg press niente stima. Nuovo grafico della forza rispetto al tuo peso.
+- **Valori strani**: se scrivi 1000 al posto di 100 l'app te lo chiede subito. Finché non lo confermi non entra in record e proposte.
+- **Manubri**: dove se ne usano due il volume li conta tutti e due. Per affondi, bulgaro e simili puoi dire «Uso due manubri» dal menu dell'esercizio; le sedute passate non cambiano.
+- **Un solo conteggio delle serie per muscolo** nella scheda, nei progressi, nel resoconto e nella richiesta a Claude.
+- **«Com'è andata»** confronta la media delle prime tre e delle ultime tre sedute: una giornata storta non ribalta il risultato.
+- Soglie provate su atleti inventati (`docs/PROGRAMMAZIONE.md`, «Andamento»): sono scelte dell'app, non regole scientifiche. Nessun cambio al formato dei dati.
+
 ## 0.61.0
 
 Schede nuove più vicine a ciò che dice la ricerca. Le schede già salvate e lo storico **non cambiano**: vale per quelle create da ora con la guida.

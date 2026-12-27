@@ -63,6 +63,11 @@ test('stima corrente: la mediana delle ultime 3 sedute, robusta a una seduta ano
     seduta('2026-10-12', [serie(102.5, 5, { rpe: 8 })]),
     seduta('2026-10-19', [serie(300, 5, { rpe: 8 })]), // refuso: 300 kg
   ];
+  const senza = stimaCorrente(w, 'back_squat', { today: '2026-10-20' });
+  assert.equal(senza.n, 2, 'un valore strano non confermato resta fuori dalla stima');
+  assert.equal(senza.value, 123.3);
+  // se l'utente lo ha confermato conta, ma la mediana non si lascia spostare
+  w[2].entries[0].sets[0].confermata = true;
   const s = stimaCorrente(w, 'back_squat', { today: '2026-10-20' });
   assert.equal(s.n, 3);
   assert.ok(s.value < 130, `la seduta anomala non deve spostare la stima (${s.value})`);

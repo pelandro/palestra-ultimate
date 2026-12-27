@@ -3,6 +3,7 @@ import { testoVariazione } from '../core/progressione.js';
 import { scopiPer, applicaScopo, ritmoDi, durataRitmo } from '../core/isometrie.js';
 import { rigaBlocco } from './blocco.js';
 import { apriNuovoBlocco } from './nuovoBlocco.js';
+import { apriMigliora } from './migliora.js';
 import { h, icon, empty, page, section, list, cell, navButton, segLinks, segmented, toast, openSheet, sheetBar, askConfirm, chooseAction, groupF, groupH, info, apribile, elencoApribile, riga, rigaInterruttore, rigaNumero, tempoBreve, leggiTempo } from './kit.js';
 import { maniglia } from './riordina.js';
 import { replace } from './dom.js';
@@ -52,8 +53,8 @@ async function prossimaSeduta(repo, prog, v) {
     quando: !occ ? 'Prossima' : occ.date === oggi ? 'Oggi' : capitalize(GIORNI_NOMI[isoWeekday(occ.date) - 1]) };
 }
 // Riga di una seduta: nome, quando, quanto dura; a destra «Inizia» (pieno solo sulla prossima).
-function testiSeduta(s, { prossima, exMap, recupero }) {
-  const d = s.exercises.length ? durataSeduta(s, exMap, { recuperoPredefinito: recupero }) : null;
+function testiSeduta(s, { prossima, exMap, tempi }) {
+  const d = s.exercises.length ? durataSeduta(s, exMap, tempi) : null;
   const n = s.exercises.length;
   return { durata: d, testo: [prossima?.id === s.id ? prossima.quando : null, s.weekdays?.length && !(prossima?.id === s.id && prossima.occ && s.weekdays.length === 1) ? giorniTesto(s.weekdays) : null, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`, d ? `≈\u00a0${d.minuti}\u00a0min` : null].filter(Boolean).join(' · ') };
 }
@@ -92,10 +93,10 @@ export async function list_(ctx) {
       const days = [...new Set(v.sessions.flatMap((x) => x.weekdays || []))];
       const prossima = await prossimaSeduta(repo, cur, v);
       const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
-      const recupero = (await repo.getSettings()).restDefaultSec;
+      const tempi = await repo.tempi();
       // (0.48.0) le sedute della scheda attuale si vedono subito, con la prossima in evidenza: un passaggio in meno
       const rigaSeduta = (s) => h('div', { class: `cell seduta-scheda${prossima.id === s.id ? ' prossima' : ''}` },
-        h('a', { class: 'grow', href: `#/schede/${cur.id}?s=${s.id}`, style: 'color:inherit;text-decoration:none;min-height:44px' }, h('div', { class: 't' }, s.name), h('div', { class: 's' }, testiSeduta(s, { prossima, exMap, recupero }).testo)),
+        h('a', { class: 'grow', href: `#/schede/${cur.id}?s=${s.id}`, style: 'color:inherit;text-decoration:none;min-height:44px' }, h('div', { class: 't' }, s.name), h('div', { class: 's' }, testiSeduta(s, { prossima, exMap, tempi }).testo)),
         iniziaBtn(ctx, cur, v, s, prossima));
       // (0.42.0) la scheda si apre toccandola (prima c'era anche «Apri»)
       const elencoAttuale = list(
@@ -115,13 +116,22 @@ export async function list_(ctx) {
 }
 export { list_ as list };
 
-const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata' };
+const ORIGINI = { manuale: 'creata a mano', ai: 'proposta di Claude', importata: 'importata', progressione: 'variazione motivata', ripristino: 'versione ripristinata' };
 
 // Il registro del perché di ogni variazione applicata a una versione (che cosa, da cosa a cosa, quando e per quale motivo).
-function mostraVariazioni(ver, exMap) {
+// Una versione della scheda: le variazioni con il motivo e, se non è quella attiva, come tornarci.
+function mostraVersione(ctx, prog, ver, exMap) {
+  const attiva = ver.id === prog.active.id;
   openSheet((close) => h('div', null, sheetBar(`Versione ${ver.number}`, { onClose: close }),
-    list(...ver.changeLog.map((c) => cell({ title: testoVariazione(c, exMap), sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))),
-    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'La versione precedente e le sedute già svolte non sono state toccate.')), { label: 'Variazioni della versione' });
+    ver.changeLog?.length ? list(...ver.changeLog.map((c) => cell({ title: testoVariazione(c, exMap), sub: `${formatDate(c.at.slice(0, 10))} · ${c.motivo}`, chevron: false }))) : null,
+    list(...ver.sessions.map((s) => cell({ title: s.name, sub: s.exercises.map((pe) => `${exMap.get(pe.exerciseId)?.name || pe.exerciseId} ${pe.sets}×`).join(' · '), chevron: false }))),
+    attiva || prog.archived ? null : h('button', { class: 'btn gray block mt-4', onClick: async () => {
+      const nuova = await ctx.repo.ripristinaVersione(prog.id, ver.id);
+      close();
+      if (nuova) undoToast(`Sei tornato alla versione ${ver.number}`, async () => { await ctx.repo.annullaVersione(prog.id, nuova.id, prog.active.id); ctx.render(); });
+      ctx.render();
+    } }, icon('ripristina'), 'Torna a questa versione'),
+    h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1) 0' }, 'Le altre versioni e le sedute già svolte non si toccano.')), { label: `Versione ${ver.number}` });
 }
 
 // La vista scelta (Sedute · Analisi · Storia) resta la stessa se la pagina si ridisegna (per esempio dopo aver ignorato un controllo)
@@ -138,7 +148,7 @@ export async function detail(ctx, params) {
   const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e]));
   const v = prog.active;
   const isCurrent = !!prog.isCurrent;
-  const settings = await repo.getSettings();
+  const tempi = await repo.tempi();
   const prossima = isCurrent && !prog.archived ? await prossimaSeduta(repo, prog, v) : null;
   // arrivando da una seduta dell'elenco (`?s=`) si apre quella, non la prossima
   const chiesta = v.sessions.find((x) => x.id === params.query?.get('s'))?.id;
@@ -173,7 +183,7 @@ export async function detail(ctx, params) {
     if (v.note) out.push(h('div', { class: 'notice info mt-3' }, icon('info'), h('div', null, v.note)));
     const sedute = h('div', { class: 'stack' });
     for (const s of v.sessions) {
-      const { durata: d, testo } = testiSeduta(s, { prossima, exMap, recupero: settings.restDefaultSec });
+      const { durata: d, testo } = testiSeduta(s, { prossima, exMap, tempi });
       const recenti = seduteRegistrate.filter((w) => w.status === 'completata' && w.source?.versionId === v.id && w.source?.sessionId === s.id && w.durationMin > 0 && !w.adattamento).slice(0, 3);
       const dettagliDurata = d ? list(
         cell({ title: 'Riscaldamento', value: `${d.riscaldamentoMin} min` }),
@@ -185,7 +195,7 @@ export async function detail(ctx, params) {
         const ex = exMap.get(pe.exerciseId);
         // (0.42.0) superset come A1/A2 (B1/B2…) con una parentesi a sinistra, al posto di «superset con l'esercizio prima»
         return cell({ icon: miniatura(ex), title: ex?.name || pe.exerciseId, sub: [sup[i]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure), pe.intent].filter(Boolean).join(' · '), cls: sup[i] ? `ss ss-${sup[i].posto}` : '', onClick: () => ex && showExercise(ex) });
-      }), d ? h('div', { class: 'cell durata-stimata' }, h('span', { class: 'foot grow' }, minutiDisponibili && d.secondi > minutiDisponibili * 60 ? `Durata stimata oltre i tuoi ${minutiDisponibili} minuti` : 'Come si arriva alla durata'), info('Durata stimata', dettagliDurata, NOTA_DURATA)) : cell({ title: 'Nessun esercizio' })];
+      }), d ? h('div', { class: 'cell durata-stimata' }, h('span', { class: 'foot grow' }, minutiDisponibili && d.secondi > minutiDisponibili * 60 ? `Durata stimata oltre i tuoi ${minutiDisponibili} minuti` : 'Come si arriva alla durata'), info('Durata stimata', dettagliDurata, tempi.nota, NOTA_DURATA)) : cell({ title: 'Nessun esercizio' })];
       const freccia = h('span', { class: 'apri', 'aria-hidden': 'true' }, icon('avanti'));
       const apri = h('button', { class: 'grow riga-apri', onClick: () => { if (aperte.has(s.id)) aperte.delete(s.id); else aperte.add(s.id); mostra(); } }, freccia,
         h('span', { class: 'grow' }, h('span', { class: 't' }, s.name), h('span', { class: 's' }, testo)));
@@ -198,6 +208,7 @@ export async function detail(ctx, params) {
     const guarda = [
       haSedute ? cell({ icon: 'tendenza', tint: 't-gym', title: 'Com\'è andata', sub: 'Sedute, volume, carichi e test', href: `#/schede/${prog.id}/resoconto` }) : null,
       !prog.archived ? cell({ icon: 'regola', tint: 't-gym', title: 'Rivedi la progressione', sub: 'Che cosa cambiare e perché', href: `#/schede/${prog.id}/progressione` }) : null,
+      !prog.archived ? cell({ icon: 'stella', tint: 't-gym', title: 'Migliora questa scheda', sub: 'Pochi cambi, ognuno con il perché', onClick: () => apriMigliora(ctx, prog.id) }) : null,
       isCurrent && !prog.archived ? cell({ icon: 'ripristina', tint: 't-gym', title: 'Nuovo blocco', sub: 'Riparti cambiando poco', onClick: () => apriNuovoBlocco(ctx, prog.id) }) : null,
     ].filter(Boolean);
     if (guarda.length) out.push(h('div', { class: 'sec' }, list(...guarda)));
@@ -211,7 +222,7 @@ export async function detail(ctx, params) {
   const vistaStoria = () => {
     const out = [];
     if (prog.versions.length > 1) {
-      out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: ver.changeLog?.length ? () => mostraVariazioni(ver, exMap) : undefined, chevron: !!ver.changeLog?.length }))),
+      out.push(section('Versioni', {}, list(...[...prog.versions].reverse().map((ver) => cell({ title: `Versione ${ver.number}${ver.id === v.id ? ' · attiva' : ''}`, sub: `${formatDate(ver.createdAt.slice(0, 10))} · ${ver.sessions.length} sedute · ${ORIGINI[ver.origin] || ver.origin}${ver.changeLog?.length ? ` · ${ver.changeLog.length === 1 ? '1 variazione motivata' : `${ver.changeLog.length} variazioni motivate`}` : ''}`, onClick: () => mostraVersione(ctx, prog, ver, exMap) }))),
         groupF('Le sedute già registrate restano legate alla versione con cui sono state svolte.')));
     } else out.push(h('p', { class: 'foot', style: 'margin:var(--sp-2) var(--sp-1)' }, `Versione ${v.number}, creata il ${formatDate(v.createdAt.slice(0, 10))} (${ORIGINI[v.origin] || v.origin}). Quando modifichi una scheda già usata, nasce una versione nuova.`));
     out.push(h('div', { class: 'sec' }, list(cell({ title: 'Duplica scheda', chevron: false, onClick: async () => {
@@ -265,7 +276,7 @@ export async function editor(ctx, params) {
   const profiloEditor = await repo.getProfile();
   const impostazioniEditor = await repo.getSettings();
   const sostenutoEditor = volumeSostenuto(await repo.listWorkouts(), exMap, dateStr());
-  const misureEditor = { oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) };
+  const misureEditor = { ritmo: (await repo.tempi()).ritmo, oggi: dateStr(), gare: gareVicine(await repo.listEvents(), dateStr()) };
   // perché la prescrizione proposta ha quei numeri (solo per gli esercizi aggiunti ora: non si salva nella scheda)
   const perche = new Map(Object.entries(guidata?.perche || {}));
 

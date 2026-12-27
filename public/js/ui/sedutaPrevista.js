@@ -10,7 +10,7 @@ import { faseDelGiorno } from '../core/fase.js';
 import { statoBlocco } from '../core/blocco.js';
 import { contestoSettimana } from '../core/settimana.js';
 import { tenutaGara } from '../core/tenuteProposte.js';
-import { obiettivoAttuale, prefissoObiettivo } from '../core/obiettivoSerie.js';
+import { obiettivoAttuale, prefissoObiettivo, suffissoObiettivo } from '../core/obiettivoSerie.js';
 import { anteprimaObiettivi, sedutaAlleggerita, sedutaPochiSalti } from '../data/sessione.js';
 import { testoSerie } from './sedutaObiettivo.js';
 import { showExercise, etichetteSuperset } from './comuni.js';
@@ -39,7 +39,7 @@ export function variantiDiOggi({ occ, seduta, data, exMap, today = dateStr() }) 
   const spinte = tenutaGara({ session: seduta, exMap, events: data.events, today, profile: data.profile });
   const trasforma = (s, m) => tenutaGara({ session: s, exMap: m, events: data.events, today, profile: data.profile })?.session || s;
   const varianti = [
-    differenze.length ? { titolo: gara ? 'Dimezza i salti solo oggi' : 'Riduci le serie solo oggi', testo: `${differenze.join(' · ')} serie. Circa ${durataSeduta(ridotta, exMap).minuti} minuti.`, icona: 'regola', alleggerita: gara ? 'salti' : true } : null,
+    differenze.length ? { titolo: gara ? 'Dimezza i salti solo oggi' : 'Riduci le serie solo oggi', testo: `${differenze.join(' · ')} serie. Circa ${durataSeduta(ridotta, exMap, data.tempi).minuti} minuti.`, icona: 'regola', alleggerita: gara ? 'salti' : true } : null,
     spinte ? { titolo: 'Spinte brevi al posto di metà squat', testo: spinte.testo, icona: 'cronometro', alleggerita: trasforma } : null,
   ].filter(Boolean);
   const nota = adatta ? (perFase ? `${fase.etichetta} · ${fase.evento.titolo}` : 'Ultima settimana del blocco, più leggera: puoi ridurre le serie.')
@@ -50,7 +50,7 @@ export function variantiDiOggi({ occ, seduta, data, exMap, today = dateStr() }) 
 // L'obiettivo di un esercizio in poche parole («Prova 5 rip · 82,5 kg»), lo stesso che si vede in seduta; null se non c'è ancora un dato.
 export function testoObiettivo(x) {
   const o = x.proposta ? obiettivoAttuale(x.proposta) : null;
-  return o && o.tipo !== 'prima' && (o.kg || o.reps) ? prefissoObiettivo(o) + testoSerie(o.kg, o.reps) : null;
+  return o && o.tipo !== 'prima' && (o.kg || o.reps) ? prefissoObiettivo(o) + testoSerie(o.kg, o.reps) + suffissoObiettivo(o) : null;
 }
 
 export async function apriSedutaPrevista(ctx, occ) {
@@ -69,7 +69,7 @@ export async function apriSedutaPrevista(ctx, occ) {
   openSheet((close) => {
     const fai = (azione) => () => { close(); azione(); };
     return h('div', { class: 'seduta-prevista' }, sheetBar(occ.sessionName, { onClose: close }),
-      h('p', { class: 'muted' }, [capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap).minuti}\u00a0min` : null].filter(Boolean).join(' · ')),
+      h('p', { class: 'muted' }, [capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap, data.tempi).minuti}\u00a0min` : null].filter(Boolean).join(' · ')),
       nota ? h('p', { class: 'foot mt-1' }, nota) : null,
       h('button', { class: 'btn primary block mt-3', onClick: fai(() => (futura ? faiOggi(ctx, occ) : openOccurrence(ctx, occ))) }, icon('play'), quando),
       varianti.length ? h('div', { class: 'list mt-3' }, varianti.map((x) => cell({ icon: x.icona, tint: 't-gray', title: x.titolo, sub: x.testo, onClick: fai(() => startAt(ctx, occ, today, { alleggerita: x.alleggerita })) }))) : null,

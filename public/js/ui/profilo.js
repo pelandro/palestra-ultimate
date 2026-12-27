@@ -2,6 +2,7 @@
 import { creaEmergenza } from './emergenza.js';
 import { creaCopie, copiaValida, GIORNI_COPIA } from '../data/copiaRipristino.js';
 import { undoToast } from './comuni.js';
+import { rigaPreferenze } from './memoria.js';
 import { h, icon, page, section, list, cell, toast, openSheet, sheetBar, segmented, switchEl, notice, groupH, groupF, navButton, info, askConfirm, apribile, riga } from './kit.js';
 import { buildIcs, promemoriaEventi } from '../core/promemoria.js';
 import { loadData, planFor } from './azioni.js';
@@ -312,7 +313,7 @@ export async function impostazioni(ctx) {
       scelta('Ricorda il backup', 'backupReminderDays', [[7, 'ogni 7 giorni'], [14, 'ogni 14 giorni'], [30, 'ogni 30 giorni']], s.backupReminderDays),
       nativo ? sw('Copia automatica dei dati', 'backupAutomatico', null, 'Una volta al giorno salva una copia dei dati nella cartella «File» dell\'app (ultime 7 copie). È sullo stesso telefono: non sostituisce il backup salvato altrove.') : null),
     ...(nativo ? saluteImpostazioni(s, set) : []),
-    h('div', { class: 'mt-4' }, list(cell({ icon: 'ripristina', tint: 't-gray', title: 'Mostra di nuovo i suggerimenti chiusi', chevron: false, onClick: async () => { await set({ dismissedHints: [] }); toast('Suggerimenti ripristinati'); } }))),
+    h('div', { class: 'mt-4' }, list(rigaPreferenze(ctx, s), cell({ icon: 'ripristina', tint: 't-gray', title: 'Mostra di nuovo i suggerimenti chiusi', chevron: false, onClick: async () => { await set({ dismissedHints: [] }); toast('Suggerimenti ripristinati'); } }))),
   );
 }
 

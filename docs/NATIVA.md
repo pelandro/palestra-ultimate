@@ -1,6 +1,6 @@
 # App iOS nativa
 
-`ios-nativa/` è l'app per iPhone scritta in Swift e SwiftUI. Non è un involucro: **nessuna schermata passa da una vista web**. La PWA (`public/`) resta un'app a sé, completa e pubblicata su Cloudflare; `ios-app/` (l'involucro Capacitor) resta nel repository finché la nativa non è stata provata su un iPhone vero.
+`ios-nativa/` è l'app per iPhone scritta in Swift e SwiftUI. Non è un involucro: **nessuna schermata passa da una vista web**. **Dalla 0.66 è l'app principale** (deciso dall'utente): le novità di interfaccia si fanno solo qui. La PWA (`public/`) resta pubblicata su Cloudflare così com'è e le sue regole (`public/js/core`, `public/js/data`) restano la fonte comune; `ios-app/` (l'involucro Capacitor) resta nel repository finché la nativa non è stata provata su un iPhone vero.
 
 ## Com'è fatta
 

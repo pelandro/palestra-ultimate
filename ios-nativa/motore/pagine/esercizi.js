@@ -99,12 +99,12 @@ export const catalogo = async (ctx, { m } = {}) => {
 export const scegliEsercizio = (ctx, { titolo = 'Scegli esercizio', prefer = [], escludi = [] } = {}) => ctx.foglio(async (c) => ({ ...B.barra(titolo, { annulla: 'Annulla' }), blocchi: await elenco(c, { ammessi: (e) => !escludi.includes(e.id), prefer, inCima: true, scegli: (e) => c.chiudi(e) }) }));
 
 // «Sostituisci»: prima il perché, poi poche alternative con una riga di confronto. Restituisce { ex, motivo } o null.
-export async function scegliSostituto(ctx, { ex, esercizi, profilo = {}, presenti = [], preferiti = [], prefer = [], motivo = 'occupato', conOccupato = true }) {
+export async function scegliSostituto(ctx, { ex, esercizi, profilo = {}, presenti = [], preferiti = [], nonProposti = [], prefer = [], motivo = 'occupato', conOccupato = true }) {
   const motivi = MOTIVI_SOSTITUZIONE.filter((m) => conOccupato || m.id !== 'occupato');
   const esito = await ctx.foglio((c) => {
     const st = c.stato;
     st.m ??= motivi.some((x) => x.id === motivo) ? motivo : motivi[0].id;
-    const alt = alternativePerMotivo({ ex, esercizi, motivo: st.m, attrezzi: profilo.attrezzatura || [], evita: profilo.eserciziEvitati || [], presenti, preferiti });
+    const alt = alternativePerMotivo({ ex, esercizi, motivo: st.m, attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...nonProposti], presenti, preferiti });
     return { ...B.barra('Cambia esercizio', { annulla: 'Annulla' }), blocchi: [B.testo(ex.name, 'forte'), B.chips(motivi.map((x) => [x.id, x.label]), st.m, (v) => { st.m = v; c.render(); }, 'Perché lo cambi?'), B.testo(MOTIVI_SOSTITUZIONE.find((x) => x.id === st.m).conserva),
       (profilo.eserciziObiettivo || []).includes(ex.id) && st.m !== 'occupato' ? B.avviso('info', 'È un tuo esercizio obiettivo: la forza cresce soprattutto nel gesto che alleni.') : null,
       B.sezione('Alternative', {}, alt.length ? B.lista(alt.map((a) => ({ id: a.ex.id, mini: miniatura(a.ex), titolo: a.ex.name, sotto: a.confronto, freccia: false, azione: () => c.chiudi({ ex: a.ex, motivo: st.m }) }))) : B.testo(st.m === 'disagio' ? 'Nel catalogo non c\'è un\'alternativa che carichi meno le stesse zone: oggi puoi saltarlo.' : 'Nessuna alternativa chiara per questo motivo.', 'secondario')),

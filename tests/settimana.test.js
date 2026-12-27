@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { CATALOGO, CATALOGO_MAP as M, ruoloDi } from '../public/js/core/catalog.js';
 import { generaBozza } from '../public/js/core/generatore.js';
 import { pianificaSettimana, contestoSettimana } from '../public/js/core/settimana.js';
+import { addDays } from '../public/js/core/dates.js';
 import { durataSeduta } from '../public/js/core/durata.js';
 import { direzioneDi } from '../public/js/core/identita.js';
 import { occurrences, resolvePlan, planInRange, sedutaPrevista } from '../public/js/core/pianificazione.js';
@@ -90,14 +91,20 @@ test('settimana leggera: circa metà delle serie, prevenzione intera; proposta p
   assert.equal(serie(r.sessions, (x) => ruolo(x) === 'prevenzione'), serie(version.sessions, (x) => ruolo(x) === 'prevenzione'));
 });
 
-test('rientro dopo tre settimane senza palestra: una serie in meno', () => {
+test('rientro dopo tre settimane senza palestra: circa metà delle serie, poi tre quarti, poi la scheda', () => {
   const version = bozze['principiante massa'];
   const date = version.sessions.map((s) => g(1 + s.weekdays[0])).sort();
   const workouts = [{ id: 'w', date: '2026-10-05', status: 'completata', entries: [{ id: 'e', exerciseId: 'back_squat', sets: [{ id: 's', done: true, reps: 5, load: 50 }] }] }];
   const r = pianificaSettimana({ version, exMap: M, date, workouts });
   const tot = (ss) => ss.flatMap((s) => s.exercises).reduce((a, x) => a + x.sets, 0);
-  assert.ok(tot(r.sessions) < tot(version.sessions));
-  assert.ok(r.cambi.some((x) => /serie in meno/.test(x)));
+  const quota = (x) => tot(x.sessions) / tot(version.sessions);
+  assert.ok(quota(r) >= 0.45 && quota(r) <= 0.62, `prima settimana: ${quota(r)}`);
+  assert.ok(r.cambi.some((x) => /Circa metà delle serie/.test(x)));
+  // ripreso: la settimana dopo è la seconda, quella dopo ancora è normale
+  const ripreso = [...workouts, { ...workouts[0], id: 'w2', date: date[0] }]; const tra = (n) => date.map((d) => addDays(d, n));
+  const due = pianificaSettimana({ version, exMap: M, date: tra(7), workouts: ripreso });
+  assert.ok(quota(due) >= 0.68 && quota(due) <= 0.85, `seconda settimana: ${quota(due)}`); assert.ok(due.cambi.some((x) => /Seconda settimana/.test(x)));
+  assert.equal(quota(pianificaSettimana({ version, exMap: M, date: tra(14), workouts: ripreso })), 1);
 });
 
 // ---------------------------------------------------------------- calendario e archivio

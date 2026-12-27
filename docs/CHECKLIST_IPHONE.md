@@ -21,7 +21,25 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
-## 0000000000000. Novità della 0.60.0 (da provare per prime)
+## Novità dalla 0.62.0 in poi (da provare per prime)
+Provate solo nel browser simulato, mai su un iPhone vero.
+
+- [ ] **Valore scritto male** (0.62): scrivi 1000 al posto di 100 e tocca «Fatta»: arriva la domanda, «Correggo» lascia la serie da fare e la tastiera si riapre senza coprire il campo.
+- [ ] **Dopo la prima serie** (0.63): con una prima serie sotto la fascia compare «Prossime serie» sopra i campi; un tocco cambia le serie rimaste, «Annulla» si raggiunge con il pollice e non copre «Fatta».
+- [ ] **Durata sui tuoi tempi** (0.63): dopo 5 sedute vere i minuti previsti somigliano a quelli che ci metti davvero? Se no, guarda «ⓘ» accanto alla durata e segnala il numero.
+- [ ] **Esercizi che restano indietro** (0.63): da Oggi «Rispondi» apre già le risposte dell'esercizio.
+- [ ] **Muscoli da far crescere** (0.64): nella guida, passo «Obiettivo», i muscoli si scelgono con il pollice; scegliendo lo stesso muscolo nell'altro elenco, esce dal primo.
+- [ ] **Le prossime settimane** (0.65): con un torneo in calendario le tre righe si leggono per intero nel Calendario; «Applica» e «Annulla» funzionano; la stessa proposta sta nella pagina del torneo.
+- [ ] **Sposta e Salta** (0.65): i tre giorni consigliati vanno a capo bene e la nota cambia con il giorno; dopo «Salta» il messaggio lungo si legge tutto prima di sparire.
+- [ ] **Dopo i cambi** (0.66): in Progressione le frasi si leggono per intero e la parola a destra («↑ Salito», «? Non si capisce») non le schiaccia.
+- [ ] **Preferenze imparate** (0.66): Profilo → Impostazioni, «Togli» si tocca bene; chiudendo in Oggi una proposta già rifiutata due volte compare il messaggio con «Annulla».
+- [ ] **Confronta due schede** (0.66): con cinque voci nel selettore («4 sett.» … «Schede») le scritte stanno su una riga.
+- [ ] **Che cosa vuoi cambiare?** (0.67): in Oggi l'icona in alto accanto al «+» si tocca bene; scrivendo (anche con la dettatura) la tastiera non copre «Continua»; dopo la risposta si vede «Ho capito…» senza scorrere.
+- [ ] **Dalla frase alla proposta** (0.67): prova «ho 45 minuti», «più quadricipiti», «non mi piace» e il nome di un esercizio: il pannello si chiude e si apre quello giusto, senza lampeggiare; «Annulla» rimette tutto.
+- [ ] **Scheda da stagione** (0.68): cambia «Fase della stagione» nel Profilo; in Oggi compare la proposta, «Guarda i cambi» apre il pannello e «Annulla» rimette scheda e profilo.
+- [ ] **Migliora questa scheda** (0.64; ora dentro «Che cosa vuoi cambiare?» → «Rendila più efficace»): il pannello scorre bene con tre cambi e «Che cosa sposta» aperto; «Annulla» riporta la scheda a prima.
+
+## 0000000000000. Novità della 0.60.0
 La schermata di blocco è stata fotografata nel simulatore di iPhone, mai su un telefono vero.
 
 - [ ] **Schermata di blocco** (app da TestFlight): durante il recupero l'anello si svuota da solo e il tempo scende; finito il recupero dovrebbe passare da solo a «Tocca a te». **Nel simulatore non lo fa**: resta «0:00» finché non riapri l'app. Da guardare sul telefono: se resta «0:00» anche lì, è iOS che non ridisegna la vista. Nomi lunghi e pesi si leggono per intero.

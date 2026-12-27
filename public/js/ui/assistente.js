@@ -9,6 +9,7 @@ import { BASE, baseById, EVIDENZE } from '../core/baseMetodologica.js';
 import { LIVELLI_CONTROLLO as LIVELLI_TESTO } from '../core/qualitaProgramma.js';
 import { describePlan } from '../core/programs.js';
 import { formatDate, dateStr, GIORNI_NOMI } from '../core/dates.js';
+import { nonProporre } from '../core/memoria.js';
 import { VERSIONE_APP } from '../core/versione.js';
 import { undoToast } from './comuni.js';
 
@@ -29,10 +30,10 @@ export async function copiaNegliAppunti(testo) {
 }
 
 async function dati(repo) {
-  const [profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin] = await Promise.all([
-    repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(), repo.listRecovery(), repo.listGarminGiorni(),
+  const [profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, tempi] = await Promise.all([
+    repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(), repo.listRecovery(), repo.listGarminGiorni(), repo.tempi(),
   ]);
-  return { today: dateStr(), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, versioneApp: VERSIONE_APP };
+  return { today: dateStr(), nonProporre: nonProporre(await repo.getSettings()), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, tempi, versioneApp: VERSIONE_APP };
 }
 
 // ================================================================== schermata principale
@@ -152,7 +153,7 @@ export async function hub(ctx) {
     const offerti = (stato.summary?.allowedExercises || input.exercises).map((e) => e.id);
     const known = new Set(offerti);
     const attuale = (() => { const c = input.programs.find((x) => x.isCurrent && !x.archived); return c ? c.versions.find((v) => v.id === c.activeVersionId) || c.versions[c.versions.length - 1] : null; })();
-    const r = prov.leggiRisposta(ta.value, { knownIds: known, profile: input.profile, esercizi: new Map(input.exercises.map((e) => [e.id, e])), attuale });
+    const r = prov.leggiRisposta(ta.value, { ritmo: input.tempi.ritmo, knownIds: known, profile: input.profile, esercizi: new Map(input.exercises.map((e) => [e.id, e])), attuale });
     if (r.ok && r.tipo === 'plan') {
       const rec = await repo.createProposal({ proposal: r.proposta, controlli: r.controlli, meta: { base: !!opz.base, richiesta: { caratteri: stato.testo.length, schemaVersion: stato.summary.schemaVersion, generatedOn: stato.summary.generatedOn }, fornitore: prov.id } });
       toast('Proposta letta: controllala prima di decidere');

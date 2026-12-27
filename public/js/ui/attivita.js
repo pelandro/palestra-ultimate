@@ -1,4 +1,6 @@
 // Attività sportive: creazione/modifica e dettaglio con registrazione del carico effettivo.
+import { loadData } from './azioni.js';
+import { sezioneGara } from './orizzonte.js';
 import { h, icon, page, list, cell, navButton, badge, openSheet, sheetBar, askConfirm, chooseAction, toast, empty, groupH, groupF, misure, apribile, riga, rigaInterruttore, rigaNumero, scalaSforzo } from './kit.js';
 import { replace } from './dom.js';
 import { TIPI_EVENTO, eventTitle, eventLoad, eventDays, eventDayRows, eventTotals, recordingMode, normalizeEvent, normalizzaGiornata, validateEvent } from '../core/eventi.js';
@@ -255,6 +257,12 @@ export async function detail(ctx, params) {
       e.location ? cell({ icon: 'luogo', tint: 't-cuore', title: 'Luogo', value: e.location }) : null,
       e.priority ? cell({ icon: 'stella', tint: 't-tempo', title: 'Importanza', value: PRIORITA.find(([k]) => k === e.priority)?.[1] }) : null));
   if (e.note) root.append(h('div', { class: 'card mt-3' }, h('div', { class: 'foot mb-1' }, 'Note'), h('p', null, e.note)));
+  // una gara nelle prossime settimane: come sistemare la palestra, se serve
+  if (['torneo', 'partita'].includes(e.type) && !e.deletedAt) {
+    const [dati, esercizi] = await Promise.all([loadData(repo), repo.listExercises({ withArchived: true })]);
+    const palestra = sezioneGara(ctx, dati, new Map(esercizi.map((x) => [x.id, x])), e);
+    if (palestra) root.append(palestra);
+  }
 
   if (e.type === 'riposo' && !e.deletedAt && e.status === 'programmato' && e.date <= today) {
     root.append(h('button', { class: 'btn primary block mt-3', onClick: async () => {

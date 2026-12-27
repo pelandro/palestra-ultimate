@@ -150,10 +150,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('oggi');
   await page.waitForSelector('text=Coppa di prova tra 2 giorni');
   const testo = await page.locator('.hint', { hasText: 'Coppa di prova' }).textContent();
-  assert.match(testo, /Valuta/, 'il suggerimento invita a valutare');
+  // dalla 0.65 non è più un consiglio generico: una proposta pronta, che si apre e si applica solo con un tocco (core/orizzonte.js)
+  assert.match(testo, /Vedi e applica/, 'il suggerimento porta a una proposta da guardare prima di applicarla');
   assert.ok(!/vietat|niente palestra|non fare/i.test(testo), 'niente regole rigide');
   await page.locator('.hint', { hasText: 'Coppa di prova' }).getByRole('button', { name: 'Perché?' }).click();
-  await page.waitForSelector('text=Incertezza: alta');
+  await page.waitForSelector('text=/Incertezza: (media|alta)/');
   await shot('13-oggi-suggerimento');
 
   console.log('5. Allenamento di Ultimate svolto con carico');
@@ -816,7 +817,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   await vai('progressi');
   await page.waitForSelector('a.cell[href="#/progressi/test"]:has-text("Sto diventando un atleta migliore?")');
   await shot('53-progressi-in-cima');
-  await page.getByRole('link', { name: /Confronta due periodi/ }).click();
+  await page.getByRole('link', { name: /Due periodi o due schede/ }).click();
   await page.waitForSelector('span.fw-6:text-is("Periodo A")');
   assert.ok(await page.locator('span.fw-6:text-is("Periodo B")').count(), 'i due periodi sono nominati');
   assert.ok(await page.locator('.group-f:has-text("non le cause")').count(), 'nessuna conclusione sulle cause');
@@ -984,7 +985,8 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
       const pe = { id: 'pe1', exerciseId: 'back_squat', sets: 3, repsMin: 6, repsMax: 10, rpe: 8, restSec: 150 };
       const { program, version } = await repo.createProgram({ name: 'Scheda ferma', sessions: [{ id: 's1', name: 'Seduta A', order: 0, weekdays: [1], exercises: [pe] }] });
       await repo.setCurrentProgram(program.id);
-      for (const g of [28, 21, 14, 7]) {
+      // 13 settimane uguali: «fermo» lo dice l'andamento, non quattro sedute (0.62.0)
+      for (let g = 91; g > 0; g -= 7) {
         const d = addDays(dateStr(), -g); const at = `${d}T10:00:00.000Z`;
         let e = newEntry(CATALOGO_MAP.get('back_squat'), pe, at);
         for (let i = 0; i < 3; i++) e = addSet(e, { load: 100, reps: 7, rpe: 8, done: true, doneAt: at }, at);
@@ -998,10 +1000,27 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49f-stallo.png') });
     await pg.locator('.sheet .cell:has-text("Aggiungi una serie")').click();
     await pg.waitForSelector('.sheet textarea');
-    assert.match(await pg.locator('.sheet textarea').inputValue(), /Fermo da 4 sedute/, 'il motivo è già scritto e si può cambiare');
+    assert.match(await pg.locator('.sheet textarea').inputValue(), /Fermo da \d+ settimane/, 'il motivo è già scritto e si può cambiare');
     await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click();
     await pg.waitForSelector('text=Versione 2 creata');
     await pg.waitForSelector('.cell:has-text("Fermo")', { state: 'detached' });
+    // un valore scritto male si chiede prima di contarlo (0.62.0): «Correggo» lascia la serie da fare, «È giusto» la segna
+    const idS = await pg.evaluate(async (id) => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { startFromProgram } = await import('/js/data/sessione.js'); const { dateStr } = await import('/js/core/dates.js');
+      const repo = createRepo(await openBackend()); const prog = await repo.getProgram(id);
+      const w = await startFromProgram(repo, id, prog.active.id, prog.active.sessions[0].id, { date: dateStr() }); await repo.saveWorkout(w); return w.id;
+    }, idF);
+    await pg.goto(`${base}#/seduta/${idS}`);
+    const campoKg = pg.getByLabel('carico (kg)').first();
+    await campoKg.fill('1000'); await campoKg.press('Tab');
+    await pg.getByRole('button', { name: 'Fatta', exact: true }).first().click();
+    await pg.waitForSelector('.sheet:has-text("Hai scritto 1000 kg. Di solito qui usi circa 100")');
+    await pg.waitForTimeout(350); await pg.screenshot({ path: path.join(SHOTS, '49g-valore-strano.png') });
+    await pg.locator('.sheet').getByRole('button', { name: 'Correggo' }).click(); await pg.waitForSelector('.sheet', { state: 'detached' });
+    assert.equal(await campoKg.inputValue(), '1000', 'il valore resta da correggere');
+    await campoKg.fill('102,5'); await campoKg.press('Tab');
+    await pg.getByRole('button', { name: 'Fatta', exact: true }).first().click();
+    await pg.waitForSelector('text=Serie 2 di 4'); // nessuna domanda per un aumento normale
     await c3.close();
   }
 
@@ -1066,10 +1085,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
         { id: 'A', name: 'Seduta A', order: 0, weekdays: [isoWeekday(dateStr())], exercises: [panca, curl, { id: 'p3', exerciseId: 'iso_split_squat', sets: 3, durationMin: 20, durationMax: 30, rpe: 8, restSec: 90, perLato: true }] },
         { id: 'B', name: 'Seduta B', order: 1, weekdays: [], exercises: [pe('p4', 'rdl')] }] });
       await repo.setCurrentProgram(program.id);
-      for (const g of [28, 21, 14, 7]) {
+      // tredici settimane: la panca sale, il curl resta uguale (con meno storia l'andamento è incerto e non si dice «fermo», 0.62.0)
+      for (let g = 91; g > 0; g -= 7) {
         const d = addDays(dateStr(), -g); const at = `${d}T10:00:00.000Z`;
         const fa = (x, load) => { let e = newEntry(CATALOGO_MAP.get(x.exerciseId), x, at); for (let i = 0; i < 3; i++) e = addSet(e, { load, reps: 8, rpe: 8, done: true, doneAt: at }, at); return e; };
-        await repo.saveWorkout(finishWorkout({ ...emptyWorkout({ date: d, name: 'Seduta A', source: { programId: program.id, versionId: version.id, sessionId: 'A' } }, at), entries: [fa(panca, 60 + (28 - g) / 7 * 2.5), fa(curl, 30)] }, 'completata', at));
+        await repo.saveWorkout(finishWorkout({ ...emptyWorkout({ date: d, name: 'Seduta A', source: { programId: program.id, versionId: version.id, sessionId: 'A' } }, at), entries: [fa(panca, 60 + Math.floor((91 - g) / 14) * 2.5), fa(curl, 30)] }, 'completata', at));
       }
       return program.id;
     });
@@ -1104,11 +1124,13 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     assert.deepEqual(v2, { ora: 'db_bench_press', prima: 'barbell_bench_press', motivo: 'esigenze' });
     // altre modifiche con il motivo: più recupero
     await pg.goto(`${base}#/schede/${idB}/progressione`);
+    // (il curl resta com'è: dopo un cambio di dose l'app aspetta di vederne l'effetto prima di proporre altro, 0.62.0)
     await pg.locator('.cell:has-text("Curl con bilanciere")').first().click();
     await foglio().locator('.cell', { hasText: 'Altre modifiche' }).click();
-    await pg.getByRole('button', { name: 'Più recupero' }).click();
+    await pg.getByRole('button', { name: 'Più recupero' }).waitFor();
+    await pg.getByRole('button', { name: 'Fallo prima nella seduta' }).click();
     await pg.waitForSelector('.sheet textarea');
-    await pg.locator('.sheet textarea').fill('Arrivo stanco alla terza serie');
+    await pg.locator('.sheet textarea').fill('Voglio farlo da fresco');
     await foglio().getByRole('button', { name: 'Applica' }).click();
     await pg.waitForSelector('text=Versione 3 creata');
     // nuovo blocco dalla scheda: il curl fermo si propone, la durata si sceglie
@@ -1119,7 +1141,7 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await foto('49m-nuovo-blocco');
     await foglio().getByRole('button', { name: 'Inizia' }).click();
     await pg.waitForSelector('text=Nuovo blocco iniziato con la versione 4');
-    const v4 = await pg.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { dateStr } = await import('/js/core/dates.js'); const p = await createRepo(await openBackend()).getProgram(id); return { n: p.versions.length, oggi: p.blocco.inizio === dateStr(), curl: p.active.sessions[0].exercises[1].exerciseId !== 'barbell_curl' }; }, idB);
+    const v4 = await pg.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { dateStr } = await import('/js/core/dates.js'); const p = await createRepo(await openBackend()).getProgram(id); return { n: p.versions.length, oggi: p.blocco.inizio === dateStr(), curl: p.active.sessions[0].exercises.every((x) => x.exerciseId !== 'barbell_curl') }; }, idB);
     assert.deepEqual(v4, { n: 4, oggi: true, curl: true });
     // tenuta per scopo nell'editor
     await pg.goto(`${base}#/schede/${idB}/modifica`);
@@ -1132,6 +1154,114 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
     await pg.getByRole('button', { name: 'Salva' }).first().click();
     await pg.waitForSelector('text=Ginocchio a 90°');
     await c5.close();
+  }
+
+  console.log('10c8. Durante la seduta (0.63.0): correzione dopo la prima serie, durata sui propri tempi, esercizi mai finiti');
+  {
+    const c6 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT', serviceWorkers: 'block' });
+    const pg = await c6.newPage();
+    pg.on('pageerror', (e) => errori.push(`pagina [10c8]: ${e.message}`));
+    const foto = async (n) => { await pg.waitForTimeout(400); await pg.screenshot({ path: path.join(SHOTS, `${n}.png`) }); assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${n}: niente scorrimento orizzontale`); };
+    await pg.goto(base); await pg.waitForSelector('text=Benvenuto');
+    const idP = await pg.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js');
+      const { emptyWorkout, newEntry, addSet } = await import('/js/core/workout.js'); const { dateStr, addDays, isoWeekday } = await import('/js/core/dates.js');
+      const { CATALOGO_MAP } = await import('/js/core/catalog.js'); const { durataSeduta } = await import('/js/core/durata.js');
+      const repo = createRepo(await openBackend());
+      const pe = (id, exerciseId, sets) => ({ id, exerciseId, sets, repsMin: 6, repsMax: 10, rpe: 8, restSec: 120 });
+      const exs = [pe('q1', 'back_squat', 3), pe('q2', 'lateral_raise', 4)];
+      const { program, version } = await repo.createProgram({ name: 'Tempi veri', sessions: [{ id: 's1', name: 'Seduta A', order: 0, weekdays: [isoWeekday(dateStr())], exercises: exs }] });
+      await repo.setCurrentProgram(program.id);
+      for (let g = 42; g > 0; g -= 7) {
+        const d = addDays(dateStr(), -g); const at = new Date(`${d}T10:00:00`).toISOString();
+        const fa = (x, n, load) => { let e = newEntry(CATALOGO_MAP.get(x.exerciseId), x, at); for (let i = 0; i < n; i++) e = addSet(e, { load, reps: 8, rpe: 8, done: true, doneAt: at }, at); return e; };
+        const sec = durataSeduta({ exercises: exs.map((x, i) => ({ ...x, sets: i ? 2 : 3, repsMin: 8, repsMax: 8 })) }, CATALOGO_MAP).secondi;
+        await repo.saveWorkout({ ...emptyWorkout({ date: d, name: 'Seduta A', source: { programId: program.id, versionId: version.id, sessionId: 's1' } }, at), entries: [fa(exs[0], 3, 100), fa(exs[1], 2, 10)], status: 'completata', activeMs: Math.round(sec * 1250) });
+      }
+      return program.id;
+    });
+    // durata: corretta sulla mediana delle proprie sedute, e lo dice
+    await pg.goto(`${base}#/schede/${idP}`);
+    await pg.locator('.durata-stimata .info-btn').first().click();
+    await pg.waitForSelector('.sheet:has-text("circa il 25% in più della stima (mediana delle tue ultime 6 sedute)")');
+    await foto('49o-durata-tua');
+    await pg.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click(); await pg.waitForSelector('.sheet', { state: 'detached' });
+    // Oggi: la domanda sull'esercizio mai finito porta già sulle risposte
+    await pg.goto(`${base}#/oggi`); await pg.waitForSelector('text=Seduta A');
+    const domanda = pg.locator('.hint:has-text("Di solito non finisci tutte le serie")'); await domanda.waitFor({ state: 'attached' });
+    if (!(await domanda.isVisible())) await pg.getByRole('button', { name: /Altri suggerimenti/ }).click();
+    await domanda.getByText('Rispondi').click();
+    await pg.waitForSelector('.sheet .cell:has-text("Porta a 2 serie")');
+    await foto('49p-mai-finito');
+    await pg.locator('.sheet .cell:has-text("Tienilo così")').click();
+    await pg.waitForSelector('text=Resta com'); await pg.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+    await pg.locator('.cell:has-text("Alzate laterali")').first().click();
+    await pg.locator('.sheet .cell:has-text("Porta a 2 serie")').click();
+    await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click();
+    await pg.waitForSelector('text=Versione 2 creata');
+    // in seduta: prima serie sotto la fascia, un passo in meno per le altre, solo oggi, con «Annulla»
+    const idW = await pg.evaluate(async (id) => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { startFromProgram } = await import('/js/data/sessione.js'); const { dateStr } = await import('/js/core/dates.js');
+      const repo = createRepo(await openBackend()); const prog = await repo.getProgram(id);
+      const w = await startFromProgram(repo, id, prog.active.id, 's1', { date: dateStr() }); await repo.saveWorkout(w); return w.id;
+    }, idP);
+    const carichi = () => pg.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const w = await (await openBackend()).get('workouts', id); return w.entries[0].sets.map((s) => s.load); }, idW);
+    await pg.goto(`${base}#/seduta/${idW}`);
+    const rip = pg.getByLabel('ripetizioni (ripetizioni)').first(); await rip.fill('4'); await rip.press('Tab');
+    await pg.getByRole('button', { name: 'Fatta', exact: true }).first().click();
+    const chip = pg.locator('button.proposta-obiettivo[aria-label^="Prossime serie di oggi"]').first();
+    await chip.waitFor(); await foto('49q-correzione');
+    await chip.click(); await pg.waitForSelector('text=solo oggi');
+    await pg.waitForTimeout(300); assert.deepEqual(await carichi(), [100, 97.5, 97.5], 'un passo in meno solo sulle serie rimaste');
+    await foto('49r-correzione-applicata');
+    await pg.locator('.toast').getByRole('button', { name: 'Annulla' }).click();
+    await pg.waitForTimeout(300); assert.deepEqual(await carichi(), [100, 100, 100], 'si annulla');
+    await c6.close();
+  }
+
+  console.log('10c9. Obiettivi e «Migliora questa scheda» (0.64.0): muscoli da far crescere nella guida, cambi provati, annulla e ritorno a una versione');
+  {
+    const c7 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT', serviceWorkers: 'block' });
+    const pg = await c7.newPage();
+    pg.on('pageerror', (e) => errori.push(`pagina [10c9]: ${e.message}`));
+    const foto = async (n) => { await pg.waitForTimeout(400); await pg.screenshot({ path: path.join(SHOTS, `${n}.png`) }); assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${n}: niente scorrimento orizzontale`); };
+    await pg.goto(base); await pg.waitForSelector('text=Benvenuto');
+    const idP = await pg.evaluate(async () => {
+      const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const { generaBozza } = await import('/js/core/generatore.js'); const { dateStr } = await import('/js/core/dates.js');
+      const repo = createRepo(await openBackend());
+      const profilo = { sport: 'Ultimate', obiettivoPrimario: 'Prestazione nello sport', giorniSettimana: 2, minutiSeduta: 60, esperienzaPalestra: '1–3 anni', familiaritaRpe: 'Un po\'', giorniDisponibili: [1, 5], giorniCampo: [2, 4] };
+      await repo.saveProfile(profilo);
+      const b = generaBozza({ profilo, esercizi: await repo.listExercises(), misure: { oggi: dateStr() } });
+      const { program } = await repo.createProgram({ name: 'Due sedute', sessions: b.draft.sessions }); await repo.setCurrentProgram(program.id); return program.id;
+    });
+    const versioni = () => pg.evaluate(async (id) => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); const g = await createRepo(await openBackend()).getProgram(id); return [g.versions.length, g.active.number, g.active.ripristina || 0]; }, idP);
+    // nulla da migliorare: lo dice, senza inventare cambi
+    const riga = pg.locator('.cell:has-text("Migliora questa scheda")');
+    await pg.goto(`${base}#/schede/${idP}`); await riga.click(); await pg.waitForSelector('.sheet:has-text("tienila così")'); await foto('49s-migliora-niente');
+    await pg.locator('.sheet').getByRole('button', { name: 'Chiudi' }).click(); await pg.waitForSelector('.sheet', { state: 'detached' });
+    // guida: i muscoli dietro un tocco, un muscolo in un solo elenco, la bozza dice che cosa si sposta
+    await pg.goto(`${base}#/schede/guidata`); await pg.locator('.cell:has-text("Obiettivo")').first().click();
+    await pg.locator('.cell:has-text("Muscoli da far crescere")').click();
+    await pg.getByRole('button', { name: 'Quadricipiti: basta mantenerli' }).click();
+    await pg.getByRole('button', { name: 'Quadricipiti: da far crescere' }).click();
+    assert.equal(await pg.getByRole('button', { name: 'Quadricipiti: basta mantenerli' }).getAttribute('aria-pressed'), 'false', 'un muscolo sta in un solo elenco');
+    await pg.getByRole('button', { name: 'Quadricipiti: da far crescere' }).scrollIntoViewIfNeeded(); await foto('49t-guida-muscoli');
+    await pg.getByRole('button', { name: 'Torna alle risposte' }).click(); await pg.waitForSelector('text=far crescere quadricipiti');
+    await pg.getByRole('button', { name: 'Mostra la bozza' }).click(); await pg.waitForSelector('text=/Quadricipiti da 9 a \\d+ serie a settimana/');
+    await pg.locator('.cell:has-text("Obiettivi che si toccano")').click(); await pg.waitForSelector('text=Più gambe e campo da freschi'); await foto('49u-bozza-contrasti');
+    // «Migliora questa scheda» con il muscolo nel profilo: cambio, che cosa sposta, applica, annulla
+    await pg.evaluate(async () => { const { openBackend } = await import('/js/data/backends.js'); const { createRepo } = await import('/js/data/repo.js'); await createRepo(await openBackend()).saveProfile({ muscoliCrescere: ['quadricipiti'] }); });
+    await pg.goto(`${base}#/schede/${idP}`); await riga.click(); await pg.waitForSelector('.sheet:has-text("Il tempo resta lo stesso")');
+    await pg.locator('.sheet .cell:has-text("Che cosa sposta")').first().click(); await pg.waitForSelector('.sheet:has-text("da 9 a 11 serie a settimana")'); await foto('49v-migliora');
+    await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click(); await pg.waitForSelector('.toast:has-text("Versione 2 creata")'); assert.deepEqual(await versioni(), [2, 2, 0]);
+    await pg.locator('.toast').getByRole('button', { name: 'Annulla' }).click(); await pg.waitForSelector('text=La scheda è quella di prima'); assert.deepEqual(await versioni(), [1, 1, 0], '«Annulla» toglie la versione nuova');
+    // applicata di nuovo: da Storia si torna alla prima
+    await riga.click(); await pg.locator('.sheet').getByRole('button', { name: 'Applica' }).click(); await pg.waitForSelector('.toast:has-text("Versione 2 creata")');
+    await pg.getByRole('button', { name: 'Storia', exact: true }).click(); await pg.locator('.cell:has-text("Versione 1")').click(); await pg.waitForSelector('.sheet:has-text("Torna a questa versione")'); await foto('49w-versione');
+    await pg.locator('.sheet').getByRole('button', { name: 'Torna a questa versione' }).click(); await pg.waitForSelector('text=Sei tornato alla versione 1'); assert.deepEqual(await versioni(), [3, 3, 1]);
+    // profilo: i due elenchi si aprono e si salvano
+    await pg.goto(`${base}#/profilo/dati`); await foto('49x-profilo');
+    await c7.close();
   }
 
   console.log('10d. Programmazione adattiva: volume, progressione motivata, carico proposto, riscaldamento, serie per lato, atleta');
@@ -1186,11 +1316,11 @@ const { controlloLayout, controlloSpazi, controlloBarre, controlloModuli } = req
   assert.ok(await page.locator('.sec:has-text("min")').count(), 'la durata stimata sta accanto a ogni seduta');
   await btn(/^Analisi/).click();
   await page.waitForSelector('text=Volume della settimana tipo');
-  assert.ok(await page.locator('.bo-riga:has-text("Gambe e glutei")').count(), 'volume per gruppo muscolare (barre orizzontali, 0.44.0)');
+  assert.ok(await page.locator('.bo-riga:has-text("Quadricipiti")').count(), 'volume per muscolo (barre orizzontali, un solo conteggio dalla 0.62.0)');
   assert.ok(await page.locator('text=Contatti pliometrici').count(), 'contatti pliometrici');
   assert.ok(await page.locator('text=Controlli sulla scheda').count(), 'controlli sulla scheda');
   assert.ok(await page.locator('text=nello stesso giorno').count(), 'forza pesante e allenamento di squadra lo stesso giorno: segnalato');
-  assert.ok(await page.locator('text=Settimana scorsa: svolte e previste').count(), 'volume svolto e previsto della settimana scorsa, per gruppo');
+  assert.ok(await page.locator('text=Settimana scorsa: svolte e previste').count(), 'volume svolto e previsto della settimana scorsa, per muscolo');
   await shot('50-scheda-volume');
   // revisione della progressione: due sedute a 100 kg × 6 con RPE 8 → pronto per salire
   // «Rivedi la progressione» sta in fondo alle Sedute (0.34.0)

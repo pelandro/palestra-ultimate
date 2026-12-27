@@ -11,6 +11,7 @@ import { sommaCarico } from '../core/carico.js';
 import { loadData, planFor, dayAgenda, segniDi, menuAggiungi } from './azioni.js';
 import { rigaSettimana, apriSettimana, schedaAttuale } from './settimana.js';
 import { agendaCell, sezioneInArrivo } from './oggi.js';
+import { sezioneSettimane } from './orizzonte.js';
 import { rigaRecuperoDi } from './recupero.js';
 import { anelloGiorno } from './anelli.js';
 
@@ -65,7 +66,8 @@ export async function view(ctx, params) {
   const first = `${month}-01`;
   const start = weekStart(first);
   const end = addDays(start, 41);
-  const data = await loadData(ctx.repo);
+  const [data, esercizi] = await Promise.all([loadData(ctx.repo), ctx.repo.listExercises({ withArchived: true })]);
+  const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const plan = planFor(data, start, end, today);
   let selected = params?.query?.get('g') || (month === monthKey(today) ? today : first);
   const prev = monthKey(addDays(first, -1));
@@ -112,7 +114,7 @@ export async function view(ctx, params) {
         monthAdh.planned ? h('span', { class: 'foot' }, 'Costanza ', h('b', { class: 'num', style: 'color:var(--label)' }, `${monthAdh.pct}%`)) : null)),
     detail,
     // «In arrivo» (prossimi 14 giorni e gare vicine) sta sotto il giorno scelto, così il dettaglio resta subito sotto il mese
-    month === monthKey(today) ? sezioneInArrivo(ctx, data, today) : null);
+    month === monthKey(today) ? [sezioneSettimane(ctx, data, exMap), sezioneInArrivo(ctx, data, today)] : null);
 }
 
 export async function settimana(ctx, { data: d0 }) {

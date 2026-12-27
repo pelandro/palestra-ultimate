@@ -1,9 +1,11 @@
 // Durata e chiusura di una scheda, «Nuovo blocco». Nulla cambia da solo se non l'ha chiesto l'utente.
 import { BLOCCHI_SETTIMANE, statoBlocco, bloccoValido, dataChiusura, ultimoGiorno } from '../../../public/js/core/blocco.js';
+import { interventiDi } from '../../../public/js/core/contestoDecisione.js';
 import { preparaNuovoBlocco } from '../../../public/js/core/nuovoBlocco.js';
 import { applicaVariazioni } from '../../../public/js/core/progressione.js';
 import { p } from '../../../public/js/core/parametri.js';
 import { dateStr, formatDate, addDays } from '../../../public/js/core/dates.js';
+import { ricorda } from './memoria.js';
 import { unisci } from '../vista/base.js';
 import * as B from '../blocchi.js';
 
@@ -44,9 +46,9 @@ export function rigaDurata(ctx, prog, giorni) {
 
 export async function nuovoBlocco(ctx, id) {
   const { repo } = ctx;
-  const [prog, workouts, esercizi, profilo, settings] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings()]);
+  const [prog, workouts, esercizi, profilo, settings, events, tempi] = await Promise.all([repo.getProgram(id), repo.listWorkouts(), repo.listExercises({ withArchived: true }), repo.getProfile(), repo.getSettings(), repo.listEvents(), repo.tempi()]);
   const exMap = new Map(esercizi.map((e) => [e.id, e])); const today = dateStr();
-  const { proposte, restano } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: prog.versions.flatMap((v) => v.changeLog || []), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [] });
+  const { proposte, restano, nota } = preparaNuovoBlocco({ version: prog.active, programId: prog.id, exMap, workouts, today, interventi: interventiDi(prog), attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...esercizi.filter((e) => e.archived).map((e) => e.id)], preferiti: settings.preferiti || [], events, settings, profilo, ritmo: tempi.ritmo });
   const fatto = await ctx.foglio((c) => {
     const st = c.stato; st.on ??= proposte.map((x) => x.id); st.n ??= bloccoValido(prog.blocco) ? prog.blocco.settimane : p('blocco.settimanePredefinite');
     return { ...B.barra('Nuovo blocco', { etichetta: 'Inizia', salva: async () => {
@@ -58,9 +60,10 @@ export async function nuovoBlocco(ctx, id) {
         t = `Nuovo blocco iniziato con la versione ${v.number}. La precedente resta.`;
       }
       await repo.impostaBlocco(prog.id, { settimane: st.n, scarico: !!prog.blocco?.scarico, inizio: today }, prog.chiusura?.tipo === 'blocco' ? { chiusura: { tipo: 'blocco' } } : {});
-      ctx.avviso(t); return c.chiudi(true);
+      const { nota: imparata } = await ricorda(ctx, { version: prog.active, variazioni: scelte.map((x) => x.variazione), rifiutate: proposte.filter((x) => !st.on.includes(x.id)).map((x) => x.rifiuto) });
+      ctx.avviso(imparata ? `${t} ${imparata}` : t); return c.chiudi(true);
     } }), blocchi: [B.sezione('Quanto dura?', {}, B.segmenti(BLOCCHI_SETTIMANE.map((n) => [n, `${n} sett.`]), st.n, (v) => { st.n = v; c.render(); }, 'Durata del blocco')),
-      B.sezione('Che cosa cambia', { info: 'Si cambia poco e con un motivo: un esercizio che progredisce resta, anche per mesi. Spegni ciò che non ti convince.' }, proposte.length ? B.lista(proposte.map((x) => ({ id: x.id, ...B.interruttore(x.titolo, st.on.includes(x.id), (v) => { st.on = v ? [...st.on, x.id] : st.on.filter((y) => y !== x.id); }, { spiega: `${x.seduta} · ${x.perche}` }) }))) : B.testo('Niente: non ci sono esercizi fermi da cambiare. Riparte la stessa scheda.', 'secondario')),
+      B.sezione('Che cosa cambia', { info: 'Si cambia poco e con un motivo: un esercizio che progredisce resta, anche per mesi. Spegni ciò che non ti convince.' }, proposte.length ? B.lista(proposte.map((x) => ({ id: x.id, ...B.interruttore(x.titolo, st.on.includes(x.id), (v) => { st.on = v ? [...st.on, x.id] : st.on.filter((y) => y !== x.id); }, { spiega: `${x.seduta} · ${x.perche}` }) }))) : B.testo(nota || 'Niente: non ci sono esercizi fermi da cambiare. Riparte la stessa scheda.', 'secondario')),
       restano.length ? B.sezione('Che cosa resta', {}, B.scheda(B.testo(restano.join(', '), 'corpo'), B.testo('Carichi, note e storia continuano da dove sei.'))) : null] };
   });
   if (fatto) ctx.render();

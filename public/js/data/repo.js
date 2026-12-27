@@ -1,5 +1,6 @@
 // Repository: l'unico punto che legge e scrive i dati. Ogni record ha ID stabile e timestamp.
 // Lo storico non si cancella: schede e sedute si archiviano o si versionano.
+import { ritmoPersonale, notaRitmo } from '../core/ritmo.js';
 import { uid, nowIso } from '../core/ids.js';
 import { CATALOGO, mergeExercises } from '../core/catalog.js';
 import { emptyProfile, diffProfile, PROFILE_KEYS, validaProfilo } from '../core/profile.js';
@@ -15,6 +16,7 @@ import { newRecovery, normalizeRecovery, validateRecovery, recoveryId } from '..
 import { compattaScheda } from '../core/programs.js';
 import { bloccoValido, chiusuraValida, dataChiusura, schedaConclusa, schedaRipresa } from '../core/blocco.js';
 import { segnaChiuso } from '../core/suggerimenti.js';
+import { segnaRifiuti, segnaDetto, dimentica } from '../core/memoria.js';
 import { p as par } from '../core/parametri.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
@@ -26,6 +28,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   campoPause: [], // periodi senza allenamenti di campo: [{ dal, al }]
   dischiKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   noteEsercizi: {},
+  dueManubri: {}, // esercizi in cui l'utente scrive il peso di un manubrio e ne usa due (core/normalizza.js); assente = peso totale
   avvisoRecupero: false, // app nativa: notifica locale a fine recupero (si chiede il permesso la prima volta)
   backupAutomatico: false, // app nativa: copia dei dati una volta al giorno nella cartella «File» dell'app
   effort: 'rpe', // rpe | rir
@@ -40,6 +43,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   comandiFissi: true, // in seduta i comandi della serie in corso stanno fissi in basso (predefinito dalla 0.47.0; prima `comandiInBasso`, spento)
   chiusuraAutomatica: null, // settimane di durata da dare da sole a ogni scheda che diventa attuale (null = spento), con chiusura alla fine
   dismissedHints: [], // suggerimenti chiusi dall'utente
+  // rifiuti e preferenzeImparate (0.66, core/memoria.js): facoltativi, compaiono solo dal primo rifiuto
   preferiti: [], // ID degli esercizi con la stella (catalogo e selettore); i «recenti» si ricavano dalle sedute
   recoveryPrompt: true, // in «Oggi» propone il diario del recupero (facoltativo)
 };
@@ -63,7 +67,7 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     const used = (await backend.getAll('workouts')).some((w) => w.source?.programId === programId && w.source?.versionId === prog.activeVersionId);
     let version;
     // le proposte dell'AI e le variazioni di progressione nascono sempre come versione nuova: quella precedente non si tocca
-    if (used || origin === 'ai' || origin === 'progressione') {
+    if (used || ['ai', 'progressione', 'ripristino'].includes(origin)) {
       version = { id: newId('ver'), programId, number: Math.max(0, ...prog.versions.map((v) => v.number)) + 1, createdAt: at, note, origin, sessions, ...(changeLog?.length ? { changeLog } : {}) };
     } else {
       version = { ...prog.active, sessions, note: note || prog.active.note, updatedAt: at, ...(changeLog?.length ? { changeLog: [...(prog.active.changeLog || []), ...changeLog] } : {}) };
@@ -186,6 +190,31 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         return version;
       });
     },
+    // «Annulla» subito dopo una modifica (0.64): la versione appena creata e mai usata sparisce e torna attiva quella di prima. Se nel
+    // frattempo è stata usata in una seduta non si tocca (restituisce false): si torna indietro dalla Storia della scheda.
+    annullaVersione(programId, versionId, precedenteId) {
+      return exclusive(async () => {
+        const prog = await this.getProgram(programId);
+        const prima = prog?.versions.find((v) => v.id === precedenteId);
+        if (!prima || prog.activeVersionId !== versionId || versionId === precedenteId) return false;
+        if ((await backend.getAll('workouts')).some((w) => w.source?.versionId === versionId)) return false;
+        await batch([{ store: 'programVersions', delete: versionId }, put('programs', { ...stripProgram(prog), activeVersionId: prima.id, updatedAt: now() })]);
+        return true;
+      });
+    },
+    // «Torna a questa versione»: una versione nuova uguale a quella scelta. Le altre restano, con le sedute svolte; le modifiche fatte
+    // dopo quella versione non contano più nelle decisioni (interventiDi, core/contestoDecisione.js).
+    ripristinaVersione(programId, versionId) {
+      return exclusive(async () => {
+        const prog = await this.getProgram(programId);
+        const vecchia = prog?.versions.find((v) => v.id === versionId);
+        if (!vecchia || prog.activeVersionId === versionId) return null;
+        const { version, programRec } = await pianificaVersione(programId, { sessions: vecchia.sessions, note: vecchia.note || '', origin: 'ripristino' });
+        const v = { ...version, ripristina: vecchia.number };
+        await batch([put('programVersions', v), put('programs', programRec)]);
+        return v;
+      });
+    },
     // Una nuova versione (e l'eventuale periodo di programmazione) senza scrivere: serve alle operazioni composte.
     async _pianificaVersione(programId, data) {
       return pianificaVersione(programId, data);
@@ -220,6 +249,12 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       const rec = { id: `settimana-${programId}-${weekStart}`, tipo: 'settimana', programId, versionId, weekStart, dal, sostituite, sessions, cambi, scelte, createdAt: at, updatedAt: at };
       await backend.put('kv', rec);
       return rec;
+    },
+    // Applica un foglio della settimana e restituisce come tornare esattamente a prima, anche a una settimana già modificata.
+    async applicaFoglio({ now: at, ...foglio }) {
+      const prima = await this.getSettimana(`settimana-${foglio.programId}-${foglio.weekStart}`);
+      const rec = await this.salvaSettimana({ ...foglio, ...(at ? { now: at } : {}) });
+      return { rec, annulla: () => (prima && !prima.annullata ? backend.put('kv', prima) : this.annullaSettimana(rec.id)) };
     },
     // Torna la scheda normale. Le sedute già svolte restano: hanno la propria prescrizione. `annullata` false = ripristina.
     async annullaSettimana(id, annullata = true) {
@@ -298,6 +333,13 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     async listWorkouts() {
       return (await backend.getAll('workouts')).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt));
     },
+    // quanto ci mette davvero la persona rispetto alla stima (core/ritmo.js): si ricalcola ogni volta, non si salva
+    // `tempi` sono le opzioni di durataSeduta: con le stesse, la durata di una seduta è uguale in tutte le schermate.
+    async tempi() {
+      const [ws, es, s] = await Promise.all([this.listWorkouts(), this.listExercises({ withArchived: true }), this.getSettings()]);
+      const personale = ritmoPersonale(ws, new Map(es.map((e) => [e.id, e])), { recuperoPredefinito: s.restDefaultSec });
+      return { recuperoPredefinito: s.restDefaultSec, ritmo: personale.fattore, nota: notaRitmo(personale) };
+    },
     async getWorkout(id) { return backend.get('workouts', id); },
     async saveWorkout(w) {
       const rec = { ...w, updatedAt: now() };
@@ -324,6 +366,10 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     async cancelWorkout(id) {
       const w = await backend.get('workouts', id);
       if (!w || w.status === 'annullata') return w;
+      // la seduta non era saltata: gli scambi fatti per quel salto (core/orizzonte.js) non servono più
+      const salto = w.status === 'saltata' && w.source ? `${w.source.programId}|${w.source.sessionId}|${w.plannedDate || w.date}` : null;
+      const foglio = salto ? (await this.listSettimane()).find((x) => !x.annullata && x.scelte?.salto === salto) : null;
+      if (foglio) await backend.put('kv', foglio.scelte.precedente ? { ...foglio, ...foglio.scelte.precedente, updatedAt: now() } : { ...foglio, annullata: true, updatedAt: now() });
       return this.saveWorkout({ ...w, prevStatus: w.status, status: 'annullata', endedAt: w.endedAt || now() });
     },
     async restoreWorkout(id) {
@@ -413,6 +459,26 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       const s = await this.getSettings();
       const list = [...new Set([...(s.dismissedHints || []), segnaChiuso(id, dateStr())])].slice(-200);
       return this.saveSettings({ dismissedHints: list });
+    },
+
+    // ---- Preferenze imparate (core/memoria.js). In una scrittura sola: i cambi accettati cancellano i rifiuti di prima, quelli rifiutati si
+    // contano, «Non mi piace» vale subito. Restituisce { nuove, annulla }: le preferenze nate adesso e come tornare a prima.
+    async registraScelte({ accettate = [], rifiutate = [], nonPiace = null }) {
+      return exclusive(async () => {
+        const prima = await this.getSettings();
+        const oggi = dateStr();
+        const noti = new Set([...(prima.rifiuti || []), ...(prima.preferenzeImparate || [])].map((x) => x.k));
+        let patch = accettate.some((k) => noti.has(k)) ? dimentica(prima, accettate) : {};
+        const no = rifiutate.filter((k) => k && !accettate.includes(k));
+        let nuove = [];
+        if (no.length) { const r = segnaRifiuti({ ...prima, ...patch }, no, oggi); patch = { ...patch, ...r.patch }; nuove = r.nuove; }
+        if (nonPiace) patch = { ...patch, ...(segnaDetto({ ...prima, ...patch }, nonPiace, oggi) || {}) };
+        if (Object.keys(patch).length) await this.saveSettings(patch);
+        return { nuove, annulla: () => this.saveSettings({ rifiuti: prima.rifiuti || [], preferenzeImparate: prima.preferenzeImparate || [] }) };
+      });
+    },
+    async dimenticaPreferenze(chiavi) {
+      return exclusive(async () => this.saveSettings(dimentica(await this.getSettings(), chiavi)));
     },
 
     // ---- Proposte di schede (Claude): archivio con stato, mai applicate da sole

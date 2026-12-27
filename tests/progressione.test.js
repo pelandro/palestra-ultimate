@@ -98,12 +98,16 @@ test('un esercizio sostituito in seduta non è né fatto né saltato', () => {
   assert.equal(seduteEsercizio(w, 'back_squat', piano).length, 0);
 });
 
-test('stallo documentato dopo 4 sedute senza miglioramento: propone di variare, spiegando', () => {
-  const w = ['2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'].map((d) => seduta(d, 'back_squat', tre(100, { reps: 5, rpe: 8.5 }), { plan: piano }));
+// una volta a settimana, sempre gli stessi numeri: per dire «fermo» servono settimane, non quattro sedute
+const settimane = (n) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 6, 6 + 7 * i)).toISOString().slice(0, 10));
+test('fermo documentato: non dopo 4 sedute ma dopo settimane senza progressi; propone, spiegando', () => {
+  const uguali = (n) => settimane(n).map((d) => seduta(d, 'back_squat', tre(100, { reps: 5, rpe: 8.5 }), { plan: piano }));
+  assert.equal(valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: uguali(4) }).azione, 'mantieni', '4 sedute uguali non bastano');
+  const w = uguali(13);
   const d = valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: w });
   assert.equal(d.azione, 'varia');
   assert.equal(d.stallo, true);
-  assert.match(d.motivo, /Stallo documentato/);
+  assert.match(d.motivo, /Fermo da \d+ settimane/);
   assert.match(d.motivo, /continuità/, 'per un principale ricorda che si cambia solo con un motivo');
   assert.ok(d.alternative.length > 0);
 });
@@ -186,12 +190,12 @@ test('sostituire un bilaterale con un unilaterale (e viceversa) mantiene le seri
 });
 
 test('stallo documentato in fase di gara: niente novità, si riprende dopo', () => {
-  const w = ['2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'].map((d) => seduta(d, 'back_squat', tre(100, { reps: 5, rpe: 8.5 }), { plan: piano }));
+  const w = settimane(13).map((d) => seduta(d, 'back_squat', tre(100, { reps: 5, rpe: 8.5 }), { plan: piano }));
   const bloccata = { consentiAumenti: false, motivi: ['Settimana di gara: «Torneo».'], indicazione: '' };
   const d = valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: w, fase: bloccata });
   assert.equal(d.azione, 'mantieni');
   assert.equal(d.stallo, true);
-  assert.match(d.motivo, /non è il momento di introdurre novità/);
+  assert.match(d.motivo, /non è il momento di introdurre novità/i);
   assert.equal(valutaEsercizio({ pe: pe('back_squat', piano), ex: ex('back_squat'), workouts: w, fase: { consentiAumenti: true, motivi: [] } }).azione, 'varia');
 });
 

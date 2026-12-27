@@ -1,27 +1,55 @@
 // Suggerimenti sulla programmazione: SOLO proposte, con il perché e il grado di incertezza.
 // Nessuna modifica automatica: ogni azione richiede un tocco e una conferma dell'utente.
 // Non si usano regole rigide («niente palestra X giorni prima»): si invita a valutare.
+import { DOMANDE } from './restaIndietro.js';
 import { addDays, daysBetween, formatDate, isoWeekday, GIORNI_NOMI } from './dates.js';
 import { p } from './parametri.js';
 import { eventTitle, isActive, TIPI_EVENTO } from './eventi.js';
 import { passoSecKm, passoTesto, kmTesto } from './garmin.js';
 import { isCounted, countedSets, rpeSerie } from './calc.js';
-import { trendsFor } from './tendenze.js';
-import { andamentoSignificativo } from './stimabile.js';
 import { inPausa } from './campo.js';
+import { percheSettimana } from './orizzonte.js';
+import { statoRientro } from './settimana.js';
+import { chiaveDecisione } from './memoria.js';
 
+const VICINA = p('suggerimenti.giorniGara');
+const RIENTRO = p('suggerimenti.giorniRientro');
+const MOTIVI = [
+  { nome: 'Impegni', testo: 'Quasi sempre erano impegni: meno giorni, ma sicuri, valgono più di tanti giorni saltati. Puoi sistemare la settimana o cambiare i giorni nella scheda.', azioni: [{ label: 'Sistema la settimana', kind: 'settimana' }] },
+  { nome: 'Stanchezza', testo: 'Quasi sempre era stanchezza: una settimana con meno serie può servire più di altre sedute.', azioni: [{ label: 'Settimana più leggera', kind: 'settimana', leggera: true }] },
+  { nome: 'Dolore', testo: 'Quasi sempre era un fastidio. L\'app non fa diagnosi: se continua, parlane con un professionista prima di riprendere quei lavori.', azioni: [] },
+];
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, exercises = [], profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [], settimane = [] }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
 
-  // 1. Sedute di palestra a ridosso di una gara: un solo suggerimento per gara
+  // 0. Come sistemare i giorni attorno a una gara (core/orizzonte.js): una proposta pronta al posto dei consigli generici
+  const sistemate = new Set();
+  for (const s of settimane) {
+    if (!s.piano || !s.gara) continue;
+    const dg = daysBetween(today, s.gara.date);
+    if (s.tipo === 'gara' ? dg > p('orizzonte.giorniAvviso') : s.tipo === 'rientro' ? s.inizio > today : dg > VICINA) continue;
+    sistemate.add(s.gara.id);
+    out.push({
+      id: `piano:${s.gara.id}:${s.gara.date}:${[s.piano.date].flat().join(',')}`,
+      level: s.conflitto ? 'attenzione' : 'info',
+      title: s.tipo === 'rientro' ? `Rientro dopo «${s.gara.nome}»` : dg < 0 ? s.gara.nome : `${s.gara.nome} ${giorni(dg)}`,
+      text: s.piano.testo,
+      why: percheSettimana(s).testo,
+      uncertainty: s.tipo === 'rientro' ? 'alta' : 'media',
+      actions: [{ label: 'Vedi e applica', kind: 'piano', piano: s }],
+    });
+  }
+
+  // 1. Sedute di palestra a ridosso di una gara senza una proposta pronta: un solo suggerimento per gara
   for (const g of gare) {
+    if (sistemate.has(g.id)) continue;
     const dg = daysBetween(today, g.date);
-    if (dg < 0 || dg > 3) continue;
-    const vicine = future.filter((o) => o.date >= addDays(g.date, -2) && o.date <= (g.endDate || g.date));
+    if (dg < 0 || dg > VICINA) continue;
+    const vicine = future.filter((o) => o.date >= addDays(g.date, -p('suggerimenti.giorniPrimaGara')) && o.date <= (g.endDate || g.date));
     if (!vicine.length) continue;
     const elenco = vicine.map((o) => `«${o.sessionName}» il ${formatDate(o.date)}`).join(' e ');
     const o = vicine[0];
@@ -44,7 +72,7 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   for (const t of events.filter((e) => isActive(e) && e.type === 'torneo')) {
     const fine = t.endDate || t.date;
     const dopo = daysBetween(fine, today);
-    if (dopo < 0 || dopo > 3) continue;
+    if (dopo < 0 || dopo > VICINA) continue;
     if (t.status === 'programmato' && dopo > 0) {
       out.push({
         id: 'esito-torneo:' + t.id, level: 'info',
@@ -54,8 +82,8 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
         actions: [{ label: 'Apri il torneo', kind: 'nav', href: '#/attivita/' + t.id }],
       });
     }
-    if (t.status !== 'svolto') continue;
-    const prossima = future.find((o) => o.date > fine && daysBetween(fine, o.date) <= 4);
+    if (t.status !== 'svolto' || sistemate.has(t.id)) continue;
+    const prossima = future.find((o) => o.date > fine && daysBetween(fine, o.date) <= RIENTRO);
     if (!prossima) continue;
     out.push({
       id: `rientro:${t.id}:${prossima.key}`,
@@ -76,15 +104,27 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       id: `pausa:${ultimaSvolta}`,
       level: 'info',
       title: 'Riprendi con calma',
-      text: `L'ultima seduta è di ${pausa} giorni fa. Puoi fare una prima settimana con una serie in meno per esercizio; in seduta i carichi proposti ripartono più bassi.`,
+      text: `L'ultima seduta è di ${pausa} giorni fa. Puoi fare una prima settimana con circa metà delle serie e una seconda con tre quarti; in seduta i carichi proposti ripartono più bassi.`,
       why: 'Dopo una pausa forza e abitudine allo sforzo tornano in fretta, ma non subito. Le ricerche non fissano di quanto ridurre: è una partenza prudente. Se ti sei fermato per un infortunio, chiedi a chi ti segue.',
+      uncertainty: 'media',
+      actions: [{ label: 'Prepara la settimana', kind: 'settimana' }],
+    });
+  }
+  const ripresa = statoRientro(workouts, today);
+  if (ripresa.rientro > 1 && ripresa.dal && future.length && !future[0].settimana) {
+    out.push({
+      id: `ripresa:${ripresa.dal}`,
+      level: 'info',
+      title: 'Seconda settimana dopo la pausa',
+      text: 'Puoi fare circa tre quarti delle serie; dalla prossima torna la scheda intera.',
+      why: `Hai ripreso il ${formatDate(ripresa.dal)} dopo ${ripresa.pausa} giorni. I muscoli non sono ancora abituati a tutto il lavoro: le ricerche non fissano una dose, è una scelta prudente.`,
       uncertainty: 'media',
       actions: [{ label: 'Prepara la settimana', kind: 'settimana' }],
     });
   }
 
   // 3. Sedute passate senza esito o saltate: niente recupero automatico
-  const da = addDays(today, -14);
+  const da = addDays(today, -p('suggerimenti.giorniSaltate'));
   const recenti = plan.filter((o) => o.date >= da && o.date < today);
   const senzaEsito = recenti.filter((o) => o.status === 'non_registrata');
   const saltate = recenti.filter((o) => o.status === 'saltata');
@@ -100,15 +140,17 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
       actions: [{ label: 'Apri il calendario', kind: 'nav', href: `#/calendario/giorno/${senzaEsito[0].date}` }],
     });
   }
-  if (saltate.length >= 1 && saltate.length + senzaEsito.length >= 3) {
+  // il motivo che hai scritto più spesso decide che cosa ha senso proporre
+  const motivo = MOTIVI.find((m) => { const n = saltate.filter((o) => (o.reason || '').startsWith(m.nome)).length; return n > saltate.length - n; });
+  if (saltate.length >= 1 && saltate.length + senzaEsito.length >= p('suggerimenti.saltateMin')) {
     out.push({
       id: `saltate:${today.slice(0, 7)}:${saltate.length + senzaEsito.length}`,
       level: 'info',
       title: 'Diverse sedute non svolte nelle ultime 2 settimane',
-      text: 'Non serve recuperarle tutte. Se capita spesso, valuta di ridurre i giorni previsti o di cambiarli: quali sono i motivi? Puoi annotarli quando segni una seduta come saltata.',
-      why: 'Accumulare le sedute arretrate aumenta il carico senza criterio. Il motivo (impegni, stanchezza, dolore, altro) cambia la scelta giusta, e l\'app non lo presume.',
+      text: `Non serve recuperarle. ${motivo?.testo || 'Se capita spesso, valuta di ridurre i giorni previsti o di cambiarli: quali sono i motivi? Puoi annotarli quando segni una seduta come saltata.'}`,
+      why: 'Accumulare le sedute arretrate aumenta il carico senza criterio. Il motivo (impegni, stanchezza, dolore, altro) cambia la scelta giusta, e l\'app non lo presume: usa quello che hai scritto tu.',
       uncertainty: 'media',
-      actions: [],
+      actions: motivo?.azioni || [],
     });
   }
 
@@ -173,37 +215,21 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
   }
 
   // 4. Sforzo percepito alto nelle ultime sedute
-  const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt)).slice(0, 3);
+  const ultime = workouts.filter(isCounted).sort((a, b) => (b.date + b.startedAt).localeCompare(a.date + a.startedAt)).slice(0, p('fase.caricoAltoSedute'));
   const rpe = ultime.flatMap((w) => w.entries.flatMap((e) => countedSets(e).map(rpeSerie).filter((v) => v != null)));
-  if (ultime.length === 3 && rpe.length >= 6) {
+  if (ultime.length === p('fase.caricoAltoSedute') && rpe.length >= p('fase.minSerieRpe')) {
     const media = rpe.reduce((a, b) => a + b, 0) / rpe.length;
-    if (media >= 9) {
+    if (media >= p('fase.rpeAlto')) {
       out.push({
         id: `rpe:${ultime[0].id}`,
         level: 'attenzione',
         title: 'Sforzo percepito molto alto',
-        text: `Nelle ultime 3 sedute l'RPE medio delle serie è ${String(Math.round(media * 10) / 10).replace('.', ',')}. Valuta di non aumentare i carichi nelle prossime sedute, o di ridurre una variabile.`,
+        text: `Nelle ultime ${ultime.length} sedute l'RPE medio delle serie è ${String(Math.round(media * 10) / 10).replace('.', ',')}. Valuta di non aumentare i carichi nelle prossime sedute, o di ridurre una variabile.`,
         why: 'Le fonti suggeriscono di evitare il cedimento sistematico quando la priorità è la qualità esplosiva.',
         uncertainty: 'media',
         actions: [],
       });
     }
-  }
-
-  // 5. Andamento stabile da diverse sedute (non è per forza un problema)
-  // Solo per i lavori di forza: salti, potenza, core, prevenzione e mobilità progrediscono per qualità, non per numeri, e un valore
-  // che resta uguale lì è normale (core/stimabile.js).
-  const stabili = trendsFor(workouts, exercises, addDays(today, -56), today).filter((t) => t.kind === 'stabile' && t.sessions >= 5 && andamentoSignificativo(t.exercise)).slice(0, 2);
-  for (const t of stabili) {
-    out.push({
-      id: `stabile:${t.exercise.id}:${t.sessions}`,
-      level: 'info',
-      title: `${t.exercise.name}: andamento stabile`,
-      text: `Valore di riferimento (${t.label}) simile nelle ultime ${t.sessions} sedute. Non è per forza un problema: se vuoi progredire, valuta di cambiare una sola variabile alla volta.`,
-      why: 'Cambiare più variabili insieme rende difficile capire che cosa funziona.',
-      uncertainty: 'alta',
-      actions: [{ label: 'Vedi andamento', kind: 'nav', href: `#/progressi/esercizio/${t.exercise.id}` }],
-    });
   }
 
   if (!scheduleSet) {
@@ -245,28 +271,46 @@ export function buildSuggestions({ today, plan, events, workouts, exercises = []
 
 // I suggerimenti chiusi restano chiusi; le proposte sulla scheda (`scheda:…`) si segnano con la data (`@AAAA-MM-GG`) e possono
 // tornare dopo due settimane, se il motivo c'è ancora.
-export const segnaChiuso = (id, today) => (id.startsWith('scheda:') ? `${id}@${today}` : id);
+export const segnaChiuso = (id, today) => (id.startsWith('scheda:') || id.startsWith('tieni:') ? `${id}@${today}` : id);
 export function suggerimentoChiuso(id, dismissed = [], today) {
   if (!id.startsWith('scheda:')) return dismissed.includes(id);
   return dismissed.some((x) => { const [base, data] = x.split('@'); return base === id && !!data && daysBetween(data, today) < p('suggerimenti.giorniRifiuto'); });
 }
 
-// Al massimo UNA proposta sulla scheda in Oggi: prima gli esercizi principali. Chiusa una, per due settimane non ne arriva un'altra
+// Al massimo UNA proposta sulla scheda in Oggi: prima ciò che cala, poi ciò che è fermo, partendo dagli esercizi principali. Se più
+// esercizi sono fermi o in calo insieme il consiglio è uno solo e riguarda la settimana, non un esercizio. Chiusa una, per due settimane non ne arriva un'altra
 // al suo posto (le indicazioni restano tutte in «Progressione»). Porta alla revisione, non applica nulla.
 const ORDINE_RUOLI = ['principale', 'potenza', 'complementare'];
-export function propostaScheda({ decisioni, programId, dismissed = [], today, tenuta = null }) {
+// `momento`: il passaggio di stagione o di esperienza (core/adattaFase.js, momentoScheda). Chiuso una volta, non torna per quel passaggio.
+export function propostaScheda({ decisioni, programId, dismissed = [], today, tenuta = null, momento = null }) {
   if (dismissed.some((x) => x.startsWith('scheda:') && suggerimentoChiuso(x.split('@')[0], dismissed, today))) return null;
   const posto = (d) => { const i = ORDINE_RUOLI.indexOf(d.ruolo); return i === -1 ? ORDINE_RUOLI.length : i; };
-  // prima uno stallo, poi (se non ce ne sono) la crescita dei salti
-  const d = decisioni.filter((x) => x.azione === 'varia' && x.stallo).sort((a, b) => posto(a) - posto(b))[0] || decisioni.find((x) => x.contatti);
+  const ordinati = (azione) => decisioni.filter((x) => x.azione === azione && (x.stallo || x.calo)).sort((a, b) => posto(a) - posto(b));
+  const insieme = decisioni.filter((x) => x.causa === 'troppa-fatica' && x.proposta?.tipo === 'leggera' && x.diffusa);
+  if (insieme.length > 1) {
+    return { id: 'scheda:insieme', level: 'info', title: 'Più esercizi fermi o in calo insieme', text: `${insieme.map((x) => x.nome).join(', ')}: valuta una settimana più leggera, senza cambiare esercizi.`,
+      why: `${insieme[0].motivo} Quando si fermano in tanti insieme è più probabile la stanchezza che un problema dei singoli esercizi.`, uncertainty: 'media',
+      actions: [{ label: 'Alleggerisci la settimana', kind: 'settimana', leggera: true }, { label: 'Guarda gli esercizi', kind: 'nav', href: `#/schede/${programId}/progressione` }] };
+  }
+  if (momento && !ordinati('cala').length && !dismissed.some((x) => x.split('@')[0] === `scheda:${momento.chiave}`)) {
+    return { id: `scheda:${momento.chiave}`, level: 'info', title: momento.titolo, text: momento.testo, why: momento.perche, uncertainty: 'media', actions: [{ label: 'Guarda i cambi', kind: 'momento', programId }] };
+  }
+  // prima un calo, poi uno stallo, poi un esercizio che resta sempre indietro, poi (se non ce ne sono) la crescita dei salti
+  const indietro = [...decisioni].filter((x) => x.domanda).sort((a, b) => posto(a) - posto(b))[0];
+  if (indietro && !ordinati('cala').length && !ordinati('varia').length) {
+    return { id: `scheda:${indietro.peId}`, level: 'info', title: indietro.nome, text: DOMANDE[indietro.domanda.tipo], why: indietro.motivo, uncertainty: 'media',
+      actions: [{ label: 'Rispondi', kind: 'nav', href: `#/schede/${programId}/progressione?p=${indietro.peId}` }] };
+  }
+  const d = ordinati('cala')[0] || ordinati('varia')[0] || decisioni.find((x) => x.contatti);
   // per ultima, la tenuta adatta alla situazione (core/tenuteProposte.js)
   if (!d && tenuta) {
-    return { id: `scheda:tenuta-${tenuta.situazione}`, level: 'info', title: `Una tenuta da aggiungere: ${tenuta.titolo.toLowerCase()}`, text: tenuta.testo, why: tenuta.sostegno, uncertainty: 'alta',
+    return { rifiuto: `nuovo:${tenuta.exerciseId}`, id: `scheda:tenuta-${tenuta.situazione}`, level: 'info', title: `Una tenuta da aggiungere: ${tenuta.titolo.toLowerCase()}`, text: tenuta.testo, why: tenuta.sostegno, uncertainty: 'alta',
       actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }] };
   }
   if (!d) return null;
   return {
-    id: `scheda:${d.peId}`, level: 'info', title: d.contatti ? `${d.nome}: puoi fare qualche salto in più` : `${d.nome}: fermo da qualche seduta`, text: d.proposta?.testo || d.motivo,
+    rifiuto: chiaveDecisione(d),
+    id: `scheda:${d.peId}`, level: 'info', title: d.contatti ? `${d.nome}: puoi fare qualche salto in più` : `${d.nome}: ${d.calo ? 'in calo' : 'fermo'} da ${Math.round((d.andamento?.giorni || 0) / 7) || 'qualche'} settimane`, text: d.proposta?.testo || d.motivo,
     why: d.motivo, uncertainty: d.sicurezza === 'media' ? 'media' : 'alta',
     actions: [{ label: 'Guarda la proposta', kind: 'nav', href: `#/schede/${programId}/progressione` }],
   };

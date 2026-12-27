@@ -109,7 +109,9 @@ export function prescrizioneConsigliata(ex, { profilo = {}, fase = null, ruolo =
   const priorita = (profilo?.priorita || []).filter((k) => k in PRIORITA);
   const qualita = qualitaDi(ex);
   const prioritarie = priorita.filter((k) => qualita.has(k));
-  if (prioritarie.length && !FASI_GARA.includes(fase) && r !== 'mobilita') {
+  // in stagione si mantiene: la priorità decide l'ordine e che cosa resta, non aggiunge serie ai lavori di forza (annullerebbe la riduzione)
+  const mantiene = profilo?.faseStagione === 'In stagione' && ['principale', 'complementare'].includes(r) && !tempo;
+  if (prioritarie.length && !mantiene && !FASI_GARA.includes(fase) && r !== 'mobilita') {
     const max = p('volume.serieMaxPrincipale');
     if (pe.sets < max) {
       pe.sets += p('prescrizione.seriePriorita');

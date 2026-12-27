@@ -5,6 +5,7 @@ import { adherence } from '../../../public/js/core/pianificazione.js';
 import { isCounted, kgFmt } from '../../../public/js/core/calc.js';
 import { conteggioSeduta } from '../../../public/js/core/lati.js';
 import { sommaCarico } from '../../../public/js/core/carico.js';
+import { orizzonte, argomenti } from '../../../public/js/core/orizzonte.js';
 import { dataChiusura } from '../../../public/js/core/blocco.js';
 import { loadData, planFor, dayAgenda } from '../../../public/js/ui/azioni.js';
 import { rigaAgenda, giornoCalendario, settimanaCalendario, dettaglioGiorno } from './agenda.js';
@@ -45,7 +46,7 @@ export async function mese(repo, { mese: chiesto = null } = {}) {
   const c = adherence(plan.items, first, addDays(`${next}-01`, -1), today);
   return { mese: month, titolo: `${capitalize(nomeMese(m - 1))} ${y}`, attuale: month === monthKey(today), precedente: monthKey(addDays(first, -1)), successivo: next, giorni,
     sedute: data.workouts.filter((w) => isCounted(w) && monthKey(w.date) === month).length, attivita: data.events.filter((e) => e.status === 'svolto' && monthKey(e.date) === month).length, costanza: c.planned ? c.pct : null,
-    inArrivo: month === monthKey(today) ? inArrivo(data, today) : [] };
+    inArrivo: month === monthKey(today) ? inArrivo(data, today) : [], settimane: month === monthKey(today) ? orizzonte(argomenti(data, new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])), today)) : [] };
 }
 
 export async function settimana(repo, { data: d0 = null } = {}) {

@@ -5,6 +5,7 @@ import { BASE, baseById, EVIDENZE } from '../../../public/js/core/baseMetodologi
 import { LIVELLI_CONTROLLO } from '../../../public/js/core/qualitaProgramma.js';
 import { describePlan } from '../../../public/js/core/programs.js';
 import { formatDate, dateStr } from '../../../public/js/core/dates.js';
+import { nonProporre } from '../../../public/js/core/memoria.js';
 import { VERSIONE_APP } from '../../../public/js/core/versione.js';
 import { giorniTesto as gt } from './schede.js';
 import { unisci, miniatura } from '../vista/base.js';
@@ -20,8 +21,8 @@ export async function hub(ctx) {
   const { repo, stato: st } = ctx; const prov = fornitore('manuale');
   const settings = await repo.getSettings(); const opz = (st.opz ??= { ...OPZIONI_PREDEFINITE, ...(settings.assistente || {}) });
   if (st.visto === undefined) { st.visto = !!settings.claudeComeVisto; if (!st.visto) await repo.saveSettings({ claudeComeVisto: true }).catch(() => {}); }
-  const [profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, proposte] = await Promise.all([repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(), repo.listRecovery(), repo.listGarminGiorni(), repo.listProposals()]);
-  const input = { today: dateStr(), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, versioneApp: VERSIONE_APP };
+  const [profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, tempi, proposte] = await Promise.all([repo.getProfile(), repo.listProgramsFull(), repo.listWorkouts(), repo.listEvents(), repo.listTests(), repo.testTypes(), repo.listExercises(), repo.listRecovery(), repo.listGarminGiorni(), repo.tempi(), repo.listProposals()]);
+  const input = { today: dateStr(), nonProporre: nonProporre(settings), profile, programs, workouts, events, tests, testTypes, exercises, recovery, garmin, versioneApp: VERSIONE_APP };
   const summary = buildSummary(input, opz); const { testo } = prov.preparaRichiesta(summary, { base: opz.base }); const ri = riassuntoContenuto(summary, testo, { base: opz.base });
   const salva = async () => { await repo.saveSettings({ assistente: { ...opz } }); return ctx.render(); };
   const TUTTE = [...VOCI, ...METODO];
@@ -30,7 +31,7 @@ export async function hub(ctx) {
   const controlla = async () => {
     st.esito = null;
     const cur = programs.find((x) => x.isCurrent && !x.archived); const attuale = cur ? cur.versions.find((v) => v.id === cur.activeVersionId) || cur.versions[cur.versions.length - 1] : null;
-    const r = prov.leggiRisposta(st.risposta || '', { knownIds: new Set((summary.allowedExercises || exercises).map((e) => e.id)), profile, esercizi: new Map(exercises.map((e) => [e.id, e])), attuale });
+    const r = prov.leggiRisposta(st.risposta || '', { ritmo: tempi.ritmo, knownIds: new Set((summary.allowedExercises || exercises).map((e) => e.id)), profile, esercizi: new Map(exercises.map((e) => [e.id, e])), attuale });
     if (r.ok && r.tipo === 'plan') {
       const rec = await repo.createProposal({ proposal: r.proposta, controlli: r.controlli, meta: { base: !!opz.base, richiesta: { caratteri: testo.length, schemaVersion: summary.schemaVersion, generatedOn: summary.generatedOn }, fornitore: prov.id } });
       st.risposta = ''; ctx.avviso('Proposta letta: controllala prima di decidere'); return ctx.vai(`#/schede/claude/proposta/${rec.id}`);

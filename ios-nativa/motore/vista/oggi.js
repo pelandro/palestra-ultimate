@@ -1,17 +1,20 @@
 // «Oggi»: cosa fare oggi, un suggerimento, il resto della giornata, la settimana in breve.
+import { orizzonte, argomenti } from '../../../public/js/core/orizzonte.js';
 import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORNI_NOMI, isoWeekday } from '../../../public/js/core/dates.js';
 import { nextSessionIndex, describePlan } from '../../../public/js/core/programs.js';
 import { nextPlanned, sedutaPrevista, settimanaDel } from '../../../public/js/core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../../../public/js/core/eventi.js';
-import { faseDelGiorno } from '../../../public/js/core/fase.js';
 import { buildSuggestions, propostaScheda } from '../../../public/js/core/suggerimenti.js';
-import { revisioneScheda } from '../../../public/js/core/progressione.js';
-import { passoPer } from '../../../public/js/core/carichi.js';
+import { contestoScheda } from '../../../public/js/core/contestoDecisione.js';
+import { miglioraScheda } from '../../../public/js/core/migliora.js';
+import { misureScheda } from '../pagine/migliora.js';
+import { momentoScheda } from '../../../public/js/core/adattaFase.js';
 import { isProfileEmpty } from '../../../public/js/core/profile.js';
 import { isCounted } from '../../../public/js/core/calc.js';
 import { conteggioSeduta } from '../../../public/js/core/lati.js';
 import { anteprimaObiettivi } from '../../../public/js/data/sessione.js';
 import { tenutaScheda } from '../../../public/js/core/tenuteProposte.js';
+import { nonProporre } from '../../../public/js/core/memoria.js';
 import { durataSeduta } from '../../../public/js/core/durata.js';
 import { pianoRegistrazione, kmTesto } from '../../../public/js/core/garmin.js';
 import { pesoDaProporre, attivitaDaProporre, eventoDaSalute } from '../../../public/js/core/salute.js';
@@ -35,9 +38,9 @@ function scopo(exs, exMap) {
   return g.slice(0, 3).join(', ') || null;
 }
 
-export function testaSeduta(nome, seduta, exMap) {
+export function testaSeduta(nome, seduta, exMap, tempi) {
   const exs = seduta?.exercises || [];
-  return { nome, scopo: scopo(exs, exMap), esercizi: exs.length, minuti: exs.length ? durataSeduta(seduta, exMap).minuti : null,
+  return { nome, scopo: scopo(exs, exMap), esercizi: exs.length, minuti: exs.length ? durataSeduta(seduta, exMap, tempi).minuti : null,
     muscoli: exs.length ? gradini(volumeFrazionario({ sessions: [seduta] }, exMap, { perSeduta: true }).muscoli) : null };
 }
 
@@ -56,7 +59,7 @@ async function cardPrincipale(repo, { today, plan, data, exMap, rotazione }) {
     const blocco = prog ? statoBlocco({ program: prog, today }) : null;
     const { varianti, nota } = variantiDiOggi({ occ: daFare, seduta, data, exMap, today });
     const apri = { tipo: 'seduta-prevista', occ: daFare };
-    return { mostrate: [daFare.key], card: { tipo: 'seduta', titolo: 'Seduta di oggi', quando: unisci(daFare.programName, blocco && !blocco.finito ? blocco.testo : null), ...testaSeduta(daFare.sessionName, seduta, exMap),
+    return { mostrate: [daFare.key], card: { tipo: 'seduta', titolo: 'Seduta di oggi', quando: unisci(daFare.programName, blocco && !blocco.finito ? blocco.testo : null), ...testaSeduta(daFare.sessionName, seduta, exMap, data.tempi),
       ...await obiettivi(repo, daFare, seduta?.exercises?.length || 0), nota, comando: varianti.length ? 'Rivedi seduta' : 'Inizia la seduta', azione: varianti.length ? apri : { tipo: 'inizia-prevista', occ: daFare }, altro: apri } };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
@@ -107,6 +110,7 @@ export async function oggi(repo, dispositivo = {}) {
   const running = inCorso.length > 0;
 
   const current = programs.find((x) => x.isCurrent) || null;
+  out.haScheda = !!current;
   let rotazione = null;
   if (current && !running && !plan.items.some((o) => o.programId === current.id)) {
     const prog = await repo.getProgram(current.id);
@@ -114,7 +118,7 @@ export async function oggi(repo, dispositivo = {}) {
     const nx = v.sessions[nextSessionIndex(v, data.workouts, prog.id)];
     if (nx) {
       const dove = { programId: prog.id, versionId: v.id, sessionId: nx.id };
-      rotazione = { tipo: 'seduta', titolo: 'Seduta di oggi', quando: prog.name, ...testaSeduta(nx.name, nx, exMap), ...await obiettivi(repo, dove, nx.exercises.length), comando: 'Inizia la seduta', azione: { tipo: 'inizia-seduta', ...dove }, altro: vai(`#/schede/${prog.id}?s=${nx.id}`) };
+      rotazione = { tipo: 'seduta', titolo: 'Seduta di oggi', quando: prog.name, ...testaSeduta(nx.name, nx, exMap, data.tempi), ...await obiettivi(repo, dove, nx.exercises.length), comando: 'Inizia la seduta', azione: { tipo: 'inizia-seduta', ...dove }, altro: vai(`#/schede/${prog.id}?s=${nx.id}`) };
     }
   }
   const { card, mostrate } = running ? { card: null, mostrate: [] } : await cardPrincipale(repo, { today, plan, data, exMap, rotazione });
@@ -158,23 +162,25 @@ export async function oggi(repo, dispositivo = {}) {
   const ultimateOrologio = data.settings.garminRegistraAuto === false ? piano.filter((a) => a.azione === 'crea').map(({ evento: e }) => ({ tipo: e.type, date: e.date, ids: e.garminIds, minuti: e.orologio.durataMin, ora: e.time, n: e.garminIds.length, distanzaM: e.orologio.distanzaM })) : [];
   out.daAbbinare = piano.filter((a) => a.azione === 'da-abbinare').map((a) => ({ id: a.ids.join(','), data: a.date, ids: a.ids, titolo: 'Ultimate da Garmin', sotto: unisci(formatDate(a.date), a.ora, a.minuti ? `${a.minuti} min` : null), candidati: a.candidati.map((id) => ({ id, titolo: eventTitle(data.events.find((e) => e.id === id)) })) }));
 
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause, settimane: orizzonte(argomenti(data, exMap, today)) });
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
-    const interventi = prog.versions.flatMap((v) => v.changeLog || []);
-    const fase = faseDelGiorno({ today, events: data.events, workouts: data.workouts });
-    const decisioni = versione ? revisioneScheda({ version: versione, programId: prog.id, exMap, workouts: data.workouts, oggi: today, interventi, fase, passo: (ex) => passoPer(ex, data.settings) }) : [];
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi, novita: fase.consentiAumenti !== false }) : null;
-    const proposta = propostaScheda({ decisioni, programId: prog.id, dismissed: chiusi, today, tenuta });
+    const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today, profilo: data.profile, ritmo: data.tempi.ritmo }) : null;
+    const storico = { profilo: data.profile, modifiche: await repo.profileHistory() };
+    const momento = versione ? momentoScheda({ program: prog, version: versione, interventi: contesto.interventi, exMap, profilo: data.profile, storico, events: data.events, workouts: data.workouts, oggi: today }) : null;
+    // si mostra solo se c'è davvero qualcosa da cambiare: la stessa prova di «Migliora questa scheda»
+    const utile = momento && miglioraScheda({ program: prog, version: versione, exMap, workouts: data.workouts, profilo: data.profile, events: data.events, settings: data.settings, oggi: today, storico, solo: { momento: true }, misure: misureScheda({ workouts: data.workouts, events: data.events, tempi: data.tempi, exMap, oggi: today }) }).cambi.length > 0;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo, rifiutati: nonProporre(data.settings) }) : null;
+    const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: chiusi, today, tenuta, momento: utile ? momento : null });
     if (proposta) hints.push(proposta);
   }
   hints.push(...await daSalute(repo, { data, dispositivo, today, events: conEliminati, chiusi }));
-  out.suggerimenti = hints.map((s) => ({ id: s.id, attenzione: s.level === 'attenzione', titolo: s.title, testo: s.text, perche: s.why, incertezza: s.uncertainty, azioni: s.actions.map((a) => ({ etichetta: a.label, azione: azioneSuggerimento(a) })) }));
+  out.suggerimenti = hints.map((s) => ({ id: s.id, rifiuto: s.rifiuto || null, attenzione: s.level === 'attenzione', titolo: s.title, testo: s.text, perche: s.why, incertezza: s.uncertainty, azioni: s.actions.map((a) => ({ etichetta: a.label, azione: azioneSuggerimento(a) })) }));
   return out;
 }
 
-const TIPI = { 'occ-open': 'apri-prevista', 'occ-move': 'sposta', 'occ-skip': 'salta', campo: 'campo', settimana: 'settimana', 'attiva-campo': 'attiva-campo' };
+const TIPI = { 'occ-open': 'apri-prevista', 'occ-move': 'sposta', 'occ-skip': 'salta', campo: 'campo', settimana: 'settimana', piano: 'piano', 'attiva-campo': 'attiva-campo' };
 function azioneSuggerimento(a) {
   if (a.kind === 'nav') return vai(a.href);
   const { kind, label, date, ...resto } = a;
@@ -216,7 +222,7 @@ export async function pannelloPrevista(repo, occ) {
   const per = new Map(ob.map((x) => [x.plan.id, testoObiettivo(x)]));
   const { varianti, nota } = variantiDiOggi({ occ, seduta, data, exMap, today });
   const futura = occ.date > today;
-  return { occ, titolo: occ.sessionName, sotto: unisci(capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap).minuti}\u00a0min` : null),
+  return { occ, titolo: occ.sessionName, sotto: unisci(capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap, data.tempi).minuti}\u00a0min` : null),
     nota, futura, comando: futura ? 'Falla oggi' : occ.date < today ? 'Registra la seduta svolta' : 'Inizia la seduta', azione: { tipo: futura ? 'fai-oggi' : 'apri-prevista', occ },
     // le spinte brevi al posto di metà squat sono una funzione: al motore si chiede con un nome (`spinte`)
     varianti: varianti.map((x) => ({ titolo: x.titolo, testo: x.testo, icona: x.icona, azione: { tipo: 'inizia-prevista', occ, alleggerita: typeof x.alleggerita === 'function' ? 'spinte' : x.alleggerita === true ? 'serie' : 'salti' } })),

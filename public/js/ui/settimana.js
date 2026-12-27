@@ -39,9 +39,9 @@ export async function apriSettimana(ctx, { leggera: chiestaLeggera = false } = {
       const b = dati();
       if (!st.date.length) { toast('Scegli almeno un giorno, oppure segna le sedute come saltate.'); return; }
       if (piano.uguale) { toast('Così è uguale alla scheda: non c\'è niente da cambiare.'); return; }
-      const rec = await repo.salvaSettimana({ programId: prog.id, versionId: version.id, weekStart: b.weekStart, dal: b.dal, sostituite: b.sostituite, sessions: piano.sessions, cambi: piano.cambi, scelte: { minuti: st.minuti, leggera: st.leggera } });
+      const { annulla } = await repo.applicaFoglio({ programId: prog.id, versionId: version.id, weekStart: b.weekStart, dal: b.dal, sostituite: b.sostituite, sessions: piano.sessions, cambi: piano.cambi, scelte: { minuti: st.minuti, leggera: st.leggera } });
       close();
-      toast(st.quale === 'questa' ? 'Settimana modificata. La scheda resta com\'è.' : 'Prossima settimana modificata. La scheda resta com\'è.', { action: { label: 'Annulla', fn: async () => { await repo.annullaSettimana(rec.id); ctx.render(); } } });
+      toast(st.quale === 'questa' ? 'Settimana modificata. La scheda resta com\'è.' : 'Prossima settimana modificata. La scheda resta com\'è.', { action: { label: 'Annulla', fn: async () => { await annulla(); ctx.render(); } } });
       ctx.render();
     };
     const disegna = () => {
@@ -49,7 +49,7 @@ export async function apriSettimana(ctx, { leggera: chiestaLeggera = false } = {
       st.date ||= b.proposti.length ? [...b.proposti] : [];
       const contesto = contestoSettimana({ date: st.date.length ? st.date : b.giorni, eventi: data.events, workouts: data.workouts });
       st.leggera ??= chiestaLeggera || contesto.leggera;
-      piano = pianificaSettimana({ version, exMap, date: st.date, escluse: b.escluse, minuti: st.minuti, leggera: st.leggera, eventi: data.events, workouts: data.workouts, principiante: livelloAtleta(data.profile) === 'principiante', gioca: sportDiCampo(SPORT_DA_TESTO[data.profile.sport]), campo: data.profile.giorniCampo || [] });
+      piano = pianificaSettimana({ version, exMap, date: st.date, escluse: b.escluse, minuti: st.minuti, leggera: st.leggera, eventi: data.events, workouts: data.workouts, principiante: livelloAtleta(data.profile) === 'principiante', gioca: sportDiCampo(SPORT_DA_TESTO[data.profile.sport]), campo: data.profile.giorniCampo || [], ritmo: data.tempi.ritmo });
       const giorni = h('div', { class: 'daypick', role: 'group', 'aria-label': 'Giorni in cui puoi allenarti' }, b.giorni.map((d) => h('button', { type: 'button', 'aria-pressed': String(st.date.includes(d)), 'aria-label': formatDate(d, { weekday: true }), onClick: () => {
         st.date = st.date.includes(d) ? st.date.filter((x) => x !== d) : [...st.date, d].sort(); disegna();
       } }, GIORNI_BREVI[isoWeekday(d) - 1])));
@@ -61,7 +61,7 @@ export async function apriSettimana(ctx, { leggera: chiestaLeggera = false } = {
         section('Quanto lavoro?', { info: 'Più leggera: circa metà delle serie, con gli stessi carichi. È utile prima di un torneo o quando più segnali dicono che sei stanco. Non è un obbligo.' },
           segmented([[false, 'Come sempre'], [true, 'Più leggera']], st.leggera, (v) => { st.leggera = v; disegna(); }, 'Quanto lavoro'),
           contesto.perche ? h('p', { class: 'foot mt-2' }, contesto.perche) : null),
-        st.date.length ? section('La tua settimana', {}, list(...piano.sessions.map((s) => cell({ title: `${capitalize(GIORNI_NOMI[s.weekdays[0] - 1])} · ${s.name}`, sub: nomeEsercizi(s, exMap), value: `${durataSeduta(s, exMap).minuti} min`, chevron: false })))) : notice('info', 'Scegli almeno un giorno.'),
+        st.date.length ? section('La tua settimana', {}, list(...piano.sessions.map((s) => cell({ title: `${capitalize(GIORNI_NOMI[s.weekdays[0] - 1])} · ${s.name}`, sub: nomeEsercizi(s, exMap), value: `${durataSeduta(s, exMap, data.tempi).minuti} min`, chevron: false })))) : notice('info', 'Scegli almeno un giorno.'),
         st.date.length ? section('Che cosa cambia', {}, h('div', { class: 'card' }, piano.uguale ? h('p', { class: 'muted' }, 'Niente: è la tua scheda.') : h('ul', { class: 'pl-4 elenco-cambi' }, piano.cambi.map((c) => h('li', null, c))))) : null,
         h('p', { class: 'foot mt-3' }, 'Vale solo per questi giorni: lunedì torna la scheda. Le sedute già fatte non cambiano.'));
     };

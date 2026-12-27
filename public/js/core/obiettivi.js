@@ -10,9 +10,9 @@
 // Fonti in docs/kit/06 (MB41–MB49) e docs/kit/05 (MB32–MB40). Ogni numero sta in parametri.js con la provenienza; le
 // combinazioni di più obiettivi e i valori senza una ricerca precisa sono «scelte applicate» e sono dette tali.
 import { p } from './parametri.js';
-import { PRIORITA, OBIETTIVI_SECONDARI, ZONE_DELICATE, FATTO_ALTROVE } from './profile.js';
+import { PRIORITA, OBIETTIVI_SECONDARI, ZONE_DELICATE, FATTO_ALTROVE, MUSCOLI_CRESCITA, MUSCOLI_MAX } from './profile.js';
 import { livelloAtleta } from './prescrizione.js';
-import { MUSCOLI, monoarticolare } from './muscoli.js';
+import { MUSCOLI, monoarticolare, muscoliDi } from './muscoli.js';
 import { ruoloDi } from './catalog.js';
 import { GIORNI_NOMI } from './dates.js';
 import { faseDaMesi } from './fase.js';
@@ -96,6 +96,11 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
   }
   const priorita = (opzioni.priorita ?? profilo.priorita ?? []).filter((k) => k in PRIORITA);
   dato('priorita', 'Priorità', priorita.map((k) => PRIORITA[k]).join(', ') || 'nessuna', priorita.length ? 'dichiarato' : 'mancante', 'un posto e una serie in più per ciò che è prioritario');
+  const muscoli = (k) => [...new Set(opzioni[k] ?? profilo[k] ?? [])].filter((m) => m in MUSCOLI_CRESCITA);
+  const crescere = muscoli('muscoliCrescere').slice(0, MUSCOLI_MAX);
+  const mantenere = muscoli('muscoliMantenere').filter((m) => !crescere.includes(m));
+  if (crescere.length) dato('muscoliCrescere', 'Muscoli da far crescere', crescere.map((m) => MUSCOLI_CRESCITA[m]).join(', '), 'dichiarato', 'più serie qui, meno dove basta mantenere');
+  if (mantenere.length) dato('muscoliMantenere', 'Muscoli da mantenere', mantenere.map((m) => MUSCOLI_CRESCITA[m]).join(', '), 'dichiarato', 'poche serie: i primi a cedere tempo');
   const attrezzatura = profilo.attrezzatura || [];
   dato('attrezzatura', 'Attrezzatura', attrezzatura.length ? `${attrezzatura.length} voci` : 'non indicata (nessun esercizio escluso)', attrezzatura.length ? 'dichiarato' : 'mancante', 'solo esercizi che puoi fare');
   const zone = (opzioni.zoneDelicate ?? profilo.zoneDelicate ?? []).filter((k) => k in ZONE_DELICATE);
@@ -112,7 +117,7 @@ export function contesto(profilo = {}, opzioni = {}, misure = {}) {
 
   return {
     dati, sport: sportFinale, sportDichiarato: !!sport, primario, secondari, stagione, stagioneStimata, stagioneDiversa, stagioneStimataDa: stagioneStimata ? (daGare ? 'gare' : 'mesi') : null, livello, usaRpe,
-    sedute, minuti, giorni, campo, partite, priorita, attrezzatura, zone, evitati, altrove, bersagli, chieste, ragazzo, anziano, sostenuto: misure.sostenuto || null,
+    sedute, minuti, giorni, campo, partite, priorita, crescere, mantenere, attrezzatura, zone, evitati, altrove, bersagli, chieste, ragazzo, anziano, sostenuto: misure.sostenuto || null,
   };
 }
 
@@ -148,6 +153,16 @@ export function volumeRiferimento(ctx) {
   if (ctx.stagione === 'in' || ctx.stagione === 'pausa') {
     for (const m of Object.keys(out)) if (out[m].min > p('dose.mantenimentoSerie')) out[m] = { min: p('dose.mantenimentoSerie'), perche: `${STAGIONI[ctx.stagione]}: volume di mantenimento`, fonte: 'dose.mantenimentoSerie' };
   }
+  // muscoli scelti (0.64): da mantenere al più il mantenimento; da far crescere il riferimento della massa, anche in stagione (il minimo
+  // per crescere, perché si gioca già). In pausa niente crescita. Con la massa come obiettivo gli altri scendono al minimo per crescere
+  const scelti = ctx.stagione === 'pausa' ? [] : ctx.crescere || [];
+  const allenato = ctx.livello && ctx.livello !== 'principiante';
+  if (scelti.length && ctx.primario === 'massa') for (const m of Object.keys(out)) if (out[m].min > p('dose.ipertrofiaMin')) out[m] = { ...out[m], min: p('dose.ipertrofiaMin'), fonte: 'dose.ipertrofiaMin', perche: `${out[m].perche}; la precedenza va ai muscoli scelti` };
+  for (const m of ctx.mantenere || []) if (out[m]?.min > p('dose.mantenimentoSerie')) out[m] = { min: p('dose.mantenimentoSerie'), perche: 'da mantenere: lo hai scelto tu', fonte: 'dose.mantenimentoSerie' };
+  for (const m of scelti) {
+    const [min, fonte] = ctx.stagione === 'in' ? [p('dose.ipertrofiaMin'), 'dose.ipertrofiaMin'] : ctx.primario === 'massa' && allenato ? [p('priorita.crescitaConMassa'), 'priorita.crescitaConMassa'] : [massa, fonteMassa];
+    out[m] = { min: Math.max(min, out[m]?.min || 0), perche: `da far crescere: lo hai scelto tu${ctx.stagione === 'in' ? ' (in stagione il minimo per crescere)' : ''}`, fonte, crescere: true };
+  }
   // si riparte dal volume sostenuto: un muscolo non passa di colpo oltre `volume.saltoSettimana` volte quello delle ultime
   // settimane (mai sotto il mantenimento). Solo con dati; il riferimento pieno resta scritto accanto.
   if (ctx.sostenuto) for (const m of Object.keys(out)) {
@@ -168,6 +183,7 @@ export function scopoEsercizio(ex, ctx, { secondaVolta = false, metodo = null, r
   const r = ruolo || ruoloDi(ex);
   const massa = ctx.primario === 'massa' || ctx.secondari.includes('massa');
   if (monoarticolare(ex)) return 'ipertrofia';
+  if (r !== 'principale' && ctx.stagione !== 'pausa' && muscoliDi(ex).diretti.some((m) => ctx.crescere?.includes(m))) return 'ipertrofia'; // muscolo da far crescere
   if (r === 'principale') {
     if (ctx.primario === 'massa' || ctx.primario === 'forma') return 'ipertrofia';
     // un ragazzo che inizia: ripetizioni medie finché la tecnica non è sicura (MB66)

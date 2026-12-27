@@ -34,7 +34,7 @@ Una PWA su iPhone può ricevere notifiche solo da un server (Web Push) e non pu�
 npm start            # app su http://localhost:8080
 npm test             # test (solo Node, nessuna dipendenza)
 npm run precache     # dopo ogni modifica in public/: aggiorna l'elenco dei file e la versione della cache offline
-npm run test:browser   # prova completa nel browser su WebKit, il motore principale (320, 375, 390, 430, tablet, desktop; serve Playwright; gira anche in CI)
+npm run test:browser   # prova completa nel browser su WebKit, il motore principale (320, 375, 390, 430, tablet, desktop; serve Playwright; in CI solo a richiesta)
 npm run test:iphone    # prova «da iPhone» (profili iPhone, gesti, timer, tastiera, area sicura, schermate) su WebKit
 npm run test:aggiornamento # verifica che l'aggiornamento da main non perda dati (WebKit)
 npm run test:browser:ci   # la prova completa con i caratteri di GitHub (più larghi), per vedere in locale i problemi di impaginazione della CI

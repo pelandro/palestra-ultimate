@@ -5,16 +5,15 @@ import { formatDate, dateStr, daysBetween, addDays, weekStart, capitalize, GIORN
 import { nextSessionIndex, describePlan } from '../core/programs.js';
 import { nextPlanned, sedutaPrevista } from '../core/pianificazione.js';
 import { eventTitle, TIPI_EVENTO, isActive } from '../core/eventi.js';
-import { faseDelGiorno } from '../core/fase.js';
 import { buildSuggestions, propostaScheda } from '../core/suggerimenti.js';
-import { revisioneScheda } from '../core/progressione.js';
-import { passoPer } from '../core/carichi.js';
+import { contestoScheda } from '../core/contestoDecisione.js';
 import { isProfileEmpty } from '../core/profile.js';
 import { isCounted } from '../core/calc.js';
 import { conteggioSeduta } from '../core/lati.js';
 import { anteprimaObiettivi, startFromProgram, startFree } from '../data/sessione.js';
 import { tenutaScheda } from '../core/tenuteProposte.js';
 import { durataSeduta } from '../core/durata.js';
+import { settimaneDavanti } from './orizzonte.js';
 import { rigaSettimana } from './settimana.js';
 import { strisciaSettimana } from './calendario.js';
 import { loadData, planFor, dayAgenda, scheduleSet, openOccurrence, startAt, menuOccorrenza, menuAggiungi, menuCampo, campoDelGiorno, runSuggestionAction } from './azioni.js';
@@ -27,6 +26,8 @@ import { p } from '../core/parametri.js';
 import { statoBlocco, dataChiusura } from '../core/blocco.js';
 import { cardFineBlocco, cardSchedaConclusa, avvisoChiusura } from './blocco.js';
 import { suggerimentiSalute } from './salute.js';
+import { ricorda } from './memoria.js';
+import { nonProporre } from '../core/memoria.js';
 import { miniMappa } from './mappaMuscoli.js';
 import { volumeFrazionario } from '../core/muscoli.js';
 import { anello } from './anelli.js';
@@ -91,7 +92,7 @@ function hintCard(ctx, s) {
           why.hidden = !why.hidden; testo.classList.toggle('breve', why.hidden);
           ev.currentTarget.setAttribute('aria-expanded', String(!why.hidden));
         } }, 'Perché?'))),
-    h('button', { class: 'iconbtn ghost neutro sm x', 'aria-label': 'Chiudi il suggerimento', onClick: async () => { await ctx.repo.dismissHint(s.id); ctx.render(); } }, icon('chiudi')));
+    h('button', { class: 'iconbtn ghost neutro sm x', 'aria-label': 'Chiudi il suggerimento', onClick: async () => { await ctx.repo.dismissHint(s.id); ctx.render(); if (s.rifiuto) ricorda(ctx, { rifiutate: [s.rifiuto] }); } }, icon('chiudi')));
 }
 
 
@@ -110,8 +111,8 @@ async function righeObiettivo(ctx, { programId, versionId, sessionId, settimana 
 }
 
 // In testa alla card della seduta: nome grande, di che cosa parla, quanto dura e la figura dei muscoli che allena.
-function testaSeduta(nome, exs, exMap, seduta) {
-  const minuti = seduta && exs.length ? durataSeduta(seduta, exMap).minuti : null;
+function testaSeduta(nome, exs, exMap, seduta, tempi) {
+  const minuti = seduta && exs.length ? durataSeduta(seduta, exMap, tempi).minuti : null;
   const scopo = scopoSeduta(exs, exMap);
   return h('div', { class: 'testa-seduta' },
     h('div', { class: 'grow' }, h('h3', null, nome),
@@ -137,7 +138,7 @@ async function heroOggi(ctx, { today, plan, data, exMap, rotazione = null }) {
     const apri = () => menuOccorrenza(ctx, pending);
     return { shown, node: h('div', { class: 'card hero evidenza' },
       cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: [pending.programName, blocco && !blocco.finito ? blocco.testo : null].filter(Boolean).join(' · ') }),
-      testaSeduta(pending.sessionName, exs, exMap, seduta),
+      testaSeduta(pending.sessionName, exs, exMap, seduta, data.tempi),
       righe,
       // gli altri esercizi si leggono con un tocco: il pannello è lo stesso di «⋯» e del Calendario
       altri ? h('button', { class: 'btn plain sm pl-0 altri-esercizi', onClick: apri }, `e altri ${altri}`, icon('avanti')) : null,
@@ -265,7 +266,7 @@ export async function view(ctx) {
       const obiettivi = await righeObiettivo(ctx, { programId: prog.id, versionId: v.id, sessionId: nx.id }, nx.exercises.length);
       rotazione = h('div', { class: 'card hero evidenza' },
         cardHead('schede', 'Seduta di oggi', { tint: 't-gym', when: prog.name }),
-        testaSeduta(nx.name, nx.exercises, exMap, nx),
+        testaSeduta(nx.name, nx.exercises, exMap, nx, data.tempi),
         obiettivi.righe,
         obiettivi.altri ? h('a', { class: 'btn plain sm pl-0 altri-esercizi', href: `#/schede/${prog.id}?s=${nx.id}` }, `e altri ${obiettivi.altri}`, icon('avanti')) : null,
         h('button', { class: 'btn primary block mt-4', style: 'min-height:54px', onClick: () => conControlloSeduta(ctx, async () => { const w = await startFromProgram(repo, prog.id, v.id, nx.id); go(`#/seduta/${w.id}`); }) }, icon('play'), 'Inizia la seduta'));
@@ -363,14 +364,14 @@ export async function view(ctx) {
     },
   })))));
   const daSalute = await suggerimentiSalute(ctx, { settings: data.settings, events: await repo.listEvents({ withDeleted: true }), profile, today, garminAttivo: garminGiorni.length > 0 }).catch(() => []);
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, exercises, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(profile), scheduleSet: scheduleSet(data), dismissed: data.settings.dismissedHints, giorniCampo: profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause, settimane: settimaneDavanti(data, exMap, today) });
   // al massimo una proposta sulla scheda, dopo ciò che riguarda oggi; chiusa, non torna per due settimane
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
-    const decisioni = versione ? revisioneScheda({ version: versione, programId: prog.id, exMap, workouts: data.workouts, oggi: today, interventi: prog.versions.flatMap((v) => v.changeLog || []), fase: faseDelGiorno({ today, events: data.events, workouts: data.workouts }), passo: (ex) => passoPer(ex, data.settings) }) : [];
-    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: prog.versions.flatMap((v) => v.changeLog || []), novita: faseDelGiorno({ today, events: data.events, workouts: data.workouts }).consentiAumenti !== false }) : null;
-    const proposta = propostaScheda({ decisioni, programId: prog.id, dismissed: data.settings.dismissedHints || [], today, tenuta });
+    const contesto = versione ? contestoScheda({ program: prog, version: versione, exMap, workouts: data.workouts, events: data.events, settings: data.settings, oggi: today }) : null;
+    const tenuta = versione ? tenutaScheda({ version: versione, programId: prog.id, exMap, profile: data.profile, workouts: data.workouts, interventi: contesto.interventi, novita: contesto.fase.consentiAumenti !== false, ritmo: data.tempi.ritmo, rifiutati: nonProporre(data.settings) }) : null;
+    const proposta = propostaScheda({ decisioni: contesto?.decisioni || [], programId: prog.id, dismissed: data.settings.dismissedHints || [], today, tenuta });
     if (proposta) hints.push(proposta);
   }
   hints.push(...daSalute); // dopo i suggerimenti dell'app: non spingono giù quelli sulla seduta

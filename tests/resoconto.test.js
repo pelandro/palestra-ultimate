@@ -38,7 +38,7 @@ test('resoconto: sedute, costanza, volume, sforzo e come cambia un esercizio (st
   assert.equal(r.volume.serie, 12);
   assert.equal(r.sforzo.rpeMedioSerie, 7);
   const e = r.esercizi.find((x) => x.exerciseId === 'back_squat');
-  assert.deepEqual([e.primo, e.ultimo, e.delta, e.pct, e.sedute], [60, 75, 15, 25, 4]);
+  assert.deepEqual([e.primo, e.ultimo, e.delta, e.pct, e.sedute], [62.5, 72.5, 10, 16, 4], 'la media delle prime due contro le ultime due: con 4 sedute se ne usano due per parte');
   assert.equal(e.metrica, 'carico massimo', '12 ripetizioni: niente stima del massimale, si segue il carico scritto');
   assert.deepEqual(r.variazioni.map((v) => [v.versione, v.tipo, v.da, v.a]), [[1, 'serie', 3, 4]], 'variazioni applicate nel periodo');
   assert.ok(!/miglior|peggior|bene\b|male\b|rischio|colpa/i.test(JSON.stringify(r)), 'nessun giudizio né causa');
@@ -51,7 +51,7 @@ test('resoconto: il riscaldamento non conta, un esercizio saltato sempre è dich
   ws[1].entries.push(salta);
   const r = resocontoPeriodo({ program: scheda(), programs: [scheda()], workouts: ws, exercises: CATALOGO, from: '2026-10-05', to: '2026-11-08', today: OGGI });
   assert.equal(r.volume.serie, 12, 'il riscaldamento non entra nelle serie');
-  assert.equal(r.esercizi.find((x) => x.exerciseId === 'back_squat').ultimo, 75);
+  assert.equal(r.esercizi.find((x) => x.exerciseId === 'back_squat').ultimo, 72.5);
   assert.deepEqual(r.eserciziSaltati.map((x) => x.exerciseId), [plank.id]);
   const vuoto = resocontoPeriodo({ program: scheda(), programs: [scheda()], workouts: [], exercises: CATALOGO, from: '2026-10-05', to: '2026-11-08', today: OGGI });
   assert.equal(vuoto.vuoto, true); assert.ok(vuoto.note.some((n) => /Nessuna seduta svolta/.test(n)));

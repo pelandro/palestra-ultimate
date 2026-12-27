@@ -153,10 +153,19 @@ export function zoneCaricate(ex) {
 const serieDi = (pe, ex) => (ex.laterality === 'unilaterale' && !pe.perLato ? pe.sets / 2 : pe.sets);
 const arrotonda1 = (n) => Math.round(n * 10) / 10;
 
+// Una serie (o `n` serie) nel conto dei muscoli: 1 per i diretti, `volume.pesoIndiretto` per gli indiretti. È l'unico punto dell'app
+// che trasforma le serie in volume per muscolo: previsto, svolto, mappa, controlli e creazione passano tutti da qui.
+export function contaMuscoli(tot, ex, n) {
+  const { diretti, indiretti } = muscoliDi(ex);
+  if (ex?.soloSuProposta || !(n > 0)) return false;
+  for (const m of diretti) tot[m] = (tot[m] || 0) + n;
+  for (const m of indiretti) tot[m] = (tot[m] || 0) + n * p('volume.pesoIndiretto');
+  return diretti.length > 0;
+}
+
 // Volume frazionario per muscolo di una seduta o di una settimana tipo: ogni serie conta 1 per i muscoli diretti e
 // `volume.pesoIndiretto` per gli indiretti. Le sedute contano tante volte quanti sono i loro giorni (almeno una).
 export function volumeFrazionario(version, exMap, { perSeduta = false } = {}) {
-  const peso = p('volume.pesoIndiretto');
   const tot = {};
   const sedute = [];
   for (const s of version?.sessions || []) {
@@ -164,11 +173,7 @@ export function volumeFrazionario(version, exMap, { perSeduta = false } = {}) {
     const qui = {};
     for (const pe of s.exercises || []) {
       const ex = exMap.get(pe.exerciseId);
-      if (!ex || ex.soloSuProposta || !(pe.sets > 0)) continue;
-      const { diretti, indiretti } = muscoliDi(ex);
-      const n = serieDi(pe, ex);
-      for (const m of diretti) qui[m] = (qui[m] || 0) + n;
-      for (const m of indiretti) qui[m] = (qui[m] || 0) + n * peso;
+      if (ex) contaMuscoli(qui, ex, serieDi(pe, ex));
     }
     for (const [m, v] of Object.entries(qui)) tot[m] = (tot[m] || 0) + v * volte;
     sedute.push({ id: s.id, name: s.name, muscoli: Object.fromEntries(Object.entries(qui).map(([m, v]) => [m, arrotonda1(v)])) });
@@ -180,7 +185,6 @@ export function volumeFrazionario(version, exMap, { perSeduta = false } = {}) {
 // Contano solo le sedute svolte (mai saltate, annullate o in corso; delle parziali le serie fatte), mai il riscaldamento;
 // nei lavori unilaterali una serie per lato (calc.serieEquivalenti). Descrive ciò che è registrato: nessun giudizio.
 export function muscoliSvolti(workouts, exMap, from, to) {
-  const peso = p('volume.pesoIndiretto');
   const tot = {};
   let sedute = 0;
   for (const w of workouts || []) {
@@ -189,13 +193,7 @@ export function muscoliSvolti(workouts, exMap, from, to) {
     for (const e of w.entries || []) {
       const righe = countedSets(e);
       const ex = exMap.get(e.exerciseId);
-      if (!righe.length || !ex || ex.soloSuProposta) continue;
-      const { diretti, indiretti } = muscoliDi(ex);
-      if (!diretti.length) continue;
-      const n = serieEquivalenti(righe.length, e.laterality || ex.laterality);
-      for (const m of diretti) tot[m] = (tot[m] || 0) + n;
-      for (const m of indiretti) tot[m] = (tot[m] || 0) + n * peso;
-      conta = true;
+      if (righe.length && ex && contaMuscoli(tot, ex, serieEquivalenti(righe.length, e.laterality || ex.laterality))) conta = true;
     }
     if (conta) sedute += 1;
   }

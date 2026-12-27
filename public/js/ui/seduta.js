@@ -21,10 +21,12 @@ import { serieDaFare, postoSerie } from '../core/schermoBlocco.js';
 import { allineaSalute } from './salute.js';
 import { restMini } from './restmini.js';
 import { schermoAcceso } from './schermo.js';
-import { spiegaProposta } from './programmazione.js';
+import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
+import { correzioneOggi, annullaCorrezione } from '../core/correzioneSerie.js';
 import { setText, serieRaggruppate, effortText, showExercise, undoToast } from './comuni.js';
 import { pickExercise } from './elencoEsercizi.js';
 import { preferitiPerSostituzione } from '../core/alternative.js';
+import { nonProporre } from '../core/memoria.js';
 import { usaDischi, dischiPerLato, testoDischi, normalizzaDischi, BARRA_PREDEFINITA, DISCHI_PREDEFINITI } from '../core/dischi.js';
 import { rampaRiscaldamento } from '../core/rampa.js';
 import { p as par } from '../core/parametri.js';
@@ -32,11 +34,13 @@ import { caricoLeggero } from '../core/serieDiverse.js';
 import { pianoTempo, applicaTempo, unitaLasciata } from '../core/tempoRimasto.js';
 import { faseDelGiorno, FASI_SENZA_AUMENTI } from '../core/fase.js';
 import { rigaObiettivo, testoSerie } from './sedutaObiettivo.js';
+import { scriviObiettivo } from '../core/obiettivoSerie.js';
 import { apriRecupero } from './sedutaRecupero.js';
 import { workoutRecords } from '../core/tendenze.js';
 import { anello } from './anelli.js';
 import { apriEsito, riepilogoSeduta, rigaEsercizioChiuso } from './sedutaFine.js';
-import { passoPer, unitaCarico } from '../core/carichi.js';
+import { passoPer, unitaCarico, cambiaManubri, MANUBRI_DA_DIRE } from '../core/carichi.js';
+import { domandaInsolita } from '../core/normalizza.js';
 import { ruoloDi } from '../core/catalog.js';
 
 const nowIso = () => new Date().toISOString();
@@ -96,6 +100,7 @@ export async function view(ctx, { id }) {
   const others = (await repo.listWorkouts()).filter((x) => x.id !== w.id);
   const settings = await repo.getSettings();
   app.settings = settings;
+  const tempi = await repo.tempi(); // recupero predefinito e ritmo personale, per le durate stimate
   const profiloSeduta = await repo.getProfile();
   const bodyKg = Number(profiloSeduta.pesoKg) || null; // peso corporeo del profilo
   const rpeMode = settings.effort === 'rir' ? 'rir' : 'rpe';
@@ -665,7 +670,9 @@ export async function view(ctx, { id }) {
   // Nella testa dell'esercizio resta solo ciò che chiede una scelta: l'obiettivo di oggi sta sopra i campi della serie.
   function propostaBox(e) {
     if (e.caricoProposto?.decisione?.azione !== 'chiedi') return null;
-    return h('div', { class: 'proposta row between gap-2' }, h('p', null, 'Lo hai saltato spesso: vuoi cambiarlo?'),
+    const { domanda } = e.caricoProposto.decisione;
+    if (domanda?.tipo === 'non-finito') return null; // qui c'è già l'obiettivo di oggi: la domanda sta in Oggi e nella Progressione
+    return h('div', { class: 'proposta row between gap-2' }, h('p', null, domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?'),
       h('button', { class: 'btn sm plain pr-0', onClick: () => spiegaProposta(e) }, 'Perché?'));
   }
   // Obiettivo di oggi: si applica con un tocco alle serie ancora da fare, mai da solo (core/obiettivoSerie.js).
@@ -674,17 +681,17 @@ export async function view(ctx, { id }) {
     if (!righe.length || e.stopped) return null;
     return rigaObiettivo({
       entry: e, righe, spiega: spiegaProposta,
+      correzione: live() ? correzioneOggi(e, exMap.get(e.exerciseId), passoPer(exMap.get(e.exerciseId), settings)) : null, spiegaCorrezione: (o) => spiegaCorrezione(o, e.exerciseName),
       rispondi: (v) => { mutateEntry(e.id, (x) => ({ ...x, caricoProposto: { ...x.caricoProposto, margineRisposta: { v, at: nowIso() } } })); redrawEntry(e.id); drawBar(); },
       applica: (o, ids) => {
         const kgLeggero = o.kg && e.plan?.leggere ? caricoLeggero(o.kg, e.plan.leggere.pct, passoPer(exMap.get(e.exerciseId), settings)) : null;
-        mutateEntry(e.id, (x) => ({
-          ...x,
-          sets: x.sets.map((s) => ids.includes(s.id) ? {
-            ...s, ...(o.kg ? { load: o.kg, autoLoad: false, autoBodyweight: false } : {}), ...(o.reps ? { reps: o.reps } : {}), updatedAt: nowIso(),
-          } : kgLeggero && s.leggera && !s.done && !s.deletedAt && !s.caricoManuale ? { ...s, load: kgLeggero, autoLoad: true, autoBodyweight: false, updatedAt: nowIso() } : s),
-          caricoProposto: { ...x.caricoProposto, applicato: o.kg, applicatoAt: nowIso() },
-        }));
+        const prima = w.entries.find((x) => x.id === e.id).sets;
+        mutateEntry(e.id, (x) => scriviObiettivo(x, o, ids, { now: nowIso(), leggero: kgLeggero }));
         redrawEntry(e.id); drawBar();
+        if (o.correzione) {
+          toast(`${testoSerie(o.kg, o.reps)} per le serie rimaste, solo oggi`, { action: { label: 'Annulla', fn: () => { if (live()) { mutateEntry(e.id, (x) => annullaCorrezione(x, prima, nowIso())); redrawEntry(e.id); drawBar(); } } } });
+          return;
+        }
         const n = unitaSerie(w.entries.find((x) => x.id === e.id)).filter((u) => u.righe.some((r) => ids.includes(r.id))).length;
         toast(`${testoSerie(o.kg, o.reps)} su ${n} ${n === 1 ? 'serie' : 'serie'} da fare`);
       },
@@ -801,7 +808,7 @@ export async function view(ctx, { id }) {
     };
     // il passo è quello dell'attrezzo (2 kg con manubri e kettlebell), lo stesso usato dalle proposte di aumento
     const passoKg = passoPer(exMap.get(e.exerciseId), settings);
-    const etichettaKg = unitaCarico(e.exerciseId);
+    const etichettaKg = unitaCarico(e.exerciseId, settings);
     const campi = (su, lato = '') => [
       kg ? stepper('carico', 'kg', 'load', passoKg, 0, true, su, lato) : null,
       reps ? stepper('ripetizioni', 'ripetizioni', 'reps', 1, 0, false, su, lato) : null,
@@ -959,6 +966,20 @@ export async function view(ctx, { id }) {
   // `u`: la serie che si conclude (core/lati.js): una riga, oppure Dx e Sx insieme, con un solo tocco.
   function finishSet(e, u, ev) {
     if (doppioTocco(ev)) return;
+    // un valore molto lontano dal solito (1000 al posto di 100) si chiede subito: dopo entrerebbe in record e proposte
+    // (il pannello non si ridisegna mentre si scrive: i valori si leggono dalla seduta, non da `u`)
+    const adessoE = w.entries.find((x) => x.id === e.id);
+    const strano = u.warmup || !adessoE ? null : domandaInsolita(adessoE.sets.filter((x) => u.righe.some((r) => r.id === x.id)), adessoE, lastPerformance(others, e.exerciseId));
+    if (strano) {
+      askConfirm({ title: strano.titolo, text: strano.testo, ok: 'È giusto', cancel: 'Correggo' }).then((ok) => {
+        const en = ok && live() ? w.entries.find((x) => x.id === e.id) : null;
+        if (!en || !unitaDi(en, u.id) || unitaFatta(unitaDi(en, u.id))) return;
+        mutateEntry(e.id, (x) => strano.ids.reduce((acc, id) => updateSet(acc, id, { confermata: true }, nowIso()), x));
+        const pronto = w.entries.find((x) => x.id === e.id);
+        finishSet(pronto, unitaDi(pronto, u.id), null);
+      });
+      return;
+    }
     ultimaFatta = { t: adesso(), x: ev?.clientX ?? 0, y: ev?.clientY ?? 0 };
     ultimoFatto = e.id;
     unlockAudio();
@@ -1188,6 +1209,7 @@ export async function view(ctx, { id }) {
       { label: settings.noteEsercizi?.[e.exerciseId] ? 'Modifica la tua nota' : 'Scrivi una nota per questo esercizio', value: 'nota', icon: 'matita' },
       !e.skipped && !e.stopped ? { label: 'Aggiungi una serie', value: 'serie', icon: 'piu' } : null,
       riscaldamentoPossibile(e, ex) ? { label: 'Aggiungi un riscaldamento', value: 'warm', icon: 'riscalda' } : null,
+      MANUBRI_DA_DIRE.has(e.exerciseId) ? { label: settings.dueManubri?.[e.exerciseId] ? 'Scrivi il peso totale' : 'Uso due manubri: scrivo il peso di uno', value: 'manubri', icon: 'schede' } : null,
       e.caricoProposto ? { label: 'Perché questo carico', value: 'perche', icon: 'info' } : null,
       { label: 'Avvia recupero', value: 'rest', icon: 'cronometro' },
       e.skipped || e.stopped ? null : { label: doneSetsOf(e).length ? 'Termina qui (conserva le serie svolte)' : 'Salta esercizio', value: 'skip', icon: 'salta' },
@@ -1196,6 +1218,15 @@ export async function view(ctx, { id }) {
     if (v === 'info') showExercise(ex);
     if (v === 'swap') substitute(e);
     if (v === 'nota') notaEsercizio(e);
+    if (v === 'manubri') {
+      const dueManubri = cambiaManubri(settings, e.exerciseId);
+      await repo.saveSettings({ dueManubri });
+      settings.dueManubri = dueManubri;
+      const due = !!dueManubri[e.exerciseId];
+      mutateEntry(e.id, (x) => ({ ...x, manubri: due ? 2 : undefined }));
+      redrawAll();
+      toast(due ? 'Da ora qui scrivi il peso di un manubrio: il volume ne conta due. Le sedute passate restano come sono.' : 'Da ora qui scrivi il peso totale. Le sedute passate restano come sono.', { duration: 5200 });
+    }
     if (v === 'serie') { aperte.add(e.id); addNewSet(e); }
     if (v === 'warm') scegliRiscaldamento(e);
     if (v === 'perche') spiegaProposta(e);
@@ -1249,7 +1280,7 @@ export async function view(ctx, { id }) {
     const ex = exMap.get(e.exerciseId);
     // prima le alternative scritte nella scheda, poi quelle tipizzate del catalogo (simili, stesso movimento, più facili…)
     const prefer = preferitiPerSostituzione(ex, [...exMap.values()], { alternativeScheda: e.plan?.alternatives || [], attrezzi: profiloSeduta.attrezzatura || [], evita: profiloSeduta.eserciziEvitati || [] });
-    const scelta = await scegliSostituto(repo, { ex, esercizi: [...exMap.values()], profilo: profiloSeduta, preferiti: settings.preferiti || [], prefer, presenti: w.entries.filter((x) => !(x.skipped && x.skipReason === 'sostituito')).map((x) => x.exerciseId) });
+    const scelta = await scegliSostituto(repo, { ex, esercizi: [...exMap.values()], profilo: profiloSeduta, preferiti: settings.preferiti || [], nonProposti: nonProporre(settings), prefer, presenti: w.entries.filter((x) => !(x.skipped && x.skipReason === 'sostituito')).map((x) => x.exerciseId) });
     if (!scelta) return;
     const pick = scelta.ex;
     exMap.set(pick.id, pick);
@@ -1267,7 +1298,7 @@ export async function view(ctx, { id }) {
     const i = entryIndex(e.id);
     const next = [...w.entries];
     // se l'originale resta in seduta (serie già svolte) il superset resta con lui; il nuovo esercizio va da solo
-    const nuova = { ...fresh, motivoSostituzione: scelta.motivo, sets: fresh0.sets, caricoProposto: fresh0.caricoProposto };
+    const nuova = { ...fresh, motivoSostituzione: scelta.motivo, sets: fresh0.sets, caricoProposto: fresh0.caricoProposto, manubri: fresh0.manubri };
     if (!keep.skipped && nuova.plan?.abbinato) nuova.plan = (({ abbinato, ...r }) => r)(nuova.plan);
     next.splice(i, 1, keep, nuova);
     // il nuovo esercizio (o quello che lo segue) potrebbe non essere più compatibile: in quel caso si fa un esercizio alla volta
@@ -1377,7 +1408,7 @@ export async function view(ctx, { id }) {
       const testoPasso = (x) => (x.tipo === 'superset' ? `${x.nomi[0]} e ${x.nomi[1]} in superset`
         : x.tipo === 'esercizio' ? `${x.nome}: si lascia` : `${x.nome}: ${x.quante} serie in meno (ne ${x.restano === 1 ? 'resta 1' : `restano ${x.restano}`})`);
       const mostra = (minuti) => {
-        const piano = pianoTempo(w.entries, exMap, { minuti, recuperoPredefinito: settings.restDefaultSec });
+        const piano = pianoTempo(w.entries, exMap, { minuti, ...tempi });
         const stima = piano.minutiOra ? `Con quello che resta servono circa ${piano.minutiOra} minuti.` : 'Non restano serie da fare.';
         replace(esito,
           h('p', { class: 'fw-6' }, stima),

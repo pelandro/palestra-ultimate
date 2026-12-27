@@ -26,7 +26,7 @@ function famiglia(ex) {
   return ex.pattern === 'push' ? 'spinta' : ex.pattern === 'pull' ? 'tirata' : null;
 }
 const chiave = (ex) => direzioneDi(ex) || (gambeForza(ex) ? `gambe-${ex.pattern}` : ex.pattern || ex.id);
-const minutiDi = (exercises, exMap) => durataSeduta({ exercises }, exMap).secondi / 60;
+const minutiDi = (exercises, exMap, ritmo = 1) => durataSeduta({ exercises }, exMap, { ritmo }).secondi / 60;
 
 export function impegnoGambe(exercises, exMap) {
   const xs = exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex);
@@ -35,16 +35,43 @@ export function impegnoGambe(exercises, exMap) {
 
 const gare = (eventi) => eventi.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && !['saltato', 'annullato'].includes(e.status));
 
+// Un giorno troppo vicino a una gara per gambe pesanti e salti: durante, nelle ore prima (di più per chi è meno abituato) e, dopo un torneo, prima
+// che siano passate circa 72 ore.
+export function vicinoAGara(eventi, d, principiante = false) {
+  const prima = Math.ceil(orePrimaGara(principiante) / 24);
+  const dopo = Math.ceil(p('settimana.oreDopoTorneo') / 24);
+  return gare(eventi).find((e) => { const fine = e.endDate || e.date; return (d >= e.date && d <= fine) || (d < e.date && daysBetween(d, e.date) < prima) || (e.type === 'torneo' && d > fine && daysBetween(fine, d) < dopo); }) || null;
+}
+
+// Il rientro dopo una pausa dura due settimane: circa metà delle serie, poi tre quarti (docs/ricerca, stag-rientro). `pausa`: i giorni
+// senza sedute (fino a `data`, oppure quelli prima della ripresa); `dal`: il giorno della ripresa, se c'è già stata.
+export function statoRientro(workouts, data) {
+  const date = [...new Set(workouts.filter((w) => isCounted(w) && w.date < data).map((w) => w.date))].sort();
+  const pausa = date.length ? daysBetween(date.at(-1), data) : null; const lunga = (n) => n >= p('rientro.giorni');
+  if (pausa == null || lunga(pausa)) return { pausa, rientro: pausa == null ? 0 : 1, dal: null };
+  for (let i = date.length - 1; i > 0; i--) if (lunga(daysBetween(date[i - 1], date[i]))) {
+    const n = daysBetween(weekStart(date[i]), weekStart(data)) / SETTE + 1;
+    return n === 1 || n === SECONDA ? { pausa: daysBetween(date[i - 1], date[i]), rientro: n, dal: date[i] } : { pausa, rientro: 0, dal: null };
+  }
+  return { pausa, rientro: 0, dal: null };
+}
+const SECONDA = 1 + 1;
+// Prima settimana: i lavori principali tengono una serie in più degli altri. Seconda: quasi tutto.
+const serieRientro = (pe, n, exMap) => {
+  if (n === SECONDA) return Math.max(1, Math.round((pe.sets * p('rientro.serieDopoPct')) / 100));
+  const x = (pe.sets * p('rientro.seriePct')) / 100;
+  return Math.min(pe.sets, Math.max(1, (pe.ruolo || ruoloDi(exMap.get(pe.exerciseId))) === 'principale' ? Math.round(x) : Math.floor(x)));
+};
+
 // Che cosa c'è intorno a quei giorni: serve a proporre la settimana leggera e a spiegare i giorni. `pausa`: giorni dall'ultima seduta.
 export function contestoSettimana({ date, eventi = [], workouts = [] }) {
   const g = gare(eventi);
   const torneo = g.find((e) => (e.type === 'torneo' || e.priority === 'A') && date.some((d) => { const n = daysBetween(d, e.date); return n >= 0 && n <= SETTE; }));
-  const ultima = workouts.filter((w) => isCounted(w) && w.date < date[0]).map((w) => w.date).sort().pop();
-  const pausa = ultima ? daysBetween(ultima, date[0]) : null;
+  const { pausa, rientro } = statoRientro(workouts, date[0]);
   // una gara qualunque in questi giorni o poco dopo: i salti si dimezzano anche se il resto della settimana non cambia
   const gara = g.find((e) => date.some((d) => { const n = daysBetween(d, e.date); return n >= 0 && n <= p('fase.giorniSettimanaGara'); })) || null;
   return {
-    gara, leggera: !!torneo, pausa, rientro: pausa != null && pausa >= p('rientro.giorni'),
+    gara, leggera: !!torneo, pausa, rientro, // 1 o 2: prima o seconda settimana dopo una pausa
     perche: torneo ? `«${eventTitle(torneo)}» è vicino: di solito si riducono le serie e si tengono i carichi.` : '',
   };
 }
@@ -68,10 +95,8 @@ function sceltaSedute(sedute, k) {
 // Date: gambe pesanti e salti lontani dalle gare (48 ore prima, 72 dopo un torneo) e dal campo, non in giorni consecutivi; poi il
 // giorno previsto dalla scheda, l'ordine della scheda e sedute distanziate. `conflitto`: con quei giorni non si poteva fare meglio.
 function assegnaDate(sedute, date, { eventi, campo, exMap, principiante }) {
-  const g = gare(eventi);
-  const prima = Math.ceil(orePrimaGara(principiante) / 24);
-  const dopo = Math.ceil(p('settimana.oreDopoTorneo') / 24);
-  const vicinoGara = (d) => g.some((e) => { const fine = e.endDate || e.date; return (d >= e.date && d <= fine) || (d < e.date && daysBetween(d, e.date) < prima) || (e.type === 'torneo' && d > fine && daysBetween(fine, d) < dopo); });
+  const vicini = new Set(date.filter((d) => vicinoAGara(eventi, d, principiante)));
+  const vicinoGara = (d) => vicini.has(d);
   const campoIl = (d) => campo.includes(isoWeekday(d));
   const imp = sedute.map((s) => impegnoGambe(s.exercises, exMap));
   let migliore = null;
@@ -97,12 +122,12 @@ function assegnaDate(sedute, date, { eventi, campo, exMap, principiante }) {
 
 // Fa stare la seduta nei minuti: superset tra complementari, meno serie complementari, meno complementari, poi meno serie principali.
 // Prevenzione e un esercizio per ogni famiglia restano. Restituisce che cosa ha fatto, da raccontare.
-function accorcia(exercises, exMap, minuti) {
+function accorcia(exercises, exMap, minuti, ritmo) {
   let xs = exercises;
   const fatto = { superset: 0, serie: 0, tolti: [] };
-  const lunga = () => minutiDi(xs, exMap) > minuti;
+  const lunga = () => minutiDi(xs, exMap, ritmo) > minuti;
   const r = (pe) => pe.ruolo || ruoloDi(exMap.get(pe.exerciseId));
-  const prova = (nuovi) => { if (minutiDi(nuovi, exMap) >= minutiDi(xs, exMap)) return false; xs = nuovi; return true; };
+  const prova = (nuovi) => { if (minutiDi(nuovi, exMap, ritmo) >= minutiDi(xs, exMap, ritmo)) return false; xs = nuovi; return true; };
   const minime = p('volume.serieMinPrincipale');
   for (let i = 1; lunga() && i < xs.length; i++) {
     const [a, b] = [xs[i - 1], xs[i]];
@@ -139,14 +164,14 @@ const elenco = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join('
 
 // `date`: i giorni in cui ci si può allenare (ordinati); `escluse`: sedute già svolte o saltate questa settimana; `minuti`: null = come
 // sempre; `leggera`: circa metà delle serie. Restituisce {sessions, cambi: [frasi], uguale, giorni}.
-export function pianificaSettimana({ version, exMap, date, escluse = [], minuti = null, leggera = false, eventi = [], workouts = [], gioca = false, campo = [], principiante = false }) {
+export function pianificaSettimana({ version, exMap, date, escluse = [], minuti = null, leggera = false, eventi = [], workouts = [], gioca = false, campo = [], principiante = false, ritmo = 1 }) {
   const sedute = version.sessions.filter((s) => !escluse.includes(s.id) && (s.exercises || []).length)
     .map((s) => ({ ...s, voci: s.exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex) }));
   const giorniUtili = [...new Set(date)].sort();
   if (!sedute.length || !giorniUtili.length) return { sessions: [], cambi: [], uguale: true };
   const cambi = [];
   const k = Math.min(sedute.length, giorniUtili.length);
-  const tetto = minuti || Math.max(...sedute.map((s) => minutiDi(s.exercises, exMap)));
+  const tetto = minuti || Math.max(...sedute.map((s) => minutiDi(s.exercises, exMap, ritmo)));
   const nome = (pe) => exMap.get(pe.exerciseId).name;
 
   // 1) quali sedute restano e che cosa si porta dalle altre
@@ -158,7 +183,7 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
     const presenti = () => lista.flatMap((s) => s.exercises.map((pe) => ({ pe, ex: exMap.get(pe.exerciseId) })).filter((x) => x.ex));
     const porta = (x, daSeduta) => {
       if (presenti().some((y) => y.ex.id === x.ex.id)) return;
-      const dove = lista.reduce((a, b) => (minutiDi(b.exercises, exMap) < minutiDi(a.exercises, exMap) ? b : a));
+      const dove = lista.reduce((a, b) => (minutiDi(b.exercises, exMap, ritmo) < minutiDi(a.exercises, exMap, ritmo) ? b : a));
       const { abbinato, ...pe } = x.pe;
       const ultimoPrincipale = dove.exercises.findLastIndex((y) => ['principale', 'potenza'].includes(ruolo({ pe: y, ex: exMap.get(y.exerciseId) })));
       const id = dove.exercises.some((y) => y.id === pe.id) ? `${daSeduta}-${pe.id}` : pe.id;
@@ -184,13 +209,13 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
     ridotte = ridotte.map((s) => sedutaPochiSalti(s, exMap));
     pochiSalti = ridotte.some((s, i) => s.exercises.some((pe, j) => pe.sets < prima[i].exercises[j].sets));
   }
-  if (!leggera && ctx.rientro) ridotte = ridotte.map((s) => ({ ...s, exercises: s.exercises.map((pe) => (pe.sets > 1 ? conSerie(pe, pe.sets - 1) : pe)) }));
+  if (!leggera && ctx.rientro) ridotte = ridotte.map((s) => ({ ...s, exercises: s.exercises.map((pe) => { const n = serieRientro(pe, ctx.rientro, exMap); return n < pe.sets ? conSerie(pe, n) : pe; }) }));
 
   // 3) il tempo
   const somma = { superset: 0, serie: 0, tolti: [] };
   const oltre = [];
   const strette = ridotte.map((s) => {
-    const r = accorcia(s.exercises, exMap, tetto);
+    const r = accorcia(s.exercises, exMap, tetto, ritmo);
     somma.superset += r.fatto.superset; somma.serie += r.fatto.serie; somma.tolti.push(...r.fatto.tolti);
     if (r.oltre) oltre.push(s.name);
     return { ...s, exercises: r.exercises, ...(r.oltre ? { oltre: true } : {}) };
@@ -210,7 +235,7 @@ export function pianificaSettimana({ version, exMap, date, escluse = [], minuti 
   }
   if (pochiSalti) cambi.push(`Salti circa dimezzati: «${eventTitle(ctx.gara)}» è in settimana. Stessa intensità: salta bene, solo meno volte.`);
   if (leggera) cambi.push(`Circa metà delle serie, stessi carichi.${ctx.perche ? ` ${ctx.perche}` : ''}`);
-  else if (ctx.rientro) cambi.push(`Una serie in meno per esercizio: non ti alleni da ${ctx.pausa} giorni.`);
+  else if (ctx.rientro) cambi.push(ctx.rientro === SECONDA ? 'Seconda settimana dopo la pausa: circa tre quarti delle serie.' : `Circa metà delle serie: riparti dopo ${ctx.pausa} giorni di pausa.`);
   const tagli = [somma.superset ? (somma.superset === 1 ? 'una coppia in superset' : `${somma.superset} coppie in superset`) : null, somma.serie ? (somma.serie === 1 ? 'una serie in meno' : `${somma.serie} serie in meno`) : null,
     somma.tolti.length ? `senza ${elenco([...new Set(somma.tolti.map(nome))])}` : null].filter(Boolean);
   if (tagli.length) cambi.push(`Per stare in ${Math.round(tetto)} minuti: ${elenco(tagli)}.`);

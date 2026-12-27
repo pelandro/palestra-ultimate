@@ -26,7 +26,7 @@ const ADESSO = '2026-12-20T10:00:00.000Z';
 function seduta(date, version, { quality = 'mantenuta', sessione = 0 } = {}) {
   const s = version.sessions[sessione];
   return {
-    id: `w-${date}`, date, status: 'completata', programId: 'pr', sessionId: s.id,
+    id: `w-${date}`, date, status: 'completata', source: { programId: 'pr', sessionId: s.id },
     entries: s.exercises.map((x, i) => ({
       id: `e${i}`, exerciseId: x.exerciseId, exerciseName: exMap.get(x.exerciseId).name, measure: exMap.get(x.exerciseId).measure, plan: { ...x },
       sets: Array.from({ length: x.sets }, (_, n) => ({ id: `s${i}-${n}`, done: true, reps: x.repsMax, quality })),

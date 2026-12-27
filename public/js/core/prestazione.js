@@ -59,6 +59,14 @@ export function pesoAl(pesi, date) {
   return pesi?.punti?.length ? null : pesi?.attuale ?? null; // senza cronologia vale il peso attuale, che si dichiara come tale
 }
 
+// Forza rispetto al peso: ogni valore (kg) diviso per il peso scritto più vicino prima di quel giorno. I giorni senza un peso noto
+// restano fuori: il passato non si riempie con il peso di oggi. Restituisce [{date, y}] (y = volte il peso corporeo, due decimali).
+export function forzaRelativa(valori, pesi) {
+  if (!pesi?.punti?.length) return [];
+  return valori.map((x) => ({ date: x.date, kg: pesoAl(pesi, x.date), v: x.v })).filter((x) => x.kg > 0 && x.v > 0)
+    .map((x) => ({ date: x.date, y: Math.round((x.v / x.kg) * 100) / 100, kg: x.kg }));
+}
+
 // Test vicini a una gara (±2 giorni): il confronto è meno affidabile.
 const vicinoAGara = (date, events) => events.some((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status !== 'saltato' && eventDays(e).some((d) => Math.abs(daysBetween(date, d)) <= p('prestazione.giorniDaGara')));
 

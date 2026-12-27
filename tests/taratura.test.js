@@ -77,10 +77,10 @@ test('se lo stesso esercizio è stato fatto in un’altra seduta non è una paus
 
 test('stallo: quattro cause, ognuna con la sua proposta e quanto è sicura', () => {
   const casi = {
-    'poca-continuita': ogni(4, 14, (d) => sed(d, 100, 7, 8)),
-    'sforzo-basso': ogni(4, 7, (d) => sed(d, 100, 7, 6.5)),
-    'troppa-fatica': ogni(4, 7, (d) => sed(d, 100, 7, 8.5)),
-    'stimolo-esaurito': ogni(4, 7, (d) => sed(d, 100, 7, 8)),
+    'poca-continuita': ogni(9, 14, (d) => sed(d, 100, 7, 8)),
+    'sforzo-basso': ogni(13, 7, (d) => sed(d, 100, 7, 7)),
+    'troppa-fatica': ogni(13, 7, (d) => sed(d, 100, 7, 8.5)),
+    'stimolo-esaurito': ogni(13, 7, (d) => sed(d, 100, 7, 8)),
   };
   for (const [causa, w] of Object.entries(casi)) {
     const d = valuta(w);
@@ -89,23 +89,25 @@ test('stallo: quattro cause, ognuna con la sua proposta e quanto è sicura', () 
     assert.ok(['bassa', 'media', 'alta'].includes(d.sicurezza), causa);
     assert.match(d.motivo, /ferm|progressi/i);
   }
-  assert.equal(valuta(ogni(4, 7, (d) => sed(d, 100, 7, null))).causa, 'sforzo-ignoto', 'senza sforzo registrato si chiede di registrarlo, non si indovina');
+  assert.equal(valuta(ogni(13, 7, (d) => sed(d, 100, 7, null))).causa, 'sforzo-ignoto', 'senza sforzo registrato si chiede di registrarlo, non si indovina');
 });
 
 test('stimolo esaurito: prima una serie, poi la fascia, la variante solo dopo altri interventi', () => {
-  const w = ogni(4, 7, (d) => sed(d, 100, 7, 8));
+  const w = ogni(13, 7, (d) => sed(d, 100, 7, 8));
   assert.equal(valuta(w).proposta.tipo, 'serie');
-  const dopoSerie = [{ at: '2026-02-20T10:00:00Z', tipo: 'serie', peId: 'pe1', aId: 'back_squat', motivoId: 'stallo' }];
+  // un cambio di dose fa ripartire il conto: prima si guarda se ha funzionato
+  assert.notEqual(valuta(w, { interventi: [{ at: '2026-05-01T10:00:00Z', tipo: 'serie', peId: 'pe1', aId: 'back_squat', motivoId: 'stallo' }] }).azione, 'varia');
+  const dopoSerie = [{ at: '2026-03-09T10:00:00Z', tipo: 'serie', peId: 'pe1', aId: 'back_squat', motivoId: 'stallo' }];
   assert.equal(valuta(w, { interventi: dopoSerie }).proposta.tipo, 'ripetizioni');
-  const dopoFascia = [...dopoSerie, { at: '2026-02-21T10:00:00Z', tipo: 'ripetizioni', peId: 'pe1', aId: 'back_squat', motivoId: 'stallo' }];
+  const dopoFascia = [...dopoSerie, { at: '2026-03-09T11:00:00Z', tipo: 'ripetizioni', peId: 'pe1', aId: 'back_squat', motivoId: 'stallo' }];
   assert.equal(valuta(w, { interventi: dopoFascia }).proposta.tipo, 'sostituisci');
 });
 
 test('fatica diffusa: molti esercizi fermi e faticosi insieme sono trattati come fatica, non come esercizi da cambiare', () => {
   const ids = ['back_squat', 'barbell_bench_press', 'barbell_row', 'overhead_press'];
   const version = { id: 'v1', programId: 'p1', sessions: [{ id: 's1', name: 'A', exercises: ids.map((id, i) => ({ ...pe(), id: `pe${i}`, exerciseId: id })) }] };
-  const w = ogni(4, 7, (d) => ({ id: `w-${d}`, date: d, startedAt: `${d}T10:00:00Z`, status: 'completata', source: { programId: 'p1', sessionId: 's1' }, entries: ids.map((id) => ({ ...sed(d, 60, 7, 8).entries[0], exerciseId: id })) }));
-  const r = revisioneScheda({ version, exMap: CATALOGO_MAP, workouts: w, oggi: '2026-03-30' });
+  const w = ogni(13, 7, (d) => ({ id: `w-${d}`, date: d, startedAt: `${d}T10:00:00Z`, status: 'completata', source: { programId: 'p1', sessionId: 's1' }, entries: ids.map((id) => ({ ...sed(d, 60, 7, 8).entries[0], exerciseId: id })) }));
+  const r = revisioneScheda({ version, exMap: CATALOGO_MAP, workouts: w, oggi: '2026-06-01' });
   assert.equal(r.filter((x) => x.causa === 'troppa-fatica').length, 4, r.map((x) => x.causa).join());
 });
 

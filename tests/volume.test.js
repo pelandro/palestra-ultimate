@@ -5,6 +5,7 @@ import { CATALOGO_MAP } from '../public/js/core/catalog.js';
 import { volumeSvolto, volumePrevisto, volumePrevistoSettimana, previsteVsSvolte, volumeSettimane, controlliVolume, serieDiPrescrizione, contattiPrevisti } from '../public/js/core/volume.js';
 import { righePreviste, workoutSummary } from '../public/js/core/calc.js';
 import { newPrescription } from '../public/js/core/programs.js';
+import { muscoliSvolti, volumeFrazionario } from '../public/js/core/muscoli.js';
 
 const exMap = CATALOGO_MAP;
 const riga = (extra = {}) => ({ id: `s${Math.random()}`, done: true, deletedAt: null, warmup: false, load: 100, reps: 5, ...extra });
@@ -17,7 +18,7 @@ test('volume svolto: conta solo le serie di lavoro svolte; il riscaldamento è a
   const v = volumeSvolto([w], exMap, '2026-11-02');
   assert.equal(v.serie, 3);
   assert.equal(v.riscaldamento, 2);
-  assert.equal(v.gruppi.gambe.dirette, 3);
+  assert.equal(v.muscoli.quadricipiti, 3);
   assert.equal(v.capacita.forza, 3);
   assert.equal(v.tonnellaggio, 1500, 'il tonnellaggio non include il riscaldamento');
   assert.equal(v.sedute, 1);
@@ -39,7 +40,7 @@ test('unilaterali: le righe Dx e Sx insieme sono UNA serie per lato, non due ser
   const w = seduta('2026-11-02', [entry('bulgarian_split_squat', [riga({ side: 'dx' }), riga({ side: 'sx' }), riga({ side: 'dx' }), riga({ side: 'sx' }), riga({ side: 'dx' }), riga({ side: 'sx' })])]);
   const v = volumeSvolto([w], exMap, '2026-11-02');
   assert.equal(v.serie, 3, '3 serie per lato');
-  assert.equal(v.gruppi.gambe.dirette, 3);
+  assert.equal(v.muscoli.quadricipiti, 3);
   // e le serie previste: «per lato» (nuove) o righe (vecchie)
   assert.equal(serieDiPrescrizione({ sets: 3, perLato: true }, 'unilaterale'), 3);
   assert.equal(serieDiPrescrizione({ sets: 6 }, 'unilaterale'), 3, 'una prescrizione vecchia conta le righe');
@@ -69,13 +70,11 @@ test('pliometria: i contatti sono le ripetizioni su tutte le righe (entrambi i l
   assert.equal(contattiPrevisti(pe('back_squat'), exMap.get('back_squat')), 0);
 });
 
-test('diretto e indiretto restano separati e non si sommano', () => {
+test('un solo conteggio per muscolo: una serie vale 1 per chi lavora di più e metà per chi aiuta', () => {
   const w = seduta('2026-11-02', [entry('chest_supported_row', [riga(), riga(), riga()]), entry('db_bench_press', [riga(), riga()])]);
   const v = volumeSvolto([w], exMap, '2026-11-02');
-  assert.equal(v.gruppi.schiena.dirette, 3);
-  assert.equal(v.gruppi.petto.dirette, 2);
-  assert.equal(v.gruppi.braccia.dirette, 0 + (v.gruppi.braccia.dirette || 0));
-  assert.equal(v.gruppi.braccia.indirette, 5, 'le tirate e le spinte coinvolgono anche le braccia');
+  assert.deepEqual([v.muscoli.dorsali, v.muscoli.petto, v.muscoli.bicipiti, v.muscoli.tricipiti], [3, 2, 1.5, 1]);
+  assert.deepEqual(v.muscoli, muscoliSvolti([w], exMap, '2026-11-02', '2026-11-08').muscoli, 'lo stesso numero della mappa dei muscoli');
   assert.equal(v.serie, 5, 'le serie totali non contano due volte quelle indirette');
 });
 
@@ -92,8 +91,9 @@ test('volume previsto: da una versione della scheda, con i giorni di ogni seduta
     { id: 'b', name: 'B', weekdays: [], exercises: [pe('pull_up', { sets: 3 })] },
   ] };
   const v = volumePrevisto(versione, exMap);
-  assert.equal(v.gruppi.gambe.dirette, (4 + 3 + 3) * 2, 'la seduta A cade in 2 giorni: 2 volte');
-  assert.equal(v.gruppi.schiena.dirette, 3, 'senza giorni conta una volta');
+  assert.equal(v.muscoli.quadricipiti, (4 + 3) * 2, 'la seduta A cade in 2 giorni: 2 volte; i salti non sono volume');
+  assert.equal(v.muscoli.dorsali, 3, 'senza giorni conta una volta');
+  assert.deepEqual(v.muscoli, volumeFrazionario(versione, exMap).muscoli, 'lo stesso numero della mappa dei muscoli');
   assert.equal(v.contattiPlio, 9 * 2);
   assert.equal(v.perSeduta.length, 2);
   assert.equal(v.sedute, 3);
@@ -103,17 +103,17 @@ test('volume previsto in una settimana: dalle sedute previste del calendario', (
   const versione = { id: 'v1', sessions: [{ id: 'a', name: 'A', weekdays: [2], exercises: [pe('back_squat', { sets: 4 })] }, { id: 'b', name: 'B', weekdays: [4], exercises: [pe('pull_up', { sets: 3 })] }] };
   const programs = [{ id: 'p1', name: 'P', planPeriods: [{ start: '2026-01-01', end: null }], versions: [{ ...versione, number: 1, createdAt: '2026-01-01T00:00:00Z' }] }];
   const v = volumePrevistoSettimana(programs, exMap, '2026-11-02'); // lunedì
-  assert.equal(v.gruppi.gambe.dirette, 4);
-  assert.equal(v.gruppi.schiena.dirette, 3);
+  assert.equal(v.muscoli.quadricipiti, 4);
+  assert.equal(v.muscoli.dorsali, 3);
   assert.equal(v.sedute, 2);
 });
 
 test('previste e svolte a confronto', () => {
-  const prev = { gruppi: { gambe: { dirette: 10, indirette: 0 }, schiena: { dirette: 6, indirette: 0 } } };
-  const sv = { gruppi: { gambe: { dirette: 7, indirette: 0 }, braccia: { dirette: 0, indirette: 4 } } };
+  const prev = { muscoli: { glutei: 10, dorsali: 6 } };
+  const sv = { muscoli: { glutei: 7, bicipiti: 4 } };
   const r = previsteVsSvolte(prev, sv);
-  assert.deepEqual(r.find((x) => x.gruppo === 'gambe'), { gruppo: 'gambe', previste: 10, svolte: 7, diff: -3, indirette: 0 });
-  assert.equal(r.find((x) => x.gruppo === 'schiena').svolte, 0);
+  assert.deepEqual(r.find((x) => x.muscolo === 'glutei'), { muscolo: 'glutei', previste: 10, svolte: 7, diff: -3 });
+  assert.equal(r.find((x) => x.muscolo === 'dorsali').svolte, 0);
 });
 
 test('volume per settimana: le ultime n settimane, dalla più vecchia', () => {
@@ -149,11 +149,11 @@ test('controlli: una scheda ben fatta non produce segnalazioni di eccesso', () =
 
 test('controlli: il salto di volume si segnala solo con abbastanza settimane di dati reali', () => {
   const versione = { sessions: [{ id: 'a', name: 'A', exercises: [pe('back_squat')] }] };
-  const sett = (week, n) => ({ week, serie: n, gruppi: { gambe: { dirette: n, indirette: 0 } } });
+  const sett = (week, n) => ({ week, serie: n, muscoli: { glutei: n } });
   const poche = controlliVolume({ version: versione, exMap, settimane: [sett('2026-10-12', 6), sett('2026-10-19', 6)] });
   assert.ok(!poche.some((x) => x.id.startsWith('salto')), 'con 2 settimane non si dice nulla');
   const molte = controlliVolume({ version: versione, exMap, settimane: [sett('2026-10-12', 6), sett('2026-10-19', 6), sett('2026-10-26', 6), sett('2026-11-02', 14)] });
-  assert.ok(molte.some((x) => x.id.startsWith('salto:gambe')));
+  assert.ok(molte.some((x) => x.id.startsWith('salto:glutei')));
   const stabile = controlliVolume({ version: versione, exMap, settimane: [sett('2026-10-12', 6), sett('2026-10-19', 6), sett('2026-10-26', 6), sett('2026-11-02', 8)] });
   assert.ok(!stabile.some((x) => x.id.startsWith('salto')));
 });

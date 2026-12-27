@@ -1,10 +1,14 @@
 // «Oggi»: i dati vengono da vista/oggi.js; qui ci sono i comandi.
+import { apriPiano } from './orizzonte.js';
 import { oggi as datiOggi } from '../vista/oggi.js';
 import { dateStr, addDays, parseDate } from '../../../public/js/core/dates.js';
 import { startFree, startFromProgram } from '../../../public/js/data/sessione.js';
 import { apriPrevista, menuPrevista, inizia, faiOggi, sposta, salta, menuCampo, attivaCampo, menuAggiungi, conControllo, settimanaDiversa, rigaSettimana } from './azioni.js';
 import { durataScheda, nuovoBlocco } from './blocco.js';
 import { diario } from './recupero.js';
+import { ricorda } from './memoria.js';
+import { cheCosaCambiare } from './richieste.js';
+import { migliora } from './migliora.js';
 import { loadData } from '../../../public/js/ui/azioni.js';
 import { p } from '../../../public/js/core/parametri.js';
 import * as B from '../blocchi.js';
@@ -15,10 +19,11 @@ export function azione(ctx, a) {
   const f = {
     vai: () => ctx.vai(a.href), 'seduta-prevista': () => menuPrevista(ctx, a.occ), 'apri-prevista': () => apriPrevista(ctx, a.occ), 'inizia-prevista': () => inizia(ctx, a.occ, dateStr()), anticipa: () => faiOggi(ctx, a.occ),
     'inizia-seduta': () => conControllo(ctx, async () => { const w = await startFromProgram(ctx.repo, a.programId, a.versionId, a.sessionId); ctx.vai(`#/seduta/${w.id}`); }),
-    diario: () => diario(ctx, a.data), campo: () => menuCampo(ctx, a.data), sposta: () => sposta(ctx, a.occ), salta: () => salta(ctx, a.occ), settimana: () => settimanaDiversa(ctx, { leggera: !!a.leggera }), 'attiva-campo': () => attivaCampo(ctx),
+    diario: () => diario(ctx, a.data), campo: () => menuCampo(ctx, a.data), sposta: () => sposta(ctx, a.occ), salta: () => salta(ctx, a.occ), settimana: () => settimanaDiversa(ctx, { leggera: !!a.leggera }), piano: () => apriPiano(ctx, a.piano), 'attiva-campo': () => attivaCampo(ctx),
     durata: async () => durataScheda(ctx, await ctx.repo.getProgram(a.programma)), 'settimana-modificata': async () => rigaSettimana(ctx, await loadData(ctx.repo), a.data)?.azione(),
     'peso-salute': async () => { await ctx.repo.saveProfile({ pesoKg: a.kg }); ctx.avviso('Peso aggiornato nel profilo'); },
     'evento-salute': async () => { const e = await ctx.repo.saveEvent(a.evento); ctx.avviso(`${a.evento.type === 'corsa' ? 'Corsa' : 'Ultimate'} aggiunta al calendario`); ctx.vai(`#/attivita/${e.id}`); },
+    momento: () => migliora(ctx, a.programId, { titolo: 'Aggiorna la scheda', solo: { momento: true } }), // la stagione o l'esperienza sono cambiate
     esegui: () => a.esegui?.(ctx),
   }[a.tipo];
   if (!f) throw new Error(`Azione sconosciuta: ${a.tipo}`);
@@ -38,15 +43,19 @@ const primoAvvio = (ctx) => [B.vuoto('oggi', 'Benvenuto', 'Parti dalla scheda: i
 export async function oggi(ctx) {
   const { repo, stato: st } = ctx; const settings = await repo.getSettings();
   const d = await datiOggi(repo, await dispositivo(ctx, settings)); const az = (a) => azione(ctx, a);
-  const testa = { titolo: 'Oggi', occhiello: d.occhiello, tono: 'gym', azioni: [{ icona: 'piu', nome: 'Aggiungi: seduta o attività', azione: () => menuAggiungi(ctx, d.data) }] };
+  const testa = { titolo: 'Oggi', occhiello: d.occhiello, tono: 'gym', azioni: [d.haScheda ? { icona: 'regola', nome: 'Che cosa vuoi cambiare?', azione: () => cheCosaCambiare(ctx) } : null, { icona: 'piu', nome: 'Aggiungi: seduta o attività', azione: () => menuAggiungi(ctx, d.data) }].filter(Boolean) };
   if (d.vuoto) return { ...testa, blocchi: primoAvvio(ctx) };
-  const chiudi = (id) => async () => { await repo.dismissHint(id); ctx.render(); };
+  const chiudi = (id, rifiuto = null) => async () => {
+    await repo.dismissHint(id);
+    if (rifiuto) { const { nota, annulla } = await ricorda(ctx, { rifiutate: [rifiuto] }); if (nota) ctx.avviso(nota, { fn: annulla }); }
+    ctx.render();
+  };
   const c = d.principale; const blocchi = [];
   for (const r of d.inCorso) blocchi.push({ tipo: 'inCorso', id: r.id, nome: r.nome, quando: r.quando, sotto: r.programma, testo: r.testo, quota: r.quota, azione: () => ctx.vai(`#/seduta/${r.id}`) });
   if (c) blocchi.push({ ...c, tipo: 'principale', genere: c.tipo, azione: az(c.azione), altro: az(c.altro) });
   if (d.conclusa) blocchi.push(B.scheda(B.testata('schede', 'Scheda conclusa', { tinta: 'gym', quando: d.conclusa.quando }), B.testo(d.conclusa.nome, 'forte'), B.testo('Si è chiusa alla data che avevi scelto. Sedute e dati sono tutti qui.', 'secondario'), B.principale('Prepara la prossima', () => ctx.vai('#/schede/guidata')),
     B.bottoni(B.bottone('Com\'è andata', () => ctx.vai(`#/schede/${d.conclusa.programma}/resoconto`)), B.bottone('Riprendi questa', async () => { await repo.setCurrentProgram(d.conclusa.programma); ctx.avviso('Scheda ripresa'); ctx.render(); })), B.bottone('Non ora', chiudi(d.conclusa.id), { stile: 'testo' })));
-  const suggerimento = (s) => ({ tipo: 'suggerimento', id: s.id, attenzione: s.attenzione, titolo: s.titolo, testo: s.testo, info: [s.perche, s.incertezza ? `Incertezza: ${s.incertezza}.` : null].filter(Boolean), bottoni: s.azioni.map((a) => ({ etichetta: a.etichetta, azione: az(a.azione) })), chiudi: chiudi(s.id) });
+  const suggerimento = (s) => ({ tipo: 'suggerimento', id: s.id, attenzione: s.attenzione, titolo: s.titolo, testo: s.testo, info: [s.perche, s.incertezza ? `Incertezza: ${s.incertezza}.` : null].filter(Boolean), bottoni: s.azioni.map((a) => ({ etichetta: a.etichetta, azione: az(a.azione) })), chiudi: chiudi(s.id, s.rifiuto) });
   if (d.suggerimenti.length) { const altri = d.suggerimenti.slice(1); blocchi.push(suggerimento(d.suggerimenti[0]), altri.length ? (st.altri ? altri.map(suggerimento) : B.bottone(`Altri suggerimenti (${altri.length})`, () => { st.altri = true; ctx.render(); }, { stile: 'testo' })) : null); }
   if (d.chiusura) blocchi.push(B.lista(riga(ctx, d.chiusura)));
   if (d.fineBlocco) { const f = d.fineBlocco; blocchi.push(B.scheda(B.testata('tendenza', 'Fine del blocco', { tinta: 'gym', quando: f.nome }), B.testo(`Sono passate ${f.settimane} settimane`, 'forte'), B.testo('Guarda com\'è andata e decidi se ripartire con questa scheda, cambiando poco, o prepararne un\'altra. Nulla cambia da solo.', 'secondario'),
