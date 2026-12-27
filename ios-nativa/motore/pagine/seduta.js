@@ -25,9 +25,9 @@ import { domandaInsolita } from '../../../public/js/core/normalizza.js';
 import { ruoloDi } from '../../../public/js/core/catalog.js';
 import { muscoliSvolti } from '../../../public/js/core/muscoli.js';
 import { obiettivoAttuale, applicaObiettivo, scriviObiettivo, prefissoObiettivo, suffissoObiettivo } from '../../../public/js/core/obiettivoSerie.js';
-import { setText, serieRaggruppate, effortText } from '../../../public/js/ui/comuni.js';
+import { setText, effortText } from '../../../public/js/ui/comuni.js';
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
-import { stato, gradini } from '../vista/base.js';
+import { stato, gradini, serieBreve } from '../vista/base.js';
 import { scegliEsercizio, scegliSostituto, infoEsercizio } from './esercizi.js';
 import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
 import { correzioneOggi, annullaCorrezione } from '../../../public/js/core/correzioneSerie.js';
@@ -204,14 +204,14 @@ function schermata(ctx, S) {
       const s = u.righe[0]; const ok = unitaFatta(u); const lasciata = !u.warmup && unitaLasciata(u); const attiva = u.righe.some((z) => z.id === S.attiva); const testo = u.coppia ? testoCoppia(u, (r) => setText({ ...r, side: null }, e.measure)) : setText(s, e.measure); const nome = u.warmup ? (nRisc > 1 ? `Riscaldamento ${k}` : 'Riscaldamento') : `Serie ${i}`;
       return { id: s.id, segno: u.warmup ? 'R' : lasciata ? '–' : String(i), fatta: ok, riscaldamento: !!u.warmup, attiva, lasciata, testo, prima: colonna ? primaDi(u, i) : null, dettagli: [effortText(s), s.leggera ? 'leggera' : s.libera ? 'libera' : null, lasciata ? 'non svolta' : null, u.righe.some((r) => r.flag) ? 'disagio' : null].filter(Boolean).join(' · ') || null, nome: `${nome}, ${attiva ? 'in corso' : ok ? 'svolta' : lasciata ? 'non svolta' : 'da fare'}: ${testo}${colonna && primaDi(u, i) ? `. L'ultima volta ${primaDi(u, i)}` : ''}`, azione: () => vai(s.id) };
     });
-    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieRaggruppate(last.sets, e.measure), quando: formatDate(last.date), breve: formatShort(last.date), colonna: colonna || null } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' && e.caricoProposto.decisione.domanda?.tipo !== 'non-finito' ? { testo: e.caricoProposto.decisione.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
+    return { ...testa, criterio: [corrente && !last ? e.plan?.loadCriterion : null, e.plan?.note].filter(Boolean).join(' — ') || null, ultimaVolta: last ? { testo: serieBreve(last.sets, e.measure), quando: formatDate(last.date), breve: formatShort(last.date), colonna: colonna || null } : null, chiedeCambio: e.caricoProposto?.decisione?.azione === 'chiedi' && e.caricoProposto.decisione.domanda?.tipo !== 'non-finito' ? { testo: e.caricoProposto.decisione.domanda?.tipo === 'sostituito' ? 'Di solito ne fai un altro: vuoi cambiarlo nella scheda?' : 'Lo hai saltato spesso: vuoi cambiarlo?', azione: () => spiegaProposta(ctx, e, e.exerciseName) } : null, confronto: rispetto(e, last), serie,
       riprendi: in_corso && e.stopped ? () => { muta(S, e.id, (x) => ({ ...x, stopped: false })); prossimaDaFare(); ridisegna(); } : null, nuova: in_corso && !e.stopped ? () => nuovaSerie(e) : null, riscalda: in_corso && !e.stopped && !unita.some((u) => !u.warmup && unitaFatta(u)) && riscaldamentoPossibile(e, ex) ? () => riscaldamento(e) : null };
   }
   function chiuso(e) {
     const svolta = ['completata', 'parziale'].includes(w.status); const serie = countedSets(e); const c = conteggioSerie(e); const fatte = visibleSets(e).filter((x) => x.done && !x.warmup).length; const esito = e.skipped || !fatte ? 'saltata' : c.previste && c.fatte < c.previste ? 'parziale' : 'completata';
     let sforzo = null; for (const k of ['rpe', 'rir']) { const v = serie.map((x) => x[k]).filter((x) => x != null); if (v.length) { const [a, b] = [Math.min(...v), Math.max(...v)]; sforzo = `${k.toUpperCase()} ${a === b ? numeroIt(a) : `${numeroIt(a)}–${numeroIt(b)}`}`; break; } }
     const d = svolta && !e.skipped ? confrontoEsercizio({ ...e, workoutId: w.id }, S.altre.filter((x) => isCounted(x) && x.date <= w.date), exMap.get(e.exerciseId)) : null;
-    return { esito, sotto: [serie.length ? [serieRaggruppate(serie, e.measure), sforzo].filter(Boolean).join(' · ') : null, esito === 'saltata' ? (e.skipReason === 'sostituito' ? 'Sostituito' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo' : 'Non fatto') : esito === 'parziale' ? `${c.fatte} di ${c.previste} serie` : null].filter(Boolean).join('\n'), delta: d ? { testo: d.delta, verso: d.verso, nome: d.verso ? `${d.delta} rispetto all'ultima volta` : 'come l\'ultima volta' } : null };
+    return { esito, sotto: [serie.length ? [serieBreve(serie, e.measure), sforzo].filter(Boolean).join(' · ') : null, esito === 'saltata' ? (e.skipReason === 'sostituito' ? 'Sostituito' : e.skipReason === 'tempo' ? 'Lasciato per mancanza di tempo' : 'Non fatto') : esito === 'parziale' ? `${c.fatte} di ${c.previste} serie` : null].filter(Boolean).join('\n'), delta: d ? { testo: d.delta, verso: d.verso, nome: d.verso ? `${d.delta} rispetto all'ultima volta` : 'come l\'ultima volta' } : null };
   }
 
   // ---- menu

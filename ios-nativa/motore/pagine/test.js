@@ -79,9 +79,8 @@ export async function elenco(ctx, { q = {} }) {
   const ultimo = pp[pp.length - 1];
   const peso = G.linea(pp, { unita: 'kg', tinta: 'test', nome: 'Peso corporeo', sommario: ultimo ? { nome: 'Ultimo', valore: String(ultimo.y).replace('.', ','), unita: 'kg', sotto: formatDate(ultimo.data) } : null });
   if (q.nuovo && !ctx.stato.aperto) { ctx.stato.aperto = true; Promise.resolve().then(nuovo(ctx, { date: q.data })); }
-  return { titolo: 'Progressi', tono: 'test', schede: schedeProgressi(2), blocchi: [
-    B.principale('Registra un risultato', nuovo(ctx, {}), { icona: 'piu' }),
-    tests.length ? B.sezione('Sto diventando un atleta migliore?', {}, await analisi(ctx, q)) : B.scheda(B.testo('Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.', 'corpo'), B.testo('Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.')),
+  return { titolo: 'Progressi', tono: 'test', schede: schedeProgressi(2), azioni: [{ icona: 'piu', nome: 'Registra un risultato', azione: nuovo(ctx, {}) }], blocchi: [
+    tests.length ? B.sezione('Sto diventando un atleta migliore?', {}, await analisi(ctx, q)) : B.scheda(B.testo('Registra i tuoi test per seguirne l\'andamento nel tempo: salti, sprint, cambi di direzione, prove di forza.', 'corpo'), B.testo('Indica sempre come li misuri: risultati raccolti in modi diversi non si confrontano.'), B.principale('Registra un risultato', nuovo(ctx, {}), { icona: 'piu' })),
     altri.length ? B.sezione('Altri test', { info: 'La variazione confronta l\'ultimo risultato con il precedente. «≠» indica un protocollo diverso: confronto poco affidabile.' }, B.lista(altri.map(([key, s]) => {
       const t = tipi.get(s[0].typeId); const last = s[s.length - 1]; const ch = lastChange(s, t?.better);
       return { id: key, icona: 'cronometro', tinta: 'test', titolo: titoloSerie(last, t, exMap), sotto: unisci(formatTestValue(last.value, t), formatDate(last.date), `${s.length} ${s.length === 1 ? 'misura' : 'misure'}`),

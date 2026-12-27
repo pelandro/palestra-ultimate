@@ -1,4 +1,5 @@
 // Forme comuni delle viste: righe, stati, miniature. Solo dati: come si disegnano lo decide SwiftUI.
+import { serieRaggruppate, setText } from '../../../public/js/ui/comuni.js';
 import { muscoliPerMappa, livelliMuscoli } from '../../../public/js/core/muscoli.js';
 import { p } from '../../../public/js/core/parametri.js';
 
@@ -28,4 +29,11 @@ export function gradini(muscoli = {}) {
   const out = {};
   for (const [m, l] of Object.entries(livelli)) if (l > 0) out[m] = Math.max(1, Math.round((l / n) * 3));
   return Object.keys(out).length ? out : null;
+}
+
+// Le serie svolte in una riga che si legge d'un colpo: stesso carico e ripetizioni diverse diventano «4, 5, 4 rip · 40 kg».
+export function serieBreve(righe, measure, o) {
+  const stesso = righe.length > 1 && ['kg_reps', 'reps'].includes(measure) && righe.every((x) => !x.side && x.reps != null && (x.load ?? null) === (righe[0].load ?? null) && !!x.autoBodyweight === !!righe[0].autoBodyweight);
+  if (!stesso || new Set(righe.map((x) => x.reps)).size === 1) return serieRaggruppate(righe, measure, o);
+  return setText(righe[0], measure).replace(/^\d+/, righe.map((x) => x.reps).join(', '));
 }

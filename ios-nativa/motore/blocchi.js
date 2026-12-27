@@ -16,6 +16,8 @@ const conIndice = (opzioni, scelto) => ({ opzioni: opzioni.map(([v, l, i, sotto]
 export const segmenti = (opzioni, scelto, fn, nome) => ({ tipo: 'segmenti', nome, ...conIndice(opzioni, scelto), azione: (i) => fn(opzioni[i][0]) });
 // `forma`: 'riga' scorre in orizzontale (filtri), 'griglia' mette l'icona sopra il nome (tipi)
 export const chips = (opzioni, scelto, fn, nome, { forma = null } = {}) => ({ tipo: 'chips', nome, forma, ...conIndice(opzioni, scelto), azione: (i) => fn(opzioni[i][0]) });
+// il periodo da guardare: capsule leggere, perché sopra ci sono già le schede della schermata
+export const periodo = (opzioni, scelto, fn) => chips(opzioni, scelto, fn, 'Periodo', { forma: 'riga' });
 // comandi brevi affiancati, l'icona sopra il nome: voci { icona, titolo, tinta?, azione }
 export const scorciatoie = (...voci) => { const v = voci.flat().filter(Boolean); return v.length ? { tipo: 'scorciatoie', voci: v } : null; };
 export const giorni = (opzioni, scelti, fn, nome) => ({ tipo: 'giorni', nome, ...conIndice(opzioni, scelti), azione: (i) => fn(opzioni[i][0]) });
