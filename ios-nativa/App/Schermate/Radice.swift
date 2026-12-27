@@ -23,7 +23,7 @@ struct Radice: View {
                 Pila(scheda: s).tabItem { Label(s.titolo, systemImage: s.simbolo) }.tag(s)
             }
         }
-        .modifier(BarraCheSiRiduce())
+        .modifier(BarraFissa())
         .tint(.gym)
         .modifier(Strati(livello: 0))
         .background { SuonoRecupero(viva: regia.viva) }
@@ -31,10 +31,10 @@ struct Radice: View {
     }
 }
 
-/// Su iOS 26 la barra delle schede si riduce scorrendo, come nelle app di sistema.
-private struct BarraCheSiRiduce: ViewModifier {
+/// La barra delle schede resta intera anche scorrendo: le cinque voci sono sempre leggibili e a portata di tocco.
+private struct BarraFissa: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.tabBarMinimizeBehavior(.onScrollDown) } else { content }
+        if #available(iOS 26, *) { content.tabBarMinimizeBehavior(.never) } else { content }
     }
 }
 

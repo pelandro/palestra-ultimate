@@ -15,6 +15,8 @@ import { dateStr, addDays, formatDate, nomeMese, GIORNI_NOMI } from '../../../pu
 import { controlli } from './programmazione.js';
 import { apriBozza } from './editor.js';
 import { multi, settimana, mesi, eserciziScelti } from './campi.js';
+import { alternativePerMotivo } from '../../../public/js/core/sostituzione.js';
+import { scegliAlPosto, infoEsercizio } from './esercizi.js';
 import { unisci, miniatura } from '../vista/base.js';
 import * as B from '../blocchi.js';
 
@@ -58,10 +60,11 @@ export async function guidata(ctx, { q = {} } = {}) {
   const genera = () => {
     let ris = generaBozza({ profilo: pb, esercizi, opzioni: { preferiti: st.imp.preferiti || [], ...st.memoria, variante: st.variante, predefiniti: ['giorniSettimana', 'minutiSeduta'].filter((k) => !st.toccate.includes(k) && !profilo[k]), continuita: st.continuita, struttura: st.struttura }, misure: st.misure });
     const nonRimesse = [];
+    // una scelta presa dal catalogo (`libera`) è dell'utente: non deve passare i criteri dell'app, basta che nella seduta non ci sia già
     for (const m of st.manuali) {
-      const pe = ris.draft.sessions[m.seduta]?.exercises.find((x) => ris.meta.posti[x.id] === m.posto); const ex = exMap.get(m.exerciseId);
+      const s = ris.draft.sessions[m.seduta]; const pe = s?.exercises.find((x) => ris.meta.posti[x.id] === m.posto); const ex = exMap.get(m.exerciseId);
       if (pe?.exerciseId === m.exerciseId) continue;
-      if (!pe || !ex || !alternativePosto(ris, pe.id, { profilo: pb, esercizi: [ex] }).length) nonRimesse.push(m.nome); else ris = sostituisciInBozza(ris, pe.id, ex, { profilo: pb, esercizi });
+      if (!pe || !ex || (m.libera ? s.exercises.some((x) => x.exerciseId === ex.id) : !alternativePosto(ris, pe.id, { profilo: pb, esercizi: [ex] }).length)) nonRimesse.push(m.nome); else ris = sostituisciInBozza(ris, pe.id, ex, { profilo: pb, esercizi });
     }
     st.ris = { ...ris, nonRimesse };
   };
@@ -98,14 +101,13 @@ export async function guidata(ctx, { q = {} } = {}) {
   if (st.passo < RIEPILOGO) {
     const i = st.passo; const ultimo = i === RIEPILOGO - 1; const blocchi = passi[i]();
     return { ...base, titolo: PASSI[i][0], sotto: `Passo ${i + 1} di ${PASSI.length} · tutto facoltativo`, blocchi: [{ tipo: 'progresso', nome: `Passo ${i + 1} di ${PASSI.length}`, quota: (i + 1) / PASSI.length },
-      blocchi.map((b) => (Array.isArray(b) && typeof b[0] === 'string' ? { ...B.testo(b[0]), titolo: b[0], info: [b[1]] } : b)),
-      B.bottoni(i > 0 || st.daRiep ? B.bottone('Indietro', () => vai(st.daRiep && i === 0 ? RIEPILOGO : i - 1, st.daRiep), { icona: 'indietro' }) : null, B.principale(st.daRiep ? 'Torna alle risposte' : ultimo ? 'Controlla le risposte' : 'Avanti', () => vai(st.daRiep || ultimo ? RIEPILOGO : i + 1)))] };
+      blocchi.map((b) => (Array.isArray(b) && typeof b[0] === 'string' ? { ...B.testo(b[0]), titolo: b[0], info: [b[1]] } : b))], fondo: [B.bottoni(i > 0 || st.daRiep ? B.bottone('Indietro', () => vai(st.daRiep && i === 0 ? RIEPILOGO : i - 1, st.daRiep), { icona: 'indietro' }) : null, B.principale(st.daRiep ? 'Torna alle risposte' : ultimo ? 'Controlla le risposte' : 'Avanti', () => vai(st.daRiep || ultimo ? RIEPILOGO : i + 1)))] };
   }
   if (st.passo === RIEPILOGO || !st.ris) {
     const manca = [!profilo.esperienzaPalestra && 'esperienza in palestra', !(profilo.attrezzatura || []).length && 'attrezzatura'].filter(Boolean);
     return { ...base, blocchi: [B.testo('Cinque passi per una bozza da modificare, senza AI. Si parte dal tuo profilo, che cambia solo se salvi le risposte.', 'secondario'),
       manca.length ? B.avviso('attenzione', `Nel profilo mancano: ${manca.join(' e ')}. La bozza sarà più generica.`, { tono: 'attenzione', bottoni: [B.bottone('Completa il profilo', () => ctx.vai('#/profilo/dati'), { piccolo: true })] }) : null,
-      B.sezione('Le tue risposte', {}, B.lista(PASSI.map(([t, icona], i) => ({ icona, tinta: 'gym', titolo: t, sotto: unisci(...risposte[i]), nome: `Modifica: ${t}`, azione: () => vai(i, true) })))), B.principale('Mostra la bozza', () => vai(BOZZA))] };
+      B.sezione('Le tue risposte', {}, B.lista(PASSI.map(([t, icona], i) => ({ icona, tinta: 'gym', titolo: t, sotto: unisci(...risposte[i]), nome: `Modifica: ${t}`, azione: () => vai(i, true) }))))], fondo: [B.principale('Mostra la bozza', () => vai(BOZZA))] };
   }
 
   const { draft, spiegazione, correzioni, controlli: ctrl, contesto, volume, avvisiZone, sedute, nonRimesse, sintesi, alternative, contrasti = [] } = st.ris;
@@ -114,18 +116,23 @@ export async function guidata(ctx, { q = {} } = {}) {
   const conflitti = conflittiCalendario({ occs: cal, events: st.eventi, exMap, versioni: new Map([['bozza', versione]]) });
   const daSalvare = [...new Set(st.toccate)].filter((k) => JSON.stringify(r[k]) !== JSON.stringify(profilo[k] ?? (Array.isArray(r[k]) ? [] : '')));
   const cambiaEs = async (pe, si) => {
-    const alt = alternativePosto(st.ris, pe.id, { profilo: pb, esercizi }); const pari = st.ris.meta.equivalenti?.[pe.id];
-    const ex = await ctx.scegli(`Al posto di ${exMap.get(pe.exerciseId)?.name || pe.exerciseId}`, alt.map((e) => ({ etichetta: e.name, valore: e })), pari ? `Per i criteri dell'app equivale a ${pari.join(', ')}: scegli quello che preferisci.` : 'Stesso scopo nella seduta, con i filtri del tuo profilo.');
+    const alt = alternativePosto(st.ris, pe.id, { profilo: pb, esercizi }); const pari = st.ris.meta.equivalenti?.[pe.id]; const vecchio = exMap.get(pe.exerciseId);
+    // prima chi il motore metterebbe in quel posto, poi chi ha la stessa funzione
+    const presenti = st.ris.draft.sessions[si].exercises.map((x) => x.exerciseId); const simili = alternativePerMotivo({ ex: vecchio, esercizi, motivo: 'non-piace', attrezzi: profilo.attrezzatura || [], evita: [...(profilo.eserciziEvitati || []), ...(st.memoria.nonProporre || [])], presenti, preferiti: st.imp.preferiti || [] }).map((x) => x.ex);
+    const ex = await scegliAlPosto(ctx, { ex: vecchio, proposte: [...alt, ...simili], escludi: presenti, nota: pari ? `Per i criteri dell'app equivale a ${pari.join(', ')}: scegli quello che preferisci.` : null });
     if (!ex) return null;
-    const posto = st.ris.meta.posti[pe.id]; st.manuali = [...st.manuali.filter((m) => !(m.seduta === si && m.posto === posto)), { seduta: si, posto, exerciseId: ex.id, nome: ex.name }];
-    st.ris = { ...sostituisciInBozza(st.ris, pe.id, ex, { profilo: pb, esercizi }), nonRimesse: [] }; return ctx.render();
+    const prima = { ris: st.ris, manuali: st.manuali }; const posto = st.ris.meta.posti[pe.id];
+    st.manuali = [...st.manuali.filter((m) => !(m.seduta === si && m.posto === posto)), { seduta: si, posto, exerciseId: ex.id, nome: ex.name, libera: !alt.includes(ex) }];
+    st.ris = { ...sostituisciInBozza(st.ris, pe.id, ex, { profilo: pb, esercizi }), nonRimesse: [] };
+    ctx.avviso(`${ex.name} al posto di ${vecchio.name}`, { fn: () => { Object.assign(st, prima); return ctx.render(); } });
+    return ctx.render();
   };
-  return { ...base, titolo: 'La tua bozza', blocchi: [B.bottone('Modifica le risposte', () => vai(RIEPILOGO), { stile: 'testo', icona: 'indietro' }), B.scheda(sintesi.map((t) => B.testo(t, 'corpo'))),
+  return { ...base, titolo: 'La tua bozza', fondo: [B.bottoni(B.bottone('Risposte', () => vai(RIEPILOGO), { icona: 'indietro', nome: 'Modifica le risposte' }), B.principale('Apri nell\'editor', () => { apriBozza(st.ris); ctx.vai('#/schede/nuova'); }, { icona: 'matita' }))], blocchi: [B.scheda(sintesi.map((t) => B.testo(t, 'corpo'))),
     contrasti.length ? B.apribile('Obiettivi che si toccano', { sotto: contrasti.map((c) => NOMI_CONTRASTI[c.id]).join(', ') }, B.punti(contrasti.map((c) => c.testo))) : null,
     conflitti.length ? B.avviso('attenzione', `Da verificare nella prima settimana. ${conflitti.slice(0, 3).map((c) => c.testo).join(' ')}`, { tono: 'attenzione' }) : null,
-    B.principale('Apri nell\'editor', () => { apriBozza(st.ris); ctx.vai('#/schede/nuova'); }, { icona: 'matita' }), B.testo('Nell\'editor la bozza non è ancora salvata: puoi cambiare esercizi, serie, giorni e nome prima di salvarla.'),
+    B.testo('Non è ancora salvata. Le due frecce cambiano un esercizio; nell\'editor scegli serie, giorni e nome, poi salvi.', 'secondario'),
     draft.sessions.map((s, si) => { const occ = cal.find((o) => o.sessionId === s.id); return B.sezione(s.name, {}, B.testo(unisci(s.weekdays?.length ? formatDate(occ?.date || oggi, { weekday: true }) : 'senza giorno', `≈\u00a0${durataSeduta(s, exMap, st.tempi).minuti}\u00a0min`, focus.get(s.id)), 'secondario'),
-      B.lista(s.exercises.map((pe) => { const ex = exMap.get(pe.exerciseId); const si2 = alternativePosto(st.ris, pe.id, { profilo: pb, esercizi }).length > 0; const mia = st.manuali.some((m) => m.seduta === si && m.exerciseId === pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(describePlan(pe, ex?.measure), mia ? 'scelto da te' : null), ...(si2 ? { valore: 'Cambia', azione: () => cambiaEs(pe, si) } : {}) }; }))); }),
+      B.lista(s.exercises.map((pe) => { const ex = exMap.get(pe.exerciseId); const mia = st.manuali.some((m) => m.seduta === si && m.exerciseId === pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(describePlan(pe, ex?.measure), mia ? 'scelto da te' : null), azione: ex ? () => infoEsercizio(ctx, ex) : null, freccia: false, ...(ex ? { comando2: { icona: 'scambia', nome: `Cambia ${ex.name}`, azione: () => cambiaEs(pe, si) } } : {}) }; }))); }),
     { ...B.testo('Durata stimata'), titolo: 'Durata stimata', info: [st.tempi.nota, NOTA_DURATA].filter(Boolean) },
     st.manuali.length ? B.testo(`Le tue sostituzioni (${st.manuali.length}) restano anche se chiedi altri esercizi o cambi una risposta.${nonRimesse?.length ? ` Non più applicabili: ${nonRimesse.join(', ')}.` : ''}`) : null,
     B.bottoni(B.bottone('Altri esercizi', () => { st.variante += 1; genera(); ctx.avviso('Altri esercizi, stessa struttura'); ctx.render(); }, { icona: 'ripristina' }), st.manuali.length ? B.bottone('Togli le mie scelte', () => { st.manuali = []; genera(); ctx.render(); }) : null),

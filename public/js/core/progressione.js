@@ -490,6 +490,47 @@ export function continuita(vecchia, nuova, exMap) {
   return out.filter((x) => x.tipo !== 'spostato');
 }
 
+// ---------------------------------------------------------------- un altro esercizio nella stessa prescrizione
+// Che cosa resta e che cosa no quando si cambia esercizio: una regola sola per scheda, editor e proposta di Claude.
+// Restano la posizione, le serie e, a parità di tipo di lavoro, la dose. Le parole scritte per l'esercizio di prima (come si fa, come
+// si sceglie il carico, progressione, note, perché, fonti) non valgono per quello nuovo e si tolgono: le versioni precedenti le conservano.
+const PAROLE_ESERCIZIO = ['intent', 'loadCriterion', 'progression', 'note', 'rationale'];
+const ALTRO_LAVORO = ['pliometria', 'mobilita', 'condizionamento'];
+export function conAltroEsercizio(prima, vecchioEx, nuovo) {
+  const pe = { ...prima, exerciseId: nuovo.id };
+  for (const k of PAROLE_ESERCIZIO) if (k in pe) pe[k] = '';
+  delete pe.basis;
+  delete pe.ruolo;
+  delete pe.tenuta; // scopo e posizione valgono per la tenuta di prima
+  if (pe.alternatives) pe.alternatives = pe.alternatives.filter((id) => id !== nuovo.id);
+  // Le serie restano equivalenti: «serie per lato» di un unilaterale = serie di un bilaterale. Un unilaterale vecchio conta le righe
+  // (Dx e Sx insieme): per lato sono la metà.
+  const eraUni = vecchioEx?.laterality === 'unilaterale';
+  const eUni = nuovo.laterality === 'unilaterale';
+  if (!(eraUni && eUni)) { // da unilaterale a unilaterale non cambia nulla: serie e significato restano quelli della scheda
+    const perLatoPrima = eraUni ? (pe.perLato ? pe.sets : Math.max(1, Math.round(pe.sets / 2))) : pe.sets;
+    pe.sets = Math.max(1, perLatoPrima);
+    pe.perLato = eUni; // il nuovo unilaterale nasce «per lato»; un bilaterale non ha lati
+  }
+  // tra un lavoro a tempo e uno a ripetizioni la dose non si traduce, e nemmeno tra un salto e un lavoro di forza: si riparte da quella
+  // del nuovo esercizio (le serie restano)
+  const aTempo = (m) => m === 'time' || m === 'kg_time';
+  const altroLavoro = vecchioEx && vecchioEx.categoria !== nuovo.categoria && [vecchioEx.categoria, nuovo.categoria].some((c) => ALTRO_LAVORO.includes(c));
+  if (altroLavoro || (vecchioEx && aTempo(vecchioEx.measure) !== aTempo(nuovo.measure))) {
+    const { repsMin, repsMax, durationMin, durationMax, rpe, restSec } = newPrescription(nuovo);
+    Object.assign(pe, { repsMin, repsMax, durationMin, durationMax, rpe }, altroLavoro ? { restSec } : {});
+  }
+  // una tenuta con la sua dose (contrazioni ripetute) la porta con sé: serie, durata, recupero e ritmo
+  if (nuovo.proposta?.tenuta) {
+    const { sets, durationMin, durationMax, repsMin, repsMax, rpe, restSec, tenuta } = newPrescription(nuovo);
+    Object.assign(pe, { sets, durationMin, durationMax, repsMin, repsMax, rpe, restSec, tenuta });
+  }
+  const pulita = sistemaSerieDiverse(pe, nuovo.measure);
+  if (!pulita.leggere) delete pe.leggere;
+  if (!pulita.ultimaLibera) delete pe.ultimaLibera;
+  return Object.assign(pe, pulita);
+}
+
 // ---------------------------------------------------------------- applicare le variazioni (nuova versione, con registro)
 // variazioni: [{tipo:'sostituisci', peId, aExerciseId, motivoId, motivo} | {tipo:'serie', peId, delta, motivoId, motivo}
 //               | {tipo:'ripetizioni', peId, repsMin, repsMax, motivoId, motivo} | {tipo:'recupero', peId, restSec, motivoId, motivo}
@@ -537,33 +578,9 @@ export function applicaVariazioni(version, variazioni, exMap, now) {
       if (!nuovo) { errors.push('Esercizio sostitutivo sconosciuto.'); continue; }
       const vecchioEx = exMap.get(pe.exerciseId);
       registro.push({ id: uid('chg'), at: now, tipo: 'sostituisci', sessionId: s.id, peId: pe.id, da: vecchioEx?.name || pe.exerciseId, a: nuovo.name, daId: pe.exerciseId, aId: nuovo.id, ruolo: pe.ruolo || ruoloDi(vecchioEx), motivoId: v.motivoId, motivo: v.motivo.trim() });
-      pe.exerciseId = nuovo.id;
-      // Le serie restano equivalenti: «serie per lato» di un unilaterale = serie di un bilaterale. Un unilaterale vecchio conta le righe
-      // (Dx e Sx insieme): per lato sono la metà.
-      const eraUni = vecchioEx?.laterality === 'unilaterale';
-      const eUni = nuovo.laterality === 'unilaterale';
-      if (!(eraUni && eUni)) { // da unilaterale a unilaterale non cambia nulla: serie e significato restano quelli della scheda
-        const perLatoPrima = eraUni ? (pe.perLato ? pe.sets : Math.max(1, Math.round(pe.sets / 2))) : pe.sets;
-        pe.sets = Math.max(1, perLatoPrima);
-        pe.perLato = eUni; // il nuovo unilaterale nasce «per lato»; un bilaterale non ha lati
-      }
-      delete pe.tenuta; // scopo e posizione valgono per la tenuta di prima
-      // tra un lavoro a tempo e uno a ripetizioni la dose non si traduce: si riparte da quella del nuovo esercizio (le serie restano)
-      const aTempo = (m) => m === 'time' || m === 'kg_time';
-      if (vecchioEx && aTempo(vecchioEx.measure) !== aTempo(nuovo.measure)) {
-        const { repsMin, repsMax, durationMin, durationMax, rpe } = newPrescription(nuovo);
-        Object.assign(pe, { repsMin, repsMax, durationMin, durationMax, rpe });
-      }
-      // una tenuta con la sua dose (contrazioni ripetute) la porta con sé: serie, durata, recupero e ritmo
-      if (nuovo.proposta?.tenuta) {
-        const { sets, durationMin, durationMax, repsMin, repsMax, rpe, restSec, tenuta } = newPrescription(nuovo);
-        Object.assign(pe, { sets, durationMin, durationMax, repsMin, repsMax, rpe, restSec, tenuta });
-      }
-      const pulita = sistemaSerieDiverse(pe, nuovo.measure);
-      if (!pulita.leggere) delete pe.leggere;
-      if (!pulita.ultimaLibera) delete pe.ultimaLibera;
-      Object.assign(pe, pulita);
-      delete pe.ruolo;
+      const dopo = conAltroEsercizio(pe, vecchioEx, nuovo);
+      for (const k of Object.keys(pe)) if (!(k in dopo)) delete pe[k];
+      Object.assign(pe, dopo);
     } else if (v.tipo === 'serie') {
       const a = Math.max(1, Math.min(20, pe.sets + v.delta));
       if (a === pe.sets) continue;

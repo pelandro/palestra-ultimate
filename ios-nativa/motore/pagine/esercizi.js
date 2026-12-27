@@ -3,7 +3,7 @@ import { CATEGORIE, PATTERN, ATTREZZI, LIVELLI, MISURE, GRUPPI, AMBITI, cleanVid
 import { RUOLI, RUOLI_CONTINUI } from '../../../public/js/core/catalogoNucleo.js';
 import { esercizioRecenti, preferitiValidi, indiceMovimenti, nelMovimento, MOVIMENTI, applicaFiltri, filtriAttivi, attrezzaturaPresente, statoAttrezzatura, FILTRI_VUOTI } from '../../../public/js/core/elenco.js';
 import { alternativeTipizzate } from '../../../public/js/core/alternative.js';
-import { MOTIVI_SOSTITUZIONE, alternativePerMotivo } from '../../../public/js/core/sostituzione.js';
+import { MOTIVI_SOSTITUZIONE, alternativePerMotivo, confrontoEsercizi } from '../../../public/js/core/sostituzione.js';
 import { describePlan } from '../../../public/js/core/programs.js';
 import { formatDate } from '../../../public/js/core/dates.js';
 import { MUSCOLI, muscoliPerMappa } from '../../../public/js/core/muscoli.js';
@@ -113,6 +113,18 @@ export async function scegliSostituto(ctx, { ex, esercizi, profilo = {}, present
   if (!esito?.catalogo) return esito;
   const e = await scegliEsercizio(ctx, { titolo: 'Sostituisci con…', prefer, escludi: [ex.id] });
   return e ? { ex: e, motivo: esito.motivo } : null;
+}
+
+// «Cambia esercizio» in una scheda non ancora approvata (bozza, editor, proposta di Claude): nessun motivo da dare, perché non c'è ancora
+// nulla da conservare. Prima le `proposte` (esercizi già scelti da chi chiama), ognuna con ciò che resta e ciò che cambia, poi il catalogo.
+export async function scegliAlPosto(ctx, { ex, proposte = [], nota = null, escludi = [] }) {
+  const fuori = [ex.id, ...escludi]; const voci = proposte.filter((e, i, l) => e && !e.archived && !fuori.includes(e.id) && l.indexOf(e) === i);
+  const catalogo = (c) => scegliEsercizio(c, { titolo: 'Sostituisci con…', prefer: voci.map((e) => e.id), escludi: fuori });
+  if (!voci.length) return catalogo(ctx);
+  const r = await ctx.foglio((c) => ({ ...B.barra('Cambia esercizio', { annulla: 'Annulla' }), blocchi: [B.testo('Al posto di', 'secondario'), B.lista({ mini: miniatura(ex), titolo: ex.name }), B.testo(nota),
+    B.sezione('Alternative', {}, B.lista(voci.map((e) => ({ id: e.id, mini: miniatura(e), titolo: e.name, sotto: confrontoEsercizi(ex, e), freccia: false, azione: () => c.chiudi(e), comando2: { icona: 'info', nome: `Come si fa: ${e.name}`, azione: () => infoEsercizio(c, e) } })))),
+    B.lista({ icona: 'cerca', titolo: 'Cerca in tutto il catalogo', azione: () => c.chiudi('catalogo') })] }));
+  return r === 'catalogo' ? catalogo(ctx) : r || null;
 }
 
 // ---- pagina dell'esercizio

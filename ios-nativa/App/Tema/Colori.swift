@@ -58,10 +58,18 @@ extension Color {
     }
 }
 
+/// Spazi e angoli: una scala sola (docs/DESIGN.md). Un valore nuovo si aggiunge qui, non nella schermata.
 enum Misura {
+    /// Dal bordo dello schermo, e dal bordo di una card al suo contenuto.
     static let bordo: CGFloat = 16
-    static let carta: CGFloat = 26
-    static let piccolo: CGFloat = 16
+    /// Tra un blocco e il successivo.
+    static let tra: CGFloat = 12
+    /// In più prima di una sezione con il titolo.
+    static let sezione: CGFloat = 14
+    /// Angoli: card, card in cima alla schermata, riquadri dentro una card.
+    static let carta: CGFloat = 22
+    static let principale: CGFloat = 28
+    static let interno: CGFloat = 14
     static let tocco: CGFloat = 44
 }
 
@@ -72,7 +80,7 @@ struct Sfondo: View {
     var body: some View {
         Color.fondo.overlay(alignment: .top) {
             if !pieno, let c = tono == "gym" ? Color.luceGym : Color.tinta(tono) {
-                RadialGradient(colors: [c.opacity(0.2), .clear], center: .top, startRadius: 0, endRadius: 380).frame(height: 380)
+                RadialGradient(colors: [c.opacity(0.15), .clear], center: .top, startRadius: 0, endRadius: 340).frame(height: 340)
             }
         }
         .ignoresSafeArea()
@@ -83,12 +91,12 @@ extension View {
     /// Una card: superficie piena, angoli ampi.
     func carta(_ evidenza: Bool = false, bordo: CGFloat = 16) -> some View {
         padding(bordo).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: evidenza ? 30 : Misura.carta, style: .continuous).fill(Color.superficie))
+            .background(RoundedRectangle(cornerRadius: evidenza ? Misura.principale : Misura.carta, style: .continuous).fill(Color.superficie))
     }
     /// La card in cima a Oggi: la stessa superficie con una luce nel colore dell'argomento. Una sola per schermata.
     func cartaPrincipale(_ c: Color = .luceGym) -> some View {
-        padding(18).frame(maxWidth: .infinity, alignment: .leading).background {
-            let f = RoundedRectangle(cornerRadius: 30, style: .continuous)
+        padding(Misura.bordo).frame(maxWidth: .infinity, alignment: .leading).background {
+            let f = RoundedRectangle(cornerRadius: Misura.principale, style: .continuous)
             f.fill(Color.superficie).overlay(f.fill(LinearGradient(colors: [c.opacity(0.3), c.opacity(0.06)], startPoint: .topTrailing, endPoint: .bottomLeading)))
         }
     }

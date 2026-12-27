@@ -183,6 +183,8 @@ final class Regia {
         // la seduta è una sola: se è già aperta altrove, si torna lì
         if via.hasPrefix("#/seduta/") { for s in Scheda.allCases { if let i = percorsi[s]?.firstIndex(where: { percorso($0.href) == via }) { scheda = s; torna(s, a: i + 1); return } } }
         var v = percorsi[scheda] ?? []
+        // da «Riepilogo» a «Recupero»: è una vista sorella della schermata principale, non una pagina sopra (niente «indietro» in più)
+        if v.isEmpty, !sostituisci, let r = radici[scheda], pagine[r.id]?["schede"]["voci"].lista.contains(where: { percorso($0["href"].testo ?? "") == via }) ?? false { return cambiaRadice(scheda, href) }
         if sostituisci {
             if v.isEmpty { return cambiaRadice(scheda, href) }
             let tolta = v.removeLast()

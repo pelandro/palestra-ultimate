@@ -16,7 +16,7 @@ struct Lista: View {
         // gli elenchi lunghi si disegnano mentre si scorre; quelli corti (e quelli che si riordinano) tutti insieme
         let pila = voci.count > 30 && !riordina ? AnyLayout?.none : AnyLayout(VStackLayout(spacing: 0))
         Group { if let pila { pila { righe(voci, riordina, conIcona) } } else { LazyVStack(spacing: 0) { righe(voci, riordina, conIcona) } } }
-        .background { if !inCarta { RoundedRectangle(cornerRadius: Misura.carta, style: .continuous).fill(b["evidenza"].acceso ? Color.superficie2 : .superficie) } }
+        .background { if !inCarta { RoundedRectangle(cornerRadius: Misura.carta, style: .continuous).fill(Color.superficie) } }
         .clipShape(RoundedRectangle(cornerRadius: inCarta ? 0 : Misura.carta, style: .continuous))
         .disabled(b["spento"].acceso).opacity(b["spento"].acceso ? 0.45 : 1)
     }
@@ -28,7 +28,7 @@ struct Lista: View {
                 }
                 .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { altezze[v.i] = $1 } })
                 .background(preso == v.i ? Color.superficie2 : .clear)
-                .overlay(alignment: .bottom) { if v.i < voci.count - 1, preso == nil { Divider().padding(.leading, conIcona ? 64 : 16) } }
+                .overlay(alignment: .bottom) { if v.i < voci.count - 1, preso == nil { Divider().padding(.leading, conIcona ? 64 : Misura.bordo) } }
                 .offset(y: preso == v.i ? scarto : spostamento(v.i, voci.count)).zIndex(preso == v.i ? 1 : 0)
                 .animation(preso == v.i ? nil : .snappy(duration: 0.2), value: arrivo(voci.count))
             }
@@ -93,9 +93,9 @@ struct Riga: View {
                     .accessibilityLabel("Altre azioni: \(r["titolo"].testo ?? "")")
             }
         }
-        .background(r["evidenza"].acceso ? Color.luceGym.opacity(0.1) : .clear) // tutta la riga, anche sotto il pulsante
+        .overlay(alignment: .leading) { if r["evidenza"].acceso { Capsule().fill(Color.lime).frame(width: 4).padding(.vertical, 12).accessibilityHidden(true) } } // il filo della riga di oggi: si vede senza colorare tutto
     }
-    private var voce: String { [r["titolo"].testo, r["etichetta"].testo, r["valore"].testo, r["unita"].testo, r["stato"]["testo"].testo, r["delta"]["nome"].testo, r["sotto"].testo, r["errore"].testo, r["stella"].acceso ? "preferito" : nil].compactMap { $0 }.joined(separator: ", ") }
+    private var voce: String { [r["titolo"].testo, r["etichetta"].testo, r["valore"].testo, r["unita"].testo, r["stato"]["testo"].testo, r["delta"]["nome"].testo, r["sotto"].testo, r["nota"].testo, r["errore"].testo, r["stella"].acceso ? "preferito" : nil].compactMap { $0 }.joined(separator: ", ") }
 
     private var corpo: some View {
         HStack(spacing: 12) {
@@ -118,6 +118,7 @@ struct Riga: View {
                     Info(titolo: r["titolo"].testo ?? "", testi: r["info"].testi)
                 }
                 if let s = r["sotto"].testo { Text(s).font(.footnote).foregroundStyle(Color.testo2) }
+                if let n = r["nota"].testo { Text(n).font(.footnote).italic().foregroundStyle(Color.testo2) }
                 if let e = r["errore"].testo { Label(e, systemImage: "exclamationmark.circle.fill").font(.footnote).foregroundStyle(Color.pericolo) }
                 if testo.isAccessibilitySize { HStack { destra } }
             }

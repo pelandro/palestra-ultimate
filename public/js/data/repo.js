@@ -493,6 +493,16 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
       await backend.put('proposals', rec);
       return rec;
     },
+    // Le sostituzioni fatte dall'utente prima di approvare (core/proposteAI.js, sostituisciInProposta). Una proposta già decisa non cambia più.
+    modificaProposta(id, { proposal, originale, sostituzioni, controlli }) {
+      return exclusive(async () => {
+        const p = await backend.get('proposals', id);
+        if (!p || p.status !== 'in_revisione' || p.deletedAt) return p;
+        const rec = { ...p, proposal, originale, sostituzioni, controlli, updatedAt: now() };
+        await backend.put('proposals', rec);
+        return rec;
+      });
+    },
     async rejectProposal(id) {
       const p = await backend.get('proposals', id);
       if (!p || p.status === 'approvata') return p;
@@ -530,7 +540,8 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         }
         if (p.status === 'approvata') throw new Error('La proposta non può essere approvata');
         const prop = p.proposal;
-        const note = `Proposta di Claude: ${prop.rationale.slice(0, 160)}`;
+        const mie = p.sostituzioni?.length || 0;
+        const note = `Proposta di Claude${mie ? ` (${mie} ${mie === 1 ? 'esercizio scelto' : 'esercizi scelti'} da te)` : ''}: ${prop.rationale.slice(0, 160)}`;
         const at = now();
         const ops = [];
         let program;

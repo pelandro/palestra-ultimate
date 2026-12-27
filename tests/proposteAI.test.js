@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { memoryBackend } from '../public/js/data/backends.js';
 import { createRepo } from '../public/js/data/repo.js';
 import { CATALOGO, mergeExercises } from '../public/js/core/catalog.js';
-import { buildSummary, buildRequestText, riassuntoContenuto, estraiJson, validaRisposta, confrontaConAttuale, controlliApp, sedutePerNuovaVersione, LIMITI, SCHEMA_RISPOSTA } from '../public/js/core/proposteAI.js';
+import { buildSummary, buildRequestText, riassuntoContenuto, estraiJson, validaRisposta, confrontaConAttuale, controlliApp, sostituisciInProposta, sedutePerNuovaVersione, LIMITI, SCHEMA_RISPOSTA } from '../public/js/core/proposteAI.js';
 import { countedSets } from '../public/js/core/calc.js';
 import { migrateBackup, validateBackup, FORMATO } from '../public/js/core/backup.js';
 import { emptyWorkout, newEntry, addSet, finishWorkout } from '../public/js/core/workout.js';
@@ -440,4 +440,59 @@ test('riepilogo: l\'obiettivo scelto basta, quello a parole non è un dato criti
   const r2 = mk();
   await r2.saveProfile({ eta: 30, giorniSettimana: 3, minutiSeduta: 60, esperienzaPalestra: '1–3 anni', faseStagione: 'In stagione', attrezzatura: ['manubri'] });
   assert.ok((buildSummary(await input(r2)).criticalMissing || []).some((x) => /Obiettivi/.test(x)), 'senza nessun obiettivo resta mancante');
+});
+
+// ---------------------------------------------------------------- cambiare un esercizio prima di approvare (0.69)
+async function daRivedere(over = {}, profilo = {}) {
+  const { r, program } = await scenario();
+  const letta = validaRisposta(JSON.stringify(planValido(over)), ctxV(profilo));
+  assert.equal(letta.ok, true, (letta.errors || []).join(' | '));
+  const rec = await r.createProposal({ proposal: letta.proposta, controlli: letta.controlli });
+  return { r, program, rec };
+}
+const salvaCambio = (r, rec, n) => r.modificaProposta(rec.id, { proposal: n.proposal, originale: n.originale, sostituzioni: n.sostituzioni, controlli: n.controlli });
+
+test('sostituire prima di approvare: restano posto e dose, le parole del vecchio esercizio no, e si torna indietro', async () => {
+  const { r, rec } = await daRivedere(); const intatta = JSON.stringify(rec);
+  const pe = rec.proposal.sessions[0].exercises[0];
+  const n = sostituisciInProposta(rec, pe.id, exMap.get('back_squat') || exMap.get('front_squat'), ctxV());
+  const nuovo = n.proposal.sessions[0].exercises[0];
+  assert.notEqual(nuovo.exerciseId, 'goblet_squat'); assert.equal(nuovo.id, pe.id);
+  assert.deepEqual([nuovo.sets, nuovo.repsMin, nuovo.repsMax, nuovo.rpe, nuovo.restSec], [3, 5, 6, 7, 150]);
+  assert.equal(nuovo.rationale, ''); assert.deepEqual(n.sostituzioni, [{ peId: pe.id, da: 'goblet_squat', a: nuovo.exerciseId }]);
+  assert.equal(JSON.stringify(rec), intatta, 'il record di partenza non si tocca');
+  const salvato = await salvaCambio(r, rec, n); assert.equal(salvato.proposal.sessions[0].exercises[0].exerciseId, nuovo.exerciseId);
+  // un secondo cambio parte sempre dalla prescrizione di Claude; tornare all'esercizio di prima la rimette intera
+  const indietro = sostituisciInProposta(salvato, pe.id, exMap.get('goblet_squat'), ctxV());
+  assert.deepEqual(indietro.proposal.sessions[0].exercises[0], pe); assert.deepEqual(indietro.sostituzioni, []);
+});
+
+test('sostituire prima di approvare: niente doppioni nella seduta, dose rifatta se cambia il tipo di lavoro, controlli rifatti', async () => {
+  const { rec } = await daRivedere(); const [squat, plank] = rec.proposal.sessions[0].exercises;
+  assert.match(sostituisciInProposta(rec, squat.id, exMap.get('side_plank'), ctxV()).errore, /già/);
+  assert.match(sostituisciInProposta(rec, 'non-esiste', exMap.get('rdl'), ctxV()).errore, /non trovato/);
+  const n = sostituisciInProposta(rec, plank.id, exMap.get('pallof_press'), ctxV()); const x = n.proposal.sessions[0].exercises[1];
+  assert.equal(x.durationMin ?? null, null); assert.ok(x.repsMin > 0, 'un lavoro a ripetizioni ha ripetizioni');
+  assert.equal(x.sets, 2);
+  const senzaCavi = sostituisciInProposta(rec, plank.id, exMap.get('pallof_press'), ctxV({ attrezzatura: ['manubri'] }));
+  assert.notDeepEqual(senzaCavi.controlli, rec.controlli, 'i controlli si rifanno sulla scheda cambiata');
+});
+
+test('sostituire prima di approvare: un superset non più compatibile si scioglie con l\'esercizio che lo formava', async () => {
+  const { rec } = await daRivedere({ sessions: [{ name: 'Seduta A', weekdays: [1], exercises: [
+    { exerciseId: 'barbell_bench_press', sets: 3, repsMin: 8, repsMax: 10, rationale: 'Spinta' }, { exerciseId: 'seated_cable_row', sets: 3, repsMin: 8, repsMax: 10, pairedWithPrevious: true, rationale: 'Tirata' }] }] });
+  const [a, b] = rec.proposal.sessions[0].exercises;
+  assert.equal(b.abbinato, true, 'la coppia di partenza è valida');
+  const n = sostituisciInProposta(rec, a.id, exMap.get('cmj'), ctxV());
+  assert.ok(!n.proposal.sessions[0].exercises[1].abbinato); assert.equal(n.sciolti.length, 1);
+});
+
+test('la scheda approvata ha gli esercizi scelti; una proposta già decisa non cambia più; il backup resta valido', async () => {
+  const { r, program, rec } = await daRivedere(); const pe = rec.proposal.sessions[0].exercises[0];
+  const n = sostituisciInProposta(rec, pe.id, exMap.get('reverse_lunge'), ctxV()); await salvaCambio(r, rec, n);
+  const res = await r.approveProposal(rec.id, { modo: 'versione', programId: program.id });
+  assert.equal(res.version.sessions[0].exercises[0].exerciseId, 'reverse_lunge'); assert.match(res.version.note, /1 esercizio scelto da te/);
+  const dopo = await r.modificaProposta(rec.id, { proposal: rec.proposal, originale: rec.proposal.sessions, sostituzioni: [], controlli: [] });
+  assert.equal(dopo.status, 'approvata'); assert.equal((await r.getProposal(rec.id)).proposal.sessions[0].exercises[0].exerciseId, 'reverse_lunge');
+  const b = await r.exportBackup(); assert.equal(validateBackup(migrateBackup(JSON.parse(JSON.stringify(b)))).ok, true);
 });
