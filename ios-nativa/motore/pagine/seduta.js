@@ -50,9 +50,11 @@ import { setText, effortText } from '../../../public/js/ui/comuni.js';
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
 import { stato, gradini, serieBreve } from '../vista/base.js';
 import { scegliEsercizio, scegliSostituto, infoEsercizio } from './esercizi.js';
-import { filma, misurabile, rigaVelocita } from './velocita.js';
+import { filma, misurabile, rigaVelocita, ultimaMisura, pannello as pannelloVelocita } from './velocita.js';
+import { applicaConsiglio, annullaConsiglio } from './velocitaEsito.js';
 import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
 import { correzioneOggi, annullaCorrezione } from '../../../public/js/core/correzioneSerie.js';
+import { consiglioVelocita, misuraDellaSeduta } from '../../../public/js/core/consiglioVelocita.js';
 import { allineaSalute } from './salute.js';
 import {
   adesso,
@@ -108,6 +110,7 @@ export async function vista(ctx, { id, q = {} }) {
       S.annulla = null;
       S.attiva = viva(S) ? serieDaFare(x) : null;
       S.settings = await ctx.repo.getSettings();
+      S.velocita = await ctx.repo.listVelocita();
     }
   }
   if (q.minuti != null && !st.tempoChiesto && S.w.status === 'in_corso') {
@@ -462,6 +465,13 @@ function schermata(ctx, S) {
         : null,
     };
   }
+  // il consiglio dalla velocità misurata (core/consiglioVelocita.js), finché riguarda l'ultima serie pesante fatta; altrimenti null
+  function consiglioDalVideo(e) {
+    const m = misuraDellaSeduta(S.velocita, e, w.id);
+    const ex = exMap.get(e.exerciseId);
+    const c = m && in_corso ? consiglioVelocita({ m, misure: S.velocita, ex, entry: e, passo: passoPer(ex, settings) }) : null;
+    return c && c.tipo !== 'niente' && !c.superata ? c : null;
+  }
   // l'obiettivo di oggi: si applica con un tocco, mai da solo
   function obiettivo(e) {
     const c = e.caricoProposto;
@@ -469,8 +479,30 @@ function schermata(ctx, S) {
     if (!righe.length || e.stopped) return null;
     const leggeroDa = (kg) => (kg && e.plan?.leggere ? caricoLeggero(kg, e.plan.leggere.pct, passoPer(exMap.get(e.exerciseId), settings)) : null);
     // la prima serie dice che oggi il carico è sbagliato: un passo solo, solo per oggi, con un tocco (core/correzioneSerie.js)
+    const v = consiglioDalVideo(e);
+    if (v?.applica) {
+      const scritto = testoSerie(v.applica.kg, v.applica.reps);
+      return {
+        titolo: 'Prossime serie',
+        valore: scritto,
+        gia: null,
+        perche: () => spiegaCorrezione(ctx, v, e.exerciseName),
+        applica: () => {
+          const prima = applicaConsiglio(S, e.id, v);
+          ridisegna();
+          if (prima)
+            ctx.avviso(`${scritto} per le serie rimaste, solo oggi`, {
+              fn: () => {
+                if (viva(S)) annullaConsiglio(S, prima);
+                ridisegna();
+              },
+            });
+        },
+      };
+    }
     if (e.correzione) return { titolo: 'Solo per oggi', valore: `${kgFmt(e.correzione.a)} kg` };
-    const cor = correzioneOggi(e, exMap.get(e.exerciseId), passoPer(exMap.get(e.exerciseId), settings));
+    // la velocità ha già detto la sua su questa serie: una proposta sola, mai due che si contraddicono
+    const cor = v ? null : correzioneOggi(e, exMap.get(e.exerciseId), passoPer(exMap.get(e.exerciseId), settings));
     const daCambiare = cor ? applicaObiettivo(cor, righe).modificabili : [];
     if (daCambiare.length) {
       const scritto = testoSerie(cor.kg, cor.reps);
@@ -651,7 +683,8 @@ function schermata(ctx, S) {
         ? { etichetta: `Superset ${comp.primo ? 'A1' : 'A2'}`, testo: `${comp.primo ? 'poi' : 'dopo'} ${comp.altro.exerciseName}, un solo recupero` }
         : null,
       mia: settings.noteEsercizi?.[e.exerciseId] || null,
-      velocita: rigaVelocita(S.velocita, e.exerciseId, w.id),
+      velocita: rigaVelocita(S.velocita, ex, w.id),
+      apriVelocita: ultimaMisura(S.velocita, ex, w.id) ? () => pannelloVelocita(ctx, ultimaMisura(S.velocita, ex, w.id), S.velocita, ex) : null,
       alPostoDi: e.replacedFrom ? `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}` : null,
       piano: descritta(e),
       scopo: e.plan?.intent || null,
@@ -797,7 +830,7 @@ function schermata(ctx, S) {
   async function misuraVelocita(e, ex) {
     const lavoro = visibleSets(e).filter((s) => !s.warmup);
     const serie = lavoro.find((s) => !s.done) || lavoro.at(-1);
-    await filma(ctx, ex, { kg: serie?.load > 0 && !serie.autoBodyweight ? serie.load : null, seduta: w.id, subito: true });
+    await filma(ctx, ex, { kg: serie?.load > 0 && !serie.autoBodyweight ? serie.load : null, seduta: w.id, serie: serie?.id || null, subito: true });
     S.velocita = await repo.listVelocita();
     ridisegna();
   }

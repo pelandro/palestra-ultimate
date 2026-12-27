@@ -1,5 +1,14 @@
 # Cronologia delle modifiche
 
+## 0.75.0
+
+- **Il video ora consiglia il peso**: misurata una serie, l'app dice se salire, scendere, tenere o recuperare di più, con il perché. Mette insieme ripetizioni, fatica, velocità rispetto al tuo solito e scopo della serie (forza, massa, esplosività), e propone solo quando gli indizi non si contraddicono. Un passo alla volta, solo per le serie rimaste di oggi, con un tocco e «Torna al peso di prima».
+- **Fasce di velocità per scopo ed esercizio**, dagli studi: un orientamento, da sole non cambiano il peso.
+- **Come si muove il bilanciere**: quanto sale dritto, se le ripetizioni sono uguali, se la corsa si accorcia, se la discesa sfugge, con che cosa provare. Le salite si vedono una sull'altra, e i fotogrammi di partenza affiancati.
+- **Dalla schermata della misura** si segna la fatica, si conferma la serie con le ripetizioni viste e si allunga il recupero. Dalla seconda serie, se il disco è allo stesso posto, la misura parte da sola.
+- **La volta dopo**: se il bilanciere andava più piano del solito il peso non sale; se peso e ripetizioni sono fermi ma il bilanciere è più veloce, non è uno stallo.
+- Resta vero che dalla velocità non si ricava un massimale e che l'app guarda il bilanciere, non il corpo.
+
 ## 0.74.0
 
 - **Velocità del bilanciere**: riprendi una serie di lato e l'app segue il disco fotogramma per fotogramma. Per ogni ripetizione dice velocità media e massima, corsa, durata di salita e discesa, dove rallenta; per la serie, la più veloce e il calo. Vale per gli esercizi con bilanciere e trap bar.

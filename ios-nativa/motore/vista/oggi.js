@@ -379,6 +379,7 @@ export async function oggi(repo, dispositivo = {}) {
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);
+    const velocita = await repo.listVelocita();
     const contesto = versione
       ? contestoScheda({
           program: prog,
@@ -390,6 +391,7 @@ export async function oggi(repo, dispositivo = {}) {
           oggi: today,
           profilo: data.profile,
           ritmo: data.tempi.ritmo,
+          velocita,
         })
       : null;
     const storico = { profilo: data.profile, modifiche: await repo.profileHistory() };
@@ -420,7 +422,7 @@ export async function oggi(repo, dispositivo = {}) {
         oggi: today,
         storico,
         solo: { momento: true },
-        misure: misureScheda({ workouts: data.workouts, events: data.events, tempi: data.tempi, exMap, oggi: today }),
+        misure: misureScheda({ workouts: data.workouts, events: data.events, tempi: data.tempi, exMap, oggi: today, velocita }),
       }).cambi.length > 0;
     const tenuta = versione
       ? tenutaScheda({

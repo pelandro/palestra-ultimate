@@ -9,8 +9,9 @@ import { unisciProfilo, cambiProfilo } from '../../../public/js/core/richieste.j
 import { ricorda } from './memoria.js';
 import * as B from '../blocchi.js';
 
-export const misureScheda = ({ workouts, events, tempi, exMap, oggi }) => ({
+export const misureScheda = ({ workouts, events, tempi, exMap, oggi, velocita = [] }) => ({
   ritmo: tempi.ritmo,
+  velocita,
   oggi,
   gare: gareVicine(events, oggi),
   sostenuto: volumeSostenuto(workouts, exMap, oggi),
@@ -19,7 +20,7 @@ export const misureScheda = ({ workouts, events, tempi, exMap, oggi }) => ({
 // `patch`: che cosa cambia nel profilo insieme alla scheda; `solo`: si propone soltanto ciò che è stato chiesto (pagine/richieste.js).
 export async function migliora(ctx, id, { titolo = 'Migliora la scheda', patch = null, solo = null } = {}) {
   const { repo } = ctx;
-  const [prog, workouts, esercizi, originale, settings, events, tempi, modifiche] = await Promise.all([
+  const [prog, workouts, esercizi, originale, settings, events, tempi, modifiche, velocita] = await Promise.all([
     repo.getProgram(id),
     repo.listWorkouts(),
     repo.listExercises({ withArchived: true }),
@@ -28,6 +29,7 @@ export async function migliora(ctx, id, { titolo = 'Migliora la scheda', patch =
     repo.listEvents(),
     repo.tempi(),
     repo.profileHistory(),
+    repo.listVelocita(),
   ]);
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const oggi = dateStr();
@@ -38,7 +40,7 @@ export async function migliora(ctx, id, { titolo = 'Migliora la scheda', patch =
     const campi = [...new Set([...nelProfilo.map(({ campo }) => campo), ...Object.keys(inPiu)])];
     return campi.length ? repo.saveProfile(Object.fromEntries(campi.map((k) => [k, { ...f, ...inPiu }[k]]))) : null;
   };
-  const misure = misureScheda({ workouts, events, tempi, exMap, oggi });
+  const misure = misureScheda({ workouts, events, tempi, exMap, oggi, velocita });
   const { cambi, altri, nota } = miglioraScheda({
     program: prog,
     exMap,

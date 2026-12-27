@@ -10,7 +10,7 @@ import json, sys
 d = json.load(sys.stdin)['devices']
 print([x['udid'] for k, v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone') and x['name'].endswith(' Pro')][0])")
 # il tema dei dati di prova segue il telefono, così «chiaro» è davvero chiaro
-python3 - "$RUNNER_TEMP/dati.json" "$RUNNER_TEMP/dati-seduta.json" <<'PY'
+python3 - "$RUNNER_TEMP/dati.json" "$RUNNER_TEMP/dati-seduta.json" "$RUNNER_TEMP/dati-velocita.json" <<'PY'
 import json, sys
 for f in sys.argv[1:]:
     d = json.load(open(f)); imp = next((x for x in d['kv'] if x['id'] == 'settings'), None)
@@ -23,7 +23,7 @@ xcrun simctl bootstatus "$ID" -b >/dev/null
 carico() { sysctl -n vm.loadavg | tr ',' '.' | awk '{print int($2)}'; }
 for i in $(seq 1 24); do L=$(carico); [ "$L" -lt 25 ] && break; [ $((i % 8)) = 1 ] && { echo "carico $L, aspetto. Chi lavora:"; ps -Aro %cpu,comm | head -8 | sed 's#/.*/##'; }; sleep 10; done; echo "comincio con carico $(carico)"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100
-export TEST_RUNNER_FOTO="$F" TEST_RUNNER_DATI="$RUNNER_TEMP/dati.json" TEST_RUNNER_DATI_SEDUTA="$RUNNER_TEMP/dati-seduta.json"
+export TEST_RUNNER_FOTO="$F" TEST_RUNNER_DATI="$RUNNER_TEMP/dati.json" TEST_RUNNER_DATI_SEDUTA="$RUNNER_TEMP/dati-seduta.json" TEST_RUNNER_DATI_VELOCITA="$RUNNER_TEMP/dati-velocita.json"
 
 for GIRO in "$@"; do
   ASPETTO=dark; PROVE=Schermate; unset TEST_RUNNER_TESTO TEST_RUNNER_PRINCIPALI

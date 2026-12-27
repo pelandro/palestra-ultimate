@@ -1,7 +1,7 @@
 // Velocità del bilanciere: che cosa si misura, record nel diario, riassunto, confronto a parità di carico.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { misurabile, misuraVelocita, unisciVelocita, riassuntoVelocita, perCarico, confrontoVelocita } from '../public/js/core/velocita.js';
+import { grandezza, misurabile, misuraVelocita, unisciVelocita, riassuntoVelocita, perCarico, confrontoVelocita } from '../public/js/core/velocita.js';
 import { CATALOGO_MAP } from '../public/js/core/catalog.js';
 import { memoryBackend } from '../public/js/data/backends.js';
 import { createRepo } from '../public/js/data/repo.js';
@@ -58,8 +58,38 @@ test('confronto: stesso carico, altro giorno, e solo oltre la differenza che si 
   assert.equal(verso(g(7, [0.4], { kg: 82.5 })), null, 'carico diverso');
   assert.equal(verso(g(7, [0.4], { qualita: 'scarsa' })), null, 'qualità scarsa');
   assert.equal(verso(m([0.4], { ripresa: ORA - 60000 })), null, 'stesso giorno');
-  assert.equal(verso(g(14, [0.4]), g(7, [0.61])), 'pari', 'vale l\'ultimo giorno, non il più lontano');
+  assert.equal(verso(g(21, [0.61]), g(14, [0.6]), g(7, [0.4])), 'pari', 'un giorno storto non sposta il solito');
+  assert.equal(verso(g(90, [0.4]), g(21, [0.6]), g(14, [0.61]), g(7, [0.6])), 'pari', 'contano gli ultimi giorni, non i più lontani');
   assert.equal(confrontoVelocita(m([0.6], { kg: null }), [g(7, [0.4])]), null, 'senza carico non si confronta');
+});
+
+test('un carico mai misurato si confronta con la propria linea tra carico e velocità, senza andare oltre', () => {
+  const g = (n, kg, v) => m([v], { ripresa: ORA - n * GIORNO, kg });
+  const linea = [g(14, 60, 0.8), g(10, 100, 0.4), g(5, 70, 0.7)];
+  const c = (v, kg, misure = linea) => confrontoVelocita(m([v], { kg }), misure);
+  assert.equal(c(0.6, 80).via, 'retta');
+  assert.ok(Math.abs(c(0.6, 80).attesa - 0.6) < 0.01);
+  assert.equal(c(0.72, 80).verso, 'su');
+  assert.equal(c(0.5, 80).verso, 'giu');
+  assert.equal(c(0.3, 110), null, 'mai oltre i carichi misurati');
+  assert.equal(c(0.6, 80, linea.slice(0, 2)), null, 'due misure non bastano');
+  assert.equal(c(0.6, 80, [g(14, 78, 0.62), g(10, 82, 0.6), g(5, 79, 0.61)]), null, 'carichi troppo vicini');
+  assert.equal(c(0.6, 80, [g(14, 60, 0.8), g(10, 100, 0.4), g(5, 70, 0.4)]), null, 'misure che non stanno sulla linea');
+  assert.equal(c(0.6, 80, linea.map((x) => ({ ...x, date: '2026-01-01' }))), null, 'troppo vecchie');
+});
+
+test('la terza serie di oggi più lenta della prima è stanchezza, non un peso diventato più pesante', () => {
+  const prima = [14, 7].map((n) => m([0.6], { ripresa: ORA - n * GIORNO }));
+  const uno = m([0.6], { ripresa: ORA - 600000 });
+  assert.deepEqual([confrontoVelocita(m([0.5]), [...prima, uno]).verso, confrontoVelocita(m([0.5]), [...prima, uno]).stanco], ['pari', true]);
+  assert.equal(confrontoVelocita(m([0.5]), prima).verso, 'giu');
+  assert.equal(confrontoVelocita(m([0.5]), [...prima, m([0.49], { ripresa: ORA - 600000 })]).altreOggi, 1);
+});
+
+test('nei lavori di potenza si legge la velocità massima', () => {
+  assert.equal(grandezza(CATALOGO_MAP.get('hang_power_clean')), 'picco');
+  assert.equal(grandezza(CATALOGO_MAP.get('back_squat')), 'media');
+  assert.ok(Math.abs(riassuntoVelocita(m([1, 0.8]), 'picco').migliore - 1.5) < 1e-9);
 });
 
 test('per carico: un punto al giorno, il carico più misurato per primo', () => {

@@ -14,7 +14,7 @@
             if e["ANIMAZIONI"] == "no" { UIView.setAnimationsEnabled(false) }
             if modo == "resta" { return }
             try a.sostituisci(record: "[]"); try a.annota(Migrazione.nota, "prova"); Luoghi.pulisci()
-            if e["FILMATI"] == "si" { await filmati("back_squat") }
+            if e["FILMATI"] == "si" { await filmati("back_squat") }; if e["RIPRESA"] == "si" { ripresa = await gira([0.75, 0.78, 0.8, 0.95], storta: 0.06) }
             guard modo != "vuoto", let f = e["DATI"], let testo = try? String(contentsOfFile: f, encoding: .utf8) else { return }
             let dati = try Json(leggi: testo)
             let record = Json.lista(dati.oggetto.flatMap { s, v in v.lista.map { ["store": .testo(s), "id": $0["id"], "json": .testo($0.scritto)] } }).scritto
@@ -27,11 +27,30 @@
         }
     }
     extension Prova {
+        /// Al posto della fotocamera, che il simulatore non ha: una serie di squat finta, che «Riprendi» usa come se fosse appena girata.
+        private(set) static var ripresa: URL?
+        static func finta() -> (URL, SchedaRipresa)? {
+            let copia = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+            guard let u = ripresa, (try? FileManager.default.copyItem(at: u, to: copia)) != nil else { return nil }; return (copia, scheda)
+        }
+        /// il telefono sarebbe a 3 metri, dritto: 120 pixel di raggio sono 22,5 centimetri
+        private static var scheda: SchedaRipresa { var s = SchedaRipresa(); s.campo = 2 * atan(360.0 / 1600) * 180 / .pi; s.gravita = [0, 1, 0]; return s }
         /// Due ripetizioni di un disco di 45 centimetri visto di lato: sale di 50 centimetri in 0,8 e in 1,1 secondi. Il simulatore non ha la
-        /// fotocamera, ma l'analisi è quella vera e il risultato si conosce: circa 0,63 e 0,46 m/s.
+        /// fotocamera, ma l'analisi è quella vera e il risultato si conosce: circa 0,67 e 0,49 m/s, contati dall'inizio alla fine
+        /// della salita come negli studi.
         private static func filmati(_ esercizio: String) async {
-            let u = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov"), due = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
-            let l = 720, h = 1280; guard let w = try? AVAssetWriter(outputURL: u, fileType: .mov) else { return }
+            guard let u = await gira([0.8, 1.1]) else { return }; let due = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+            try? FileManager.default.copyItem(at: u, to: due)
+            for (f, giorni) in [(u, 40.0), (due, 2.0)] {
+                if let x = try? Luoghi.filmati.aggiungi(esercizio, da: f, quando: Date().addingTimeInterval(-86_400 * giorni)) {
+                    try? Luoghi.filmati.scrivi(scheda, x)
+                }
+            }
+        }
+        /// `salite`: quanto dura ognuna, in secondi. `storta`: di quanti metri va in avanti l'ultima, a metà strada.
+        private static func gira(_ salite: [Double], storta: Double = 0) async -> URL? {
+            let u = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+            let l = 720, h = 1280; guard let w = try? AVAssetWriter(outputURL: u, fileType: .mov) else { return nil }
             let i = AVAssetWriterInput(
                 mediaType: .video,
                 outputSettings: [
@@ -40,27 +59,21 @@
                 ])
             let a = AVAssetWriterInputPixelBufferAdaptor(
                 assetWriterInput: i, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32ARGB])
-            w.add(i); w.startWriting(); w.startSession(atSourceTime: .zero); let salite = [0.8, 1.1], durata = 1 + salite.reduce(0) { $0 + $1 + 2.2 }
+            w.add(i); w.startWriting(); w.startSession(atSourceTime: .zero); let durata = 1 + salite.reduce(0) { $0 + $1 + 2.2 }
             for n in 0..<Int(durata * 60) {
                 while !i.isReadyForMoreMediaData { try? await Task.sleep(for: .milliseconds(3)) }
-                var b: CVPixelBuffer?; CVPixelBufferCreate(nil, l, h, kCVPixelFormatType_32ARGB, nil, &b); guard let b else { return }
+                var b: CVPixelBuffer?; CVPixelBufferCreate(nil, l, h, kCVPixelFormatType_32ARGB, nil, &b); guard let b else { return nil }
                 CVPixelBufferLockBaseAddress(b, [])
                 if let c = CGContext(
                     data: CVPixelBufferGetBaseAddress(b), width: l, height: h, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b),
                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue)
                 {
-                    palestra(c, sceso: sceso(Double(n) / 60, salite))
+                    let giu = sceso(Double(n) / 60, salite), ultima = Double(n) / 60 > durata - 2.2 - (salite.last ?? 0) + 0.4
+                    palestra(c, sceso: giu, avanti: ultima ? storta * sin(.pi * giu / 0.5) : 0)
                 }
                 CVPixelBufferUnlockBaseAddress(b, []); a.append(b, withPresentationTime: CMTime(value: Int64(n), timescale: 60))
             }
-            i.markAsFinished(); await w.finishWriting(); try? FileManager.default.copyItem(at: u, to: due)
-            // il telefono sarebbe a 3 metri, dritto: 120 pixel di raggio sono 22,5 centimetri
-            var s = SchedaRipresa(); s.campo = 2 * atan(360.0 / 1600) * 180 / .pi; s.gravita = [0, 1, 0]
-            for (f, giorni) in [(u, 40.0), (due, 2.0)] {
-                if let x = try? Luoghi.filmati.aggiungi(esercizio, da: f, quando: Date().addingTimeInterval(-86_400 * giorni)) {
-                    try? Luoghi.filmati.scrivi(s, x)
-                }
-            }
+            i.markAsFinished(); await w.finishWriting(); return u
         }
         /// Quanto è sceso il bilanciere, in metri: in piedi un secondo, poi giù in 1,2, fermo 0,2, su nel tempo indicato, fermo 0,8.
         private static func sceso(_ t: Double, _ salite: [Double]) -> Double {
@@ -71,7 +84,7 @@
             }
             return 0
         }
-        private static func palestra(_ c: CGContext, sceso: Double) {
+        private static func palestra(_ c: CGContext, sceso: Double, avanti: Double = 0) {
             func tondo(_ x: Double, _ y: Double, _ r: Double, _ grigio: Double) {
                 c.setFillColor(gray: grigio, alpha: 1); c.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
             }
@@ -82,14 +95,14 @@
                 c.fill(CGRect(x: 80 * k, y: 330 + 97 * (k % 5), width: 62, height: 180 + 40 * (k % 3)))
             }
             tondo(630, 290, 70, 0.2); tondo(630, 290, 16, 0.6)
-            let y = 900 - sceso * 120 / 0.225; tondo(360, y, 120, 0.12); tondo(360, y, 112, 0.2); tondo(360, y, 76, 0.5); tondo(360, y, 72, 0.22);
-            tondo(360, y, 38, 0.34)
+            let y = 900 - sceso * 120 / 0.225, x = 360 + avanti * 120 / 0.225; tondo(x, y, 120, 0.12); tondo(x, y, 112, 0.2); tondo(x, y, 76, 0.5)
+            tondo(x, y, 72, 0.22); tondo(x, y, 38, 0.34)
             c.setFillColor(gray: 0.85, alpha: 1)
             for k in 0..<7 where k != 3 {
-                let g = Double(k) * 0.82; c.saveGState(); c.translateBy(x: 360, y: y); c.rotate(by: g);
+                let g = Double(k) * 0.82; c.saveGState(); c.translateBy(x: x, y: y); c.rotate(by: g);
                 c.fill(CGRect(x: 80, y: -12, width: 26, height: 24 + 3 * k)); c.restoreGState()
             }
-            tondo(360, y, 15, 0.78); tondo(360, y, 7, 0.4)
+            tondo(x, y, 15, 0.78); tondo(x, y, 7, 0.4)
         }
         private static var accesa = false
         /// Scrive nel registro quando l'interfaccia resta ferma più di un secondo: lo legge Prove/simulatore.sh.

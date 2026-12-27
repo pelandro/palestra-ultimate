@@ -12,6 +12,8 @@ import UserNotifications
     let blocco = SchermoBlocco()
     let avvisi = Avvisi()
     let garmin = Garmin()
+    /// Una domanda alle regole dell'app, da una schermata del telefono (nome del comando, dati): la mette la regia.
+    var chiedi: @MainActor (String, Json) async -> Json = { _, _ in .nullo }
 
     func esegui(_ nome: String, _ d: Json) async -> Json {
         switch nome {
@@ -54,10 +56,11 @@ import UserNotifications
         case "garmin-leggi-qr": return .testo(await garmin.leggiQR())
         case "filmati":
             if let e = d["esercizio"].testo {
+                let chiedi = chiedi
                 await Finestre.mostra(
                     Tecnica(
                         esercizio: e, nome: d["nome"].testo ?? "", filmati: Luoghi.filmati, misurabile: d["misurabile"].acceso, kg: d["kg"].numero,
-                        seduta: d["seduta"].testo, subito: d["subito"].acceso))
+                        seduta: d["seduta"].testo, serie: d["serie"].testo, subito: d["subito"].acceso, chiedi: { await chiedi("velocita", $0) }))
                 return .numero(Double(Luoghi.filmati.elenco(e).count))
             }
         case "filmati-misure": return Tecnica.misure(d["esercizio"].testo ?? "", Luoghi.filmati)

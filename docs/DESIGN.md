@@ -340,7 +340,13 @@ Vale solo per `ios-nativa/` e **sopra le sezioni più vecchie**. Il principio: *
 
 **Avvisi.** Il colore d'attenzione solo quando c'è qualcosa da fare o da cui guardarsi; un dato che manca è un'informazione.
 
-## Velocità del bilanciere 0.74 (app nativa)
+## Velocità del bilanciere 0.74 e 0.75 (app nativa)
+
+**Prima che cosa fare.** Il consiglio è una frase grande («Prova 82,5 kg»), una riga di motivo e al massimo un pulsante principale: «Segna la serie» finché la serie non è segnata, poi «Usa 82,5 kg». Fatica con i numeri della scala, dati dietro «Perché?». Il simbolo accompagna sempre il testo; nessun rosso per «scendi».
+
+**La fascia** è una striscia: la media per lo scopo in lime tenue, il proprio solito come una tacca, la serie di adesso come un punto. I tre valori sono sempre scritti sotto.
+
+**Come si muove il bilanciere**: un segno di spunta o un triangolo, il titolo che dice già la risposta, il numero a destra, che cosa provare sotto. Le salite una sull'altra partono dallo stesso punto, con la verticale tratteggiata; lo spostamento di lato è ingrandito e lo si dichiara.
 
 **Prima quanto fidarsi, poi i numeri.** In cima ai risultati c'è la qualità della misura, con forma, colore e testo; i motivi stanno dietro «ⓘ». Una misura scarsa mostra il movimento e dice di non usarla per i confronti.
 

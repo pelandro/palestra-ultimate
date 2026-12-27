@@ -71,7 +71,8 @@ export function applicaObiettivo(o, inAttesa) {
   // carichi diversi da quelli di partenza o dall'obiettivo: l'utente ha già scelto, l'obiettivo si legge soltanto
   const allineate = righe.every(({ s, b }) => b.kg == null || s.load == null || b.da == null || s.load === b.da || s.load === b.kg);
   const gia = righe.length > 0 && righe.every(uguale);
-  const modificabili = !allineate || gia ? [] : righe.filter(({ s, b }) => (b.kg == null || s.load === b.kg || (!s.caricoManuale && (!(s.load > 0) || s.autoLoad)
+  // la correzione di oggi vale anche per i pesi messi con un tocco dall'obiettivo di inizio seduta; un peso scritto a mano resta
+  const modificabili = !allineate || gia ? [] : o.correzione ? righe.filter((x) => !uguale(x) && !x.s.caricoManuale) : righe.filter(({ s, b }) => (b.kg == null || s.load === b.kg || (!s.caricoManuale && (!(s.load > 0) || s.autoLoad)
       && (o.tipo !== 'riduci' || s.load == null || s.load > b.kg) && (o.tipo !== 'aumenta' || s.load == null || s.load < b.kg)))
     && (o.reps == null || s.reps === o.reps || !s.doseManuale)
     && !uguale({ s, b }));

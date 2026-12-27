@@ -40,7 +40,7 @@ jobs:
       - name: Motore, dati di prova, progetto
         working-directory: ios-nativa
         run: |
-          (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json")
+          (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json" && node prove/dati.mjs --in-corso --velocita > "$RUNNER_TEMP/dati-velocita.json")
           bash progetto.sh
       - name: Archivio, passaggio dei dati e motore in JavaScriptCore
         working-directory: ios-nativa/Nucleo

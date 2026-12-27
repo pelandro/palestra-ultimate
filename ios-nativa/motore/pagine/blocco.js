@@ -149,7 +149,7 @@ export function rigaDurata(ctx, prog, giorni) {
 
 export async function nuovoBlocco(ctx, id) {
   const { repo } = ctx;
-  const [prog, workouts, esercizi, profilo, settings, events, tempi] = await Promise.all([
+  const [prog, workouts, esercizi, profilo, settings, events, tempi, velocita] = await Promise.all([
     repo.getProgram(id),
     repo.listWorkouts(),
     repo.listExercises({ withArchived: true }),
@@ -157,6 +157,7 @@ export async function nuovoBlocco(ctx, id) {
     repo.getSettings(),
     repo.listEvents(),
     repo.tempi(),
+    repo.listVelocita(),
   ]);
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const today = dateStr();
@@ -174,6 +175,7 @@ export async function nuovoBlocco(ctx, id) {
     settings,
     profilo,
     ritmo: tempi.ritmo,
+    velocita,
   });
   const fatto = await ctx.foglio((c) => {
     const st = c.stato;

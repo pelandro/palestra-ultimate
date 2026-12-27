@@ -4,19 +4,22 @@ import PhotosUI
 import SwiftUI
 
 /// «Filmati»: le riprese di un esercizio, due riprese una accanto all'altra e, con il bilanciere, la velocità di ogni ripetizione. I file
-/// restano sul telefono; si misurano solo quando lo chiede l'utente e l'app non dà mai giudizi sull'esecuzione. Le riprese sono senza audio:
-/// niente permesso per il microfono e la musica non si ferma.
+/// restano sul telefono e si misurano solo quando lo chiede l'utente. Le riprese sono senza audio: niente permesso per il microfono e la
+/// musica non si ferma.
 struct Tecnica: View {
     let esercizio: String
     let nome: String
     let filmati: Filmati
     /// L'esercizio si fa con un bilanciere che sale e scende: si può misurare.
     var misurabile = false
-    /// Il carico e la seduta di adesso, se si arriva da lì: valgono solo per ciò che si riprende ora.
+    /// Il carico, la seduta e la serie di adesso, se si arriva da lì: valgono solo per ciò che si riprende ora.
     var kg: Double?
     var seduta: String?
+    var serie: String?
     /// Apre subito la fotocamera.
     var subito = false
+    /// La domanda alle regole dell'app su una misura: che cosa fare del peso, com'è andata.
+    var chiedi: @MainActor (Json) async -> Json = { _ in .nullo }
     enum Tappa: Hashable { case guarda(Filmati.Filmato), misura(Filmati.Filmato) }
     @State private var tappe: [Tappa] = []
     @State private var voci: [Filmati.Filmato] = []
@@ -67,7 +70,7 @@ struct Tecnica: View {
                     Confronto(primo: f, tutti: voci, velocita: misurabile ? (schede[f.id]?.misura == nil ? "Misura la velocità" : "Velocità") : nil) {
                         tappe.append(.misura(f))
                     }
-                case .misura(let f): Velocita(esercizio: esercizio, filmato: f, filmati: filmati)
+                case .misura(let f): Velocita(esercizio: esercizio, filmato: f, filmati: filmati, chiedi: chiedi) { chiudi() }
                 }
             }
             .navigationTitle(nome).navigationBarTitleDisplayMode(.inline)
@@ -86,10 +89,7 @@ struct Tecnica: View {
                 .padding(.horizontal, Misura.bordo).padding(.vertical, 10).background(.bar)
             }
             .fullScreenCover(isPresented: $riprende, onDismiss: leggi) {
-                Fotocamera(misurabile: misurabile) { url, scheda, misura in
-                    guard let f = aggiungi(url, quando: Date()) else { return }; var s = scheda; s.kg = kg; s.seduta = seduta
-                    try? filmati.scrivi(s, f); if misura { tappe = [.misura(f)] }
-                }
+                Fotocamera(misurabile: misurabile) { ripresa($0, $1, $2) }
             }
             .onChange(of: scelto) { importa() }
             .confirmationDialog(
@@ -128,24 +128,22 @@ struct Tecnica: View {
         voci = filmati.elenco(esercizio); schede = Dictionary(uniqueKeysWithValues: voci.map { ($0.id, filmati.scheda($0)) })
     }
     /// Le velocità misurate, solo numeri, per il diario dell'app: restano lì anche se il filmato si elimina.
-    static func misure(_ esercizio: String, _ filmati: Filmati) -> Json {
-        .lista(
-            filmati.elenco(esercizio).compactMap { f in
-                let s = filmati.scheda(f); guard let m = s.misura else { return nil }
-                let rip = m.ripetizioni.map { r -> Json in
-                    [
-                        "media": .numero(r.media), "picco": .numero(r.picco), "corsa": .numero(r.corsa), "salita": .numero(r.salita),
-                        "discesa": Json(r.discesa),
-                        "sosta": Json(r.sosta), "lato": .numero(r.lato), "quota": Json(r.puntoLento), "lenta": Json(r.velocitaLenta), "certa": .vero(r.certa)
-                    ]
-                }
-                return [
-                    "ripresa": .numero((f.data.timeIntervalSince1970 * 1000).rounded()), "misurata": Json(s.quando), "seduta": Json(s.seduta), "kg": Json(s.kg),
-                    "disco": Json(s.diametro), "fps": .numero(m.fps), "qualita": .testo(m.qualita.rawValue),
-                    "difetti": .lista(m.difetti.map { .testo($0.rawValue) }),
-                    "margine": .numero(m.margine), "ripetizioni": .lista(rip)
-                ]
-            })
+    static func misure(_ esercizio: String, _ filmati: Filmati) -> Json { .lista(filmati.elenco(esercizio).compactMap { voce($0, filmati.scheda($0)) }) }
+    static func voce(_ f: Filmati.Filmato, _ s: SchedaRipresa) -> Json? {
+        guard let m = s.misura else { return nil }
+        let rip = m.ripetizioni.map { r -> Json in
+            [
+                "media": .numero(r.media), "picco": .numero(r.picco), "corsa": .numero(r.corsa), "salita": .numero(r.salita), "discesa": Json(r.discesa),
+                "sosta": Json(r.sosta), "lato": .numero(r.lato), "diversa": Json(r.diversa), "quota": Json(r.puntoLento), "lenta": Json(r.velocitaLenta),
+                "certa": .vero(r.certa)
+            ]
+        }
+        return [
+            "ripresa": .numero((f.data.timeIntervalSince1970 * 1000).rounded()), "misurata": Json(s.quando), "seduta": Json(s.seduta), "serie": Json(s.serie),
+            "kg": Json(s.kg), "disco": Json(s.diametro), "fps": .numero(m.fps), "qualita": .testo(m.qualita.rawValue),
+            "difetti": .lista(m.difetti.map { .testo($0.rawValue) }), "verticale": m.verticale.map(Json.vero) ?? .nullo, "margine": .numero(m.margine),
+            "ripetizioni": .lista(rip)
+        ]
     }
     @discardableResult private func aggiungi(_ u: URL, quando: Date) -> Filmati.Filmato? {
         defer { leggi() }
@@ -153,7 +151,15 @@ struct Tecnica: View {
             guasto = "Il filmato non si è salvato: controlla lo spazio libero sul telefono."; return nil
         }
     }
+    /// La ripresa appena fatta entra tra i filmati con il carico e la serie di adesso.
+    private func ripresa(_ url: URL, _ scheda: SchedaRipresa, _ misura: Bool) {
+        guard let f = aggiungi(url, quando: Date()) else { return }; var s = scheda; s.kg = kg; s.seduta = seduta; s.serie = serie
+        try? filmati.scrivi(s, f); if misura { tappe = [.misura(f)] }
+    }
     private func inizia() {
+        #if DEBUG
+            if let (u, s) = Prova.finta() { ripresa(u, s, true); leggi(); return }
+        #endif
         Task {
             guard AVCaptureDevice.default(for: .video) != nil else { guasto = "Qui non c'è una fotocamera."; return }
             if await AVCaptureDevice.requestAccess(for: .video) {

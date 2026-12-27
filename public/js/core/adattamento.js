@@ -18,7 +18,7 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 
 // `program`: scheda con `versions`, `planPeriods`, `activeVersionId`. `fase`: faseDelGiorno (facoltativa).
 // Restituisce {periodo:{from,to}, segnali:[{id, testo, perche, affidabilita}], proposte:[{id, testo, perche, affidabilita}], datiInsufficienti}.
-export function adattamentoScheda({ program, workouts = [], exMap, profile = {}, today, fase = null, events = [], settings = {} }) {
+export function adattamentoScheda({ program, workouts = [], exMap, profile = {}, today, fase = null, events = [], settings = {}, velocita = [] }) {
   const from = addDays(today, -p('adattamento.settimane') * 7 + 1);
   const segnali = [];
   const proposte = [];
@@ -50,7 +50,7 @@ export function adattamentoScheda({ program, workouts = [], exMap, profile = {},
   }
 
   // 3) progressione: principali fermi o in calo, con le stesse decisioni di Oggi, Progressione e seduta
-  const rev = contestoScheda({ program, version: versione, exMap, workouts, events, settings, oggi: today, fase, profilo: profile }).decisioni;
+  const rev = contestoScheda({ program, version: versione, exMap, workouts, events, settings, oggi: today, fase, profilo: profile, velocita }).decisioni;
   const principali = rev.filter((r) => r.ruolo === 'principale' && r.azione !== 'dati');
   const inStallo = principali.filter((r) => r.stallo || r.calo);
   const stalliDiffusi = principali.length > 0 && pct(inStallo.length, principali.length) >= p('adattamento.quotaStalliPct');

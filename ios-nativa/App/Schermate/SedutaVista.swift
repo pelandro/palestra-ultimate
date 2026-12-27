@@ -219,7 +219,16 @@ struct EsercizioInSeduta: View {
                     "L'ultima volta, \(e["ultimaVolta"]["quando"].testo ?? ""): \(u)")
             }
             if let n = e["mia"].testo { Label(n, systemImage: "note.text").font(.footnote).foregroundStyle(Color.testo2) }
-            if let v = e["velocita"].testo { Label(v, systemImage: "speedometer").font(.footnote).foregroundStyle(Color.testo2) }
+            if let v = e["velocita"].testo {
+                Button {
+                    tocca(e["apriVelocita"])
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "speedometer"); Text(v).multilineTextAlignment(.leading);
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                    }.frame(minHeight: 32).contentShape(Rectangle())
+                }.buttonStyle(.plain).font(.footnote).foregroundStyle(Color.testo2).accessibilityHint("Apre la misura")
+            }
             if let c = e["criterio"].testo { Text(c).font(.footnote).foregroundStyle(Color.testo2) }
             if let t = e["saltato"].testo { Text(t).font(.subheadline).foregroundStyle(Color.testo2) }
             if e["chiedeCambio"].esiste { Bottone(b: ["etichetta": e["chiedeCambio"]["testo"], "azione": e["chiedeCambio"]["azione"], "piccolo": true]) }

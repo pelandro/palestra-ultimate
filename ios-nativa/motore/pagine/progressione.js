@@ -87,13 +87,14 @@ export async function vista(ctx, { id }) {
   const { repo, stato: st } = ctx;
   const prog = await repo.getProgram(id);
   if (!prog || prog.eliminata) return { titolo: 'Progressione', blocchi: [B.vuoto('info', 'Scheda non trovata', 'Forse è stata eliminata.')] };
-  const [exList, workouts, events, settings, profilo, tempi] = await Promise.all([
+  const [exList, workouts, events, settings, profilo, tempi, velocita] = await Promise.all([
     repo.listExercises({ withArchived: true }),
     repo.listWorkouts(),
     repo.listEvents(),
     repo.getSettings(),
     repo.getProfile(),
     repo.tempi(),
+    repo.listVelocita(),
   ]);
   const exMap = new Map(exList.map((e) => [e.id, e]));
   const v = prog.active;
@@ -108,6 +109,7 @@ export async function vista(ctx, { id }) {
     oggi,
     profilo,
     ritmo: tempi.ritmo,
+    velocita,
   });
   const testa = { titolo: 'Progressione', sotto: prog.name, tono: 'gym' };
   const avvisoFase = { ...B.avviso('calendario', fase.etichetta), info: [fase.indicazione, ...fase.note] };

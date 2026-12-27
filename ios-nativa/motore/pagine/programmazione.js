@@ -1,5 +1,6 @@
 // Analisi di una scheda, massimali, controlli, e il perché di un carico proposto.
 import { NOTA_CORREZIONE } from '../../../public/js/core/correzioneSerie.js';
+import { NOTA_VELOCITA } from '../../../public/js/core/consiglioVelocita.js';
 import { controlliProgramma, LIVELLI_CONTROLLO, AREE, riassuntoControlli } from '../../../public/js/core/qualitaProgramma.js';
 import { formatDate, dateStr, addDays, weekStart } from '../../../public/js/core/dates.js';
 import { kgFmt } from '../../../public/js/core/calc.js';
@@ -101,11 +102,14 @@ export function spiegaProposta(ctx, entry, nome) {
   }));
 }
 
-// Perché cambiare le serie rimaste di oggi: che cosa ha detto la prima serie e quanto ci si può fidare.
+// Perché cambiare le serie rimaste di oggi: che cosa ha detto la prima serie, o la velocità misurata, e quanto ci si può fidare.
 export const spiegaCorrezione = (ctx, o, nome) =>
   ctx.foglio(() => ({
     ...B.barra(nome),
-    blocchi: [B.sezione('Dopo la prima serie', {}, B.scheda(B.testo(o.motivo, 'corpo'), B.punti(o.dati))), B.avviso('info', NOTA_CORREZIONE)],
+    blocchi: [
+      B.sezione(o.valore != null ? 'Dalla velocità' : 'Dopo la prima serie', {}, B.scheda(B.testo(o.motivo, 'corpo'), B.punti(o.dati))),
+      B.avviso('info', o.valore != null ? NOTA_VELOCITA : NOTA_CORREZIONE),
+    ],
   }));
 
 // ---- controlli: livello con icona ed etichetta, perché, fonte, soluzione; si ignorano solo con un motivo
@@ -331,6 +335,7 @@ export async function analisiScheda(ctx, prog, v, exMap) {
       fase: faseDelGiorno({ today: oggi, events, workouts, recovery: await repo.listRecovery() }),
       events,
       settings: await repo.getSettings(),
+      velocita: await repo.listVelocita(),
     });
     out.push(
       B.sezione(

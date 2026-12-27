@@ -59,11 +59,11 @@ export function anteprimaCambi({ program, version = versioneAttiva(program), var
 
 // Restituisce {cambi: [{id, titolo, perche, dati, affidabilita, effetti, variazioni, rifiuto}], altri, nota}. `rifiuto`: la chiave da
 // ricordare se l'utente spegne quel cambio (core/memoria.js); assente per cali, tempo e attrezzi. `altri`: quanti cambi utili restano
-// fuori dal limite. `misure`: {ritmo, sostenuto, gare, oggi}, come per i controlli della scheda. `solo`: una richiesta precisa dell'utente
+// fuori dal limite. `misure`: {ritmo, sostenuto, gare, oggi}, come per i controlli della scheda, e `velocita`. `solo`: una richiesta precisa dell'utente
 // ({ cresce: [muscoli], cala: [muscoli] }, { durata: true } oppure { momento: true }, il passaggio di stagione o di esperienza): si propone solo quello, il resto della scheda non si tocca (0.67).
 // `storico`: { profilo, modifiche }, il profilo salvato e le sue modifiche: serve a sapere per quale fase è nata la scheda (core/adattaFase.js).
 export function miglioraScheda({ program, version = versioneAttiva(program), exMap, workouts = [], profilo = {}, events = [], settings = {}, oggi, misure = {}, solo = null, storico = null }) {
-  const stato = contestoScheda({ program, version, exMap, workouts, events, settings, oggi, profilo, ritmo: misure.ritmo || 1 });
+  const stato = contestoScheda({ program, version, exMap, workouts, events, settings, oggi, profilo, ritmo: misure.ritmo || 1, velocita: misure.velocita || [] });
   const ctx = contesto(profilo, {}, { oggi, ...misure });
   const riferimento = volumeRiferimento(ctx);
   const esercizi = [...exMap.values()];

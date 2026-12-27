@@ -37,7 +37,12 @@ struct Toast: Equatable { let id = UUID(); let testo: String; let etichetta: Str
 final class Regia {
     enum Fase: Equatable { case avvio, passaggio, pronta, guasto(String) }
 
-    private(set) var fase = Fase.avvio { didSet { if case .guasto = fase { attese.values.joined().forEach { $0.resume() }; attese = [:] } } }
+    private(set) var fase = Fase.avvio {
+        didSet {
+            guard case .guasto = fase else { return }
+            attese.values.joined().forEach { $0.resume() }; attese = [:]; domande.values.forEach { $0.resume(returning: .nullo) }; domande = [:]
+        }
+    }
     private(set) var pagine: [String: Json] = [:]
     var scheda = Scheda.oggi { didSet { if riassuntoFermo { riassumi() } } }
     private(set) var radici: [Scheda: Posto] = [:]
@@ -57,6 +62,7 @@ final class Regia {
     @ObservationIgnored private var contatore = 0
     @ObservationIgnored private var quandoPronta: [() -> Void] = []
     @ObservationIgnored private var attese: [String: [CheckedContinuation<Void, Never>]] = [:]
+    @ObservationIgnored private var domande: [String: CheckedContinuation<Json, Never>] = [:]
 
     // MARK: Avvio
 
@@ -67,6 +73,7 @@ final class Regia {
     }
     private func prepara() async {
         archivioRotto = false
+        servizi.chiedi = { [weak self] nome, d in await self?.chiedi(nome, d) ?? .nullo }
         do {
             let archivio = try Archivio(percorso: Luoghi.archivio.path)
             self.archivio = archivio
@@ -185,6 +192,14 @@ final class Regia {
         }
     }
     func avviaSeduta() { appenaPronta { [self] in motore?.chiama("avviaSeduta") } }
+    /// Una schermata del telefono fa una domanda alle regole: la risposta torna con lo stesso id. Vuota se il motore non c'è.
+    private func chiedi(_ nome: String, _ d: Json) async -> Json {
+        guard fase == .pronta, let m = motore else { return .nullo }
+        contatore += 1; let id = "d\(contatore)"
+        return await withCheckedContinuation { c in
+            domande[id] = c; m.chiama(nome, id, d.scritto)
+        }
+    }
     /// Un pulsante sulla schermata di blocco. Finisce quando il motore ha salvato: solo allora iOS può fermare di nuovo l'app.
     func comando(_ nome: String) async {
         await avvia()
@@ -230,6 +245,7 @@ final class Regia {
         case "domanda": Finestre.domanda(m) { [weak self] si in self?.rispondi(m["id"].testo ?? "", .vero(si)) }
         case "cambiati": visibili.forEach(aggiorna); riassumi()
         case "fatto": attese.removeValue(forKey: m["nome"].testo ?? "")?.forEach { $0.resume() }
+        case "esito": domande.removeValue(forKey: m["id"].testo ?? "")?.resume(returning: m["dati"])
         case "riassunto": if Riassunto.salva(m["dati"].scritto) { WidgetCenter.shared.reloadAllTimelines() }
         case "nativo": nativo(m)
         default: break

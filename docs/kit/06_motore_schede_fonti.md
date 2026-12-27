@@ -86,7 +86,7 @@ Bao J, Liu X, Huang Y, et al. *Relative effectiveness of different resistance tr
 Zhang X, Feng S, Peng R, et al. *The Role of Velocity-Based Training (VBT) in Enhancing Athletic Performance in Trained Individuals: A Meta-Analysis of Controlled Trials.* Int J Environ Res Public Health. 2022;19(15):9252. DOI [10.3390/ijerph19159252](https://doi.org/10.3390/ijerph19159252).
 - **Risultati:** 9 studi, 253 uomini allenati: miglioramenti di forza, salto e sprint con l'allenamento basato sulla velocità.
 - **Limiti comuni:** reti con pochi confronti diretti; l'RPE risulta meno costante degli altri metodi.
-- **Indicazione:** l'app **non misura la velocità** del bilanciere: non propone VBT. L'autoregolazione disponibile è quella con ripetizioni fatte e RPE registrati, con la regola delle 2 sedute coerenti; il motore la presenta come utile ma non come superiore in modo dimostrato.
+- **Indicazione:** l'autoregolazione di base è quella con ripetizioni fatte e RPE registrati, con la regola delle 2 sedute coerenti; il motore la presenta come utile ma non come superiore in modo dimostrato. Dalla 0.75 con il video l'app **misura la velocità** del bilanciere: aggiunge un indizio al consiglio sulle serie rimaste (`docs/PROGRAMMAZIONE.md`, «Il consiglio dalla velocità»), non sostituisce ripetizioni e fatica.
 
 ## 4. Cambio di direzione, decelerazione, unilaterale
 

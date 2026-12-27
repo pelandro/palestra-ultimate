@@ -21,9 +21,9 @@ const SERIE_LIBERE = 3;
 // Contesto per proporre i carichi: prove di forza, calendario e impostazioni (si legge una volta per seduta). Con una scheda (`program`,
 // `version`, `exMap`) porta anche le sue decisioni, le stesse che si vedono in Oggi e in Progressione (core/contestoDecisione.js).
 export async function contestoCarichi(repo, workouts, date, { program = null, version = null, exMap = null } = {}) {
-  const [tests, events, settings, profilo, tempi] = await Promise.all([repo.listTests(), repo.listEvents(), repo.getSettings(), program ? repo.getProfile() : null, program ? repo.tempi() : null]);
+  const [tests, events, settings, profilo, tempi, velocita] = await Promise.all([repo.listTests(), repo.listEvents(), repo.getSettings(), program ? repo.getProfile() : null, program ? repo.tempi() : null, program ? repo.listVelocita() : []]);
   const fase = faseDelGiorno({ today: date, events, workouts: workouts.filter((w) => w.date <= date) });
-  return { tests, events, settings, date, fase, scheda: program && version && exMap ? contestoScheda({ program, version, workouts, exMap, events, settings, oggi: date, fase, profilo, ritmo: tempi.ritmo }) : null };
+  return { tests, events, settings, date, fase, scheda: program && version && exMap ? contestoScheda({ program, version, workouts, exMap, events, settings, oggi: date, fase, profilo, ritmo: tempi.ritmo, velocita }) : null };
 }
 
 // Che cosa propone l'app per questo esercizio, con il perché. NON si applica da solo: il carico di partenza resta l'ultimo

@@ -53,7 +53,7 @@ enum Misuratore {
 
     struct Esito: Sendable {
         let misura: MisuraBilanciere
-        /// Tempo, x, y (frazioni del fotogramma dritto) e velocità verticale, per il disegno.
+        /// Tempo, x, y (frazioni del fotogramma dritto), velocità verticale, avanti e altezza in metri: per i disegni.
         let percorso: [[Float]]
     }
     /// Lavora fuori dal thread principale. `cerchio` nei pixel del filmato dritto, `diametro` in metri.
@@ -104,8 +104,8 @@ enum Misuratore {
         var percorso: [[Float]] = [], ultimo = -1.0; let t0 = a.tempo.first ?? 0, passo = a.tempo.count > 1 ? a.tempo[1] - t0 : 1
         for c in campioni where !c.perso && c.tempo - ultimo >= 1 / 62.0 {
             ultimo = c.tempo; let f = livella.fotogramma(c.disco.x, c.disco.y), v = CGPoint(x: f.x, y: f.y).applying(r.dritto);
-            let i = Int(((c.tempo - t0) / passo).rounded())
-            percorso.append([c.tempo, v.x / r.vista.width, v.y / r.vista.height, a.velocita[max(0, min(a.velocita.count - 1, i))]].map { Float($0) })
+            let i = max(0, min(a.velocita.count - 1, Int(((c.tempo - t0) / passo).rounded())))
+            percorso.append([c.tempo, v.x / r.vista.width, v.y / r.vista.height, a.velocita[i], a.avanti[i], a.altezza[i]].map { Float($0) })
         }
         return Esito(misura: a.misura, percorso: percorso)
     }

@@ -338,7 +338,7 @@ i posti non riempiti invece di inventare.
 
 **Limiti dichiarati.** Nessuna fonte dice come combinare più obiettivi, quale volume sia ottimale per livello, quale ordine di criteri
 usare o quanti esercizi mettere per seduta: sono scelte applicate. Le evidenze sull'Ultimate sono indirette (altri sport di squadra:
-MB43, MB46). L'app non misura la velocità del bilanciere e non riceve dati che non le vengono dati.
+MB43, MB46). La velocità del bilanciere si conosce solo se l'utente filma la serie; la creazione guidata non la usa.
 
 ### Muscoli da far crescere o da mantenere (0.64)
 
@@ -520,16 +520,58 @@ Limiti: tetti, percentuali e soglie di pratica sono scelte applicate ispirate ag
 - **La proposta è una sola ed è quella che Oggi mostrerebbe comunque** (gara vicina o proposta sulla scheda): il riepilogo non ne crea di nuove. Se non c'è, dice «Niente da cambiare».
 - In Oggi la riga compare la domenica, solo se non resta una seduta da fare, o il lunedì; un tocco la toglie.
 
-## Velocità del bilanciere (0.74)
+## Velocità del bilanciere (0.74, consigli dalla 0.75)
 
-Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanciere`, metodo in `docs/NATIVA.md`); `core/velocita.js` conserva i numeri e li mette a confronto. È una **descrizione**: nessun giudizio sull'esecuzione, nessun massimale, nessuna modifica alla scheda, nessun punteggio di prontezza.
+Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanciere`, metodo e precisione in `docs/NATIVA.md`); `core/velocita.js` conserva i numeri e li confronta. Dalla 0.75, su richiesta dell'utente, dalla misura nascono anche un consiglio sul peso e una lettura di come si muove il bilanciere. L'app **propone, non applica mai da sola**: un consiglio solo, con il perché, per le serie rimaste di oggi.
 
 - **Quali esercizi**: bilanciere o trap bar con carico e ripetizioni (`misurabile`). Non le tenute, non la landmine (il bilanciere gira attorno a un punto), non i manubri.
-- **Che cosa si salva**: un record per ripresa in `kv` (`vel-<momento della ripresa>`, `tipo: 'velocita'`), solo numeri: velocità media e massima, corsa, durate, carico, disco, fotogrammi al secondo, qualità, margine. Rimisurare la stessa ripresa aggiorna il record; una misura eliminata non torna da sola; il record resta anche se il filmato si cancella. Nessun cambio di `FORMATO`.
+- **Che cosa si salva**: un record per ripresa in `kv` (`vel-<momento della ripresa>`, `tipo: 'velocita'`), solo numeri: velocità media e massima, corsa, durate, spostamento di lato, differenza dalle altre ripetizioni, punto più lento, carico, serie, disco, fotogrammi al secondo, qualità, difetti, margine. Rimisurare la stessa ripresa aggiorna il record; una misura eliminata non torna da sola; il record resta anche se il filmato si cancella. Nessun cambio di `FORMATO`.
+- **Quale velocità conta** (`grandezza`): la massima nei lavori di potenza, la media negli altri.
 - **Riassunto**: la ripetizione più veloce, l'ultima e il calo tra le due. Le ripetizioni in cui il disco era coperto si vedono ma non contano; se è coperta l'ultima, il calo non si calcola.
-- **Confronto**: solo con l'ultimo altro giorno, stesso esercizio e stesso carico scritto, e solo se nessuna delle due riprese è «scarsa». Sotto `velocita.differenza` (o sotto l'errore delle due riprese, se è più grande) si dice «come il …». Negli studi la stessa persona varia da sola di circa 0,06–0,11 m/s nella velocità media: la soglia è una scelta dentro questo intervallo.
-- **Perché nessun massimale**: le stime dalla velocità sbagliano in media del 9,8% e tendono a essere troppo alte (Greig 2023, `velocita1rm` nella banca dati).
-- **Che cosa dice il calo**: secondo Jukic 2023 (`velocita`) fermarsi con poco calo è meglio per salto e scatto, calare di più è meglio per la massa, la forza cresce in modo simile. L'app lo spiega ma **non propone una soglia di stop**: dipende da esercizio, carico e persona.
+- **Il proprio solito** (`confrontoVelocita`): la mediana degli ultimi `velocita.giorniSolito` giorni con lo stesso esercizio e lo stesso peso. Se quel peso non è mai stato misurato, la propria linea tra carico e velocità, mai oltre i carichi già provati. Sotto `velocita.differenza` (`velocita.differenzaPicco` per la massima), o sotto l'errore delle riprese se è più grande, si dice «come al solito». Le riprese «scarse» non entrano.
+- **Nessun massimale**: le stime dalla velocità sbagliano in media del 9,8% e tendono a essere troppo alte (Greig 2023, `velocita1rm` nella banca dati). Nemmeno le ripetizioni «rimaste»: gli studi si contraddicono.
+
+### Il consiglio dalla velocità
+
+`core/consiglioVelocita.js`. Mette insieme quattro indizi, in ordine di peso, e decide **solo quando non si contraddicono**:
+
+1. **le ripetizioni e la fatica** della serie, con le regole che c'erano già (`core/correzioneSerie.js`): ciò che l'utente ha segnato vale più di ciò che ha contato il video;
+2. **la velocità rispetto al proprio solito** con lo stesso peso;
+3. **la fascia media degli studi** per lo scopo della serie;
+4. **come si è mosso il bilanciere**: se la corsa si accorcia o la strada non è dritta, il peso non sale.
+
+| Che cosa si vede | Che cosa si propone |
+|---|---|
+| più veloce del solito, con almeno `velocita.giorniMin` giorni di confronto o con la fatica che lo conferma | un passo in più |
+| più veloce della fascia **e** fatica bassa | un passo in più |
+| più lento del solito, prima volta | stesso peso, `velocita.recuperoExtraSec` secondi di recupero in più, rimisura |
+| ancora più lento, o più lento con fatica alta | un passo in meno |
+| ripetizioni sotto la fascia prevista | un passo in meno, qualunque sia la velocità |
+| velocità e fatica dicono cose opposte | stesso peso, e lo si spiega |
+| fastidio segnato, gara vicina, rientro, salto di peso troppo grande | mai un aumento |
+
+- **Un passo al giorno.** Se dopo un aumento il bilanciere rallenta, si propone di tornare al peso di prima. Il consiglio si applica con un tocco e si annulla. La scheda e il carico della volta dopo non cambiano: si riparte dal peso scritto (`corretta.da`).
+- **Una proposta sola**: se c'è il consiglio dal video, la correzione dopo la prima serie non parla.
+- **La volta dopo** (`core/progressione.js`): se per ripetizioni si potrebbe salire ma l'ultima volta il bilanciere andava chiaramente più piano del solito, si aspetta; se peso e ripetizioni sono fermi ma il bilanciere sale più veloce, non è uno stallo.
+- **La velocità conta solo se si spinge sempre con la massima intenzione**: l'app lo ricorda nel «Perché?».
+
+**Le fasce per scopo.** Lo scopo viene dalla prescrizione (le stesse fasce della creazione guidata). Da ripetizioni e sforzo si ricava la percentuale del massimale, dalla percentuale la velocità media pubblicata (`core/velocitaRiferimento.js`: Thompson 2025, Gantois 2023, Kasovic 2019, Weakley 2026). Per lo squat, per esempio, 3–6 ripetizioni a RPE 8 corrispondono a circa 0,45–0,55 m/s e 8–12 a circa 0,6–0,7 m/s. Per la girata conta la massima: circa 1,8–2,2 m/s. **Sono medie di altre persone** e cambiano molto (8–28% nello squat, Thompson 2021): da sole non cambiano mai il peso, e dove non esistono valori affidabili (per esempio stacco rumeno e hip thrust) il confronto è solo con sé stessi.
+
+**Il calo nella serie** si legge secondo lo scopo e consiglia ripetizioni, mai un obbligo: esplosività oltre `velocita.caloPotenza`%, forza oltre `velocita.caloForza`%, massa sotto `velocita.caloMassa`%. Fonti: Hickmott 2022, Jukic 2023, Włodarczyk 2021 e Zhang 2026 (`vbtautoreg`, `velocita`, `vbtsalto` nella banca dati).
+
+**Quanto sbaglia.** Prova su atleti **simulati** (squat all'80%, variazione normale tra un giorno e l'altro; `tests/consiglioVelocita.test.js` ne tiene fermi i limiti): se la forza è quella di sempre il consiglio di cambiare peso arriva nel 2–5% dei casi; se è salita dell'8% propone di salire in circa 8 casi su 10 con la fatica segnata e in circa 6 su 10 senza; se è scesa dell'8% propone di scendere in circa 5–6 casi su 10. Nel verso sbagliato quasi mai (meno di 1 su 200). Senza fatica e senza giorni di confronto non propone aumenti.
+
+### Come si muove il bilanciere
+
+`core/esecuzione.js`. Guarda **solo il bilanciere**: schiena, ginocchia e piedi non li misura, e lo scrive. Ogni voce è «regolare» o «da guardare», con che cosa provare: niente voti e niente percentuali di «esecuzione corretta».
+
+- **Quanto sale dritto**: lo spostamento orizzontale in centimetri, a confronto con la verticale che il telefono conosce dalla gravità. Si segnala oltre `esecuzione.scartoPct`% della corsa (mai sotto `esecuzione.scartoCm` cm) in almeno una ripetizione ogni `esecuzione.unaOgni`. Vale per squat, stacchi e scrollate. Nella panca, sopra la testa e nella girata una curva è normale: il numero si mostra, senza dire che è sbagliato.
+- **Ripetizioni uguali**: quanto la strada di una ripetizione si scosta da quella delle altre.
+- **Corsa**: se si accorcia nella serie, o se oggi è più corta del solito. In quel caso il peso non sale: con meno strada sembra più facile.
+- **Discesa** che sfugge nell'ultima ripetizione; non negli stacchi, dove il peso si riappoggia.
+- **Punto più duro**: solo un'informazione.
+
+Se il telefono non era di lato, si è mosso, o il filmato viene da un'altra app (senza la verticale), ciò che non si può dire non si dice. **Negli studi non esiste un numero di centimetri «giusto»**: le soglie sono scelte del progetto, più larghe dell'errore di misura. La posizione del corpo si guarda nei fotogrammi di partenza affiancati: riconoscerla da una sola telecamera non è abbastanza affidabile.
 
 ## Memoria: che cosa è successo e che cosa preferisci (0.66)
 
@@ -1121,7 +1163,31 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `giornata.registrazioniMin` | 5 | scelta applicata | Con meno di 5 registrazioni il «solito» non si conosce. |
 | `giornata.valoreBrutto` | 4 | scelta applicata | Una sensazione conta solo se è negativa in assoluto: 4 o 5 di stanchezza e indolenzimento, 1 o 2 di sonno e recupero (scala da 1 a 5). |
 | `giornata.sensazioniMin` | 2 | scelta applicata | Servono almeno 2 sensazioni peggiori del solito perché l'app chieda se togliere una serie agli esercizi secondari: una sola è normale variabilità. |
-| `velocita.differenza` | 0,08 | scelta applicata | Tra due giorni, a parità di carico, la velocità del bilanciere si dice cambiata solo da 0,08 m/s in su: la stessa persona varia da sola di circa 0,06–0,11 m/s. |
+| `velocita.differenza` | 0,08 | scelta applicata | Tra due giorni, a parità di carico, la velocità media del bilanciere si dice cambiata solo se la differenza è di almeno 0,08 m/s (o più, se le riprese erano meno precise): negli studi la stessa persona varia da sola di circa 0,06–0,11 m/s. |
+| `velocita.differenzaPicco` | 0,15 | scelta applicata | Lo stesso per la velocità massima, che si usa nei lavori di potenza e varia di più (circa 0,11–0,19 m/s nello squat, Weakley 2020). |
+| `velocita.giorniSolito` | 3 | scelta applicata | Il proprio «solito» è la mediana degli ultimi 3 giorni con lo stesso carico: un giorno storto non lo sposta. |
+| `velocita.giorniMin` | 2 | scelta applicata | Con almeno 2 giorni il proprio solito può bastare da solo per un consiglio; con uno solo serve che la fatica lo confermi. |
+| `velocita.rettaGiorni` | 56 | scelta applicata | Con un carico mai misurato si usa la propria linea tra carico e velocità, dalle misure delle ultime 8 settimane: più indietro la forza può essere cambiata. |
+| `velocita.rettaPunti` | 3 | scelta applicata | Per la propria linea servono almeno 3 misure. |
+| `velocita.rettaDistanzaPct` | 15 | scelta applicata | I carichi misurati devono distare almeno il 15%: con carichi vicini la linea è decisa dal caso. L'app non va mai oltre i carichi già misurati. |
+| `velocita.margineGenerale` | 0,1 | scelta applicata | Quanto si deve uscire dalla fascia media degli studi perché conti qualcosa: 0,10 m/s, circa quanto le tabelle dello stesso esercizio differiscono tra loro. |
+| `velocita.marginePicco` | 0,24 | scelta applicata | Lo stesso per la velocità massima nella girata: due deviazioni standard tra i pesisti di Weakley 2026. |
+| `velocita.potenzaPctMin` | 40 | scelta applicata | Per l'esplosività la fascia della girata va dalla velocità al 40% a quella all'80% del massimale. |
+| `velocita.potenzaPctMax` | 80 | scelta applicata | Oltre l'80% del massimale la girata allena più la forza che la velocità. |
+| `velocita.sforzoScarto` | 1 | scelta applicata | La fatica conferma la velocità se è almeno 1 punto RPE sopra o sotto l'obiettivo. Sforzo e velocità insieme dicono di più della sola velocità (Balsalobre 2021). |
+| `velocita.recuperoExtraSec` | 30 | scelta applicata | Se la prima serie misurata è più lenta del solito si aggiungono 30 secondi di recupero e si rimisura prima di togliere peso: è la regola proposta da Weakley 2020. |
+| `velocita.caloRipetizioni` | 3 | scelta applicata | Il calo nella serie si commenta solo da 3 ripetizioni in su. |
+| `velocita.caloPotenza` | 10 | scelta applicata | Esplosività: oltre il 10% di calo si consiglia di fare meno ripetizioni (per salto e scatto è meglio fermarsi con poco calo: Jukic 2023, Włodarczyk 2021). |
+| `velocita.caloForza` | 25 | scelta applicata | Forza: oltre il 25% di calo non serve andare (Hickmott 2022: fino al 25% i risultati di forza sono migliori). |
+| `velocita.caloMassa` | 20 | scelta applicata | Massa muscolare: sotto il 20% di calo si può fare una ripetizione in più (Hickmott 2022: sopra il 20–25% il muscolo cresce di più). |
+| `esecuzione.scartoPct` | 10 | scelta applicata | Negli esercizi che salgono in verticale lo spostamento orizzontale si segnala oltre il 10% della corsa. Negli studi non c'è un valore «giusto»: è una scelta del progetto. |
+| `esecuzione.scartoCm` | 5 | scelta applicata | E comunque mai sotto i 5 cm: la misura può sbagliare di circa 1 cm. |
+| `esecuzione.unaOgni` | 3 | scelta applicata | Una ripetizione storta su tre basta per segnalarlo; una su cinque no. |
+| `esecuzione.formaCm` | 3 | scelta applicata | Una ripetizione è diversa dalle altre se il bilanciere se ne discosta di oltre 3 cm. |
+| `esecuzione.ripetizioniMin` | 3 | scelta applicata | Per dire se le ripetizioni sono uguali, o se la discesa cambia, ne servono almeno 3. |
+| `esecuzione.corsaPct` | 10 | scelta applicata | La corsa si è accorciata se perde almeno il 10% (con la fatica nello squat si scende meno: Hooper 2014). |
+| `esecuzione.corsaCm` | 4 | scelta applicata | E comunque almeno 4 cm, più di ciò che la misura può sbagliare. |
+| `esecuzione.discesaPct` | 35 | scelta applicata | La discesa «sfugge» se l'ultima dura almeno il 35% in meno delle altre (con la fatica si tende a scendere più in fretta: van den Tillaar 2014). |
 | `giornata.sensazioniSenzaStoria` | 3 | scelta applicata | Senza abbastanza registrazioni per conoscere il «solito» ne servono 3 su 4 negative. |
 
 ## Che cosa dicono le ricerche (e che cosa no)
@@ -1162,7 +1228,7 @@ catalogo).
 - Il passo dei carichi è 2 kg solo per esercizi con manubri o kettlebell senza alternative a dischi o cavi; altrimenti 2,5 kg, o il «passo dei kg» scelto nelle impostazioni.
 - Per gli esercizi con manubri il carico è quello che scrivi (per esempio per manubrio): la stima è nella stessa unità.
 - Il volume «giusto» per gruppo muscolare e le durate delle fasi non esistono nelle fonti: l'app non li inventa.
-- L'app non misura velocità del bilanciere né prestazione di gioco; la velocità massima solo se la registri con uno strumento valido.
+- L'app non misura la prestazione di gioco; la velocità di corsa solo se la registri con uno strumento valido. La velocità del bilanciere viene da un video: mai confrontata con un encoder, le soglie dei consigli sono scelte del progetto.
 - Esercizi e dosaggi di decelerazione (frenata da corsa, atterraggi) restano orientativi: le ricerche fornite non danno dosaggi.
 - Equilibrio, sprint di accelerazione e tenute isometriche hanno dosi orientative: le ricerche (docs/kit/07) dicono che cosa funziona, non quanto ne serve a chi gioca già due volte a settimana.
 - Modelli della creazione guidata, tempi medi della durata e soglie di equilibrio e adattamento sono scelte applicate, dichiarate in `parametri.js`.

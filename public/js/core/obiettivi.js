@@ -208,6 +208,6 @@ export function metodoProgressione(ctx) {
 // Testo del perché dell'autoregolazione disponibile.
 export function testoAutoregolazione(ctx) {
   return ctx.usaRpe
-    ? 'Autoregolazione con l\'RPE che registri: il carico si adatta allo sforzo, con la regola delle 2 sedute. APRE e allenamento basato sulla velocità hanno dato risultati migliori dei carichi fissi; l\'RPE in modo meno costante, e l\'app non misura la velocità (MB45).'
+    ? 'Autoregolazione con l\'RPE che registri: il carico si adatta allo sforzo, con la regola delle 2 sedute. APRE e allenamento basato sulla velocità hanno dato risultati migliori dei carichi fissi; l\'RPE in modo meno costante. Con un video l\'app misura la velocità del bilanciere e la confronta con la tua (MB45).'
     : 'Non usi l\'RPE: la progressione segue le ripetizioni completate e lo sforzo indicato è solo una guida. Se impari a stimarlo (quante ripetizioni ti restano), l\'app può usarlo per regolare il carico (MB45).';
 }

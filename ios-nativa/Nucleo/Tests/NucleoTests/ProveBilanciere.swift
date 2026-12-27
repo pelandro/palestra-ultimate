@@ -60,6 +60,25 @@ final class ProveBilanciere: XCTestCase {
         XCTAssertEqual(a.misura.calo ?? 0, 1 - 0.8 / 1.3, accuracy: 0.04); XCTAssertEqual(r[4].puntoLento ?? 0, 0.5, accuracy: 0.25)
         XCTAssertLessThan(a.misura.margine, 0.03)
     }
+    func testLaStradaDiversaSiVede() {
+        // cinque salite: tutte curve di 2 cm nello stesso modo, la quarta scappa in avanti di altri 5 a metà strada; la quinta parte 6 cm più avanti
+        let s = SerieFinta(salite: [0.9, 0.95, 1.0, 1.1, 1.2])
+        func x(_ t: Double) -> Double {
+            let y = s.altezza(t).y, u = (y - s.base) / s.corsa; var q = s.inizio, n = 0
+            for d in s.salite { q += s.giu + s.sosta + d + s.alta; if t < q { break }; n += 1 }
+            let curva: Double = 0.02 * sin(.pi * u), fuga: Double = n == 3 ? 0.05 * sin(.pi * u) : 0, passo: Double = n == 4 ? 0.06 : 0
+            return curva + fuga + passo
+        }
+        let c = campioni(s.fine) { s.altezza($0).y }.map { k in
+            var m = k; m.disco.x = x(k.tempo) * 400 + sin(k.tempo * 991) * 0.3; return m
+        }
+        let m = Analisi(c, raggio: 0.225, inclinazione: 0)!.misura, d = m.ripetizioni.map { $0.diversa ?? -1 }; XCTAssertEqual(d.count, 5)
+        XCTAssertEqual(d[3], 0.05, accuracy: 0.006); for i in [0, 1, 2, 4] { XCTAssertLessThan(d[i], 0.006) }
+        XCTAssertEqual(m.ripetizioni[0].lato, 0.02, accuracy: 0.004); XCTAssertEqual(m.ripetizioni[3].lato, 0.07, accuracy: 0.005);
+        XCTAssertEqual(m.verticale, true)
+        let due = SerieFinta(salite: [0.9, 1]); let b = Analisi(campioni(due.fine) { due.altezza($0).y }, raggio: 0.225)!.misura
+        XCTAssertNil(b.ripetizioni[0].diversa); XCTAssertEqual(b.verticale, false)  // con due non si sa quale sia quella diversa
+    }
     func testSoloLeSaliteVere() {
         // tolto dai supporti di 5 cm, un accenno di 20, tre ripetizioni da 50, un quasi arresto a metà dell'ultima, poi riappoggiato
         let punti: [(Double, Double)] = [

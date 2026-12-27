@@ -65,14 +65,15 @@ I record hanno già identificativo stabile e `updatedAt`, che servono a entrambe
 
 ### Aggiunte 0.70–0.73
 
-- `nativo('filmati', { esercizio, nome, misurabile, kg, seduta, subito })` apre la schermata «Filmati» (`App/Servizi/Tecnica.swift`; `subito` = direttamente la fotocamera) e risponde con quanti filmati ci sono; `filmati-conta` li conta soltanto. I file stanno in `Filmati/<esercizio>/<millisecondi>.mov` nella cartella dell'app (`Nucleo/Filmati.swift`), fuori dai backup. Fotocamera senza audio: niente permesso per il microfono e la musica non si ferma.
+- `nativo('filmati', { esercizio, nome, misurabile, kg, seduta, serie, subito })` apre la schermata «Filmati» (`App/Servizi/Tecnica.swift`; `subito` = direttamente la fotocamera) e risponde con quanti filmati ci sono; `filmati-conta` li conta soltanto. I file stanno in `Filmati/<esercizio>/<millisecondi>.mov` nella cartella dell'app (`Nucleo/Filmati.swift`), fuori dai backup. Fotocamera senza audio: niente permesso per il microfono e la musica non si ferma.
+- **Dalla schermata al motore** (0.75): `Regia.chiedi` chiama `Palestra.velocita(id, testo)` con `{ esercizio, misura, azione, valore }`; `motore/pagine/velocitaEsito.js` salva la misura, fa il comando (`sforzo`, `segna`, `applica`, `annulla`, `recupero`) e risponde con `{ tipo: 'esito', id, dati }`. Swift disegna soltanto: testi, pesi e soglie arrivano dal motore. Se il motore non c'è la risposta è vuota e restano i numeri.
 - `filmati-misure` { esercizio }: le velocità già misurate, solo numeri. Il motore le chiede al ritorno dalla schermata e aprendo «I tuoi dati» dell'esercizio, così nulla si perde se l'app viene chiusa in mezzo.
 - `garmin-qr` e `garmin-leggi-qr` (`App/Servizi/CodiceQR.swift`): il codice nasce sul telefono; il token non passa dal motore.
 - `cartella-scegli`, `cartella-togli`: la cartella in cui va anche la copia automatica.
 - `Regia.riassumi()`: i widget si ricalcolano quando si lascia la seduta, un secondo e mezzo dopo l'ultima modifica nelle altre schermate, e sempre uscendo dall'app. Mai a ogni «Fatta».
 - **Formattazione**: Swift con `swift-format format -i --configuration .swift-format`, JavaScript con Prettier e `motore/.prettierrc.json` (strumenti da usare a mano, non dipendenze). Dopo una passata sul motore il pacchetto minificato deve restare identico.
 
-### Velocità del bilanciere (0.74)
+### Velocità del bilanciere (0.74, consigli 0.75)
 
 La fonte del metodo è Renner 2024 ([10.1371/journal.pone.0313919](https://doi.org/10.1371/journal.pone.0313919)): disco indicato a mano, telefono fermo a 3 metri di lato, filtro a 10 Hz, ripetizione da 0,02 m/s e 10 cm. Nessun modello di intelligenza artificiale, nessuna libreria, nessuna rete: il codice è scritto per l'app (i progetti aperti guardati usano reti neurali o licenze non compatibili, e non sono stati copiati).
 
@@ -85,9 +86,14 @@ La fonte del metodo è Renner 2024 ([10.1371/journal.pone.0313919](https://doi.o
 | `Inseguitore.swift` | segue posizione, giro e grandezza del disco sotto il pixel; ignora i punti coperti e lo ritrova dopo una perdita |
 | `Fermezza.swift` | toglie i movimenti del telefono guardando lo sfondo |
 | `Analisi.swift` | scala dal diametro del disco, filtro, ripetizioni, qualità, difetti e margine |
-| `App/Servizi/Velocita.swift` | scelta del disco, avanzamento, risultati |
+| `App/Servizi/Velocita.swift` | scelta del disco, avanzamento, risultati; ricorda il disco tra una serie e l'altra |
+| `App/Servizi/VelocitaEsito.swift` | consiglio, fascia, come si muove il bilanciere, salite sovrapposte, fotogrammi di partenza |
 
-Accanto a ogni filmato c'è una scheda `<millisecondi>.json` (`SchedaRipresa`): inclinazione, diametro, carico, misura e percorso.
+Accanto a ogni filmato c'è una scheda `<millisecondi>.json` (`SchedaRipresa`): inclinazione, diametro, carico, serie, cerchio indicato, misura e percorso (con avanti e altezza in metri).
+
+**Il disco ricordato.** Nella stessa seduta, se il disco proposto ha il centro entro un raggio da quello confermato nella serie prima e grandezza entro l'8%, la misura parte da sola con lo stesso diametro e lo dice, con «Cambia». Altrimenti si chiede.
+
+**La strada.** `Ripetizione.lato` è l'ampiezza dello spostamento orizzontale nella salita; `Ripetizione.diversa` il massimo scarto dalla strada mediana delle altre salite, tutte fatte partire dallo stesso punto (servono 3 salite certe). `MisuraBilanciere.verticale` dice se la verticale è nota (gravità registrata dalla fotocamera dell'app).
 
 **Quanto è precisa.** Misurato su filmati **costruiti** in prospettiva, dove la velocità vera si conosce (`ProveBilanciere.swift`: disco inclinato, coperto da un montante, poca luce, rumore, telefono storto):
 
@@ -100,7 +106,7 @@ Accanto a ogni filmato c'è una scheda `<millisecondi>.json` (`SchedaRipresa`): 
 
 Su due filmati **veri** a 30 fotogrammi al secondo (senza una misura di riferimento) il disco è stato seguito per tutte le ripetizioni; uno, ripreso a 45 gradi e con il telefono in mano, è giustamente risultato «scarso». Un cerchio più piccolo del 9% ha fatto perdere una ripetizione: per questo la scelta del disco si fa da vicino. **Mai confrontata con un encoder o un laboratorio, mai provata su un iPhone vero.**
 
-**Regole.** La misura parte solo quando la chiede l'utente. La qualità si dichiara sempre e una «scarsa» non entra nei confronti. Mai un giudizio sull'esecuzione, mai un massimale. Un cambio a inseguitore o analisi si prova con `swift test` (compilazione normale: circa 40 secondi) e non deve peggiorare la tabella.
+**Regole.** La misura parte solo quando la chiede l'utente. La qualità si dichiara sempre e una «scarsa» non entra nei confronti. I consigli stanno nelle regole (`docs/PROGRAMMAZIONE.md`), mai in Swift. Mai un massimale. Un cambio a inseguitore o analisi si prova con `swift test` (compilazione normale: circa 40 secondi) e non deve peggiorare la tabella.
 
 ## Che cosa c'è e quanto è provato
 
@@ -116,7 +122,7 @@ Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `rep
 | Passaggio dei dati dall'involucro | flusso nel simulatore, con un archivio web inventato |
 | Widget, Comandi rapidi, Siri, tasto Azione | compilati, **non provati** |
 | Apple Salute, notifica di fine recupero, vibrazioni | compilati, **non provati** (servono un iPhone e i permessi) |
-| Filmati, confronto, velocità del bilanciere | flusso nel simulatore con un filmato costruito di velocità nota |
+| Filmati, confronto, velocità del bilanciere, consiglio in seduta e serie dopo | flussi nel simulatore con filmati costruiti di velocità nota (`testFilmati`, `testConsiglio`: `Prova.finta()` sta al posto della fotocamera) |
 | Fotocamera (240 fotogrammi al secondo), codice QR | compilati, **non provati**: il simulatore non ha la fotocamera |
 | Garmin | richiesta al Worker provata con risposte inventate, **non** con l'account vero |
 | Firma, gruppo di app, caricamento | **non provati**: servono i secrets, si vede alla prima build TestFlight |

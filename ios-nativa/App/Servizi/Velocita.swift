@@ -3,12 +3,15 @@ import Charts
 import Nucleo
 import SwiftUI
 
-/// «Velocità»: si indica il disco, il telefono lo segue fotogramma per fotogramma e mostra quanto va veloce ogni ripetizione. Solo misure:
-/// nessun giudizio sull'esecuzione, nessun massimale ricavato dalla velocità.
+/// «Velocità»: si indica il disco, il telefono lo segue fotogramma per fotogramma e misura ogni ripetizione. Che cosa farne (peso delle serie
+/// rimaste, esecuzione) lo dicono le regole dell'app con una domanda sola (`chiedi`, motore/pagine/velocitaEsito.js): qui si disegna soltanto.
 struct Velocita: View {
     let esercizio: String
     let filmato: Filmati.Filmato
     let filmati: Filmati
+    var chiedi: @MainActor (Json) async -> Json = { _ in .nullo }
+    /// Chiude tutto e torna alla seduta, senza passare dall'elenco dei filmati.
+    var fine: () -> Void = {}
     @StateObject private var m = Modello()
     var body: some View {
         Group {
@@ -30,7 +33,8 @@ struct Velocita: View {
             }
         }
         .background(Color.fondo).navigationTitle("Velocità").navigationBarTitleDisplayMode(.inline)
-        .task { await m.apri(filmato, filmati, esercizio) }
+        .toolbar { if m.fase == .esito { ToolbarItem(placement: .confirmationAction) { Button("Fine") { fine() } } } }
+        .task { await m.apri(filmato, filmati, esercizio, chiedi) }
         .onDisappear { m.lascia() }
     }
 
@@ -53,6 +57,12 @@ struct Velocita: View {
     @Published var kg = ""
     @Published var alleggerisce = false
     @Published var leggera = false
+    /// La risposta delle regole a questa misura; vuota finché non arriva.
+    @Published var esito: Json = .nullo
+    /// Il disco era lo stesso della serie prima e la misura è partita da sola.
+    @Published var ricordato = false
+    private var chiedi: @MainActor (Json) async -> Json = { _ in .nullo }
+    private var coda: Task<Void, Never>?
     private(set) var ripresa: Misuratore.Ripresa?
     private var piccole: [QuadroPiccolo] = []
     private var filmato: Filmati.Filmato?, filmati: Filmati?, esercizio = ""
@@ -61,14 +71,43 @@ struct Velocita: View {
     var url: URL? { filmato?.url }
     var peso: Double? { Numeri.leggi(kg).flatMap { $0 > 0 && $0 < 1000 ? $0 : nil } }
 
-    func apri(_ f: Filmati.Filmato, _ fi: Filmati, _ esercizio: String) async {
-        guard ripresa == nil else { return }; filmato = f; filmati = fi; self.esercizio = esercizio; scheda = fi.scheda(f)
+    func apri(_ f: Filmati.Filmato, _ fi: Filmati, _ esercizio: String, _ chiedi: @escaping @MainActor (Json) async -> Json) async {
+        guard ripresa == nil else { return }; filmato = f; filmati = fi; self.esercizio = esercizio; self.chiedi = chiedi; scheda = fi.scheda(f)
         diametro = scheda.diametro ?? (UserDefaults.standard.object(forKey: "disco-\(esercizio)") as? Double) ?? 0.45
         if let k = scheda.kg { kg = Numeri.scrivi(k) }
         do {
             let r = try await Misuratore.apri(f.url); ripresa = r; leggera = r.fps < 70 && max(r.larghezza, r.altezza) <= 1300
-            if scheda.misura != nil { fase = .esito } else { await mostra(da: 0) }
+            if scheda.misura != nil {
+                fase = .esito; consulta()
+            } else {
+                await mostra(da: 0); if fase == .disco { await riconosci() }
+            }
         } catch { fase = .guasto("Questo filmato non si apre.") }
+    }
+    /// Una serie dopo l'altra il telefono resta lì: se il disco è dove l'utente l'ha confermato nella serie prima, e grande uguale, si misura
+    /// senza chiedere di nuovo. Basta poco di diverso e si torna a chiedere.
+    private func riconosci() async {
+        guard let fi = filmati, let seduta = scheda.seduta, let io = filmato, vista.width > 0 else { return }
+        let prima = fi.elenco(esercizio).filter { $0.id != io.id && $0.data < io.data }.map { fi.scheda($0) }.first {
+            $0.seduta == seduta && $0.cerchio?.count == 5
+        }
+        guard let s = prima, let q = s.cerchio, let d = s.diametro else { return }
+        let largo = Double(vista.width), alto = Double(vista.height); let x = q[0] * largo, y = q[1] * alto, raggio = q[2] * largo
+        let p = piccole; var trovato = cerchio
+        if trovato == nil {
+            cerca = true; trovato = await Task.detached(priority: .userInitiated) { RicercaDisco.disco(p, tocco: (x, y)) }.value; cerca = false
+        }
+        guard fase == .disco, dal == 0, let c = trovato, hypot(c.x - x, c.y - y) < raggio, abs(c.raggio / raggio - 1) < 0.08 else { return }
+        cerchio = c; diametro = d; ricordato = true; misura()
+    }
+    /// Una domanda alle regole, o un comando (`azione`): in fila, così due tocchi veloci non si scavalcano.
+    func consulta(_ azione: String? = nil, _ valore: Json = .nullo) {
+        guard let f = filmato, let voce = Tecnica.voce(f, scheda) else { return }; let prima = coda, es = esercizio, chiedi = chiedi
+        if azione != nil { Tatto.fai(azione == "segna" ? "serie" : nil) }
+        coda = Task {
+            await prima?.value; let r = await chiedi(["esercizio": .testo(es), "misura": voce, "azione": Json(azione), "valore": valore])
+            if r.esiste { withAnimation(.snappy(duration: 0.24)) { esito = r } }
+        }
     }
     /// Il fotogramma da cui si parte, con il disco proposto se si riconosce bene; altrimenti lo si chiede.
     func mostra(da t: Double) async {
@@ -90,7 +129,9 @@ struct Velocita: View {
 
     func misura() {
         guard let r = ripresa, let c = cerchio, let f = filmato, let fi = filmati else { return }
-        var s = scheda; s.diametro = diametro; s.kg = peso; s.misura = nil; s.percorso = nil; s.tolte = nil; let d = dal, largo = diametro; fase = .misura(0)
+        var s = scheda; s.diametro = diametro; s.kg = peso; s.misura = nil; s.percorso = nil; s.tolte = nil; let d = dal, largo = diametro; fase = .misura(0);
+        esito = .nullo
+        s.cerchio = [c.x / Double(vista.width), c.y / Double(vista.height), c.raggio / Double(vista.width), c.largo, c.piega]
         let acceso = UIApplication.shared.isIdleTimerDisabled; UIApplication.shared.isIdleTimerDisabled = true
         let prima = s; UserDefaults.standard.set(diametro, forKey: "disco-\(esercizio)")
         lavoro = Task {
@@ -113,7 +154,7 @@ struct Velocita: View {
                     return
                 }
                 s.misura = e.misura; s.percorso = e.percorso; s.quando = Date().timeIntervalSince1970 * 1000; try fi.scrivi(s, f); scheda = s; fase = .esito
-                Tatto.fai("record")
+                Tatto.fai("record"); consulta()
             } catch is CancellationError { fase = .disco } catch {
                 fase = .guasto("La ripresa non si è letta fino in fondo. Riprova; se succede ancora, rifai la ripresa.")
             }
@@ -128,7 +169,9 @@ struct Velocita: View {
     func rimetti() {
         scheda.misura?.ripetizioni = ((scheda.misura?.ripetizioni ?? []) + (scheda.tolte ?? [])).sorted { $0.inizio < $1.inizio }; scheda.tolte = nil; salva()
     }
-    private func salva() { guard let f = filmato else { return }; scheda.quando = Date().timeIntervalSince1970 * 1000; try? filmati?.scrivi(scheda, f) }
+    private func salva() {
+        guard let f = filmato else { return }; scheda.quando = Date().timeIntervalSince1970 * 1000; try? filmati?.scrivi(scheda, f); consulta()
+    }
 
     func alleggerisci() async {
         guard let r = ripresa, let f = filmato, let fi = filmati, !alleggerisce else { return }; alleggerisce = true; defer { alleggerisce = false }
@@ -147,7 +190,7 @@ private struct ScegliDisco: View {
     @State private var parte: (cerchio: Cerchio, raggio: Bool)?
     @FocusState private var scrive: Bool
     private static let dischi: [(String, Double)] = [
-        ("45 cm · dischi grandi e bumper", 0.45), ("40 cm", 0.40), ("35 cm", 0.35), ("32 cm", 0.32), ("28 cm", 0.28), ("23 cm", 0.23)
+        ("45 cm", 0.45), ("40 cm", 0.40), ("35 cm", 0.35), ("32 cm", 0.32), ("28 cm", 0.28), ("23 cm", 0.23)
     ]
     var body: some View {
         ScrollView {
@@ -191,7 +234,7 @@ private struct ScegliDisco: View {
                 Text(
                     m.scheda.campo == nil
                         ? "Questa ripresa non viene dalla modalità «Velocità»: la misura può essere meno precisa. Un rallentato preso da Foto può avere i tempi cambiati."
-                        : "La misura dipende dal diametro: se il disco non è di 45 cm, sceglilo tu."
+                        : "La misura dipende dal diametro. 45 cm è quello dei dischi grandi da 20 kg e dei bumper: se il tuo è più piccolo, sceglilo tu."
                 ).font(.footnote).foregroundStyle(Color.testo2)
             }.padding(Misura.bordo)
         }
@@ -307,15 +350,26 @@ private struct Esito: View {
     @State private var spiega = false
     @FocusState private var scrive: Bool
     private var buone: [Ripetizione] { misura.ripetizioni.filter(\.certa) }
-    private var massima: Double { buone.map(\.media).max() ?? 1 }
+    /// Nei lavori di potenza conta la velocità massima di ogni salita, negli altri la media: lo dicono le regole.
+    private var picco: Bool { m.esito["picco"].acceso }
+    private func valore(_ r: Ripetizione) -> Double { picco ? r.picco : r.media }
+    private var massima: Double { buone.map(valore).max() ?? 1 }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Misura.tra) {
                 qualita
+                if m.ricordato {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Ho seguito lo stesso disco della serie prima.").font(.footnote).foregroundStyle(Color.testo2); Spacer(minLength: 8)
+                        Button("Cambia") { daCapo() }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false))
+                    }
+                }
+                if m.esito["consiglio"].esiste { ConsiglioVelocita(esito: m.esito) { m.consulta($0, $1) } }
                 numeri
                 ripresa
+                movimento
                 andamento
-                Text("Ripetizioni").font(.title3.bold()).padding(.top, Misura.sezione - 4)
+                titolo("Ripetizioni")
                 VStack(spacing: 0) {
                     ForEach(Array(misura.ripetizioni.enumerated()), id: \.element.inizio) { i, r in
                         if i > 0 { Divider() }; riga(i + 1, r)
@@ -331,12 +385,7 @@ private struct Esito: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Indica di nuovo il disco", systemImage: "scope") {
-                        l.ferma();
-                        Task {
-                            m.immagine = nil; await m.mostra(da: 0)
-                        }
-                    }
+                    Button("Indica di nuovo il disco", systemImage: "scope") { daCapo() }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }.accessibilityLabel("Altro")
@@ -353,6 +402,26 @@ private struct Esito: View {
         .sheet(isPresented: $spiega) { Spiegato(misura: misura).presentationDetents([.medium, .large]) }
     }
 
+    // ---- come si è mosso: le voci, le strade a confronto e il fotogramma di partenza di ogni salita
+    @ViewBuilder private var movimento: some View {
+        if let v = m.esito["esecuzione"]["voci"].lista.first, v.esiste {
+            titolo("Come si muove il bilanciere")
+            EsecuzioneBilanciere(e: m.esito["esecuzione"]).padding(.horizontal, Misura.bordo)
+                .background(Color.superficie, in: RoundedRectangle(cornerRadius: Misura.carta, style: .continuous))
+            Text(m.esito["esecuzione"]["limite"].testo ?? "").font(.footnote).foregroundStyle(Color.testo2)
+        }
+        if misura.qualita != .scarsa, misura.verticale == true, let p = m.scheda.percorso, StradeBilanciere.ce(p), !buone.isEmpty {
+            StradeBilanciere(punti: p, ripetizioni: misura.ripetizioni, scelta: aperta)
+        }
+        if misura.ripetizioni.count > 1, let u = m.url { PartenzeBilanciere(url: u, ripetizioni: misura.ripetizioni) { l.vai($0) } }
+    }
+    private func titolo(_ t: String) -> some View { Text(t).font(.title3.bold()).padding(.top, Misura.sezione - 4).accessibilityAddTraits(.isHeader) }
+    private func daCapo() {
+        l.ferma(); m.ricordato = false
+        Task {
+            m.immagine = nil; await m.mostra(da: 0)
+        }
+    }
     private var qualita: some View {
         Button {
             spiega = true
@@ -376,10 +445,16 @@ private struct Esito: View {
         }.buttonStyle(.plain).accessibilityHint("Spiega da che cosa dipende")
     }
     private var numeri: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Numero(nome: "Più veloce", valore: buone.isEmpty ? "–" : Velocita.due(massima), unita: "m/s")
-            Numero(nome: "Ultima", valore: misura.ripetizioni.last.flatMap { $0.certa ? Velocita.due($0.media) : nil } ?? "–", unita: "m/s")
-            Numero(nome: "Calo", valore: misura.calo.map { "\(Int(($0 * 100).rounded()))" } ?? "–", unita: "%")
+        let cima = buone.map(valore).max(), ultima = misura.ripetizioni.last.flatMap { $0.certa ? valore($0) : nil }
+        let calo: Double? = buone.count > 1 ? cima.flatMap { c in ultima.map { max(0, (c - $0) / c) } } : nil
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 8) {
+                Numero(nome: "Più veloce", valore: cima.map(Velocita.due) ?? "–", unita: "m/s")
+                Numero(nome: "Ultima", valore: ultima.map(Velocita.due) ?? "–", unita: "m/s")
+                Numero(nome: "Calo", valore: calo.map { "\(Int(($0 * 100).rounded()))" } ?? "–", unita: "%")
+            }
+            if m.esito["fascia"].esiste { FasciaVelocita(f: m.esito["fascia"]) }
+            if picco { Text("Qui conta la velocità massima di ogni ripetizione.").font(.footnote).foregroundStyle(Color.testo2) }
         }.carta()
     }
     private struct Numero: View {
@@ -482,11 +557,11 @@ private struct Esito: View {
                     Text("\(n)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.testo2).monospacedDigit().frame(minWidth: 18, alignment: .leading)
                     GeometryReader { g in
                         Capsule().fill(Color.riempi).overlay(alignment: .leading) {
-                            if r.certa { Capsule().fill(Color.anelloGym).frame(width: max(8, g.size.width * min(1, r.media / massima))) }
+                            if r.certa { Capsule().fill(Color.anelloGym).frame(width: max(8, g.size.width * min(1, valore(r) / massima))) }
                         }
                     }.frame(height: 8).accessibilityHidden(true)
                     if r.certa {
-                        Text("\(Velocita.due(r.media)) m/s").font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(Color.testo)
+                        Text("\(Velocita.due(valore(r))) m/s").font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(Color.testo)
                     } else {
                         Text("coperta").font(.subheadline).foregroundStyle(Color.testo2)
                     }
@@ -494,7 +569,7 @@ private struct Esito: View {
                         .degrees(aperta == r.inizio ? 180 : 0))
                 }.frame(minHeight: 50).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(
-                "Ripetizione \(n), " + (r.certa ? "\(Velocita.due(r.media)) metri al secondo" : "il disco era coperto"))
+                "Ripetizione \(n), " + (r.certa ? "\(Velocita.due(valore(r))) metri al secondo" : "il disco era coperto"))
             if aperta == r.inizio {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(dettagli(r), id: \.0) { d in
@@ -511,7 +586,10 @@ private struct Esito: View {
     }
     private func dettagli(_ r: Ripetizione) -> [(String, String)] {
         guard r.certa else { return [("In questo tratto qualcosa copriva il disco", "")] }
-        var d = [("Velocità massima", "\(Velocita.due(r.picco)) m/s"), ("Salita", "\(Int((r.corsa * 100).rounded())) cm in \(Velocita.uno(r.salita)) s")]
+        var d = [
+            (picco ? "Velocità media" : "Velocità massima", "\(Velocita.due(picco ? r.media : r.picco)) m/s"),
+            ("Salita", "\(Int((r.corsa * 100).rounded())) cm in \(Velocita.uno(r.salita)) s")
+        ]
         if let g = r.discesa { d.append(("Discesa", "\(Velocita.uno(g)) s")) }
         if let s = r.sosta, s >= 0.1 { d.append(("Fermata prima di salire", "\(Velocita.uno(s)) s")) }
         if let q = r.puntoLento, let v = r.velocitaLenta { d.append(("Dove rallenta", "\(Int((q * 100).rounded()))% della salita, \(Velocita.due(v)) m/s")) }
@@ -562,6 +640,9 @@ private struct Spiegato: View {
                 Section("Come si legge") {
                     Text(
                         "La velocità è quella media di ogni salita, da quando il bilanciere parte a quando si ferma. Ho guardato \(Int(misura.fps.rounded())) fotogrammi al secondo."
+                    )
+                    Text(
+                        "Il consiglio sul peso mette insieme ripetizioni, fatica e velocità rispetto al tuo solito con lo stesso peso, e propone solo quando non si contraddicono. I valori medi degli studi sono un orientamento: da soli non cambiano il peso. Vale per le serie rimaste di oggi, un passo alla volta, e solo se lo tocchi."
                     )
                     Text(
                         "Il calo va dalla ripetizione più veloce all'ultima. Negli studi fermarsi con poco calo aiuta di più salto e scatto, rallentare di più aiuta un po' la massa e la forza cresce in modo simile. Non dice quante ripetizioni ti restavano."

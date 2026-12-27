@@ -58,9 +58,11 @@ public struct SchedaRipresa: Codable, Equatable, Sendable {
     public var misura: MisuraBilanciere?
     /// Quando è stata fatta la misura, in millisecondi, e le salite che l'utente ha tolto perché non erano ripetizioni.
     public var quando: Double?, tolte: [Ripetizione]?
-    /// Il percorso per il disegno: tempo, x, y (frazioni del fotogramma dritto) e velocità.
+    /// Il percorso per il disegno: tempo, x, y (frazioni del fotogramma dritto), velocità e, dalla 0.75, avanti e altezza in metri.
     public var percorso: [[Float]]?
-    /// La seduta in cui è stata fatta la ripresa, se era in corso.
-    public var seduta: String?
+    /// La seduta in cui è stata fatta la ripresa, se era in corso, e la serie che si stava filmando.
+    public var seduta: String?, serie: String?
+    /// Il disco indicato, in frazioni del fotogramma dritto (x e raggio sulla larghezza, y sull'altezza): la serie dopo si riconosce da sola.
+    public var cerchio: [Double]?
     public init(campo: Double? = nil, gravita: [Double]? = nil) { self.campo = campo; self.gravita = gravita }
 }

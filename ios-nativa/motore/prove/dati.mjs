@@ -24,7 +24,7 @@ export const PROFILO = {
   attrezzatura: ['bilanciere', 'manubri', 'rack', 'panca', 'cavi', 'macchina', 'corpo', 'trazioni', 'box', 'elastici', 'kettlebell'],
 };
 
-export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = false, collegato = false } = {}) {
+export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = false, collegato = false, velocita = false } = {}) {
   let seme = 7;
   const caso = () => {
     seme = (Math.imul(seme, 1103515245) + 12345) & 0x7fffffff;
@@ -208,9 +208,20 @@ export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = 
   await repo.createProposal({ proposal: letta.proposta, controlli: letta.controlli, meta: {} });
   if (inCorso) {
     const s = prog.active.sessions[(isoWeekday(oggi) - 1) % prog.active.sessions.length];
-    await startFromProgram(repo, prog.id, prog.active.id, s.id, { date: oggi, plannedDate: oggi });
+    const w = await startFromProgram(repo, prog.id, prog.active.id, s.id, { date: oggi, plannedDate: oggi });
+    // per la prova del consiglio dal video: solo squat, quattro serie a 80 kg, con tre giorni misurati in cui andava più piano (sopra)
+    if (velocita) {
+      const ex = M.get('back_squat');
+      const e = w.entries.find((x) => ex.measure === M.get(x.exerciseId).measure && !M.get(x.exerciseId).unilaterale) || w.entries[0];
+      const riga = e.sets[0];
+      const sets = [0, 1, 2, 3].map((i) => ({ ...riga, id: `prova-${i}`, load: 80, reps: 4, side: null, coppia: undefined, autoLoad: false, warmup: false }));
+      const plan = { ...e.plan, exerciseId: ex.id, sets: 4, repsMin: 3, repsMax: 5, rpe: 8, restSec: 150, perLato: false, leggere: undefined };
+      const solo = { ...e, exerciseId: ex.id, exerciseName: ex.name, sets, plan, abbinato: false, caricoProposto: null };
+      await repo.saveWorkout({ ...w, entries: [solo] });
+    }
   }
   void collegato;
   return back.dump();
 }
-if (process.argv[1]?.endsWith('dati.mjs')) process.stdout.write(JSON.stringify(await datiDiProva({ inCorso: process.argv.includes('--in-corso') })));
+if (process.argv[1]?.endsWith('dati.mjs'))
+  process.stdout.write(JSON.stringify(await datiDiProva({ inCorso: process.argv.includes('--in-corso'), velocita: process.argv.includes('--velocita') })));

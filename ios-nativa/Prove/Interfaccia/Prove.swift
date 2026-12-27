@@ -1,15 +1,19 @@
 import XCTest
 
 /// Le prove nel simulatore: l'app vera, con dati inventati (motore/prove/dati.mjs). Le foto finiscono nella cartella FOTO.
-/// Variabili (dal flusso, con il prefisso TEST_RUNNER_): DATI, DATI_SEDUTA (con una seduta in corso), FOTO, SERIE (nome della serie di foto).
+/// Variabili (dal flusso, con il prefisso TEST_RUNNER_): DATI, DATI_SEDUTA (con una seduta in corso), DATI_VELOCITA (una
+/// seduta di solo squat, da filmare), FOTO, SERIE (nome della serie di foto).
 @MainActor class Base: XCTestCase {
     let app = XCUIApplication()
     var ambiente: [String: String] { ProcessInfo.processInfo.environment }
 
     override func setUp() async throws { continueAfterFailure = false }
 
-    func apri(_ prova: String, seduta: Bool = false, filmati: Bool = false, _ argomenti: [String] = []) {
-        app.launchEnvironment = ["PROVA": prova, "DATI": ambiente[seduta ? "DATI_SEDUTA" : "DATI"] ?? "", "ANIMAZIONI": "no", "FILMATI": filmati ? "si" : "no"]
+    func apri(_ prova: String, seduta: Bool = false, filmati: Bool = false, ripresa: Bool = false, _ argomenti: [String] = []) {
+        app.launchEnvironment = [
+            "PROVA": prova, "DATI": ambiente[ripresa ? "DATI_VELOCITA" : seduta ? "DATI_SEDUTA" : "DATI"] ?? "", "ANIMAZIONI": "no",
+            "FILMATI": filmati ? "si" : "no", "RIPRESA": ripresa ? "si" : "no"
+        ]
         app.launchArguments = argomenti + (ambiente["TESTO"].map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launch()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 30) || app.buttons["fatta"].exists, "l'app non è partita")
@@ -164,8 +168,8 @@ final class Flussi: Base {
         XCTAssertEqual(quadro.label, "Disco indicato"); foto("filmati-4-vicino"); tocca(app.buttons["Misura"], "Misura")
         let veloce = testo("Più veloce"); XCTAssert(veloce.waitForExistence(timeout: 90), "la misura non è arrivata"); pausa(1); foto("filmati-5-velocita")
         print("VELOCITÀ \(veloce.label) | \(testo("Ultima").label) | \(testo("Calo").label) | \(testo("Misura ").label)")
-        // 50 centimetri in 0,8 secondi sono 0,63 m/s; in 1,1 secondi 0,46
-        XCTAssert(["0,62", "0,63", "0,64", "0,65"].contains { veloce.label.contains($0) }, "velocità sbagliata: \(veloce.label)")
+        // 50 centimetri in 0,8 secondi: tra l'inizio e la fine della salita, come li contano gli studi, 0,67 m/s
+        XCTAssert(["0,66", "0,67", "0,68", "0,69"].contains { veloce.label.contains($0) }, "velocità sbagliata: \(veloce.label)")
         app.swipeUp(); pausa(0.8); foto("filmati-6-andamento"); let seconda = testo("Ripetizione 2"); tocca(seconda, "Ripetizione 2"); pausa(0.8)
         XCTAssert(testo("Salita").exists, "i dettagli della ripetizione non si aprono"); XCTAssertFalse(testo("Ripetizione 3").exists, "ripetizioni di troppo")
         foto("filmati-7-ripetizioni"); fuori(); fuori()
@@ -182,6 +186,32 @@ final class Flussi: Base {
         let v = testo("Velocità del bilanciere")
         for _ in 0..<8 where !v.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssert(v.exists, "la velocità non è nel diario"); foto("filmati-diario")
+    }
+    /// Tutto il giro con una serie vera: dalla seduta si riprende, si misura, si segna la serie, il peso delle altre sale con un tocco, e la
+    /// serie dopo parte da sola perché il disco è nello stesso posto. La ripresa è finta (Prova.swift), l'analisi e le regole sono quelle vere.
+    func testConsiglio() {
+        apri("demo", ripresa: true); tocca(app.buttons["riprendi"], "Riprendi"); pausa(0.8); riprendi()
+        let quadro = app.descendants(matching: .any)["fotogramma"]; XCTAssert(quadro.waitForExistence(timeout: 20), "la scelta del disco non si è aperta")
+        pausa(3); if quadro.label != "Disco indicato" { quadro.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.297)).tap(); pausa(2) }
+        tocca(app.buttons["Misura"], "Misura"); let consiglio = app.descendants(matching: .any)["consiglio"]
+        XCTAssert(consiglio.waitForExistence(timeout: 90), "il consiglio non è arrivato"); pausa(1); foto("consiglio-1"); print("CONSIGLIO \(consiglio.label)")
+        let segna = testo("Segna la serie: 80 kg × 4"); XCTAssert(segna.exists, "la serie non si può segnare da qui"); tocca(app.buttons["8"], "Fatica 8")
+        pausa(1); tocca(segna, "Segna la serie"); pausa(1); foto("consiglio-2-segnata"); print("CONSIGLIO \(consiglio.label)")
+        let usa = testo("Usa 82,5 kg"); tocca(usa, "Usa 82,5 kg"); pausa(1); foto("consiglio-3-applicato")
+        XCTAssertFalse(usa.exists, "il peso applicato si propone ancora");
+        XCTAssert(app.buttons["Torna al peso di prima"].exists, "non si può tornare indietro")
+        app.swipeUp(); pausa(0.8); foto("consiglio-4-sotto"); let come = testo("Come si muove il bilanciere")
+        for _ in 0..<4 where !come.isHittable { app.swipeUp(velocity: .slow) }
+        foto("consiglio-5-esecuzione"); XCTAssert(come.exists, "manca come si muove il bilanciere"); app.swipeUp(); pausa(0.8); foto("consiglio-6-strade")
+        app.swipeUp(); pausa(1.5); foto("consiglio-7-partenze"); tocca(app.buttons["Fine"], "Fine"); pausa(1.5); sano("ritorno alla seduta")
+        XCTAssert(testo("1 serie fatte su").waitForExistence(timeout: 6), "la serie segnata dal video non è nella seduta"); foto("consiglio-8-seduta")
+        // la serie dopo: stesso disco nello stesso posto, nessuna domanda
+        riprendi(); XCTAssert(testo("Ho seguito lo stesso disco").waitForExistence(timeout: 90), "la seconda serie non si è misurata da sola"); pausa(1)
+        foto("consiglio-9-seconda"); XCTAssert(testo("Segna la serie: 82,5 kg").exists, "la seconda serie non ha il peso nuovo")
+        tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("fine")
+    }
+    private func riprendi() {
+        tocca(testo("Altre azioni: "), "Altre azioni"); tocca(app.buttons["Misura la velocità con un video"], "Misura la velocità con un video")
     }
     func testNavigazione() {
         apri("demo")

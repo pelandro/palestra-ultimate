@@ -21,7 +21,16 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
-## Velocità del bilanciere 0.74 (app nativa, da provare per prima)
+## Il consiglio dal video 0.75 (app nativa, da provare per primo)
+Provato solo nel simulatore, con una serie finta di velocità nota.
+
+- [ ] **Tutto il giro in seduta**: «⋯» → «Misura la velocità con un video» → riprendi → «Misura» → fatica → «Segna la serie» → «Usa … kg» → «Fine». Peso e ripetizioni nella seduta sono giusti.
+- [ ] **Seconda serie** con il telefono fermo allo stesso posto: la misura parte da sola. Se sposti il telefono, chiede di nuovo il disco.
+- [ ] **Il consiglio ha senso?** Prova una serie volutamente leggera (deve dire di salire o di segnare la fatica) e una dopo poco recupero (deve dire di recuperare).
+- [ ] **Quanto sale dritto**: una serie dritta e una con il bilanciere spinto apposta in avanti. La seconda si deve segnalare.
+- [ ] Per i primi 2–3 giorni con lo stesso peso il confronto è debole: è normale che dica di tenere.
+
+## Velocità del bilanciere 0.74 (app nativa)
 Il simulatore non ha la fotocamera: l'analisi è provata solo su filmati costruiti e su due filmati veri a 30 fotogrammi al secondo.
 
 - [ ] **Come riprendere**: telefono fermo, di lato al bilanciere, a circa 3 metri e all'altezza del movimento; il disco sempre intero nell'immagine; bilanciere fermo prima della prima ripetizione e dopo l'ultima.

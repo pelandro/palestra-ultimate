@@ -26,6 +26,8 @@ public struct Ripetizione: Codable, Equatable, Sendable {
     public var discesa: Double?, sosta: Double?
     /// Quanto si sposta avanti e indietro durante la salita.
     public var lato: Double
+    /// Quanto la strada di questa salita si stacca da quella tipica delle altre, nel punto peggiore. Serve almeno un terzetto di salite viste bene.
+    public var diversa: Double?
     /// Il punto più lento a metà salita: quota della corsa (0–1) e velocità. Nullo se la salita non ha un vero rallentamento.
     public var puntoLento: Double?, velocitaLenta: Double?
     /// Falso se in quel tratto il disco era coperto: si mostra la ripetizione, non i suoi numeri.
@@ -46,6 +48,8 @@ public struct MisuraBilanciere: Codable, Equatable, Sendable {
     public var scala: Double
     /// Incertezza tipica sulla velocità media di una ripetizione: scala e rumore, non gli errori di posizione del telefono.
     public var margine: Double
+    /// Il telefono sapeva dov'è la verticale: senza, «quanto sale dritto» non si può dire.
+    public var verticale: Bool?
 
     /// Calo dalla ripetizione più veloce all'ultima, come negli studi. Serve almeno due ripetizioni certe.
     public var calo: Double? {
@@ -111,6 +115,8 @@ public struct Analisi: Sendable {
                     certa: Double(nascosti) < 0.06 * Double(tratto.count) && !coperto[da] && !coperto[al]))
             fineScorsa = al
         }
+        let strade = salite.map { Self.strada(Array(x[$0.0...$0.1]), Array(y[$0.0...$0.1])) }; let viste = rip.indices.filter { rip[$0].certa }
+        if viste.count >= 3 { for i in viste { rip[i].diversa = Self.scarto(strade[i], viste.filter { $0 != i }.map { strade[$0] }) } }
 
         // qualità: ciò che si può controllare dal filmato, senza un riferimento
         var difetti: [MisuraBilanciere.Difetto] = [], gravi = 0;
@@ -131,7 +137,8 @@ public struct Analisi: Sendable {
         let s = max(0.012, min(0.05, cambio / 2)); let scatto = 0.5 / max(1, fps) / durata * vm  // l'inizio e la fine si sanno a metà fotogramma
         let margine = ((s * vm) * (s * vm) + (2 * resto / durata) * (2 * resto / durata) + scatto * scatto).squareRoot()
         misura = MisuraBilanciere(
-            ripetizioni: rip, qualita: gravi > 0 ? .scarsa : difetti.isEmpty ? .buona : .discreta, difetti: difetti, fps: fps, scala: scala, margine: margine)
+            ripetizioni: rip, qualita: gravi > 0 ? .scarsa : difetti.isEmpty ? .buona : .discreta, difetti: difetti, fps: fps, scala: scala, margine: margine,
+            verticale: inclinazione != nil)
     }
 
     private static func ordinati(_ c: [Campione]) -> [Campione] {
@@ -223,6 +230,20 @@ public struct Analisi: Sendable {
             primo = max(primo, v[i]); let calo = min(primo, dopo[i]) - v[i]; if calo > 0.1 * primo, calo > (meglio?.1 ?? 0) { meglio = (i, calo) }
         }
         return meglio.map { (v[$0.0], (y[$0.0] - fondo) / (cima - fondo)) } ?? (nil, nil)
+    }
+    /// Dov'è il bilanciere in orizzontale a 21 quote della salita, dal basso all'alto. Si parte sempre da zero: chi riparte un passo più avanti fa la stessa strada.
+    static func strada(_ x: [Double], _ y: [Double]) -> [Double] {
+        guard let fondo = y.first, let cima = y.last, cima > fondo else { return [] }; var k = 0
+        let p = (0...20).map { (q: Int) -> Double in
+            let h = fondo + (cima - fondo) * Double(q) / 20; while k + 1 < y.count, y[k] < h { k += 1 }; return x[k]
+        }
+        return p.map { $0 - p[0] }
+    }
+    /// Lo scarto più grande dalla strada tipica (mediana, quota per quota) delle altre.
+    static func scarto(_ s: [Double], _ altre: [[Double]]) -> Double {
+        s.indices.map { q in
+            let o = altre.map { $0[q] }.sorted(); return abs(s[q] - (o[(o.count - 1) / 2] + o[o.count / 2]) / 2)
+        }.max() ?? 0
     }
     static func discesa(_ y: [Double], _ v: [Double], _ fs: Double, da: Int, a: Int, corsa: Double) -> (Double?, Double?) {
         guard a > da + 4 else { return (nil, nil) }; var giu: (Int, Int)?; var i = a
