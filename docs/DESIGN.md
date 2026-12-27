@@ -340,6 +340,16 @@ Vale solo per `ios-nativa/` e **sopra le sezioni più vecchie**. Il principio: *
 
 **Avvisi.** Il colore d'attenzione solo quando c'è qualcosa da fare o da cui guardarsi; un dato che manca è un'informazione.
 
+## Velocità del bilanciere 0.74 (app nativa)
+
+**Prima quanto fidarsi, poi i numeri.** In cima ai risultati c'è la qualità della misura, con forma, colore e testo; i motivi stanno dietro «ⓘ». Una misura scarsa mostra il movimento e dice di non usarla per i confronti.
+
+**Tre numeri, poi il resto.** Più veloce, ultima, calo. Poi la ripresa con il percorso della ripetizione che si sta guardando (salita lime, discesa bianca: qui il lime è avanzamento), l'andamento e le ripetizioni: un tocco apre i dettagli e porta lì la ripresa.
+
+**Il disco si sceglie da vicino.** Un tocco sul disco, poi l'immagine si avvicina da sola: cerchio da trascinare, pallino per la grandezza, «−» e «+». Il pulsante principale è uno: «Misura».
+
+**Velocità** sempre con due decimali e «m/s»; «più veloce» e «più lenta», mai «meglio» o «peggio».
+
 ## Revisione 0.72 e 0.73 (app nativa)
 
 **Prima la risposta.** Progressi apre con una frase, il suo numero e un grafico (`evidenza`); il resto sta in «Altri dati». Il Calendario apre sulla settimana; mese ed elenco a un tocco.

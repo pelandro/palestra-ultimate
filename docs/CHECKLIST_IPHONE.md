@@ -21,7 +21,20 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
-## Novità 0.70–0.73 (app nativa, da provare per prime)
+## Velocità del bilanciere 0.74 (app nativa, da provare per prima)
+Il simulatore non ha la fotocamera: l'analisi è provata solo su filmati costruiti e su due filmati veri a 30 fotogrammi al secondo.
+
+- [ ] **Come riprendere**: telefono fermo, di lato al bilanciere, a circa 3 metri e all'altezza del movimento; il disco sempre intero nell'immagine; bilanciere fermo prima della prima ripetizione e dopo l'ultima.
+- [ ] In alto si legge **240 al secondo** (o 120 con poca luce). Il file si vede nel verso giusto, sia con il telefono dritto sia di lato.
+- [ ] **In seduta**: «⋯» dell'esercizio → «Misura la velocità con un video». Carico già scritto, recupero che continua, numeri sotto le serie al ritorno.
+- [ ] **Scelta del disco**: il cerchio si appoggia sul bordo esterno; trascinarlo e allargarlo è comodo con una mano.
+- [ ] **Quanto ci mette** a misurare una serie di 20–30 secondi, e se il telefono scalda.
+- [ ] **Controllo con il metro**: misura con un metro quanto sale il bilanciere e confronta con «Salita». Se sbaglia di più di 2–3 cm, controlla il diametro del disco.
+- [ ] **Ripetibilità**: due riprese della stessa serie leggera, o due misure dello stesso filmato, danno quasi gli stessi numeri.
+- [ ] Un disco da 45 cm va bene; con dischi più piccoli scegli il diametro giusto.
+- [ ] «Tieni una copia leggera» riduce il file e i numeri restano.
+
+## Novità 0.70–0.73 (app nativa)
 Guardate solo nel simulatore, che non ha fotocamera, Face ID né permessi veri di Salute.
 
 - [ ] **Filmati**: pagina di un esercizio → «La tua tecnica». Riprendi con il telefono dritto e poi appoggiato di lato: il video si vede nel verso giusto. Prova «Tra 5 s», la fotocamera davanti, la musica accesa (non deve fermarsi). Con due riprese, «Insieme» le fa partire nello stesso momento.
