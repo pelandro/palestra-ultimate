@@ -57,7 +57,10 @@ enum Misuratore {
         let profilo: Profilo, cerchio: Cerchio?, diametro: Double, scheda: SchedaRipresa, dal: Double
     }
     struct Esito: Sendable {
-        var bilanciere: MisuraBilanciere?, corpo: MisuraCorpo?, curve: CurveRipresa, lavoro: SchedaRipresa.Lavoro
+        let bilanciere: MisuraBilanciere?
+        let corpo: MisuraCorpo?
+        let curve: CurveRipresa
+        let lavoro: SchedaRipresa.Lavoro
     }
     /// Il riconoscitore del corpo. Uno solo per tutta l'app: si cambia qui.
     static func stimatore() -> StimatorePosa {
