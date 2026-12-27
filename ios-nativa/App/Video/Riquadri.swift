@@ -5,6 +5,8 @@ import SwiftUI
 /// Che cosa fare adesso: una frase sola, il perché a un tocco e i comandi della serie. Il testo e i pesi arrivano dalle regole dell'app.
 struct ConsiglioVelocita: View {
     let esito: Json
+    /// Che cosa si è contato: apre la scheda quando non c'è un consiglio sul peso, perché senza bilanciere non c'è la velocità.
+    var contate: String?
     let fai: (String, Json) -> Void
     @State private var perche = false
     private var c: Json { esito["consiglio"] }
@@ -21,28 +23,36 @@ struct ConsiglioVelocita: View {
     var body: some View {
         let segna = esito["segna"].testo, applica = c["applica"].testo
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Image(systemName: simbolo).foregroundStyle(Color.gym).accessibilityHidden(true)
-                Text(c["titolo"].testo ?? "").foregroundStyle(Color.testo)
-            }.font(.title2.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("consiglio")
-            Text(c["testo"].testo ?? "").font(.body).foregroundStyle(Color.testo).fixedSize(horizontal: false, vertical: true)
-            ForEach(c["altro"].testi, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Color.testo2).fixedSize(horizontal: false, vertical: true) }
+            if c.esiste {
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    Image(systemName: simbolo).foregroundStyle(Color.gym).accessibilityHidden(true)
+                    Text(c["titolo"].testo ?? "").foregroundStyle(Color.testo)
+                }.font(.title2.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("consiglio")
+                Text(c["testo"].testo ?? "").font(.body).foregroundStyle(Color.testo).fixedSize(horizontal: false, vertical: true)
+                ForEach(c["altro"].testi, id: \.self) {
+                    Text($0).font(.subheadline).foregroundStyle(Color.testo2).fixedSize(horizontal: false, vertical: true)
+                }
+            } else if let contate {
+                Text(contate).font(.title2.bold()).foregroundStyle(Color.testo).accessibilityAddTraits(.isHeader)
+            }
             if esito["sforzo"].esiste { sforzo(esito["sforzo"]) }
             if let segna { Button(segna, systemImage: "checkmark") { fai("segna", .nullo) }.buttonStyle(StilePulsante(stile: "principale")) }
             if let applica { Button(applica) { fai("applica", .nullo) }.buttonStyle(StilePulsante(stile: segna == nil ? "principale" : "secondario")) }
             if let r = c["recupero"].testo { Button(r, systemImage: "timer") { fai("recupero", .nullo) }.buttonStyle(StilePulsante(stile: "secondario")) }
-            HStack(spacing: 18) {
-                if !c["dati"].testi.isEmpty {
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) { perche.toggle() }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text("Perché?"); Image(systemName: "chevron.down").font(.caption.weight(.semibold)).rotationEffect(.degrees(perche ? 180 : 0))
-                        }
-                    }.accessibilityValue(perche ? "aperto" : "chiuso")
-                }
-                if c["annulla"].acceso { Button("Torna al peso di prima") { fai("annulla", .nullo) } }
-            }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false))
+            if c.esiste {
+                HStack(spacing: 18) {
+                    if !c["dati"].testi.isEmpty {
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) { perche.toggle() }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text("Perché?"); Image(systemName: "chevron.down").font(.caption.weight(.semibold)).rotationEffect(.degrees(perche ? 180 : 0))
+                            }
+                        }.accessibilityValue(perche ? "aperto" : "chiuso")
+                    }
+                    if c["annulla"].acceso { Button("Torna al peso di prima") { fai("annulla", .nullo) } }
+                }.buttonStyle(StilePulsante(stile: "testo", piccolo: true, largo: false))
+            }
             if perche {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(c["dati"].testi, id: \.self) { d in
@@ -96,9 +106,9 @@ struct FasciaVelocita: View {
                 }.frame(maxHeight: .infinity)
             }.frame(height: 24).accessibilityHidden(true)
             ACapo(spazio: 12) {
-                segno(Circle().fill(Color.testo), "Tu adesso \(Velocita.due(v))")
-                if let solito { segno(Capsule().fill(Color.testo2).frame(width: 3), "Il tuo solito \(Velocita.due(solito))") }
-                segno(Capsule().fill(Color.anelloGym.opacity(0.45)), "Media per \(f["scopo"].testo ?? "lo scopo") \(Velocita.due(da))–\(Velocita.due(a))")
+                segno(Circle().fill(Color.testo), "Tu adesso \(Cifre.due(v))")
+                if let solito { segno(Capsule().fill(Color.testo2).frame(width: 3), "Il tuo solito \(Cifre.due(solito))") }
+                segno(Capsule().fill(Color.anelloGym.opacity(0.45)), "Media per \(f["scopo"].testo ?? "lo scopo") \(Cifre.due(da))–\(Cifre.due(a))")
             }
         }.accessibilityElement(children: .combine)
     }
@@ -109,12 +119,12 @@ struct FasciaVelocita: View {
     }
 }
 
-/// Come si è mosso il bilanciere: ogni voce è regolare o da guardare, con che cosa provare.
-struct EsecuzioneBilanciere: View {
-    let e: Json
+/// Come si sono mossi il corpo e il bilanciere: ogni voce è regolare, da guardare (con che cosa provare) o solo un dato.
+struct VociMovimento: View {
+    let voci: [Json]
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(e["voci"].lista.enumerated()), id: \.offset) { i, v in
+            ForEach(Array(voci.enumerated()), id: \.offset) { i, v in
                 if i > 0 { Divider() }
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: simbolo(v["stato"].testo)).foregroundStyle(colore(v["stato"].testo)).font(.body.weight(.semibold)).frame(width: 24)
@@ -187,21 +197,21 @@ struct StradeBilanciere: View {
 }
 
 /// Il fotogramma da cui parte ogni salita: nello squat e nella panca è il punto più basso. La posizione del corpo la guarda l'utente.
-struct PartenzeBilanciere: View {
-    let url: URL, ripetizioni: [Ripetizione], vai: (Double) -> Void
+struct PartenzeSalite: View {
+    let url: URL, istanti: [Double], vai: (Double) -> Void
     @State private var quadri: [Double: CGImage] = [:]
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("La partenza di ogni salita").font(.subheadline.weight(.semibold))
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    ForEach(Array(ripetizioni.enumerated()), id: \.element.inizio) { i, r in
+                    ForEach(Array(istanti.enumerated()), id: \.element) { i, t in
                         Button {
-                            vai(r.inizio)
+                            vai(t)
                         } label: {
                             // il fotogramma riempie il riquadro e avanza ai lati: sta in un livello a parte, o si porterebbe fuori anche il numero
                             Color.superficie2.frame(width: 112, height: 168).overlay {
-                                if let q = quadri[r.inizio] { Image(decorative: q, scale: 1).resizable().scaledToFill() }
+                                if let q = quadri[t] { Image(decorative: q, scale: 1).resizable().scaledToFill() }
                             }.clipShape(RoundedRectangle(cornerRadius: Misura.interno, style: .continuous)).overlay(alignment: .topLeading) {
                                 Text("\(i + 1)").font(.footnote.weight(.bold)).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(.black.opacity(0.55), in: Capsule()).padding(6)
@@ -213,14 +223,38 @@ struct PartenzeBilanciere: View {
             Text("Confronta la prima e l'ultima: profondità, schiena, ginocchia. Toccane una per vederla nella ripresa.").font(.footnote).foregroundStyle(
                 Color.testo2)
         }.carta()
-            .task(id: ripetizioni.count) {
+            .task(id: istanti.count) {
                 let g = AVAssetImageGenerator(asset: AVURLAsset(url: url)); g.appliesPreferredTrackTransform = true;
                 g.maximumSize = CGSize(width: 520, height: 520)
                 g.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 60); g.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 60)
-                for r in ripetizioni.prefix(20) where quadri[r.inizio] == nil {
+                for t in istanti.prefix(20) where quadri[t] == nil {
                     if Task.isCancelled { return }
-                    if let i = try? await g.image(at: CMTime(seconds: r.inizio, preferredTimescale: 600)).image { quadri[r.inizio] = i }
+                    if let i = try? await g.image(at: CMTime(seconds: t, preferredTimescale: 600)).image { quadri[t] = i }
                 }
             }
     }
+}
+
+/// Quanto ci si può fidare di ogni gruppo di misure. Forma, colore e parola dicono la stessa cosa.
+struct Affidabilita: View {
+    let gruppi: [Json]
+    var body: some View {
+        ForEach(Array(gruppi.enumerated()), id: \.offset) { _, g in
+            let s = g["stato"].testo
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: Self.simbolo(s)).foregroundStyle(Self.colore(s)).font(.body.weight(.semibold)).frame(width: 24).padding(.top, 1)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(g["titolo"].testo ?? "").font(.body.weight(.semibold)); Spacer(minLength: 8)
+                        Text(g["dice"].testo ?? "").font(.subheadline.weight(.semibold)).foregroundStyle(Self.colore(s))
+                    }
+                    if let p = g["perche"].testo { Text(p).font(.subheadline).foregroundStyle(Color.testo2) }
+                    if let m = g["migliora"].testo { Text(m).font(.subheadline) }
+                }.fixedSize(horizontal: false, vertical: true)
+            }.accessibilityElement(children: .combine)
+        }
+    }
+    static func simbolo(_ s: String?) -> String { s == "misurata" ? "checkmark.circle.fill" : s == "stimata" ? "circle.lefthalf.filled" : "minus.circle" }
+    static func colore(_ s: String?) -> Color { s == "misurata" ? .positivo : s == "stimata" ? .parziale : .testo2 }
 }

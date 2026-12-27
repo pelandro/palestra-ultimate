@@ -30,6 +30,17 @@ public struct Ripetizione: Codable, Equatable, Sendable {
     public var diversa: Double?
     /// Il punto più lento a metà salita: quota della corsa (0–1) e velocità. Nullo se la salita non ha un vero rallentamento.
     public var puntoLento: Double?, velocitaLenta: Double?
+    // dalla 0.76: facoltativi, le misure più vecchie non li hanno
+    /// Discesa: velocità media e più alta verso il basso, in metri al secondo e sempre positive.
+    public var giuMedia: Double?, giuPicco: Double?
+    /// Media lungo la strada vera (anche avanti e indietro), non solo in verticale: è uguale o più alta di `media`.
+    public var lungo: Double?
+    /// Dove finisce in orizzontale rispetto a dove era partita la salita, con il segno dell'immagine (positivo = destra).
+    public var deriva: Double?
+    /// L'accelerazione verticale più alta della salita, in metri al secondo quadrato. Amplifica il rumore: il motore la usa solo a tanti fotogrammi.
+    public var spintaMassima: Double?
+    /// La zona di fatica: dal primo picco di velocità al punto lento, in parti della corsa (0–1). C'è solo se c'è il punto lento.
+    public var zonaDa: Double?
     /// Falso se in quel tratto il disco era coperto: si mostra la ripetizione, non i suoi numeri.
     public var certa: Bool
     public var salita: Double { fine - inizio }
@@ -78,7 +89,7 @@ public struct Analisi: Sendable {
         let mosso = sfondo.map { hypot($0.x, $0.y) }.max() ?? 0; let rp = c.map(\.disco.raggioY).sorted()[c.count / 2]
         if mosso > max(2.5, 0.02 * rp), sfondo.count > 3 {
             let t = c.map(\.tempo);
-            let sx = Self.ricampiona(sfondo.map(\.tempo), sfondo.map(\.x), t), sy = Self.ricampiona(sfondo.map(\.tempo), sfondo.map(\.y), t)
+            let sx = Segnale.ricampiona(sfondo.map(\.tempo), sfondo.map(\.x), t), sy = Segnale.ricampiona(sfondo.map(\.tempo), sfondo.map(\.y), t)
             for i in c.indices { c[i].disco.x -= sx[i]; c[i].disco.y -= sy[i] }
         }
         let buoni = c.filter { !$0.perso };
@@ -89,10 +100,10 @@ public struct Analisi: Sendable {
         // passo costante, sugli orari veri; i buchi si uniscono con una curva e si segnano
         let fs = min(240, max(60, fps)); let n = Int((ultimo - primo) * fs) + 1
         let t = (0..<n).map { primo + Double($0) / fs }
-        var y = Self.ricampiona(buoni.map(\.tempo), buoni.map { $0.disco.y * scala }, t),
-            x = Self.ricampiona(buoni.map(\.tempo), buoni.map { $0.disco.x * scala }, t)
-        let grezza = y; y = Self.filtra(y, fs, min(Self.taglio, fps * 0.36)); x = Self.filtra(x, fs, min(Self.taglio, fps * 0.36))
-        let v = Self.derivata(y, fs), a = Self.derivata(v, fs)
+        var y = Segnale.ricampiona(buoni.map(\.tempo), buoni.map { $0.disco.y * scala }, t),
+            x = Segnale.ricampiona(buoni.map(\.tempo), buoni.map { $0.disco.x * scala }, t)
+        let grezza = y; y = Segnale.filtra(y, fs, min(Self.taglio, fps * 0.36)); x = Segnale.filtra(x, fs, min(Self.taglio, fps * 0.36))
+        let v = Segnale.derivata(y, fs), a = Segnale.derivata(v, fs)
         var coperto = [Bool](repeating: false, count: n); var k = 0
         for i in 0..<n {  // coperto se il fotogramma buono più vicino è lontano
             while k + 1 < buoni.count, buoni[k + 1].tempo <= t[i] { k += 1 }
@@ -104,14 +115,18 @@ public struct Analisi: Sendable {
         for (da, al) in salite {
             let d = Double(al - da) / fs, corsa = y[al] - y[da]; var spinta = al
             for i in da...al where v[i] > 0 && a[i] <= -Self.gravita && i > da + (al - da) / 4 { spinta = i; break }
-            let tratto = da...al; let (lento, quota) = Self.puntoLento(Array(v[tratto]), Array(y[tratto]))
-            let (discesa, sosta) = Self.discesa(y, v, fs, da: fineScorsa, a: da, corsa: corsa)
+            let tratto = da...al; let (lento, quota, zona) = Self.puntoLento(Array(v[tratto]), Array(y[tratto]))
+            let giu = Self.discesa(y, v, fs, da: fineScorsa, a: da, corsa: corsa)
+            let discesa = giu.map { Double($0.1 - $0.0) / fs }, sosta = giu.map { Double(da - $0.1) / fs }
             let nascosti = coperto[tratto].reduce(0) { $0 + ($1 ? 1 : 0) }
+            var strada = 0.0; for i in da..<al { strada += hypot(x[i + 1] - x[i], y[i + 1] - y[i]) }
             rip.append(
                 Ripetizione(
                     inizio: t[da], fine: t[al], media: corsa / d, picco: v[tratto].max()!, propulsiva: (y[spinta] - y[da]) / (Double(max(1, spinta - da)) / fs),
                     corsa: corsa,
                     discesa: discesa, sosta: sosta, lato: x[tratto].max()! - x[tratto].min()!, puntoLento: quota, velocitaLenta: lento,
+                    giuMedia: giu.map { (y[$0.0] - y[$0.1]) / (Double(max(1, $0.1 - $0.0)) / fs) }, giuPicco: giu.map { -v[$0.0...$0.1].min()! },
+                    lungo: strada / d, deriva: x[al] - x[da], spintaMassima: a[tratto].max()!, zonaDa: zona,
                     certa: Double(nascosti) < 0.06 * Double(tratto.count) && !coperto[da] && !coperto[al]))
             fineScorsa = al
         }
@@ -145,47 +160,9 @@ public struct Analisi: Sendable {
         var o: [Campione] = []; for k in c.sorted(by: { $0.tempo < $1.tempo }) where k.tempo > (o.last?.tempo ?? -1e9) + 1e-5 { o.append(k) }; return o
     }
 
-    /// Curva di Hermite tra gli orari veri: esatta sui fotogrammi, morbida in mezzo.
-    static func ricampiona(_ t: [Double], _ v: [Double], _ dove: [Double]) -> [Double] {
-        let n = t.count; var m = [Double](repeating: 0, count: n)
-        for i in 0..<n { let a = max(0, i - 1), b = min(n - 1, i + 1); m[i] = (v[b] - v[a]) / (t[b] - t[a]) }
-        var k = 0
-        return dove.map { q in
-            while k + 2 < n, t[k + 1] <= q { k += 1 }
-            if q <= t[0] { return v[0] }; if q >= t[n - 1] { return v[n - 1] }
-            let h = t[k + 1] - t[k], u = (q - t[k]) / h, u2 = u * u, u3 = u2 * u
-            let a: Double = (2 * u3 - 3 * u2 + 1) * v[k], b: Double = (u3 - 2 * u2 + u) * h * m[k], c: Double = (3 * u2 - 2 * u3) * v[k + 1],
-                d: Double = (u3 - u2) * h * m[k + 1]
-            return a + b + c + d
-        }
-    }
-    /// Butterworth di secondo ordine avanti e indietro: quarto ordine, nessun ritardo. Ai bordi il segnale si prolunga a specchio.
-    static func filtra(_ v: [Double], _ fs: Double, _ fc: Double) -> [Double] {
-        let giusto = min(fs * 0.45, fc / pow(2.0.squareRoot() - 1, 0.25)); let w = tan(.pi * giusto / fs), k = 2.0.squareRoot() * w, n = 1 + k + w * w
-        let b0 = w * w / n, b1 = 2 * b0, a1 = 2 * (w * w - 1) / n, a2 = (1 - k + w * w) / n
-        let m = min(v.count - 1, Int(fs / 2)); let ultimo = v.count - 1
-        var p: [Double] = []; p.reserveCapacity(v.count + 2 * m)
-        for i in stride(from: m, through: 1, by: -1) { p.append(2 * v[0] - v[i]) }
-        p += v; for i in 1...m { p.append(2 * v[ultimo] - v[ultimo - i]) }
-        func passa(_ s: [Double]) -> [Double] {
-            var o = s, x1 = s[0], x2 = s[0], y1 = s[0], y2 = s[0]
-            for i in 0..<s.count {
-                var y: Double = b0 * s[i]; y += b1 * x1; y += b0 * x2; y -= a1 * y1; y -= a2 * y2; x2 = x1; x1 = s[i]; y2 = y1; y1 = y; o[i] = y
-            }
-            return o
-        }
-        return Array(passa(passa(p).reversed()).reversed()[m..<(m + v.count)])
-    }
-    static func derivata(_ y: [Double], _ fs: Double) -> [Double] {
-        let n = y.count;
-        return (0..<n).map { (i: Int) -> Double in
-            let a = max(0, i - 1), b = min(n - 1, i + 1); return (y[b] - y[a]) * fs / Double(b - a)
-        }
-    }
-
     /// Le salite vere: più veloci della soglia, lunghe almeno 10 cm. Un quasi arresto a metà (la ripetizione più dura) non le spezza; un tratto
     /// lentissimo in testa o in coda (il bilanciere che oscilla da fermi) non le allunga; le salite molto più corte delle altre non contano
-    /// (stacco dai supporti, risalita dopo la presa in una girata).
+    /// (stacco dai supporti, risalita dopo la presa in una girata), a meno che non siano ripetizioni incomplete.
     static func salite(_ y: [Double], _ v: [Double], _ fs: Double) -> [(Int, Int)] {
         var f: [(Int, Int)] = []; var i = 0
         while i < v.count {
@@ -219,17 +196,24 @@ public struct Analisi: Sendable {
         // una salita già cominciata, o non ancora finita, quando il filmato inizia o finisce non si può misurare
         u = u.filter { v[max(0, $0.0 - 1)] <= soglia * 1.5 || $0.0 > 2 }.filter { $0.1 < v.count - 3 }.filter { $0.0 > 2 }
         let corse = u.map { y[$0.1] - y[$0.0] }.sorted(); guard corse.count > 1 else { return u }
-        let tipica = corse[corse.count - 1 - (corse.count - 1) / 4]; return u.filter { y[$0.1] - y[$0.0] >= 0.6 * tipica }
+        let tipica = corse[corse.count - 1 - (corse.count - 1) / 4]
+        return u.enumerated().filter { k, s in
+            let c = y[s.1] - y[s.0]; if c >= 0.6 * tipica { return true }
+            // una ripetizione incompleta si conta lo stesso, e si vedrà che è corta: torna dove era partita, dopo essere scesa di altrettanto
+            let da = k > 0 ? u[k - 1].1 : 0; return c >= 0.4 * tipica && abs(y[da...s.0].max()! - y[s.1]) < 0.25 * c
+        }.map(\.element)
     }
     /// Il minimo tra due massimi: la zona in cui la salita rallenta davvero (almeno un decimo sotto il primo massimo).
-    static func puntoLento(_ v: [Double], _ y: [Double]) -> (Double?, Double?) {
-        guard v.count > 8, let cima = y.last, let fondo = y.first, cima > fondo else { return (nil, nil) }
+    /// Restituisce velocità, quota del minimo e quota del primo picco (dove comincia la zona di fatica).
+    static func puntoLento(_ v: [Double], _ y: [Double]) -> (Double?, Double?, Double?) {
+        guard v.count > 8, let cima = y.last, let fondo = y.first, cima > fondo else { return (nil, nil, nil) }
         var meglio: (Int, Double)?; var primo = 0.0; var dopo = [Double](repeating: 0, count: v.count); var m = 0.0
         for i in stride(from: v.count - 1, through: 0, by: -1) { m = max(m, v[i]); dopo[i] = m }
         for i in 0..<v.count {
             primo = max(primo, v[i]); let calo = min(primo, dopo[i]) - v[i]; if calo > 0.1 * primo, calo > (meglio?.1 ?? 0) { meglio = (i, calo) }
         }
-        return meglio.map { (v[$0.0], (y[$0.0] - fondo) / (cima - fondo)) } ?? (nil, nil)
+        guard let m = meglio?.0, let p = v[...m].indices.max(by: { v[$0] < v[$1] }) else { return (nil, nil, nil) }
+        return (v[m], (y[m] - fondo) / (cima - fondo), (y[p] - fondo) / (cima - fondo))
     }
     /// Dov'è il bilanciere in orizzontale a 21 quote della salita, dal basso all'alto. Si parte sempre da zero: chi riparte un passo più avanti fa la stessa strada.
     static func strada(_ x: [Double], _ y: [Double]) -> [Double] {
@@ -245,12 +229,13 @@ public struct Analisi: Sendable {
             let o = altre.map { $0[q] }.sorted(); return abs(s[q] - (o[(o.count - 1) / 2] + o[o.count / 2]) / 2)
         }.max() ?? 0
     }
-    static func discesa(_ y: [Double], _ v: [Double], _ fs: Double, da: Int, a: Int, corsa: Double) -> (Double?, Double?) {
-        guard a > da + 4 else { return (nil, nil) }; var giu: (Int, Int)?; var i = a
+    /// La discesa che precede una salita: indici di inizio e fine. Nulla se non c'è, o se finisce molto prima.
+    static func discesa(_ y: [Double], _ v: [Double], _ fs: Double, da: Int, a: Int, corsa: Double) -> (Int, Int)? {
+        guard a > da + 4 else { return nil }; var i = a
         while i > da {
             guard v[i] < -soglia else { i -= 1; continue }; var j = i; while j - 1 > da, v[j - 1] < -soglia { j -= 1 }
-            if y[j] - y[i] > 0.5 * corsa { giu = (j, i); break }; i = j - 1
+            if y[j] - y[i] > 0.5 * corsa { return Double(a - i) / fs < 6 ? (j, i) : nil }; i = j - 1
         }
-        guard let g = giu, Double(a - g.1) / fs < 6 else { return (nil, nil) }; return (Double(g.1 - g.0) / fs, Double(a - g.1) / fs)
+        return nil
     }
 }

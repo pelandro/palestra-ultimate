@@ -9,6 +9,8 @@ public struct Livella: Sendable {
     let cx: Double, cy: Double, f: Double
     // le tre direzioni del mondo viste dalla fotocamera: destra, giù, avanti
     let d: Vettore, g: Vettore, a: Vettore
+    /// Lunghezza focale in pixel, se l'angolo dell'obiettivo è noto davvero: serve a sapere quanto è lontano un oggetto di misura nota.
+    public let fuoco: Double?
     /// Di quanto il telefono guarda in su o in giù, in gradi. Nullo se non si sa.
     public let beccheggio: Double?
     /// Quanto è storto rispetto all'orizzonte, in gradi (0–45). Nullo se non si sa.
@@ -20,6 +22,7 @@ public struct Livella: Sendable {
         cx = Double(larghezza - 1) / 2; cy = Double(altezza - 1) / 2
         let conosce = campo.map { $0 > 20 && $0 < 120 } ?? false
         f = conosce ? Double(larghezza) / 2 / tan(campo! * .pi / 360) : Double(max(larghezza, altezza)) * 0.75
+        fuoco = conosce ? f : nil
         if conosce, let q = gravita, let v = Vettore(q.x, q.y, q.z).unitario, abs(v.z) < 0.8 {
             let avanti = Vettore(-v.z * v.x, -v.z * v.y, 1 - v.z * v.z).unitario!
             g = v; a = avanti; d = v.per(avanti); beccheggio = asin(max(-1, min(1, -v.z))) * 180 / .pi

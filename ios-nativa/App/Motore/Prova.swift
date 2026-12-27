@@ -4,6 +4,7 @@
     import Nucleo
     import os
     import UIKit
+    import Visione
 
     /// Solo nelle build di prova: le prove di interfaccia aprono l'app con dati inventati (motore/prove/dati.mjs), mai con quelli dell'utente.
     @MainActor enum Prova {
@@ -14,7 +15,8 @@
             if e["ANIMAZIONI"] == "no" { UIView.setAnimationsEnabled(false) }
             if modo == "resta" { return }
             try a.sostituisci(record: "[]"); try a.annota(Migrazione.nota, "prova"); Luoghi.pulisci()
-            if e["FILMATI"] == "si" { await filmati("back_squat") }; if e["RIPRESA"] == "si" { ripresa = await gira([0.75, 0.78, 0.8, 0.95], storta: 0.06) }
+            if e["FILMATI"] == "si" { posa = CorpoFinto([0.8, 1.1]); await filmati("back_squat") }
+            if e["RIPRESA"] == "si" { let s = [0.75, 0.78, 0.8, 0.95]; posa = CorpoFinto(s); ripresa = await gira(s, storta: 0.06) }
             guard modo != "vuoto", let f = e["DATI"], let testo = try? String(contentsOfFile: f, encoding: .utf8) else { return }
             let dati = try Json(leggi: testo)
             let record = Json.lista(dati.oggetto.flatMap { s, v in v.lista.map { ["store": .testo(s), "id": $0["id"], "json": .testo($0.scritto)] } }).scritto
@@ -27,6 +29,33 @@
         }
     }
     extension Prova {
+        /// Al posto di Vision, che nel simulatore non vede una figura disegnata: dice dove stanno le articolazioni nella stessa scena. Prova la
+        /// strada dai punti alle osservazioni, **non** quanto è bravo il riconoscitore (docs/ANALISI_VIDEO.md).
+        nonisolated(unsafe) private(set) static var posa: StimatorePosa?
+        final class CorpoFinto: StimatorePosa {
+            let nome = "prova"; private let salite: [Double]
+            init(_ s: [Double]) { salite = s }
+            func persone(_ b: CVPixelBuffer, orientamento: CGImagePropertyOrientation, vista: CGSize, tempo: Double) throws -> [Posa] {
+                var p: [PuntoCorpo: PuntoVisto] = [:]; let k = Double(vista.height) / 1280
+                for (nome, q) in Prova.corpo(sceso: Prova.sceso(tempo, salite)) {
+                    for (lato, dx) in [("S", -4.0), ("D", 4.0)] {
+                        PuntoCorpo(rawValue: nome + lato).map { p[$0] = PuntoVisto(x: (q.x + dx) * k, y: (1280 - q.y) * k, fiducia: lato == "D" ? 0.9 : 0.7) }
+                    }
+                }
+                return [Posa(tempo: tempo, punti: p)]
+            }
+        }
+        /// Le articolazioni di chi fa squat sotto quel bilanciere, in pixel con l'origine in basso: piede fermo, tibia che va avanti fino a 30°,
+        /// spalla sotto il bilanciere; l'anca sta dove la mettono le lunghezze di femore (37 cm) e busto (45 cm).
+        nonisolated static func corpo(sceso: Double) -> [(String, CGPoint)] {
+            let a = 30 * sceso / 0.5 * .pi / 180, kx = 0.39 * sin(a), ky = 0.39 * cos(a), sy = 1.205 - sceso, dx = -kx, dy = sy - ky
+            let d = min(0.8199, hypot(dx, dy)), q = acos(max(-1, min(1, (0.37 * 0.37 + d * d - 0.45 * 0.45) / (2 * 0.37 * d)))), v = atan2(dy, dx) + q
+            let ax = kx + 0.37 * cos(v), ay = ky + 0.37 * sin(v)
+            return [
+                ("caviglia", 0, 0), ("ginocchio", kx, ky), ("anca", ax, ay), ("spalla", 0, sy), ("gomito", -0.12, sy - 0.2), ("polso", 0.02, sy),
+                ("punta", 0.17, -0.06)
+            ].map { (n: String, x: Double, y: Double) in (n, CGPoint(x: 360 + x / 0.225 * 120, y: 258 + y / 0.225 * 120)) }
+        }
         /// Al posto della fotocamera, che il simulatore non ha: una serie di squat finta, che «Riprendi» usa come se fosse appena girata.
         private(set) static var ripresa: URL?
         static func finta() -> (URL, SchedaRipresa)? {
@@ -76,7 +105,7 @@
             i.markAsFinished(); await w.finishWriting(); return u
         }
         /// Quanto è sceso il bilanciere, in metri: in piedi un secondo, poi giù in 1,2, fermo 0,2, su nel tempo indicato, fermo 0,8.
-        private static func sceso(_ t: Double, _ salite: [Double]) -> Double {
+        nonisolated static func sceso(_ t: Double, _ salite: [Double]) -> Double {
             func morbido(_ x: Double) -> Double { let q = max(0, min(1, x)); return q * q * q * (10 - 15 * q + 6 * q * q) }
             var da = 1.0
             for s in salite {
@@ -95,6 +124,11 @@
                 c.fill(CGRect(x: 80 * k, y: 330 + 97 * (k % 5), width: 62, height: 180 + 40 * (k % 3)))
             }
             tondo(630, 290, 70, 0.2); tondo(630, 290, 16, 0.6)
+            let p = Dictionary(uniqueKeysWithValues: corpo(sceso: sceso)); c.setLineCap(.round); c.setLineJoin(.round)
+            for (nomi, largo, grigio) in [(["caviglia", "punta"], 34.0, 0.15), (["caviglia", "ginocchio", "anca"], 62, 0.24), (["anca", "spalla"], 96, 0.7)] {
+                c.setStrokeColor(gray: grigio, alpha: 1); c.setLineWidth(largo); c.addLines(between: nomi.compactMap { p[$0] }); c.strokePath()
+            }
+            if let s = p["spalla"] { tondo(s.x + 26, s.y + 118, 52, 0.72) }
             let y = 900 - sceso * 120 / 0.225, x = 360 + avanti * 120 / 0.225; tondo(x, y, 120, 0.12); tondo(x, y, 112, 0.2); tondo(x, y, 76, 0.5)
             tondo(x, y, 72, 0.22); tondo(x, y, 38, 0.34)
             c.setFillColor(gray: 0.85, alpha: 1)

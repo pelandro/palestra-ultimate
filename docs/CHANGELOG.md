@@ -1,5 +1,15 @@
 # Cronologia delle modifiche
 
+## 0.76.0
+
+- **Analisi della serie, non solo del bilanciere**: dal video l'app segue anche il corpo. Di lato dice quanto pieghi ginocchia e anche, quanto si inclina il busto, quanto scendi e se cambia durante la serie; da davanti se bacino e ginocchia si spostano di lato. Sono stime da una fotocamera sola: si scrivono «circa», di cinque gradi in cinque.
+- **Quanto fidarsi, misura per misura**: misurata, stimata o non disponibile, con il perché e come rifare la ripresa. Se una parte è coperta manca solo quella, il resto rimane.
+- **Più esercizi**: oltre a bilanciere e trap bar, anche manubri, corpo libero e alcune macchine. Senza un disco di misura nota si contano ripetizioni e tempi e si guarda il movimento: mai metri inventati. Maniglie alte e basse, bilanciere alto e basso si scelgono e non si confrontano tra loro.
+- **La fotocamera ti guida**: prima di partire controlla che il telefono sia fermo, dritto e con luce, e che ti si veda bene, di lato o da davanti. Un avviso per volta, leggibile da lontano.
+- **Video con sopra ciò che si è misurato**: scheletro, angoli e percorso si accendono e si spengono; rallentatore, un fotogramma per volta, una ripetizione per volta, grafico che scorre insieme.
+- **Il video è tuo**: tienilo, alleggeriscilo, elimina solo il video tenendo i risultati, o elimina tutto. Resta sul telefono.
+- L'app non ricava dal video un massimale, un rischio, gradi di valgo o carichi sulle articolazioni, e il movimento del corpo non cambia mai il peso consigliato.
+
 ## 0.75.0
 
 - **Il video ora consiglia il peso**: misurata una serie, l'app dice se salire, scendere, tenere o recuperare di più, con il perché. Mette insieme ripetizioni, fatica, velocità rispetto al tuo solito e scopo della serie (forza, massa, esplosività), e propone solo quando gli indizi non si contraddicono. Un passo alla volta, solo per le serie rimaste di oggi, con un tocco e «Torna al peso di prima».

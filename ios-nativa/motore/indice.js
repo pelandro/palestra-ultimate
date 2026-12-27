@@ -26,7 +26,7 @@ import * as garmin from './pagine/garmin.js';
 import { settimana as riepilogoSettimana } from './pagine/settimana.js';
 import { importa } from './pagine/importa.js';
 import { carica, fuoriDallApp, emergenza } from './pagine/sedutaMosse.js';
-import { esitoVelocita } from './pagine/velocitaEsito.js';
+import { esitoAnalisi } from './pagine/analisi.js';
 
 // Stesse vie della PWA (public/js/main.js), nello stesso ordine: vince la prima che corrisponde.
 export const ROTTE = [
@@ -183,12 +183,12 @@ g.Palestra = {
       manda({ tipo: 'fatto', nome });
     });
   },
-  // La schermata «Velocità» chiede che cosa dire di una misura, o fa un comando: la risposta porta lo stesso id della domanda.
-  velocita(id, testo) {
+  // La schermata di analisi del video chiede che cosa dire di una misura, o fa un comando: la risposta porta lo stesso id della domanda.
+  analisi(id, testo) {
     (async () => {
       const x = JSON.parse(testo);
       const prima = archivio.versione();
-      const dati = await esitoVelocita(repo, manda, x);
+      const dati = await esitoAnalisi(repo, manda, x);
       manda({ tipo: 'esito', id, dati });
       if (archivio.versione() !== prima) manda({ tipo: 'cambiati' });
     })().catch((e) => {

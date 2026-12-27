@@ -65,62 +65,32 @@ I record hanno già identificativo stabile e `updatedAt`, che servono a entrambe
 
 ### Aggiunte 0.70–0.73
 
-- `nativo('filmati', { esercizio, nome, misurabile, kg, seduta, serie, subito })` apre la schermata «Filmati» (`App/Servizi/Tecnica.swift`; `subito` = direttamente la fotocamera) e risponde con quanti filmati ci sono; `filmati-conta` li conta soltanto. I file stanno in `Filmati/<esercizio>/<millisecondi>.mov` nella cartella dell'app (`Nucleo/Filmati.swift`), fuori dai backup. Fotocamera senza audio: niente permesso per il microfono e la musica non si ferma.
-- **Dalla schermata al motore** (0.75): `Regia.chiedi` chiama `Palestra.velocita(id, testo)` con `{ esercizio, misura, azione, valore }`; `motore/pagine/velocitaEsito.js` salva la misura, fa il comando (`sforzo`, `segna`, `applica`, `annulla`, `recupero`) e risponde con `{ tipo: 'esito', id, dati }`. Swift disegna soltanto: testi, pesi e soglie arrivano dal motore. Se il motore non c'è la risposta è vuota e restano i numeri.
+- `nativo('filmati', { esercizio, nome, analisi, kg, seduta, serie, subito })` apre la schermata «Filmati» (`App/Video/Tecnica.swift`; `analisi` = come si analizza, da `perIlTelefono` in `motore/movimento/profili.js`, assente se si può solo filmare; `subito` = direttamente la fotocamera) e risponde con quanti filmati ci sono; `filmati-conta` li conta soltanto. I file stanno in `Filmati/<esercizio>/<millisecondi>.mov` nella cartella dell'app (`Nucleo/Filmati.swift`), fuori dai backup. Fotocamera senza audio: niente permesso per il microfono e la musica non si ferma.
+- **Dalla schermata al motore** (0.75): `Regia.chiedi` chiama `Palestra.analisi(id, testo)` con `{ esercizio, misura, azione, valore }`; `motore/pagine/analisi.js` salva la misura, fa il comando (`sforzo`, `segna`, `applica`, `annulla`, `recupero`) e risponde con `{ tipo: 'esito', id, dati }`. Swift disegna soltanto: testi, pesi e soglie arrivano dal motore. Se il motore non c'è la risposta è vuota e restano i numeri.
 - `filmati-misure` { esercizio }: le velocità già misurate, solo numeri. Il motore le chiede al ritorno dalla schermata e aprendo «I tuoi dati» dell'esercizio, così nulla si perde se l'app viene chiusa in mezzo.
 - `garmin-qr` e `garmin-leggi-qr` (`App/Servizi/CodiceQR.swift`): il codice nasce sul telefono; il token non passa dal motore.
 - `cartella-scegli`, `cartella-togli`: la cartella in cui va anche la copia automatica.
 - `Regia.riassumi()`: i widget si ricalcolano quando si lascia la seduta, un secondo e mezzo dopo l'ultima modifica nelle altre schermate, e sempre uscendo dall'app. Mai a ogni «Fatta».
 - **Formattazione**: Swift con `swift-format format -i --configuration .swift-format`, JavaScript con Prettier e `motore/.prettierrc.json` (strumenti da usare a mano, non dipendenze). Dopo una passata sul motore il pacchetto minificato deve restare identico.
 
-### Velocità del bilanciere (0.74, consigli 0.75)
+### Analisi di un video (0.74–0.76)
 
-La fonte del metodo è Renner 2024 ([10.1371/journal.pone.0313919](https://doi.org/10.1371/journal.pone.0313919)): disco indicato a mano, telefono fermo a 3 metri di lato, filtro a 10 Hz, ripetizione da 0,02 m/s e 10 cm. Nessun modello di intelligenza artificiale, nessuna libreria, nessuna rete: il codice è scritto per l'app (i progetti aperti guardati usano reti neurali o licenze non compatibili, e non sono stati copiati).
+Bilanciere e corpo da un filmato, tutto sul telefono. Architettura, definizione di ogni misura, soglie, errori misurati, scelta del riconoscitore, licenze, piano di validazione: [`ANALISI_VIDEO.md`](ANALISI_VIDEO.md), **da leggere prima di toccarla**. Qui solo dove stanno le cose:
 
-| Pezzo | Che cosa fa |
+| Pezzo | Dove |
 |---|---|
-| `App/Servizi/Fotocamera.swift` | 1920×1080 a 240 fotogrammi al secondo, o 120, o 60; posa al massimo 1/480 (con poca luce scende a 120); senza stabilizzazione né HDR; fuoco ed esposizione fermi in ripresa; salva inclinazione e campo visivo in quel momento |
-| `App/Servizi/Misuratore.swift` | legge il filmato fotogramma per fotogramma, con i tempi veri, e fa una copia leggera a richiesta |
-| `Nucleo/.../Livella.swift` | raddrizza la prospettiva di un telefono inclinato |
-| `RicercaDisco.swift` | dal tocco dell'utente al cerchio appoggiato sul bordo; da solo propone un disco solo se è netto e quasi rotondo |
-| `Inseguitore.swift` | segue posizione, giro e grandezza del disco sotto il pixel; ignora i punti coperti e lo ritrova dopo una perdita. Se le scritte del disco spariscono di colpo, un pezzo di bordo da solo non basta: deve essere quasi intero o lì sotto deve intravedersi ancora il disco (`somigliaMinimo`, scelto su 48 scene finte e due filmati veri, poi controllato su altre 96: 2 sbagliate contro 66). Resta non risolto un salto di lato che non torna indietro, che un bilanciere non fa |
-| `Fermezza.swift` | toglie i movimenti del telefono guardando lo sfondo |
-| `Analisi.swift` | scala dal diametro del disco, filtro, ripetizioni, qualità, difetti e margine |
-| `App/Servizi/Velocita.swift` | scelta del disco, avanzamento, risultati; ricorda il disco tra una serie e l'altra |
-| `App/Servizi/VelocitaEsito.swift` | consiglio, fascia, come si muove il bilanciere, salite sovrapposte, fotogrammi di partenza |
+| Schermate (fotocamera con guida, elenco, preparazione, risultati, video annotato) | `App/Video/` |
+| Dal filmato ai fotogrammi, e poi ai numeri | `App/Video/Misuratore.swift` |
+| Disco, scala, movimento, corpo, ripetizioni (Swift puro, si prova su Linux) | `Nucleo/Sources/Nucleo/Bilanciere`, `Movimento` |
+| Riconoscitore del corpo, sostituibile | `Nucleo/Sources/Visione` |
+| Profili degli esercizi, osservazioni, affidabilità, confronti | `motore/movimento/` |
+| Banco sui filmati con riferimento ottico | `Banco/prepara.py`, `Nucleo/Sources/BancoPosa`, flusso `posa.yml` |
 
-**Progetti aperti confrontati** (dicembre 2026, elenco dell'utente; pagine lette alla fonte):
-
-| Progetto | Che cosa dà | Licenza | Decisione |
-|---|---|---|---|
-| [Raise The Bar](https://github.com/NeythonLecStreitz/BarbellTrackingCode) | velocità e percorso nello squat da un'etichetta ArUco stampata sul bilanciere, 60 fotogrammi al secondo; nessuna prova di precisione pubblicata | non dichiarata: il codice non si può riusare | no: segue un'etichetta da attaccare, l'app segue il disco senza preparare niente |
-| BarPath AI | nessun progetto trovato con questo nome; la velocità in pixel, senza scala, non dice i metri al secondo | — | no: l'app ha la scala dal diametro del disco |
-| [RTMDet / MMDetection](https://github.com/open-mmlab/mmdetection/tree/main/configs/rtmdet) | rete da addestrare per trovare oggetti; nessun modello pronto per dischi o bilancieri | Apache 2.0 | non ora: servirebbero molte immagini di dischi annotate a mano e un addestramento; troverebbe il disco da sola ma con un riquadro, meno preciso del cerchio sul bordo. Da riconsiderare se sul telefono vero il disco si trova male |
-| [RTMPose](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose), [MediaPipe Pose](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker) | punti del corpo, non il bilanciere | RTMPose Apache 2.0; MediaPipe ha un pacchetto per iOS | no: la velocità non migliora; gli angoli non sono abbastanza precisi (sotto) |
-| [Sports2D](https://github.com/davidpagnon/Sports2D) | angoli da un video di lato, su computer; non segue oggetti | BSD-3 | no: è in Python e vale quanto la rete che usa |
-| [Pose2Sim](https://github.com/perfanalytics/pose2sim) | movimento in 3D | BSD-3 | no: servono almeno due telecamere calibrate |
-| [OpenCap Monocular](https://github.com/utahmobl/opencap-monocular) | movimento in 3D da un telefono; errore medio 4,8° ([arXiv 2603.24733](https://arxiv.org/abs/2603.24733), prove a corpo libero, non con il bilanciere) | PolyForm Noncommercial; modello SMPL solo per ricerca | no: gira su un server con scheda grafica, e i filmati dell'app non lasciano il telefono; vuole la ripresa a 45°, il bilanciere quella di lato |
-
-**Perché il corpo resta fuori.** Con MediaPipe e un solo telefono di lato, in 15 adulti sani, l'angolo del ginocchio nelle prove statiche sbagliava di circa 15° (RMSE) e nello squat l'accordo era ICC 0,77 dopo aver scartato i fotogrammi poco sicuri, 0,43 senza scartarli (Yue 2026, [10.2196/102399](https://doi.org/10.2196/102399)); in profondità (90° e 120°) la piega risultava minore del vero, proprio dove servirebbe per lo squat; con un bilanciere e i dischi davanti alle gambe non è stato provato. Dire «non sei sceso abbastanza» con quell'errore sarebbe inventare: la corsa del bilanciere, misurata al centimetro, dice già se una ripetizione è più corta delle altre.
-
-Accanto a ogni filmato c'è una scheda `<millisecondi>.json` (`SchedaRipresa`): inclinazione, diametro, carico, serie, cerchio indicato, misura e percorso (con avanti e altezza in metri).
+Accanto a ogni filmato `<millisecondi>.mov` stanno `<millisecondi>.json` (`SchedaRipresa`: inclinazione, diametro, carico, serie, vista, variante, misure, tempi) e `<millisecondi>.curve` (percorso e articolazioni per il disegno). Con «Tieni solo i risultati» resta senza il `.mov`. Nel diario vanno `vel-<momento>` (bilanciere) e `mov-<momento>` (corpo), solo numeri, nel backup.
 
 **Il disco ricordato.** Nella stessa seduta, se il disco proposto ha il centro entro un raggio da quello confermato nella serie prima e grandezza entro l'8%, la misura parte da sola con lo stesso diametro e lo dice, con «Cambia». Altrimenti si chiede.
 
-**La strada.** `Ripetizione.lato` è l'ampiezza dello spostamento orizzontale nella salita; `Ripetizione.diversa` il massimo scarto dalla strada mediana delle altre salite, tutte fatte partire dallo stesso punto (servono 3 salite certe). `MisuraBilanciere.verticale` dice se la verticale è nota (gravità registrata dalla fotocamera dell'app).
-
-**Quanto è precisa.** Misurato su filmati **costruiti** in prospettiva, dove la velocità vera si conosce (`ProveBilanciere.swift`: disco inclinato, coperto da un montante, poca luce, rumore, telefono storto):
-
-| Caso | Errore sulla velocità media | Altro |
-|---|---|---|
-| 120–240 fotogrammi al secondo | 0,00–0,02 m/s | massima entro 0,03 (0,06 con un montante davanti), corsa entro 0,3 cm |
-| 60 fotogrammi al secondo | fino a 0,02 m/s | |
-| 30 fotogrammi al secondo | fino a 0,05 m/s sulle ripetizioni veloci | la qualità scende a «discreta» |
-| telefono a terra e inclinato | come sopra | corsa entro 1,3 cm |
-
-Su due filmati **veri** a 30 fotogrammi al secondo (senza una misura di riferimento) il disco è stato seguito per tutte le ripetizioni; uno, ripreso a 45 gradi e con il telefono in mano, è giustamente risultato «scarso». Un cerchio più piccolo del 9% ha fatto perdere una ripetizione: per questo la scelta del disco si fa da vicino. **Mai confrontata con un encoder o un laboratorio, mai provata su un iPhone vero.**
-
-**Regole.** La misura parte solo quando la chiede l'utente. La qualità si dichiara sempre e una «scarsa» non entra nei confronti. I consigli stanno nelle regole (`docs/PROGRAMMAZIONE.md`), mai in Swift. Mai un massimale. Un cambio a inseguitore o analisi si prova con `swift test` (compilazione normale: circa 40 secondi) e non deve peggiorare la tabella.
+**Regole.** Si misura solo quando lo chiede l'utente. Una misura «scarsa» non entra nei confronti. I consigli stanno nelle regole, mai in Swift. Mai un massimale. Un cambio a inseguitore, analisi o corpo si prova con `swift test` e non deve peggiorare le tabelle di `ANALISI_VIDEO.md`. **Mai confrontata con un encoder, mai provata su un iPhone vero.**
 
 ## Che cosa c'è e quanto è provato
 
@@ -136,8 +106,8 @@ Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `rep
 | Passaggio dei dati dall'involucro | flusso nel simulatore, con un archivio web inventato |
 | Widget, Comandi rapidi, Siri, tasto Azione | compilati, **non provati** |
 | Apple Salute, notifica di fine recupero, vibrazioni | compilati, **non provati** (servono un iPhone e i permessi) |
-| Filmati, confronto, velocità del bilanciere, consiglio in seduta e serie dopo | flussi nel simulatore con filmati costruiti di velocità nota (`testFilmati`, `testConsiglio`: `Prova.finta()` sta al posto della fotocamera) |
-| Fotocamera (240 fotogrammi al secondo), codice QR | compilati, **non provati**: il simulatore non ha la fotocamera |
+| Filmati, confronto, analisi di bilanciere e corpo, consiglio in seduta e serie dopo | flussi nel simulatore con filmati costruiti di velocità nota (`testFilmati`, `testConsiglio`: `Prova.finta()` sta al posto della fotocamera, `Prova.posa` al posto di Vision) |
+| Fotocamera (240 fotogrammi al secondo), guida alla ripresa, codice QR | compilati, **non provati**: il simulatore non ha la fotocamera |
 | Garmin | richiesta al Worker provata con risposte inventate, **non** con l'account vero |
 | Firma, gruppo di app, caricamento | **non provati**: servono i secrets, si vede alla prima build TestFlight |
 

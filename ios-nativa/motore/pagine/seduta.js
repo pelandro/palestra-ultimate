@@ -50,8 +50,9 @@ import { setText, effortText } from '../../../public/js/ui/comuni.js';
 import { testoSerie } from '../../../public/js/ui/sedutaObiettivo.js';
 import { stato, gradini, serieBreve } from '../vista/base.js';
 import { scegliEsercizio, scegliSostituto, infoEsercizio } from './esercizi.js';
-import { filma, misurabile, rigaVelocita, ultimaMisura, pannello as pannelloVelocita } from './velocita.js';
-import { applicaConsiglio, annullaConsiglio } from './velocitaEsito.js';
+import { filma, analizzabile, rigaRipresa, ultimaRipresa, pannello as pannelloRipresa } from './velocita.js';
+import { elencaMovimenti } from '../movimento/record.js';
+import { applicaConsiglio, annullaConsiglio } from './analisi.js';
 import { spiegaProposta, spiegaCorrezione } from './programmazione.js';
 import { correzioneOggi, annullaCorrezione } from '../../../public/js/core/correzioneSerie.js';
 import { consiglioVelocita, misuraDellaSeduta } from '../../../public/js/core/consiglioVelocita.js';
@@ -110,9 +111,10 @@ export async function vista(ctx, { id, q = {} }) {
       S.annulla = null;
       S.attiva = viva(S) ? serieDaFare(x) : null;
       S.settings = await ctx.repo.getSettings();
-      S.velocita = await ctx.repo.listVelocita();
     }
   }
+  // le misure dai video cambiano da altre schermate (analisi, eliminazione)
+  [S.velocita, S.movimenti] = await Promise.all([ctx.repo.listVelocita(), elencaMovimenti(ctx.repo)]);
   if (q.minuti != null && !st.tempoChiesto && S.w.status === 'in_corso') {
     st.tempoChiesto = true;
     Promise.resolve()
@@ -666,6 +668,7 @@ function schermata(ctx, S) {
     }
     const ex = exMap.get(e.exerciseId);
     const comp = compagno(w.entries, e.id);
+    const ripresa = ultimaRipresa(S.velocita, S.movimenti, ex, w.id);
     const corrente = in_corso && haAttiva(e);
     const last = lastPerformance(conEsercizio(S, e.exerciseId), e.exerciseId);
     const testa = {
@@ -683,8 +686,8 @@ function schermata(ctx, S) {
         ? { etichetta: `Superset ${comp.primo ? 'A1' : 'A2'}`, testo: `${comp.primo ? 'poi' : 'dopo'} ${comp.altro.exerciseName}, un solo recupero` }
         : null,
       mia: settings.noteEsercizi?.[e.exerciseId] || null,
-      velocita: rigaVelocita(S.velocita, ex, w.id),
-      apriVelocita: ultimaMisura(S.velocita, ex, w.id) ? () => pannelloVelocita(ctx, ultimaMisura(S.velocita, ex, w.id), S.velocita, ex) : null,
+      velocita: rigaRipresa(ripresa, S.velocita, ex),
+      apriVelocita: ripresa ? () => pannelloRipresa(ctx, ripresa, S.velocita, S.movimenti, ex) : null,
       alPostoDi: e.replacedFrom ? `al posto di ${exMap.get(e.replacedFrom)?.name || 'un altro esercizio'}` : null,
       piano: descritta(e),
       scopo: e.plan?.intent || null,
@@ -827,11 +830,12 @@ function schermata(ctx, S) {
 
   // ---- menu
   // Il carico è quello della serie che si sta per filmare: la prossima da fare, altrimenti l'ultima fatta.
-  async function misuraVelocita(e, ex) {
+  async function analizza(e, ex) {
     const lavoro = visibleSets(e).filter((s) => !s.warmup);
     const serie = lavoro.find((s) => !s.done) || lavoro.at(-1);
     await filma(ctx, ex, { kg: serie?.load > 0 && !serie.autoBodyweight ? serie.load : null, seduta: w.id, serie: serie?.id || null, subito: true });
     S.velocita = await repo.listVelocita();
+    S.movimenti = await elencaMovimenti(repo);
     ridisegna();
   }
   async function menuEsercizio(e0) {
@@ -846,8 +850,8 @@ function schermata(ctx, S) {
     return ctx.scegli(e.exerciseName, [
       ex ? { etichetta: 'Come si esegue (video e istruzioni)', icona: 'video', fn: () => infoEsercizio(ctx, ex) } : null,
       ex
-        ? misurabile(ex)
-          ? { etichetta: 'Misura la velocità con un video', icona: 'velocita', fn: () => misuraVelocita(e, ex) }
+        ? analizzabile(ex)
+          ? { etichetta: 'Analizza la serie con un video', icona: 'ripresa', fn: () => analizza(e, ex) }
           : { etichetta: 'Filma la tua tecnica', icona: 'ripresa', fn: () => filma(ctx, ex) }
         : null,
       { etichetta: 'Sostituisci esercizio (attrezzo occupato?)', icona: 'scambia', fn: () => sostituisci(e) },

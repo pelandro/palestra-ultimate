@@ -5,19 +5,37 @@
     import Nucleo
     import Vision
 
-    /// Riconoscimento del corpo con il framework Vision di Apple: gratis, sul dispositivo, nessun modello da portarsi dietro.
-    /// Diciannove punti nell'immagine; niente talloni né punte dei piedi, quindi niente angolo della caviglia.
-    public final class PosaVision {
-        public static let nome = "Apple Vision 2D"
+    /// Chi riconosce il corpo in un fotogramma. Tutto il resto dell'analisi riceve solo punti: cambiare riconoscitore (un modello Core ML, una
+    /// versione nuova di Vision) vuol dire scrivere un altro tipo che fa questo, e misurarlo con lo stesso banco (`BancoPosa`).
+    public protocol StimatorePosa: AnyObject {
+        /// Finisce nel diario con ogni misura: due riprese lette da riconoscitori diversi non si confrontano.
+        var nome: String { get }
+        /// Tutte le persone viste. `orientamento`: come va girata l'immagine per vederla dritta; `vista`: le sue misure da dritta, nell'unità in
+        /// cui si vogliono i punti (origine in alto a sinistra).
+        func persone(_ immagine: CVPixelBuffer, orientamento: CGImagePropertyOrientation, vista: CGSize, tempo: Double) throws -> [Posa]
+    }
+
+    /// Il framework Vision di Apple: gratis, sul dispositivo, nessun modello da portarsi dietro. Quindici dei suoi punti servono qui; niente
+    /// talloni né punte dei piedi, quindi niente angolo della caviglia.
+    public final class PosaVision: StimatorePosa {
+        public let nome = "vision"
         private let richiesta = VNDetectHumanBodyPoseRequest()
         private static let nomi: [(VNHumanBodyPoseObservation.JointName, PuntoCorpo)] = [
             (.nose, .naso), (.neck, .collo), (.root, .bacino), (.leftShoulder, .spallaS), (.rightShoulder, .spallaD), (.leftElbow, .gomitoS),
             (.rightElbow, .gomitoD), (.leftWrist, .polsoS), (.rightWrist, .polsoD), (.leftHip, .ancaS), (.rightHip, .ancaD), (.leftKnee, .ginocchioS),
             (.rightKnee, .ginocchioD), (.leftAnkle, .cavigliaS), (.rightAnkle, .cavigliaD)
         ]
-        public init() {}
+        public init() {
+            #if targetEnvironment(simulator)
+                // il simulatore non ha il Neural Engine: senza questo la richiesta fallisce
+                if let fasi = try? richiesta.supportedComputeStageDevices {
+                    for (fase, dove) in fasi {
+                        if let cpu = dove.first(where: { if case .cpu = $0 { true } else { false } }) { richiesta.setComputeDevice(cpu, for: fase) }
+                    }
+                }
+            #endif
+        }
 
-        /// Tutte le persone viste. `orientamento`: come va girata l'immagine per vederla dritta; `vista`: le sue misure da dritta, in pixel.
         public func persone(_ immagine: CVPixelBuffer, orientamento: CGImagePropertyOrientation, vista: CGSize, tempo: Double) throws -> [Posa] {
             try VNImageRequestHandler(cvPixelBuffer: immagine, orientation: orientamento, options: [:]).perform([richiesta])
             return try (richiesta.results ?? []).map { o in

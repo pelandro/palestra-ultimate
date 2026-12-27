@@ -36,6 +36,8 @@ export function misuraVelocita(x, exerciseId) {
     ...(typeof x.serie === 'string' && x.serie ? { serie: x.serie } : {}),
     ...(Array.isArray(x.difetti) ? { difetti: x.difetti.filter((d) => DIFETTI.includes(d)) } : {}),
     ...(typeof x.verticale === 'boolean' ? { verticale: x.verticale } : {}),
+    // la variante dell'esercizio, se ce n'è più d'una (trap bar con maniglie alte o basse): la corsa cambia, quindi tra loro non si confrontano
+    ...(typeof x.variante === 'string' && /^[a-z]{2,20}$/.test(x.variante) ? { variante: x.variante } : {}),
   };
 }
 
@@ -69,13 +71,17 @@ export function perCarico(misure, campo = 'media') {
 const mediana = (v) => { const o = [...v].sort((a, b) => a - b); const i = (o.length - 1) / 2; return (o[Math.floor(i)] + o[Math.ceil(i)]) / 2; };
 const piccola = (campo) => p(campo === 'picco' ? 'velocita.differenzaPicco' : 'velocita.differenza');
 
+// Stesso esercizio fatto nello stesso modo. Due varianti note e diverse non si confrontano; se di una non si sa niente (misure più vecchie, o
+// esercizi con un modo solo) valgono come prima.
+export const stessoModo = (a, b) => a.exerciseId === b.exerciseId && (!a.variante || !b.variante || a.variante === b.variante);
+
 // Rispetto al proprio solito: la mediana degli ultimi giorni con lo stesso carico oppure, se quel carico è nuovo, la propria retta tra
 // carico e velocità (mai oltre i carichi già misurati). `sicuro`: basta da solo, senza altri indizi. Una differenza più piccola di quella che si
 // può distinguere è «pari». Restituisce {attesa, differenza, verso, soglia, giorni, dal, via, sicuro, altreOggi, stanco}, oppure null.
 export function confrontoVelocita(m, misure, campo = 'media') {
   const ora = utili([m], campo)[0] && riassuntoVelocita(m, campo);
   if (!ora) return null;
-  const altre = perCarico(misure.filter((x) => x.exerciseId === m.exerciseId && x.date < m.date), campo);
+  const altre = perCarico(misure.filter((x) => stessoModo(x, m) && x.date < m.date), campo);
   const stesso = altre.find((c) => c.kg === m.kg)?.punti.slice(-p('velocita.giorniSolito'));
   const base = stesso
     ? { attesa: mediana(stesso.map((x) => x.y)), margine: Math.max(...stesso.map((x) => x.margine)), giorni: stesso.length, dal: stesso.at(-1).date, via: 'stesso', sicuro: stesso.length >= p('velocita.giorniMin') }
@@ -85,7 +91,7 @@ export function confrontoVelocita(m, misure, campo = 'media') {
   const differenza = ora.migliore - base.attesa;
   const soglia = Math.max(piccola(campo), Math.hypot(m.margine, margine));
   // le altre serie di oggi con lo stesso peso: se la migliore era normale, questa è più lenta per la stanchezza, non perché oggi pesa di più
-  const oggi = utili(misure.filter((x) => x.exerciseId === m.exerciseId && x.id !== m.id && x.date === m.date && x.kg === m.kg && x.ripresa < m.ripresa), campo).map((x) => riassuntoVelocita(x, campo).migliore);
+  const oggi = utili(misure.filter((x) => stessoModo(x, m) && x.id !== m.id && x.date === m.date && x.kg === m.kg && x.ripresa < m.ripresa), campo).map((x) => riassuntoVelocita(x, campo).migliore);
   const stanco = differenza <= -soglia && oggi.some((v) => v - base.attesa > -soglia);
   return { ...resto, differenza, soglia, altreOggi: oggi.length, stanco, verso: stanco || Math.abs(differenza) < soglia ? 'pari' : differenza > 0 ? 'su' : 'giu' };
 }

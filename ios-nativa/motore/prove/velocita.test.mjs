@@ -52,13 +52,13 @@ test('in seduta: «Misura la velocità» apre subito la fotocamera con carico e 
   assert.equal(carta().velocita ?? null, null);
   await o.tocca(s, carta().menu);
   const d = o.domande.at(-1);
-  const voce = d.voci.findIndex((x) => /Misura la velocità/.test(x.etichetta));
+  const voce = d.voci.findIndex((x) => /Analizza la serie con un video/.test(x.etichetta));
   assert.ok(voce >= 0, d.voci.map((x) => x.etichetta).join(' | '));
   assert.ok(!d.voci.some((x) => /Filma la tua tecnica/.test(x.etichetta)), 'una voce sola per i filmati');
   await o.rispondi(d.voci[voce].valore ?? voce);
   await o.fermo();
   const [c] = chiesti;
-  assert.deepEqual([c.esercizio, c.misurabile, c.subito, c.seduta], ['rdl', true, true, w.id]);
+  assert.deepEqual([c.esercizio, c.analisi.profilo.attrezzo, c.subito, c.seduta], ['rdl', 'disco', true, w.id]);
   const attesa = e.sets.filter((x) => !x.warmup && !x.deletedAt).find((x) => !x.done);
   assert.equal(c.kg, attesa.load > 0 ? attesa.load : null);
   assert.equal(c.serie, attesa.id);
@@ -87,22 +87,7 @@ test("nell'esercizio: andamento a parità di carico, elenco, dettaglio, eliminaz
   assert.match(JSON.stringify(avviso), /Misura eliminata/);
 });
 
-test('manubri e corpo libero: si filma soltanto, senza velocità', async () => {
-  const chiesti = [];
-  const o = await ospite(await datiDiProva(), {
-    nativo: {
-      filmati: (x) => {
-        chiesti.push(x);
-        return 1;
-      },
-      'filmati-misure': () => assert.fail('non si chiede una velocità che non esiste'),
-    },
-  });
-  await premi(o, await o.apri('#/esercizi/pull_up'), /^Filmati/);
-  assert.equal(chiesti[0].misurabile, false);
-});
-
-// ---- la schermata «Velocità»: Swift chiede, il motore risponde
+// ---- la schermata di analisi: Swift chiede, il motore risponde
 const obiettivo = (x) => (x && typeof x === 'object' ? x.obiettivo || Object.values(x).map(obiettivo).find(Boolean) : null);
 async function inSeduta(altro = {}) {
   const dati = await datiDiProva({ inCorso: true });
@@ -121,7 +106,7 @@ async function inSeduta(altro = {}) {
   let n = 0;
   const chiedi = async (x) => {
     const id = `v${++n}`;
-    o.P.velocita(id, JSON.stringify({ esercizio: 'rdl', ...x }));
+    o.P.analisi(id, JSON.stringify({ esercizio: 'rdl', ...x }));
     await o.fermo();
     return o.messaggi.find((m) => m.tipo === 'esito' && m.id === id).dati;
   };
@@ -190,7 +175,7 @@ test('il consiglio si applica anche dalla seduta, e si annulla', async () => {
   assert.equal(voce().sets[2].load, 80);
   // la riga della velocità apre la misura, con il bilanciere
   await o.tocca(s, carta().apriVelocita);
-  assert.match(JSON.stringify(o.pagine.get(o.fogli.at(-1))), /Come si muove il bilanciere/);
+  assert.match(JSON.stringify(o.pagine.get(o.fogli.at(-1))), /Come ti muovi/);
 });
 
 test('fuori da una seduta, a seduta chiusa o con una ripresa scarsa: niente comandi e nessun peso', async () => {

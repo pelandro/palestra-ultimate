@@ -34,7 +34,7 @@ import { equipmentText } from '../../../public/js/ui/comuni.js';
 import { sottoTitolo } from '../../../public/js/ui/elencoEsercizi.js';
 import { miniatura, unisci } from '../vista/base.js';
 import { datiEsercizio } from './progressi.js';
-import { filma, misurabile } from './velocita.js';
+import { filma, analizzabile } from './velocita.js';
 import * as B from '../blocchi.js';
 
 const nomi = (l) => l.map((m) => MUSCOLI[m] || m).join(', ');
@@ -633,8 +633,8 @@ async function comeSiFa(ctx, ex, all) {
         icona: 'ripresa',
         tinta: 'gym',
         titolo: 'Filmati',
-        sotto: misurabile(ex)
-          ? 'Riguardati e misura la velocità del bilanciere'
+        sotto: analizzabile(ex)
+          ? 'Riguardati e misura come ti muovi'
           : filmati
             ? 'Riguardali e mettine due a confronto'
             : "Riprenditi e confronta una ripresa con l'altra",

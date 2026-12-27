@@ -21,10 +21,23 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
-## Il consiglio dal video 0.75 (app nativa, da provare per primo)
+## Analisi del corpo e guida alla ripresa 0.76 (app nativa, da provare per prima)
+Provata nel simulatore con una figura disegnata, e il riconoscimento del corpo su filmati veri **senza bilanciere**. Fotocamera, guida dal vivo e tempi non sono mai stati visti su un iPhone.
+
+- [ ] **La guida**: dalla seduta, «⋯» → «Analizza la serie con un video». Allontanati, avvicinati, girati: gli avvisi sono giusti e non lampeggiano? Lo scheletro segue il corpo? Il bordo colorato si vede da tre metri?
+- [ ] In alto si legge ancora **240 al secondo** con la guida accesa. Se scende o l'immagine va a scatti, segnalalo.
+- [ ] **Trap bar e squat, di lato**, con i dischi grandi: lo scheletro resta sul corpo o salta quando il disco copre ginocchia e anche? Guardalo al rallentatore.
+- [ ] **Le ripetizioni** sono quelle che hai fatto? Prova anche una serie con una ripetizione incompleta.
+- [ ] **Profondità**: una serie normale e una con le ultime due ripetizioni volutamente più corte. Le seconde si devono segnalare.
+- [ ] **Da davanti**: uno squat normale non deve segnalare niente.
+- [ ] **Quanto ci mette** l'analisi di 30 secondi (in «Quanto fidarsi»), se il telefono scalda, se «Annulla» risponde subito.
+- [ ] **«Tieni solo i risultati»**: il video sparisce, numeri e grafici restano.
+- [ ] Il **misuratore serio**: se in palestra c'è un encoder (GymAware, Vitruve, RepOne), riprendi la stessa serie e annota i due valori di ogni ripetizione.
+
+## Il consiglio dal video 0.75 (app nativa)
 Provato solo nel simulatore, con una serie finta di velocità nota.
 
-- [ ] **Tutto il giro in seduta**: «⋯» → «Misura la velocità con un video» → riprendi → «Misura» → fatica → «Segna la serie» → «Usa … kg» → «Fine». Peso e ripetizioni nella seduta sono giusti.
+- [ ] **Tutto il giro in seduta**: «⋯» → «Analizza la serie con un video» → riprendi → «Analizza» → fatica → «Segna la serie» → «Usa … kg» → «Fine». Peso e ripetizioni nella seduta sono giusti.
 - [ ] **Seconda serie** con il telefono fermo allo stesso posto: la misura parte da sola. Se sposti il telefono, chiede di nuovo il disco.
 - [ ] **Il consiglio ha senso?** Prova una serie volutamente leggera (deve dire di salire o di segnare la fatica) e una dopo poco recupero (deve dire di recuperare).
 - [ ] **Quanto sale dritto**: una serie dritta e una con il bilanciere spinto apposta in avanti. La seconda si deve segnalare.
@@ -35,7 +48,7 @@ Il simulatore non ha la fotocamera: l'analisi è provata solo su filmati costrui
 
 - [ ] **Come riprendere**: telefono fermo, di lato al bilanciere, a circa 3 metri e all'altezza del movimento; il disco sempre intero nell'immagine; bilanciere fermo prima della prima ripetizione e dopo l'ultima.
 - [ ] In alto si legge **240 al secondo** (o 120 con poca luce). Il file si vede nel verso giusto, sia con il telefono dritto sia di lato.
-- [ ] **In seduta**: «⋯» dell'esercizio → «Misura la velocità con un video». Carico già scritto, recupero che continua, numeri sotto le serie al ritorno.
+- [ ] **In seduta**: «⋯» dell'esercizio → «Analizza la serie con un video». Carico già scritto, recupero che continua, numeri sotto le serie al ritorno.
 - [ ] **Scelta del disco**: il cerchio si appoggia sul bordo esterno; trascinarlo e allargarlo è comodo con una mano.
 - [ ] **Quanto ci mette** a misurare una serie di 20–30 secondi, e se il telefono scalda.
 - [ ] **Controllo con il metro**: misura con un metro quanto sale il bilanciere e confronta con «Salita». Se sbaglia di più di 2–3 cm, controlla il diametro del disco.

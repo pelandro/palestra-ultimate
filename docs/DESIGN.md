@@ -340,6 +340,22 @@ Vale solo per `ios-nativa/` e **sopra le sezioni più vecchie**. Il principio: *
 
 **Avvisi.** Il colore d'attenzione solo quando c'è qualcosa da fare o da cui guardarsi; un dato che manca è un'informazione.
 
+## Analisi di un video 0.76 (app nativa)
+
+Vale sopra la sezione che segue. Che cosa si misura e quanto fidarsi: [`ANALISI_VIDEO.md`](ANALISI_VIDEO.md).
+
+**L'ordine della pagina**: quanto fidarsi in una riga (forma, colore, parola), che cosa fare, tre numeri, video, «Come ti muovi», ripetizioni, carico e video. Un solo pulsante lime. Tutto il resto dietro «ⓘ» e «⋯».
+
+**Tre stati, sempre gli stessi segni.** Misurata: cerchio pieno con la spunta, verde. Stimata: cerchio mezzo pieno, arancio. Non disponibile: cerchio con il trattino, grigio. Mai una percentuale di affidabilità.
+
+**Il video** porta sopra tre strati che si accendono e si spengono (Corpo, Angoli, Bilanciere). Scheletro bianco con bordo scuro, percorso lime in salita e bianco in discesa. Il grafico sotto scorre insieme al video: un tocco sul grafico porta lì il video. Una ripetizione scelta restringe tutto.
+
+**Una curva per volta**, scelta con le capsule. Gli angoli si scrivono «circa 95°», di cinque in cinque, con il margine sotto il grafico.
+
+**La fotocamera** dice una cosa sola per volta. Durante il conto alla rovescia la dice in grande, con un bordo verde o arancio che si vede da tre metri. Prima che il corpo si veda c'è una sagoma tratteggiata; poi lo scheletro.
+
+**Eliminare**: si dice sempre che cosa resta.
+
 ## Velocità del bilanciere 0.74 e 0.75 (app nativa)
 
 **Prima che cosa fare.** Il consiglio è una frase grande («Prova 82,5 kg»), una riga di motivo e al massimo un pulsante principale: «Segna la serie» finché la serie non è segnata, poi «Usa 82,5 kg». Fatica con i numeri della scala, dati dietro «Perché?». Il simbolo accompagna sempre il testo; nessun rosso per «scendi».
@@ -352,7 +368,7 @@ Vale solo per `ios-nativa/` e **sopra le sezioni più vecchie**. Il principio: *
 
 **Tre numeri, poi il resto.** Più veloce, ultima, calo. Poi la ripresa con il percorso della ripetizione che si sta guardando (salita lime, discesa bianca: qui il lime è avanzamento), l'andamento e le ripetizioni: un tocco apre i dettagli e porta lì la ripresa.
 
-**Il disco si sceglie da vicino.** Un tocco sul disco, poi l'immagine si avvicina da sola: cerchio da trascinare, pallino per la grandezza, «−» e «+». Il pulsante principale è uno: «Misura».
+**Il disco si sceglie da vicino.** Un tocco sul disco, poi l'immagine si avvicina da sola: cerchio da trascinare, pallino per la grandezza, «−» e «+». Il pulsante principale è uno: «Analizza».
 
 **Velocità** sempre con due decimali e «m/s»; «più veloce» e «più lenta», mai «meglio» o «peggio».
 

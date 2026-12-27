@@ -522,13 +522,13 @@ Limiti: tetti, percentuali e soglie di pratica sono scelte applicate ispirate ag
 
 ## Velocità del bilanciere (0.74, consigli dalla 0.75)
 
-Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanciere`, metodo e precisione in `docs/NATIVA.md`); `core/velocita.js` conserva i numeri e li confronta. Dalla 0.75, su richiesta dell'utente, dalla misura nascono anche un consiglio sul peso e una lettura di come si muove il bilanciere. L'app **propone, non applica mai da sola**: un consiglio solo, con il perché, per le serie rimaste di oggi.
+Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanciere`, metodo e precisione in `docs/ANALISI_VIDEO.md`); `core/velocita.js` conserva i numeri e li confronta. Dalla 0.75, su richiesta dell'utente, dalla misura nascono anche un consiglio sul peso e una lettura di come si muove il bilanciere. L'app **propone, non applica mai da sola**: un consiglio solo, con il perché, per le serie rimaste di oggi.
 
 - **Quali esercizi**: bilanciere o trap bar con carico e ripetizioni (`misurabile`). Non le tenute, non la landmine (il bilanciere gira attorno a un punto), non i manubri.
 - **Che cosa si salva**: un record per ripresa in `kv` (`vel-<momento della ripresa>`, `tipo: 'velocita'`), solo numeri: velocità media e massima, corsa, durate, spostamento di lato, differenza dalle altre ripetizioni, punto più lento, carico, serie, disco, fotogrammi al secondo, qualità, difetti, margine. Rimisurare la stessa ripresa aggiorna il record; una misura eliminata non torna da sola; il record resta anche se il filmato si cancella. Nessun cambio di `FORMATO`.
 - **Quale velocità conta** (`grandezza`): la massima nei lavori di potenza, la media negli altri.
 - **Riassunto**: la ripetizione più veloce, l'ultima e il calo tra le due. Le ripetizioni in cui il disco era coperto si vedono ma non contano; se è coperta l'ultima, il calo non si calcola.
-- **Il proprio solito** (`confrontoVelocita`): la mediana degli ultimi `velocita.giorniSolito` giorni con lo stesso esercizio e lo stesso peso. Se quel peso non è mai stato misurato, la propria linea tra carico e velocità, mai oltre i carichi già provati. Sotto `velocita.differenza` (`velocita.differenzaPicco` per la massima), o sotto l'errore delle riprese se è più grande, si dice «come al solito». Le riprese «scarse» non entrano.
+- **Il proprio solito** (`confrontoVelocita`): la mediana degli ultimi `velocita.giorniSolito` giorni con lo stesso esercizio e lo stesso peso. Se quel peso non è mai stato misurato, la propria linea tra carico e velocità, mai oltre i carichi già provati. Sotto `velocita.differenza` (`velocita.differenzaPicco` per la massima), o sotto l'errore delle riprese se è più grande, si dice «come al solito». Le riprese «scarse» non entrano, e nemmeno quelle di un'altra **variante** (maniglie alte o basse, bilanciere alto o basso: `stessoModo`): la corsa cambia, e con lei la velocità.
 - **Nessun massimale**: le stime dalla velocità sbagliano in media del 9,8% e tendono a essere troppo alte (Greig 2023, `velocita1rm` nella banca dati). Nemmeno le ripetizioni «rimaste»: gli studi si contraddicono.
 
 ### Il consiglio dalla velocità
@@ -563,7 +563,7 @@ Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanc
 
 ### Come si muove il bilanciere
 
-`core/esecuzione.js`. Guarda **solo il bilanciere**: schiena, ginocchia e piedi non li misura, e lo scrive. Ogni voce è «regolare» o «da guardare», con che cosa provare: niente voti e niente percentuali di «esecuzione corretta».
+`core/esecuzione.js`. Queste voci guardano **solo il bilanciere**. Ogni voce è «regolare» o «da guardare», con che cosa provare: niente voti e niente percentuali di «esecuzione corretta».
 
 - **Quanto sale dritto**: lo spostamento orizzontale in centimetri, a confronto con la verticale che il telefono conosce dalla gravità. Si segnala oltre `esecuzione.scartoPct`% della corsa (mai sotto `esecuzione.scartoCm` cm) in almeno una ripetizione ogni `esecuzione.unaOgni`. Vale per squat, stacchi e scrollate. Nella panca, sopra la testa e nella girata una curva è normale: il numero si mostra, senza dire che è sbagliato.
 - **Ripetizioni uguali**: quanto la strada di una ripetizione si scosta da quella delle altre.
@@ -571,7 +571,9 @@ Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanc
 - **Discesa** che sfugge nell'ultima ripetizione; non negli stacchi, dove il peso si riappoggia.
 - **Punto più duro**: solo un'informazione.
 
-Se il telefono non era di lato, si è mosso, o il filmato viene da un'altra app (senza la verticale), ciò che non si può dire non si dice. **Negli studi non esiste un numero di centimetri «giusto»**: le soglie sono scelte del progetto, più larghe dell'errore di misura. La posizione del corpo si guarda nei fotogrammi di partenza affiancati: riconoscerla da una sola telecamera non è abbastanza affidabile.
+**Il corpo** (0.76, solo app nativa, `docs/ANALISI_VIDEO.md`) aggiunge osservazioni su profondità, busto, anche e ginocchia: stime da una fotocamera sola, confrontate con la serie stessa. **Non cambiano mai il consiglio sul peso né la scheda.** Dove dicono la stessa cosa del bilanciere (per esempio la corsa che si accorcia) vale il bilanciere, che è in centimetri.
+
+Se il telefono non era di lato, si è mosso, o il filmato viene da un'altra app (senza la verticale), ciò che non si può dire non si dice. **Negli studi non esiste un numero di centimetri «giusto»**: le soglie sono scelte del progetto, più larghe dell'errore di misura. I fotogrammi di partenza affiancati mostrano la posizione del corpo a ogni ripetizione.
 
 ## Memoria: che cosa è successo e che cosa preferisci (0.66)
 

@@ -169,26 +169,41 @@ final class Flussi: Base {
         for _ in 0..<8 where !riga.isHittable { app.swipeUp(velocity: .slow) }
         tocca(riga, "Filmati"); XCTAssert(app.buttons["Riprendi"].waitForExistence(timeout: 6), "l'elenco dei filmati non si è aperto"); pausa(1.5)
         foto("filmati-1"); XCTAssertGreaterThanOrEqual(app.cells.count, 2, "le due riprese non ci sono"); app.cells.firstMatch.tap(); pausa(1.5)
-        foto("filmati-2-ripresa"); tocca(app.buttons["Misura la velocità"], "Misura la velocità")
+        foto("filmati-2-ripresa"); tocca(app.buttons["Analizza"], "Analizza")
         let quadro = app.descendants(matching: .any)["fotogramma"]; XCTAssert(quadro.waitForExistence(timeout: 15), "la scelta del disco non si è aperta");
         pausa(3)
         print("DISCO proposto da solo: \(quadro.label)"); foto("filmati-3-disco")
         if quadro.label != "Disco indicato" { quadro.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.297)).tap(); pausa(2) }
-        XCTAssertEqual(quadro.label, "Disco indicato"); foto("filmati-4-vicino"); tocca(app.buttons["Misura"], "Misura")
+        XCTAssertEqual(quadro.label, "Disco indicato"); foto("filmati-4-vicino"); tocca(app.buttons["Analizza"], "Analizza la ripresa")
         let veloce = testo("Più veloce"); arriva(veloce, "misura"); pausa(1); foto("filmati-5-velocita")
         print("VELOCITÀ \(veloce.label) | \(testo("Ultima").label) | \(testo("Calo").label) | \(testo("Misura ").label)")
         // 50 centimetri in 0,8 secondi: tra l'inizio e la fine della salita, come li contano gli studi, 0,67 m/s
         XCTAssert(["0,66", "0,67", "0,68", "0,69"].contains { veloce.label.contains($0) }, "velocità sbagliata: \(veloce.label)")
-        app.swipeUp(); pausa(0.8); foto("filmati-6-andamento"); let seconda = testo("Ripetizione 2"); tocca(seconda, "Ripetizione 2"); pausa(0.8)
+        // la figura disegnata piega il ginocchio fino a circa 125 gradi: l'app lo dice arrotondato, come stima
+        app.swipeUp(); pausa(0.8); foto("filmati-6-video"); let ginocchio = app.buttons["Ginocchio"]
+        for _ in 0..<3 where !ginocchio.isHittable { app.swipeUp(velocity: .slow) }
+        tocca(ginocchio, "Ginocchio"); pausa(0.8); foto("filmati-6-ginocchio"); let seconda = testo("Ripetizione 2")
+        for _ in 0..<8 where !seconda.isHittable { app.swipeUp(velocity: .slow) }
+        tocca(seconda, "Ripetizione 2"); pausa(0.8)
         XCTAssert(testo("Salita").exists, "i dettagli della ripetizione non si aprono"); XCTAssertFalse(testo("Ripetizione 3").exists, "ripetizioni di troppo")
-        foto("filmati-7-ripetizioni"); fuori(); fuori()
+        app.swipeUp(velocity: .slow); pausa(0.6); foto("filmati-7-ripetizioni"); let gesto = testo("Ginocchio, massima piega");
+        print("GESTO \(gesto.exists ? gesto.label : "–")")
+        XCTAssert(["120°", "125°", "130°"].contains { gesto.label.contains($0) }, "l'angolo del ginocchio non torna"); fuori(); fuori()
         XCTAssert(app.buttons["Riprendi"].waitForExistence(timeout: 6), "non si torna all'elenco"); foto("filmati-8-elenco");
-        app.cells.element(boundBy: 1).tap()
+        XCTAssert(testo("2 ripetizioni").exists, "l'elenco non dice che cosa si è misurato"); app.cells.element(boundBy: 1).tap()
         pausa(1); tocca(app.buttons["Con quale confrontarla"], "Con quale confrontarla"); pausa(0.8)
         let anno = Calendar.current.component(.year, from: Date().addingTimeInterval(-86_400 * 2))
         tocca(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "\(anno)")).firstMatch, "l'altra ripresa"); pausa(1); foto("filmati-9-confronto")
         tocca(app.buttons["Insieme"], "Insieme"); XCTAssert(app.buttons["Insieme"].waitForExistence(timeout: 15), "finita la ripresa il pulsante non torna");
         fuori()
+        // una ripresa analizzata si apre sui risultati; il video si può togliere e i numeri restano
+        app.cells.firstMatch.tap(); XCTAssert(veloce.waitForExistence(timeout: 10), "l'analisi fatta non si riapre da sola");
+        let solo = testo("Tieni solo i risultati")
+        for _ in 0..<12 where !solo.isHittable { app.swipeUp() }
+        foto("filmati-10-in-fondo"); tocca(solo, "Tieni solo i risultati"); tocca(app.buttons["Elimina il video"], "Elimina il video"); pausa(1.2)
+        XCTAssertFalse(solo.exists, "il video risulta ancora tenuto"); XCTAssert(testo("Ripetizione 2").exists, "con il video se ne sono andati i numeri")
+        foto("filmati-11-solo-risultati"); fuori();
+        XCTAssert(testo("solo risultati").waitForExistence(timeout: 6), "l'elenco non dice che il video non c'è più")
         app.buttons["Riprendi"].tap(); XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 6), "senza fotocamera non dice niente")
         app.alerts.buttons.firstMatch.tap(); tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("filmati chiusi")
         XCTAssert(testo("Filmati").exists, "chiusi i filmati non si torna all'esercizio"); vai("progressi/esercizio/back_squat");
@@ -202,16 +217,16 @@ final class Flussi: Base {
         apri("demo", ripresa: true); tocca(app.buttons["riprendi"], "Riprendi"); pausa(0.8); riprendi()
         let quadro = app.descendants(matching: .any)["fotogramma"]; XCTAssert(quadro.waitForExistence(timeout: 20), "la scelta del disco non si è aperta")
         pausa(3); if quadro.label != "Disco indicato" { quadro.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.297)).tap(); pausa(2) }
-        tocca(app.buttons["Misura"], "Misura"); let consiglio = app.descendants(matching: .any)["consiglio"]
+        tocca(app.buttons["Analizza"], "Analizza"); let consiglio = app.descendants(matching: .any)["consiglio"]
         arriva(testo("Più veloce"), "misura"); arriva(consiglio, "consiglio", entro: 20); pausa(1); foto("consiglio-1"); print("CONSIGLIO \(consiglio.label)")
         let segna = testo("Segna la serie: 80 kg × 4"); XCTAssert(segna.exists, "la serie non si può segnare da qui"); tocca(app.buttons["8"], "Fatica 8")
         pausa(1); tocca(segna, "Segna la serie"); pausa(1); foto("consiglio-2-segnata"); print("CONSIGLIO \(consiglio.label)")
         let usa = testo("Usa 82,5 kg"); tocca(usa, "Usa 82,5 kg"); pausa(1); foto("consiglio-3-applicato")
         XCTAssertFalse(usa.exists, "il peso applicato si propone ancora");
         XCTAssert(app.buttons["Torna al peso di prima"].exists, "non si può tornare indietro")
-        app.swipeUp(); pausa(0.8); foto("consiglio-4-sotto"); let come = testo("Come si muove il bilanciere")
+        app.swipeUp(); pausa(0.8); foto("consiglio-4-sotto"); let come = testo("Come ti muovi")
         for _ in 0..<4 where !come.isHittable { app.swipeUp(velocity: .slow) }
-        foto("consiglio-5-esecuzione"); XCTAssert(come.exists, "manca come si muove il bilanciere"); app.swipeUp(); pausa(0.8); foto("consiglio-6-strade")
+        foto("consiglio-5-esecuzione"); XCTAssert(come.exists, "manca come ti muovi"); app.swipeUp(); pausa(0.8); foto("consiglio-6-strade")
         app.swipeUp(); pausa(1.5); foto("consiglio-7-partenze"); tocca(app.buttons["Fine"], "Fine"); pausa(1.5); sano("ritorno alla seduta")
         XCTAssert(testo("1 serie fatte su").waitForExistence(timeout: 6), "la serie segnata dal video non è nella seduta"); foto("consiglio-8-seduta")
         // la serie dopo: stesso disco nello stesso posto, nessuna domanda
@@ -220,7 +235,7 @@ final class Flussi: Base {
         tocca(app.buttons["Fine"], "Fine"); pausa(1); sano("fine")
     }
     private func riprendi() {
-        tocca(testo("Altre azioni: "), "Altre azioni"); tocca(app.buttons["Misura la velocità con un video"], "Misura la velocità con un video")
+        tocca(testo("Altre azioni: "), "Altre azioni"); tocca(app.buttons["Analizza la serie con un video"], "Analizza la serie con un video")
     }
     func testNavigazione() {
         apri("demo")

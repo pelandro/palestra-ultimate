@@ -1,5 +1,7 @@
 // Dati di prova: un atleta inventato, con undici settimane di storia fino a oggi. Nessun dato vero. Li usano le prove del motore e
 // le schermate nel simulatore (node prove/dati.mjs > file.json).
+import { accosciata, corpo } from './riprese.mjs';
+import { salvaMovimenti } from '../movimento/record.js';
 import { generaBozza } from '../../../public/js/core/generatore.js';
 import { CATALOGO, CATALOGO_MAP as M } from '../../../public/js/core/catalog.js';
 import { memoryBackend } from '../../../public/js/data/backends.js';
@@ -158,6 +160,25 @@ export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = 
     ripresa(10, 80, [0.69, 0.66, 0.61]),
     ripresa(10, 90, [0.44], { ripresa: Date.parse(`${addDays(oggi, -10)}T17:40:00.000Z`) }),
     ripresa(3, 80, [0.4, 0.3], { qualita: 'scarsa', fps: 30 }),
+  ]);
+  // le stesse riprese, viste dal corpo, e una serie di bulgari senza bilanciere
+  const quando = (n) => Date.parse(`${addDays(oggi, -n)}T17:30:00.000Z`);
+  const serie = (n, f) => Array.from({ length: n }, (_, i) => accosciata({ i, ...f(i) }));
+  const video = (n, c, kg) => ({ ripresa: quando(n), misurata: quando(n), kg, corpo: c });
+  await salvaMovimenti(repo, 'back_squat', [
+    video(24, corpo(serie(3, () => ({ coscia: 8, busto: 44 }))), 80),
+    video(17, corpo(serie(3, () => ({ coscia: 4, busto: 42 }))), 80),
+    video(10, corpo(serie(5, (i) => ({ coscia: i > 2 ? 14 : 0, busto: i > 2 ? 56 : 41, primo: i > 2 ? 12 : 2 }))), 80),
+  ]);
+  await salvaMovimenti(repo, 'bulgarian_split_squat', [
+    video(
+      9,
+      corpo(
+        serie(8, () => ({ coscia: 6, busto: 20 })),
+        { profilo: 'bulgarian_split_squat' },
+      ),
+      16,
+    ),
   ]);
   // una proposta di Claude da rivedere: la scheda di oggi con qualche differenza (una serie in meno, un esercizio nuovo, uno tolto)
   const attive = prog.active.sessions.slice(0, 2).map((x) => ({

@@ -8,6 +8,7 @@ import { unitaLasciata } from '../../../public/js/core/tempoRimasto.js';
 import { workoutRecords } from '../../../public/js/core/tendenze.js';
 import { passoPer } from '../../../public/js/core/carichi.js';
 import { usaDischi, dischiPerLato, testoDischi, normalizzaDischi, BARRA_PREDEFINITA, DISCHI_PREDEFINITI } from '../../../public/js/core/dischi.js';
+import { elencaMovimenti } from '../movimento/record.js';
 import { creaEmergenza } from '../../../public/js/ui/emergenza.js';
 import { setText } from '../../../public/js/ui/comuni.js';
 
@@ -34,13 +35,14 @@ export async function carica(repo, id) {
   const daCopia = !!(w && copia && copia.seduta.id === id && !(w.updatedAt >= copia.salvataIl));
   if (daCopia) w = copia.seduta;
   if (!w) return null;
-  const [esercizi, tutte, settings, profilo, tempi, velocita] = await Promise.all([
+  const [esercizi, tutte, settings, profilo, tempi, velocita, movimenti] = await Promise.all([
     repo.listExercises({ withArchived: true }),
     repo.listWorkouts(),
     repo.getSettings(),
     repo.getProfile(),
     repo.tempi(),
     repo.listVelocita(),
+    elencaMovimenti(repo),
   ]);
   const dischi = normalizzaDischi(settings.dischiKg);
   const S = {
@@ -53,6 +55,7 @@ export async function carica(repo, id) {
     profilo,
     tempi,
     velocita,
+    movimenti,
     corpoKg: Number(profilo.pesoKg) || null,
     barraKg: Number(settings.barraKg) > 0 ? Number(settings.barraKg) : BARRA_PREDEFINITA,
     dischiKg: dischi.length ? dischi : DISCHI_PREDEFINITI,

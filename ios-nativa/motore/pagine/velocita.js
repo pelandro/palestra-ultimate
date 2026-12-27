@@ -1,35 +1,65 @@
-// Velocità del bilanciere: il telefono misura la ripresa (App/Servizi/Velocita.swift), qui si conservano i numeri e si leggono nella seduta e
-// nella pagina dell'esercizio. Il consiglio sul peso sta in velocitaEsito.js e nella seduta: qui mai un cambio, mai un massimale dalla velocità.
-import { misurabile, grandezza, riassuntoVelocita, perCarico, confrontoVelocita } from '../../../public/js/core/velocita.js';
-import { esecuzione, LIMITE_ESECUZIONE } from '../../../public/js/core/esecuzione.js';
+// I video analizzati: il telefono misura la ripresa (App/Video), qui si conservano i numeri e si leggono nella seduta e nella pagina
+// dell'esercizio. Il consiglio sul peso sta in analisi.js e nella seduta: qui mai un cambio, mai un massimale dalla velocità.
+import { grandezza, riassuntoVelocita, perCarico, confrontoVelocita } from '../../../public/js/core/velocita.js';
 import { formatDate, formatShort } from '../../../public/js/core/dates.js';
 import { kgFmt } from '../../../public/js/core/calc.js';
+import { profiloDi, perIlTelefono } from '../movimento/profili.js';
+import { salvaMovimenti, elencaMovimenti, eliminaMovimento } from '../movimento/record.js';
+import { tecnica } from '../movimento/tecnica.js';
+import { voci, solito, sezioneVoci, sezioneAffidabilita, sezioneNelTempo } from './movimento.js';
 import * as G from './grafici.js';
 import * as B from '../blocchi.js';
 
-export { misurabile };
 const due = (v) => v.toFixed(2).replace('.', ',');
+const uno = (v) => v.toFixed(1).replace('.', ',');
 const cento = (v) => `${Math.round(v * 100)}%`;
 const rip = (n) => `${n} ${n === 1 ? 'ripetizione' : 'ripetizioni'}`;
+
+// Si può analizzare un video di questo esercizio? Serve un profilo (movimento/profili.js); gli altri si filmano soltanto.
+export const analizzabile = (ex) => !!profiloDi(ex);
 
 // Le misure fatte sul telefono entrano nel diario (e quindi nel backup). Si può ripetere: niente doppioni.
 export const raccogli = async (ctx, ex) => {
   const misure = await ctx.nativo('filmati-misure', { esercizio: ex.id });
-  return Array.isArray(misure) && misure.length ? ctx.repo.salvaVelocita(ex.id, misure) : 0;
+  if (!Array.isArray(misure) || !misure.length) return 0;
+  return (await ctx.repo.salvaVelocita(ex.id, misure)) + (await salvaMovimenti(ctx.repo, ex.id, misure));
 };
-// I propri filmati: si aprono in una schermata del telefono e restano lì. Con il bilanciere si può misurare la velocità.
+// I propri filmati: si aprono in una schermata del telefono e restano lì. Con un profilo si analizzano.
 // `serie`: la riga della seduta che si sta per filmare, così il consiglio sa di quale serie parla.
 export const filma = async (ctx, ex, { kg = null, seduta = null, serie = null, subito = false } = {}) => {
-  const m = misurabile(ex);
-  const quanti = await ctx.nativo('filmati', { esercizio: ex.id, nome: ex.name, misurabile: m, kg, seduta, serie, subito });
-  if (m) await raccogli(ctx, ex);
+  const analisi = perIlTelefono(profiloDi(ex));
+  // la variante e la posizione dell'ultima volta: di solito sono le stesse
+  const ultimo = analisi ? (await elencaMovimenti(ctx.repo, ex.id)).at(-1) : null;
+  const come = analisi ? { ...analisi, variante: ultimo?.variante ?? null, vista: ultimo?.vista === 'fronte' ? 'fronte' : analisi.viste[0].id } : null;
+  const quanti = await ctx.nativo('filmati', { esercizio: ex.id, nome: ex.name, analisi: come, kg, seduta, serie, subito });
+  if (analisi) await raccogli(ctx, ex);
   return quanti;
 };
 
+// Le riprese analizzate di un esercizio: la velocità e il movimento della stessa ripresa stanno insieme. Dalla più vecchia.
+export function riprese(misure, movimenti, ex) {
+  const r = new Map();
+  for (const m of misure) if (m.exerciseId === ex?.id) r.set(m.ripresa, { m, v: null });
+  for (const v of movimenti) if (v.exerciseId === ex?.id) r.set(v.ripresa, { m: r.get(v.ripresa)?.m || null, v });
+  return [...r]
+    .sort(([a], [b]) => a - b)
+    .map(([ripresa, x]) => ({ ripresa, date: (x.m || x.v).date, kg: (x.m || x.v).kg, workoutId: (x.m || x.v).workoutId, ...x }));
+}
+
 // «Velocità 0,62 m/s · calo 18%» sotto le serie dell'esercizio, dopo la misura di oggi.
-export const ultimaMisura = (misure, ex, workoutId) => misure.filter((x) => x.exerciseId === ex?.id && x.workoutId === workoutId).at(-1);
-export function rigaVelocita(misure, ex, workoutId) {
-  const m = ultimaMisura(misure, ex, workoutId);
+export const ultimaRipresa = (misure, movimenti, ex, workoutId) =>
+  riprese(misure, movimenti, ex)
+    .filter((x) => x.workoutId === workoutId)
+    .at(-1) || null;
+export function rigaRipresa(r, misure, ex) {
+  if (!r) return null;
+  if (r.m) return rigaVelocita(r.m, misure, ex);
+  const guarda = tecnica(r.v, profiloDi(ex)).filter((x) => x.stato === 'guarda').length;
+  return [r.v.ripetizioni.length ? rip(r.v.ripetizioni.length) : 'Video analizzato', guarda ? `${guarda} ${guarda === 1 ? 'cosa' : 'cose'} da guardare` : null]
+    .filter(Boolean)
+    .join(' · ');
+}
+function rigaVelocita(m, misure, ex) {
   const campo = grandezza(ex);
   const r = riassuntoVelocita(m, campo);
   if (!r) return null;
@@ -58,33 +88,79 @@ function fraseConfronto(m, c) {
 const NOTA =
   'La velocità della ripetizione più veloce di ogni giorno, a parità di carico. Le riprese di qualità scarsa e quelle senza carico scritto restano fuori. Conta solo se spingi sempre con la massima intenzione; piccole differenze sono normali, e da qui non si ricava un massimale.';
 
-// Come si è mosso il bilanciere (core/esecuzione.js): «regolare» o «da guardare», con che cosa provare. Mai un voto.
-const SEGNO = { regolare: ['spunta', 'gym'], guarda: ['attenzione', 'attenzione'], info: ['info', null], no: ['info', null] };
-export const sezioneEsecuzione = (come) =>
-  come
-    ? B.sezione(
-        'Come si muove il bilanciere',
-        { info: LIMITE_ESECUZIONE },
-        B.lista(
-          come.voci.map((v) => ({
-            id: v.id,
-            icona: SEGNO[v.stato][0],
-            tinta: SEGNO[v.stato][1],
-            titolo: v.titolo,
-            sotto: [v.testo, v.fare].filter(Boolean).join(' '),
-            valore: v.valore,
-          })),
-        ),
-      )
-    : null;
+// I numeri del bilanciere in una ripetizione, in una riga.
+const rigaRipetizione = (x, b, campo) =>
+  [
+    `salita ${Math.round(x.corsa * 100)} cm`,
+    x.discesa ? `discesa ${uno(x.discesa)} s` : null,
+    b?.giuMedia ? `a ${due(b.giuMedia)} m/s` : null,
+    campo === 'picco' ? `media ${due(x.media)}` : x.picco ? `massima ${due(x.picco)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .replace(' s · a ', ' s a ');
 
-// Una misura per intero: dalla pagina dell'esercizio e dalla seduta.
-export const pannello = (ctx, m, misure, ex) =>
+// Una ripresa per intero: dalla pagina dell'esercizio e dalla seduta.
+export const pannello = (ctx, ripresa, misure, movimenti, ex) =>
+  ripresa.m ? pannelloVelocita(ctx, ripresa, misure, movimenti, ex) : pannelloCorpo(ctx, ripresa, movimenti, ex);
+const togli = (ctx, c, { m, v }) =>
+  B.bottone(
+    'Elimina la misura',
+    async () => {
+      const tutte = async (si) => {
+        if (m) await ctx.repo.eliminaVelocita(m.id, si);
+        if (v) await eliminaMovimento(ctx.repo, v.id, si);
+      };
+      await tutte(true);
+      c.chiudi();
+      ctx.avviso('Misura eliminata', { fn: () => tutte(false).then(ctx.render) });
+      ctx.render();
+    },
+    { stile: 'testo', icona: 'cestino' },
+  );
+const pannelloCorpo = (ctx, { m, v }, movimenti, ex) =>
+  ctx.foglio(
+    (c) => {
+      const p = profiloDi(ex);
+      return {
+        ...B.barra(formatDate(v.date)),
+        blocchi: [
+          B.scheda(
+            B.misure(
+              B.misura('Ripetizioni', String(v.ripetizioni.length)),
+              B.misura('Salita', tempo(v, 'salita'), 's'),
+              B.misura('Discesa', tempo(v, 'discesa'), 's'),
+            ),
+          ),
+          sezioneVoci(voci(null, v, p, ex, []), v, solito(v, movimenti, p)),
+          sezioneAffidabilita(null, v, p),
+          B.testo(
+            [v.kg ? `${kgFmt(v.kg)} kg` : 'Carico non scritto', nomeVariante(p, v), v.vista === 'fronte' ? 'da davanti' : v.vista === 'lato' ? 'di lato' : null]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+          togli(ctx, c, { m, v }),
+        ],
+      };
+    },
+    {},
+    { misura: 'media' },
+  );
+const tempo = (v, k) => {
+  const t = v.ripetizioni
+    .map((r) => r[k])
+    .filter((x) => x != null)
+    .sort((a, b) => a - b);
+  return t.length ? uno(t[Math.floor(t.length / 2)]) : null;
+};
+const nomeVariante = (p, x) => p?.varianti?.find(([id]) => id === x?.variante)?.[1].toLowerCase() || null;
+const pannelloVelocita = (ctx, { m, v }, misure, movimenti, ex) =>
   ctx.foglio(
     (c) => {
       const campo = grandezza(ex);
       const r = riassuntoVelocita(m, campo);
       const conf = confrontoVelocita(m, misure, campo);
+      const p = profiloDi(ex);
       return {
         ...B.barra(formatDate(m.date)),
         blocchi: [
@@ -97,29 +173,23 @@ export const pannello = (ctx, m, misure, ex) =>
             campo === 'picco' ? B.testo('In questo esercizio conta la velocità massima di ogni ripetizione.') : null,
           ),
           conf ? B.testo(fraseConfronto(m, conf)) : null,
-          sezioneEsecuzione(esecuzione(m, ex, misure)),
+          sezioneVoci(voci(m, v, p, ex, misure), v, solito(v, movimenti, p)),
           B.sezione(
             'Ripetizioni',
             {},
             B.lista(
               m.ripetizioni.map((x, i) => ({
                 titolo: `Ripetizione ${i + 1}`,
-                sotto: x.certa
-                  ? [
-                      `salita ${Math.round(x.corsa * 100)} cm`,
-                      x.discesa ? `discesa ${String(Math.round(x.discesa * 10) / 10).replace('.', ',')} s` : null,
-                      campo === 'picco' ? `media ${due(x.media)}` : x.picco ? `massima ${due(x.picco)}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Il disco era coperto',
+                sotto: x.certa ? rigaRipetizione(x, v?.barra?.[i], campo) : 'Il disco era coperto',
                 valore: x.certa && x[campo] ? `${due(x[campo])} m/s` : '–',
               })),
             ),
           ),
+          sezioneAffidabilita(m, v, p),
           B.testo(
             [
               m.kg ? `${kgFmt(m.kg)} kg` : 'Carico non scritto',
+              nomeVariante(p, m),
               `qualità ${m.qualita}`,
               m.fps ? `${Math.round(m.fps)} fotogrammi al secondo` : null,
               m.qualita !== 'scarsa' ? `può sbagliare di circa ${due(Math.max(0.01, m.margine))} m/s` : null,
@@ -127,16 +197,7 @@ export const pannello = (ctx, m, misure, ex) =>
               .filter(Boolean)
               .join(' · '),
           ),
-          B.bottone(
-            'Elimina la misura',
-            async () => {
-              await ctx.repo.eliminaVelocita(m.id);
-              c.chiudi();
-              ctx.avviso('Misura eliminata', { fn: () => ctx.repo.eliminaVelocita(m.id, false).then(ctx.render) });
-              ctx.render();
-            },
-            { stile: 'testo', icona: 'cestino' },
-          ),
+          togli(ctx, c, { m, v }),
         ],
       };
     },
@@ -144,22 +205,65 @@ export const pannello = (ctx, m, misure, ex) =>
     { misura: 'media' },
   );
 
-// Nella pagina dell'esercizio, «I tuoi dati».
-export async function sezioneVelocita(ctx, ex, conResto) {
+// Nella pagina dell'esercizio, «I tuoi dati»: la velocità a parità di carico, come ci si muove nel tempo, tutte le riprese analizzate.
+export async function sezioniVideo(ctx, ex, conResto) {
   const { stato: st } = ctx;
+  const p = profiloDi(ex);
+  if (!p) return [];
   // una volta per schermata: ciò che è stato misurato e non ancora raccolto (app chiusa in mezzo)
-  if (misurabile(ex) && !st.raccolte) {
+  if (!st.raccolte) {
     st.raccolte = true;
     await raccogli(ctx, ex);
   }
   const misure = await ctx.repo.listVelocita({ exerciseId: ex.id });
-  if (!misure.length) return null;
+  const movimenti = await elencaMovimenti(ctx.repo, ex.id);
+  const tutte = riprese(misure, movimenti, ex).reverse();
+  if (!tutte.length) return [];
   const campo = grandezza(ex);
+  return [
+    velocitaNelTempo(ctx, misure, campo),
+    sezioneNelTempo(ctx, movimenti, p),
+    B.sezione(
+      'Riprese analizzate',
+      {},
+      conResto(
+        ctx,
+        'vel',
+        tutte.map((x) => {
+          const r = x.m && riassuntoVelocita(x.m, campo);
+          const n = (x.m || x.v).ripetizioni.length;
+          return {
+            id: (x.m || x.v).id,
+            titolo: formatDate(x.date),
+            sotto: [
+              x.kg ? `${kgFmt(x.kg)} kg` : null,
+              n ? rip(n) : null,
+              nomeVariante(p, x.v || x.m),
+              r?.calo != null ? `calo ${cento(r.calo)}` : null,
+              x.m?.qualita === 'scarsa' ? 'qualità scarsa' : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            valore: x.m ? (r ? `${due(r.migliore)} m/s` : '–') : null,
+            azione: () => pannello(ctx, x, misure, movimenti, ex),
+          };
+        }),
+        'Tutte',
+      ),
+    ),
+  ].filter(Boolean);
+}
+function velocitaNelTempo(ctx, misure, campo) {
+  const { stato: st } = ctx;
   const carichi = perCarico(misure, campo);
-  if (!carichi.some((c) => c.kg === st.vel)) st.vel = carichi[0]?.kg ?? null;
+  if (!carichi.length) return null;
+  if (!carichi.some((c) => c.kg === st.vel)) st.vel = carichi[0].kg;
   const ora = carichi.find((c) => c.kg === st.vel);
-  const punti = (ora?.punti || []).map((x) => ({ data: x.date, etichetta: formatShort(x.date), y: x.y }));
-  const linea = G.linea(punti, { unita: 'm/s', dec: 2, nome: 'Velocità della ripetizione più veloce' });
+  const linea = G.linea(
+    ora.punti.map((x) => ({ data: x.date, etichetta: formatShort(x.date), y: x.y })),
+    { unita: 'm/s', dec: 2, nome: 'Velocità della ripetizione più veloce' },
+  );
+  if (!linea && carichi.length < 2) return null;
   return B.sezione(
     'Velocità del bilanciere',
     { info: NOTA },
@@ -174,28 +278,8 @@ export async function sezioneVelocita(ctx, ex, conResto) {
           'Carico',
         )
       : null,
-    linea ? B.scheda(B.testo(`La più veloce con ${kgFmt(ora.kg)} kg`, 'titoletto'), linea) : null,
-    conResto(
-      ctx,
-      'vel',
-      [...misure].reverse().map((m) => {
-        const r = riassuntoVelocita(m, campo);
-        return {
-          id: m.id,
-          titolo: formatDate(m.date),
-          sotto: [
-            m.kg ? `${kgFmt(m.kg)} kg` : null,
-            rip(m.ripetizioni.length),
-            r?.calo != null ? `calo ${cento(r.calo)}` : null,
-            m.qualita === 'scarsa' ? 'qualità scarsa' : null,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-          valore: r ? `${due(r.migliore)} m/s` : '–',
-          azione: () => pannello(ctx, m, misure, ex),
-        };
-      }),
-      'Tutte',
-    ),
+    linea
+      ? B.scheda(B.testo(`La più veloce con ${kgFmt(ora.kg)} kg`, 'titoletto'), linea)
+      : B.testo(`Con ${kgFmt(ora.kg)} kg la più veloce è stata di ${due(ora.punti.at(-1).y)} m/s. L'andamento compare dopo tre giorni misurati.`),
   );
 }

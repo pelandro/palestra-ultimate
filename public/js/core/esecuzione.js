@@ -5,6 +5,7 @@
 // Dati puri.
 import { p } from './parametri.js';
 import { eBalistico } from './stimabile.js';
+import { stessoModo } from './velocita.js';
 
 // Dove il bilanciere dovrebbe salire quasi in verticale, sopra la metà del piede.
 const VERTICALI = new Set(['back_squat', 'front_squat', 'deadlift', 'sumo_deadlift', 'trap_bar_deadlift', 'trap_bar_jump', 'rdl', 'shrug']);
@@ -32,7 +33,7 @@ const accorciata = (prima, ora) => prima - ora >= Math.max(prima * (p('esecuzion
 function corsaSolita(m, misure) {
   const giorni = new Map();
   for (const x of misure) {
-    if (x.exerciseId !== m.exerciseId || x.deletedAt || x.qualita === 'scarsa' || !(x.date < m.date)) continue;
+    if (!stessoModo(x, m) || x.deletedAt || x.qualita === 'scarsa' || !(x.date < m.date)) continue;
     const c = x.ripetizioni.filter((r) => r.certa).map((r) => r.corsa);
     if (c.length) giorni.set(x.date, max([giorni.get(x.date) || 0, mediana(c)]));
   }

@@ -19,7 +19,7 @@ import { riferimenti, NOTA_RIFERIMENTI } from './programmazione.js';
 import { forzaRelativa, pesiDaStorico } from '../../../public/js/core/prestazione.js';
 import { rigaAtleta } from './prestazione.js';
 import { moduloTest } from './test.js';
-import { sezioneVelocita } from './velocita.js';
+import { sezioniVideo } from './velocita.js';
 import * as G from './grafici.js';
 import * as B from '../blocchi.js';
 
@@ -522,9 +522,11 @@ export async function datiEsercizio(ctx, ex, q = {}) {
   const storia = exerciseHistory(workouts, ex.id, { stima });
   const rec = personalRecords(workouts, ex.id, { stima });
   const prove = tests.filter((t) => t.typeId === 'forza' && t.exerciseId === ex.id).sort((a, b) => b.date.localeCompare(a.date));
-  const velocita = await sezioneVelocita(ctx, ex, conResto);
+  const video = await sezioniVideo(ctx, ex, conResto);
   if (!storia.length && !prove.length)
-    return [velocita || B.vuoto('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio: dopo la prima seduta qui compaiono record e andamento.')];
+    return video.length
+      ? video
+      : [B.vuoto('progressi', 'Nessun dato', 'Non hai ancora svolto questo esercizio: dopo la prima seduta qui compaiono record e andamento.')];
   const kg = ex.measure === 'kg_reps' || ex.measure === 'kg_time';
   const rif = kg ? riferimentoCarico({ workouts, tests, exerciseId: ex.id, today: dateStr(), stima }) : null;
   const card = (icona, titolo, tinta, valore, sotto) => ({ icona, titolo, tinta, valore, sotto });
@@ -709,7 +711,7 @@ export async function datiEsercizio(ctx, ex, q = {}) {
           ]
         : pochi(hist),
     ),
-    velocita,
+    ...video,
     storia.length
       ? B.sezione(
           'Sedute',

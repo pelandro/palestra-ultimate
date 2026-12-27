@@ -7,14 +7,12 @@ public enum PuntoCorpo: String, Codable, CaseIterable, Sendable {
     case ancaS, ancaD, ginocchioS, ginocchioD, cavigliaS, cavigliaD
     case talloneS, talloneD, puntaS, puntaD
 
-    /// Lo stesso punto dall'altra parte del corpo; nullo per naso, collo e bacino.
-    public var opposto: PuntoCorpo? {
-        switch rawValue.last {
-        case "S" where rawValue != "naso": return PuntoCorpo(rawValue: rawValue.dropLast() + "D")
-        case "D": return PuntoCorpo(rawValue: rawValue.dropLast() + "S")
-        default: return nil
-        }
-    }
+    /// Da che parte del corpo sta: «S» o «D»; nullo per naso, collo e bacino.
+    public var parte: Character? { ["naso", "collo", "bacino"].contains(rawValue) ? nil : rawValue.last }
+    /// Un'articolazione di un lato: `PuntoCorpo("anca", "S")`.
+    public init?(_ nome: String, _ parte: Character) { self.init(rawValue: nome + String(parte)) }
+    /// Lo stesso punto dall'altra parte del corpo.
+    public var opposto: PuntoCorpo? { parte.flatMap { PuntoCorpo(rawValue: rawValue.dropLast() + ($0 == "S" ? "D" : "S")) } }
 }
 
 /// Un punto visto in un fotogramma: pixel del filmato dritto (origine in alto a sinistra) e quanto il riconoscitore è sicuro di averlo trovato.

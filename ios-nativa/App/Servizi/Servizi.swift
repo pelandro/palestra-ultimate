@@ -59,8 +59,8 @@ import UserNotifications
                 let chiedi = chiedi
                 await Finestre.mostra(
                     Tecnica(
-                        esercizio: e, nome: d["nome"].testo ?? "", filmati: Luoghi.filmati, misurabile: d["misurabile"].acceso, kg: d["kg"].numero,
-                        seduta: d["seduta"].testo, serie: d["serie"].testo, subito: d["subito"].acceso, chiedi: { await chiedi("velocita", $0) }))
+                        esercizio: e, nome: d["nome"].testo ?? "", filmati: Luoghi.filmati, come: Come(d["analisi"]), kg: d["kg"].numero,
+                        seduta: d["seduta"].testo, serie: d["serie"].testo, subito: d["subito"].acceso, chiedi: { await chiedi("analisi", $0) }))
                 return .numero(Double(Luoghi.filmati.elenco(e).count))
             }
         case "filmati-misure": return Tecnica.misure(d["esercizio"].testo ?? "", Luoghi.filmati)
