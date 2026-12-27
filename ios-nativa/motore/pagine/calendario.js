@@ -24,7 +24,9 @@ export async function settimana(ctx, { data }) {
   return { titolo: 'Calendario', tono: 'ultimate', schede: viste(ctx, 'settimana', st.d), azioni: [piu(ctx, d.questa ? dateStr() : d.inizio)], blocchi: [{ tipo: 'passo', titolo: d.titolo, prima: vai(d.precedente), dopo: vai(d.successiva), oggi: d.questa ? null : vai(dateStr()) },
     { ...B.misure(B.misura('Palestra', `${d.palestra.fatte}${d.palestra.previste ? `/${d.palestra.previste}` : ''}`, null, 'gym'), B.misura('Attività', `${d.attivita.fatte}${d.attivita.previste ? `/${d.attivita.previste}` : ''}`, null, 'ultimate'), B.misura('Carico', d.carico, null, 'sforzo')) }, B.testo(d.caricoNota + (d.caricoParziale ? '. Alcune attività non hanno sforzo o durata: non sono contate.' : '')),
     d.modificata ? B.lista(riga(ctx, d.modificata.riga)) : d.modificabile ? B.lista({ icona: 'calendario', titolo: 'Questa settimana è diversa…', sotto: 'Meno giorni, meno tempo o una gara', azione: () => settimanaDiversa(ctx) }) : null,
-    d.giorni.map((g) => B.sezione(`${g.breve} ${g.numero}${g.oggi ? ' · oggi' : ''}`, { azione: { etichetta: 'Apri', nome: `Apri ${g.breve} ${g.numero}`, azione: () => ctx.vai(`#/calendario/giorno/${g.data}`) } }, g.righe.length ? B.lista(g.righe.map((r) => riga(ctx, r))) : B.testo(g.vuoto, 'secondario')))] };
+    // un elenco solo: il giorno sta a sinistra e, toccato, si apre
+    B.lista(d.giorni.flatMap((g) => { const apri = () => ctx.vai(`#/calendario/giorno/${g.data}`); const giorno = { nome: `Apri ${g.breve} ${g.numero}`, breve: g.breve, numero: g.numero, oggi: g.oggi || null, azione: apri };
+      return g.righe.length ? g.righe.map((r, i) => ({ ...riga(ctx, r), id: `${g.data}-${r.id}`, giorno: i ? { segue: true } : giorno })) : [{ id: g.data, titolo: g.vuoto, tenue: true, giorno, freccia: false, azione: apri }]; }))] };
 }
 export async function vistaGiorno(ctx, { data }) {
   const st = ctx.stato; st.d ??= data; const d = await V.giorno(ctx.repo, { data: st.d }); const vai = (x) => () => { st.d = x; ctx.render(); };
@@ -34,7 +36,7 @@ const FILTRI = [[null, 'Tutto'], ['gym', 'Palestra'], ['ultimate', 'Ultimate'], 
 export async function elenco(ctx) {
   const st = ctx.stato; st.n ??= 3; st.f ??= null; const d = await V.elenco(ctx.repo);
   const mesi = d.mesi.map((m) => ({ ...m, voci: m.voci.filter((v) => !st.f || v.filtro === st.f) })).filter((m) => m.voci.length);
-  return { titolo: 'Calendario', tono: 'ultimate', schede: viste(ctx, 'elenco'), azioni: [piu(ctx, dateStr())], blocchi: [d.mesi.length ? B.chips(FILTRI, st.f, (v) => { st.f = v; ctx.render(); }, 'Filtra') : null,
+  return { titolo: 'Calendario', tono: 'ultimate', schede: viste(ctx, 'elenco'), azioni: [piu(ctx, dateStr())], blocchi: [d.mesi.length ? B.chips(FILTRI, st.f, (v) => { st.f = v; ctx.render(); }, 'Filtra', { forma: 'riga' }) : null,
     mesi.length ? mesi.slice(0, st.n).map((m) => B.sezione(m.titolo, {}, B.lista(m.voci.map((v) => riga(ctx, v.riga))))) : B.vuoto('calendario', d.mesi.length ? 'Niente con questo filtro' : 'Ancora niente', 'Sedute e attività registrate compaiono qui.'),
     mesi.length > st.n ? B.bottone('Mostra altri mesi', () => { st.n += 6; ctx.render(); }) : null] };
 }

@@ -22,16 +22,32 @@ struct Lista: View {
     }
     private func righe(_ voci: [Voce], _ riordina: Bool, _ conIcona: Bool) -> some View {
             ForEach(voci) { v in
-                HStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 0) {
+                    if v.j["giorno"].esiste { giorno(v.j["giorno"]) }
                     Riga(r: v.j)
                     if riordina { maniglia(v, voci.count) }
                 }
                 .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { altezze[v.i] = $1 } })
                 .background(preso == v.i ? Color.superficie2 : .clear)
-                .overlay(alignment: .bottom) { if v.i < voci.count - 1, preso == nil { Divider().padding(.leading, conIcona ? 64 : Misura.bordo) } }
+                .overlay(alignment: .bottom) { if v.i < voci.count - 1, preso == nil { Divider().padding(.leading, voci[v.i + 1].j["giorno"].esiste ? (voci[v.i + 1].j["giorno"]["segue"].acceso ? 72 : 0) : conIcona ? 64 : Misura.bordo) } }
                 .offset(y: preso == v.i ? scarto : spostamento(v.i, voci.count)).zIndex(preso == v.i ? 1 : 0)
                 .animation(preso == v.i ? nil : .snappy(duration: 0.2), value: arrivo(voci.count))
             }
+    }
+
+    /// Il giorno a sinistra della riga (vista Settimana): toccato, apre il giorno. Le righe che seguono lo stesso giorno lasciano il posto vuoto.
+    @ViewBuilder private func giorno(_ g: Json) -> some View {
+        if g["segue"].acceso { Color.clear.frame(width: 56, height: 1) } else {
+            let oggi = g["oggi"].acceso
+            Button { tocca(g["azione"]) } label: {
+                VStack(spacing: 1) {
+                    Text(g["breve"].testo ?? "").font(.caption.weight(.medium)).foregroundStyle(Color.testo2)
+                    Text("\(g["numero"].intero ?? 0)").font(.system(.body, design: .rounded).weight(.bold)).monospacedDigit().foregroundStyle(oggi ? Color.suLime : .testo).frame(minWidth: 30, minHeight: 26).background { if oggi { Capsule().fill(Color.lime) } }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 56).frame(minHeight: 60).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(g["nome"].testo ?? "")
+        }
     }
 
     // ---- riordino con il dito, sulla maniglia; per VoiceOver ci sono le azioni «Sposta su» e «Sposta giù»
@@ -113,7 +129,7 @@ struct Riga: View {
             if r["mini"].esiste { Miniatura(m: r["mini"]) } else if r["icona"].esiste { Tondo(icona: r["icona"].testo, tinta: r["tinta"].testo, quadro: r["quadro"].testo) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(r["titolo"].testo ?? "").font(r["grande"].acceso ? .title3.weight(.bold) : .body).foregroundStyle(r["pericolo"].acceso ? Color.pericolo : .testo)
+                    Text(r["titolo"].testo ?? "").font(r["grande"].acceso ? .title3.weight(.bold) : .body).foregroundStyle(r["pericolo"].acceso ? Color.pericolo : r["tenue"].acceso ? .testo2 : .testo)
                     if r["stella"].acceso { Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.tinta("tempo")!) }
                     Info(titolo: r["titolo"].testo ?? "", testi: r["info"].testi)
                 }

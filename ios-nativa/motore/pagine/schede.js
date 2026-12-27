@@ -6,6 +6,8 @@ import { loadData, planFor } from '../../../public/js/ui/azioni.js';
 import { durataSeduta, NOTA_DURATA } from '../../../public/js/core/durata.js';
 import { etichetteSuperset } from '../../../public/js/ui/comuni.js';
 import { formatDate, dateStr, addDays, capitalize, isoWeekday, GIORNI_NOMI } from '../../../public/js/core/dates.js';
+import { anteprimaObiettivi } from '../../../public/js/data/sessione.js';
+import { testoObiettivo } from '../../../public/js/ui/sedutaPrevista.js';
 import { apriPrevista, avviaDaScheda } from './azioni.js';
 import { infoEsercizio } from './esercizi.js';
 import { analisiScheda } from './programmazione.js';
@@ -29,6 +31,9 @@ function testoSeduta(s, pr, exMap, tempi) {
 }
 const inizia = (ctx, prog, v, s, pr) => (!s.exercises.length ? null : { etichetta: 'Inizia', icona: 'play', pieno: pr?.id === s.id || null, nome: `Inizia ${s.name}`, azione: () => (pr?.id === s.id && pr.occ ? apriPrevista(ctx, pr.occ) : avviaDaScheda(ctx, prog.id, v.id, s.id)) });
 
+// Ciò che si fa con una scheda oltre ad allenarsi: gli stessi comandi nell'elenco e nel dettaglio.
+const comandiScheda = (ctx, prog, svolta) => B.scorciatoie(svolta ? { icona: 'tendenza', titolo: 'Com\'è andata', azione: () => ctx.vai(`#/schede/${prog.id}/resoconto`) } : null, { icona: 'progressi', titolo: 'Progressione', azione: () => ctx.vai(`#/schede/${prog.id}/progressione`) }, { icona: 'regola', titolo: 'Cambia', nome: 'Che cosa vuoi cambiare?', azione: () => cheCosaCambiare(ctx, prog.id) });
+
 export async function elenco(ctx) {
   const { repo } = ctx;
   const tutte = await repo.listProgramsFull();
@@ -44,7 +49,7 @@ export async function elenco(ctx) {
     const v = versione(cur); const pr = await prossima(repo, cur, v);
     const exMap = new Map((await repo.listExercises({ withArchived: true })).map((e) => [e.id, e])); const tempi = await repo.tempi();
     blocchi.push(B.sezione('Scheda attuale', {}, { ...B.lista({ icona: 'schede', tinta: 'gym', grande: true, titolo: cur.name, sotto: unisci(nSedute(v), giorni(v)), azione: () => ctx.vai(`#/schede/${cur.id}`) },
-      v.sessions.map((s) => ({ id: s.id, titolo: s.name, sotto: testoSeduta(s, pr, exMap, tempi).t, evidenza: pr.id === s.id || null, comando2: inizia(ctx, cur, v, s, pr), freccia: false, azione: () => ctx.vai(`#/schede/${cur.id}?s=${s.id}`) }))), evidenza: true }));
+      v.sessions.map((s) => ({ id: s.id, titolo: s.name, sotto: testoSeduta(s, pr, exMap, tempi).t, evidenza: pr.id === s.id || null, comando2: inizia(ctx, cur, v, s, pr), freccia: false, azione: () => ctx.vai(`#/schede/${cur.id}?s=${s.id}`) }))), evidenza: true }, comandiScheda(ctx, cur, (await repo.listWorkouts()).some((w) => w.source?.programId === cur.id && w.status !== 'annullata'))));
   }
   const altre = vive.filter((p) => p.id !== cur?.id);
   if (altre.length) blocchi.push(B.sezione(cur ? 'Altre schede' : 'Le tue schede', {}, B.lista(altre.map((p) => { const v = versione(p); return { id: p.id, icona: 'schede', tinta: 'gym', grande: true, titolo: p.name, sotto: unisci(nSedute(v), p.conclusa ? `conclusa il ${formatDate(p.conclusa)}` : giorni(v)), azione: () => ctx.vai(`#/schede/${p.id}`) }; }))));
@@ -70,18 +75,20 @@ export async function dettaglio(ctx, { id, q = {} }) {
     if (altra && !(await primaDelCambio(ctx, altra, prog))) return;
     await repo.setCurrentProgram(prog.id); ctx.avviso('Impostata come scheda attuale'); ctx.render();
   };
+  // i carichi di oggi per ogni esercizio, gli stessi che si trovano iniziando la seduta
+  const carichi = new Map(prog.archived ? [] : (await Promise.all(v.sessions.filter((s) => s.exercises.length).map((s) => anteprimaObiettivi(repo, { programId: prog.id, versionId: v.id, sessionId: s.id, quanti: Infinity }).catch(() => [])))).flat().map((x) => [x.plan.id, testoObiettivo(x)]));
   const seduta = (s) => {
     const { d, t } = testoSeduta(s, pr, exMap, tempi); const sup = etichetteSuperset(s.exercises); const min = Number(profilo.minutiSeduta) || null;
     const recenti = sue.filter((w) => w.status === 'completata' && w.source?.versionId === v.id && w.source?.sessionId === s.id && w.durationMin > 0 && !w.adattamento).slice(0, 3);
     return B.apribile(s.name, { sotto: t, aperto: st.aperte.includes(s.id), onCambio: (si) => { st.aperte = si ? [...st.aperte, s.id] : st.aperte.filter((x) => x !== s.id); } },
-      B.lista(s.exercises.map((pe, i) => { const ex = exMap.get(pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(sup[i]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure), pe.intent), posto: sup[i]?.posto, azione: ex ? () => infoEsercizio(ctx, ex) : null }; })) || B.testo('Nessun esercizio', 'secondario'),
-      d ? { ...B.testo(min && d.secondi > min * 60 ? `Durata stimata oltre i tuoi ${min} minuti` : 'Come si arriva alla durata'), titolo: 'Durata stimata', info: [`Riscaldamento: ${d.riscaldamentoMin} min`, ...d.blocchi.map((b) => `${b.nomi.join(' + ')}: ${b.secondi < 60 ? `${Math.round(b.secondi)} s` : `≈ ${Math.round(b.secondi / 60)} min`}`), d.cambiMin ? `Cambi di esercizio: ≈ ${d.cambiMin} min` : null, recenti.length ? `Durate registrate di recente: ${recenti.map((w) => w.durationMin).join(' · ')} min` : null, tempi.nota, NOTA_DURATA].filter(Boolean) } : null,
-      prog.archived || !s.exercises.length ? null : (() => { const c = inizia(ctx, prog, v, s, pr); return B.bottone('Inizia', c.azione, { icona: 'play', nome: c.nome, stile: c.pieno ? 'principale' : 'secondario' }); })());
+      prog.archived || !s.exercises.length ? null : (() => { const c = inizia(ctx, prog, v, s, pr); return B.bottone('Inizia', c.azione, { icona: 'play', nome: c.nome, stile: c.pieno ? 'principale' : 'secondario' }); })(),
+      B.lista(s.exercises.map((pe, i) => { const ex = exMap.get(pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(sup[i]?.etichetta, describePlan({ ...pe, abbinato: false }, ex?.measure)), nota: pe.intent || null, valore: carichi.get(pe.id) || null, freccia: false, posto: sup[i]?.posto, azione: ex ? () => infoEsercizio(ctx, ex) : null }; })) || B.testo('Nessun esercizio', 'secondario'),
+      d ? { ...B.testo(min && d.secondi > min * 60 ? `Durata stimata oltre i tuoi ${min} minuti` : 'Come si arriva alla durata'), titolo: 'Durata stimata', info: [`Riscaldamento: ${d.riscaldamentoMin} min`, ...d.blocchi.map((b) => `${b.nomi.join(' + ')}: ${b.secondi < 60 ? `${Math.round(b.secondi)} s` : `≈ ${Math.round(b.secondi / 60)} min`}`), d.cambiMin ? `Cambi di esercizio: ≈ ${d.cambiMin} min` : null, recenti.length ? `Durate registrate di recente: ${recenti.map((w) => w.durationMin).join(' · ')} min` : null, tempi.nota, NOTA_DURATA].filter(Boolean) } : null);
   };
   const viste = {
-    sedute: () => [prog.archived ? null : prog.isCurrent ? B.lista(rigaDurata(ctx, prog, v.sessions.some((x) => x.weekdays?.length))) : B.scheda(B.testo(`${prog.conclusa ? `Conclusa il ${formatDate(prog.conclusa)}. ` : ''}Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.`, 'corpo'), B.principale('Imposta come attuale', impostaAttuale)),
+    sedute: () => [prog.archived || prog.isCurrent ? null : B.scheda(B.testo(`${prog.conclusa ? `Conclusa il ${formatDate(prog.conclusa)}. ` : ''}Impostandola come attuale, le sue sedute diventano quelle proposte in Oggi e nel calendario.`, 'corpo'), B.principale('Imposta come attuale', impostaAttuale)),
       v.note ? B.avviso('info', v.note) : null, B.sezione('Sedute', {}, v.sessions.map(seduta)),
-      B.lista(sue.length ? { icona: 'tendenza', tinta: 'gym', titolo: 'Com\'è andata', sotto: 'Sedute, volume, carichi e test', azione: () => ctx.vai(`#/schede/${prog.id}/resoconto`) } : null, !prog.archived ? { icona: 'regola', tinta: 'gym', titolo: 'Rivedi la progressione', sotto: 'Che cosa cambiare e perché', azione: () => ctx.vai(`#/schede/${prog.id}/progressione`) } : null, !prog.archived ? { icona: 'stella', tinta: 'gym', titolo: 'Che cosa vuoi cambiare?', sotto: 'A parole tue, o scegli da un elenco', azione: () => cheCosaCambiare(ctx, prog.id) } : null)],
+      !prog.archived && prog.isCurrent ? B.lista(rigaDurata(ctx, prog, v.sessions.some((x) => x.weekdays?.length))) : null],
     analisi: () => an?.blocchi || [],
     storia: () => [prog.versions.length > 1 ? B.sezione('Versioni', { info: 'Le sedute già registrate restano legate alla versione con cui sono state svolte.' }, B.lista([...prog.versions].reverse().map((x) => ({ id: x.id, titolo: `Versione ${x.number}${x.id === v.id ? ' · attiva' : ''}`, sotto: unisci(formatDate(x.createdAt.slice(0, 10)), nSedute(x), ORIGINI[x.origin] || x.origin, x.changeLog?.length ? (x.changeLog.length === 1 ? '1 variazione motivata' : `${x.changeLog.length} variazioni motivate`) : null),
         azione: () => ctx.foglio((c) => ({ ...B.barra(`Versione ${x.number}`), blocchi: [x.changeLog?.length ? B.lista(x.changeLog.map((k) => ({ titolo: testoVariazione(k, exMap), sotto: `${formatDate(k.at.slice(0, 10))} · ${k.motivo}` }))) : null,
@@ -101,7 +108,7 @@ export async function dettaglio(ctx, { id, q = {} }) {
   if (st.v === 'analisi' && !an) st.v = 'sedute';
   return { titolo: prog.name, sotto: prog.goal || `Versione ${v.number}`, tono: 'gym', azioni: prog.archived ? [] : [{ testo: 'Modifica', azione: () => ctx.vai(`#/schede/${prog.id}/modifica`) }], blocchi: [
     prog.archived ? B.avviso('archivio', 'Scheda archiviata. Lo storico delle sedute resta intatto.', { tono: 'attenzione', bottoni: [B.bottone('Ripristina', async () => { await repo.archiveProgram(prog.id, false); ctx.render(); }, { piccolo: true })] }) : null,
-    B.segmenti([['sedute', 'Sedute'], ...(an ? [['analisi', an.importanti ? `Analisi · ${an.importanti}` : 'Analisi']] : []), ['storia', 'Storia']], st.v, (x) => { st.v = x; ctx.render(); }, 'Vista della scheda'), ...viste[st.v]()] };
+    B.segmenti([['sedute', 'Sedute'], ...(an ? [['analisi', an.importanti ? `Analisi · ${an.importanti}` : 'Analisi']] : []), ['storia', 'Storia']], st.v, (x) => { st.v = x; ctx.render(); }, 'Vista della scheda'), st.v !== 'sedute' ? null : prog.archived ? (sue.length ? B.lista({ icona: 'tendenza', tinta: 'gym', titolo: 'Com\'è andata', azione: () => ctx.vai(`#/schede/${prog.id}/resoconto`) }) : null) : comandiScheda(ctx, prog, sue.length > 0), ...viste[st.v]()] };
 }
 
 const ESEMPIO = { name: 'Esempio di formato', goal: 'Esempio: non è una scheda consigliata', sessions: [{ name: 'Seduta A', weekdays: [1, 4], exercises: [{ exerciseId: 'goblet_squat', sets: 3, repsMin: 6, repsMax: 8, rpe: 7, restSec: 120, rationale: 'Forza di base degli arti inferiori' }, { exerciseId: 'side_plank', sets: 2, perLato: true, durationMin: 20, durationMax: 30 }] }] };

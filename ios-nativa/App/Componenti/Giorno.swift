@@ -42,11 +42,10 @@ struct Settimana: View {
     @Environment(\.tocca) private var tocca
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                Anello(quota: b["quota"].numero ?? 0, spessore: 7).frame(width: 46, height: 46).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) { Text(b["testo"].testo ?? "").font(.headline); if let s = b["sotto"].testo { Text(s).font(.footnote).foregroundStyle(Color.testo2) } }
+            // gli anelli dei giorni dicono già quanto è fatto: qui basta il conto
+            if let t = b["testo"].testo {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(t).font(.headline); Spacer(minLength: 0); if let s = b["sotto"].testo { Text(s).font(.footnote).foregroundStyle(Color.testo2) } }.accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
             HStack(spacing: 2) {
                 ForEach(b["giorni"].voci) { g in
                     let oggi = g.j["oggi"].acceso; let scelto = g.j["scelto"].acceso
@@ -131,15 +130,34 @@ struct Passo: View {
 struct Principale: View {
     let b: Json
     @Environment(\.tocca) private var tocca
-    var body: some View {
-        let genere = b["genere"].testo ?? ""
+    var body: some View { if b["genere"] == "riposo" { riposo } else { piena } }
+
+    /// Un giorno senza palestra occupa poco: che giorno è, che cosa viene dopo e i due comandi utili.
+    private var riposo: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Testata(b: ["icona": .testo(genere == "riposo" ? "luna" : genere == "fatto" ? "spunta" : genere == "saltata" ? "salta" : "schede"), "titolo": b["titolo"], "tinta": .testo(genere == "riposo" ? "riposo" : genere == "saltata" ? "altro" : "gym"), "quando": b["quando"]])
+            HStack(spacing: 12) {
+                Tondo(icona: "luna", tinta: "riposo", quadro: nil)
+                VStack(alignment: .leading, spacing: 2) { Text(b["titolo"].testo ?? "").font(.title3.weight(.bold)); if let t = b["testo"].testo { Text(t).font(.subheadline).foregroundStyle(Color.testo2) } }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            if b["comando"].esiste || b["altro"].esiste {
+                HStack(spacing: 8) {
+                    if b["altro"].esiste { Button("Vedi la seduta") { tocca(b["altro"]) }.buttonStyle(StilePulsante(stile: "secondario", piccolo: true)) }
+                    if b["comando"].esiste { Button("Anticipa a oggi") { tocca(b["azione"]) }.buttonStyle(StilePulsante(stile: "secondario", piccolo: true)).accessibilityLabel(b["comando"].testo ?? "").accessibilityIdentifier("comando-principale") }
+                }
+            }
+        }
+        .carta()
+    }
+    private var piena: some View {
+        let genere = b["genere"].testo ?? ""
+        return VStack(alignment: .leading, spacing: 14) {
+            Testata(b: ["icona": .testo(genere == "fatto" ? "spunta" : genere == "saltata" ? "salta" : "schede"), "titolo": b["titolo"], "tinta": .testo(genere == "saltata" ? "altro" : "gym"), "quando": b["quando"]])
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let n = b["nome"].testo { Text(n).font(.system(.title, design: .rounded).weight(.bold)).fixedSize(horizontal: false, vertical: true) }
                     if let e = b["esercizi"].intero { Text([e == 1 ? "1 esercizio" : "\(e) esercizi", b["minuti"].intero.map { "≈ \($0) min" }].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.testo2) }
-                    if let t = b["testo"].testo { Text(t).font(genere == "riposo" ? .title3.weight(.semibold) : .subheadline).foregroundStyle(genere == "riposo" ? Color.testo : .testo2) }
+                    if let t = b["testo"].testo { Text(t).font(.subheadline).foregroundStyle(Color.testo2) }
                     if let m = b["scopo"].testo { Text(m).font(.footnote).foregroundStyle(Color.testo2) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,7 +174,7 @@ struct Principale: View {
             if b["altro"].esiste { Button("Vedi la seduta") { tocca(b["altro"]) }.buttonStyle(StilePulsante(stile: "testo", piccolo: true)) }
             if let n = b["nota"].testo { Text(n).font(.footnote).foregroundStyle(Color.testo2) }
         }
-        .cartaPrincipale(genere == "riposo" ? Color.tinta("riposo")! : .luceGym)
+        .cartaPrincipale()
     }
 }
 

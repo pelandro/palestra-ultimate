@@ -22,7 +22,7 @@ struct Blocco: View {
     @Environment(\.tocca) private var tocca
     @Environment(\.inCarta) private var inCarta
 
-    static let nomi: Set<String> = ["testo", "avviso", "sezione", "lista", "scheda", "testata", "misure", "bottone", "bottoni", "segmenti", "chips", "giorni", "apribile", "vuoto", "punti", "nota", "muscoli", "legenda", "cerca", "riquadri", "progresso", "tabella", "controllo", "conto", "grafico", "sforzo", "scala", "persona", "titolo", "passo", "inCorso", "principale", "suggerimento", "settimana", "mese"]
+    static let nomi: Set<String> = ["testo", "avviso", "sezione", "lista", "scheda", "testata", "misure", "bottone", "bottoni", "segmenti", "chips", "giorni", "apribile", "vuoto", "punti", "nota", "muscoli", "legenda", "cerca", "riquadri", "progresso", "tabella", "controllo", "conto", "grafico", "sforzo", "scala", "persona", "titolo", "passo", "inCorso", "principale", "suggerimento", "settimana", "mese", "scorciatoie"]
 
     var body: some View {
         switch b["tipo"].testo {
@@ -61,6 +61,7 @@ struct Blocco: View {
         case "suggerimento": Suggerimento(b: b)
         case "settimana": Settimana(b: b)
         case "mese": Mese(b: b)
+        case "scorciatoie": Scorciatoie(voci: b["voci"].voci)
         default: EmptyView()
         }
     }
@@ -241,6 +242,30 @@ struct Chips: View {
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(si ? .isSelected : [])
             }
+    }
+}
+
+/// Comandi brevi affiancati: icona sopra il nome, larghi uguali. Con il testo grande diventano righe.
+struct Scorciatoie: View {
+    let voci: [Voce]
+    @Environment(\.tocca) private var tocca
+    @Environment(\.dynamicTypeSize) private var testo
+    var body: some View {
+        let largo = testo.isAccessibilitySize
+        let forma = largo ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        forma {
+            ForEach(voci) { v in
+                Button { tocca(v.j["azione"]) } label: {
+                    let dentro = largo ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
+                    dentro { Icona(nome: v.j["icona"].testo).font(.title3.weight(.medium)).foregroundStyle(Color.tinta(v.j["tinta"].testo) ?? .testo2).frame(height: 24); Text(v.j["titolo"].testo ?? "").font(.footnote.weight(.semibold)).foregroundStyle(Color.testo).lineLimit(largo ? nil : 1).minimumScaleFactor(0.8) }
+                        .padding(.horizontal, 8).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 72).contentShape(Rectangle())
+                }
+                .buttonStyle(Tessera()).accessibilityLabel(v.j["nome"].testo ?? v.j["titolo"].testo ?? "")
+            }
+        }
+    }
+    private struct Tessera: ButtonStyle {
+        func makeBody(configuration c: Configuration) -> some View { c.label.background(c.isPressed ? Color.superficie2 : .superficie, in: RoundedRectangle(cornerRadius: Misura.interno + 4, style: .continuous)) }
     }
 }
 

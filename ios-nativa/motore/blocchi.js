@@ -14,7 +14,10 @@ export const bottoni = (...b) => ({ tipo: 'bottoni', bottoni: b.flat().filter(Bo
 // opzioni: [[valore, etichetta, icona?]]; il valore torna com'è (anche null, vero/falso o un numero)
 const conIndice = (opzioni, scelto) => ({ opzioni: opzioni.map(([v, l, i, sotto]) => ({ etichetta: l, icona: i || null, sotto: sotto || null, scelta: Array.isArray(scelto) ? scelto.includes(v) : v === scelto })) });
 export const segmenti = (opzioni, scelto, fn, nome) => ({ tipo: 'segmenti', nome, ...conIndice(opzioni, scelto), azione: (i) => fn(opzioni[i][0]) });
-export const chips = (opzioni, scelto, fn, nome) => ({ tipo: 'chips', nome, ...conIndice(opzioni, scelto), azione: (i) => fn(opzioni[i][0]) });
+// `forma`: 'riga' scorre in orizzontale (filtri), 'griglia' mette l'icona sopra il nome (tipi)
+export const chips = (opzioni, scelto, fn, nome, { forma = null } = {}) => ({ tipo: 'chips', nome, forma, ...conIndice(opzioni, scelto), azione: (i) => fn(opzioni[i][0]) });
+// comandi brevi affiancati, l'icona sopra il nome: voci { icona, titolo, tinta?, azione }
+export const scorciatoie = (...voci) => { const v = voci.flat().filter(Boolean); return v.length ? { tipo: 'scorciatoie', voci: v } : null; };
 export const giorni = (opzioni, scelti, fn, nome) => ({ tipo: 'giorni', nome, ...conIndice(opzioni, scelti), azione: (i) => fn(opzioni[i][0]) });
 export const apribile = (titolo, { icona = null, tinta = null, sotto = null, valore = null, aperto = false, onCambio = null } = {}, ...blocchi) => ({ tipo: 'apribile', titolo, icona, tinta, sotto, valore, aperto, azione: onCambio, blocchi: blocchi.flat().filter(Boolean) });
 export const vuoto = (icona, titolo, t = null, comando = null) => ({ tipo: 'vuoto', icona, titolo, testo: t, blocchi: comando ? [comando] : null });
