@@ -4,7 +4,11 @@ import Foundation
 /// articolazioni copre e, con il bilanciere sulle spalle, dire dove sono le spalle.
 public struct DiscoVisto: Sendable {
     public var tempo: Double, x: Double, y: Double, raggio: Double
-    public init(tempo: Double, x: Double, y: Double, raggio: Double) { self.tempo = tempo; self.x = x; self.y = y; self.raggio = raggio }
+    /// Raggio orizzontale diviso verticale: 1 se il telefono è proprio di lato, meno se il disco si vede di sbieco.
+    public var largo: Double
+    public init(tempo: Double, x: Double, y: Double, raggio: Double, largo: Double = 1) {
+        self.tempo = tempo; self.x = x; self.y = y; self.raggio = raggio; self.largo = largo
+    }
     /// Dal piano del disco a quello del corpo: il disco è più vicino al telefono, quindi sembra più lontano dal centro dell'immagine di quanto
     /// sarebbe se stesse accanto alla spalla. Servono la focale e il raggio vero.
     static func versoCorpo(raggio r: Double, vero: Double, fuoco: Double) -> Double { let z = fuoco * vero / r; return z / (z + discoCorpo) }
@@ -25,6 +29,9 @@ public struct TracciaCorpo: Sendable {
     /// Dove finisce la vista di lato e dove comincia quella da davanti (`apertura`). Sul banco di prova: di lato fino a 0,26, a 45 gradi 0,33–0,54,
     /// da davanti da 0,53 in su.
     public static let finoALato = 0.3, daFronte = 0.525
+    /// Un disco più tondo di così è visto di lato, entro 23 gradi: gli stessi di `finoALato`. Sta sullo stesso asse delle spalle e si misura
+    /// molto meglio di loro, che spesso copre.
+    public static let discoDiLato = 0.92
     /// Un buco più lungo di così non si riempie: quel tratto è «non visto».
     public static let bucoMassimo = 0.25
 
@@ -69,8 +76,8 @@ public struct TracciaCorpo: Sendable {
         copertura = Double(mia.count) / Double(q.count); altri = Double(q.reduce(0) { $0 + max(0, $1.persone.count - 1) }) / Double(q.count)
         guard mia.count >= 8, copertura > 0.3 else { return nil }
         // quanto è grande il corpo e da che lato si vede si leggono anche dietro il disco: qui basta sapere circa dove sono le spalle
-        let intere = profilo.suSpalle == true ? Self.conSpalle(trovata, disco, raggio: raggio, fuoco: fuoco) : trovata
-        let misura = Segnale.mediana(intere.compactMap(Self.lungo)) ?? 1; verso = Self.verso(mia, misura)
+        let intere = profilo.suSpalle == true ? Self.conSpalle(mia, disco, raggio: raggio, fuoco: fuoco) : trovata
+        let misura = Segnale.mediana(intere.compactMap(Self.lungo)) ?? 1; verso = Self.verso(profilo.suSpalle == true ? intere : mia, misura)
         // a gambe sfalsate i nomi del riconoscitore non bastano (scambia destra e sinistra): decide la posizione, e «S» diventa quella davanti
         let dritte = profilo.gamba == .davanti && verso != 0 ? Self.davantiPrima(mia, verso, misura) : Self.raddrizzaLati(mia); fs = 60;
         let n = Int((t1 - t0) * fs) + 1; let griglia = (0..<n).map { t0 + Double($0) / 60 }; tempo = griglia
@@ -102,7 +109,11 @@ public struct TracciaCorpo: Sendable {
         let alti = busti[(busti.count * 7 / 10)...]; busto = alti[alti.startIndex + alti.count / 2].lungo
         apertura = (Segnale.mediana(alti.map(\.spalle)) ?? 0) / max(1e-6, busto)
         tesa = profilo.gambaTesa == true ? Self.gambaTesa(p, busto) : [:]
-        vista = apertura < Self.finoALato ? .lato : apertura > Self.daFronte ? .fronte : .sbieco
+        if let largo = Segnale.mediana(disco.map(\.largo)), Double(disco.count) > 0.5 * Double(mia.count) {
+            vista = largo >= Self.discoDiLato ? .lato : .sbieco
+        } else {
+            vista = apertura < Self.finoALato ? .lato : apertura > Self.daFronte ? .fronte : .sbieco
+        }
 
         // il lato vicino: quello di cui il riconoscitore è più sicuro
         func somma(_ c: Character) -> Double {
@@ -194,7 +205,7 @@ public struct TracciaCorpo: Sendable {
             x: .init(repeating: x, count: n), y: .init(repeating: y, count: n), visto: .init(repeating: true, count: n), ricavato: v.count < pose.count * 7 / 10
         )
     }
-    /// Se il riconoscitore non trova le spalle perché il disco le copre, si mettono dov'è il bilanciere.
+    /// Le spalle coperte dal disco (`nascondi`) o non trovate si mettono dov'è il bilanciere.
     private static func conSpalle(_ pose: [Posa], _ disco: [DiscoVisto], raggio: Double, fuoco: Double?) -> [Posa] {
         guard !disco.isEmpty, let r = Segnale.mediana(disco.map(\.raggio)), r > 0 else { return pose }
         let k = fuoco.map { DiscoVisto.versoCorpo(raggio: r, vero: raggio, fuoco: $0) } ?? 1; var j = 0

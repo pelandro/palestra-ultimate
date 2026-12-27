@@ -26,7 +26,8 @@ public struct Lettura: Sendable {
         }
         var visti: [DiscoVisto] = [], ultimo = -1.0
         for c in dischi where !c.perso && c.tempo - ultimo >= 1 / 62.0 {
-            ultimo = c.tempo; visti.append(DiscoVisto(tempo: c.tempo, x: c.disco.x, y: c.disco.y, raggio: c.disco.raggioY))
+            ultimo = c.tempo;
+            visti.append(DiscoVisto(tempo: c.tempo, x: c.disco.x, y: c.disco.y, raggio: c.disco.raggioY, largo: c.disco.raggioX / max(1, c.disco.raggioY)))
         }
         // le ripetizioni le conta il disco, se si è seguito bene: è molto più preciso. Altrimenti il corpo.
         let salite = a.flatMap { $0.misura.qualita == .scarsa || $0.misura.ripetizioni.isEmpty ? nil : $0.misura.ripetizioni }

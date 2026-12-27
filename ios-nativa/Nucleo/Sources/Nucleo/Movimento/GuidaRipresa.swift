@@ -15,6 +15,8 @@ public struct GuidaRipresa: Sendable {
         case pronto
     }
     private var recenti: [[Posa]] = []
+    /// Larghezza delle anche diviso busto: sul banco di prova negli squat arriva a 0,15 di lato (0,20 con un disco davanti) e parte da 0,23 a 45°.
+    static let ancheDiSbieco = 0.2
     static let quanti = 6  // poco più di un secondo a cinque sguardi al secondo
     public init() {}
 
@@ -48,14 +50,17 @@ public struct GuidaRipresa: Sendable {
             if !si(c) { return .manca(Self.parti[nome] ?? nome) }
         }
         let h = Segnale.mediana(mie.map(alta)) ?? 0; if h < 0.35 { return .lontano }; if h > 0.88 { return .vicino }
-        let aperture = mie.compactMap { p -> Double? in
+        let aperture = mie.compactMap { p -> (spalle: Double, anche: Double)? in
             guard let s = p[.spallaS], let d = p[.spallaD], let a = p[.ancaS], let b = p[.ancaD],
                 [s, d, a, b].allSatisfy({ $0.fiducia >= TracciaCorpo.fiduciaMinima })
             else { return nil }
-            let busto = hypot((s.x + d.x - a.x - b.x) / 2 * forma, (s.y + d.y - a.y - b.y) / 2); return busto > 0.02 ? abs(s.x - d.x) * forma / busto : nil
+            let busto = hypot((s.x + d.x - a.x - b.x) / 2 * forma, (s.y + d.y - a.y - b.y) / 2);
+            return busto > 0.02 ? (abs(s.x - d.x) * forma / busto, abs(a.x - b.x) * forma / busto) : nil
         }
-        if profilo.sdraiato != true, aperture.count * 2 > mie.count, let a = Segnale.mediana(aperture) {
-            if vista == .lato, a > TracciaCorpo.finoALato { return .nonDiLato }
+        if profilo.sdraiato != true, aperture.count * 2 > mie.count, let a = Segnale.mediana(aperture.map(\.spalle)) {
+            // già sotto il bilanciere il disco copre le spalle, che finiscono dove capita: allora lo devono dire anche le anche
+            let anche = profilo.suSpalle != true || (Segnale.mediana(aperture.map(\.anche)) ?? 0) > Self.ancheDiSbieco
+            if vista == .lato, a > TracciaCorpo.finoALato, anche { return .nonDiLato }
             if vista == .fronte, a < TracciaCorpo.daFronte { return .nonDaDavanti }
         }
         if si(recenti.filter { q in q.filter { alta($0) > 0.6 * h }.count > 1 }.count) { return .altri }; return .pronto

@@ -112,7 +112,8 @@ Punti filtrati a 4 Hz. Un salto di un punto solo si scarta. Un buco oltre 0,25 s
 - un'articolazione **dentro il cerchio del disco è «non vista»**, qualunque sicurezza dichiari il riconoscitore: il fianco entro 0,6 del raggio (si capisce anche da busto e coscia), il ginocchio entro 0,8, le altre entro 0,97;
 - un **piede fermo** è dove lo si è visto prima e dopo; con il bilanciere **sulle spalle**, le spalle sono al centro del disco;
 - il **ginocchio** negli squat e negli stacchi si ricava anche dalla distanza tra fianco e caviglia: a gamba tesa quella distanza è coscia + gamba, e quando il ginocchio si piega si accorcia di una quantità nota (coscia e gamba sono lunghe quasi uguali). Oltre 60° vale questo valore, sotto 45° quello visto direttamente, in mezzo una media pesata. Se i due differiscono di oltre 25° il ginocchio manca. Chi in cima non stende del tutto le gambe sposta il valore di poco: a 90°, 2° in meno se resta piegato di 20°;
-- da che parte guarda il corpo lo dice il viso, e se non si vede il ginocchio.
+- da che parte guarda il corpo lo dice il viso, e se non si vede il ginocchio;
+- **se la ripresa è di lato lo dice il disco**, quando si segue: è tondo entro 23° (rapporto tra i raggi da 0,92 in su), ed è sullo stesso asse delle spalle. Senza disco lo dice la larghezza delle spalle (0,3 e 0,525 del busto).
 
 Tutto ciò che è ricavato è segnato come tale nel record e detto in «Quanto fidarsi».
 

@@ -162,15 +162,20 @@ final class ProveMovimento: XCTestCase {
         // il disco copre le spalle per tutta la serie: il busto si ricava dal suo centro, riportato sul piano del corpo. Il telefono è
         // all'altezza dell'anca, a 3 metri dal corpo (500 pixel per metro); il disco è mezzo metro più vicino.
         var p = squat; p.suSpalle = true; p.piediFermi = true; let o = Omino(), fuoco = 1500.0, z = 3.0, occhio = 450.0
-        for vede in [true, false] {
+        for (vede, largo) in [(true, 1.0), (false, 0.95), (true, 0.85)] {
             let pose = o.tutte { _, q in
-                for k in q.punti.keys { q.punti[k]!.y -= occhio }; if !vede { q.punti[.spallaS]?.fiducia = 0.05; q.punti[.spallaD]?.fiducia = 0.05 }
+                for k in q.punti.keys { q.punti[k]!.y -= occhio }
+                // coperte, il riconoscitore le mette larghe come se si fosse di sbieco, sicuro di sé; oppure non le trova
+                if vede { q.punti[.spallaS]!.x += 50; q.punti[.spallaD]!.x -= 50 } else { q.punti[.spallaS]?.fiducia = 0.05; q.punti[.spallaD]?.fiducia = 0.05 }
             }
             let disco = pose.enumerated().map { i, q -> DiscoVisto in
                 let s = o.posa(i)[.spallaS]!, k = z / (z - DiscoVisto.discoCorpo)
-                return DiscoVisto(tempo: q.tempo, x: s.x * k, y: (s.y - occhio) * k, raggio: fuoco * 0.225 / (z - DiscoVisto.discoCorpo))
+                return DiscoVisto(tempo: q.tempo, x: s.x * k, y: (s.y - occhio) * k, raggio: fuoco * 0.225 / (z - DiscoVisto.discoCorpo), largo: largo)
             }
-            let m = try misura(pose, p, disco: disco, fuoco: fuoco); XCTAssertEqual(m.vista, .lato); XCTAssertEqual(m.ripetizioni.count, 5)
+            let m = try misura(pose, p, disco: disco, fuoco: fuoco); XCTAssertEqual(m.ripetizioni.count, 5)
+            // da dove si guarda lo dice il disco, non le spalle che copre
+            if largo < 0.9 { XCTAssertEqual(m.vista, .sbieco); XCTAssert(m.ripetizioni.allSatisfy { $0.angoli.isEmpty }); continue }
+            XCTAssertEqual(m.vista, .lato)
             for r in m.ripetizioni {
                 vicino(r.angoli["tronco"]?.massimo, 40, 3); XCTAssertEqual(r.angoli["tronco"]?.ricavato, true); vicino(r.angoli["ginocchio"]?.massimo, 117, 2)
             }
@@ -311,6 +316,13 @@ final class ProveMovimento: XCTestCase {
         XCTAssertEqual(guida(squat, .lato, [sguardo(lato, giu: 1.05)]), .manca("piedi"), "i piedi sono fuori dall'immagine")
         XCTAssertEqual(guida(squat, .lato, [sguardo(lato), sguardo(lato, k: 0.4)]), .altri)
         XCTAssertEqual(guida(squat, .lato, [sguardo(lato), sguardo(lato, k: 0.15)]), .pronto, "chi è lontano, sullo sfondo, non disturba")
+        // sotto il bilanciere il disco copre le spalle: se le anche dicono «di lato», non si manda nessuno a spostare il telefono
+        var dietro = squat; dietro.suSpalle = true;
+        let coperte = sguardo(lato) {
+            $0.punti[.spallaS]!.x += 0.09; $0.punti[.spallaD]!.x -= 0.09
+        }
+        XCTAssertEqual(guida(squat, .lato, [coperte]), .nonDiLato); XCTAssertEqual(guida(dietro, .lato, [coperte]), .pronto)
+        XCTAssertEqual(guida(dietro, .lato, [sguardo(mezzo)]), .nonDiLato)
         // un attimo perso non fa cambiare idea; alla panca con il bilanciere basta il disco
         var g = GuidaRipresa();
         for i in 0..<8 {
