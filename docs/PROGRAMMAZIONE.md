@@ -565,7 +565,7 @@ Il telefono segue il disco nella ripresa e misura (`ios-nativa/Nucleo/.../Bilanc
 
 `core/esecuzione.js`. Queste voci guardano **solo il bilanciere**. Ogni voce è «regolare» o «da guardare», con che cosa provare: niente voti e niente percentuali di «esecuzione corretta».
 
-- **Quanto sale dritto**: lo spostamento orizzontale in centimetri, a confronto con la verticale che il telefono conosce dalla gravità. Si segnala oltre `esecuzione.scartoPct`% della corsa (mai sotto `esecuzione.scartoCm` cm) in almeno una ripetizione ogni `esecuzione.unaOgni`. Vale per squat, stacchi e scrollate. Nella panca, sopra la testa e nella girata una curva è normale: il numero si mostra, senza dire che è sbagliato.
+- **Quanto sale dritto**: lo spostamento orizzontale in centimetri, a confronto con la verticale che il telefono conosce dalla gravità. Si segnala oltre `esecuzione.scartoPct`% della corsa (mai sotto `esecuzione.scartoCm` cm) in almeno una ripetizione ogni `esecuzione.unaOgni`. Se capita più di rado resta «regolare», ma la frase dice in quale ripetizione. Vale per squat, stacchi e scrollate. Nella panca, sopra la testa e nella girata una curva è normale: il numero si mostra, senza dire che è sbagliato.
 - **Ripetizioni uguali**: quanto la strada di una ripetizione si scosta da quella delle altre.
 - **Corsa**: se si accorcia nella serie, o se oggi è più corta del solito. In quel caso il peso non sale: con meno strada sembra più facile.
 - **Discesa** che sfugge nell'ultima ripetizione; non negli stacchi, dove il peso si riappoggia.

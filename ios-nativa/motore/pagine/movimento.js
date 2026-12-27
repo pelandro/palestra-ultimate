@@ -55,12 +55,12 @@ export function sezioneAffidabilita(m, v, p) {
     'Quanto fidarsi',
     {
       sotto: [
-        [conta('misurata'), 'misurate'],
-        [conta('stimata'), 'stimate'],
-        [conta('assente'), 'non disponibili'],
+        [conta('misurata'), 'misurata', 'misurate'],
+        [conta('stimata'), 'stimata', 'stimate'],
+        [conta('assente'), 'non disponibile', 'non disponibili'],
       ]
         .filter(([n]) => n)
-        .map(([n, t]) => `${n} ${t}`)
+        .map(([n, una, tante]) => `${n} ${n === 1 ? una : tante}`)
         .join(' · '),
     },
     B.lista(

@@ -160,7 +160,7 @@ struct EsitoAnalisi: View {
             let cima = buone.map(valore).max(), ultima = misura.ripetizioni.last.flatMap { $0.certa ? valore($0) : nil }
             let calo: Double? = buone.count > 1 ? cima.flatMap { c in ultima.map { max(0, (c - $0) / c) } } : nil
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 8) {
+                Numeri3 {
                     Numero(nome: "Più veloce", valore: cima.map(Cifre.due) ?? "–", unita: "m/s")
                     Numero(nome: "Ultima", valore: ultima.map(Cifre.due) ?? "–", unita: "m/s")
                     Numero(nome: "Calo", valore: calo.map { "\(Int(($0 * 100).rounded()))" } ?? "–", unita: "%")
@@ -169,18 +169,32 @@ struct EsitoAnalisi: View {
                 if picco { Text("Qui conta la velocità massima di ogni ripetizione.").font(.footnote).foregroundStyle(Color.testo2) }
             }.carta()
         } else {
-            HStack(alignment: .top, spacing: 8) {
+            Numeri3 {
                 Numero(nome: "Ripetizioni", valore: "\(voci.count)", unita: "")
                 Numero(nome: "Salita", valore: Segnale.mediana(voci.compactMap { $0.corpo?.salita }).map(Cifre.uno) ?? "–", unita: "s")
                 Numero(nome: "Discesa", valore: Segnale.mediana(voci.compactMap { $0.corpo?.discesa }).map(Cifre.uno) ?? "–", unita: "s")
             }.carta()
         }
     }
+    /// In riga; con i testi molto grandi uno sotto l'altro, perché un numero tagliato non è più un numero.
+    private struct Numeri3<C: View>: View {
+        @ViewBuilder let dentro: C
+        @Environment(\.dynamicTypeSize) private var testo
+        var body: some View {
+            let come =
+                testo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            come { dentro }
+        }
+    }
     private struct Numero: View {
         let nome: String, valore: String, unita: String
+        @Environment(\.dynamicTypeSize) private var testo
         var body: some View {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(nome).font(.footnote).foregroundStyle(Color.testo2)
+            let come =
+                testo.isAccessibilitySize
+                ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            come {
+                Text(nome).font(.footnote).foregroundStyle(Color.testo2).frame(maxWidth: testo.isAccessibilitySize ? .infinity : nil, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(valore).font(.system(.title2, design: .rounded).weight(.bold)).monospacedDigit();
                     Text(unita).font(.footnote).foregroundStyle(Color.testo2)

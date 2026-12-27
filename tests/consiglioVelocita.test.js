@@ -238,6 +238,8 @@ test('esecuzione: storto, diverso, più corto, discesa che sfugge: si dice in qu
   assert.match(v([{}, {}, { discesa: 0.6 }], 'discesa').testo, /0,6 s/);
   assert.equal(viste([{}, {}, { corsa: 0.57 }]).stati.corsa, 'regolare', '3 cm sono dentro l\'errore');
   assert.equal(viste([{}, {}, {}, {}, { lato: 0.09 }]).stati.dritto, 'regolare', 'una su cinque può capitare');
+  // ma si dice: la frase non deve contraddire la voce accanto
+  assert.match(viste([{}, {}, {}, {}, { lato: 0.09 }]).voci[0].testo, /Di solito .* nella 5ª ripetizione fino a 9 cm/);
 });
 
 test('esecuzione: sotto il centimetro non si scrive «0 cm»', () => {

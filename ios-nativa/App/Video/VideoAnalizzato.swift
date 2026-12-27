@@ -143,6 +143,7 @@ struct VideoAnalizzato: View {
     /// Si ridisegna solo quando cambiano i dati: la linea che scorre sta in un livello a parte.
     private struct Grafico: View, Equatable {
         let curva: CurvaVideo, tratti: [TrattoVideo], dominio: ClosedRange<Double>, l: Lettore, video: Bool
+        @Environment(\.dynamicTypeSize) private var testo
         nonisolated static func == (a: Grafico, b: Grafico) -> Bool {
             a.curva == b.curva && a.tratti == b.tratti && a.dominio == b.dominio && a.video == b.video
         }
@@ -166,7 +167,15 @@ struct VideoAnalizzato: View {
             }
             .chartXScale(domain: dominio)
             .chartYScale(domain: .automatic(includesZero: curva.id == "velocita"))
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { x in AxisValueLabel { Cifra(x: x, dopo: " s") } } }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: testo.isAccessibilitySize ? 3 : 5)) { x in
+                    // troppo vicina al bordo l'etichetta si taglierebbe
+                    if let t = x.as(Double.self), dominio.upperBound - t > (dominio.upperBound - dominio.lowerBound) * (testo.isAccessibilitySize ? 0.1 : 0.04)
+                    {
+                        AxisValueLabel { Cifra(x: x, dopo: " s") }
+                    }
+                }
+            }
             .chartYAxis {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { x in
                     AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel { Cifra(x: x, dopo: curva.unita == "°" ? "°" : "") }

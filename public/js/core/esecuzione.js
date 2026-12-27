@@ -67,7 +67,7 @@ export function esecuzione(m, ex, misure = []) {
       const guarda = storte.length >= Math.ceil(lati.length / p('esecuzione.unaOgni'));
       const peggiore = lati.reduce((a, r) => (r.lato > a.lato ? r : a));
       voce('dritto', guarda ? 'guarda' : 'regolare', guarda ? 'Non sale dritto' : 'Sale dritto', cm(guarda ? peggiore.lato : tipico),
-        guarda ? `Si sposta fino a ${cm(peggiore.lato)} in orizzontale ${quali(storte.map((r) => r.n))}.` : `Si sposta di ${circa(tipico)} in orizzontale: resta quasi in verticale.`,
+        guarda ? `Si sposta fino a ${cm(peggiore.lato)} in orizzontale ${quali(storte.map((r) => r.n))}.` : storte.length ? `Di solito si sposta di ${circa(tipico)} in orizzontale; ${quali(storte.map((r) => r.n))} fino a ${cm(peggiore.lato)}.` : `Si sposta di ${circa(tipico)} in orizzontale: resta quasi in verticale.`,
         guarda ? 'Guarda il percorso qui sotto e tieni il bilanciere sopra la metà del piede per tutta la salita.' : null);
     }
   }
@@ -78,7 +78,7 @@ export function esecuzione(m, ex, misure = []) {
     const altre = forme.filter((r) => r.diversa > p('esecuzione.formaCm') / 100);
     voce('uguali', altre.length ? 'guarda' : 'regolare', altre.length ? 'Ripetizioni diverse' : 'Ripetizioni uguali', cm(max(forme.map((r) => r.diversa))),
       altre.length ? `Il bilanciere fa un'altra strada ${quali(altre.map((r) => r.n))}, fino a ${cm(max(altre.map((r) => r.diversa)))} di differenza.` : 'Il bilanciere fa quasi sempre la stessa strada.',
-      altre.length ? 'Se succede solo nelle ultime è la fatica: fermati una ripetizione prima.' : null);
+      altre.length ? 'Se succede solo nelle ultime, spesso è la fatica: prova a fermarti una ripetizione prima.' : null);
   }
 
   // ---- corsa: si accorcia nella serie, o è più corta del solito
