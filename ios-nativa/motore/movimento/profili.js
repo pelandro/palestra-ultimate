@@ -7,6 +7,7 @@
 //   angoli       quali angoli hanno senso di lato
 //   guida        il punto del corpo che sale e scende con il peso: conta le ripetizioni quando non c'è un disco
 //   parteDalBasso, inGiu (la fatica si fa scendendo), gamba, piediFermi, suSpalle, sdraiato
+//   gambaTesa    a ogni ripetizione le gambe si stendono: il ginocchio si ricava anche dalla distanza tra fianco e caviglia
 // Per le regole:
 //   osserva      quali osservazioni sulla tecnica valgono (chiavi di OSSERVAZIONI in tecnica.js)
 //   varianti     modi legittimi e diversi di fare lo stesso esercizio: tra loro non si confrontano
@@ -23,6 +24,7 @@ const FAMIGLIE = {
     angoli: GAMBE,
     guida: 'spalla',
     piediFermi: true,
+    gambaTesa: true,
     osserva: ['profondita', 'busto', 'anticipo', 'dentro', 'bacino'],
     vedere: 'Tutto il corpo, dai piedi alla testa',
   },
@@ -32,6 +34,7 @@ const FAMIGLIE = {
     guida: 'spalla',
     parteDalBasso: true,
     piediFermi: true,
+    gambaTesa: true,
     osserva: ['partenza', 'busto', 'anticipo', 'chiusura'],
     vedere: 'Tutto il corpo, dai piedi alla testa',
   },
@@ -128,7 +131,7 @@ export const PROFILI = {
   barbell_row: disco('remata'),
   barbell_curl: disco('braccia'),
   hang_power_clean: disco('stacco', { angoli: ['tronco'], osserva: [], parteDalBasso: true }),
-  trap_bar_jump: disco('stacco', { osserva: [], piediFermi: false }),
+  trap_bar_jump: disco('stacco', { osserva: [], piediFermi: false, gambaTesa: false }),
   shrug: disco('braccia', { angoli: [], osserva: [] }),
 
   // ---- manubri, kettlebell, corpo libero: nessuna misura nota nell'immagine, quindi niente metri e niente velocità
@@ -173,7 +176,7 @@ export function profiloDi(ex) {
     : null;
 }
 
-const PER_IL_TELEFONO = ['id', 'attrezzo', 'viste', 'angoli', 'parteDalBasso', 'guida', 'gamba', 'piediFermi', 'suSpalle', 'inGiu', 'sdraiato'];
+const PER_IL_TELEFONO = ['id', 'attrezzo', 'viste', 'angoli', 'parteDalBasso', 'guida', 'gamba', 'piediFermi', 'gambaTesa', 'suSpalle', 'inGiu', 'sdraiato'];
 // Solo ciò che `Profilo` in Swift sa leggere, più i testi della ripresa.
 export function perIlTelefono(p) {
   if (!p) return null;

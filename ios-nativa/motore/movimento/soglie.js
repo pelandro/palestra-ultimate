@@ -9,7 +9,11 @@ const SOGLIE = {
   'angolo.parallela': [5, 'scelta', "Gradi attorno all'orizzontale in cui la coscia è «circa parallela»."],
   'angolo.fotogrammiMin': [12, 'scelta', 'Fotogrammi al secondo guardati per il corpo: sotto, gli estremi possono sfuggire.'],
   // ---- da davanti, in parti della larghezza delle spalle
-  'fronte.spostamento': [0.15, 'banco', 'Spostamento di bacino o ginocchia che si segnala, in parti della larghezza delle spalle: più di quanto si vede in chi si muove normalmente.'],
+  'fronte.spostamento': [
+    0.15,
+    'banco',
+    'Spostamento di bacino o ginocchia che si segnala, in parti della larghezza delle spalle: più di quanto si vede in chi si muove normalmente.',
+  ],
   'fronte.inclinazione': [8, 'banco', 'Gradi di pendenza della linea tra le mani che si segnalano.'],
   // ---- quante ripetizioni servono
   'serie.ripetizioniMin': [3, 'scelta', 'Ripetizioni viste bene per parlare di un cambiamento nella serie.'],

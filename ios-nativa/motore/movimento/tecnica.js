@@ -139,7 +139,9 @@ const OSSERVAZIONI = {
   },
   // Finire ogni ripetizione alla stessa altezza: il confronto è con la propria ripetizione più distesa.
   chiusura(r) {
-    const v = valori(r, 'anca', 'arrivo');
+    // in cima il disco può coprire l'anca: allora lo dice il busto, che si vede quasi sempre
+    const anca = valori(r, 'anca', 'arrivo');
+    const v = anca.length >= s('serie.ripetizioniMin') ? anca : valori(r, 'tronco', 'arrivo');
     if (v.length < s('serie.ripetizioniMin')) return null;
     const meglio = Math.min(...v.map((x) => x.v));
     const corte = v.filter((x) => x.v - meglio >= s('angolo.cambioSerie'));
@@ -149,7 +151,7 @@ const OSSERVAZIONI = {
         'guarda',
         'Non chiudi del tutto',
         `${gradi(Math.max(...corte.map((x) => x.v)) - meglio)}`,
-        `${quali(corte.map((x) => x.n)).replace(/^n/, 'N')} l'anca si ferma prima di dove arriva nelle altre.`,
+        `${quali(corte.map((x) => x.n)).replace(/^n/, 'N')} ${v === anca ? "l'anca si ferma prima di dove arriva" : 'il busto resta più avanti di dove arriva'} nelle altre.`,
         'Finisci con glutei contratti e corpo dritto, senza inarcare la schiena.',
       );
     return voce('chiusura', 'regolare', 'Chiusura', '', 'Finisci ogni ripetizione nella stessa posizione.');
@@ -307,7 +309,12 @@ export function tecnica(r, p) {
 
 // Gli angoli di una ripetizione, da leggere quando la si apre: [[nome, valore]]. Un angolo che in quella ripetizione non si è visto non c'è.
 const LETTURE = [
-  ['coscia', 'Coscia nel punto più basso', 'minimo', (g) => (Math.abs(g) <= s('angolo.parallela') ? 'parallela' : `${gradi(Math.abs(g))} ${g > 0 ? 'sopra' : 'sotto'}`)],
+  [
+    'coscia',
+    'Coscia nel punto più basso',
+    'minimo',
+    (g) => (Math.abs(g) <= s('angolo.parallela') ? 'parallela' : `${gradi(Math.abs(g))} ${g > 0 ? 'sopra' : 'sotto'}`),
+  ],
   ['ginocchio', 'Ginocchio, massima piega', 'massimo', gradi],
   ['anca', 'Anca, massima piega', 'massimo', gradi],
   ['tronco', 'Busto, massima inclinazione', 'massimo', gradi],

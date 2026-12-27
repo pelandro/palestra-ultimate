@@ -47,6 +47,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: punti, path: '${{ runner.temp }}/punti' }
+      # le stesse persone con un disco disegnato davanti: sulle spalle (squat) e in mano (trap bar)
+      - name: Con un disco davanti
+        working-directory: ios-nativa/Nucleo
+        run: |
+          mkdir -p "$RUNNER_TEMP/disco"
+          uno() { IFS='|' read -r nome file tratti <<< "${1%#*}"; dove=${1#*#}; n=$(echo "$nome" | tr ' ' '-'); d="$RUNNER_TEMP/disco/$dove-$n"
+            .build/release/BancoPosa disco "$d-disco.json" "$RUNNER_TEMP/punti/$n.json" 1080 1920 "$dove" \
+              && .build/release/BancoPosa punti "$d.json" "$file" "$tratti" 3 "$d-disco.json" || echo "guasto $dove $nome"; }
+          export -f uno
+          grep -E '^6 [^|]*lato' "$RUNNER_TEMP/lavori.txt" | sed 's/$/#spalle/;p;s/#spalle$/#terra/' | tr '\n' '\0' | xargs -0 -P 3 -I{} bash -c 'uno "$1"' _ {}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: disco, path: '${{ runner.temp }}/disco' }
       - name: Tre dimensioni
         working-directory: ios-nativa/Nucleo
         timeout-minutes: 35

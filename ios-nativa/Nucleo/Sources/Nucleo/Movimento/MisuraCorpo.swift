@@ -33,7 +33,7 @@ public struct RipetizioneCorpo: Codable, Equatable, Sendable {
 /// Tutto ciò che il corpo dice di una serie. I numeri sono **stime** da una sola fotocamera: il margine lo mette il motore, dal banco di prova.
 public struct MisuraCorpo: Codable, Equatable, Sendable {
     /// Che cosa impedisce o indebolisce la lettura del corpo: la schermata lo dice con parole sue.
-    public enum Difetto: String, Codable, Sendable { case nonDiLato, nonDiFronte, sbieco, coperto, altri, pochiFotogrammi, storto, piccolo, mosso }
+    public enum Difetto: String, Codable, Sendable { case nonDiLato, nonDiFronte, sbieco, coperto, disco, altri, pochiFotogrammi, storto, piccolo, mosso }
     /// Cambia quando cambia il modo di misurare: due misure fatte in modo diverso non si confrontano da sole.
     public static let metodo = 1
     public var metodo = MisuraCorpo.metodo
@@ -57,7 +57,7 @@ public struct AnalisiCorpo: Sendable {
         traccia = t; var difetti: [MisuraCorpo.Difetto] = []
         let voluta = profilo.viste.contains(t.vista)
         if t.vista == .sbieco { difetti.append(.sbieco) } else if !voluta { difetti.append(profilo.viste.first == .fronte ? .nonDiFronte : .nonDiLato) }
-        if t.copertura < 0.8 || t.coperti > 0.25 { difetti.append(.coperto) }; if t.altri > 0.5 { difetti.append(.altri) };
+        if t.copertura < 0.8 { difetti.append(.coperto) }; if t.coperti > 0.25 { difetti.append(.disco) }; if t.altri > 0.5 { difetti.append(.altri) };
         if t.fps < 12 { difetti.append(.pochiFotogrammi) }
         if abs(beccheggio ?? 0) > 20 { difetti.append(.storto) }
         // lo spostamento è già stato tolto (`Lettura`), ma oltre un ventesimo del busto cambia anche il punto di vista

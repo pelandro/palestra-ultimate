@@ -25,6 +25,7 @@ const CORPO = {
   nonDiLato: ['Per questi angoli serve una ripresa di lato.', 'Riprendi di lato.'],
   nonDiFronte: ['Serve una ripresa da davanti.', 'Riprendi da davanti.'],
   coperto: ['Per una parte della serie il corpo era coperto.', 'Lascia libero lo spazio tra te e il telefono.'],
+  disco: ['Il disco ti copriva una parte del corpo: succede, non è un errore della ripresa.', null],
   altri: ["C'erano altre persone nell'immagine.", 'Inquadra solo te.'],
   pochiFotogrammi: ['Pochi fotogrammi al secondo.', RIMEDI.pochiFotogrammi],
   storto: ['Il telefono guardava troppo in su o in giù.', RIMEDI.storto],
@@ -148,7 +149,7 @@ function corpo(v, p) {
           ? difetto[0]?.[0] || 'Le articolazioni non si vedevano abbastanza.'
           : [
               `Da una fotocamera sola: ogni angolo può sbagliare di circa ${tondo(margine)}°. I cambiamenti nella stessa serie sono più affidabili del numero.`,
-              ricavati.length ? `Parte di ${elenco(ricavati)} era coperta ed è ricavata dal resto.` : null,
+              ricavati.length ? `In parte ricavati da altri punti: ${elenco(ricavati)}.` : null,
               persi.length ? `Non si vedeva abbastanza: ${elenco(persi)}.` : null,
               difetto[0]?.[0],
             ]

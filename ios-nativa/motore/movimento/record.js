@@ -6,7 +6,7 @@ import { dateStr } from '../../../public/js/core/dates.js';
 export const TIPO = 'movimento';
 const VISTE = ['lato', 'fronte', 'sbieco', 'ignota'];
 const ANGOLI = ['ginocchio', 'anca', 'tronco', 'coscia', 'gamba', 'gomito'];
-const DIFETTI = ['nonDiLato', 'nonDiFronte', 'sbieco', 'coperto', 'altri', 'pochiFotogrammi', 'storto', 'piccolo', 'mosso'];
+const DIFETTI = ['nonDiLato', 'nonDiFronte', 'sbieco', 'coperto', 'disco', 'altri', 'pochiFotogrammi', 'storto', 'piccolo', 'mosso'];
 
 const numero = (v, min, max, cifre = 1) => {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) return null;

@@ -7,7 +7,7 @@ import XCTest
 final class ProveMovimento: XCTestCase {
     /// Un omino con i segmenti di lunghezza nota, in metri, visto da una fotocamera girata di `giro` gradi (0 = di lato, 90 = da davanti).
     struct Omino {
-        var ripetizioni = 5, giro = 0.0, tremolio = 0.0, fps = 30.0, versoDestra = true
+        var ripetizioni = 5, giro = 0.0, tremolio = 0.0, fps = 30.0, versoDestra = true, viso = false
         /// Angoli nel punto più basso: gamba e busto rispetto alla verticale, coscia rispetto all'orizzontale (0 = parallela).
         var gamba = 32.0, busto = 40.0, coscia = 5.0
         /// Da davanti: quanto il bacino va verso la propria sinistra e quanto le ginocchia rientrano mentre si sale, in metri.
@@ -41,6 +41,9 @@ final class ProveMovimento: XCTestCase {
                         x: (x * cos(r) * dx + l * sin(r)) * 500 + caso(i, k * 2 + (z > 0 ? 40 : 0)) * tremolio,
                         y: y * 500 + caso(i, k * 2 + 1 + (z > 0 ? 40 : 0)) * tremolio, fiducia: 0.9)
                 }
+            }
+            if viso {
+                o[.naso] = PuntoVisto(x: ((sx + 0.15) * cos(r) * dx + bacino * p * sin(r)) * 500, y: (sy + 0.2) * 500, fiducia: 0.9)
             }
             return Posa(tempo: t, punti: o)
         }
@@ -112,11 +115,48 @@ final class ProveMovimento: XCTestCase {
         var p = squat; let o = Omino(); let pose = o.tutte()
         let disco = pose.map { q in DiscoVisto(tempo: q.tempo, x: 0, y: o.fase(q.tempo).0 > 0.25 ? 900 : 20, raggio: 90) }
         let senza = try misura(pose, p, disco: disco); p.piediFermi = true; let con = try misura(pose, p, disco: disco)
-        XCTAssert(con.difetti.contains(.coperto)); XCTAssertEqual(con.ripetizioni.count, 5)
+        XCTAssertEqual(con.difetti, [.disco]); XCTAssertEqual(con.ripetizioni.count, 5)
         for r in con.ripetizioni {
             vicino(r.angoli["ginocchio"]?.massimo, 117, 2); XCTAssertEqual(r.angoli["ginocchio"]?.ricavato, true); XCTAssertNil(r.angoli["tronco"]?.ricavato)
         }
         XCTAssertNil(senza.ripetizioni.first?.angoli["ginocchio"]?.arrivo, "senza piedi fermi, coperta vuol dire non vista")
+    }
+    func testIlGinocchioDietroIlDiscoSiRicavaDallaGamba() throws {
+        // nella trap bar il disco sta davanti alle ginocchia per tutta la serie: fianchi e piedi si vedono, e in cima la gamba è tesa
+        for destra in [true, false] {
+            var p = squat, o = Omino(); p.piediFermi = true; o.versoDestra = destra; o.viso = true
+            // coperto non vuol dire spento: il riconoscitore ci mette un punto qualsiasi, con la faccia sicura
+            let pose = o.tutte { _, q in for k in [PuntoCorpo.ginocchioS, .ginocchioD] { q.punti[k]!.x -= destra ? 60 : -60 } }
+            let disco = o.tutte().map { q in
+                let g = q.persone[0][.ginocchioS]!; return DiscoVisto(tempo: q.tempo, x: g.x, y: g.y, raggio: 110)
+            }
+            let senza = try misura(pose, p, disco: disco); p.gambaTesa = true; let con = try misura(pose, p, disco: disco)
+            XCTAssertEqual(con.ripetizioni.count, 5); XCTAssertEqual(con.difetti, [.disco])
+            for r in senza.ripetizioni { XCTAssertNil(r.angoli["ginocchio"]?.massimo) }
+            for r in con.ripetizioni {
+                vicino(r.angoli["ginocchio"]?.massimo, 117, 3); XCTAssertEqual(r.angoli["ginocchio"]?.ricavato, true)
+                XCTAssertNil(r.angoli["coscia"]?.minimo, "dov'è il ginocchio non si sa: la coscia manca")
+                vicino(r.angoli["tronco"]?.massimo, 40, 2, "da che parte guarda lo dice il viso")
+            }
+        }
+    }
+    func testUnaGambaCheNonSiStendeNonFaDaMisura() throws {
+        // chi resta sempre accosciato non ha mai una gamba tesa da misurare: il ginocchio coperto resta non visto
+        var p = squat; p.piediFermi = true; p.gambaTesa = true; let o = Omino()
+        let pose = o.tutte { i, q in
+            for k in q.punti.keys where ![.cavigliaS, .cavigliaD].contains(k) { q.punti[k]!.y -= 190 }
+            q.punti[.ginocchioS]?.fiducia = 0; q.punti[.ginocchioD]?.fiducia = 0
+        }
+        for r in try misura(pose, p).ripetizioni { XCTAssertNil(r.angoli["ginocchio"]?.massimo) }
+    }
+    func testSeIDueModiNonSonoDaccordoIlGinocchioManca() throws {
+        // per una ripetizione il riconoscitore mette il ginocchio nel posto sbagliato: la distanza tra fianco e caviglia non torna con quell'angolo
+        var p = squat; p.piediFermi = true; p.gambaTesa = true
+        let pose = Omino().tutte { i, q in
+            let t = Double(i) / 30; if t > 6.8, t < 9.6 { for k in [PuntoCorpo.ginocchioS, .ginocchioD] { q.punti[k]!.x -= 110 } }
+        }
+        let r = try misura(pose, p).ripetizioni; XCTAssertEqual(r.count, 5); XCTAssertNil(r[2].angoli["ginocchio"]?.massimo)
+        for i in [0, 1, 3, 4] { vicino(r[i].angoli["ginocchio"]?.massimo, 117, 3) }
     }
     func testBilanciereSulleSpalle() throws {
         // il disco copre le spalle per tutta la serie: il busto si ricava dal suo centro, riportato sul piano del corpo. Il telefono è

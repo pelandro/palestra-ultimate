@@ -47,15 +47,17 @@ public struct Profilo: Codable, Equatable, Sendable {
     public var inGiu: Bool?
     /// I piedi restano fermi per tutta la serie: una caviglia coperta dal disco è dove la si è vista prima e dopo.
     public var piediFermi: Bool?
+    /// A ogni ripetizione si finisce a gambe dritte: allora la lunghezza della gamba tesa si conosce e il ginocchio si ricava meglio.
+    public var gambaTesa: Bool?
     /// Il bilanciere sta sulle spalle: di lato il disco le copre, ma il suo centro dice dove sono.
     public var suSpalle: Bool?
     /// Il corpo è sdraiato: i riconoscitori sbagliano troppo, gli angoli non si leggono.
     public var sdraiato: Bool?
     public init(
         id: String, attrezzo: Attrezzo, viste: [Vista] = [.lato], angoli: [Angolo], parteDalBasso: Bool = false, guida: String = "spalla", gamba: Gamba? = nil,
-        inGiu: Bool? = nil, piediFermi: Bool? = nil, suSpalle: Bool? = nil, sdraiato: Bool? = nil
+        inGiu: Bool? = nil, piediFermi: Bool? = nil, gambaTesa: Bool? = nil, suSpalle: Bool? = nil, sdraiato: Bool? = nil
     ) {
         self.id = id; self.attrezzo = attrezzo; self.viste = viste; self.angoli = angoli; self.parteDalBasso = parteDalBasso; self.guida = guida
-        self.gamba = gamba; self.inGiu = inGiu; self.piediFermi = piediFermi; self.suSpalle = suSpalle; self.sdraiato = sdraiato
+        self.gamba = gamba; self.inGiu = inGiu; self.piediFermi = piediFermi; self.gambaTesa = gambaTesa; self.suSpalle = suSpalle; self.sdraiato = sdraiato
     }
 }

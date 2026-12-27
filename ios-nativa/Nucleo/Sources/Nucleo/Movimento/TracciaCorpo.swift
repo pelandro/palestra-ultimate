@@ -37,6 +37,8 @@ public struct TracciaCorpo: Sendable {
     public let punti: [PuntoCorpo: Punto]
     /// Come `punti`, ma con i fianchi e le spalle nel punto in mezzo quando i due lati non si distinguono: da qui escono gli angoli.
     private let perAngoli: [PuntoCorpo: Punto]
+    /// Quanto è lunga la gamba tesa, dal fianco alla caviglia: serve a ricavare il ginocchio (`daGamba`). Vuota se la gamba non si stende mai.
+    private let tesa: [Character: Double]
     public let vista: Vista
     /// Larghezza delle spalle diviso lunghezza del busto, da dritti: piccola di lato, grande di fronte.
     public let apertura: Double
@@ -99,6 +101,7 @@ public struct TracciaCorpo: Sendable {
         guard busti.count >= 5 else { return nil }
         let alti = busti[(busti.count * 7 / 10)...]; busto = alti[alti.startIndex + alti.count / 2].lungo
         apertura = (Segnale.mediana(alti.map(\.spalle)) ?? 0) / max(1e-6, busto)
+        tesa = profilo.gambaTesa == true ? Self.gambaTesa(p, busto) : [:]
         vista = apertura < Self.finoALato ? .lato : apertura > Self.daFronte ? .fronte : .sbieco
 
         // il lato vicino: quello di cui il riconoscitore è più sicuro
@@ -159,6 +162,15 @@ public struct TracciaCorpo: Sendable {
         return o
     }
 
+    /// Fin dove il disco copre davvero, in parti del suo raggio. Il fianco si capisce anche dal busto e dalla coscia che spuntano, il ginocchio
+    /// solo vicino al bordo, caviglia e spalla mai. Misurato mettendo un disco davanti a persone vere (docs/ANALISI_VIDEO.md).
+    private static func finDove(_ k: PuntoCorpo) -> Double {
+        switch k {
+        case .ancaS, .ancaD: 0.6
+        case .ginocchioS, .ginocchioD: 0.8
+        default: 0.97
+        }
+    }
     /// Un'articolazione dietro il disco non si vede, qualunque sicurezza dichiari il riconoscitore: la sicurezza dice quanto è convinto, non
     /// quanto ha ragione. Vale solo per i punti che stanno sul bordo o dentro il cerchio.
     private static func nascondi(_ pose: [Posa], _ disco: [DiscoVisto]) -> ([Posa], Double) {
@@ -166,7 +178,7 @@ public struct TracciaCorpo: Sendable {
         let o = pose.map { p -> Posa in
             while j + 1 < disco.count, abs(disco[j + 1].tempo - p.tempo) <= abs(disco[j].tempo - p.tempo) { j += 1 }
             let d = disco[j]; guard abs(d.tempo - p.tempo) < 0.1 else { return p }; var q = p, tolti = 0
-            for (k, v) in p.punti where k.parte != nil && hypot(v.x - d.x, v.y - d.y) < d.raggio * 0.97 { q.punti[k]?.fiducia = 0; tolti += 1 }
+            for (k, v) in p.punti { if k.parte != nil, hypot(v.x - d.x, v.y - d.y) < d.raggio * finDove(k) { q.punti[k]?.fiducia = 0; tolti += 1 } }
             if tolti > 0 { quante += 1 }; return q
         }
         return (o, Double(quante) / Double(max(1, pose.count)))
@@ -261,8 +273,15 @@ public struct TracciaCorpo: Sendable {
             x: zip(a.x, b.x).map { ($0 + $1) / 2 }, y: zip(a.y, b.y).map { ($0 + $1) / 2 }, visto: zip(a.visto, b.visto).map { $0 && $1 },
             ricavato: a.ricavato || b.ricavato)
     }
-    /// Da che parte guarda il corpo: il ginocchio piegato sta sempre davanti alla linea che va dall'anca alla caviglia.
+    /// Da che parte guarda il corpo. Lo dice il viso: di lato il naso sta davanti alle spalle di un quarto del busto o più, in ogni fotogramma
+    /// del banco di prova. Se non si vede, lo dice il ginocchio: piegato, sta davanti alla linea tra anca e caviglia.
     private static func verso(_ pose: [Posa], _ misura: Double) -> Double {
+        let viso = pose.compactMap { v -> Double? in
+            guard let n = v[.naso], n.fiducia >= fiduciaMinima else { return nil }
+            let s = [v[.spallaS], v[.spallaD]].compactMap { $0 }.filter { $0.fiducia >= fiduciaMinima }; guard !s.isEmpty else { return nil }
+            return (n.x - s.reduce(0) { $0 + $1.x } / Double(s.count)) / max(1e-6, misura)
+        }
+        if viso.count * 3 >= pose.count, let m = Segnale.mediana(viso), abs(m) >= 0.1 { return m > 0 ? 1 : -1 }
         var avanti = 0.0
         for v in pose {
             for c in ["S", "D"] as [Character] {
@@ -296,12 +315,41 @@ public struct TracciaCorpo: Sendable {
         }
     }
 
+    // MARK: - Il ginocchio dalla lunghezza della gamba
+
+    /// Oltre questi gradi il ginocchio ricavato è più preciso di quello visto, sotto è il contrario; in mezzo si passa piano dall'uno all'altro.
+    static let ricavaDa = 45.0, ricavaTutto = 60.0, discordia = 25.0
+    /// Coscia e gamba sono lunghe quasi uguali: a ginocchio piegato la distanza tra fianco e caviglia dice di quanto. Un errore di un punto conta
+    /// meno che nell'angolo tra tre punti, e funziona anche se il ginocchio è dietro il disco. Vale solo se a ogni ripetizione la gamba si stende.
+    private func daGamba(_ c: Character) -> (gradi: [Double], visto: [Bool])? {
+        guard let l = tesa[c], let a = PuntoCorpo("anca", c).flatMap({ punti[$0] }), let k = PuntoCorpo("caviglia", c).flatMap({ punti[$0] }) else {
+            return nil
+        }
+        let gradi = a.x.indices.map { i in 2 * acos(min(1, hypot(a.x[i] - k.x[i], a.y[i] - k.y[i]) / l)) * 180 / .pi }
+        return (gradi, a.x.indices.map { a.visto[$0] && k.visto[$0] })
+    }
+    private static func gambaTesa(_ p: [PuntoCorpo: Punto], _ busto: Double) -> [Character: Double] {
+        var o: [Character: Double] = [:]
+        for c in ["S", "D"] as [Character] {
+            guard let a = PuntoCorpo("anca", c).flatMap({ p[$0] }), let k = PuntoCorpo("caviglia", c).flatMap({ p[$0] }) else { continue }
+            let d = a.x.indices.filter { a.visto[$0] && k.visto[$0] }.map { hypot(a.x[$0] - k.x[$0], a.y[$0] - k.y[$0]) }.sorted()
+            // non il massimo, che è rumore. Una gamba molto corta o molto lunga rispetto al busto vuol dire che qualcosa non torna
+            if d.count > 60, case let l = d[d.count * 97 / 100], l > busto * 1.3, l < busto * 2 { o[c] = l }
+        }
+        return o
+    }
+
     // MARK: - Angoli
 
     /// L'angolo in ogni istante, con quali istanti si sono visti davvero. Nullo se mancano i punti o non si sa da che parte guarda il corpo.
     public func angolo(_ a: Angolo, lato: Character? = nil) -> (valori: [Double], visto: [Bool], ricavato: Bool)? {
         let c = lato ?? (a == .tronco || a == .gomito ? vicino : gamba); let q = a.servono.compactMap { PuntoCorpo($0, c).flatMap { perAngoli[$0] } }
-        guard q.count == a.servono.count else { return nil }; let n = tempo.count
+        let n = tempo.count
+        guard q.count == a.servono.count else {
+            // il ginocchio non si è mai visto, per esempio dietro i dischi di una trap bar: resta quello ricavato, dove è affidabile
+            guard a == .ginocchio, let g = daGamba(c) else { return nil }
+            return (g.gradi, (0..<n).map { g.visto[$0] && g.gradi[$0] >= Self.ricavaTutto }, true)
+        }
         if a == .tronco || a == .gamba, verso == 0 { return nil }
         let v = (0..<n).map { i -> Double in
             switch a {
@@ -313,7 +361,21 @@ public struct TracciaCorpo: Sendable {
             case .coscia: return atan2(q[0].y[i] - q[1].y[i], abs(q[0].x[i] - q[1].x[i])) * 180 / .pi
             }
         }
-        return (v, (0..<n).map { i in q.allSatisfy { $0.visto[i] } }, q.contains { $0.ricavato })
+        let visto = (0..<n).map { i in q.allSatisfy { $0.visto[i] } }
+        if a == .ginocchio, let g = daGamba(c) {
+            var o = v, si = visto
+            for i in 0..<n where g.visto[i] {
+                let peso = max(0, min(1, (g.gradi[i] - Self.ricavaDa) / (Self.ricavaTutto - Self.ricavaDa))); guard peso > 0 else { continue }
+                if visto[i] {
+                    // i due modi devono raccontare la stessa cosa: se no un punto è sbagliato, e non si sa quale
+                    if abs(g.gradi[i] - v[i]) > Self.discordia { si[i] = false } else { o[i] = peso * g.gradi[i] + (1 - peso) * v[i] }
+                } else if peso == 1 {
+                    o[i] = g.gradi[i]; si[i] = true
+                }
+            }
+            return (o, si, true)
+        }
+        return (v, visto, q.contains { $0.ricavato })
     }
     /// Un'articolazione com'è usata negli angoli: con i fianchi in mezzo, se le due gambe sono sfalsate.
     public func punto(_ nome: String, _ parte: Character) -> Punto? { PuntoCorpo(nome, parte).flatMap { perAngoli[$0] } }

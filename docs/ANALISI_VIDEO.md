@@ -62,7 +62,7 @@ Una riga in `ios-nativa/motore/movimento/profili.js`. Il profilo dice:
 - `attrezzo`: `disco` (diametro noto: metri e m/s) o `corpo` (nessuna scala: conteggio, tempi, angoli);
 - `viste`, `vedere`: da dove riprendere e che cosa deve stare nell'immagine;
 - `angoli`, `guida`: quali angoli hanno senso e quale punto conta le ripetizioni senza disco;
-- `parteDalBasso`, `inGiu`, `gamba`, `piediFermi`, `suSpalle`, `sdraiato`: come si riconoscono le fasi e che cosa si può ricavare;
+- `parteDalBasso`, `inGiu`, `gamba`, `piediFermi`, `gambaTesa`, `suSpalle`, `sdraiato`: come si riconoscono le fasi e che cosa si può ricavare;
 - `osserva`, `varianti`, `limiti`: quali osservazioni valgono, quali varianti non si confrontano tra loro, che cosa la ripresa non può dire.
 
 Serve codice nuovo solo per un'osservazione nuova (una funzione in `tecnica.js`) o un riferimento metrico nuovo. Una prova controlla che ogni campo, vista e angolo esista anche in `Profilo.swift`.
@@ -107,6 +107,15 @@ Punti filtrati a 4 Hz. Un salto di un punto solo si scarta. Un buco oltre 0,25 s
 | Coscia | orizzontale; sotto zero l'anca è più bassa del ginocchio | linea anca–ginocchio |
 | Gamba | verticale, positivo se il ginocchio va avanti | linea caviglia–ginocchio |
 
+**Che cosa si ricava quando non si vede.** Il disco è davanti al corpo, e il riconoscitore mette lo stesso un punto dove non può vedere. Quindi:
+
+- un'articolazione **dentro il cerchio del disco è «non vista»**, qualunque sicurezza dichiari il riconoscitore: il fianco entro 0,6 del raggio (si capisce anche da busto e coscia), il ginocchio entro 0,8, le altre entro 0,97;
+- un **piede fermo** è dove lo si è visto prima e dopo; con il bilanciere **sulle spalle**, le spalle sono al centro del disco;
+- il **ginocchio** negli squat e negli stacchi si ricava anche dalla distanza tra fianco e caviglia: a gamba tesa quella distanza è coscia + gamba, e quando il ginocchio si piega si accorcia di una quantità nota (coscia e gamba sono lunghe quasi uguali). Oltre 60° vale questo valore, sotto 45° quello visto direttamente, in mezzo una media pesata. Se i due differiscono di oltre 25° il ginocchio manca. Chi in cima non stende del tutto le gambe sposta il valore di poco: a 90°, 2° in meno se resta piegato di 20°;
+- da che parte guarda il corpo lo dice il viso, e se non si vede il ginocchio.
+
+Tutto ciò che è ricavato è segnato come tale nel record e detto in «Quanto fidarsi».
+
 Di ogni ripetizione si tengono partenza, arrivo, minimo, massimo e quanto cambia nel primo 40% della salita. Non c'è l'angolo della caviglia: il riconoscitore non dà la punta del piede.
 
 ### Corpo da davanti
@@ -132,6 +141,7 @@ Niente gradi. Tutto in parti della larghezza delle spalle, che è la misura del 
 | Corpo di sbieco (circa 45°) | angoli: a quella vista sbagliavano di 14–40° | conteggio, bilanciere |
 | Corpo sdraiato | angoli | bilanciere, conteggio |
 | Articolazione vista in meno dell'80% del tratto | quell'angolo in quella ripetizione | gli altri angoli |
+| Il disco copre un'articolazione | ciò che non si può ricavare (di solito anca e coscia nella trap bar) | busto, ginocchio, bilanciere. Si dice, ma non è un errore della ripresa |
 | Altra persona vicina, telefono mosso, corpo piccolo | si segnala, con il rimedio | tutto, come stima |
 
 **Prospettiva e distorsione.** Il telefono inclinato si raddrizza con la gravità misurata alla ripresa. Il disco è 40–50 cm più vicino del corpo: si corregge solo dove serve (spalle ricavate dal bilanciere). La distorsione della lente dell'iPhone non è pubblicata e non si corregge: il controllo è interno, perché un disco che cambia grandezza nel fotogramma abbassa la qualità. L'effetto delle righe lette in tempi diversi è circa lo 0,6% a 240 fotogrammi al secondo.
@@ -210,6 +220,12 @@ Vista da davanti (squat, 96 ripetizioni, contro i marcatori proiettati):
 @@TABELLA_FRONTE@@
 
 A 45° gli angoli sbagliano di 14–40°: la ripresa si riconosce come «di sbieco» e non si mostrano.
+
+**Con un disco davanti.** Le stesse persone, con un disco da 45 cm disegnato sopra il filmato: sulle spalle, come nello squat, o in mano, come nella trap bar. Il disco è finto e troppo pulito, ma la parte coperta è coperta davvero. RMSE del valore più alto, tra ripetizioni, e in quante ripetizioni si è letto:
+
+@@TABELLA_DISCO@@
+
+Senza la regola «coperto = non visto» il ginocchio nella trap bar sbagliava di 28–31° e nessuno se ne accorgeva: il riconoscitore si dichiarava sicuro.
 
 ### Che cosa dicono gli altri
 

@@ -206,6 +206,9 @@ test('stacchi, ponte, spinte, rematore: ognuno le sue osservazioni', () => {
   assert.equal(trova(trap, 'partenza').titolo, 'Parti in modo diverso');
   assert.match(trova(trap, 'chiusura').testo, /Nella 4ª ripetizione l'anca si ferma prima/);
   assert.equal(trova(trap, 'profondita'), undefined, 'la profondità non riguarda uno stacco');
+  // con i dischi davanti all'anca la chiusura la dice il busto
+  const coperta = di('trap_bar_deadlift', (i) => ({ tronco: a(45, 5 + (i === 3 ? 14 : 0), 4, 47), ginocchio: a(80, 10, 8, 82) }));
+  assert.match(trova(coperta, 'chiusura').testo, /Nella 4ª ripetizione il busto resta più avanti/);
   const rdl = di('rdl', (i) => ({ tronco: a(80, 4, 2, 82), anca: a(85, 5, 4, 88), ginocchio: a(20 + 5 * i, 5, 4, 22 + 6 * i) }));
   assert.equal(trova(rdl, 'cerniera').titolo, 'Le ginocchia si piegano di più');
   const sopra = di('overhead_press', (i) => ({ tronco: a(0, 0, i > 2 ? -18 : -4, 3), gomito: a(120, 5, 4, 125) }));
@@ -241,6 +244,14 @@ test('affidabilità: ogni gruppo da solo; un angolo da una fotocamera non è mai
   const coperto = affidabilita({ m: barra(), v: rec(corpo([{ ...accosciata(), angoli: {} }], { difetti: ['coperto'] })), p: squat });
   assert.deepEqual([stato(coperto, 'velocita'), stato(coperto, 'angoli')], ['misurata', 'assente']);
   assert.match(coperto.find((x) => x.id === 'angoli').migliora, /libero lo spazio/);
+  // il disco davanti alle gambe è normale: si dice, ma non è un errore da correggere
+  const trap = { ...accosciata(), angoli: { ginocchio: { ...accosciata().angoli.ginocchio, ricavato: true } } };
+  const dietro = affidabilita({ m: barra(), v: rec(corpo([trap], { difetti: ['disco'] })), p: profiloDi({ id: 'trap_bar_deadlift' }) }).find(
+    (x) => x.id === 'angoli',
+  );
+  assert.equal(dietro.stato, 'stimata');
+  assert.match(dietro.perche, /ricavati da altri punti: ginocchio\. Non si vedeva abbastanza: anca e busto\. Il disco ti copriva/);
+  assert.equal(dietro.migliora, null);
   const lenta = affidabilita({ m: barra({ qualita: 'scarsa', difetti: ['mosso'] }), v: rec(corpo([accosciata()])), p: squat });
   assert.deepEqual(
     [stato(lenta, 'velocita'), stato(lenta, 'picco'), stato(lenta, 'percorso'), stato(lenta, 'angoli')],
