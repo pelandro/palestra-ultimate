@@ -26,6 +26,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   campoInCalendario: false, // gli allenamenti di campo del profilo compaiono nel calendario come previsti (core/campo.js)
   campoDal: '', // da quando: i giorni precedenti non si riempiono
   campoPause: [], // periodi senza allenamenti di campo: [{ dal, al }]
+  // ferme (0.70, core/fermo.js): periodi senza nessun allenamento, [{ id, dal, al, motivo }]; facoltativo, compare solo se usato
   dischiKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   noteEsercizi: {},
   dueManubri: {}, // esercizi in cui l'utente scrive il peso di un manubrio e ne usa due (core/normalizza.js); assente = peso totale
@@ -238,8 +239,8 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     },
     async listProgramsFull() {
       const [ps, vs] = await Promise.all([backend.getAll('programs'), backend.getAll('programVersions')]);
-      const ss = await this.listSettimane();
-      return ps.map((p) => { const settimane = ss.filter((x) => x.programId === p.id); return { ...p, versions: vs.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number), ...(settimane.length ? { settimane } : {}) }; });
+      const [ss, { ferme }] = await Promise.all([this.listSettimane(), this.getSettings()]);
+      return ps.map((p) => { const settimane = ss.filter((x) => x.programId === p.id); return { ...p, versions: vs.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number), ...(settimane.length ? { settimane } : {}), ...(ferme?.length ? { ferme } : {}) }; });
     },
     // ---- settimane modificate (core/settimana.js): un record per scheda e settimana, sopra la scheda e mai dentro
     async listSettimane() { return (await backend.getAll('kv')).filter((x) => x.tipo === 'settimana'); },

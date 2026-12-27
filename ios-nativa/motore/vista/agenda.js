@@ -5,6 +5,7 @@ import { conteggioSeduta } from '../../../public/js/core/lati.js';
 import { isCounted, kgFmt } from '../../../public/js/core/calc.js';
 import { sommaCarico } from '../../../public/js/core/carico.js';
 import { dayAgenda, segniDi } from '../../../public/js/ui/azioni.js';
+import { fermoIl, MOTIVI_FERMO } from '../../../public/js/core/fermo.js';
 import { rigaRecuperoGiorno } from './recupero.js';
 import { stato, unisci, vai, nomeStato } from './base.js';
 
@@ -48,12 +49,19 @@ export function giornoCalendario(data, plan, d) {
     descrizione: `${formatDate(d, { weekday: true })}${testo ? `: ${testo}` : ''}` };
 }
 
+// Un giorno in cui si è fermi (core/fermo.js): una riga lo dice, al posto delle sedute.
+export function rigaFermo(data, d) {
+  const x = fermoIl(data.settings?.ferme, d);
+  return x ? { id: `fermo-${d}`, icona: 'luna', tinta: 'riposo', titolo: `In pausa: ${(MOTIVI_FERMO[x.motivo] || 'altro').toLowerCase()}`, sotto: x.al ? `Fino al ${formatDate(x.al)}` : 'Finché non riprendi', azione: { tipo: 'fermo', fermo: x } } : null;
+}
+export const righeGiorno = (data, plan, d) => [rigaFermo(data, d), ...dayAgenda(data, plan, d).map((it) => rigaAgenda(it))].filter(Boolean);
+
 export const settimanaCalendario = (data, plan, ws) => Array.from({ length: 7 }, (_, i) => giornoCalendario(data, plan, addDays(ws, i)));
 
 // Il dettaglio di un giorno: che cosa c'è, il carico registrato, le sensazioni.
 export function dettaglioGiorno(data, plan, d) {
   const c = sommaCarico(data.workouts, data.events, d, d);
-  return { data: d, titolo: capitalize(formatDate(d, { weekday: true })), righe: dayAgenda(data, plan, d).map((it) => rigaAgenda(it)),
+  return { data: d, titolo: capitalize(formatDate(d, { weekday: true })), righe: righeGiorno(data, plan, d),
     vuoto: d > dateStr() ? 'Niente in programma.' : 'Nessuna attività registrata.',
     carico: c.totale ? `Carico del giorno (sforzo × minuti): ${kgFmt(c.totale)}${c.stimato ? ', in parte stimato' : ''}` : null,
     recupero: d <= dateStr() ? rigaRecuperoGiorno(data, d) : null };

@@ -125,7 +125,7 @@ export async function anteprimaObiettivi(repo, { programId, versionId, sessionId
 }
 
 // `plannedDate`: giorno della seduta prevista che si sta svolgendo (resta collegato anche se poi si cambia la data).
-export async function startFromProgram(repo, programId, versionId, sessionId, { date = dateStr(), plannedDate = null, plannedSessionId = null, fuoriProgramma = false, alleggerita = false, settimana = null, now = new Date().toISOString() } = {}) {
+export async function startFromProgram(repo, programId, versionId, sessionId, { date = dateStr(), plannedDate = null, plannedSessionId = null, fuoriProgramma = false, alleggerita = false, adattamento = null, settimana = null, now = new Date().toISOString() } = {}) {
   const version = await repo.getVersion(versionId);
   const session = await sedutaDaFare(repo, version, sessionId, settimana);
   if (!session) throw new Error('Seduta non trovata nella scheda');
@@ -135,7 +135,7 @@ export async function startFromProgram(repo, programId, versionId, sessionId, { 
   const ctx = await contestoCarichi(repo, workouts, date, { program, version, exMap: exercises });
   const w = { ...emptyWorkout({ date, name: session.name, source: { programId, versionId, sessionId, programName: program?.name || '' } }, now), plannedDate, ...(plannedSessionId ? { plannedSessionId } : {}), ...(fuoriProgramma ? { fuoriProgramma: true } : {}) };
   const locale = typeof alleggerita === 'function' ? alleggerita(session, exercises) : alleggerita === 'salti' ? sedutaPochiSalti(session, exercises) : alleggerita ? sedutaAlleggerita(session, exercises) : session;
-  if (alleggerita || settimana) w.adattamento = settimana ? 'settimana' : 'meno-serie';
+  if (alleggerita || settimana) w.adattamento = settimana ? 'settimana' : adattamento || 'meno-serie';
   for (const pe of locale.exercises) {
     const ex = exercises.get(pe.exerciseId);
     if (!ex) continue;

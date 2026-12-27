@@ -28,6 +28,8 @@ import { variantiDiOggi, testoObiettivo } from '../../../public/js/ui/sedutaPrev
 import { etichetteSuperset } from '../../../public/js/ui/comuni.js';
 import { rigaAgenda, settimanaCalendario } from './agenda.js';
 import { recuperoOggi } from './recupero.js';
+import { fermoIl, MOTIVI_FERMO } from '../../../public/js/core/fermo.js';
+import { propostaGiornata } from '../../../public/js/core/giornata.js';
 import { gradini, miniatura, unisci, vai } from './base.js';
 
 const giornoNome = (d) => GIORNI_NOMI[isoWeekday(d) - 1];
@@ -49,18 +51,28 @@ async function obiettivi(repo, dove, totale) {
   return { obiettivi: righe.map((x) => ({ nome: x.nome, valore: testoObiettivo(x) || describePlan(x.plan, x.misura) })), altri: righe.length ? Math.max(0, totale - righe.length) : 0 };
 }
 
+// La domanda del giorno (core/giornata.js) e la risposta già data: `scelta` è 'si', 'no' o null.
+export function giornata(data, occ, seduta, exMap, today) {
+  if (occ.date !== today || occ.settimana) return null;
+  const g = propostaGiornata({ recovery: data.recovery, oggi: today, seduta, exMap }); if (!g) return null;
+  const r = data.settings.sceltaGiornata;
+  return { ...g, scelta: r?.data === today && r.seduta === occ.key ? r.scelta : null };
+}
+
 async function cardPrincipale(repo, { today, plan, data, exMap, rotazione }) {
   const todays = plan.items.filter((o) => o.date === today && o.status !== 'spostata');
   const daFare = todays.find((o) => ['programmata', 'non_registrata'].includes(o.status));
   const fatte = todays.filter((o) => ['completata', 'parziale'].includes(o.status));
   if (daFare) {
-    const seduta = sedutaPrevista(data.programs, daFare);
+    const intera = sedutaPrevista(data.programs, daFare);
     const prog = data.programs.find((q) => q.id === daFare.programId);
     const blocco = prog ? statoBlocco({ program: prog, today }) : null;
-    const { varianti, nota } = variantiDiOggi({ occ: daFare, seduta, data, exMap, today });
+    const { varianti, nota } = variantiDiOggi({ occ: daFare, seduta: intera, data, exMap, today });
+    // se c'è già un motivo per ridurre (una gara, il blocco) non si fa una seconda domanda
+    const g = varianti.length ? null : giornata(data, daFare, intera, exMap, today); const meno = g?.scelta === 'si'; const seduta = meno ? g.session : intera;
     const apri = { tipo: 'seduta-prevista', occ: daFare };
-    return { mostrate: [daFare.key], card: { tipo: 'seduta', titolo: 'Seduta di oggi', quando: unisci(daFare.programName, blocco && !blocco.finito ? blocco.testo : null), ...testaSeduta(daFare.sessionName, seduta, exMap, data.tempi),
-      ...await obiettivi(repo, daFare, seduta?.exercises?.length || 0), nota, comando: varianti.length ? 'Rivedi seduta' : 'Inizia la seduta', azione: varianti.length ? apri : { tipo: 'inizia-prevista', occ: daFare }, altro: apri } };
+    return { mostrate: [daFare.key], domanda: g && !g.scelta ? { occ: daFare, testo: g.testo, perche: g.perche } : null, card: { tipo: 'seduta', titolo: 'Seduta di oggi', quando: unisci(daFare.programName, blocco && !blocco.finito ? blocco.testo : null), ...testaSeduta(daFare.sessionName, seduta, exMap, data.tempi),
+      ...await obiettivi(repo, daFare, seduta?.exercises?.length || 0), nota: meno ? 'Una serie in meno negli esercizi secondari, solo oggi.' : nota, comando: varianti.length ? 'Rivedi seduta' : 'Inizia la seduta', azione: varianti.length ? apri : { tipo: 'inizia-prevista', occ: daFare, ...(meno ? { menoUna: true } : {}) }, altro: apri } };
   }
   const next = nextPlanned(plan.items, addDays(today, 1));
   const prossima = next ? `Prossima seduta: ${next.sessionName}, ${giornoNome(next.date)} ${formatDate(next.date)}.` : null;
@@ -68,6 +80,8 @@ async function cardPrincipale(repo, { today, plan, data, exMap, rotazione }) {
     const serie = fatte.reduce((t, o) => { const w = data.workouts.find((x) => x.id === o.workoutId); return t + (w ? conteggioSeduta(w).fatte : 0); }, 0);
     return { mostrate: fatte.map((o) => o.key), card: { tipo: 'fatto', titolo: 'Fatto per oggi', nome: fatte.map((o) => o.sessionName).join(' · '), testo: `${fatte.some((o) => o.status === 'parziale') ? 'Seduta parziale' : 'Seduta completata'}${serie ? ` · ${serie} serie` : ''}.`, nota: prossima, altro: fatte.length === 1 && fatte[0].workoutId ? vai(`#/seduta/${fatte[0].workoutId}`) : null } };
   }
+  const fermo = fermoIl(data.settings.ferme, today);
+  if (fermo) return { mostrate: [], card: { tipo: 'riposo', titolo: 'Sei in pausa', testo: `${MOTIVI_FERMO[fermo.motivo] || 'Altro'} · ${fermo.al ? `fino al ${formatDate(fermo.al)}` : 'finché non riprendi'}`, nota: 'Niente è previsto e niente risulta saltato.', comando: 'Riprendo oggi', azione: { tipo: 'riprendo' }, altro: { tipo: 'fermo', fermo } } };
   if (todays.some((o) => o.status === 'saltata')) return { mostrate: todays.map((o) => o.key), card: { tipo: 'saltata', titolo: 'Seduta saltata', nome: todays[0].sessionName, nota: prossima } };
   if (rotazione) return { mostrate: [], card: rotazione };
   if (data.programs.some((x) => x.isCurrent && !x.archived)) {
@@ -115,7 +129,7 @@ export async function oggi(repo, dispositivo = {}) {
   const current = programs.find((x) => x.isCurrent) || null;
   out.haScheda = !!current;
   let rotazione = null;
-  if (current && !running && !plan.items.some((o) => o.programId === current.id)) {
+  if (current && !running && !fermoIl(data.settings.ferme, today) && !plan.items.some((o) => o.programId === current.id)) {
     const prog = await repo.getProgram(current.id);
     const v = prog.active;
     const nx = v.sessions[nextSessionIndex(v, data.workouts, prog.id)];
@@ -124,8 +138,8 @@ export async function oggi(repo, dispositivo = {}) {
       rotazione = { tipo: 'seduta', titolo: 'Seduta di oggi', quando: prog.name, ...testaSeduta(nx.name, nx, exMap, data.tempi), ...await obiettivi(repo, dove, nx.exercises.length), comando: 'Inizia la seduta', azione: { tipo: 'inizia-seduta', ...dove }, altro: vai(`#/schede/${prog.id}?s=${nx.id}`) };
     }
   }
-  const { card, mostrate } = running ? { card: null, mostrate: [] } : await cardPrincipale(repo, { today, plan, data, exMap, rotazione });
-  out.principale = card;
+  const { card, mostrate, domanda = null } = running ? { card: null, mostrate: [] } : await cardPrincipale(repo, { today, plan, data, exMap, rotazione });
+  out.principale = card; out.domanda = domanda;
 
   if (!current && !running) {
     const ultima = programs.filter((x) => x.conclusa).sort((a, b) => b.conclusa.localeCompare(a.conclusa))[0];
@@ -165,7 +179,7 @@ export async function oggi(repo, dispositivo = {}) {
   const ultimateOrologio = data.settings.garminRegistraAuto === false ? piano.filter((a) => a.azione === 'crea').map(({ evento: e }) => ({ tipo: e.type, date: e.date, ids: e.garminIds, minuti: e.orologio.durataMin, ora: e.time, n: e.garminIds.length, distanzaM: e.orologio.distanzaM })) : [];
   out.daAbbinare = piano.filter((a) => a.azione === 'da-abbinare').map((a) => ({ id: a.ids.join(','), data: a.date, ids: a.ids, titolo: 'Ultimate da Garmin', sotto: unisci(formatDate(a.date), a.ora, a.minuti ? `${a.minuti} min` : null), candidati: a.candidati.map((id) => ({ id, titolo: eventTitle(data.events.find((e) => e.id === id)) })) }));
 
-  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: data.settings.campoPause, settimane: orizzonte(argomenti(data, exMap, today)) });
+  const hints = buildSuggestions({ today, plan: plan.items, events: data.events, workouts: data.workouts, profileEmpty: isProfileEmpty(data.profile), scheduleSet: scheduleSet(data), dismissed: chiusi, giorniCampo: data.profile.giorniCampo || [], ultimateOrologio, campoInCalendario: !!data.settings.campoInCalendario, campoPause: [...(data.settings.campoPause || []), ...(data.settings.ferme || [])], fermo: fermoIl(data.settings.ferme, today), settimane: orizzonte(argomenti(data, exMap, today)) });
   if (current && !running) {
     const prog = data.programs.find((x) => x.id === current.id);
     const versione = prog.versions.find((v) => v.id === prog.activeVersionId);

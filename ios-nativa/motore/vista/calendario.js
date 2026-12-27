@@ -8,7 +8,7 @@ import { sommaCarico } from '../../../public/js/core/carico.js';
 import { orizzonte, argomenti } from '../../../public/js/core/orizzonte.js';
 import { dataChiusura } from '../../../public/js/core/blocco.js';
 import { loadData, planFor, dayAgenda } from '../../../public/js/ui/azioni.js';
-import { rigaAgenda, giornoCalendario, settimanaCalendario, dettaglioGiorno } from './agenda.js';
+import { rigaAgenda, giornoCalendario, settimanaCalendario, dettaglioGiorno, righeGiorno } from './agenda.js';
 import { gareVicine, rigaSettimanaModificata, traGiorni } from './oggi.js';
 import { stato, unisci, vai } from './base.js';
 
@@ -65,7 +65,7 @@ export async function settimana(repo, { data: d0 = null } = {}) {
     attivita: { fatte: ev.filter((e) => e.status === 'svolto').length, previste: ev.length || null },
     carico: c.totale ? kgFmt(c.totale) : null, caricoParziale: !!(c.gymMancanti || c.sportMancanti),
     caricoNota: c.totale && c.gym && c.sport ? `Palestra ${kgFmt(c.gym)} · fuori palestra ${kgFmt(c.sport)}${c.stimato ? ` (di cui stimato ${kgFmt(c.stimato)})` : ''}` : 'Carico = sforzo × minuti registrati',
-    giorni: Array.from({ length: 7 }, (_, i) => { const d = addDays(ws, i); return { data: d, breve: GIORNI_NOMI[isoWeekday(d) - 1].slice(0, 3), numero: parseDate(d).getDate(), oggi: d === today, vuoto: d >= today ? 'Libero' : 'Nessuna registrazione', righe: dayAgenda(data, plan, d).map((it) => rigaAgenda(it)) }; }),
+    giorni: Array.from({ length: 7 }, (_, i) => { const d = addDays(ws, i); return { data: d, breve: GIORNI_NOMI[isoWeekday(d) - 1].slice(0, 3), numero: parseDate(d).getDate(), oggi: d === today, vuoto: d >= today ? 'Libero' : 'Nessuna registrazione', righe: righeGiorno(data, plan, d) }; }),
     modificata, modificabile: !modificata && data.programs.some((x) => x.isCurrent && !x.archived) && we >= today && ws <= addDays(weekStart(today), 7) };
 }
 

@@ -15,6 +15,7 @@ export async function datiDiProva({ oggi = dateStr(), settimane = 11, inCorso = 
   let seme = 7; const caso = () => { seme = (Math.imul(seme, 1103515245) + 12345) & 0x7fffffff; return seme / 0x7fffffff; };
   const back = memoryBackend(); const repo = createRepo(back); const { validaProfilo } = await import('../../../public/js/core/profile.js');
   const pro = {}; for (const [k, v] of Object.entries(PROFILO)) if (validaProfilo({ ...pro, [k]: v }).ok) pro[k] = v;
+  await repo.saveSettings({ avvisoProposto: true }); // la domanda sulla notifica ha la sua prova (assistente.test.mjs)
   await repo.saveProfile(pro); const profilo = await repo.getProfile();
   const bozza = generaBozza({ profilo, esercizi: CATALOGO }); const inizio = addDays(weekStart(oggi), -7 * settimane);
   const g = [1, 3, 5]; const sessions = bozza.draft.sessions.map((s, i) => ({ ...s, weekdays: [g[i % 3]] }));

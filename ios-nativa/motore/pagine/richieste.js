@@ -1,6 +1,6 @@
 // «Che cosa vuoi cambiare?»: una richiesta a parole (o scelta da un elenco) diventa una delle proposte che l'app sa già fare
 // (core/richieste.js). Qui si apre la proposta giusta: ognuna mostra che cosa cambia prima di applicarla e si annulla. Il testo resta sul telefono.
-import { capisci, pronte, unisciProfilo, cambiProfilo } from '../../../public/js/core/richieste.js';
+import { capisci, pronte, ESEMPI, unisciProfilo, cambiProfilo } from '../../../public/js/core/richieste.js';
 import { anteprimaCambi } from '../../../public/js/core/migliora.js';
 import { proponiGiorni, giorniServono, giorniUsati } from '../../../public/js/core/giorniScheda.js';
 import { MOTIVI_SOSTITUZIONE } from '../../../public/js/core/sostituzione.js';
@@ -16,8 +16,12 @@ import { scegliSostituto } from './esercizi.js';
 import { nuovoBlocco } from './blocco.js';
 import { migliora, misureScheda } from './migliora.js';
 import { ricorda } from './memoria.js';
+import { sonoFermo } from './fermo.js';
+import { altraPalestra } from './palestre.js';
+import { p } from '../../../public/js/core/parametri.js';
 import * as B from '../blocchi.js';
 
+const LIVELLO_TECNICO = 3; // i più difficili del catalogo
 const LONTANO = 14; // giorni in cui si cerca la prossima seduta prevista
 const nomiGiorni = (l) => (l.length ? l.map((g) => GIORNI_NOMI[g - 1]).join(' e ') : 'senza giorno');
 
@@ -27,7 +31,7 @@ export async function cheCosaCambiare(ctx, id = null) {
   const attuale = data.programs.find((x) => x.isCurrent && !x.archived); const prog = await repo.getProgram(id || attuale?.id);
   if (!prog?.active) return ctx.avviso('Prima serve una scheda.');
   const previste = planFor(data, oggi, addDays(oggi, LONTANO), oggi).items.filter((o) => o.programId === prog.id && o.status === 'programmata');
-  const stato = { sessions: prog.active.sessions, esercizi, eventi: data.events, oggi, attuale: !!prog.isCurrent, inCorso: !!inCorso, previstaOggi: previste.some((o) => o.date === oggi), giorniPartita: data.profile.giorniPartita || [] };
+  const stato = { sessions: prog.active.sessions, esercizi, eventi: data.events, oggi, attuale: !!prog.isCurrent, inCorso: !!inCorso, previstaOggi: previste.some((o) => o.date === oggi), giorniPartita: data.profile.giorniPartita || [], attrezzatura: data.profile.attrezzatura || [] };
   const scelta = await ctx.foglio((c) => {
     const st = c.stato;
     const segui = (r) => { if (r.tipo === 'azione') return c.chiudi({ ...r, testo: st.t || '' }); st.r = r; return c.render(); };
@@ -37,7 +41,7 @@ export async function cheCosaCambiare(ctx, id = null) {
     return { ...B.barra('Che cosa vuoi cambiare?'), blocchi: [
       B.nota(st.t, (v) => { st.t = v; }, { segnaposto: 'Per esempio: più quadricipiti, meno petto', righe: 2, max: 500, nome: 'La tua richiesta, a parole' }), B.bottone('Continua', chiedi, { stile: r ? 'secondario' : 'principale' }),
       r ? B.sezione(r.capito?.length ? `Ho capito: ${r.capito.join(' · ').toLowerCase()}` : r.tipo === 'niente' ? 'Non ho capito' : 'Una domanda', {}, B.testo(r.testo, 'corpo'), r.scelte?.length ? righe(r.scelte) : null, r.avviso ? B.testo(r.avviso) : null, B.bottone('Torna all\'elenco', () => { st.r = null; return c.render(); }, { stile: 'testo' }))
-        : B.sezione('Oppure scegli', {}, righe(pronte(stato)))] };
+        : [B.sezione('Per esempio', {}, B.chips(ESEMPI.map((t) => [t, t]), null, (t) => { st.t = t; return segui(capisci(t, stato)); }, 'Esempi di richieste')), B.sezione('Oppure scegli', {}, righe(pronte(stato)))]] };
   });
   return scelta ? esegui(ctx, scelta, { prog, data, esercizi, previste, inCorso, oggi }) : null;
 }
@@ -46,13 +50,22 @@ function esegui(ctx, a, x) {
   const { prog, data, previste, oggi, inCorso } = x; const { profile: profilo } = data;
   const prevista = () => (a.data ? previste.find((o) => o.date === a.data) : previste[0]);
   const conPrevista = (fn) => { const o = prevista(); return o ? fn(ctx, o).then(() => ctx.render()) : ctx.avviso(a.data ? 'In quel giorno non c\'è una seduta prevista.' : 'Non ci sono sedute previste nei prossimi giorni.'); };
+  // le variazioni precise su un esercizio: in ogni seduta in cui compare, tranne lo spostamento
+  const dove = () => prog.active.sessions.flatMap((s) => s.exercises.map((pe) => ({ s, pe, ex: x.esercizi.find((e) => e.id === pe.exerciseId) }))).filter((v) => (a.exId ? v.pe.exerciseId === a.exId : !a.principali || (v.pe.ruolo || ruoloDi(v.ex)) === 'principale'));
+  const nomeDi = (id) => x.esercizi.find((e) => e.id === id)?.name || 'Esercizio'; const mia = { motivoId: 'esigenze', motivo: 'Richiesta tua' };
   const guida = (patch) => ctx.vai(`#/schede/guidata${Object.keys(patch).length ? `?da=${encodeURIComponent(JSON.stringify(patch))}` : ''}`);
   const fai = {
     migliora: () => migliora(ctx, prog.id, { patch: a.patch || null, solo: a.solo || null, ...(a.solo?.momento ? { titolo: 'Adatta la scheda' } : {}) }),
     crescere: () => migliora(ctx, prog.id, { titolo: a.muscoli.length ? 'Far crescere' : 'Basta mantenere', patch: { ...(a.muscoli.length ? { muscoliCrescere: a.muscoli } : {}), ...(a.mantenere.length ? { muscoliMantenere: a.mantenere } : {}) }, solo: { cresce: a.muscoli, cala: a.mantenere } }),
     tempoSempre: () => migliora(ctx, prog.id, { titolo: `Sedute da ${a.minuti} minuti`, patch: { minutiSeduta: a.minuti }, solo: !Number(profilo.minutiSeduta) || a.minuti < Number(profilo.minutiSeduta) ? { durata: true } : null }),
     esercizio: () => cambiaEsercizio(ctx, a, x), aggiungi: () => anteprima(ctx, x, { titolo: 'Aggiungi un esercizio', variazioni: [{ tipo: 'aggiungi', aSessionId: a.sessionId, aExerciseId: a.exId, motivoId: 'esigenze', motivo: 'Richiesta tua' }] }),
-    giorniScheda: () => giorniScheda(ctx, a, x),
+    giorniScheda: () => giorniScheda(ctx, a, x), fermo: () => sonoFermo(ctx, { motivo: a.motivo, al: a.al }), carico: () => ctx.vai(`#/progressi/esercizio/${a.exId}`),
+    palestra: () => { const o = previste[0]; return o ? altraPalestra(ctx, o, { attrezzi: a.attrezzi, senza: a.senza }) : ctx.avviso('Non ci sono sedute previste nei prossimi giorni.'); },
+    scambia: () => { const nuovo = x.esercizi.find((e) => e.id === a.aExId); return anteprima(ctx, x, { titolo: `${nomeDi(a.exId)} → ${nuovo.name}`, avviso: nuovo.level === LIVELLO_TECNICO ? `${nuovo.name} è un esercizio tecnico: se non lo conosci, imparalo con carichi leggeri e, se puoi, con qualcuno che ti guardi.` : null, variazioni: dove().map(({ pe }) => ({ tipo: 'sostituisci', peId: pe.id, aExerciseId: a.aExId, ...mia })) }); },
+    serie: () => anteprima(ctx, x, { titolo: `${nomeDi(a.exId)}: una serie in ${a.delta > 0 ? 'più' : 'meno'}`, variazioni: dove().slice(0, a.delta > 0 ? 1 : undefined).map(({ pe }) => ({ tipo: 'serie', peId: pe.id, delta: a.delta, ...mia })) }),
+    schema: () => anteprima(ctx, x, { titolo: `${nomeDi(a.exId)}: ${a.sets} × ${a.repsMin === a.repsMax ? a.repsMin : `${a.repsMin}–${a.repsMax}`}`, variazioni: dove().flatMap(({ pe }) => [{ tipo: 'ripetizioni', peId: pe.id, repsMin: a.repsMin, repsMax: a.repsMax, ...mia }, { tipo: 'serie', peId: pe.id, delta: a.sets - pe.sets, ...mia }]) }),
+    recuperi: () => { const passo = p('variazione.passoRecuperoSec') * a.verso; return anteprima(ctx, x, { titolo: a.verso > 0 ? 'Più recupero' : 'Meno recupero', variazioni: dove().filter(({ pe }) => pe.restSec > 0).map(({ pe }) => ({ tipo: 'recupero', peId: pe.id, restSec: Math.max(p('variazione.passoRecuperoSec'), Math.min(p('variazione.recuperoMaxSec'), pe.restSec + passo)), ...mia })) }); },
+    spostaEsercizio: () => anteprima(ctx, x, { titolo: `Sposta ${nomeDi(a.exId)}`, variazioni: dove().slice(0, 1).map(({ pe }) => ({ tipo: 'sposta', peId: pe.id, aSessionId: a.aSessionId, ...mia })) }),
     settimana: () => settimanaDiversa(ctx, { leggera: !!a.leggera, minuti: a.minuti ?? null, giorni: a.giorni || [], prossima: !!a.prossima }),
     tempoOggi: async () => {
       if (inCorso) return ctx.vai(`#/seduta/${inCorso.id}?minuti=${a.minuti || ''}`);
@@ -95,6 +108,7 @@ async function anteprima(ctx, x, { titolo, variazioni, avviso = null, nonPiace =
   const [tutti, settings] = await Promise.all([repo.listExercises({ withArchived: true }), repo.getSettings()]); const exMap = new Map(tutti.map((e) => [e.id, e]));
   const res = anteprimaCambi({ program: prog, version: prog.active, variazioni, exMap, profilo: data.profile, settings, oggi, misure: misureScheda({ workouts: data.workouts, events: data.events, tempi: data.tempi, exMap, oggi }) });
   if (!res.ok) return ctx.avviso(res.errors[0]);
+  if (!res.changeLog.length) return ctx.avviso('Nella scheda è già così.');
   const fatto = await ctx.foglio((c) => ({ ...B.barra(titolo, { etichetta: 'Applica', salva: async () => {
     const v = await repo.saveProgramVersion(prog.id, { sessions: res.sessions, note: 'Modifica chiesta da te', origin: 'progressione', changeLog: res.changeLog });
     const { nota, annulla } = await ricorda(ctx, { version: prog.active, variazioni, nonPiace });

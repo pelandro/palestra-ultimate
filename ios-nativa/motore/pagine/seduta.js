@@ -85,7 +85,7 @@ function schermata(ctx, S) {
     ctx.segnala('tocco', { genere: r.record ? 'record' : 'serie' });
     if (r.record) ctx.avviso(`Nuovo record: ${r.record.name}, ${kgFmt(r.record.load)} kg`);
     else if (!r.rest && !r.tutte) ctx.avviso(r.testo, { fn: () => { S.annulla?.fn(); ridisegna(); } });
-    ridisegna();
+    ridisegna(); if (r.rest) proponiAvviso(ctx, S);
   };
   const nuovaSerie = (e) => {
     const lav = unitaSerie(e).filter((x) => !x.warmup); const ref = lav[lav.length - 1]?.righe[0] || visibleSets(e).filter((x) => !x.warmup).pop();
@@ -277,6 +277,15 @@ function schermata(ctx, S) {
     esercizi: w.entries.map(esercizioDescritto), attiva: S.attiva, pannello: e && u && (in_corso || forma(e) === 'aperta') ? pannello(e, u) : null,
     recupero: r ? { fine: Date.parse(r.endsAt), durata: r.durationSec, poi: n ? (stessa ? n.valori || n.serie : n.nome) : null, prossima: n, fatica: domandaFatica, faticaUltima: faticaUltima(), annulla: an?.nelTimer ? { testo: an.testo, fino: an.fino, azione: disfa } : null, sposta: (d) => { spostaRecupero(S, Number(d)); ridisegna(); }, chiudi: () => { S.timerChiuso = true; fermaRecupero(S); ridisegna(); } } : null,
     vuota: w.entries.length ? null : true, aggiungi: in_corso ? aggiungi : null, fine: tutte ? { termina: fineSeduta, annulla: S.annulla?.finale ? disfa : null } : null, ripristina: w.status === 'annullata' ? async () => { await repo.restoreWorkout(w.id); allineaSalute(ctx, w.id); ctx.avviso('Seduta ripristinata'); ridisegna(); } : null } };
+}
+
+// Una volta sola, al primo recupero che parte: senza la notifica si resta a guardare il telefono. Se è già accesa, o si è già risposto, niente.
+async function proponiAvviso(ctx, S) {
+  if (S.settings.avvisoRecupero || S.settings.avvisoProposto) return;
+  S.settings.avvisoProposto = true; await S.repo.saveSettings({ avvisoProposto: true });
+  if (!(await ctx.chiedi({ titolo: 'Ti avviso quando il recupero finisce?', testo: 'Una notifica del telefono, anche con lo schermo bloccato. Puoi cambiare idea in Profilo → Impostazioni.', ok: 'Sì, avvisami', annulla: 'No, grazie' }))) return;
+  if ((await ctx.nativo('notifiche-autorizza')) === false) { ctx.avviso('Le notifiche sono spente per questa app: accendile in Impostazioni di iPhone → Notifiche'); return; }
+  S.settings.avvisoRecupero = true; await S.repo.saveSettings({ avvisoRecupero: true }); ctx.render();
 }
 
 function fase(ctx, S) {

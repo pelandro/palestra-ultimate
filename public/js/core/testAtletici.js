@@ -2,6 +2,7 @@
 // test, dello stesso lato e (se indicato) dello stesso protocollo; il massimale misurato resta
 // separato dalla stima e1RM.
 import { uid } from './ids.js';
+import { p } from './parametri.js';
 
 export const TIPI_TEST = [
   { id: 'cmj', label: 'Salto con contromovimento (CMJ)', breve: 'CMJ', unit: 'cm', better: 'higher', dec: 1, solito: [5, 120], hint: 'Per esempio: mani sui fianchi, 3 prove, si registra la migliore. Indica come misuri: app come MyJump2 e pedane concordano con la pedana di forza, i tappetini tipo Just Jump danno valori più alti (circa 10 cm).' },
@@ -21,14 +22,13 @@ export const TIPI_TEST = [
 
 // Prima di salvare: un numero fuori da ciò che si vede di solito, o molto lontano dal precedente dello stesso test, si chiede. Quasi sempre è
 // una virgola o uno zero di troppo. Gli estremi `solito` sono larghi e scelti dal progetto: non dicono se un risultato è buono, e un sì basta.
-const LONTANO = 1.6; // volte in più o in meno rispetto all'ultimo risultato
 export function testInsolito(r, type, precedenti = []) {
   const v = Number(r.value); if (!(v > 0)) return null;
   const f = (x) => formatTestValue(x, type); const nome = type?.breve || type?.label || 'Test';
   const prima = precedenti.filter((x) => !x.deletedAt && x.id !== r.id && seriesKey(x) === seriesKey(r) && x.date <= r.date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const [da, a] = type?.solito || [];
   if (da != null && (v < da || v > a)) return { titolo: `${f(v)}?`, testo: `${nome}: di solito si trovano valori tra ${f(da)} e ${f(a)}. Se è giusto confermalo, altrimenti correggilo: un numero scritto male falserebbe record e confronti.` };
-  if (prima && Math.max(v / prima.value, prima.value / v) > LONTANO) return { titolo: `${f(v)}?`, testo: `${nome}: l'ultima volta era ${f(prima.value)}. Se è giusto confermalo, altrimenti correggilo: un numero scritto male falserebbe record e confronti.` };
+  if (prima && Math.max(v / prima.value, prima.value / v) > p('test.valoreLontano')) return { titolo: `${f(v)}?`, testo: `${nome}: l'ultima volta era ${f(prima.value)}. Se è giusto confermalo, altrimenti correggilo: un numero scritto male falserebbe record e confronti.` };
   return null;
 }
 

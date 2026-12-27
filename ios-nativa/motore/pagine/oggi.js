@@ -7,6 +7,8 @@ import { apriPrevista, menuPrevista, inizia, faiOggi, sposta, salta, menuCampo, 
 import { durataScheda, nuovoBlocco } from './blocco.js';
 import { diario } from './recupero.js';
 import { ricorda } from './memoria.js';
+import { riprendo, menuFermo } from './fermo.js';
+import { sedutaMenoUna } from '../../../public/js/core/giornata.js';
 import { cheCosaCambiare } from './richieste.js';
 import { migliora } from './migliora.js';
 import { loadData } from '../../../public/js/ui/azioni.js';
@@ -17,7 +19,7 @@ import * as B from '../blocchi.js';
 export function azione(ctx, a) {
   if (!a) return null;
   const f = {
-    vai: () => ctx.vai(a.href), 'seduta-prevista': () => menuPrevista(ctx, a.occ), 'apri-prevista': () => apriPrevista(ctx, a.occ), 'inizia-prevista': () => inizia(ctx, a.occ, dateStr()), anticipa: () => faiOggi(ctx, a.occ),
+    vai: () => ctx.vai(a.href), 'seduta-prevista': () => menuPrevista(ctx, a.occ), 'apri-prevista': () => apriPrevista(ctx, a.occ), 'inizia-prevista': () => inizia(ctx, a.occ, dateStr(), a.menoUna ? { alleggerita: sedutaMenoUna } : {}), riprendo: () => riprendo(ctx), fermo: () => menuFermo(ctx, a.fermo), anticipa: () => faiOggi(ctx, a.occ),
     'inizia-seduta': () => conControllo(ctx, async () => { const w = await startFromProgram(ctx.repo, a.programId, a.versionId, a.sessionId); ctx.vai(`#/seduta/${w.id}`); }),
     diario: () => diario(ctx, a.data), campo: () => menuCampo(ctx, a.data), sposta: () => sposta(ctx, a.occ), salta: () => salta(ctx, a.occ), settimana: () => settimanaDiversa(ctx, { leggera: !!a.leggera }), piano: () => apriPiano(ctx, a.piano), 'attiva-campo': () => attivaCampo(ctx),
     durata: async () => durataScheda(ctx, await ctx.repo.getProgram(a.programma)), 'settimana-modificata': async () => rigaSettimana(ctx, await loadData(ctx.repo), a.data)?.azione(),
@@ -53,6 +55,10 @@ export async function oggi(ctx) {
   const c = d.principale; const blocchi = [];
   for (const r of d.inCorso) blocchi.push({ tipo: 'inCorso', id: r.id, nome: r.nome, quando: r.quando, sotto: r.programma, testo: r.testo, quota: r.quota, azione: () => ctx.vai(`#/seduta/${r.id}`) });
   if (c) blocchi.push({ ...c, tipo: 'principale', genere: c.tipo, azione: az(c.azione), altro: az(c.altro) });
+  if (d.domanda) {
+    const q = d.domanda; const rispondi = (scelta) => async () => { await repo.saveSettings({ sceltaGiornata: { data: d.data, seduta: q.occ.key, scelta } }); if (scelta === 'si') ctx.avviso('Una serie in meno, solo oggi', { fn: () => repo.saveSettings({ sceltaGiornata: null }) }); ctx.render(); };
+    blocchi.push({ tipo: 'suggerimento', id: 'giornata', titolo: 'Oggi stai peggio del solito', testo: q.testo, info: [q.perche], bottoni: [{ etichetta: 'Sì, togli una serie', azione: rispondi('si') }, { etichetta: 'No, resta così', azione: rispondi('no') }], chiudi: rispondi('no') });
+  }
   if (d.conclusa) blocchi.push(B.scheda(B.testata('schede', 'Scheda conclusa', { tinta: 'gym', quando: d.conclusa.quando }), B.testo(d.conclusa.nome, 'forte'), B.testo('Si è chiusa alla data che avevi scelto. Sedute e dati sono tutti qui.', 'secondario'), B.principale('Prepara la prossima', () => ctx.vai('#/schede/guidata')),
     B.bottoni(B.bottone('Com\'è andata', () => ctx.vai(`#/schede/${d.conclusa.programma}/resoconto`)), B.bottone('Riprendi questa', async () => { await repo.setCurrentProgram(d.conclusa.programma); ctx.avviso('Scheda ripresa'); ctx.render(); })), B.bottone('Non ora', chiudi(d.conclusa.id), { stile: 'testo' })));
   const suggerimento = (s) => ({ tipo: 'suggerimento', id: s.id, attenzione: s.attenzione, titolo: s.titolo, testo: s.testo, info: [s.perche, s.incertezza ? `Incertezza: ${s.incertezza}.` : null].filter(Boolean), bottoni: s.azioni.map((a) => ({ etichetta: a.etichetta, azione: az(a.azione) })), chiudi: chiudi(s.id, s.rifiuto) });

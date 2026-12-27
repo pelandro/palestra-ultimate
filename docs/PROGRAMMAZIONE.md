@@ -477,6 +477,11 @@ Limiti: tetti, percentuali e soglie di pratica sono scelte applicate ispirate ag
 | «Posso solo martedì e giovedì» | settimana diversa oppure giorni della scheda |
 | «Sono fermo in panca», «è troppo facile» | Progressione |
 | «Mi fa male il ginocchio» | gli esercizi che caricano di più quella zona, per cambiarne uno: nessuna diagnosi, e si parla solo di quello |
+| «Sono malato», «la palestra è chiusa», «parto per due settimane» | «Sono fermo», con il motivo e la data già scritti (0.71) |
+| «La palestra non ha il bilanciere», «in hotel» | «Altra palestra» sulla prossima seduta; con «da ora in poi» anche la scheda con quegli attrezzi |
+| «Più recupero tra le serie», «meno serie di squat», «squat 5x5», «sposta lo stacco al giovedì», «sostituisci A con B» | l'anteprima di quella sola modifica, con gli effetti e «Annulla» |
+| «Non riesco a fare le trazioni» | le versioni più facili di quell'esercizio |
+| «Quanto carico metto?» | i dati dell'esercizio |
 | «Più forza», «inizia la preparazione», «nuova scheda» | domanda: una bozza nuova con la guida già compilata, o tenere questa scheda |
 
 **Regole**
@@ -490,6 +495,22 @@ Limiti: tetti, percentuali e soglie di pratica sono scelte applicate ispirate ag
 **Giorni della scheda** (`core/giorniScheda.js`). Cambiano solo i giorni. Criteri in ordine, gli stessi del controllo della scheda: partite, campo e gambe pesanti di fila, meno sedute spostate, più distanza. Con meno giorni delle sedute non si inventa: si propone una scheda pensata per quei giorni.
 
 **Prove**. `tests/richieste.test.js` (frasi comuni, negazioni, richieste doppie) e `tests/quattordici.test.js`: i 14 scenari chiesti dall'utente e la modifica locale che resta locale.
+
+## Sono fermo (0.71)
+
+`core/fermo.js`. Quando non ti alleni per qualche giorno (malattia, viaggio, infortunio, altro) lo dici una volta sola, con il primo e l'ultimo giorno. In quei giorni le sedute e gli allenamenti di campo **non sono previsti**: non diventano sedute saltate, non pesano sulla costanza e Oggi non propone nulla sulla scheda. Al ritorno valgono le regole del rientro (`statoRientro`). Il motivo serve solo a te: nessuna diagnosi né consiglio medico. I periodi stanno nelle impostazioni (`ferme`, facoltativo), si correggono e si tolgono; ciò che hai già svolto non cambia.
+
+## La seduta secondo «Come stai» (0.71)
+
+`core/giornata.js`, deciso dall'utente. Se le sensazioni che scrivi oggi sono peggiori del **tuo** solito (mediana di `giornata.giorniSolito` giorni, con almeno `giornata.registrazioniMin` registrazioni) Oggi **chiede** se togliere una serie agli esercizi secondari.
+
+- Conta solo una sensazione negativa anche in assoluto (`giornata.valoreBrutto`), e ne servono `giornata.sensazioniMin`; senza una storia ne servono `giornata.sensazioniSenzaStoria`.
+- Principali, potenza, prevenzione e mobilità restano uguali, e così tutti i carichi. Vale solo per quella seduta; «No, resta così» è una risposta normale e non viene richiesta di nuovo.
+- Nessun punteggio, nessuna somma, nessun dato dell'orologio. È una scelta applicata: le ricerche sull'autoregolazione non dimostrano questa dose precisa.
+
+## Oggi sono in un'altra palestra (0.71)
+
+`core/palestre.js`. Dici quali attrezzi ci sono: cambiano **solo** gli esercizi che lì non si possono fare, con il sostituto scelto dalle regole di «Sostituzione» (stesso lavoro, altro attrezzo) e le stesse serie. Se il catalogo non ha un sostituto l'esercizio si salta, e lo si dice. Ogni sostituto si può cambiare a mano prima di iniziare. La scheda non cambia e la seduta non entra nelle durate abituali. Le palestre si possono ricordare con un nome (`palestre` nelle impostazioni, facoltativo).
 
 ## Memoria: che cosa è successo e che cosa preferisci (0.66)
 
@@ -1076,6 +1097,12 @@ dell'app, non una verità scientifica) o *regola del progetto*. Un test verifica
 | `blocco.settimanePredefinite` | 6 | scelta applicata | Durata proposta per un blocco quando l'utente non ne ha scelta una (scelta pratica dell'app, modificabile). |
 | `mappa.livelli` | 3 | scelta applicata | Intensità di colore della mappa dei muscoli della scheda: tre gradini in proporzione al muscolo con più serie. Serve solo a disegnare i numeri, che restano scritti accanto. |
 | `test.recuperoTraProveSec` | 120 | scelta applicata | Recupero proposto tra un test atletico e il successivo nella giornata dei test (protocolli diversi chiedono recuperi diversi: si può cambiare). |
+| `test.valoreLontano` | 1.6 | scelta applicata | Un risultato di un test oltre 1,6 volte (o sotto 1/1,6) dal proprio ultimo risultato è quasi sempre un errore di battitura: si chiede conferma, non si rifiuta. |
+| `giornata.giorniSolito` | 28 | scelta applicata | Come stai «di solito» è la mediana delle sensazioni scritte nei 28 giorni prima. |
+| `giornata.registrazioniMin` | 5 | scelta applicata | Con meno di 5 registrazioni il «solito» non si conosce. |
+| `giornata.valoreBrutto` | 4 | scelta applicata | Una sensazione conta solo se è negativa in assoluto: 4 o 5 di stanchezza e indolenzimento, 1 o 2 di sonno e recupero (scala da 1 a 5). |
+| `giornata.sensazioniMin` | 2 | scelta applicata | Servono almeno 2 sensazioni peggiori del solito perché l'app chieda se togliere una serie agli esercizi secondari: una sola è normale variabilità. |
+| `giornata.sensazioniSenzaStoria` | 3 | scelta applicata | Senza abbastanza registrazioni per conoscere il «solito» ne servono 3 su 4 negative. |
 
 ## Che cosa dicono le ricerche (e che cosa no)
 

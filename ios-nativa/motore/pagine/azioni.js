@@ -17,6 +17,10 @@ import { miniatura, unisci } from '../vista/base.js';
 import { allineaSalute } from './salute.js';
 import { infoEsercizio } from './esercizi.js';
 import { apriPiano, dopoSalto } from './orizzonte.js';
+import { sonoFermo } from './fermo.js';
+import { altraPalestra } from './palestre.js';
+import { giornata } from '../vista/oggi.js';
+import { sedutaMenoUna } from '../../../public/js/core/giornata.js';
 import { giorniPerSpostare, MOTIVI_SALTO as MOTIVI, argomenti } from '../../../public/js/core/orizzonte.js';
 import { p } from '../../../public/js/core/parametri.js';
 import * as B from '../blocchi.js';
@@ -39,8 +43,8 @@ export async function conControllo(ctx, avvia) {
   ], `«${w.name}» del ${formatDate(w.date)} non è ancora chiusa.`);
 }
 
-export const inizia = (ctx, occ, date, { alleggerita = false, minuti = null } = {}) => conControllo(ctx, async () => {
-  const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date, alleggerita, settimana: occ.settimana });
+export const inizia = (ctx, occ, date, { alleggerita = false, adattamento = null, minuti = null } = {}) => conControllo(ctx, async () => {
+  const w = await startFromProgram(ctx.repo, occ.programId, occ.versionId, occ.sessionId, { date, plannedDate: occ.planned || occ.date, alleggerita, adattamento, settimana: occ.settimana });
   ctx.vai(`#/seduta/${w.id}${minuti == null ? '' : `?minuti=${minuti}`}`);
 });
 
@@ -77,22 +81,25 @@ async function foglioPrevista(ctx, { occ }) {
   const oggi = dateStr();
   const [dati, esercizi, ob] = await Promise.all([loadData(ctx.repo), ctx.repo.listExercises({ withArchived: true }), anteprimaObiettivi(ctx.repo, { programId: occ.programId, versionId: occ.versionId, sessionId: occ.sessionId, settimana: occ.settimana, quanti: Infinity }).catch(() => [])]);
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
-  const seduta = sedutaPrevista(dati.programs, occ);
+  const intera = sedutaPrevista(dati.programs, occ);
+  const g = giornata(dati, occ, intera, exMap, oggi); const meno = g?.scelta === 'si'; const seduta = meno ? g.session : intera;
   const exs = seduta?.exercises || [];
   const sup = etichetteSuperset(exs);
   const per = new Map(ob.map((x) => [x.plan.id, testoObiettivo(x)]));
-  const { varianti, nota } = variantiDiOggi({ occ, seduta, data: dati, exMap, today: oggi });
+  const { varianti, nota } = variantiDiOggi({ occ, seduta: intera, data: dati, exMap, today: oggi });
   const futura = occ.date > oggi;
   // il pannello si chiude e l'azione continua dalla schermata sotto
   const poi = (f) => () => ctx.chiudi(f);
   return { ...B.barra(occ.sessionName), blocchi: [
     B.testo(unisci(capitalize(formatDate(occ.date, { weekday: true })), exs.length ? `${exs.length} ${exs.length === 1 ? 'esercizio' : 'esercizi'}` : null, exs.length ? `≈\u00a0${durataSeduta(seduta, exMap, dati.tempi).minuti}\u00a0min` : null), 'secondario'),
-    B.testo(nota),
-    B.principale(futura ? 'Falla oggi' : occ.date < oggi ? 'Registra la seduta svolta' : 'Inizia la seduta', poi((c) => (futura ? faiOggi(c, occ) : apriPrevista(c, occ))), { icona: 'play' }),
+    B.testo(meno ? 'Una serie in meno negli esercizi secondari, solo oggi.' : nota),
+    B.principale(futura ? 'Falla oggi' : occ.date < oggi ? 'Registra la seduta svolta' : 'Inizia la seduta', poi((c) => (futura ? faiOggi(c, occ) : meno ? inizia(c, occ, oggi, { alleggerita: sedutaMenoUna }) : apriPrevista(c, occ))), { icona: 'play' }),
+    meno ? B.lista({ icona: 'ripristina', titolo: 'Torna alla seduta intera', azione: async () => { await ctx.repo.saveSettings({ sceltaGiornata: { ...dati.settings.sceltaGiornata, scelta: 'no' } }); ctx.render(); } })
+      : g ? B.lista({ icona: 'cuore', titolo: 'Una serie in meno agli esercizi secondari', sotto: 'Oggi stai peggio del solito: i principali restano uguali', azione: poi((c) => inizia(c, occ, oggi, { alleggerita: sedutaMenoUna })) }) : null,
     B.lista(varianti.map((x) => ({ icona: x.icona, titolo: x.titolo, sotto: x.testo, azione: poi((c) => inizia(c, occ, oggi, { alleggerita: x.alleggerita })) }))),
     B.bottoni(B.bottone('Sposta', poi((c) => sposta(c, occ)), { icona: 'sposta', nome: 'Sposta a un altro giorno' }), B.bottone('Salta', poi((c) => salta(c, occ)), { icona: 'salta', nome: 'Salta questa seduta' })),
     B.lista(exs.map((pe, i) => { const ex = exMap.get(pe.exerciseId); return { id: pe.id, mini: miniatura(ex), titolo: ex?.name || pe.exerciseId, sotto: unisci(sup[i]?.etichetta, describePlan({ ...pe, abbinato: false, rpe: null, restSec: null }, ex?.measure)), valore: per.get(pe.id) || null, posto: sup[i]?.posto, azione: ex ? () => infoEsercizio(ctx, ex) : null }; })),
-    B.lista({ icona: 'calendario', titolo: 'Questa settimana è diversa…', sotto: 'Meno giorni, meno tempo o una gara', azione: poi((c) => settimanaDiversa(c)) }),
+    B.lista(futura || !exs.length ? null : { icona: 'scambia', titolo: 'Sono in un\'altra palestra', sotto: 'Cambia solo ciò che lì non puoi fare, per oggi', azione: poi((c) => altraPalestra(c, occ)) }, { icona: 'calendario', titolo: 'Questa settimana è diversa…', sotto: 'Meno giorni, meno tempo o una gara', azione: poi((c) => settimanaDiversa(c)) }),
   ] };
 }
 
@@ -128,8 +135,9 @@ export const salta = (ctx, occ) => ctx.foglio((c) => {
   } }), blocchi: [B.testo(`${occ.sessionName} · ${formatDate(occ.date, { weekday: true })}`, 'secondario'),
     B.sezione('Motivo (facoltativo)', {}, B.chips(MOTIVI.map((m) => [m, m]), st.motivo, (m) => { st.motivo = st.motivo === m ? '' : m; c.render(); }, 'Motivo')),
     B.nota(st.nota, (v) => { st.nota = v; }, { segnaposto: 'Nota (facoltativa)', nome: 'Nota sul motivo' }),
+    B.lista({ icona: 'luna', titolo: 'Sono fermo per più giorni', sotto: 'Malattia, viaggio, infortunio', azione: () => c.chiudi((x) => sonoFermo(x, { motivo: st.motivo === 'Dolore o disagio' ? 'infortunio' : null })) }),
     B.testo('Non si recupera lavoro in più. Se nella settimana resta scoperto qualcosa di importante, l\'app può proporti uno scambio. Se segnali dolore, l\'app non fa diagnosi: se persiste, rivolgiti a un professionista.')] };
-}, {}, { misura: 'media' });
+}, {}, { misura: 'media' }).then((r) => (typeof r === 'function' ? r(ctx) : r));
 
 // ---- allenamenti di campo previsti (dai giorni del profilo)
 export function menuCampo(ctx, date) {
@@ -174,6 +182,7 @@ export const menuAggiungi = (ctx, date = dateStr()) => {
     { etichetta: 'Allenamento di Ultimate', icona: 'disco', fn: nuova('ultimate') }, { etichetta: 'Corsa', icona: 'corsa', fn: nuova('corsa') }, { etichetta: 'Torneo o partita', icona: 'trofeo', fn: nuova('torneo') },
     { etichetta: 'Risultato di un test', icona: 'cronometro', fn: () => ctx.vai(`#/progressi/test?nuovo=1${date === oggi ? '' : `&data=${date}`}`) },
     { etichetta: 'Altra attività o riposo', icona: 'calendario', fn: nuova('') },
+    { etichetta: 'Mi fermo per qualche giorno', icona: 'luna', fn: () => sonoFermo(ctx) },
   ]);
 };
 
