@@ -35,6 +35,30 @@ public struct Filmati: Sendable {
     /// Cancella solo un file di questo esercizio.
     @discardableResult public func elimina(_ esercizio: String, _ f: Filmato) -> Bool {
         guard let mio = elenco(esercizio).first(where: { $0.id == f.id }) else { return false }
-        return (try? FileManager.default.removeItem(at: mio.url)) != nil
+        try? FileManager.default.removeItem(at: Self.accanto(mio.url)); return (try? FileManager.default.removeItem(at: mio.url)) != nil
     }
+
+    /// Mette al posto di una ripresa la sua copia leggera: o tutta o niente.
+    public func sostituisci(_ f: Filmato, con nuovo: URL) throws { _ = try FileManager.default.replaceItemAt(f.url, withItemAt: nuovo) }
+
+    // ---- ciò che si sa di una ripresa: un file con lo stesso nome, che se ne va con lei
+    private static func accanto(_ u: URL) -> URL { u.deletingPathExtension().appendingPathExtension("json") }
+    public func scheda(_ f: Filmato) -> SchedaRipresa {
+        (try? Data(contentsOf: Self.accanto(f.url))).flatMap { try? JSONDecoder().decode(SchedaRipresa.self, from: $0) } ?? SchedaRipresa()
+    }
+    public func scrivi(_ s: SchedaRipresa, _ f: Filmato) throws { try JSONEncoder().encode(s).write(to: Self.accanto(f.url), options: .atomic) }
+}
+
+/// Com'era messo il telefono durante la ripresa e che cosa se n'è misurato. Tutto facoltativo: un filmato preso da Foto parte vuoto.
+public struct SchedaRipresa: Codable, Equatable, Sendable {
+    /// Angolo dell'obiettivo sulla larghezza del sensore, in gradi, e gravità nel sistema della fotocamera (colonne, righe, davanti).
+    public var campo: Double?, gravita: [Double]?
+    /// Diametro del disco, in metri, e carico usato.
+    public var diametro: Double?, kg: Double?
+    public var misura: MisuraBilanciere?
+    /// Il percorso per il disegno: tempo, x, y (frazioni del fotogramma dritto) e velocità.
+    public var percorso: [[Float]]?
+    /// La seduta in cui è stata fatta la ripresa, se era in corso.
+    public var seduta: String?
+    public init(campo: Double? = nil, gravita: [Double]? = nil) { self.campo = campo; self.gravita = gravita }
 }

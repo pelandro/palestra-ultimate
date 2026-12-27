@@ -117,7 +117,7 @@ struct Grafico: View {
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
-                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel()
+                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel(format: .number.locale(Locale(identifier: "it")))
             }
         }
     }
@@ -166,7 +166,7 @@ struct Grafico: View {
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
-                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel()
+                AxisGridLine().foregroundStyle(Color.separa.opacity(0.5)); AxisValueLabel(format: .number.locale(Locale(identifier: "it")))
             }
         }
     }

@@ -171,7 +171,7 @@ export async function rigaRiepilogo(ctx, settings, daFareOggi) {
     icona: 'calendario',
     tinta: 'gym',
     titolo: 'La tua settimana',
-    sotto: `Com'è andata dal ${formatRange(lunedi, al)}`,
+    sotto: `Com'è andata, ${formatRange(lunedi, al)}`,
     azione: async () => {
       await ctx.repo.dismissHint(id);
       ctx.vai(`#/calendario/riepilogo/${lunedi}`);
