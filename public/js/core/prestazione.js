@@ -156,6 +156,9 @@ export function lettura(confronti, { costanza = null, periodoGiorni = null } = {
   const confrontabili = n.migliorato + n.stabile + n.peggiorato;
   const limiti = ['I test misurano la prestazione fisica, non il gioco: l\'Ultimate è fatto anche di decisioni, lettura e tecnica che qui non si misurano.'];
   if (!confrontabili) {
+    // i risultati ci sono: manca solo scritto come sono stati misurati. Dirlo è diverso dal chiedere altri test.
+    const daConfermare = conta('metodo-mancante');
+    if (daConfermare) return { n, confrontabili, daConfermare, titolo: 'Manca il metodo di misura', testo: `${daConfermare === 1 ? 'Un test ripetuto non si può confrontare' : `${daConfermare} test ripetuti non si possono confrontare`}: non è scritto come li hai misurati. Se li hai fatti sempre nello stesso modo, basta confermarlo.`, limiti };
     return { n, confrontabili, titolo: 'Dati ancora insufficienti', testo: 'Per rispondere servono almeno due risultati dello stesso test, fatti con lo stesso metodo. Registra i test (salto, sprint, cambio di direzione, forza) a intervalli regolari.', limiti };
   }
   const parti = [];

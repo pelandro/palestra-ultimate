@@ -339,3 +339,45 @@ Vale solo per `ios-nativa/` e **sopra le sezioni più vecchie**. Il principio: *
 **Seduta.** L'avanzamento è una barra sottile sotto il titolo (`TitoloSeduta`), non nel contenuto. L'ultima volta sta nella riga della serie, allineata a destra; con il testo molto grande, a seduta chiusa o se l'altra volta le serie erano di più torna una riga sola. Il pannello ha una riga di comandi: «⋯», eventuale conto alla rovescia, «Fatta». Dietro «⋯» stanno fatica, lati diversi, copia, nota, qualità, disagio e «Togli». La fatica resta aperta da sola se la serie prima l'aveva. Nessuna riga compare o sparisce mentre si toccano «−» e «+».
 
 **Avvisi.** Il colore d'attenzione solo quando c'è qualcosa da fare o da cui guardarsi; un dato che manca è un'informazione.
+
+## Analisi di un video 0.76 (app nativa)
+
+Vale sopra la sezione che segue. Che cosa si misura e quanto fidarsi: [`ANALISI_VIDEO.md`](ANALISI_VIDEO.md).
+
+**L'ordine della pagina**: quanto fidarsi in una riga (forma, colore, parola), che cosa fare, tre numeri, video, «Come ti muovi», ripetizioni, carico e video. Un solo pulsante lime. Tutto il resto dietro «ⓘ» e «⋯».
+
+**Tre stati, sempre gli stessi segni.** Misurata: cerchio pieno con la spunta, verde. Stimata: cerchio mezzo pieno, arancio. Non disponibile: cerchio con il trattino, grigio. Mai una percentuale di affidabilità.
+
+**Il video** porta sopra tre strati che si accendono e si spengono (Corpo, Angoli, Bilanciere). Scheletro bianco con bordo scuro, percorso lime in salita e bianco in discesa. Il grafico sotto scorre insieme al video: un tocco sul grafico porta lì il video. Una ripetizione scelta restringe tutto.
+
+**Una curva per volta**, scelta con le capsule. Gli angoli si scrivono «circa 95°», di cinque in cinque, con il margine sotto il grafico.
+
+**La fotocamera** dice una cosa sola per volta. Durante il conto alla rovescia la dice in grande, con un bordo verde o arancio che si vede da tre metri. Prima che il corpo si veda c'è una sagoma tratteggiata; poi lo scheletro.
+
+**Eliminare**: si dice sempre che cosa resta.
+
+## Velocità del bilanciere 0.74 e 0.75 (app nativa)
+
+**Prima che cosa fare.** Il consiglio è una frase grande («Prova 82,5 kg»), una riga di motivo e al massimo un pulsante principale: «Segna la serie» finché la serie non è segnata, poi «Usa 82,5 kg». Fatica con i numeri della scala, dati dietro «Perché?». Il simbolo accompagna sempre il testo; nessun rosso per «scendi».
+
+**La fascia** è una striscia: la media per lo scopo in lime tenue, il proprio solito come una tacca, la serie di adesso come un punto. I tre valori sono sempre scritti sotto.
+
+**Come si muove il bilanciere**: un segno di spunta o un triangolo, il titolo che dice già la risposta, il numero a destra, che cosa provare sotto. Le salite una sull'altra partono dallo stesso punto, con la verticale tratteggiata; lo spostamento di lato è ingrandito e lo si dichiara.
+
+**Prima quanto fidarsi, poi i numeri.** In cima ai risultati c'è la qualità della misura, con forma, colore e testo; i motivi stanno dietro «ⓘ». Una misura scarsa mostra il movimento e dice di non usarla per i confronti.
+
+**Tre numeri, poi il resto.** Più veloce, ultima, calo. Poi la ripresa con il percorso della ripetizione che si sta guardando (salita lime, discesa bianca: qui il lime è avanzamento), l'andamento e le ripetizioni: un tocco apre i dettagli e porta lì la ripresa.
+
+**Il disco si sceglie da vicino.** Un tocco sul disco, poi l'immagine si avvicina da sola: cerchio da trascinare, pallino per la grandezza, «−» e «+». Il pulsante principale è uno: «Analizza».
+
+**Velocità** sempre con due decimali e «m/s»; «più veloce» e «più lenta», mai «meglio» o «peggio».
+
+## Revisione 0.72 e 0.73 (app nativa)
+
+**Prima la risposta.** Progressi apre con una frase, il suo numero e un grafico (`evidenza`); il resto sta in «Altri dati». Il Calendario apre sulla settimana; mese ed elenco a un tocco.
+
+**Grafici.** La scala finisce poco sopra il valore più alto; la media sta nella legenda, non sopra le barre; ogni grafico ha una descrizione per VoiceOver. «Tutto insieme» mostra al massimo due misure, ognuna con il suo colore, la sua scala e una frase: mai una correlazione.
+
+**Un pannello di sistema solo dove serve.** Fotocamera, codice QR e confronto dei filmati sono schermate native a sé (`Finestre.mostra`): un solo pulsante lime, le altre azioni neutre.
+
+**Riepilogo della settimana.** Numeri, poi differenze, poi una proposta. Mai festeggiamenti, serie di giorni o confronti con altri.

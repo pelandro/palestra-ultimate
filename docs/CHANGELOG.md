@@ -1,5 +1,62 @@
 # Cronologia delle modifiche
 
+## 0.76.0
+
+- **Analisi della serie, non solo del bilanciere**: dal video l'app segue anche il corpo. Di lato dice quanto pieghi ginocchia e anche, quanto si inclina il busto, quanto scendi e se cambia durante la serie; da davanti se bacino e ginocchia si spostano di lato. Sono stime da una fotocamera sola: si scrivono «circa», di cinque gradi in cinque.
+- **Quanto fidarsi, misura per misura**: misurata, stimata o non disponibile, con il perché e come rifare la ripresa. Il disco copre spesso ginocchio, anca o spalle: l'app non si fida di ciò che il riconoscitore immagina lì dietro, ricava ciò che si può (il ginocchio dalla lunghezza della gamba, le spalle dal bilanciere) e lo dice; il resto manca.
+- **Più esercizi**: oltre a bilanciere e trap bar, anche manubri, corpo libero e alcune macchine. Senza un disco di misura nota si contano ripetizioni e tempi e si guarda il movimento: mai metri inventati. Maniglie alte e basse, bilanciere alto e basso si scelgono e non si confrontano tra loro.
+- **Precisione misurata**: su persone vere con un sistema ottico a marcatori, a corpo libero, il ginocchio sbaglia in media di 4–6 gradi e il busto di 3; tra una ripetizione e l'altra la metà. I conti, con i limiti, sono in `docs/ANALISI_VIDEO.md`. Con un bilanciere vero non è ancora provata.
+- **La fotocamera ti guida**: prima di partire controlla che il telefono sia fermo, dritto e con luce, e che ti si veda bene, di lato o da davanti. Un avviso per volta, leggibile da lontano.
+- **Video con sopra ciò che si è misurato**: scheletro, angoli e percorso si accendono e si spengono; rallentatore, un fotogramma per volta, una ripetizione per volta, grafico che scorre insieme.
+- **Il video è tuo**: tienilo, alleggeriscilo, elimina solo il video tenendo i risultati, o elimina tutto. Resta sul telefono.
+- L'app non ricava dal video un massimale, un rischio, gradi di valgo o carichi sulle articolazioni, e il movimento del corpo non cambia mai il peso consigliato.
+
+## 0.75.0
+
+- **Il video ora consiglia il peso**: misurata una serie, l'app dice se salire, scendere, tenere o recuperare di più, con il perché. Mette insieme ripetizioni, fatica, velocità rispetto al tuo solito e scopo della serie (forza, massa, esplosività), e propone solo quando gli indizi non si contraddicono. Un passo alla volta, solo per le serie rimaste di oggi, con un tocco e «Torna al peso di prima».
+- **Fasce di velocità per scopo ed esercizio**, dagli studi: un orientamento, da sole non cambiano il peso.
+- **Come si muove il bilanciere**: quanto sale dritto, se le ripetizioni sono uguali, se la corsa si accorcia, se la discesa sfugge, con che cosa provare. Le salite si vedono una sull'altra, e i fotogrammi di partenza affiancati.
+- **Dalla schermata della misura** si segna la fatica, si conferma la serie con le ripetizioni viste e si allunga il recupero. Dalla seconda serie, se il disco è allo stesso posto, la misura parte da sola.
+- **La volta dopo**: se il bilanciere andava più piano del solito il peso non sale; se peso e ripetizioni sono fermi ma il bilanciere è più veloce, non è uno stallo.
+- **Tracker più solido**: se qualcosa passa davanti al disco, o il bilanciere prende un colpo di lato, prima la posizione poteva restare sbagliata per il resto della serie. Su 96 scene inventate con questi disturbi gli errori scendono da 66 a 2; dove non c'erano disturbi le misure non cambiano.
+- Resta vero che dalla velocità non si ricava un massimale e che l'app guarda il bilanciere, non il corpo.
+
+## 0.74.0
+
+- **Velocità del bilanciere**: riprendi una serie di lato e l'app segue il disco fotogramma per fotogramma. Per ogni ripetizione dice velocità media e massima, corsa, durata di salita e discesa, dove rallenta; per la serie, la più veloce e il calo. Vale per gli esercizi con bilanciere e trap bar.
+- **Fotocamera nuova**: fino a 240 fotogrammi al secondo dove il telefono lo permette, posa breve, fuoco ed esposizione bloccati durante la ripresa, livella e consigli su dove mettere il telefono.
+- **Quanto fidarsi**: ogni misura dichiara la sua qualità, che cosa l'ha disturbata e di quanto può sbagliare. Le riprese scarse non entrano nei confronti.
+- **In seduta** si parte dal menu «⋯» dell'esercizio, con carico e seduta già collegati; nella pagina dell'esercizio c'è l'andamento a parità di carico. I numeri vanno nel backup, i filmati restano sul telefono.
+- L'app non ricava un massimale dalla velocità, non giudica l'esecuzione e non cambia la scheda.
+
+## 0.73.0
+
+- **La tua settimana**: la domenica a cose fatte, o il lunedì, una riga in Oggi apre una pagina breve: che cosa hai fatto, che cosa è cambiato, l'unica proposta per la settimana dopo. Si apre anche dalla settimana nel Calendario e si spegne nelle Impostazioni.
+- **Filmati della tecnica**: dalla pagina di un esercizio, o dal menu «⋯» in seduta, ti riprendi e metti due riprese una accanto all'altra, anche rallentate. Restano solo sul telefono; l'app non le analizza.
+- **Video**: 27 esercizi in più hanno un video verificato (ora 50), a partire da quelli che la creazione guidata usa più spesso.
+- **Sforzo in Apple Salute** (facoltativo, da iOS 18): insieme all'allenamento va lo sforzo che hai scritto tu.
+- **Più leggera in seduta**: a ogni «Fatta» non si ricalcola più tutta la pagina Oggi per i widget.
+- Codice dell'app nativa messo in righe leggibili, senza cambiarne il funzionamento. Nessun cambio al formato dei dati.
+
+## 0.72.0
+
+- **Progressi**: in cima l'esercizio che conta di più, con una frase e un grafico. **Calendario**: si apre sulla settimana. **Recupero**: due misure per volta, ognuna con la sua scala.
+- **Grafici** letti anche da VoiceOver, con la scala vicina ai dati.
+- **Meno passaggi**: la bozza guidata si salva senza passare dall'editor; una scheda scritta altrove si importa incollando il testo; al ritorno da Claude la risposta copiata si legge con un tocco.
+- **Garmin su un telefono nuovo**: si collega con un codice QR, creato sul telefono e protetto da Face ID.
+
+## 0.71.0
+
+- **Sono fermo**: malattia, viaggio o altro si dicono una volta; in quei giorni niente è previsto e niente risulta saltato.
+- **Come stai**: se oggi stai peggio del tuo solito, Oggi chiede se togliere una serie agli esercizi secondari.
+- **Un'altra palestra**: indichi gli attrezzi e cambiano, solo per quella seduta, gli esercizi che lì non si possono fare.
+- **Richieste a parole** più ampie e avviso di fine recupero proposto al primo recupero.
+
+## 0.70.0
+
+- **Dati al sicuro**: copia automatica accesa, anche in una cartella tua (per esempio iCloud Drive); se l'archivio non si apre l'app offre di recuperarlo e non cancella nulla.
+- **Test**: un valore strano si conferma prima di salvarlo. **Versione e build** scritte insieme in Profilo.
+
 ## 0.69.0
 
 Revisione completa dell'app nativa: la stessa cosa sta sempre nello stesso posto, si legge prima e si fa con meno tocchi.

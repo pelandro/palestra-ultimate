@@ -78,7 +78,7 @@ function righeAllenamenti({ workouts, events, a, b, costanza, giorniA, giorniB }
   for (const tipo of ['ultimate', 'corsa', 'partita', 'torneo']) {
     const conta = (r) => events.filter((e) => isActive(e) && e.status === 'svolto' && e.type === tipo && e.date >= r.from && e.date <= r.to).length;
     const ca = conta(a); const cb = conta(b);
-    if (ca || cb) out.push(riga({ id: `ev-${tipo}`, label: { ultimate: 'Allenamenti di Ultimate', corsa: 'Corse', partita: 'Partite', torneo: 'Tornei' }[tipo] || TIPI_EVENTO[tipo]?.label || tipo, unit: '', a: ca, b: cb, percentuale: false, dec: 0 }));
+    if (ca || cb) out.push(riga({ id: `ev-${tipo}`, label: { ultimate: 'Allenamenti di Ultimate', corsa: 'Corse', partita: 'Partite', torneo: 'Tornei' }[tipo] || TIPI_EVENTO[tipo]?.label || tipo, unit: { ultimate: 'allenamenti', corsa: 'corse', partita: 'partite', torneo: 'tornei' }[tipo] || 'volte', a: ca, b: cb, percentuale: false, dec: 0 }));
   }
   // chilometri di corsa misurati dall'orologio: solo se TUTTE le corse del periodo hanno la distanza (una somma parziale sembrerebbe completa)
   const km = (r) => {

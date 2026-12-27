@@ -1,0 +1,77 @@
+name: Banco della posa
+# Quanto sbaglia il riconoscimento del corpo su filmati veri con riferimento ottico (REHAB24-6). Serve un Mac: c'è lo stesso Vision
+# dell'iPhone. Gira solo con «[posa]» nel messaggio del commit o a mano («[posa disco]»: solo squat di lato, senza e con un disco davanti;
+# «[posa 3d]»: anche lo scheletro in tre dimensioni, molto più lento e già scartato); i filmati si scaricano al momento e non entrano nel repository.
+on:
+  push:
+    branches: ['claude/**', 'agg/**']
+    paths: ['ios-nativa/Banco/**', 'ios-nativa/Nucleo/Sources/**', '.github/workflows/posa.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: posa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  posa:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[posa')
+    runs-on: ${{ vars.MACCHINA || 'macos-26' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: filmati
+        with: { path: '${{ runner.temp }}/rehab', key: rehab24-6-gambe-1 }
+      - name: Filmati e riferimento ottico
+        run: python3 ios-nativa/Banco/prepara.py "$RUNNER_TEMP/rehab"
+      # subito, non alla fine: se il banco va oltre il tempo i filmati non si riscaricano
+      - uses: actions/cache/save@v4
+        if: steps.filmati.outputs.cache-hit != 'true'
+        with: { path: '${{ runner.temp }}/rehab', key: rehab24-6-gambe-1 }
+      - name: Banco
+        working-directory: ios-nativa/Nucleo
+        env: { SOLO: "${{ contains(github.event.head_commit.message, '[posa disco]') && '^6 [^ ]+ lato' || '.' }}" }
+        run: |
+          sysctl -n machdep.cpu.brand_string; sw_vers | head -2
+          swift build -c release --product BancoPosa 2>&1 | tail -3
+          mkdir -p "$RUNNER_TEMP/punti"
+          while IFS=$'\t' read -r es v vista file tratti; do echo "$es $v $vista|$file|$tratti"; done < "$RUNNER_TEMP/rehab/elenco.txt" \
+            | grep -vE '^5 [^ ]+ (fronte|mezzo)' | grep -E "$SOLO" > "$RUNNER_TEMP/lavori.txt"  # gli affondi servono solo di lato
+          cut -d'|' -f1 "$RUNNER_TEMP/lavori.txt" | head -60
+          # tre per volta; niente «-I» di xargs, che sul Mac tronca oltre 255 caratteri
+          uno() { IFS='|' read -r nome file tratti <<< "$1"; t=$SECONDS
+            .build/release/BancoPosa punti "$RUNNER_TEMP/punti/$(echo "$nome" | tr ' ' '-').json" "$file" "$tratti" 3 || echo "guasto $nome"; echo "$nome $((SECONDS - t)) s"; }
+          export -f uno
+          tr '\n' '\0' < "$RUNNER_TEMP/lavori.txt" | xargs -0 -P 3 -n 1 bash -c 'uno "$1"' _
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: punti, path: '${{ runner.temp }}/punti' }
+      # le stesse persone con un disco disegnato davanti: sulle spalle (squat) e in mano (trap bar)
+      - name: Con un disco davanti
+        working-directory: ios-nativa/Nucleo
+        run: |
+          mkdir -p "$RUNNER_TEMP/disco"
+          uno() { IFS='|' read -r nome file tratti <<< "${1%#*}"; dove=${1#*#}; n=$(echo "$nome" | tr ' ' '-'); d="$RUNNER_TEMP/disco/$dove-$n"
+            .build/release/BancoPosa disco "$d-disco.json" "$RUNNER_TEMP/punti/$n.json" 1080 1920 "$dove" \
+              && .build/release/BancoPosa punti "$d.json" "$file" "$tratti" 3 "$d-disco.json" || echo "guasto $dove $nome"; }
+          export -f uno
+          grep -E '^6 [^|]*lato' "$RUNNER_TEMP/lavori.txt" | sed 's/$/#spalle/;p;s/#spalle$/#terra/' | tr '\n' '\0' | xargs -0 -P 3 -n 1 bash -c 'uno "$1"' _
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: disco, path: '${{ runner.temp }}/disco' }
+      - name: Tre dimensioni
+        if: contains(github.event.head_commit.message, '[posa 3d]')
+        working-directory: ios-nativa/Nucleo
+        timeout-minutes: 35
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/punti3d"
+          grep -E '^6 [^|]*lato' "$RUNNER_TEMP/lavori.txt" | while IFS='|' read -r nome file tratti; do
+            .build/release/BancoPosa punti "$RUNNER_TEMP/punti3d/$(echo "$nome" | tr ' ' '-').json" "$file" "$tratti" 6 3d || echo "guasto $nome"
+          done
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[posa 3d]')
+        with: { name: punti3d, path: '${{ runner.temp }}/punti3d' }

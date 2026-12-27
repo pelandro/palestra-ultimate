@@ -30,6 +30,7 @@ import { posizioneDi } from './isometrie.js';
 import { newPrescription } from './programs.js';
 import { addDays, daysBetween } from './dates.js';
 import { contattiPrevisti, contattiSettimana } from './volume.js';
+import { velocitaDelGiorno } from './velocita.js';
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const fmt = (n) => String(round1(n)).replace('.', ',');
@@ -177,8 +178,9 @@ function caricoTarato(ultima, pe, passo) {
 // `oggi`: giorno della decisione (serve a riconoscere una pausa); `tutti`: tutte le sedute, se `workouts` è filtrato su una sola
 // seduta della scheda; `interventi`: changeLog delle versioni; `faticaDiffusa`: vedi stallo.js; `tieni`: l'utente ha già risposto «Tienilo
 // così» alla domanda sugli esercizi che restano indietro (core/restaIndietro.js); `salta`: i passi contro lo stallo da non proporre
-// (rifiutati dall'utente o già provati senza risultati: core/memoria.js).
-export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('carico.passoKg'), oggi = null, tutti = workouts, interventi = [], faticaDiffusa = false, salti = null, lato = null, tieni = false, exMap = null, salta = new Map(), mantiene = false }) {
+// (rifiutati dall'utente o già provati senza risultati: core/memoria.js); `velocita`: le misure del bilanciere (core/velocita.js), che
+// possono far aspettare un aumento o spiegare uno stallo che non c'è, mai proporre un aumento da sole.
+export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('carico.passoKg'), oggi = null, tutti = workouts, interventi = [], faticaDiffusa = false, salti = null, lato = null, tieni = false, exMap = null, salta = new Map(), mantiene = false, velocita = [] }) {
   const ruolo = pe.ruolo || ruoloDi(ex);
   const tutte = seduteEsercizio(workouts, pe.exerciseId, pe, { lato });
   const fatte = tutte.filter((s) => !s.saltato && s.righe > 0);
@@ -203,7 +205,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
   // 1b) taratura e rientro: solo lavori di forza con un carico scritto
   const ultimaFatta = fatte[fatte.length - 1];
   const aumentiOk = !fase || fase.consentiAumenti !== false;
-  if (ultimaFatta?.lati && !lato) return valutaLati({ pe, ex, workouts, fase, passo, oggi, tutti, interventi, faticaDiffusa, salti, exMap, salta, mantiene }, ultimaFatta.lati);
+  if (ultimaFatta?.lati && !lato) return valutaLati({ pe, ex, workouts, fase, passo, oggi, tutti, interventi, faticaDiffusa, salti, exMap, salta, mantiene, velocita }, ultimaFatta.lati);
   const conPeso = !!ultimaFatta && ultimaFatta.caricoTop != null && ex?.measure === 'kg_reps' && andamentoSignificativo(ex);
   // carichi diversi tra le serie: si cambia solo quella più pesante, le altre restano come l'utente le ha scelte
   const soloTop = !!ultimaFatta?.caricoMisto;
@@ -336,6 +338,11 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     return fin('chiedi', `Nelle ultime ${incompleto.volte} volte non hai mai finito tutte le serie: di solito ne fai ${incompleto.solite} su ${pe.sets}. Finché resta incompleto l'app non può proporti di salire: meglio poche serie fatte davvero.`, { alternative, dettagli, domanda: { tipo: 'non-finito', solite: incompleto.solite } });
   }
 
+  // la velocità del bilanciere nell'ultima seduta rispetto al solito, a parità di peso: solo se il confronto è solido
+  const vel = velocitaDelGiorno(velocita, ex, ultima.date, ultima.caricoTop);
+  const quantoVel = vel ? `${fmt(Math.abs(vel.differenza))} m/s` : '';
+  if (vel) dettagli.push(`Velocità del bilanciere a ${fmt(ultima.caricoTop)} kg: ${vel.verso === 'pari' ? 'come al solito' : `${quantoVel} ${vel.verso === 'su' ? 'in più' : 'in meno'} del solito`}`);
+
   // 5) aumento: solo con evidenza piena
   const puoiAumentare = ultime.length >= N && ultime.every((s) => s.tutteFatte && s.repsOkTop && !s.disagio);
   if (puoiAumentare) {
@@ -352,6 +359,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     }
     if (conCarico) {
       const a = Math.round((carico + passo) * 100) / 100;
+      if (vel?.verso === 'giu') return fin('mantieni', `Ripetizioni e fatica sono pronte per salire, ma nell'ultima seduta il bilanciere andava più piano del solito (${quantoVel} in meno a ${fmt(carico)} kg): ripeti questo peso ancora una volta.`, { dettagli });
       // il peso successivo è un salto grande (carichi leggeri): prima qualche ripetizione oltre la fascia, poi il peso
       const extra = (pe.repsMax || 0) + p('progressione.repsExtraPassoGrande');
       if (ex?.measure === 'kg_reps' && pe.repsMax > 0 && passo > carico * p('progressione.passoGrandePct') / 100 && ultime.some((s) => s.minimo < extra)) {
@@ -368,6 +376,7 @@ export function valutaEsercizio({ pe, ex, workouts, fase = null, passo = p('cari
     if (!aumentiOk) {
       return fin('mantieni', `${quanto} Non è il momento di introdurre novità: ${fase.motivi.join(' ') || fase.indicazione} Riprendi la valutazione quando la fase lo consente.`, { stallo: true, dettagli: dettAndamento });
     }
+    if (vel?.verso === 'su') return fin('mantieni', `Peso e ripetizioni sono uguali da ${Math.round(andamento.giorni / 7)} settimane, ma il bilanciere sale più veloce (${quantoVel} in più a ${fmt(ultima.caricoTop)} kg): stai migliorando. Prova una ripetizione in più prima di cambiare qualcosa.`, { dettagli: [...dettAndamento, dettagli.at(-1)] });
     // in stagione e in pausa restare uguali è l'obiettivo, non un problema (docs/ricerca: stag-mantenere)
     if (mantiene) return fin('mantieni', `${quanto} In questa fase va bene così: la palestra serve a mantenere, senza aggiungere lavoro.`, { mantiene: true, dettagli: dettAndamento });
     const origine = interventi.find((x) => x.tipo === 'ripetizioni' && x.peId === pe.id && x.aId === pe.exerciseId)?.da || null;
@@ -450,7 +459,7 @@ function unSaltoAllaVolta(decisioni) {
     ? { ...d, azione: 'mantieni', motivo: 'I salti crescono un esercizio alla volta: intanto resta così.', proposta: undefined, contatti: undefined } : d));
 }
 
-function valutaTutti({ version, exMap, workouts, programId = version?.programId, fase = null, passo = (ex) => p('carico.passoKg'), oggi = null, interventi = [], faticaDiffusa = false, tenuti = null, daSaltare = () => new Map(), mantiene = () => false, tettoSalti = p('plio.contattiObiettivo') }) {
+function valutaTutti({ version, exMap, workouts, programId = version?.programId, fase = null, passo = (ex) => p('carico.passoKg'), oggi = null, interventi = [], faticaDiffusa = false, tenuti = null, daSaltare = () => new Map(), mantiene = () => false, velocita = [], tettoSalti = p('plio.contattiObiettivo') }) {
   const out = [];
   // i salti si guardano sulla settimana: quanti contatti, e da quanto è passato l'ultimo aumento
   const contatti = contattiSettimana(version, exMap);
@@ -463,7 +472,7 @@ function valutaTutti({ version, exMap, workouts, programId = version?.programId,
       const salti = ex.categoria === 'pliometria' ? { contatti, tetto: tettoSalti, volte: Math.max(1, s.weekdays?.length || 0), ultimo, aspetta } : null;
       const separa = version.sessions.some((altra) => altra.id !== s.id && altra.exercises?.some((x) => x.exerciseId === pe.exerciseId));
       const storico = storicoPerSeduta(workouts, { programId, sessionId: s.id, separa });
-      out.push({ sessionId: s.id, sessionName: s.name, ...valutaEsercizio({ pe, ex, workouts: storico, tutti: workouts, oggi, interventi, faticaDiffusa, salti, fase, tieni: !!tenuti?.has(pe.id), exMap, salta: daSaltare(pe.exerciseId, pe), mantiene: mantiene(ex), passo: typeof passo === 'function' ? passo(ex) : passo }) });
+      out.push({ sessionId: s.id, sessionName: s.name, ...valutaEsercizio({ pe, ex, workouts: storico, tutti: workouts, oggi, interventi, faticaDiffusa, salti, fase, tieni: !!tenuti?.has(pe.id), exMap, salta: daSaltare(pe.exerciseId, pe), mantiene: mantiene(ex), velocita, passo: typeof passo === 'function' ? passo(ex) : passo }) });
     }
   }
   return out;

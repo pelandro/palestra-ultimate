@@ -40,7 +40,7 @@ jobs:
       - name: Motore, dati di prova, progetto
         working-directory: ios-nativa
         run: |
-          (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json")
+          (cd motore && npm ci && npm run costruisci && node prove/dati.mjs > "$RUNNER_TEMP/dati.json" && node prove/dati.mjs --in-corso > "$RUNNER_TEMP/dati-seduta.json" && node prove/dati.mjs --in-corso --velocita > "$RUNNER_TEMP/dati-velocita.json")
           bash progetto.sh
       - name: Archivio, passaggio dei dati e motore in JavaScriptCore
         working-directory: ios-nativa/Nucleo
@@ -51,7 +51,8 @@ jobs:
         working-directory: ios-nativa
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
+          # ottimizzata come nell'app vera: seguire il disco fotogramma per fotogramma senza ottimizzazioni è molto più lento
+          xcodebuild build-for-testing SWIFT_OPTIMIZATION_LEVEL=-O -project Palestra.xcodeproj -scheme Palestra -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/compila.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/compila.log" | sort -u | head -80; tail -30 "$RUNNER_TEMP/compila.log"; exit 1; }
           grep -E "warning:" "$RUNNER_TEMP/compila.log" | grep ios-nativa | sort -u | head -30 || true
       # A ogni push bastano regole, archivio e compilazione. Il simulatore gira con «[prove]» nel messaggio del commit (percorsi e schermate
       # in scuro), e per intero in una pull request, a richiesta o con «[prove complete]».

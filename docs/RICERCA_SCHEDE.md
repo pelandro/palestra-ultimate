@@ -4,7 +4,7 @@
 
 ## 1. In breve
 
-- La banca dati raccoglie **247 studi**, **68 regole** e **14 profili**, dall'Ultimate alla salute generale. 205 risultano leggibili gratis per intero (dato di Europe PMC e OpenAlex); degli altri è gratuito il riassunto.
+- La banca dati raccoglie **263 studi**, **69 regole** e **14 profili**, dall'Ultimate alla salute generale. 216 risultano leggibili gratis per intero (dato di Europe PMC e OpenAlex); degli altri è gratuito il riassunto.
 - **Prima le regole generali, poi lo sport.** Forza, massa, salti, sprint, recupero e prevenzione hanno molte prove solide. Lo sport o l'obiettivo decide quali contano di più e quanto spazio dare a ciascuna.
 - **Per l'Ultimate**, con prove che arrivano in gran parte da sport simili, la scheda più sostenuta è: due giorni di gambe con forza e salti insieme, frenate e tagli, prevenzione di coscia, inguine, ginocchio e caviglia, una parte alta equilibrata con la spalla, resistenza soprattutto in campo.
 - **Per chi vuole solo stare bene** bastano due sedute a settimana da 30–60 minuti più attività aerobica. Costanza e semplicità contano più dei dettagli.
@@ -33,7 +33,7 @@
 
 **Limiti da tenere a mente**
 
-- 26 studi sono stati letti **per intero**, tra cui quelli che pesano di più sulle schede; 8 in parte, gli altri nel riassunto. Nella banca dati è scritto per ciascuno.
+- 28 studi sono stati letti **per intero**, tra cui quelli che pesano di più sulle schede; 12 in parte, gli altri nel riassunto. Nella banca dati è scritto per ciascuno.
 - Le prove dirette sull'Ultimate descrivono partite e infortuni. Gli studi di allenamento sono pochi, piccoli e quasi sempre senza un gruppo di confronto. Il resto viene da calcio, pallamano, basket e rugby a 7: è un paragone ragionato.
 - Dolore, infortuni e malattie vanno affrontati con un medico o un fisioterapista.
 
@@ -197,6 +197,14 @@ Usare le ripetizioni di margine o l'RPE per decidere il carico funziona almeno q
 - *Quanto:* Se lo sforzo è 2 punti sopra l'obiettivo, si scende di carico in quella seduta.
 - *Limiti:* La regola dei 2 punti è una scelta pratica.
 - *Fonti:* [Larsen et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7810043/), [Wang et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12870409/), [Bastos et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11127506/), [Jukic et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9807551/).
+
+**La velocità del bilanciere aiuta a scegliere il peso, insieme alla fatica** · ●●○ · Dipende
+
+A parità di carico e spingendo sempre forte, un bilanciere più veloce del proprio solito è un buon segno: con la fatica che lo conferma si può salire di un passo. Se è più lento, prima si recupera di più, poi si scende. Per salto e scatto conviene fermarsi con poco calo nella serie, per la massa arrivare più in fondo; la forza cresce in modo simile.
+
+- *Quanto:* Un passo alla volta, solo per le serie di oggi. Diverso dal solito da 0,08 m/s (0,15 sulla massima). Calo: circa 10% per l'esplosività, fino al 25% per la forza, almeno il 20% per la massa. Nessun massimale ricavato dalla velocità.
+- *Limiti:* Le soglie sono scelte pratiche dentro gli intervalli degli studi. Le velocità medie pubblicate cambiano molto da persona a persona: da sole non decidono. Gli studi sulla precisione riguardano altre app: la nostra è stata provata su filmati costruiti, non contro un laboratorio.
+- *Fonti:* [Renner et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11575817/), [Pueo et al. 2021](https://doi.org/10.3390/s21030925), [Jukic et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9807551/), [Wang et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12870409/), [Greig et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10432349/), [Claassen et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13542044/), [Weakley et al. 2020](https://doi.org/10.1519/ssc.0000000000000560), [Thompson et al. 2025](https://shura.shu.ac.uk/34750/), [Thompson et al. 2021](https://doi.org/10.1123/ijspp.2020-0534), [Chen et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12127943/), [Gantois et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9806758/), [Kasovic et al. 2019](https://doi.org/10.1519/jsc.0000000000003377), [Weakley et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13336466/), [Balsalobre-Fernández et al. 2021](https://pubmed.ncbi.nlm.nih.gov/30312197/), [Hickmott et al. 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534/), [Zhang et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13680193/), [Hooper et al. 2014](https://pubmed.ncbi.nlm.nih.gov/24662156/), [van den Tillaar e Saeterbakken 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4096084/).
 
 **Alleggerire quando serve, non fermarsi** · ●○○ · Dipende
 

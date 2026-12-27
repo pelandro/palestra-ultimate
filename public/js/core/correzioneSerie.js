@@ -11,7 +11,7 @@ import { p } from './parametri.js';
 
 const fmt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 // ripetizioni previste a un altro carico, fermandosi allo sforzo dell'obiettivo (inverso di Epley, la stessa formula delle stime)
-const previste = (possibili, da, a, riserva) => Math.floor(30 * ((da * (1 + possibili / 30)) / a - 1) - riserva + 1e-9);
+export const previste = (possibili, da, a, riserva) => Math.floor(30 * ((da * (1 + possibili / 30)) / a - 1) - riserva + 1e-9);
 
 // Restituisce un obiettivo per le serie rimaste, nella stessa forma di obiettivoSerie.js ({tipo, kg, da, reps, motivo, correzione: true}),
 // oppure null. `passo`: salto dell'attrezzo. Si guarda solo la PRIMA serie pesante: fatta la seconda, l'utente ha già deciso.
@@ -58,6 +58,19 @@ export function correzioneOggi(entry, ex, passo) {
 
 // Quanto è sicura la proposta, detto a parole nel «Perché?».
 export const NOTA_CORREZIONE = 'Affidabilità bassa: è una serie sola, e una giornata può essere diversa dalle altre. Per questo si sposta di un passo soltanto e puoi lasciare tutto com\'è.';
+
+// Dopo un aumento di oggi che si è rivelato troppo: le serie rimaste tornano al peso di partenza. Resta scritto che oggi si è già provato.
+export function tornaAlCarico(entry, now) {
+  const { da, a } = entry.correzione;
+  return {
+    ...entry, correzione: { ...entry.correzione, a: da, tornato: a, at: now },
+    sets: entry.sets.map((s) => {
+      if (s.done || s.deletedAt || s.warmup || s.load !== a || s.corretta?.da !== da) return s;
+      const { corretta, ...resto } = s;
+      return { ...resto, load: da, autoLoad: false, updatedAt: now };
+    }),
+  };
+}
 
 // Torna indietro: le serie non ancora fatte riprendono i valori di prima (`prima`: righe com'erano). Le serie già fatte non si toccano.
 export function annullaCorrezione(entry, prima, now) {

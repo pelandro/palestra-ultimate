@@ -51,6 +51,25 @@ const VIA = /\b(vacanz\w*|ferie|in viaggio|sono via)\b/;
 const PAUSA = /\b((rientr\w*|tornat\w*|ricominci\w*|ripre\w*|riprend\w*|dopo) .*(pausa|stop|fermo)|dopo .*(settiman\w|mes[ei]) (di )?(pausa|stop|ferm\w))\b/;
 const NUOVA = /\b((fammi|crea\w*|voglio|vorrei|prepara\w*) una scheda|cambi\w* tutto|nuova scheda|scheda nuova|altra scheda|cambi\w* (la |tutta la )?(mia )?(scheda|programma)|rif\w+ (la )?scheda|nuovo (blocco|programma|ciclo)|da zero|(stuf|stanc)\w+ (della|di questa) scheda)\b/;
 const DIMAGRIRE = /\b(dimagr\w*|perdere peso|grasso|pancia|definizione|definit\w*)\b/;
+// (0.71) richieste precise su un esercizio, altri attrezzi, giorni in cui ci si ferma
+const MALATO = /\b(malat\w*|influenz\w*|febbre|raffreddat\w*|covid|indispost\w*)\b/;
+const PASSATO = /\b(sono stat[oa]|ero|ho avuto|dopo|guarit\w*|passat[oa])\b/;
+const INFORTUNATO = /\binfortun\w*\b/;
+const CHIUSA = /\bpalestra\b.*\bchius\w*|\bchius\w*\b.*\bpalestra\b/;
+const PARTO = /\b(part(o|iamo)|mi fermo|sto fermo|sono fermo per)\b/;
+const ATTREZZO = { bilanciere: /\bbilancier[ei]\b/, rack: /\brack\b/, manubri: /\bmanubri\w*\b/, kettlebell: /\bkettlebells?\b/, 'trap-bar': /\btrap ?bar\b/, panca: /\bpanc(a|he)\b/, box: /\b(box|step)\b/, banda: /\belastic[oi]\b/, cavo: /\b(cav[oi]|macchin\w*)\b/, sbarra: /\bsbarra\b/, landmine: /\blandmine\b/, sled: /\bslitta\b|\bslittino\b/ };
+const ALTRA_PALESTRA = /\b(altra|diversa) palestra\b|\b(palestra (dell |d )?(hotel|albergo)|in (hotel|albergo)|(mi alleno|alleno|seduta|allenar\w*) (a|in) casa)\b/;
+const SOLO_CON = /\b(solo|soltanto|solamente)( con)?( i| gli| le| la| il| dei| degli)? (?=(manubri|elastic|kettlebell|corpo libero|bilancier|cav|macchin))/;
+const SENZA = /\b(senza|non (ho|abbiamo|ha|hanno|c e|ci sono)|manca(no)?|e rott[oa])\b/;
+const QUANTO = /\b(quant[oi]|che|quale) (carico|peso|kg|chili)\b/;
+const RECUPERA_MALE = /\b(recuper\w* (male|poco|a fatica|lentamente)|non recuper\w*)\b/;
+const PAUSE = /\b(recuper[oi]|pausa|pause|ripos[oi])\b/;
+const PIU = /\b(piu|aument\w*|allung\w*|aggiung\w*|altra)\b/; const MENO = /\b(meno|ridu\w*|diminu\w*|accorci\w*|togli\w*|leva\w*|cort[oiae]|brev[ei])\b/;
+const NON_RIESCO = /\bnon (riesco|so|sono capace|ce la faccio|sono in grado)\b/;
+const VARIETA = /\b(divertent\w*|variet\w*|piu vari\w*)\b/;
+const TROPPI_ESERCIZI = /\btropp\w* eserciz\w*\b/;
+const SCHEMI = [/\b(\d{1,2}) ?x ?(\d{1,2})(?: (\d{1,2}))?\b/, /\b(\d{1,2}) serie (?:da|per|x) (\d{1,2})(?: (\d{1,2}))?\b/];
+const SERIE_MAX = 10; const RIP_MAX = 30; // oltre non è uno schema serie × ripetizioni: di solito è un tempo o un carico
 const OBIETTIVI = [ // [parole, obiettivo principale del profilo, priorità del profilo]
   [/\b(veloc\w*|sprint|scatt\w*|accelera\w*)\b/, 'Potenza e velocità', 'velocita'], [/\b(cambi di direzione|frena\w*|agil\w*)\b/, 'Potenza e velocità', 'frenata'],
   [/\b(esplosiv\w*|potenz\w*|elevazione|salt(o|i|are) (di )?(piu|vertical\w*)|(miglior\w*|aument\w*) (il |i |nel |nei )?(salt[oi]|saltare))\b/, 'Potenza e velocità', 'potenza'], [/\b(forza|fort[ei]|massimal\w*)\b/, 'Forza', 'forza'],
@@ -99,6 +118,22 @@ function minutiDetti(n) {
   if (/\b(un|1) ora\b/.test(n)) return MINUTI.sessanta;
   const p2 = n.match(/\b([a-z]+) minut[io]\b/); return (p2 && MINUTI[p2[1]]) || null;
 }
+// «per due settimane», «una settimana», «10 giorni»: quanti giorni, oppure null.
+function durataDetta(n) {
+  const m = n.match(/\b(\d{1,2}|[a-z]+) (giorn[oi]|settiman[ae]|mes[ei])\b/); const k = m && !/^questa|prossima$/.test(m[1]) ? numero(m[1]) : null;
+  return k ? k * (/^g/.test(m[2]) ? 1 : /^s/.test(m[2]) ? GIORNI.length : GIORNI_MESE) : null;
+}
+const GIORNI_MESE = 30;
+// Gli attrezzi nominati: { attrezzi } se si hanno solo quelli, { senza } se mancano quelli.
+function attrezziDetti(n) {
+  const detti = Object.keys(ATTREZZO).filter((k) => ATTREZZO[k].test(n)); const solo = SOLO_CON.test(n) || /\ba corpo libero\b/.test(n) || (/\bcon\b/.test(n) && ALTRA_PALESTRA.test(n));
+  return solo ? { attrezzi: detti } : SENZA.test(n) && detti.length ? { senza: detti } : null;
+}
+// «sostituisci A con B», «metti B al posto di A»: le due parti della frase, oppure null.
+function scambioDetto(n) {
+  const al = n.match(/^(.*)\bal posto (?:di|del|dello|della|dell|dei|degli|delle)\b(.*)$/); if (al) return { nuovo: al[1], vecchio: al[2] };
+  const con = n.match(/\b(?:sostitu\w*|cambi\w*|rimpiazz\w*|scambi\w*)\b(.*?)\bcon\b(.*)$/); return con ? { vecchio: con[1], nuovo: con[2] } : null;
+}
 const giorniDetti = (n) => GIORNI.map((g, i) => (new RegExp(`\\b${g}\\b`).test(n) ? i + 1 : null)).filter(Boolean);
 function dataDetta(n, oggi) {
   if (/\bdopodomani\b/.test(n)) return addDays(oggi, 2);
@@ -114,6 +149,44 @@ function dataDetta(n, oggi) {
 }
 const quandoDetto = (n) => (SEMPRE.test(n) ? 'sempre' : SETTIMANA.test(n) ? 'settimana' : OGGI.test(n) ? 'oggi' : null);
 
+// Ci si ferma per qualche giorno: malattia, infortunio, palestra chiusa, viaggio lungo. `al`: l'ultimo giorno, se si capisce.
+function fermoDetto(n, oggi, precisa) {
+  const giorni = durataDetta(n); const al = giorni ? addDays(oggi, giorni - 1) : '';
+  if (MALATO.test(n)) return PASSATO.test(n) ? { id: 'rientro' } : { id: 'fermo', motivo: 'malattia', al };
+  if (INFORTUNATO.test(n) && !precisa) return PASSATO.test(n) && !/\bmi sono\b/.test(n) ? { id: 'rientro' } : { id: 'fermo', motivo: 'infortunio', al };
+  if (CHIUSA.test(n) && !giorniDetti(n).length) { const d = dataDetta(n, oggi); return d && !giorni ? { id: 'sposta', data: d } : { id: 'fermo', motivo: 'altro', al: al || (SETTIMANA.test(n) ? addDays(weekStart(oggi), GIORNI.length - 1) : '') }; }
+  if (giorni >= GIORNI.length && (PARTO.test(n) || VIA.test(n))) return { id: 'fermo', motivo: 'viaggio', al };
+  return null;
+}
+
+// Una richiesta precisa su esercizi, serie, recuperi o attrezzi: si riconosce prima delle altre, perché le stesse parole («serie», «meno»,
+// «sposta») da sole vogliono dire altro.
+function precisoDetto(n, { nominati, dentro, esercizi, sessions }) {
+  const exIds = nominati.map((e) => e.id); const vivi = esercizi.filter((e) => !e.archived);
+  const attrezzi = attrezziDetti(n);
+  if (ALTRA_PALESTRA.test(n) || (attrezzi && (!nominati.length || (attrezzi.senza && nominati.every((e) => e.equipment?.some((q) => attrezzi.senza.includes(q))))))) return { id: 'palestra', attrezzi: attrezzi?.attrezzi || null, senza: attrezzi?.senza || null, sempre: SEMPRE.test(n) };
+  if (RECUPERA_MALE.test(n)) return { id: GIOCO.test(n) ? 'fresco' : 'leggera' };
+  const s = scambioDetto(n);
+  if (s) {
+    const nuovi = eserciziNominati(s.nuovo, vivi); const vecchi = eserciziNominati(s.vecchio, dentro);
+    const salti = !vecchi.length && /\bsalt[oi]\b/.test(s.vecchio) ? dentro.filter((e) => e.categoria === 'pliometria') : [];
+    if (nuovi.length && (vecchi.length || salti.length)) return { id: 'scambio', exIds: (vecchi.length ? vecchi : salti).map((e) => e.id), conIds: nuovi.map((e) => e.id) };
+  }
+  if (nominati.length && QUANTO.test(n)) return { id: 'carico', exIds };
+  for (const re of nominati.length ? SCHEMI : []) {
+    const m = n.match(re); if (!m) continue; const [sets, a, b] = [m[1], m[2], m[3] || m[2]].map(Number);
+    if (sets >= 1 && sets <= SERIE_MAX && a >= 1 && a <= b && b <= RIP_MAX) return { id: 'schema', exIds, sets, repsMin: a, repsMax: b };
+  }
+  const verso = MENO.test(n) ? -1 : PIU.test(n) || /\blung\w*\b/.test(n) ? 1 : 0;
+  if (verso && PAUSE.test(n) && /\b(tra|fra|seri[ea]|recuper[oi]|pausa|pause)\b/.test(n) && !PAUSA.test(n)) return { id: 'recuperi', exIds, verso };
+  if (verso && nominati.length && /\bseri[ea]\b/.test(n)) return { id: 'serie', exIds, delta: verso };
+  if (nominati.length && SPOSTA.test(n) && sessions.length > 1 && !/\b(seduta|allenamento)\b/.test(n)) return { id: 'spostaEsercizio', exIds, giorni: giorniDetti(n) };
+  if (nominati.length && NON_RIESCO.test(n)) return { id: 'facile', exIds };
+  if (TROPPI_ESERCIZI.test(n)) { const m = muscoliRichiesti(n); return { id: 'esercizio', motivo: 'non-piace', togli: true, exIds: [], muscoli: [...new Set([...m.mantenere, ...m.crescere, ...m.senzaVerbo])] }; }
+  if (VARIETA.test(n) && !NUOVA.test(n) && !/\bscheda\b/.test(n)) return { id: 'varieta' };
+  return null;
+}
+
 // Che cosa si riconosce nel testo: un elenco di intenti, già ripulito da quelli che dicono la stessa cosa.
 export function riconosci(testo, { sessions = [], esercizi = [], oggi }) {
   const n = parole(testo); if (!n) return [];
@@ -121,7 +194,9 @@ export function riconosci(testo, { sessions = [], esercizi = [], oggi }) {
   const dentro = [...new Set(sessions.flatMap((s) => s.exercises.map((pe) => pe.exerciseId)))].map((id) => exMap.get(id)).filter(Boolean);
   const nominati = eserciziNominati(testo, dentro);
   const zone = Object.keys(ZONE).filter((z) => ZONE[z].test(n));
+  const pausa = fermoDetto(n, oggi, zone.length || nominati.length); if (pausa) return [pausa];
   if (MALE.test(n)) return [{ id: 'fastidio', zone, exIds: nominati.map((e) => e.id) }]; // prima di tutto, e da solo
+  const preciso = precisoDetto(n, { nominati, dentro, esercizi, sessions }); if (preciso) return [preciso];
   const out = new Map(); const metti = (id, dati = {}) => out.set(id, { id, ...dati });
   const muscoli = muscoliRichiesti(testo);
   const quando = quandoDetto(n);
@@ -187,6 +262,8 @@ const FRASI = {
   muscolo: (x) => elenca(x.muscoli.map(nomeM)), evento: (x) => (x.tipo === 'partita' ? 'Una partita vicina' : 'Un torneo vicino'), fresco: () => 'Arrivare fresco alle partite', fastidio: () => 'Un fastidio', esercizio: (x) => (x.togli ? 'Togliere un esercizio' : 'Cambiare un esercizio'),
   aggiungi: () => 'Aggiungere un esercizio', progressione: () => 'Capire perché sei fermo', giorni: () => 'Altri giorni di palestra', volte: (x) => (x.volte === 1 ? 'Una seduta a settimana' : `${x.volte} sedute a settimana`), tempo: (x) => (x.minuti ? `Sedute da ${x.minuti} minuti` : 'Sedute più corte'), fase: (x) => (x.fase === 'Preparazione' ? 'Inizia la preparazione' : x.fase), rientro: () => 'Ripartire dopo una pausa', saltate: () => 'Sedute saltate', via: () => 'Una settimana via',
   leggera: () => 'Una settimana più leggera', sposta: () => 'Spostare una seduta', salta: () => 'Saltare una seduta', obiettivo: (x) => `Più ${{ 'Forza': 'forza', 'Massa muscolare': 'massa', 'Potenza e velocità': 'potenza e velocità' }[x.obiettivo] || 'forma'}`, dimagrire: () => 'Dimagrire', migliora: () => 'Una scheda più efficace', nuova: () => 'Una scheda nuova',
+  fermo: () => 'Fermarti per un po\'', palestra: () => 'Altri attrezzi', scambio: () => 'Scambiare un esercizio', carico: () => 'Quanto carico usare', schema: (x) => `${x.sets} serie da ${x.repsMin === x.repsMax ? x.repsMin : `${x.repsMin}–${x.repsMax}`}`, recuperi: (x) => (x.verso > 0 ? 'Più recupero tra le serie' : 'Meno recupero tra le serie'), serie: (x) => (x.delta > 0 ? 'Una serie in più' : 'Una serie in meno'),
+  spostaEsercizio: () => 'Spostare un esercizio', facile: () => 'Un esercizio più facile', varieta: () => 'Un po\' di varietà',
 };
 export const inBreve = (x) => FRASI[x.id](x);
 const azione = (nome, dati = {}) => ({ tipo: 'azione', azione: nome, ...dati });
@@ -197,7 +274,7 @@ const CLAUDE = scelta('Prepara la richiesta per Claude', 'Con le tue parole: la 
 // stato: { sessions, esercizi, eventi, oggi, inCorso, previstaOggi, giorniPartita }
 export function risolvi(x, stato) {
   const { sessions = [], esercizi = [], eventi = [], oggi, attuale = true } = stato;
-  if (!attuale && ['evento', 'fresco', 'sposta', 'salta', 'leggera', 'via', 'saltate', 'rientro'].includes(x.id)) return { tipo: 'nota', testo: 'Questo riguarda la scheda che stai seguendo: aprilo da lì, o da Oggi.' };
+  if (!attuale && ['evento', 'fresco', 'sposta', 'salta', 'leggera', 'via', 'saltate', 'rientro', 'fermo', 'palestra'].includes(x.id)) return { tipo: 'nota', testo: 'Questo riguarda la scheda che stai seguendo: aprilo da lì, o da Oggi.' };
   const exMap = new Map(esercizi.map((e) => [e.id, e]));
   const posti = sessions.flatMap((s) => s.exercises.map((pe) => ({ s, pe, ex: exMap.get(pe.exerciseId) }))).filter((v) => v.ex);
   const unaVolta = (voci) => [...new Map(voci.map((v) => [v.ex.id, v])).values()].map((v) => ({ ex: v.ex, dove: [...new Set(voci.filter((x) => x.ex.id === v.ex.id).map((x) => x.s.name))].join(' e ') }));
@@ -233,6 +310,25 @@ export function risolvi(x, stato) {
       const dove = (ex) => (sessions.length === 1 ? azione('aggiungi', { exId: ex.id, sessionId: sessions[0].id }) : domanda(`In quale seduta metto ${ex.name}?`, sessions.map((s) => scelta(s.name, null, azione('aggiungi', { exId: ex.id, sessionId: s.id })))));
       const xs = x.exIds.map((id) => exMap.get(id)); return xs.length === 1 ? dove(xs[0]) : domanda('Quale di questi?', xs.slice(0, p('richieste.scelteMax')).map((ex) => scelta(ex.name, null, dove(ex))));
     }
+    case 'fermo': return azione('fermo', { motivo: x.motivo, al: x.al || '' });
+    case 'palestra': {
+      const oggiSolo = azione('palestra', { attrezzi: x.attrezzi, senza: x.senza }); const mia = stato.attrezzatura || [];
+      const nuova = x.attrezzi ? x.attrezzi : x.senza ? mia.filter((k) => !x.senza.includes(k)) : null;
+      return x.sempre && nuova?.length ? domanda('Per quando vale?', [scelta('Solo la prossima seduta', 'Cambiano gli esercizi che lì non puoi fare', oggiSolo), scelta('Da ora in poi', 'Una bozza nuova con questi attrezzi', azione('guidata', { patch: { attrezzatura: nuova } }))]) : oggiSolo;
+    }
+    case 'scambio': {
+      const uno = (daId, aId) => azione('scambia', { exId: daId, aExId: aId });
+      const con = (daId) => (x.conIds.length === 1 ? uno(daId, x.conIds[0]) : domanda('Con quale di questi?', x.conIds.slice(0, p('richieste.scelteMax')).map((id) => scelta(exMap.get(id).name, null, uno(daId, id)))));
+      const voci = unaVolta(posti.filter((v) => x.exIds.includes(v.ex.id)));
+      return voci.length === 1 ? con(voci[0].ex.id) : domanda('Al posto di quale?', voci.map((v) => scelta(v.ex.name, v.dove, con(v.ex.id))));
+    }
+    case 'carico': case 'schema': case 'serie': case 'spostaEsercizio': case 'facile': return suUno(x, { posti, unaVolta, sessions, exMap });
+    case 'recuperi': {
+      const di = (chi) => azione('recuperi', { verso: x.verso, ...chi }); if (x.exIds.length) return suUno(x, { posti, unaVolta, sessions, exMap });
+      const quanto = `${p('variazione.passoRecuperoSec')} secondi ${x.verso > 0 ? 'in più' : 'in meno'}`;
+      return domanda('Per quali esercizi?', [scelta('I principali', quanto, di({ principali: true })), scelta('Tutti', `${quanto}: cambia anche la durata`, di({}))]);
+    }
+    case 'varieta': return domanda('Che cosa cambio?', [scelta('Un esercizio solo', null, risolvi({ id: 'esercizio', motivo: 'non-piace', exIds: [] }, stato)), attuale ? scelta('Qualche complementare', 'Un nuovo blocco: resta ciò che progredisce', azione('blocco')) : null, CLAUDE]);
     case 'fastidio': {
       const avviso = 'Non posso dirti che cos\'è: se non passa o peggiora, chiedi a un medico o a un fisioterapista.';
       const nominati = posti.filter((v) => x.exIds.includes(v.pe.exerciseId)); const zona = posti.filter((v) => zoneCaricate(v.ex).some((z) => x.zone.includes(z)));
@@ -279,6 +375,26 @@ export function risolvi(x, stato) {
   }
 }
 
+// Le richieste che valgono per un esercizio nominato: se il nome ne indica più di uno si chiede quale.
+function suUno(x, { posti, unaVolta, sessions, exMap }) {
+  const voci = unaVolta(posti.filter((v) => x.exIds.includes(v.ex.id)));
+  const fai = {
+    carico: (id) => azione('carico', { exId: id }), recuperi: (id) => azione('recuperi', { verso: x.verso, exId: id }), serie: (id) => azione('serie', { exId: id, delta: x.delta }),
+    schema: (id) => azione('schema', { exId: id, sets: x.sets, repsMin: x.repsMin, repsMax: x.repsMax }),
+    facile: (id) => {
+      const facili = (exMap.get(id).regress || []).map((k) => exMap.get(k)).filter((e) => e && !e.archived);
+      const altro = azione('esercizio', { exId: id, motivo: 'non-piace' });
+      return facili.length ? domanda(`Una versione più facile di ${exMap.get(id).name}: quale provi?`, [...facili.map((e) => scelta(e.name, null, azione('scambia', { exId: id, aExId: e.id }))), scelta('Vedi altre alternative', null, altro)]) : altro;
+    },
+    spostaEsercizio: (id) => {
+      const qui = posti.filter((v) => v.ex.id === id).map((v) => v.s.id); const altre = sessions.filter((s) => !qui.includes(s.id)); const giuste = altre.filter((s) => s.weekdays?.some((g) => x.giorni.includes(g)));
+      const a = (s) => azione('spostaEsercizio', { exId: id, aSessionId: s.id }); if (!altre.length) return { tipo: 'nota', testo: 'C\'è già in tutte le sedute della scheda.' };
+      return giuste.length === 1 ? a(giuste[0]) : domanda(x.giorni.length ? 'In quel giorno non c\'è una seduta della scheda. Dove lo metto?' : 'In quale seduta lo metto?', altre.map((s) => scelta(s.name, null, a(s))));
+    },
+  }[x.id];
+  return voci.length === 1 ? fai(voci[0].ex.id) : domanda('Quale di questi?', voci.map((v) => scelta(v.ex.name, v.dove, fai(v.ex.id))));
+}
+
 // Dal testo alla risposta. `capito`: che cosa ho riconosciuto, in poche parole.
 export function capisci(testo, stato) {
   const intenti = riconosci(testo, stato);
@@ -307,6 +423,9 @@ export function cambiProfilo(prima, dopo, exMap = new Map()) {
   const dire = (k, v) => (Array.isArray(v) ? v.map((x) => nomi[k]?.[x] || exMap.get(x)?.name || x).join(', ') : String(v ?? '')) || 'non indicato';
   return diffProfile(prima, dopo).map((c) => ({ campo: c.field, titolo: campi.get(c.field)?.label.replace(/ \(fino a \d+\)$/, '') || c.field, sotto: `${dire(c.field, c.to)} (prima: ${dire(c.field, c.from)})` }));
 }
+
+// Frasi d'esempio, da toccare al posto di un campo vuoto: la prova controlla che si capiscano tutte.
+export const ESEMPI = ['Ho solo 45 minuti', 'Più glutei, meno petto', 'Più recupero tra le serie', 'La palestra non ha il bilanciere', 'Sono malato'];
 
 // Le richieste già pronte: le stesse strade del testo, senza scriverlo.
 export function pronte(stato) {

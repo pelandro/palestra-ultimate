@@ -7,7 +7,8 @@ import os
     static var avvia: (() -> Void)?
     /// Dal pulsante all'app, con una riga nel registro: se un tocco si perde si vede dove.
     static func premi(_ nome: String) async {
-        Logger(subsystem: "it.palestraultimate.app", category: "pulsanti").notice("\(nome, privacy: .public): \(comando == nil ? "app non pronta" : "arrivato", privacy: .public)")
+        Logger(subsystem: "it.palestraultimate.app", category: "pulsanti").notice(
+            "\(nome, privacy: .public): \(comando == nil ? "app non pronta" : "arrivato", privacy: .public)")
         await comando?(nome)
     }
 }

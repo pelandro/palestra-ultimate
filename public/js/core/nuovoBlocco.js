@@ -11,9 +11,9 @@ import { ritornoAllaForza } from './stallo.js';
 import { preferenzeAttive, nonProporre, chiaveCambio, rispostaEsercizi, cheRispondono } from './memoria.js';
 import { mediana } from './sostenuto.js';
 
-export function preparaNuovoBlocco({ version, programId, exMap, workouts, interventi = [], today, attrezzi = [], evita = [], preferiti = [], events = [], settings = {}, profilo = null, ritmo = 1 }) {
+export function preparaNuovoBlocco({ version, programId, exMap, workouts, interventi = [], today, attrezzi = [], evita = [], preferiti = [], events = [], settings = {}, profilo = null, ritmo = 1, velocita = [] }) {
   // le stesse decisioni di Oggi e Progressione: con una gara vicina non si propongono novità agli esercizi fermi
-  const contesto = contestoScheda({ program: { id: programId, versions: [{ id: version.id, changeLog: interventi }] }, version, exMap, workouts, events, settings, oggi: today, profilo, ritmo });
+  const contesto = contestoScheda({ program: { id: programId, versions: [{ id: version.id, changeLog: interventi }] }, version, exMap, workouts, events, settings, oggi: today, profilo, ritmo, velocita });
   const decisioni = new Map(contesto.decisioni.map((d) => [d.peId, d]));
   const esercizi = [...exMap.values()];
   const proposte = [];

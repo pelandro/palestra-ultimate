@@ -27,7 +27,8 @@ public enum Json: Equatable, Sendable {
 }
 
 extension Json: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral,
-    ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral, ExpressibleByNilLiteral {
+    ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral, ExpressibleByNilLiteral
+{
     public init(stringLiteral v: String) { self = .testo(v) }
     public init(booleanLiteral v: Bool) { self = .vero(v) }
     public init(integerLiteral v: Int) { self = .numero(Double(v)) }

@@ -21,6 +21,53 @@ Compilata e provata **solo nel simulatore**. Prima di installarla: Profilo → D
 - [ ] **Vibrazioni, suono, schermo acceso** in seduta; tastiera con «Fatta»; riordino degli esercizi con il dito nell'editor.
 - [ ] **VoiceOver** su Oggi e in una seduta; testo molto grande da Impostazioni → Accessibilità.
 
+## Analisi del corpo e guida alla ripresa 0.76 (app nativa, da provare per prima)
+Provata nel simulatore con una figura disegnata, e il riconoscimento del corpo su filmati veri **senza bilanciere**. Fotocamera, guida dal vivo e tempi non sono mai stati visti su un iPhone.
+
+- [ ] **La guida**: dalla seduta, «⋯» → «Analizza la serie con un video». Allontanati, avvicinati, girati: gli avvisi sono giusti e non lampeggiano? Lo scheletro segue il corpo? Il bordo colorato si vede da tre metri?
+- [ ] In alto si legge ancora **240 al secondo** con la guida accesa. Se scende o l'immagine va a scatti, segnalalo.
+- [ ] **Trap bar e squat, di lato**, con i dischi grandi: lo scheletro resta sul corpo o salta quando il disco copre ginocchia e anche? Guardalo al rallentatore.
+- [ ] **Le ripetizioni** sono quelle che hai fatto? Prova anche una serie con una ripetizione incompleta.
+- [ ] **Profondità**: una serie normale e una con le ultime due ripetizioni volutamente più corte. Le seconde si devono segnalare.
+- [ ] **Da davanti**: uno squat normale non deve segnalare niente.
+- [ ] **Quanto ci mette** l'analisi di 30 secondi (in «Quanto fidarsi»), se il telefono scalda, se «Annulla» risponde subito.
+- [ ] **«Tieni solo i risultati»**: il video sparisce, numeri e grafici restano.
+- [ ] Il **misuratore serio**: se in palestra c'è un encoder (GymAware, Vitruve, RepOne), riprendi la stessa serie e annota i due valori di ogni ripetizione.
+
+## Il consiglio dal video 0.75 (app nativa)
+Provato solo nel simulatore, con una serie finta di velocità nota.
+
+- [ ] **Tutto il giro in seduta**: «⋯» → «Analizza la serie con un video» → riprendi → «Analizza» → fatica → «Segna la serie» → «Usa … kg» → «Fine». Peso e ripetizioni nella seduta sono giusti.
+- [ ] **Seconda serie** con il telefono fermo allo stesso posto: la misura parte da sola. Se sposti il telefono, chiede di nuovo il disco.
+- [ ] **Il consiglio ha senso?** Prova una serie volutamente leggera (deve dire di salire o di segnare la fatica) e una dopo poco recupero (deve dire di recuperare).
+- [ ] **Quanto sale dritto**: una serie dritta e una con il bilanciere spinto apposta in avanti. La seconda si deve segnalare.
+- [ ] Per i primi 2–3 giorni con lo stesso peso il confronto è debole: è normale che dica di tenere.
+
+## Velocità del bilanciere 0.74 (app nativa)
+Il simulatore non ha la fotocamera: l'analisi è provata solo su filmati costruiti e su due filmati veri a 30 fotogrammi al secondo.
+
+- [ ] **Come riprendere**: telefono fermo, di lato al bilanciere, a circa 3 metri e all'altezza del movimento; il disco sempre intero nell'immagine; bilanciere fermo prima della prima ripetizione e dopo l'ultima.
+- [ ] In alto si legge **240 al secondo** (o 120 con poca luce). Il file si vede nel verso giusto, sia con il telefono dritto sia di lato.
+- [ ] **In seduta**: «⋯» dell'esercizio → «Analizza la serie con un video». Carico già scritto, recupero che continua, numeri sotto le serie al ritorno.
+- [ ] **Scelta del disco**: il cerchio si appoggia sul bordo esterno; trascinarlo e allargarlo è comodo con una mano.
+- [ ] **Quanto ci mette** a misurare una serie di 20–30 secondi, e se il telefono scalda.
+- [ ] **Controllo con il metro**: misura con un metro quanto sale il bilanciere e confronta con «Salita». Se sbaglia di più di 2–3 cm, controlla il diametro del disco.
+- [ ] **Ripetibilità**: due riprese della stessa serie leggera, o due misure dello stesso filmato, danno quasi gli stessi numeri.
+- [ ] Un disco da 45 cm va bene; con dischi più piccoli scegli il diametro giusto.
+- [ ] «Tieni una copia leggera» riduce il file e i numeri restano.
+
+## Novità 0.70–0.73 (app nativa)
+Guardate solo nel simulatore, che non ha fotocamera, Face ID né permessi veri di Salute.
+
+- [ ] **Filmati**: pagina di un esercizio → «La tua tecnica». Riprendi con il telefono dritto e poi appoggiato di lato: il video si vede nel verso giusto. Prova «Tra 5 s», la fotocamera davanti, la musica accesa (non deve fermarsi). Con due riprese, «Insieme» le fa partire nello stesso momento.
+- [ ] **Durante la seduta**: «⋯» → «Filma la tua tecnica», poi torna: la seduta è com'era, il recupero continua e lo schermo resta acceso.
+- [ ] **La tua settimana**: domenica dopo l'ultima seduta, o lunedì, in Oggi; la riga sparisce dopo averla aperta.
+- [ ] **Codice QR di Garmin** tra due telefoni, se ne hai due.
+- [ ] **Copia in iCloud Drive**: Profilo → Backup e dati → scegli una cartella; il giorno dopo controlla che ci sia il file.
+- [ ] **Sforzo in Salute** (iOS 18): accendilo, chiudi una seduta con lo sforzo scritto e guardala in Salute o Fitness.
+- [ ] **Sono fermo**, **altra palestra**, **una serie in meno**: applica e poi «Annulla».
+- [ ] **Importa da testo** una scheda copiata dalle Note, e la risposta di Claude dagli appunti.
+
 ## Revisione 0.69.0 (app nativa, da provare per prima)
 Guardata solo nelle foto del simulatore.
 

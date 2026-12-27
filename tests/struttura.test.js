@@ -34,6 +34,8 @@ test('ogni modulo ha un indirizzo che cambia con il contenuto, e la politica di 
   // dalla 0.67 le regole nuove possono servire solo all'app nativa: allora le usa il suo motore. Un modulo che non usa nessuno resta un errore
   const motore = path.join(root, '..', 'ios-nativa', 'motore');
   const nativi = new Set(['.', 'pagine', 'vista'].flatMap((d) => fs.readdirSync(path.join(motore, d)).filter((x) => x.endsWith('.js')).flatMap((x) => [...fs.readFileSync(path.join(motore, d, x), 'utf8').matchAll(/public\/(js\/[^']+\.js)'/g)].map((m) => m[1]))));
+  // anche ciò che quei moduli importano a loro volta
+  for (const f of nativi) for (const m of read(f).matchAll(/from '(\.[^']+\.js)'/g)) nativi.add(path.posix.join(path.posix.dirname(f), m[1]));
   for (const f of jsFiles.filter((x) => !['sw.js', 'js/tema-iniziale.js'].includes(x) && !(x.startsWith('js/core/') && nativi.has(x) && !imports[`./${x}`]))) {
     assert.match(imports[`./${f}`] || '', /\?v=[0-9a-f]{8}$/, `${f}: manca nella mappa degli import (nessun modulo lo importa?)`);
   }
@@ -139,7 +141,7 @@ test('programmazione: ogni parametro è descritto in docs/PROGRAMMAZIONE.md, con
 
 test('programmazione: nessuna soglia fuori da parametri.js (i moduli del motore non hanno numeri magici di decisione)', () => {
   const dir = path.join(root, 'js', 'core');
-  for (const f of ['carichi.js', 'progressione.js', 'fase.js', 'prestazione.js', 'volume.js', 'superset.js', 'prescrizione.js', 'adattamento.js', 'durata.js', 'qualitaProgramma.js', 'muscoli.js', 'obiettivi.js', 'generatore.js', 'identita.js', 'strutture.js', 'sostenuto.js', 'stallo.js', 'settimana.js', 'orizzonte.js', 'serieLeggere.js', 'sostituzione.js', 'nuovoBlocco.js', 'isometrie.js', 'tenuteProposte.js', 'normalizza.js', 'contestoDecisione.js', 'suggerimenti.js', 'tendenze.js', 'obiettivoSerie.js', 'andamento.js', 'correzioneSerie.js', 'ritmo.js', 'restaIndietro.js', 'priorita.js', 'adattaFase.js', 'migliora.js', 'memoria.js', 'richieste.js']) {
+  for (const f of ['carichi.js', 'progressione.js', 'fase.js', 'prestazione.js', 'volume.js', 'superset.js', 'prescrizione.js', 'adattamento.js', 'durata.js', 'qualitaProgramma.js', 'muscoli.js', 'obiettivi.js', 'generatore.js', 'identita.js', 'strutture.js', 'sostenuto.js', 'stallo.js', 'settimana.js', 'orizzonte.js', 'serieLeggere.js', 'sostituzione.js', 'nuovoBlocco.js', 'isometrie.js', 'tenuteProposte.js', 'normalizza.js', 'contestoDecisione.js', 'suggerimenti.js', 'tendenze.js', 'obiettivoSerie.js', 'andamento.js', 'correzioneSerie.js', 'ritmo.js', 'restaIndietro.js', 'priorita.js', 'adattaFase.js', 'migliora.js', 'memoria.js', 'richieste.js', 'velocita.js', 'consiglioVelocita.js', 'esecuzione.js']) {
     const src = fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
     // le uniche costanti ammesse sono arrotondamenti, indici e conversioni di unità
     // confronti con un numero (due cifre, decimali o da 2 a 9) e finestre fisse (slice(-N)): le soglie stanno in parametri.js

@@ -21,7 +21,7 @@ const MOTIVI = [
 ];
 const giorni = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : `tra ${n} giorni`);
 
-export function buildSuggestions({ today, plan, events, workouts, profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [], settimane = [] }) {
+export function buildSuggestions({ today, plan, events, workouts, profileEmpty = false, scheduleSet = true, dismissed = [], giorniCampo = [], ultimateOrologio = [], campoInCalendario = null, campoPause = [], settimane = [], fermo = null }) {
   const out = [];
   const gare = events.filter((e) => isActive(e) && ['torneo', 'partita'].includes(e.type) && e.status === 'programmato');
   const future = plan.filter((o) => o.status === 'programmata' && o.date >= today);
@@ -99,7 +99,7 @@ export function buildSuggestions({ today, plan, events, workouts, profileEmpty =
   // 2b. Rientro dopo una pausa lunga: una prima settimana più leggera, proposta una volta
   const ultimaSvolta = workouts.filter((w) => isCounted(w) && w.date <= today).map((w) => w.date).sort().pop();
   const pausa = ultimaSvolta ? daysBetween(ultimaSvolta, today) : 0;
-  if (pausa >= p('rientro.giorni') && future.length && !future[0].settimana) {
+  if (!fermo && pausa >= p('rientro.giorni') && future.length && !future[0].settimana) {
     out.push({
       id: `pausa:${ultimaSvolta}`,
       level: 'info',

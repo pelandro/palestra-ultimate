@@ -18,6 +18,7 @@ import { bloccoValido, chiusuraValida, dataChiusura, schedaConclusa, schedaRipre
 import { segnaChiuso } from '../core/suggerimenti.js';
 import { segnaRifiuti, segnaDetto, dimentica } from '../core/memoria.js';
 import { p as par } from '../core/parametri.js';
+import { misuraVelocita, unisciVelocita, TIPO_VELOCITA } from '../core/velocita.js';
 
 export const IMPOSTAZIONI_PREDEFINITE = {
   theme: 'scuro', // scuro | chiaro | auto
@@ -26,6 +27,7 @@ export const IMPOSTAZIONI_PREDEFINITE = {
   campoInCalendario: false, // gli allenamenti di campo del profilo compaiono nel calendario come previsti (core/campo.js)
   campoDal: '', // da quando: i giorni precedenti non si riempiono
   campoPause: [], // periodi senza allenamenti di campo: [{ dal, al }]
+  // ferme (0.70, core/fermo.js): periodi senza nessun allenamento, [{ id, dal, al, motivo }]; facoltativo, compare solo se usato
   dischiKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   noteEsercizi: {},
   dueManubri: {}, // esercizi in cui l'utente scrive il peso di un manubrio e ne usa due (core/normalizza.js); assente = peso totale
@@ -238,8 +240,8 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
     },
     async listProgramsFull() {
       const [ps, vs] = await Promise.all([backend.getAll('programs'), backend.getAll('programVersions')]);
-      const ss = await this.listSettimane();
-      return ps.map((p) => { const settimane = ss.filter((x) => x.programId === p.id); return { ...p, versions: vs.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number), ...(settimane.length ? { settimane } : {}) }; });
+      const [ss, { ferme }] = await Promise.all([this.listSettimane(), this.getSettings()]);
+      return ps.map((p) => { const settimane = ss.filter((x) => x.programId === p.id); return { ...p, versions: vs.filter((v) => v.programId === p.id).sort((a, b) => a.number - b.number), ...(settimane.length ? { settimane } : {}), ...(ferme?.length ? { ferme } : {}) }; });
     },
     // ---- settimane modificate (core/settimana.js): un record per scheda e settimana, sopra la scheda e mai dentro
     async listSettimane() { return (await backend.getAll('kv')).filter((x) => x.tipo === 'settimana'); },
@@ -610,6 +612,31 @@ export function createRepo(backend, { now = nowIso, newId = uid } = {}) {
         const ids = (await backend.getAll('kv')).filter((x) => x.tipo === 'garmin-giorno').map((x) => x.id);
         await batch(ids.map((id) => ({ store: 'kv', delete: id })));
         return ids.length;
+      });
+    },
+    // ---- Velocità del bilanciere (core/velocita.js): un record per ripresa in `kv` (`vel-<momento della ripresa>`), solo numeri. Restano anche se
+    // il filmato si elimina dal telefono; rimisurare la stessa ripresa aggiorna il record. Restituisce quante ne ha scritte.
+    async salvaVelocita(exerciseId, misure) {
+      return exclusive(async () => {
+        const at = now();
+        const esistenti = new Map((await this.listVelocita({ withDeleted: true })).map((x) => [x.id, x]));
+        const nuove = (misure || []).map((x) => misuraVelocita(x, exerciseId)).filter(Boolean).map((x) => unisciVelocita(esistenti.get(x.id), x, at)).filter(Boolean);
+        await batch(nuove.map((x) => put('kv', x)));
+        return nuove.length;
+      });
+    },
+    async listVelocita({ exerciseId = null, withDeleted = false } = {}) {
+      return (await backend.getAll('kv')).filter((x) => x.tipo === TIPO_VELOCITA && (withDeleted || !x.deletedAt) && (!exerciseId || x.exerciseId === exerciseId))
+        .sort((a, b) => a.ripresa - b.ripresa);
+    },
+    // Una misura sbagliata si toglie e si può rimettere.
+    async eliminaVelocita(id, eliminata = true) {
+      return exclusive(async () => {
+        const x = await backend.get('kv', id);
+        if (x?.tipo !== TIPO_VELOCITA) return null;
+        const rec = { ...x, deletedAt: eliminata ? now() : null, updatedAt: now() };
+        await backend.put('kv', rec);
+        return rec;
       });
     },
     async listRecovery({ withDeleted = false } = {}) {

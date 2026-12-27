@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOGO, CATALOGO_MAP } from '../public/js/core/catalog.js';
 import { addDays } from '../public/js/core/dates.js';
-import { capisci, riconosci, risolvi, pronte, eserciziNominati } from '../public/js/core/richieste.js';
+import { ESEMPI, capisci, riconosci, risolvi, pronte, eserciziNominati } from '../public/js/core/richieste.js';
 
 const OGGI = '2026-03-04'; // mercoledì
 const pe = (id) => ({ id: `pe_${id}`, exerciseId: id, sets: 3, repsMin: 6, repsMax: 8 });
@@ -36,6 +36,12 @@ const FRASI = [
   ['mi sono annoiato di questa scheda', 'nuova', 'domanda'], ['fammi una scheda per la massa in 3 giorni', 'nuova', 'guidata'], ['la scheda è troppo facile', 'progressione', 'progressione'], ['vorrei migliorare in panca', 'progressione', 'progressione'], ['come posso migliorare il salto', 'obiettivo', 'domanda'],
   ['non voglio più fare i box jump', 'niente', 'niente'], ['non voglio più fare il leg curl', 'esercizio', 'esercizio'], ['togli i bicipiti', 'esercizio', 'esercizio'], ['tra dieci giorni ho i campionati', 'evento', 'nuovoEvento'], ['sono in vacanza la prossima settimana', 'via', 'settimana'],
   ['la stagione è finita', 'fase', 'domanda'], ['ricomincio dopo una pausa', 'rientro', 'domanda'], ['le sedute sono troppo lunghe', 'tempo', 'domanda'], ['da ora in poi ho un\'ora a seduta', 'tempo', 'tempoSempre'], ['questa settimana ho poco tempo', 'tempo', 'settimana'],
+  // 0.71: ciò che prima non si capiva o si capiva male
+  ['la palestra è chiusa', 'fermo', 'fermo'], ['ad agosto la palestra è chiusa per due settimane', 'fermo', 'fermo'], ['la palestra è chiusa domani', 'sposta', 'sposta'], ['sono malato', 'fermo', 'fermo'], ['ho l\'influenza, sto fermo una settimana', 'fermo', 'fermo'], ['sono stato malato una settimana', 'rientro', 'domanda'], ['parto per due settimane', 'fermo', 'fermo'], ['mi sono infortunato', 'fermo', 'fermo'], ['mi sono infortunato al ginocchio', 'fastidio', 'domanda'],
+  ['questa settimana sono senza bilanciere', 'palestra', 'palestra'], ['domani sono in un\'altra palestra con solo manubri', 'palestra', 'palestra'], ['non ho i manubri', 'palestra', 'palestra'], ['mi alleno in hotel', 'palestra', 'palestra'],
+  ['quanto carico metto nello stacco rumeno?', 'carico', 'carico'], ['recupero male dal campo', 'fresco', 'domanda'], ['recupero male', 'leggera', 'settimana'], ['più recupero tra le serie', 'recuperi', 'domanda'], ['recuperi più corti nel leg curl', 'recuperi', 'recuperi'],
+  ['meno serie di leg curl', 'serie', 'serie'], ['una serie in più di stacco rumeno', 'serie', 'serie'], ['stacco rumeno 5x5', 'schema', 'schema'], ['leg curl 3 serie da 12', 'schema', 'schema'], ['non riesco a fare le trazioni', 'facile', 'domanda'], ['vorrei qualcosa di più divertente', 'varieta', 'domanda'],
+  ['sposta lo stacco rumeno al giovedì', 'spostaEsercizio', 'spostaEsercizio'], ['troppi esercizi per le gambe', 'esercizio', 'domanda'], ['sostituisci il leg curl con il nordic', 'scambio', 'domanda'], ['metti la leg press al posto dello stacco rumeno', 'scambio', 'scambia'], ['sostituisci lo stacco rumeno con qualcosa di più facile', 'esercizio', 'esercizio'],
 ];
 test('ogni frase porta a una cosa sola: quella giusta', () => {
   const errori = [];
@@ -103,7 +109,7 @@ test('esercizi nominati: il più preciso vince, l\'attrezzo sceglie tra nomi sim
 });
 
 test('ogni strada finisce: domande con scelte vere, azioni conosciute, esercizi che esistono', () => {
-  const AZIONI = new Set(['crescere', 'gara', 'nuovoEvento', 'giorniScheda', 'settimana', 'guidata', 'esercizio', 'aggiungi', 'tempoOggi', 'tempoSempre', 'sposta', 'salta', 'progressione', 'migliora', 'blocco', 'profilo', 'claude']);
+  const AZIONI = new Set(['fermo', 'palestra', 'carico', 'scambia', 'serie', 'schema', 'recuperi', 'spostaEsercizio', 'crescere', 'gara', 'nuovoEvento', 'giorniScheda', 'settimana', 'guidata', 'esercizio', 'aggiungi', 'tempoOggi', 'tempoSempre', 'sposta', 'salta', 'progressione', 'migliora', 'blocco', 'profilo', 'claude']);
   const ids = new Set(sessions.flatMap((s) => s.exercises.map((x) => x.exerciseId)));
   const visita = (r, dove) => {
     if (r.tipo === 'azione') { assert.ok(AZIONI.has(r.azione), `${dove}: ${r.azione}`); if (r.azione === 'esercizio') assert.ok(ids.has(r.exId)); if (r.exId) assert.ok(CATALOGO_MAP.has(r.exId)); return; }
@@ -116,4 +122,14 @@ test('ogni strada finisce: domande con scelte vere, azioni conosciute, esercizi 
     for (const x of pronte({ ...stato, ...altro })) visita(x.esito, x.titolo);
   }
   assert.equal(risolvi({ id: 'sconosciuto' }, stato).tipo, 'niente');
+});
+
+test('gli esempi da toccare si capiscono tutti', () => { for (const t of ESEMPI) assert.notEqual(dopo(t).tipo, 'niente', t); });
+
+test('richieste precise: la data di fine, gli attrezzi, lo schema e la seduta di arrivo si leggono dalla frase', () => {
+  assert.equal(dopo('sono malato, sto fermo una settimana').al, addDays(OGGI, 6)); assert.equal(dopo('sono malato').al, ''); assert.equal(dopo('la palestra è chiusa questa settimana').al, '2026-03-08');
+  assert.deepEqual([dopo('ho solo i manubri').attrezzi, dopo('non c\'è il bilanciere').senza], [['manubri'], ['bilanciere']]);
+  const s = dopo('stacco rumeno 4x8-10'); assert.deepEqual([s.exId, s.sets, s.repsMin, s.repsMax], ['rdl', 4, 8, 10]); assert.equal(dopo('sposta lo stacco rumeno al giovedì').aSessionId, 'B');
+  const x = dopo('sostituisci il leg curl con la leg press'); assert.deepEqual([x.exId, x.aExId], ['leg_curl', 'leg_press']);
+  const d = dopo('la palestra non ha più il bilanciere, da ora in poi', { attrezzatura: ['bilanciere', 'manubri'] }); assert.deepEqual(d.scelte.map((k) => k.esito.azione), ['palestra', 'guidata']); assert.deepEqual(d.scelte[1].esito.patch.attrezzatura, ['manubri']);
 });

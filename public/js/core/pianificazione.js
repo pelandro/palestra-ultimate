@@ -5,6 +5,7 @@
 // Le sedute non svolte NON si accumulano: si propone sempre e solo la prossima.
 import { isoWeekday, eachDay, addDays } from './dates.js';
 import { periodiEffettivi } from './blocco.js';
+import { fermoIl } from './fermo.js';
 
 // Periodi in cui una scheda è stata quella attuale: [{start, end|null}].
 export function inPeriod(periods, date) {
@@ -32,14 +33,14 @@ export function sedutaPrevista(programs, occ) {
   return occ.seduta || programs.find((x) => x.id === occ.programId)?.versions?.find((v) => v.id === occ.versionId)?.sessions?.find((s) => s.id === occ.sessionId) || null;
 }
 
-// programs: [{id, name, planPeriods, versions:[...], settimane:[...]}]
+// programs: [{id, name, planPeriods, versions:[...], settimane:[...], ferme:[...]}]. Nei giorni in cui si è fermi (core/fermo.js) non si prevede nulla.
 export function occurrences(programs, from, to) {
   const out = [];
   for (const p of programs) {
     if (!p.planPeriods?.length || !p.versions?.length) continue;
     const periodi = periodiEffettivi(p); // dopo la data di chiusura la scheda non prevede più sedute
     for (const date of eachDay(from, to)) {
-      if (!inPeriod(periodi, date)) continue;
+      if (!inPeriod(periodi, date) || fermoIl(p.ferme, date)) continue;
       const sett = settimanaDel(p, date);
       const v = sett ? { id: sett.versionId, sessions: sett.sessions } : versionAt(p.versions, date);
       const wd = isoWeekday(date);

@@ -9,7 +9,10 @@ struct Radice: View {
         Group {
             switch regia.fase {
             case .avvio: Color.fondo.ignoresSafeArea()
-            case .passaggio: Attesa(titolo: "Porto qui i tuoi dati", testo: "Li copio dalla versione precedente e controllo che ci siano tutti. Quelli di prima restano dove sono.")
+            case .passaggio:
+                Attesa(
+                    titolo: "Porto qui i tuoi dati",
+                    testo: "Li copio dalla versione precedente e controllo che ci siano tutti. Quelli di prima restano dove sono.")
             case .guasto(let t): Guasto(testo: t)
             case .pronta: schede
             }
@@ -42,22 +45,70 @@ private struct Attesa: View {
     let titolo: String
     let testo: String
     var body: some View {
-        VStack(spacing: 14) { ProgressView().controlSize(.large); Text(titolo).font(.title2.weight(.bold)); Text(testo).foregroundStyle(Color.testo2) }
-            .multilineTextAlignment(.center).padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.fondo)
+        VStack(spacing: 14) {
+            ProgressView().controlSize(.large); Text(titolo).font(.title2.weight(.bold)); Text(testo).foregroundStyle(Color.testo2)
+        }
+        .multilineTextAlignment(.center).padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.fondo)
     }
 }
 
 private struct Guasto: View {
     let testo: String
     @Environment(Regia.self) private var regia
+    @State private var conferma: String?
+    @State private var errore: String?
+
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 44)).foregroundStyle(Color.parziale)
-            Text("Qualcosa non va").font(.title2.weight(.bold)); Text(testo).foregroundStyle(Color.testo2)
-            Button("Continua senza i dati di prima") { Task { await regia.continuaSenza() } }.buttonStyle(StilePulsante(stile: "secondario")).padding(.top, 12)
-            Text("Non si cancella nulla: potrai importare un backup da Profilo → Dati e backup.").font(.footnote).foregroundStyle(Color.testo2)
+        ScrollView {
+            VStack(spacing: 14) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 44)).foregroundStyle(Color.parziale).accessibilityHidden(true)
+                Text("Qualcosa non va").font(.title2.weight(.bold)); Text(testo).foregroundStyle(Color.testo2)
+                if regia.archivioRotto {
+                    recupero
+                } else if regia.archivio != nil {
+                    Button("Continua senza i dati di prima") { Task { await regia.continuaSenza() } }.buttonStyle(StilePulsante(stile: "secondario")).padding(
+                        .top, 12)
+                    Text("Non si cancella nulla: potrai importare un backup da Profilo → Backup e dati.").font(.footnote).foregroundStyle(Color.testo2)
+                } else {
+                    Button("Riprova") { Task { await regia.riprova() } }.buttonStyle(StilePulsante(stile: "principale")).padding(.top, 12)
+                }
+            }
+            .multilineTextAlignment(.center).padding(32).frame(maxWidth: .infinity)
         }
-        .multilineTextAlignment(.center).padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.fondo)
+        .defaultScrollAnchor(.center).background(Color.fondo)
+        .alert("Ripartire senza dati?", isPresented: Binding(get: { conferma != nil }, set: { if !$0 { conferma = nil } })) {
+            Button("Indietro", role: .cancel) {}
+            Button("Riparti da vuoto") { riparti(da: nil) }
+        } message: {
+            Text("L'archivio di adesso resta da parte sul telefono, ma l'app si apre vuota. Prima conviene esportarlo.")
+        }
+    }
+
+    @ViewBuilder private var recupero: some View {
+        let copia = regia.ultimaCopia
+        VStack(spacing: 10) {
+            Button("Riprova") { Task { await regia.riprova() } }.buttonStyle(StilePulsante(stile: copia == nil ? "principale" : "secondario"))
+            if let copia {
+                Button("Riprendi dalla copia del \(giorno(copia))") { riparti(da: copia) }.buttonStyle(StilePulsante(stile: "principale"))
+                Text("È l'ultima copia automatica. Ciò che hai registrato dopo non c'è, ma l'archivio di adesso resta da parte.").font(.footnote)
+                    .foregroundStyle(Color.testo2)
+            }
+            Button("Salva altrove l'archivio") { Task { _ = await Finestre.condividi(regia.partiArchivio) } }.buttonStyle(StilePulsante(stile: "secondario"))
+            Button("Riparti da vuoto") { conferma = "si" }.buttonStyle(StilePulsante(stile: "testo"))
+            if let errore { Text(errore).font(.footnote.weight(.semibold)).foregroundStyle(Color.pericolo) }
+        }
+        .padding(.top, 12)
+    }
+    private func riparti(da copia: String?) {
+        Task {
+            if !(await regia.ricomincia(da: copia)) {
+                errore = "Non ci sono riuscito e non ho cambiato nulla. Controlla che sul telefono ci sia spazio, poi riprova."
+            }
+        }
+    }
+    private func giorno(_ nome: String) -> String {
+        let d = String(nome.dropFirst("palestra-backup-".count).dropLast(".json".count))
+        return Quando.giorni.date(from: d).map { $0.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "it"))) } ?? d
     }
 }
 
@@ -83,13 +134,25 @@ private struct StrisciaSeduta: View {
     @Environment(\.openURL) private var apri
     @Environment(Regia.self) private var regia
     var body: some View {
-        Button { if let id = v["id"].testo { regia.collegamento(URL(string: "palestra://seduta/\(id)")!) } } label: {
+        Button {
+            if let id = v["id"].testo { regia.collegamento(URL(string: "palestra://seduta/\(id)")!) }
+        } label: {
             HStack(spacing: 12) {
                 Image(systemName: "dumbbell.fill").foregroundStyle(Color.gym)
-                VStack(alignment: .leading, spacing: 0) { Text(v["nome"].testo ?? "Seduta").font(.subheadline.weight(.semibold)).lineLimit(1); Text("Seduta in corso").font(.footnote).foregroundStyle(Color.testo2) }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(v["nome"].testo ?? "Seduta").font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("Seduta in corso").font(.footnote).foregroundStyle(Color.testo2)
+                }
                 Spacer()
-                if let f = v["fine"].data { TimelineView(.periodic(from: f, by: 0.5)) { x in let r = f.timeIntervalSince(x.date); Text(r > 0 ? Numeri.tempo(r.rounded(.up)) : "Vai!").font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit().foregroundStyle(r > 0 ? Color.testo : .positivo) } }
-                Text("Riprendi").font(.subheadline.weight(.bold)).foregroundStyle(Color.suLime).padding(.horizontal, 14).padding(.vertical, 8).background(Color.lime, in: Capsule())
+                if let f = v["fine"].data {
+                    TimelineView(.periodic(from: f, by: 0.5)) { x in
+                        let r = f.timeIntervalSince(x.date)
+                        Text(r > 0 ? Numeri.tempo(r.rounded(.up)) : "Vai!").font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit()
+                            .foregroundStyle(r > 0 ? Color.testo : .positivo)
+                    }
+                }
+                Text("Riprendi").font(.subheadline.weight(.bold)).foregroundStyle(Color.suLime).padding(.horizontal, 14).padding(.vertical, 8).background(
+                    Color.lime, in: Capsule())
             }
             .padding(.leading, 18).padding(.trailing, 8).frame(minHeight: 58).vetro()
         }

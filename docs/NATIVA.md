@@ -63,6 +63,35 @@ Non c'è, e l'app non finge di averla. Oggi il passaggio tra dispositivi è il b
 
 I record hanno già identificativo stabile e `updatedAt`, che servono a entrambe.
 
+### Aggiunte 0.70–0.73
+
+- `nativo('filmati', { esercizio, nome, analisi, kg, seduta, serie, subito })` apre la schermata «Filmati» (`App/Video/Tecnica.swift`; `analisi` = come si analizza, da `perIlTelefono` in `motore/movimento/profili.js`, assente se si può solo filmare; `subito` = direttamente la fotocamera) e risponde con quanti filmati ci sono; `filmati-conta` li conta soltanto. I file stanno in `Filmati/<esercizio>/<millisecondi>.mov` nella cartella dell'app (`Nucleo/Filmati.swift`), fuori dai backup. Fotocamera senza audio: niente permesso per il microfono e la musica non si ferma.
+- **Dalla schermata al motore** (0.75): `Regia.chiedi` chiama `Palestra.analisi(id, testo)` con `{ esercizio, misura, azione, valore }`; `motore/pagine/analisi.js` salva la misura, fa il comando (`sforzo`, `segna`, `applica`, `annulla`, `recupero`) e risponde con `{ tipo: 'esito', id, dati }`. Swift disegna soltanto: testi, pesi e soglie arrivano dal motore. Se il motore non c'è la risposta è vuota e restano i numeri.
+- `filmati-misure` { esercizio }: le velocità già misurate, solo numeri. Il motore le chiede al ritorno dalla schermata e aprendo «I tuoi dati» dell'esercizio, così nulla si perde se l'app viene chiusa in mezzo.
+- `garmin-qr` e `garmin-leggi-qr` (`App/Servizi/CodiceQR.swift`): il codice nasce sul telefono; il token non passa dal motore.
+- `cartella-scegli`, `cartella-togli`: la cartella in cui va anche la copia automatica.
+- `Regia.riassumi()`: i widget si ricalcolano quando si lascia la seduta, un secondo e mezzo dopo l'ultima modifica nelle altre schermate, e sempre uscendo dall'app. Mai a ogni «Fatta».
+- **Formattazione**: Swift con `swift-format format -i --configuration .swift-format`, JavaScript con Prettier e `motore/.prettierrc.json` (strumenti da usare a mano, non dipendenze). Dopo una passata sul motore il pacchetto minificato deve restare identico.
+
+### Analisi di un video (0.74–0.76)
+
+Bilanciere e corpo da un filmato, tutto sul telefono. Architettura, definizione di ogni misura, soglie, errori misurati, scelta del riconoscitore, licenze, piano di validazione: [`ANALISI_VIDEO.md`](ANALISI_VIDEO.md), **da leggere prima di toccarla**. Qui solo dove stanno le cose:
+
+| Pezzo | Dove |
+|---|---|
+| Schermate (fotocamera con guida, elenco, preparazione, risultati, video annotato) | `App/Video/` |
+| Dal filmato ai fotogrammi, e poi ai numeri | `App/Video/Misuratore.swift` |
+| Disco, scala, movimento, corpo, ripetizioni (Swift puro, si prova su Linux) | `Nucleo/Sources/Nucleo/Bilanciere`, `Movimento` |
+| Riconoscitore del corpo, sostituibile | `Nucleo/Sources/Visione` |
+| Profili degli esercizi, osservazioni, affidabilità, confronti | `motore/movimento/` |
+| Banco sui filmati con riferimento ottico | `Banco/prepara.py`, `Nucleo/Sources/BancoPosa`, flusso `posa.yml` |
+
+Accanto a ogni filmato `<millisecondi>.mov` stanno `<millisecondi>.json` (`SchedaRipresa`: inclinazione, diametro, carico, serie, vista, variante, misure, tempi) e `<millisecondi>.curve` (percorso e articolazioni per il disegno). Con «Tieni solo i risultati» resta senza il `.mov`. Nel diario vanno `vel-<momento>` (bilanciere) e `mov-<momento>` (corpo), solo numeri, nel backup.
+
+**Il disco ricordato.** Nella stessa seduta, se il disco proposto ha il centro entro un raggio da quello confermato nella serie prima e grandezza entro l'8%, la misura parte da sola con lo stesso diametro e lo dice, con «Cambia». Altrimenti si chiede.
+
+**Regole.** Si misura solo quando lo chiede l'utente. Una misura «scarsa» non entra nei confronti. I consigli stanno nelle regole, mai in Swift. Mai un massimale. Un cambio a inseguitore, analisi o corpo si prova con `swift test` e non deve peggiorare le tabelle di `ANALISI_VIDEO.md`. **Mai confrontata con un encoder, mai provata su un iPhone vero.**
+
 ## Che cosa c'è e quanto è provato
 
 Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `repo.js` usata dalla PWA è usata anche qui (`repo` è lo stesso). «Simulatore» vuol dire aperta e fotografata in scuro (le principali anche in chiaro e con il testo grande); «flusso» vuol dire percorsa con i tocchi, con il controllo del risultato.
@@ -77,6 +106,8 @@ Ogni via della PWA ha la sua schermata nativa e ogni operazione sui dati di `rep
 | Passaggio dei dati dall'involucro | flusso nel simulatore, con un archivio web inventato |
 | Widget, Comandi rapidi, Siri, tasto Azione | compilati, **non provati** |
 | Apple Salute, notifica di fine recupero, vibrazioni | compilati, **non provati** (servono un iPhone e i permessi) |
+| Filmati, confronto, analisi di bilanciere e corpo, consiglio in seduta e serie dopo | flussi nel simulatore con filmati costruiti di velocità nota (`testFilmati`, `testConsiglio`: `Prova.finta()` sta al posto della fotocamera, `Prova.posa` al posto di Vision) |
+| Fotocamera (240 fotogrammi al secondo), guida alla ripresa, codice QR | compilati, **non provati**: il simulatore non ha la fotocamera |
 | Garmin | richiesta al Worker provata con risposte inventate, **non** con l'account vero |
 | Firma, gruppo di app, caricamento | **non provati**: servono i secrets, si vede alla prima build TestFlight |
 

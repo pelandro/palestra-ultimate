@@ -20,7 +20,7 @@ targets:
     platform: iOS
     sources: [App, Condivisi]
     dependencies:
-      - package: Nucleo
+      - { package: Nucleo, products: [Nucleo, Visione] }
       - target: PalestraWidget
     info:
       path: generati/App-Info.plist
@@ -34,8 +34,11 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         UIFileSharingEnabled: true
         NSSupportsLiveActivities: true
+        NSCameraUsageDescription: Serve solo quando la usi tu, per leggere il codice QR del collegamento Garmin da un altro telefono o per registrare un video dei tuoi esercizi e analizzare movimento e velocità del bilanciere. I video si analizzano e restano sul telefono.
+        NSMotionUsageDescription: Durante una ripresa Palestra guarda se il telefono è dritto e fermo, per misurare meglio il movimento.
+        NSFaceIDUsageDescription: Protegge il codice QR del collegamento Garmin, che contiene la tua password del Worker.
         NSHealthShareUsageDescription: Se lo accendi in Profilo, Palestra legge il peso corporeo e gli allenamenti di corsa e Ultimate, per proporli senza riscriverli. I dati restano sul telefono.
-        NSHealthUpdateUsageDescription: Se lo accendi in Profilo, Palestra scrive in Salute l'allenamento di forza con inizio e fine, senza calorie stimate.
+        NSHealthUpdateUsageDescription: Se lo accendi in Profilo, Palestra scrive in Salute l'allenamento di forza con inizio e fine, senza calorie stimate, e se vuoi lo sforzo che hai scritto tu.
         UILaunchScreen: { UIColorName: Fondo }
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

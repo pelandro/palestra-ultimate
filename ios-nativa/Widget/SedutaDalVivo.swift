@@ -55,7 +55,7 @@ struct SedutaDalVivo: Widget {
                             Spacer(minLength: 8)
                             Text(etichetta(context)).font(.subheadline.weight(.semibold))
                                 .foregroundStyle(context.state.fine != nil ? Tinta.lime : .secondary)
-                                .layoutPriority(context.state.fine != nil ? 1 : 0) // «Recupero» e «Tocca a te» sempre per intero
+                                .layoutPriority(context.state.fine != nil ? 1 : 0)  // «Recupero» e «Tocca a te» sempre per intero
                         }
                         HStack(alignment: .firstTextBaseline) {
                             Text(context.state.dettaglio).fontWeight(.medium).minimumScaleFactor(0.75)
@@ -202,7 +202,7 @@ private struct BloccoSchermo: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) { // iOS taglia oltre i 160 punti: con i pulsanti ci si sta appena
+        VStack(alignment: .leading, spacing: 7) {  // iOS taglia oltre i 160 punti: con i pulsanti ci si sta appena
             HStack(alignment: .center, spacing: 12) {
                 Anello(stato: stato, recupero: recupero, spessore: 5, simbolo: 18)
                     .frame(width: 48, height: 48)
@@ -216,12 +216,12 @@ private struct BloccoSchermo: View {
                         Text(stato.esercizio).font(.system(.subheadline, design: .rounded).weight(.bold)).lineLimit(2).minimumScaleFactor(0.85)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true) // altrimenti l'altezza dell'anello rimpicciolisce il nome
+                .fixedSize(horizontal: false, vertical: true)  // altrimenti l'altezza dell'anello rimpicciolisce il nome
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Tempo(stato: stato, recupero: recupero)
                     .font(.system(size: recupero ? 38 : 30, weight: .bold, design: .rounded))
                     .foregroundStyle(recupero ? Tinta.lime : .white)
-                    .frame(width: recupero ? 108 : 96, alignment: .trailing) // larghezza fissa: altrimenti divide lo spazio con il nome e si rimpicciolisce
+                    .frame(width: recupero ? 108 : 96, alignment: .trailing)  // larghezza fissa: altrimenti divide lo spazio con il nome e si rimpicciolisce
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(stato.dettaglio).fontWeight(.semibold).minimumScaleFactor(0.75)
@@ -252,12 +252,15 @@ private struct Pulsanti: View {
                 Button(intent: PiuRecupero()) { etichetta("+15 s") }.tint(.white.opacity(0.16)).accessibilityLabel("Aggiungi 15 secondi")
                 Button(intent: SaltaRecupero()) { etichetta("Salta") }.tint(.white.opacity(0.16)).accessibilityLabel("Salta il recupero")
             } else if stato.fatte < stato.previste {
-                Button(intent: SerieFatta()) { etichetta("Fatta", "checkmark").foregroundStyle(.black) }.tint(Tinta.lime).accessibilityLabel("Segna la serie fatta")
+                Button(intent: SerieFatta()) { etichetta("Fatta", "checkmark").foregroundStyle(.black) }.tint(Tinta.lime).accessibilityLabel(
+                    "Segna la serie fatta")
             }
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
     }
     private func etichetta(_ t: String, _ i: String? = nil) -> some View {
-        HStack(spacing: 5) { if let i { Image(systemName: i) }; Text(t) }.font(.subheadline.weight(.bold)).frame(maxWidth: .infinity, minHeight: 24)
+        HStack(spacing: 5) {
+            if let i { Image(systemName: i) }; Text(t)
+        }.font(.subheadline.weight(.bold)).frame(maxWidth: .infinity, minHeight: 24)
     }
 }

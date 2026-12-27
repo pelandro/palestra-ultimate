@@ -2,9 +2,15 @@ import SwiftUI
 
 /// I colori dell'app: gli stessi valori della PWA (public/css/app.css), con tema scuro e chiaro. Ogni colore ha un solo significato.
 extension Color {
-    init(esa: UInt32, _ alfa: Double = 1) { self.init(.sRGB, red: Double(esa >> 16 & 255) / 255, green: Double(esa >> 8 & 255) / 255, blue: Double(esa & 255) / 255, opacity: alfa) }
+    init(esa: UInt32, _ alfa: Double = 1) {
+        self.init(.sRGB, red: Double(esa >> 16 & 255) / 255, green: Double(esa >> 8 & 255) / 255, blue: Double(esa & 255) / 255, opacity: alfa)
+    }
     init(scuro: UInt32, chiaro: UInt32) {
-        self.init(uiColor: UIColor { t in let e = t.userInterfaceStyle == .dark ? scuro : chiaro; return UIColor(red: CGFloat(e >> 16 & 255) / 255, green: CGFloat(e >> 8 & 255) / 255, blue: CGFloat(e & 255) / 255, alpha: 1) })
+        self.init(
+            uiColor: UIColor { t in
+                let e = t.userInterfaceStyle == .dark ? scuro : chiaro
+                return UIColor(red: CGFloat(e >> 16 & 255) / 255, green: CGFloat(e >> 8 & 255) / 255, blue: CGFloat(e & 255) / 255, alpha: 1)
+            })
     }
 
     static let fondo = Color(scuro: 0x000000, chiaro: 0xF2F2F7)
@@ -97,11 +103,16 @@ extension View {
     func cartaPrincipale(_ c: Color = .luceGym) -> some View {
         padding(Misura.bordo).frame(maxWidth: .infinity, alignment: .leading).background {
             let f = RoundedRectangle(cornerRadius: Misura.principale, style: .continuous)
-            f.fill(Color.superficie).overlay(f.fill(LinearGradient(colors: [c.opacity(0.3), c.opacity(0.06)], startPoint: .topTrailing, endPoint: .bottomLeading)))
+            f.fill(Color.superficie).overlay(
+                f.fill(LinearGradient(colors: [c.opacity(0.3), c.opacity(0.06)], startPoint: .topTrailing, endPoint: .bottomLeading)))
         }
     }
     /// Vetro di sistema (iOS 26) per ciò che galleggia sopra il contenuto; prima di iOS 26 il materiale di sistema.
     @ViewBuilder func vetro(_ forma: some InsettableShape = Capsule()) -> some View {
-        if #available(iOS 26, *) { glassEffect(.regular, in: forma) } else { background(.regularMaterial, in: forma).overlay(forma.strokeBorder(Color.separa.opacity(0.4), lineWidth: 0.5)) }
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: forma)
+        } else {
+            background(.regularMaterial, in: forma).overlay(forma.strokeBorder(Color.separa.opacity(0.4), lineWidth: 0.5))
+        }
     }
 }

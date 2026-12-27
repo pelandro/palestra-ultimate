@@ -70,7 +70,7 @@ export function dayAgenda(data, plan, date) {
 // L'allenamento di campo previsto (dai giorni del profilo) in un giorno, se l'impostazione è accesa e non c'è già nulla.
 export function campoDelGiorno(data, date) {
   if (!data.settings?.campoInCalendario) return false;
-  return campoPrevisti({ giorni: data.profile?.giorniCampo, dal: data.settings.campoDal, pause: data.settings.campoPause, events: data.events, from: date, to: date }).length > 0;
+  return campoPrevisti({ giorni: data.profile?.giorniCampo, dal: data.settings.campoDal, pause: [...(data.settings.campoPause || []), ...(data.settings.ferme || [])], events: data.events, from: date, to: date }).length > 0;
 }
 
 // Un solo menu per l'allenamento previsto: fatto, saltato, o una pausa (vacanza, infortunio, fuori stagione).

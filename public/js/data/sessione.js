@@ -21,9 +21,9 @@ const SERIE_LIBERE = 3;
 // Contesto per proporre i carichi: prove di forza, calendario e impostazioni (si legge una volta per seduta). Con una scheda (`program`,
 // `version`, `exMap`) porta anche le sue decisioni, le stesse che si vedono in Oggi e in Progressione (core/contestoDecisione.js).
 export async function contestoCarichi(repo, workouts, date, { program = null, version = null, exMap = null } = {}) {
-  const [tests, events, settings, profilo, tempi] = await Promise.all([repo.listTests(), repo.listEvents(), repo.getSettings(), program ? repo.getProfile() : null, program ? repo.tempi() : null]);
+  const [tests, events, settings, profilo, tempi, velocita] = await Promise.all([repo.listTests(), repo.listEvents(), repo.getSettings(), program ? repo.getProfile() : null, program ? repo.tempi() : null, program ? repo.listVelocita() : []]);
   const fase = faseDelGiorno({ today: date, events, workouts: workouts.filter((w) => w.date <= date) });
-  return { tests, events, settings, date, fase, scheda: program && version && exMap ? contestoScheda({ program, version, workouts, exMap, events, settings, oggi: date, fase, profilo, ritmo: tempi.ritmo }) : null };
+  return { tests, events, settings, date, fase, scheda: program && version && exMap ? contestoScheda({ program, version, workouts, exMap, events, settings, oggi: date, fase, profilo, ritmo: tempi.ritmo, velocita }) : null };
 }
 
 // Che cosa propone l'app per questo esercizio, con il perché. NON si applica da solo: il carico di partenza resta l'ultimo
@@ -125,7 +125,7 @@ export async function anteprimaObiettivi(repo, { programId, versionId, sessionId
 }
 
 // `plannedDate`: giorno della seduta prevista che si sta svolgendo (resta collegato anche se poi si cambia la data).
-export async function startFromProgram(repo, programId, versionId, sessionId, { date = dateStr(), plannedDate = null, plannedSessionId = null, fuoriProgramma = false, alleggerita = false, settimana = null, now = new Date().toISOString() } = {}) {
+export async function startFromProgram(repo, programId, versionId, sessionId, { date = dateStr(), plannedDate = null, plannedSessionId = null, fuoriProgramma = false, alleggerita = false, adattamento = null, settimana = null, now = new Date().toISOString() } = {}) {
   const version = await repo.getVersion(versionId);
   const session = await sedutaDaFare(repo, version, sessionId, settimana);
   if (!session) throw new Error('Seduta non trovata nella scheda');
@@ -135,7 +135,7 @@ export async function startFromProgram(repo, programId, versionId, sessionId, { 
   const ctx = await contestoCarichi(repo, workouts, date, { program, version, exMap: exercises });
   const w = { ...emptyWorkout({ date, name: session.name, source: { programId, versionId, sessionId, programName: program?.name || '' } }, now), plannedDate, ...(plannedSessionId ? { plannedSessionId } : {}), ...(fuoriProgramma ? { fuoriProgramma: true } : {}) };
   const locale = typeof alleggerita === 'function' ? alleggerita(session, exercises) : alleggerita === 'salti' ? sedutaPochiSalti(session, exercises) : alleggerita ? sedutaAlleggerita(session, exercises) : session;
-  if (alleggerita || settimana) w.adattamento = settimana ? 'settimana' : 'meno-serie';
+  if (alleggerita || settimana) w.adattamento = settimana ? 'settimana' : adattamento || 'meno-serie';
   for (const pe of locale.exercises) {
     const ex = exercises.get(pe.exerciseId);
     if (!ex) continue;

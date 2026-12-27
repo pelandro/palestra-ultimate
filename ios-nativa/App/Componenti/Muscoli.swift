@@ -5,18 +5,21 @@ import Nucleo
 /// È un aiuto per gli occhi: i nomi dei muscoli sono sempre scritti accanto, quindi per VoiceOver è nascosta.
 enum Figure {
     struct Forma { let muscolo: String?; let spalla: String?; let centro: Bool; let path: Path }
-    static let dati: Json = Bundle.main.url(forResource: "figure", withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { try? Json(leggi: $0) } ?? .nullo
+    static let dati: Json =
+        Bundle.main.url(forResource: "figure", withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { try? Json(leggi: $0) }
+        ?? .nullo
     static let corpo = forme("corpo"), davanti = forme("davanti"), dietro = forme("dietro")
     static let specchio = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 100, ty: 0)
 
     private static func forme(_ n: String) -> [Forma] {
         dati[n].lista.map { f in
             let a = f["a"]; func v(_ k: String) -> CGFloat { CGFloat(a[k].numero ?? 0) }
-            let p: Path = switch f["e"].testo {
-            case "ellipse": Path(ellipseIn: CGRect(x: v("cx") - v("rx"), y: v("cy") - v("ry"), width: 2 * v("rx"), height: 2 * v("ry")))
-            case "rect": Path(roundedRect: CGRect(x: v("x"), y: v("y"), width: v("width"), height: v("height")), cornerRadius: v("rx"))
-            default: tracciato(f["d"].testo ?? "")
-            }
+            let p: Path =
+                switch f["e"].testo {
+                case "ellipse": Path(ellipseIn: CGRect(x: v("cx") - v("rx"), y: v("cy") - v("ry"), width: 2 * v("rx"), height: 2 * v("ry")))
+                case "rect": Path(roundedRect: CGRect(x: v("x"), y: v("y"), width: v("width"), height: v("height")), cornerRadius: v("rx"))
+                default: tracciato(f["d"].testo ?? "")
+                }
             return Forma(muscolo: f["m"].testo, spalla: f["spalla"].testo, centro: f["centro"].acceso, path: p)
         }
     }
@@ -27,7 +30,10 @@ enum Figure {
             switch c {
             case "M": if n.count >= 2 { p.move(to: CGPoint(x: n[0], y: n[1])) }
             case "L": for i in stride(from: 0, to: n.count - 1, by: 2) { p.addLine(to: CGPoint(x: n[i], y: n[i + 1])) }
-            case "C": for i in stride(from: 0, to: n.count - 5, by: 6) { p.addCurve(to: CGPoint(x: n[i + 4], y: n[i + 5]), control1: CGPoint(x: n[i], y: n[i + 1]), control2: CGPoint(x: n[i + 2], y: n[i + 3])) }
+            case "C":
+                for i in stride(from: 0, to: n.count - 5, by: 6) {
+                    p.addCurve(to: CGPoint(x: n[i + 4], y: n[i + 5]), control1: CGPoint(x: n[i], y: n[i + 1]), control2: CGPoint(x: n[i + 2], y: n[i + 3]))
+                }
             case "Z": p.closeSubpath()
             default: break
             }
@@ -106,8 +112,13 @@ struct Miniatura: View {
         let r = m["muscolo"].testo.map { Figure.dati["ritagli"][$0].lista } ?? []
         if r.count == 4, let x = r[1].numero, let y = r[2].numero, let l = r[3].numero {
             let accesi = Set(m["accesi"].testi)
-            Sagoma(dietro: m["dietro"].acceso || r[0] == "dietro", acceso: { accesi.contains($0.muscolo ?? "") ? 3 : 0 }, ritaglio: CGRect(x: x, y: y, width: l, height: l))
-                .frame(width: min(lato, 50), height: min(lato, 50)).background(Color.luceGym.opacity(0.14), in: Circle()).clipShape(Circle())
-        } else { Tondo(icona: Simboli.categorie[m["categoria"].testo ?? ""] ?? "schede", tinta: "gym") }
+            Sagoma(
+                dietro: m["dietro"].acceso || r[0] == "dietro", acceso: { accesi.contains($0.muscolo ?? "") ? 3 : 0 },
+                ritaglio: CGRect(x: x, y: y, width: l, height: l)
+            )
+            .frame(width: min(lato, 50), height: min(lato, 50)).background(Color.luceGym.opacity(0.14), in: Circle()).clipShape(Circle())
+        } else {
+            Tondo(icona: Simboli.categorie[m["categoria"].testo ?? ""] ?? "schede", tinta: "gym")
+        }
     }
 }

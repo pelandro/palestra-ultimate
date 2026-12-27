@@ -32,8 +32,8 @@ const stessaDose = (a, b) => !!a && !!b && DOSE.every((k) => (a[k] ?? null) === 
 // Restituisce {decisioni, fase, interventi, esiti, faticaDiffusa, decidi(pe, sessionId, ex)}: `decidi` serve alla seduta, dove la prescrizione
 // può essere diversa da quella della scheda (settimana modificata, meno serie): se è uguale, la risposta è la stessa delle altre schermate.
 // `profilo` e `ritmo` (0.68): con il tempo della seduta e la stagione una serie in più si propone solo se c'è posto, e in stagione restare
-// uguali è normale.
-export function contestoScheda({ program, version = versioneAttiva(program), workouts = [], exMap, events = [], settings = {}, oggi, fase = null, profilo = null, ritmo = 1 }) {
+// uguali è normale. `velocita` (0.75): le misure del bilanciere, da passare in ogni schermata che decide.
+export function contestoScheda({ program, version = versioneAttiva(program), workouts = [], exMap, events = [], settings = {}, oggi, fase = null, profilo = null, ritmo = 1, velocita = [] }) {
   const fino = workouts.filter((w) => w.date <= oggi);
   const f = fase || faseDelGiorno({ today: oggi, events, workouts: fino });
   const interventi = interventiDi(program);
@@ -62,12 +62,12 @@ export function contestoScheda({ program, version = versioneAttiva(program), wor
     if (pieno) m.set('serie', pieno);
     return m;
   };
-  const { decisioni, faticaDiffusa } = version ? revisioneConContesto({ daSaltare, mantiene, ...(fermarsiVaBene ? { tettoSalti: p('plio.contattiSettimanaMin') } : {}), tenuti, version, programId, exMap, workouts: fino, fase: f, oggi, interventi, passo }) : { decisioni: [], faticaDiffusa: false };
+  const { decisioni, faticaDiffusa } = version ? revisioneConContesto({ daSaltare, mantiene, velocita, ...(fermarsiVaBene ? { tettoSalti: p('plio.contattiSettimanaMin') } : {}), tenuti, version, programId, exMap, workouts: fino, fase: f, oggi, interventi, passo }) : { decisioni: [], faticaDiffusa: false };
   const decidi = (pe, sessionId, ex = exMap.get(pe.exerciseId)) => {
     const originale = version?.sessions.find((s) => s.id === sessionId)?.exercises.find((x) => x.id === pe.id);
     if (stessaDose(originale, pe)) return decisioni.find((d) => d.peId === pe.id && d.sessionId === sessionId) || null;
     const separa = !!version?.sessions.some((altra) => altra.id !== sessionId && altra.exercises?.some((x) => x.exerciseId === pe.exerciseId));
-    return valutaEsercizio({ pe, ex, workouts: storicoPerSeduta(fino, { programId, sessionId, separa }), tutti: fino, oggi, interventi, faticaDiffusa, fase: f, tieni: tenuti.has(pe.id), passo: passo(ex), exMap, salta: daSaltare(pe.exerciseId, pe), mantiene: mantiene(ex) });
+    return valutaEsercizio({ pe, ex, workouts: storicoPerSeduta(fino, { programId, sessionId, separa }), tutti: fino, oggi, interventi, faticaDiffusa, fase: f, tieni: tenuti.has(pe.id), passo: passo(ex), exMap, salta: daSaltare(pe.exerciseId, pe), mantiene: mantiene(ex), velocita });
   };
   return { version, decisioni, fase: f, interventi, esiti, faticaDiffusa, decidi, postoPer };
 }
