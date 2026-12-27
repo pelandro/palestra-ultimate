@@ -61,7 +61,7 @@ struct Blocco: View {
         case "suggerimento": Suggerimento(b: b)
         case "settimana": Settimana(b: b)
         case "mese": Mese(b: b)
-        case "scorciatoie": Scorciatoie(voci: b["voci"].voci)
+        case "scorciatoie": ComandiAffiancati(voci: b["voci"].voci)
         default: EmptyView()
         }
     }
@@ -246,7 +246,7 @@ struct Chips: View {
 }
 
 /// Comandi brevi affiancati: icona sopra il nome, larghi uguali. Con il testo grande diventano righe.
-struct Scorciatoie: View {
+struct ComandiAffiancati: View {
     let voci: [Voce]
     @Environment(\.tocca) private var tocca
     @Environment(\.dynamicTypeSize) private var testo

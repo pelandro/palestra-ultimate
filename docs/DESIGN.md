@@ -321,3 +321,21 @@ Tre regole: **ogni pannello sta in una schermata, la stessa cosa si fa sempre ne
 - **Icone piene** (`icon(nome, classe, { piena: true })`): dentro i tondi, nelle intestazioni e nella voce attiva della barra; a contorno nei menu e nei comandi. Tondi `t-*` per gli argomenti, quadrati pieni `q-*` solo in Profilo e nelle sue pagine.
 - **Forme**: card 26, pannelli 30, campi 16, pulsanti a capsula. «Indietro» è solo la freccia nel cerchio di vetro (il nome accessibile resta).
 - **Schermata di blocco e Dynamic Island** (`RecuperoWidget.swift`): anello a sinistra, che cosa fare al centro, tempo a destra, una capsula per serie sotto (fino a 30 serie, poi una barra). In recupero l'anello si svuota da solo, altrimenti mostra le serie fatte. Nessun pulsante. A recupero finito la vista scade e passa a «Tocca a te», ma il momento lo sceglie iOS (nel simulatore non accade): perciò anche «0:00» con l'anello vuoto deve restare chiaro. **Per vederla davvero** senza un iPhone: flusso «App iOS (TestFlight)» con «anteprima» acceso (`ios-app/anteprima`), che la fotografa nel simulatore.
+
+## Revisione 0.69.0 (app nativa)
+
+Vale solo per `ios-nativa/` e **sopra le sezioni più vecchie**. Il principio: *prima il dato o l'azione del momento, poi il resto; la stessa cosa sempre nello stesso posto*.
+
+**Misure** (`Misura` in `Tema/Colori.swift`, mai numeri sparsi): bordo della pagina 16, tra i blocchi 12, prima di una sezione 14 in più, raggio delle card 22 e della card principale 28, interno 14, tocco minimo 44.
+
+**Un contenitore per gruppo.** Righe che si leggono insieme stanno in una card sola con i divisori: righe apribili consecutive (`Apribili`), giorni della settimana, esercizi chiusi della seduta. Una card per ogni riga allunga la pagina e fa sembrare tutto ugualmente importante.
+
+**Livelli di scelta.** Le schede della pagina sono un controllo segmentato; il periodo da guardare è `periodo(…)`, capsule leggere in una riga che scorre; mai due controlli segmentati uno sotto l'altro. Le scelte di un modulo con parole simili stanno in `chips(…, { forma: 'griglia' })`.
+
+**Comandi.** Azioni brevi e affiancate con `scorciatoie`; «aggiungi» in alto a destra; la decisione di una pagina lunga (Avanti, Approva, Mostra) in `fondo`, sotto il pollice. Un solo pulsante principale.
+
+**Barra delle schede**: sempre intera (`BarraFissa`), scelta dell'utente.
+
+**Seduta.** L'avanzamento è una barra sottile sotto il titolo (`TitoloSeduta`), non nel contenuto. L'ultima volta sta nella riga della serie, allineata a destra; con il testo molto grande, a seduta chiusa o se l'altra volta le serie erano di più torna una riga sola. Il pannello ha una riga di comandi: «⋯», eventuale conto alla rovescia, «Fatta». Dietro «⋯» stanno fatica, lati diversi, copia, nota, qualità, disagio e «Togli». La fatica resta aperta da sola se la serie prima l'aveva. Nessuna riga compare o sparisce mentre si toccano «−» e «+».
+
+**Avvisi.** Il colore d'attenzione solo quando c'è qualcosa da fare o da cui guardarsi; un dato che manca è un'informazione.

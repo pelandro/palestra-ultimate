@@ -34,8 +34,8 @@ export async function comEAndata(ctx, { id, q = {} }) {
   const uguali = rec.orologio.length > 1 && rec.orologio.every((o) => o.giorni === rec.orologio[0].giorni);
   const senza = rec.orologio.filter((o) => o.confronto.stato !== 'confronto').length;
   return { ...base, blocchi: [
+    B.periodo([['tutto', 'Tutto'], ['8', '8 settimane'], ['4', '4 settimane']], st.s, (v) => { st.s = v; ctx.render(); }),
     { ...B.testo('Descrive ciò che hai registrato, senza voti né cause.', 'secondario'), titolo: 'Com\'è andata', info: [`La scheda è stata seguita dal ${formatDate(intero.from)} al ${formatDate(intero.to)}. Il resoconto descrive ciò che hai registrato: non dà voti e non dice perché le cose sono andate così. Il riscaldamento non conta e i dati mancanti non si stimano.`] },
-    B.segmenti([['tutto', 'Tutto'], ['8', '8 settimane'], ['4', '4 settimane']], st.s, (v) => { st.s = v; ctx.render(); }, 'Periodo'),
     B.scheda(B.testata('schede', 'Sedute', { tinta: 'gym', quando: `${formatShort(r.periodo.from)} – ${formatShort(r.periodo.to)}` }), B.misure(B.misura(n === 1 ? 'seduta svolta' : 'sedute svolte', n)),
       B.testo(unisci(s.previste ? `${s.previsteSvolte} delle ${s.previste} previste (${s.costanzaPct}%)` : null, s.parziali ? `${s.parziali} parziali` : null, s.saltate ? `${s.saltate} saltate` : null, s.fuoriScheda ? `${s.fuoriScheda} fuori scheda` : null, s.allaSettimana ? `${fmtN(s.allaSettimana)} a settimana` : null))),
     r.vuoto ? null : B.scheda({ ...B.testata('progressi', 'Volume', { tinta: 'volume' }), info: ['Serie di lavoro svolte (riscaldamento escluso; nei lavori unilaterali per lato).'] },
@@ -110,7 +110,7 @@ export async function confronto(ctx, { q = {} }) {
       B.testo(validi.length ? 'Prova con un periodo in cui hai sedute in tutti e due:' : 'Servono sedute svolte in entrambi i periodi: dopo qualche settimana di allenamento potrai confrontarli.'), validi.length ? B.bottoni(validi.map((n) => B.bottone(`${n} settimane`, () => { st.modo = n; ctx.render(); }, { piccolo: true }))) : null)] };
   }
   const gruppi = res.gruppi.filter((g) => g.righe.length);
-  return { titolo: 'Confronto', blocchi: [...testa, res.avvisi.length ? { ...B.avviso('attenzione', res.avvisi.join(' '), { tono: 'attenzione' }) } : null,
+  return { titolo: 'Confronto', blocchi: [...testa, res.avvisi.length ? B.avviso('info', res.avvisi.join(' ')) : null,
     ...gruppi.map((g) => B.sezione(g.titolo, { info: g.nota }, conResto(ctx, g.titolo, g.righe.map((r) => rigaConfronto(r, tipi)), 'Mostra tutti', 3))), gruppi.length ? null : B.avviso('info', 'Nessun dato da confrontare in questi periodi.'),
     { ...B.testo('Descrive ciò che hai registrato, non le cause.'), titolo: 'Come leggere il confronto', info: ['Le differenze descrivono quello che hai registrato: non dicono quale causa le abbia prodotte (la stagione, gli impegni, la scheda, il caso). Più volume o più carico non sono di per sé «meglio». Solo i test hanno un verso, e si confrontano solo con lo stesso protocollo.'] }] };
 }
