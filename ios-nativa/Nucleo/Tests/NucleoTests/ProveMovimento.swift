@@ -323,6 +323,14 @@ final class ProveMovimento: XCTestCase {
         }
         XCTAssertEqual(guida(squat, .lato, [coperte]), .nonDiLato); XCTAssertEqual(guida(dietro, .lato, [coperte]), .pronto)
         XCTAssertEqual(guida(dietro, .lato, [sguardo(mezzo)]), .nonDiLato)
+        // il disco copre spalle o piedi: non è il telefono da spostare, se il loro posto è nell'immagine
+        var viso = Omino(); viso.viso = true; dietro.attrezzo = .disco
+        func senza(_ q: [PuntoCorpo], giu: Double = 0.9) -> Posa { sguardo(viso, giu: giu) { p in for k in q { p.punti[k]?.fiducia = 0.05 } } }
+        let spalle = senza([.spallaS, .spallaD]), piedi = senza([.cavigliaS, .cavigliaD]); var terra = squat; terra.attrezzo = .disco;
+        terra.parteDalBasso = true
+        XCTAssertEqual(guida(dietro, .lato, [spalle]), .pronto); XCTAssertEqual(guida(squat, .lato, [spalle]), .manca("spalle"))
+        XCTAssertEqual(guida(terra, .lato, [piedi]), .pronto); XCTAssertEqual(guida(squat, .lato, [piedi]), .manca("piedi"))
+        XCTAssertEqual(guida(terra, .lato, [senza([.cavigliaS, .cavigliaD], giu: 1.05)]), .manca("piedi"), "i piedi sono fuori, non coperti")
         // un attimo perso non fa cambiare idea; alla panca con il bilanciere basta il disco
         var g = GuidaRipresa();
         for i in 0..<8 {

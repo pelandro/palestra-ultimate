@@ -45,8 +45,22 @@ public struct GuidaRipresa: Sendable {
             guard let q = PuntoCorpo(nome, c).flatMap({ p[$0] }) else { return false }
             return q.fiducia >= TracciaCorpo.fiduciaMinima && q.x > 0.01 && q.x < 0.99 && q.y > 0.01 && q.y < 0.985
         }
+        // il disco sta davanti a chi si allena: ciò che copre non si vede, ma se nell'immagine c'è il suo posto il telefono è già dove deve stare
+        func coperto(_ p: Posa, _ nome: String) -> Bool {
+            guard profilo.attrezzo == .disco, vista == .lato else { return false }
+            if nome == "spalla", profilo.suSpalle == true { return [p[.naso], p[.collo]].contains { ($0?.fiducia ?? 0) >= TracciaCorpo.fiduciaMinima } }
+            guard nome == "caviglia", profilo.parteDalBasso else { return false }
+            return (["S", "D"] as [Character]).contains { c in
+                guard visto(p, "ginocchio", c), visto(p, "anca", c), let k = PuntoCorpo("ginocchio", c).flatMap({ p[$0] }),
+                    let a = PuntoCorpo("anca", c).flatMap({ p[$0] })
+                else { return false }
+                return k.y + hypot((k.x - a.x) * forma, k.y - a.y) < 0.985  // la gamba è lunga quasi quanto la coscia
+            }
+        }
         for nome in serve {
-            let c = mie.filter { p in vista == .fronte ? visto(p, nome, "S") && visto(p, nome, "D") : visto(p, nome, "S") || visto(p, nome, "D") }.count
+            let c = mie.filter { p in
+                vista == .fronte ? visto(p, nome, "S") && visto(p, nome, "D") : visto(p, nome, "S") || visto(p, nome, "D") || coperto(p, nome)
+            }.count
             if !si(c) { return .manca(Self.parti[nome] ?? nome) }
         }
         let h = Segnale.mediana(mie.map(alta)) ?? 0; if h < 0.35 { return .lontano }; if h > 0.88 { return .vicino }
