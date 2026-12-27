@@ -3,7 +3,7 @@ import Nucleo
 import SwiftUI
 
 /// Una ripetizione nel tempo del filmato: da quando comincia a scendere a quando ha finito di salire.
-struct Tratto: Equatable, Identifiable {
+struct TrattoVideo: Equatable, Identifiable {
     let dal: Double, inizio: Double, fine: Double
     var id: Double { inizio }
 }
@@ -33,7 +33,7 @@ struct CurvaVideo: Equatable, Identifiable {
 /// tutto: video, disegno e grafico.
 struct VideoAnalizzato: View {
     @ObservedObject var l: Lettore
-    let dati: CurveRipresa, tratti: [Tratto], curve: [CurvaVideo], arrotonda: Double, vista: CGSize
+    let dati: CurveRipresa, tratti: [TrattoVideo], curve: [CurvaVideo], arrotonda: Double, vista: CGSize
     /// Falso se si sono tenuti solo i risultati: resta il grafico.
     let video: Bool
     @Binding var scelta: Double?
@@ -45,7 +45,7 @@ struct VideoAnalizzato: View {
     private var haCorpo: Bool { dati.corpo.map { !$0.punti.isEmpty } ?? false }
     private var haPercorso: Bool { dati.percorso?.isEmpty == false }
     private var ora: CurvaVideo? { curve.first { $0.id == quale } ?? curve.first }
-    private var tratto: Tratto? { tratti.first { $0.inizio == scelta } }
+    private var tratto: TrattoVideo? { tratti.first { $0.inizio == scelta } }
     private static let ritmi: [(Float, String, String)] = [(1, "1×", "normale"), (0.5, "½×", "metà"), (0.25, "¼×", "un quarto"), (0.125, "⅛×", "un ottavo")]
 
     var body: some View {
@@ -106,7 +106,7 @@ struct VideoAnalizzato: View {
             }
         }.scrollIndicators(.hidden).accessibilityLabel("Quale ripetizione")
     }
-    private func scegli(_ t: Tratto?) { withAnimation(.snappy(duration: 0.2)) { scelta = t?.inizio } }
+    private func scegli(_ t: TrattoVideo?) { withAnimation(.snappy(duration: 0.2)) { scelta = t?.inizio } }
 
     // ---- la curva
     private func grafico(_ c: CurvaVideo) -> some View {
@@ -142,7 +142,7 @@ struct VideoAnalizzato: View {
     }
     /// Si ridisegna solo quando cambiano i dati: la linea che scorre sta in un livello a parte.
     private struct Grafico: View, Equatable {
-        let curva: CurvaVideo, tratti: [Tratto], dominio: ClosedRange<Double>, l: Lettore, video: Bool
+        let curva: CurvaVideo, tratti: [TrattoVideo], dominio: ClosedRange<Double>, l: Lettore, video: Bool
         nonisolated static func == (a: Grafico, b: Grafico) -> Bool {
             a.curva == b.curva && a.tratti == b.tratti && a.dominio == b.dominio && a.video == b.video
         }
@@ -209,7 +209,8 @@ struct Gettone: View {
 
 /// Ciò che si disegna sopra il video. Segue l'istante esatto del fotogramma, anche al rallentatore.
 private struct Sopra: View {
-    let l: Lettore, tempo: Double, dati: CurveRipresa, tratti: [Tratto], scelto: Tratto?, corpo: Bool, percorso: Bool, angoli: [String], arrotonda: Double
+    let l: Lettore, tempo: Double, dati: CurveRipresa, tratti: [TrattoVideo], scelto: TrattoVideo?, corpo: Bool, percorso: Bool, angoli: [String],
+        arrotonda: Double
     private static let lime = Color(esa: 0xC7F33C)
     var body: some View {
         TimelineView(.animation(paused: !l.va)) { _ in

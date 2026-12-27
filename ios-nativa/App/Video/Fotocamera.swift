@@ -20,9 +20,9 @@ struct Fotocamera: View {
     @Environment(\.dismiss) private var chiudi
     @Environment(\.scenePhase) private var fase
     private var veloce: Bool { come != nil && analisi }
-    private var avviso: Avviso? {
+    private var avviso: AvvisoRipresa? {
         guard veloce, let come, c.inizio == nil, c.pronta else { return nil }
-        return Avviso.scegli(come: come, vista: vista, mosso: c.mosso, storto: c.storto, buio: c.buio, corpo: c.guida)
+        return AvvisoRipresa.scegli(come: come, vista: vista, mosso: c.mosso, storto: c.storto, buio: c.buio, corpo: c.guida)
     }
     var body: some View {
         ZStack {

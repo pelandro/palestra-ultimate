@@ -20,17 +20,17 @@ struct EsitoAnalisi: View {
     private enum Domanda: Identifiable { case soloRisultati, elimina; var id: Self { self } }
 
     /// Una ripetizione, con ciò che ne dicono il bilanciere e il corpo.
-    private struct Voce: Identifiable { let n: Int, tratto: Tratto, barra: Ripetizione?, corpo: RipetizioneCorpo?; var id: Double { tratto.inizio } }
+    private struct Voce: Identifiable { let n: Int, tratto: TrattoVideo, barra: Ripetizione?, corpo: RipetizioneCorpo?; var id: Double { tratto.inizio } }
     private var misura: MisuraBilanciere? { m.scheda.misura }
     private var voci: [Voce] {
         let corpo = m.scheda.corpo?.ripetizioni ?? []
         if let barra = misura?.ripetizioni {
             return barra.enumerated().map { i, r in
-                let t = Tratto(dal: r.inizio - (r.discesa ?? 0) - (r.sosta ?? 0), inizio: r.inizio, fine: r.fine)
+                let t = TrattoVideo(dal: r.inizio - (r.discesa ?? 0) - (r.sosta ?? 0), inizio: r.inizio, fine: r.fine)
                 return Voce(n: i + 1, tratto: t, barra: r, corpo: corpo.first { abs($0.inizio - r.inizio) < 0.02 })
             }
         }
-        return corpo.enumerated().map { i, r in Voce(n: i + 1, tratto: Tratto(dal: r.dal, inizio: r.inizio, fine: r.fine), barra: nil, corpo: r) }
+        return corpo.enumerated().map { i, r in Voce(n: i + 1, tratto: TrattoVideo(dal: r.dal, inizio: r.inizio, fine: r.fine), barra: nil, corpo: r) }
     }
     private var buone: [Ripetizione] { misura?.ripetizioni.filter(\.certa) ?? [] }
     /// Nei lavori di potenza conta la velocità massima di ogni salita, negli altri la media: lo dicono le regole.

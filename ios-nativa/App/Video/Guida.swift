@@ -2,30 +2,33 @@ import Nucleo
 import SwiftUI
 
 /// Che cosa dire prima di riprendere: una cosa sola, la più importante. `bene`: si può partire.
-struct Avviso: Equatable {
+struct AvvisoRipresa: Equatable {
     let titolo: String, dettaglio: String, bene: Bool
 
     /// Prima il telefono (fermo, dritto, con luce), poi chi si allena.
-    static func scegli(come: Come, vista: Vista, mosso: Bool, storto: Bool, buio: Bool, corpo: GuidaRipresa.Stato?) -> Avviso {
-        if mosso { return Avviso(titolo: "Appoggia il telefono", dettaglio: "In mano si muove e la misura perde precisione.", bene: false) }
-        if storto { return Avviso(titolo: "Raddrizza il telefono", dettaglio: "Guarda troppo in su o in giù: mettilo all'altezza dell'anca.", bene: false) }
-        if buio { return Avviso(titolo: "C'è poca luce", dettaglio: "Se puoi, accendine altra: il movimento resta più nitido.", bene: false) }
+    static func scegli(come: Come, vista: Vista, mosso: Bool, storto: Bool, buio: Bool, corpo: GuidaRipresa.Stato?) -> AvvisoRipresa {
+        if mosso { return AvvisoRipresa(titolo: "Appoggia il telefono", dettaglio: "In mano si muove e la misura perde precisione.", bene: false) }
+        if storto {
+            return AvvisoRipresa(titolo: "Raddrizza il telefono", dettaglio: "Guarda troppo in su o in giù: mettilo all'altezza dell'anca.", bene: false)
+        }
+        if buio { return AvvisoRipresa(titolo: "C'è poca luce", dettaglio: "Se puoi, accendine altra: il movimento resta più nitido.", bene: false) }
         let disco = come.disco(vista) ? " Il disco più vicino al telefono deve restare intero nell'immagine." : ""
         // senza riconoscimento dal vivo, o da sdraiati, si dice solo ciò che si è controllato: il telefono
         guard let corpo, come.profilo.sdraiato != true || !come.disco(vista) else {
-            return Avviso(titolo: "Telefono a posto", dettaglio: "Nell'immagine: \(minuscolo(come.vedere)).\(disco)", bene: true)
+            return AvvisoRipresa(titolo: "Telefono a posto", dettaglio: "Nell'immagine: \(minuscolo(come.vedere)).\(disco)", bene: true)
         }
         switch corpo {
         case .pronto:
-            return Avviso(titolo: "Pronto", dettaglio: (come.disco(vista) ? "" : "Resta nell'immagine per tutta la serie.") + disco, bene: true)
-        case .nessuno: return Avviso(titolo: "Non ti vedo ancora", dettaglio: "Nell'immagine: \(minuscolo(come.vedere)).\(disco)", bene: false)
-        case .manca(let parte): return Avviso(titolo: "Non vedo \(articolo(parte))", dettaglio: "Allontana il telefono o spostalo finché ci sono.", bene: false)
-        case .lontano: return Avviso(titolo: "Sei lontano", dettaglio: "Avvicina il telefono: dovresti riempire più di metà dell'altezza.", bene: false)
-        case .vicino: return Avviso(titolo: "Sei troppo vicino", dettaglio: "Allontana il telefono: serve spazio sopra e sotto.", bene: false)
+            return AvvisoRipresa(titolo: "Pronto", dettaglio: (come.disco(vista) ? "" : "Resta nell'immagine per tutta la serie.") + disco, bene: true)
+        case .nessuno: return AvvisoRipresa(titolo: "Non ti vedo ancora", dettaglio: "Nell'immagine: \(minuscolo(come.vedere)).\(disco)", bene: false)
+        case .manca(let parte):
+            return AvvisoRipresa(titolo: "Non vedo \(articolo(parte))", dettaglio: "Allontana il telefono o spostalo finché ci sono.", bene: false)
+        case .lontano: return AvvisoRipresa(titolo: "Sei lontano", dettaglio: "Avvicina il telefono: dovresti riempire più di metà dell'altezza.", bene: false)
+        case .vicino: return AvvisoRipresa(titolo: "Sei troppo vicino", dettaglio: "Allontana il telefono: serve spazio sopra e sotto.", bene: false)
         case .nonDiLato:
-            return Avviso(titolo: "Non sei di lato", dettaglio: "Il telefono deve vederti di profilo, ad angolo retto con il movimento.", bene: false)
-        case .nonDaDavanti: return Avviso(titolo: "Non sei di fronte", dettaglio: "Metti il telefono davanti a te, in mezzo.", bene: false)
-        case .altri: return Avviso(titolo: "C'è un'altra persona", dettaglio: "Inquadra solo te: potrei seguire l'altra.", bene: false)
+            return AvvisoRipresa(titolo: "Non sei di lato", dettaglio: "Il telefono deve vederti di profilo, ad angolo retto con il movimento.", bene: false)
+        case .nonDaDavanti: return AvvisoRipresa(titolo: "Non sei di fronte", dettaglio: "Metti il telefono davanti a te, in mezzo.", bene: false)
+        case .altri: return AvvisoRipresa(titolo: "C'è un'altra persona", dettaglio: "Inquadra solo te: potrei seguire l'altra.", bene: false)
         }
     }
     private static func minuscolo(_ t: String) -> String { t.prefix(1).lowercased() + t.dropFirst() }
@@ -36,7 +39,7 @@ struct Avviso: Equatable {
 
 /// L'avviso sopra l'immagine. Durante il conto alla rovescia si legge da tre metri.
 struct RiquadroAvviso: View {
-    let a: Avviso, grande: Bool
+    let a: AvvisoRipresa, grande: Bool
     /// Che cosa si potrà sapere da questa posizione.
     var dice: String?
     var body: some View {
