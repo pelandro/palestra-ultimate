@@ -253,7 +253,19 @@ A 45° gli angoli sbagliano di 14–40°: la ripresa si riconosce come «di sbie
 
 **Con un disco davanti.** Le stesse persone, con un disco da 45 cm disegnato sopra il filmato: sulle spalle, come nello squat, o in mano, come nella trap bar. Il disco è finto e troppo pulito, ma la parte coperta è coperta davvero. RMSE del valore più alto, tra ripetizioni, e in quante ripetizioni si è letto:
 
-@@TABELLA_DISCO@@
+| Disco | Riconoscitore | Ginocchio alla partenza | Busto massimo | Anca massima | Coscia minima |
+|---|---|---|---|---|---|
+| nessuno | **Apple Vision** | 4,2 (2,5), 96 su 96 | 2,8 (1,2), 96 su 96 | 7,9 (3,3), 96 su 96 | 8,6 (2,4), 96 su 96 |
+| nessuno | BlazePose | 3,1 (2,2), 96 su 96 | 2,9 (1,3), 96 su 96 | 8,8 (3,0), 96 su 96 | 8,8 (2,5), 96 su 96 |
+| nessuno | RTMPose-s | 4,6 (2,4), 96 su 96 | 3,3 (1,5), 96 su 96 | 8,0 (2,8), 96 su 96 | 9,2 (2,5), 96 su 96 |
+| sulle spalle | **Apple Vision** | 4,6 (2,7), 89 su 96 | 3,3 (1,3), 89 su 96 | 6,7 (2,7), 89 su 96 | 8,0 (2,4), 89 su 96 |
+| sulle spalle | BlazePose | 9,3 (4,7), 87 su 96 | 6,2 (2,0), 93 su 96 | 10,0 (4,7), 93 su 96 | 9,7 (3,9), 93 su 96 |
+| sulle spalle | RTMPose-s | 5,4 (3,0), 95 su 96 | 2,4 (1,7), 96 su 96 | 9,4 (2,9), 95 su 96 | 9,8 (2,4), 95 su 96 |
+| in mano | **Apple Vision** | 7,5 (2,9), 96 su 96 | 3,8 (1,4), 96 su 96 | — (5 su 96) | — (5 su 96) |
+| in mano | BlazePose | 3,0 (2,3), 96 su 96 | 2,6 (1,1), 96 su 96 | — (7 su 96) | — (7 su 96) |
+| in mano | RTMPose-s | 4,4 (2,3), 96 su 96 | 3,8 (1,7), 96 su 96 | — (6 su 96) | — (6 su 96) |
+
+Con il disco sulle spalle Vision è quello che peggiora meno. Con il disco in mano il ginocchio, ricavato dalla lunghezza della gamba, risulta in media 6° meno piegato del vero (in una persona su nove 13°, più del margine di 10° che l'app dichiara): lo scarto è quasi uguale a ogni ripetizione, quindi i cambiamenti nella serie restano leggibili (2,9°) e il numero è un'indicazione. Anca e coscia con il disco in mano mancano quasi sempre: l'app dice «non disponibile». La ripresa è stata riconosciuta come «di lato» in 18 filmati su 18. In 2 filmati su 18 è stata contata una ripetizione in più: con un bilanciere vero le conta il disco, non il corpo.
 
 Senza la regola «coperto = non visto» il ginocchio nella trap bar sbagliava di 28–31° e nessuno se ne accorgeva: il riconoscitore si dichiarava sicuro.
 
