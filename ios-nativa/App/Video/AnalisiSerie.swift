@@ -245,7 +245,7 @@ private struct Avanza: View {
     @ObservedObject var m: ModelloAnalisi
     let quanto: Double
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: Misura.bordo) {
             ProgressView(value: quanto) {
                 Text(m.serveDisco ? "Seguo il bilanciere e il corpo" : "Seguo il corpo").font(.headline)
             } currentValueLabel: {
@@ -254,6 +254,6 @@ private struct Avanza: View {
             Text("Guardo la ripresa fotogramma per fotogramma, sul telefono. Più è lunga, più ci vuole.").font(.footnote)
                 .foregroundStyle(Color.testo2).multilineTextAlignment(.center)
             Button("Annulla") { m.ferma() }.buttonStyle(StilePulsante(stile: "secondario", largo: false))
-        }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.padding(Misura.bordo * 2).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

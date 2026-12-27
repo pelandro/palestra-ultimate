@@ -53,7 +53,7 @@ Nove parti separate. Ognuna si cambia senza toccare le altre.
 
 **Che cosa si guarda e quando.** Il disco su ogni fotogramma: a 240 al secondo i tempi sono precisi. Il corpo 30 volte al secondo (15 se il telefono è molto caldo), su una coda sua con al massimo tre fotogrammi in attesa: i gesti con i pesi stanno sotto i 2–3 Hz. Lo sfondo 20 volte al secondo.
 
-**Il disco copre il corpo.** Con un bilanciere succede sempre. Un'articolazione dentro il cerchio del disco vale «non vista», qualunque sicurezza dichiari il riconoscitore. Due cose si ricavano, e si dice: una caviglia coperta, se il piede sta fermo; le spalle sotto un bilanciere, che stanno dov'è il suo centro (riportato dal piano del disco a quello del corpo).
+**Il disco copre il corpo.** Con un bilanciere succede sempre. Un'articolazione dentro il cerchio del disco vale «non vista», qualunque sicurezza dichiari il riconoscitore. Tre cose si ricavano, e si dice: una caviglia coperta, se il piede sta fermo; le spalle sotto un bilanciere, che stanno dov'è il suo centro (riportato dal piano del disco a quello del corpo); il ginocchio, dalla distanza tra fianco e caviglia.
 
 ## Aggiungere un esercizio
 
@@ -147,6 +147,8 @@ Niente gradi. Tutto in parti della larghezza delle spalle, che è la misura del 
 
 **Prospettiva e distorsione.** Il telefono inclinato si raddrizza con la gravità misurata alla ripresa. Il disco è 40–50 cm più vicino del corpo: si corregge solo dove serve (spalle ricavate dal bilanciere). La distorsione della lente dell'iPhone non è pubblicata e non si corregge: il controllo è interno, perché un disco che cambia grandezza nel fotogramma abbassa la qualità. L'effetto delle righe lette in tempi diversi è circa lo 0,6% a 240 fotogrammi al secondo.
 
+**Due telefoni** ripresi insieme permetterebbero gli angoli in tre dimensioni (è ciò che fanno Pose2Sim e OpenCap). Oggi non ci sono e non servono per nessuna misura: la struttura non lo impedisce, perché ogni ripresa ha già il suo tempo, la sua inclinazione e i suoi punti.
+
 **Un movimento fuori dal piano** (busto ruotato, ginocchia in fuori) da una fotocamera non si vede: cambia l'angolo mostrato senza che si possa sapere di quanto. Per questo gli angoli restano stime anche con una ripresa perfetta, e per questo niente ricostruzioni in 3D.
 
 ## Come si leggono
@@ -175,13 +177,13 @@ Stanno tutte in `motore/movimento/soglie.js`. «Banco» = misurata qui sotto; «
 
 | Soglia | Valore | Origine | A che cosa serve |
 |---|---|---|---|
-| `angolo.cambioSerie` | 10 | banco | gradi tra prime e ultime ripetizioni: tra due ripetizioni la misura oscilla di 1,5–3,3° (deviazione standard), 10° è circa tre volte tanto |
+| `angolo.cambioSerie` | 10 | banco | gradi tra prime e ultime ripetizioni: tra due ripetizioni la misura oscilla di 1,2–3,4° (deviazione standard), 10° è circa tre volte tanto |
 | `angolo.cambioSedute` | 15 | banco | gradi tra sedute: si aggiunge la posizione del telefono. Uno studio indipendente trova ±14,7° tra due ripetizioni ([10.3390/sports14120594](https://doi.org/10.3390/sports14120594), riassunto) |
 | `angolo.arrotonda` | 5 | scelta | passo con cui si scrivono i gradi |
 | `angolo.parallela` | 5 | scelta | gradi attorno all'orizzontale in cui la coscia è «circa parallela» |
 | `angolo.fotogrammiMin` | 12 | scelta | sguardi al secondo sul corpo, sotto cui gli estremi possono sfuggire |
 | `fronte.spostamento` | 0,15 | banco | parti della larghezza delle spalle. Chi si muove normalmente resta sotto 0,14 (bacino) e 0,13 (ginocchia) in 95 ripetizioni su 100 |
-| `fronte.inclinazione` | 8 | banco | gradi della linea tra le mani: l'errore tipico è 3–4° |
+| `fronte.inclinazione` | 8 | banco | gradi della linea tra le mani: l'errore tipico è 4,5° |
 | `serie.ripetizioniMin` | 3 | scelta | ripetizioni viste bene per parlare di un cambiamento |
 | `serie.giorniSolito` | 6 | scelta | giorni da cui si ricava il proprio solito |
 | `serie.giorniMin` | 2 | scelta | giorni che servono perché un solito esista |
@@ -212,13 +214,40 @@ REHAB24-6 ([Zenodo 13305826](https://doi.org/10.5281/zenodo.13305826)): dieci pe
 
 Vista di lato, errore del valore estremo di ogni ripetizione (RMSE, gradi) e, tra parentesi, quanto oscilla tra due ripetizioni della stessa persona (deviazione standard dell'errore):
 
-@@TABELLA_LATO@@
+Squat, 98 ripetizioni:
 
-L'errore tra ripetizioni è un terzo di quello assoluto: **i cambiamenti nella serie sono più affidabili del numero**. Anche con punti perfetti presi dal sistema ottico, proiettati nella stessa inquadratura, resta un errore di 4,5° al ginocchio e 10,3° all'anca nello squat: è il limite di una fotocamera sola e di come si definisce il centro dell'anca, non del modello.
+| Riconoscitore | Ginocchio | Anca | Busto | Coscia | Gamba |
+|---|---|---|---|---|---|
+| **Apple Vision (quello dell'app)** | 4,2 (2,5) | 7,9 (3,4) | 2,9 (1,3) | 8,5 (2,4) | 11,1 (1,7) |
+| BlazePose, versione pesante | 3,1 (2,3) | 8,8 (3,1) | 2,9 (1,3) | 8,8 (2,6) | 9,5 (1,9) |
+| RTMPose-m | 4,4 (2,4) | 7,6 (2,7) | 2,9 (1,5) | 8,7 (2,3) | 11,9 (1,7) |
+| RTMPose-s | 4,5 (2,4) | 8,0 (2,8) | 3,4 (1,5) | 9,1 (2,5) | 11,0 (1,8) |
+| punti perfetti: i marcatori proiettati | 5,8 (3,4) | 6,7 (1,8) | 1,9 (0,3) | 3,4 (1,3) | 1,9 (1,4) |
 
-Vista da davanti (squat, 96 ripetizioni, contro i marcatori proiettati):
+Affondi, 88 ripetizioni (qui il ginocchio è solo quello visto):
 
-@@TABELLA_FRONTE@@
+| Riconoscitore | Ginocchio | Anca | Busto | Coscia | Gamba |
+|---|---|---|---|---|---|
+| **Apple Vision (quello dell'app)** | 6,2 (2,7) | 6,7 (2,7) | 3,4 (2,1) | 3,9 (1,6) | 8,4 (1,3) |
+| BlazePose, versione pesante | 4,3 (2,3) | 9,1 (3,0) | 3,0 (1,7) | 5,5 (1,8) | 8,4 (3,0) |
+| RTMPose-m | 5,9 (2,3) | 7,2 (3,2) | 4,0 (2,3) | 4,8 (1,8) | 8,7 (3,3) |
+| RTMPose-s | 6,3 (2,9) | 7,3 (3,3) | 3,5 (2,0) | 4,0 (1,7) | 8,2 (4,7) |
+| punti perfetti: i marcatori proiettati | 1,5 (1,2) | 6,5 (2,8) | 1,0 (0,5) | 1,8 (0,7) | 1,3 (0,5) |
+
+Vista riconosciuta con Vision negli squat: 9 riprese di lato su 9, 9 a 45° su 9, 8 da davanti su 9 (una letta «di sbieco»: niente numeri, non numeri sbagliati). In cima alla salita l'anca risulta 14° più distesa del vero con ogni riconoscitore, e anche con i punti perfetti: per questo la chiusura si guarda solo come differenza tra le ripetizioni.
+
+L'errore tra ripetizioni è circa la metà di quello assoluto, o meno: **i cambiamenti nella serie sono più affidabili del numero**. Anche con punti perfetti presi dal sistema ottico, proiettati nella stessa inquadratura, resta un errore di circa 6° al ginocchio e 7° all'anca nello squat: è il limite di una fotocamera sola e di come si definisce il centro dell'anca, non del modello.
+
+Vista da davanti (squat, contro i marcatori proiettati). Errore quadratico medio e, tra parentesi, quanto va d'accordo con il vero (correlazione):
+
+| Riconoscitore | Bacino (larghezze di spalle) | Ginocchia vicine (larghezze di spalle) | Mani (gradi) |
+|---|---|---|---|
+| **Apple Vision**, 87 ripetizioni | 0,060 (0,71) | 0,020 (0,90) | 4,5 (0,56) |
+| BlazePose, 96 | 0,049 (0,79) | 0,034 (0,85) | 3,9 (0,63) |
+| RTMPose-m, 96 | 0,040 (0,86) | 0,019 (0,93) | 2,9 (0,82) |
+| RTMPose-s, 96 | 0,041 (0,85) | 0,020 (0,92) | 3,9 (0,66) |
+
+Con le regole dell'app e i punti di Vision, nessuna delle 8 serie è stata segnalata a torto. Una, con le mani storte di 10°, non è stata vista: le ginocchia da davanti si leggono bene, bacino e mani in modo più grossolano, e l'app preferisce tacere.
 
 A 45° gli angoli sbagliano di 14–40°: la ripresa si riconosce come «di sbieco» e non si mostrano.
 
@@ -241,11 +270,11 @@ I nostri numeri stanno nella stessa fascia. Negli studi un errore oltre 5° «pu
 
 ## Quale riconoscitore, e perché
 
-@@SCELTA@@
+**Apple Vision.** Sul banco sbaglia quanto i modelli migliori tra quelli con licenza chiara (differenze di 1–2°, meno di quanto oscilla una ripetizione), è già nel telefono, usa il Neural Engine, non aggiunge peso, dipendenze né licenze. Non ci sono studi pubblicati che ne misurino gli angoli: per questo è stato misurato qui, e per questo il riconoscitore sta dietro un protocollo (`StimatorePosa`): se un domani un altro facesse meglio con un bilanciere vero, si cambia un file.
 
 | Candidato | Punti | Codice | Pesi | Decisione |
 |---|---|---|---|---|
-| Apple Vision (`VNDetectHumanBodyPoseRequest`) | 19 | di sistema | di sistema | @@VISION@@ |
+| Apple Vision (`VNDetectHumanBodyPoseRequest`) | 19 | di sistema | di sistema | **scelto** |
 | [BlazePose / MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) | 33, con talloni e punte | Apache 2.0 | Apache 2.0 | riserva: è l'unico altro con licenza chiara anche per uso commerciale (circa 26 MB nella versione pesante) |
 | [RTMPose / MMPose](https://github.com/open-mmlab/mmpose) | 17–26 | Apache 2.0 | addestrati anche su dati per sola ricerca: uso commerciale non chiarito | usato solo nel banco, come confronto |
 | [RTMDet / MMDetection](https://github.com/open-mmlab/mmdetection) | trova oggetti | Apache 2.0 | nessuno per dischi | no: un riquadro è meno preciso del cerchio sul bordo, e servirebbero migliaia di immagini annotate |
@@ -258,7 +287,7 @@ I nostri numeri stanno nella stessa fascia. Negli studi un errore oltre 5° «pu
 
 Nessuna dipendenza aggiunta all'app: Vision, AVFoundation, Core Motion, Swift Charts e Swift puro.
 
-**Più modelli specializzati, non uno solo.** Il disco si segue con geometria (bordo e trama, sotto il pixel): una rete darebbe un riquadro, dieci volte meno preciso. Il corpo si riconosce con una rete. Il disco aiuta il corpo: dice quale persona solleva, quali articolazioni sono coperte e dove sono le spalle.
+**Più modelli specializzati, non uno solo.** Il disco si segue con geometria (bordo e trama, sotto il pixel): una rete darebbe un riquadro, dieci volte meno preciso. Il corpo si riconosce con una rete. Il disco aiuta il corpo: dice quale persona solleva, quali articolazioni sono coperte, dove sono le spalle e se la ripresa è davvero di lato.
 
 ## Piano di validazione
 
@@ -285,7 +314,8 @@ Ogni analisi salva nella scheda della ripresa durata, fotogrammi, millisecondi p
 
 | Dove | Che cosa | Tempo |
 |---|---|---|
-@@TEMPI@@
+| Mac di GitHub (M2 virtuale, senza Neural Engine) | Vision, un fotogramma 1080p | 80–110 ms |
+| Contenitore Linux, solo processore | RTMPose-s / RTMPose-m / BlazePose, un fotogramma | 19–26 / 48–55 / 63–87 ms |
 | **iPhone vero** | tutto | **mai misurato** |
 
 I tempi di un Mac o del simulatore non dicono quelli di un iPhone, che per Vision usa il Neural Engine.
