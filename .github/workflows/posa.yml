@@ -1,0 +1,41 @@
+name: Banco della posa
+# Quanto sbaglia il riconoscimento del corpo su filmati veri con riferimento ottico (REHAB24-6). Serve un Mac: c'è lo stesso Vision
+# dell'iPhone. Gira solo con «[posa]» nel messaggio del commit o a mano; i filmati si scaricano al momento e non entrano nel repository.
+on:
+  push:
+    branches: ['claude/**', 'agg/**']
+    paths: ['ios-nativa/Banco/**', 'ios-nativa/Nucleo/Sources/**', '.github/workflows/posa.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: posa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  posa:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[posa]')
+    runs-on: ${{ vars.MACCHINA || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/rehab', key: rehab24-6-gambe-1 }
+      - name: Filmati e riferimento ottico
+        run: python3 ios-nativa/Banco/prepara.py "$RUNNER_TEMP/rehab"
+      - name: Banco
+        working-directory: ios-nativa/Nucleo
+        run: |
+          sysctl -n machdep.cpu.brand_string; sw_vers | head -2
+          swift build -c release --product BancoPosa 2>&1 | tail -3
+          mkdir -p "$RUNNER_TEMP/punti"
+          while IFS=$'\t' read -r es v vista file tratti; do echo "$es $v $vista|$file|$tratti"; done < "$RUNNER_TEMP/rehab/elenco.txt" > "$RUNNER_TEMP/lavori.txt"
+          cut -d'|' -f1 "$RUNNER_TEMP/lavori.txt" | head -60
+          while IFS='|' read -r nome file tratti; do
+            .build/release/BancoPosa "$RUNNER_TEMP/punti/$(echo "$nome" | tr ' ' '-').json" "$file" "$tratti" 3 $([ "${nome#*lato}" != "$nome" ] || [ "${nome#*mezzo}" != "$nome" ] && echo 3d) || echo "guasto $nome"
+          done < "$RUNNER_TEMP/lavori.txt"
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: punti, path: '${{ runner.temp }}/punti' }
